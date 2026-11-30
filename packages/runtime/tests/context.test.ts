@@ -9,6 +9,7 @@ import { ClaudeTransport, createAlpRuntime } from '@anhlp/alp-runtime';
 import { fakeTransport, until } from '../../../test/support/fake-agent.ts';
 import type { FakeAgent } from '../../../test/support/fake-agent.ts';
 import { teardown } from '../../../test/support/teardown.ts';
+import { receivedFrom, remember, renderReceived, RECEIVED_ITEM_CHARS } from '../src/sessions/lifecycle/received.ts';
 import type { TestContext } from 'node:test';
 
 // `any`: event envelopes and the transport's notifications are JSON of every shape; the tests read their fields.
@@ -80,7 +81,9 @@ test('an assignment hears once that its context nears compaction, with no push t
 });
 
 /** The restore note's section of steers and answers (t-55bb.3), up to the next section. */
-const receivedSection = (note: string) => note.match(/The steers and answers you received after the brief[\s\S]*?(?=\n\n|$)/)?.[0];
+/** The restore note's section of steers and answers: it ends where the next part of the note starts, not at a blank line in a message. */
+const receivedSection = (note: string) =>
+  note.match(/The steers and answers you received after the brief[\s\S]*?(?=\n\n(?:Your assignments still open:|Finished worktree changes|Waiting for the user|The checkpoint you wrote|Carry on where you were)|$)/)?.[0];
 
 test('after a compaction an assignment gets the steers and answers it received after its brief, in order, and they survive an alpd restart', async t => {
   const defer = teardown(t);
@@ -96,7 +99,7 @@ test('after a compaction an assignment gets the steers and answers it received a
   const peer = runtimes[1];
   await until(() => peer.started.length === 1);
 
-  await main.call('alp_send', { to: assignmentId, kind: 'steer', body: 'Use the streaming tokenizer, not the regex one.' });
+  await main.call('alp_send', { to: assignmentId, kind: 'steer', body: 'Use the streaming tokenizer, not the regex one.\n\nKeep the regex one behind a flag.' });
   await main.call('alp_send', { to: assignmentId, kind: 'note', body: 'FYI the CI is slow today.' });
   const asked = peer.call('alp_ask', { question: 'Which output format?' });
   await until(() => main.steered.some(text => /question from peer/.test(text)), 'the question reaches main');
@@ -111,7 +114,7 @@ test('after a compaction an assignment gets the steers and answers it received a
   assert.match(note, /Your assignment from main, as it was given:\nLong work on the parser/);
   const section = receivedSection(note);
   assert.ok(section, note);
-  assert.match(section, /- steer from main at [\d:]+Z:\nUse the streaming tokenizer, not the regex one\.\n- answer from main at [\d:]+Z:\nJSON lines\.$/);
+  assert.match(section, /- steer from main at [\d:]+Z:\nUse the streaming tokenizer, not the regex one\.\n\nKeep the regex one behind a flag\.\n- answer from main at [\d:]+Z:\nJSON lines\.$/);
   assert.doesNotMatch(note, /CI is slow/, 'a note is information, not an instruction');
   assert.ok(note.indexOf('as it was given') < note.indexOf('The steers and answers'), note);
 
@@ -120,7 +123,11 @@ test('after a compaction an assignment gets the steers and answers it received a
   await first.shutdown();
   const live = JSON.parse(await readFile(options.liveFile, 'utf8'));
   assert.deepEqual(live.find((entry: Json) => entry.assignmentId === assignmentId).received.map((item: Json) => [item.kind, item.from, item.body]),
-    [['steer', 'main', 'Use the streaming tokenizer, not the regex one.'], ['answer', 'main', 'JSON lines.']]);
+    [['steer', 'main', 'Use the streaming tokenizer, not the regex one.\n\nKeep the regex one behind a flag.'], ['answer', 'main', 'JSON lines.']]);
+  // A corrupt live book: a time past what a Date holds would make the note throw; recovery drops that item.
+  const entry = live.find((item: Json) => item.assignmentId === assignmentId);
+  entry.received.push({ kind: 'steer', from: 'main', body: 'Out of range', at: 1e20 }, { kind: 'steer', from: 'main', body: 'Not a time', at: 'soon' });
+  await writeFile(options.liveFile, JSON.stringify(live));
   const next: FakeAgent[] = [];
   const runtime = createAlpRuntime({ ...options, transport: fakeTransport(next) });
   defer(() => runtime.shutdown());
@@ -133,6 +140,23 @@ test('after a compaction an assignment gets the steers and answers it received a
   peerAgain.compact(90_000, 11_000);
   await until(() => peerAgain.steered.length === before + 1, 'the note after the restart');
   assert.equal(receivedSection(peerAgain.steered.at(-1)!), section);
+  assert.doesNotMatch(peerAgain.steered.at(-1)!, /Out of range|Not a time/);
+});
+
+test('a received message read back from the live book never breaks the note, and a cut keeps surrogate pairs whole', () => {
+  const read = receivedFrom([
+    { kind: 'steer', from: 'main', body: 'kept', at: 0 },
+    { kind: 'steer', from: 'main', body: 'too late', at: 1e20 },
+    { kind: 'answer', from: 'main', body: 'not finite', at: Number.NaN },
+    { kind: 'note', from: 'main', body: 'a note', at: 0 },
+  ]);
+  assert.deepEqual(read?.map(item => item.body), ['kept']);
+  // A message held in memory with a bad time still renders.
+  assert.match(renderReceived([{ kind: 'steer', from: 'main', body: 'odd', at: 1e20 }])!, /at an unknown time:\nodd/);
+  // The cut would fall between the halves of an emoji: the whole emoji goes.
+  const [item] = remember(undefined, { kind: 'steer', from: 'main', body: `${'x'.repeat(RECEIVED_ITEM_CHARS - 2)}😀😀`, at: 0 });
+  assert.equal(item.body, `${'x'.repeat(RECEIVED_ITEM_CHARS - 2)}…`);
+  assert.doesNotMatch(item.body, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
 });
 
 test('the steers an assignment gets back after a compaction stay within their bound, newest kept', async t => {
