@@ -1847,12 +1847,14 @@ Goal (D27): §35 measured a Claude session against a 200k window it guessed unti
   - The run log records `{ event: 'compacted', trigger, preTokens, postTokens }`, which `alp log` prints as `◑ peer's context compacted from 89k to 12k`. A supervisor's journal notes it.
 - **Restoring after it.** A completed compaction posts one note from `alp` (steered in during a turn, passive otherwise). It holds:
   - for an assignment, its brief as given (task brief, continuation and words, up to 8000 characters); it is kept on the session and in the live book, so a recovered assignment has it too;
+  - for an assignment, after the brief, the steers and answers it received since, oldest first (t-55bb.3): a requester's `alp_send` of kind `steer` or `answer`, and the user's answer to its `alp_ask`. Notes are left out because they are information, not instructions, and so are approval answers. The newest 20 are kept, each cut to 1500 characters, and the section is at most 6000 characters, heading included. When they do not all fit, the oldest are dropped, because a later instruction usually overrides an earlier one, and a line says how many were left out. The list is kept on the session and in the assignment's live-book entry, so it survives an alpd restart. Recovery drops an entry it cannot read, including a time outside the Date range;
   - the session's open assignments with their state and age, finished worktree changes waiting for `alp_merge` or `alp_discard`, and its questions waiting for the user;
   - for a root, the task digest and the board.
 - **The context setting.** `agent.json` may set `context`: `"auto"` (the default, the model's) or 100000 to 1000000 tokens. Claude gets it as `autoCompactWindow`; Codex as `model_auto_compact_token_limit` at 90% of it; ACP agents ignore it. Settings → agent → General has a Context select: Auto, 200k, 400k, 600k or 1M.
 
 **Evidence.** `test/context.test.js`:
 - for a peer: nothing below the compaction point, one note at 82k of 90k without `alp_handoff`, the compaction shown running then completed, logged, and the brief returned; a reported compaction point is used, and the note comes again after a compaction; a failed compaction is logged and changes nothing else;
+- a peer's steer and answer come back after its brief, in order and without the note, and again after an alpd restart, with corrupt entries in the live book dropped; 25 long steers stay within the bound, newest kept;
 - main gets its open assignments and tasks after a compaction, and between turns a passive note with no turn;
 - the setting reaches Claude as `context` and Codex as `model_auto_compact_token_limit` (400k → 360k), and bad values are refused;
 - `ClaudeTransport` reports no guessed window, then the measured one over a result's, and a compaction from start to boundary, and a failed one.
