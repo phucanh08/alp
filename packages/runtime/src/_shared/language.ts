@@ -49,6 +49,8 @@ const en = {
   compacting: () => 'Compacting main\'s context: main writes a checkpoint first.',
   compacted: (native: boolean) => `Main's context was compacted${native ? '' : ' into a fresh conversation'}; it keeps its checkpoint and carries on.`,
   compactFailed: (reason: string) => `Compacting main's context failed (${reason}); ALP tries again later.`,
+  compactSuggested: (task: string, review: boolean, percent: number, sessionId: string) =>
+    `Task ${task} ${review ? 'went to review' : 'was closed'} and nothing is running; main's context is about ${percent}% full. A good moment to compact it: choose Compact context on main's tab, or run alp compact ${sessionId}. ALP does not compact it by itself.`,
   usageWarning: (runtime: string, used: string, resetsAt: string | undefined) => `${runtime} has used ${used} of a usage window${resetsAt ? ` that resets ${resetsAt}` : ''}.`,
   /** The web app's answer to a Paseo feature ALP has not got yet (ALPD §62). */
   inDevelopment: 'This feature is in development',
@@ -107,6 +109,8 @@ const vi: Words = {
   compacting: () => 'Đang compact context của main: main viết checkpoint trước.',
   compacted: native => `Context của main đã được compact${native ? '' : ' sang một cuộc hội thoại mới'}; main giữ checkpoint và làm tiếp.`,
   compactFailed: reason => `Compact context của main thất bại (${reason}); ALP sẽ thử lại sau.`,
+  compactSuggested: (task, review, percent, sessionId) =>
+    `Task ${task} vừa ${review ? 'chuyển sang review' : 'đóng'} và không còn việc nào đang chạy; context của main đã đầy khoảng ${percent}%. Đây là lúc hợp lý để compact: chọn Compact context trên tab của main, hoặc chạy alp compact ${sessionId}. ALP không tự compact.`,
   usageWarning: (runtime, used, resetsAt) => `${runtime} đã dùng ${used} hạn mức của kỳ này${resetsAt ? `, kỳ đặt lại lúc ${resetsAt}` : ''}.`,
   inDevelopment: 'Tính năng đang phát triển',
   resumed: (what, by, parked) => `${what} đã chạy lại, bởi ${by}.${parked ? ' Các việc đang tạm giữ được làm tiếp.' : ''}`,

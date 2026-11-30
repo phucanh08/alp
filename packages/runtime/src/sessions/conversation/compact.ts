@@ -36,6 +36,18 @@ export function compactDue(settings: CompactSettings, fill: number | undefined, 
   return undefined;
 }
 
+/** The share of the compaction threshold from which ALP suggests compacting at a task boundary (t-55bb.8). */
+export const SUGGEST_SHARE = 0.5;
+
+/**
+ * Whether an idle root at a task boundary is worth a suggestion to compact (t-55bb.8): its fill, a ratio
+ * of the window main works in, is at least half the threshold. An unknown fill (no window reported, or
+ * just compacted) is not. At or above the threshold with auto on, compactDue starts one instead.
+ */
+export function compactSuggestDue(settings: CompactSettings, fill: number | undefined): boolean {
+  return typeof fill === 'number' && fill >= settings.threshold * SUGGEST_SHARE;
+}
+
 /** Runtimes that compact a conversation in place. */
 export const NATIVE_COMPACT = ['claude', 'codex'];
 

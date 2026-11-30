@@ -57,7 +57,7 @@ import { claudeSandboxAvailable, nativeCommandRefusal, SKILL_PLUGIN } from './pr
 import { boundDetail, codexToolCall, toolError } from './tools/tool-detail.ts';
 import { ALP_REPO, gh, projectRepo } from './tools/github.ts';
 import { optionalRead, usageAllows, COMPACT_SHARE } from './providers/runtime-context.ts';
-import { checkpointPrompt, compactDue, compactInstructions, contextFill, NATIVE_COMPACT, seedPrompt } from './sessions/conversation/compact.ts';
+import { checkpointPrompt, compactDue, compactInstructions, compactSuggestDue, contextFill, NATIVE_COMPACT, seedPrompt } from './sessions/conversation/compact.ts';
 import { providerUsage, sessionUsage, type ProviderUsage } from './providers/usage.ts';
 import { parse as toml } from 'smol-toml';
 import { findFormula, formulaDirs, listFormulas, pourFormula } from '@anhlp/alp-core/formulas';
@@ -1191,6 +1191,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
         : action === 'close' ? await hookedClose(id)
         : await reopenTask(project, id, { note }, by);
       touchTask(rootOf(sessionId), task.id);
+      // Main closed a task: a boundary its turn's end may suggest compacting at (t-55bb.8).
+      if (action === 'close' && task.status === 'closed' && !session.parent && session.role !== 'supervisor') session.compactSuggest = { task: task.id, status: 'closed' };
       if (action === 'gate' && kind === 'human') void syncGates(project);
       runLog(rootOf(sessionId), { event: 'task', action, agent: by, id: task.id, title: task.title, status: task.status, ...(summary ?? note ? { detail: summary ?? note } : {}) });
       const { tasks } = await loadTasks(project);
@@ -1592,10 +1594,12 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     }
     if (compactHeld(sessionId, session, true)) return;
     if (session.compactBuffer?.length) { flushCompactBuffer(sessionId, session); return; }
-    const trigger = compactDue(session.mapping.compact ?? { auto: false, threshold: 1 }, session.contextFill, !!session.compactRequested);
-    if (!trigger) return;
+    const settings = session.mapping.compact ?? { auto: false, threshold: 1 };
+    const trigger = compactDue(settings, session.contextFill, !!session.compactRequested);
+    if (!trigger) { suggestCompact(sessionId, session, settings); return; }
     if (trigger === 'auto' && session.compactFailedAt && Date.now() - session.compactFailedAt < COMPACT_RETRY_MS) return;
     session.compactRequested = false;
+    session.compactSuggest = undefined;
     const compacting: NonNullable<Session['compacting']> = { phase: 'checkpoint', trigger, startedAt: Date.now() };
     session.compacting = compacting;
     runLog(rootOf(sessionId), { event: 'compact.started', sessionId, agent: session.mapping.agent.name, trigger, ...(session.contextFill !== undefined ? { fill: Math.round(session.contextFill * 100) / 100 } : {}) });
@@ -1612,6 +1616,24 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       emit(sessionId, { type: 'item', item: { kind: 'notice', id: `notice-${randomUUID().slice(0, 8)}`, level: 'info', text: wordsFor(session).compacting() } });
     }).catch(error => compactFailed(sessionId, session, errorData(error).message));
     queue = work.catch(() => {});
+  }
+
+  /**
+   * At a task boundary, once the whole tree is idle, suggests compacting in the user's chat (t-55bb.8): it
+   * never starts one; the user does, through session.compact (requestCompact). Idle is restartRefusal's: no
+   * turn, child, assignment, question, unread or held mail, park or supervisor review, so the compaction it
+   * suggests can also start a fresh conversation. The boundary waits for the tree to drain and is spent at
+   * the first idle boundary after it; the suggestion is shown at most once until a compaction empties the context.
+   */
+  function suggestCompact(sessionId: string, session: Session, settings: { auto: boolean; threshold: number }) {
+    const boundary = session.compactSuggest;
+    if (!boundary || session.compacting || restartRefusal(sessionId, session)) return;
+    session.compactSuggest = undefined;
+    const fill = session.contextFill;
+    if (session.compactSuggested || !compactSuggestDue(settings, fill)) return;
+    session.compactSuggested = true;
+    runLog(rootOf(sessionId), { event: 'compact.suggested', sessionId, agent: session.mapping.agent.name, task: boundary.task, status: boundary.status, fill: Math.round(fill! * 100) / 100 });
+    emit(sessionId, { type: 'item', item: { kind: 'notice', id: `notice-${randomUUID().slice(0, 8)}`, level: 'info', text: wordsFor(session).compactSuggested(boundary.task, boundary.status === 'review', Math.round(fill! * 100), sessionId) } });
   }
 
   /** Compacts with the runtime's own mechanism, else a fresh conversation seeded with the checkpoint. */
@@ -1655,6 +1677,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     if (!current) return;
     session.compacting = undefined;
     session.compactFailedAt = undefined;
+    session.compactSuggested = false;
     // Usage reported until main's next turn may still count the old context.
     session.contextFill = undefined;
     session.compactCooling = true;
@@ -2830,6 +2853,9 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
         ? await submitTask(project, id, { assignment: assignment.id, handoff: handoff!, agent: assignment.agent }, assignment.agent)
         : await releaseTask(project, id, { assignment: assignment.id, handoff: handoff ?? null, agent: assignment.agent, reason: handoff ? `handoff ${handoff.outcome}` : `assignment ${state} without a handoff` }, assignment.agent);
       touchTask(assignment.rootId, id);
+      // A task went to review: a boundary main's tree may suggest compacting at once it is idle (t-55bb.8).
+      const root = sessions.get(assignment.rootId);
+      if (task.status === 'review' && root && !root.closed) root.compactSuggest = { task: id, status: 'review' };
       const action = task.status === 'review' ? 'submit' : task.status === 'open' ? 'release' : undefined;
       if (action) runLog(assignment.rootId, { event: 'task', action, agent: assignment.agent, id, title: task.title, status: task.status, detail: handoff ? `handoff ${handoff.outcome}: ${handoff.summary}` : `${state} without a handoff` });
       return { id, status: task.status, ...(task.status === 'review' ? { next: 'Verify the handoff, then accept it with alp_task close, or delegate the task again for rework' } : {}) };

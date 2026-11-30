@@ -39,4 +39,4 @@ export { ProviderRegistry, createProviderRegistry } from './providers/providers.
 export type { ProviderContext, ProviderFactory, ProviderFactories } from './providers/providers.ts';
 export { acpToolDetail, antigravityToolDetail, boundDetail, claudeToolDetail, clipText, codexToolCall, stripReadGutter, toolError, DETAIL_FILE_PATHS, DETAIL_TEXT_CHARS, DETAIL_WEB_RESULTS, ERROR_CHARS, TOOL_FAILED } from './tools/tool-detail.ts';
 export type { AcpCall, ClaudeResult, CodexToolCall, ToolCallDetail } from './tools/tool-detail.ts';
-export { checkpointPrompt, compactDue, compactSettings, contextFill, seedPrompt, COMPACT_DEFAULTS } from './sessions/conversation/compact.ts';
+export { checkpointPrompt, compactDue, compactSettings, compactSuggestDue, contextFill, seedPrompt, COMPACT_DEFAULTS } from './sessions/conversation/compact.ts';
