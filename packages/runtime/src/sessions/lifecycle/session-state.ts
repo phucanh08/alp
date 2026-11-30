@@ -82,6 +82,10 @@ export type Session = {
   compacting?: { phase: 'checkpoint' | 'native' | 'fresh'; trigger: 'auto' | 'manual'; checkpoint?: string; startedAt: number; /** Its checkpoint turn was started. */ turn?: boolean; /** The runtime took the native request. */ requested?: boolean };
   /** Compacted since main's last turn began: usage reported meanwhile may still count the old context. */
   compactCooling?: boolean;
+  /** A task boundary in its tree since the last idle boundary (t-55bb.8): main closed a task, or one went to review. */
+  compactSuggest?: { task: string; status: 'closed' | 'review' };
+  /** ALP suggested compacting since the context last emptied (t-55bb.8): not again until a compaction. */
+  compactSuggested?: boolean;
   /** When its last compaction failed: automatic ones wait COMPACT_RETRY_MS after it. */
   compactFailedAt?: number;
   /** The user's prompts held while it compacts, sent after (t-0e56). */
