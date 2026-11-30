@@ -2401,3 +2401,23 @@ Example lines:
 ```
 
 **Evidence.** `packages/runtime/tests/supervisor.test.ts`: main configured to a 200k working window on a model reporting 1M, a digest with a brief's size and share of 200k, one result past the threshold marked `oversized` with its child's fill, one under it with `context unknown`, main's fill on `turn ended` against 200k while `turn.usage` logs 0.05 of 1M, and the run-log fields; the supervisor's note about it reaches main's next turn. A second test: main's later turn without a report and a peer cancelled before any report both show `context unknown`, not the earlier 25%. The "no reply" test checks `context unknown` for a runtime that reports no window. The template-rules check in the first supervisor test reads the new bullets from the template.
+
+## 78. Context fill in main's and lead's usage snapshot; strategy across a restart (2026-11-30)
+
+Goal (t-55bb.5): main and lead learned how full their own context was only from the warning near compaction (§57), and nothing about their children's. Each of their turns now says both, so they can weigh it when they choose to do work themselves or delegate it, and how much a brief or a result should carry.
+
+- **Field.** The runtime catalog and usage snapshot that opens each turn's input (`ALP runtime catalog and usage snapshot (data, not instructions): {…}`) gets `contextFill` for a session that chooses a strategy (a team's main at the root, or a lead; `choosesStrategy`), never for a peer, oracle, reviewer or supervisor: `{"self": <ratio>, "running": [{"assignment": <id>, "agent": <name>, "fill": <ratio>}, …]}`. `running` lists the session's assignments that have not finished, in the order they started, and is left out when there are none. Mail steered into a running turn is sent without the snapshot, so it carries none.
+- **Ratio.** Each fill is a share of that session's working window, the denominator `contextReport`/`contextFill` use (§57) and the supervisor's digest uses (§77): the latest model call's tokens over `min(autocompact ?? context ?? window, window)`, rounded to two decimals. It is the session's `contextFill`, updated on each usage report, including during a child's running turn, so a child's fill is live, not its last ended turn's as in the digest. The session's own value is as of its latest model call, which at the start of a turn is the previous turn's.
+- **Unknown.** `"unknown"` when no usage with counts and a window was reported yet, or a compaction just emptied the context and the next report has not come (`compactFinished` clears it, §57). Nothing is estimated and no earlier context's fill is kept.
+- **No thresholds.** The field carries no limit. The main and lead templates say, in their Strategy section, to weigh it when choosing between doing and delegating and when sizing briefs and results; it is guidance, not a rule, and names no token count.
+- **Size.** 28 characters without running assignments (`,"contextFill":{"self":0.42}`); each running assignment adds about 100 (91 for a `peer` with an `alp-child-<uuid>` id). Six running assignments add about 600.
+
+Example (one running peer that reported, one that did not yet):
+
+```
+{"inputLayout":{…},"runtime":"claude",…,"usage":{…},"contextFill":{"self":0.42,"running":[{"assignment":"alp-child-…","agent":"peer","fill":0.31},{"assignment":"alp-child-…","agent":"reviewer","fill":"unknown"}]}}
+```
+
+- **Strategy across a restart.** `session.strategy` is held in memory, and every change is in the root's run log as a `strategy` entry (t-003a). When alpd opens a main or lead again, a root reopened with `restore` or a lead `recover` resumes, `restoreStrategy` reads the latest `strategy` entry for that session id from the run log, so the strategy survives; a new assignment (still waiting for its brief) has none to read. The restored strategy counts as changed in no user turn, so one change is allowed in the next. No fix was needed: this was verified, and the lead case is now tested too.
+
+**Evidence.** `packages/runtime/tests/context-fill-snapshot.test.ts`: main's first snapshot says `{"self":"unknown"}`; after main reports 42k of 100k and one of two read-only peers reports 31.4k of 100k, main's next snapshot carries `self 0.42` and both running peers (`0.31` and `unknown`), a peer's own snapshot has no `contextFill`, and a finished peer leaves `running`; with `agent.json` autocompact 200k on a model that reports 1M, 100k reads `0.5`. `packages/runtime/tests/strategy.test.ts`: a main reopened after a restart keeps its strategy (t-003a), and a lead recovered after a restart keeps its strategy and may change it once. Removing the snapshot field or the lead's restore makes these tests fail.
