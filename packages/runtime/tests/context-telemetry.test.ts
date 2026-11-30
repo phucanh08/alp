@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tree, until } from '../../../test/support/fake-agent.ts';
+import { renderResult } from '@anhlp/alp-runtime/mailbox';
 
 test('every turn logs turn.usage with the counts its runtime reported, and none it did not', async t => {
   const { main, agents, runLog } = await tree(t, { prefix: 'alp-turn-usage-' });
@@ -37,6 +38,8 @@ test('every turn logs turn.usage with the counts its runtime reported, and none 
   // The result's size is what its mail carries to main, and the handoff's what it holds of that.
   const finished = (await runLog()).find(entry => entry.event === 'assignment.finished');
   assert.equal(finished.resultChars, JSON.stringify(waited.events[0].result).length);
+  assert.equal(finished.resultTextChars, renderResult(waited.events[0].result).length);
+  assert.ok(finished.resultTextChars > 0 && finished.resultTextChars <= finished.resultChars);
   assert.equal(finished.handoffChars, JSON.stringify(waited.events[0].result.handoff).length);
   assert.ok(finished.handoffChars > 0 && finished.handoffChars < finished.resultChars);
 });
