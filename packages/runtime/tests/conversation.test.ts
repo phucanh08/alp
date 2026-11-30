@@ -840,3 +840,42 @@ test('a queued process restart cannot mark replacement manual recovery as paused
   await prompt('root', 'explicit replacement resume', 'Continue');
   assert.equal(runtimes[3].of('turn/start').length, 1);
 });
+
+test('catalog delivery follows the accepted conversation while usage stays fresh', async t => {
+  let label = 'First';
+  let reads = 0;
+  const { root, runtime, runtimes, prompt } = await setup(t, (transport, method) => {
+    if (method.startsWith('thread/')) Object.assign(transport, {
+      async orchestrationContext() {
+        return { runtime: 'codex', catalogAvailable: true, catalogComplete: true,
+          models: [{ id: 'codex:gpt-5.5', label }], usage: { sample: ++reads } };
+      },
+    });
+  });
+  await runtime.open('root', { cwd: root, persist: true, model: 'codex:gpt-5.5' });
+  let turns = 0;
+  async function turn(expectCatalog: boolean) {
+    const main = runtimes.at(-1)!;
+    await prompt('root', String(++turns));
+    const text = main.of('turn/start').at(-1).input[0].text;
+    const snapshot = JSON.parse(text.slice(text.indexOf('{')));
+    assert.equal(snapshot.usage.sample, turns);
+    if (expectCatalog) assert.deepEqual(snapshot.models, [{ id: 'codex:gpt-5.5', label }]);
+    else assert.equal(Object.hasOwn(snapshot, 'models'), false);
+    main.finish();
+    await until(() => !runtime.snapshot('root')!.busy);
+  }
+  await turn(true);
+  await turn(false);
+  label = 'Renamed';
+  await turn(true);
+  await turn(false);
+  const main = runtimes[0];
+  main.notification!('item/completed', { threadId: main.threadId, item: { id: 'compact', type: 'contextCompaction' } });
+  await turn(true);
+  await runtime.reload!('root');
+  await turn(true);
+  await turn(false);
+  await runtime.rebind!('root', { threadId: 'fork-1' });
+  await turn(true);
+});
