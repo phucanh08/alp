@@ -20,12 +20,18 @@ import { teardown } from '../../../test/support/teardown.ts';
 type Json = any;
 
 const CHECKPOINT = '**Assignment đang chạy:** none\n**Bước tiếp theo:** merge the parser worktree';
+/** Waits for `find` to answer something, and answers it. */
+async function found<T>(find: () => T | undefined, what: string): Promise<T> {
+  let value: T | undefined;
+  await until(() => (value = find()) !== undefined, what);
+  return value!;
+}
 const settle = () => new Promise(resolve => setTimeout(resolve, 60));
 const promptText = (call: { params: Json }) => call.params.input.map((part: { text?: string }) => part.text ?? '').join('\n');
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).trim();
 
 /** A runtime with main open on a fake agent; `fresh`: the runtime has no native compaction, so ALP starts a fresh conversation. */
-async function open(t: TestContext, { language, fresh = false, repo = false, supervisor = false }: { language?: string, fresh?: boolean, repo?: boolean, supervisor?: boolean } = {}) {
+async function open(t: TestContext, { language, fresh = false, repo = false, supervisor = false, persist = false }: { language?: string, fresh?: boolean, repo?: boolean, supervisor?: boolean, persist?: boolean } = {}) {
   const defer = teardown(t);
   const directory = await realpath(await mkdtemp(path.join(tmpdir(), 'alp-compact-suggest-')));
   defer(() => rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
@@ -52,15 +58,18 @@ async function open(t: TestContext, { language, fresh = false, repo = false, sup
     return agent;
   };
   const events: Json[] = [];
+  const envelopes: Json[] = [];
   const runtime = createAlpRuntime({ transport, ...(supervisor ? {} : { supervisor: false }), libraryDir: path.join(directory, 'home'), runLogDir: runs, ...(language ? { language } : {}), worktreeDir: path.join(directory, 'worktrees'), assignmentResultFile: path.join(directory, 'results.json') });
   defer(() => runtime.shutdown());
-  runtime.onEvent(envelope => events.push(envelope.event));
-  await runtime.open('root', { cwd: root, mode: 'workspace-write' });
+  runtime.onEvent(envelope => { events.push(envelope.event); envelopes.push(envelope); });
+  await runtime.open('root', { cwd: root, mode: 'workspace-write', ...(persist ? { persist: true } : {}) });
   await runtime.prompt('root', { clientMessageId: 'm1', delivery: 'auto', content: [{ type: 'text', text: 'Ship the parser' }] });
   const log = async (event: string) => (await readFile(path.join(runs, 'root.jsonl'), 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.event === event);
   const suggestions = () => events.filter(event => event.type === 'item' && event.item.kind === 'notice' && /alp compact root/.test(event.item.text)).map(event => event.item.text as string);
   const idle = () => until(() => runtime.snapshot('root')?.busy === false, 'main idle');
-  return { root, runtime, agents, events, log, suggestions, idle, main: agents[0] };
+  /** Suggestion notices shown in a session's chat. */
+  const suggestedIn = (sessionId: string) => envelopes.filter(envelope => envelope.sessionId === sessionId && envelope.event.type === 'item' && envelope.event.item.kind === 'notice' && /alp compact /.test(envelope.event.item.text));
+  return { root, runtime, agents, events, log, suggestions, suggestedIn, idle, main: agents[0] };
 }
 
 /** Main closes a new task in its running turn. */
@@ -89,6 +98,8 @@ test('main closes a task and the tree is idle: one suggestion in chat, no compac
   main.finish('closed it');
   await until(() => suggestions().length === 1, 'the suggestion');
   assert.match(suggestions()[0], new RegExp(`Task ${first} was closed and nothing is running; main's context is about 50% full\\. .*Compact context.*alp compact root\\. ALP does not compact it by itself\\.`));
+  // The run log is written after the notice is shown: wait for its line.
+  await until(async () => (await log('compact.suggested')).length === 1, 'the run-log line');
   const [logged] = await log('compact.suggested');
   assert.deepEqual([logged.task, logged.status, logged.fill, logged.agent], [first, 'closed', 0.5, 'main']);
   // Suggest only: no checkpoint turn, no compaction.
@@ -190,6 +201,7 @@ test('not while an assignment runs: the boundary waits for the tree to drain; a 
   await until(() => suggestions().length === 1, 'the suggestion once the tree drained');
   assert.match(suggestions()[0], new RegExp(`^Task ${task.id} vừa chuyển sang review và không còn việc nào đang chạy; context của main đã đầy khoảng 50%\\..*alp compact root\\. ALP không tự compact\\.$`));
   assert.equal((await getTask(root, task.id)).status, 'review');
+  await until(async () => (await log('compact.suggested')).length === 1, 'the run-log line');
   assert.equal((await log('compact.suggested'))[0].status, 'review');
   assert.deepEqual(await log('compact.started'), []);
 });
@@ -257,4 +269,142 @@ test('the compaction the suggestion leads to keeps assignments, mail, gates, wor
   assert.ok(!merged.error, JSON.stringify(merged));
   assert.equal(await readFile(path.join(root, 'parser.txt'), 'utf8'), 'parse\n');
   assert.ok(!events.some(event => event.type === 'item' && event.item.kind === 'notice' && event.item.level === 'warning' && /compact/i.test(event.item.text)), 'no compaction warning');
+});
+
+// What holds the suggestion is restartRefusal's idle (review finding, PR #435): each case below is the
+// only thing pending in the tree, and the suggestion comes once it clears, exactly once.
+
+test('an open question to the user (an issue draft awaiting approval) holds the suggestion until it is answered', async t => {
+  const { root, runtime, main, events, suggestions, idle } = await open(t);
+  main.usage(50_000);
+  await closeOne(root, main, 'Asked boundary');
+  // An approval outlives the turn that asked it: the only thing left pending in the tree.
+  const proposed = await main.call('alp_issue', { action: 'create', target: 'alp', title: 'A draft', body: 'Steps to reproduce' });
+  assert.equal(proposed.status, 'pending_approval', JSON.stringify(proposed));
+  main.finish('proposed it');
+  await idle();
+  await settle();
+  const question = events.find(event => event.type === 'question')?.question;
+  assert.ok(question && runtime.questions().some(open => open.id === question.id), 'the approval waits for the user');
+  assert.equal(suggestions().length, 0, 'not while a question to the user waits');
+  runtime.answer(question.id, { dismiss: true });
+  // Its result reaches main as mail; once that turn ends the tree is idle.
+  await until(() => main.started.length === 2, 'main woken by the result');
+  main.finish('noted');
+  await until(() => suggestions().length === 1, 'the suggestion after the answer');
+  await idle();
+  await settle();
+  assert.equal(suggestions().length, 1, 'exactly one');
+});
+
+test('unread mail held by a pause holds the suggestion until it is read', async t => {
+  const { root, runtime, agents, main, suggestions, idle } = await open(t, { supervisor: true });
+  main.usage(50_000);
+  await closeOne(root, main, 'Mail boundary');
+  main.finish('closed it');
+  const supervisor = await found(() => agents.find(agent => agent !== main && agent.started.length === 1), 'the supervisor\'s review');
+  // While it reviews, the runtime is paused and the user writes to main: the mail waits for resume.
+  runtime.pause({ runtime: 'claude' });
+  runtime.message('root', 'One more thing');
+  supervisor.finish('No findings.');
+  await settle();
+  await settle();
+  assert.equal(main.started.length, 1, 'the mail is held');
+  assert.equal(suggestions().length, 0, 'not while mail waits for main');
+  runtime.resume({ runtime: 'claude' });
+  await until(() => main.started.length === 2, 'main reads the mail');
+  main.finish('read it');
+  await until(() => supervisor.started.length === 2, 'the second review');
+  supervisor.finish('No findings.');
+  await until(() => suggestions().length === 1, 'the suggestion after the mail');
+  await idle();
+  await settle();
+  assert.equal(suggestions().length, 1, 'exactly one');
+});
+
+test('a root parked by a usage limit holds the suggestion until it continues', async t => {
+  const { root, runtime, main, suggestions } = await open(t);
+  main.usage(50_000);
+  await closeOne(root, main, 'Parked boundary');
+  main.limit();
+  await until(() => runtime.snapshot('root')?.parked && runtime.pauses().runtimes.claude, 'main parked, Claude paused');
+  await settle();
+  assert.equal(suggestions().length, 0, 'not while main is parked');
+  runtime.resume({ runtime: 'claude' });
+  await until(() => main.started.length === 2, 'main continues');
+  main.finish('carried on');
+  await until(() => suggestions().length === 1, 'the suggestion after the park');
+  await settle();
+  assert.equal(suggestions().length, 1, 'exactly one');
+});
+
+test('only main arms it: a peer\'s or the supervisor\'s alp_task close is refused and marks nothing', async t => {
+  const { root, agents, main, suggestions, idle } = await open(t, { supervisor: true });
+  const task = await createTask(root, { title: 'Not theirs' }, 'user');
+  const before = agents.length;
+  const delegated = await main.call('alp_delegate', { agent: 'peer', task: 'Look', mode: 'read-only', wait: false });
+  assert.equal(delegated.status, 'running', JSON.stringify(delegated));
+  const peer = await found(() => agents.slice(before).find(agent => agent.started.length), 'the peer\'s turn');
+  const byPeer = await peer.call('alp_task', { action: 'close', id: task.id, reason: 'done' });
+  assert.match(JSON.stringify(byPeer), /Only main and the user change tasks/);
+  main.usage(50_000);
+  main.finish('waiting');
+  const supervisor = await found(() => agents.find(agent => agent !== main && agent !== peer && agent.started.length === 1), 'the supervisor\'s review');
+  const bySupervisor = await supervisor.call('alp_task', { action: 'close', id: task.id, reason: 'done' });
+  assert.match(JSON.stringify(bySupervisor), /Only main and the user change tasks/);
+  supervisor.finish('No findings.');
+  await peer.call('alp_handoff', { outcome: 'complete', summary: 'Looked' });
+  peer.finish('done');
+  await until(() => main.started.length === 2, 'main woken by the result');
+  main.finish('noted');
+  await until(() => supervisor.started.length === 2, 'the second review');
+  supervisor.finish('No findings.');
+  await idle();
+  await settle();
+  await settle();
+  assert.equal((await getTask(root, task.id)).status, 'open');
+  assert.equal(suggestions().length, 0, 'no boundary');
+});
+
+test('a handoff to review arms its own root; another busy root neither holds it nor gets it', async t => {
+  const { root, runtime, agents, main, suggestedIn } = await open(t);
+  await runtime.open('other', { cwd: root, mode: 'workspace-write' });
+  await runtime.prompt('other', { clientMessageId: 'o1', delivery: 'auto', content: [{ type: 'text', text: 'Something long' }] });
+  const other = await found(() => agents.find(agent => agent !== main && agent.turnId), 'the other root\'s turn');
+  const task = await createTask(root, { title: 'Into review' }, 'user');
+  const delegated = await main.call('alp_delegate', { agent: 'peer', task: 'Do it', taskId: task.id, mode: 'read-only', wait: false });
+  assert.equal(delegated.status, 'running', JSON.stringify(delegated));
+  const peer = await found(() => agents.find(agent => agent !== main && agent !== other && agent.turnId), 'the peer\'s turn');
+  main.usage(50_000);
+  main.finish('waiting');
+  await peer.call('alp_handoff', { outcome: 'complete', summary: 'Done' });
+  peer.finish('done');
+  await until(() => main.started.length === 2, 'main woken by the result');
+  await settle();
+  assert.equal(suggestedIn('root').length, 0, 'not while main reads the result');
+  main.finish('noted');
+  await until(() => suggestedIn('root').length === 1, 'the suggestion in main\'s chat, the other root still busy');
+  assert.ok(other.turnId, 'the other root is still busy');
+  assert.equal((await getTask(root, task.id)).status, 'review');
+  other.usage(60_000);
+  other.finish('done');
+  await until(() => runtime.snapshot('other')?.busy === false, 'the other root idle');
+  await settle();
+  assert.equal(suggestedIn('other').length, 0, 'no boundary in the other root');
+});
+
+test('another conversation is another context: after a rebind the next boundary may suggest again', async t => {
+  const { root, runtime, agents, main, suggestions, idle } = await open(t, { persist: true });
+  main.usage(50_000);
+  await closeOne(root, main, 'Before the rebind');
+  main.finish('ok');
+  await until(() => suggestions().length === 1, 'the first suggestion');
+  await idle();
+  await runtime.rebind!('root', { threadId: 'fork-1' });
+  await runtime.prompt('root', { clientMessageId: 'm2', delivery: 'auto', content: [{ type: 'text', text: 'Next' }] });
+  const next = await found(() => agents.find(agent => agent !== main && agent.turnId), 'the turn in the new conversation');
+  next.usage(50_000);
+  await closeOne(root, next, 'After the rebind');
+  next.finish('ok');
+  await until(() => suggestions().length === 2, 'the suggestion in the new conversation');
 });

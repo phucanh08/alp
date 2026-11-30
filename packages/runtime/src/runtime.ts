@@ -1623,7 +1623,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
    * never starts one; the user does, through session.compact (requestCompact). Idle is restartRefusal's: no
    * turn, child, assignment, question, unread or held mail, park or supervisor review, so the compaction it
    * suggests can also start a fresh conversation. The boundary waits for the tree to drain and is spent at
-   * the first idle boundary after it; the suggestion is shown at most once until a compaction empties the context.
+   * the first idle boundary after it; the suggestion is shown at most once per context: until a compaction empties it, or
+   * the root moves to another conversation (restartNative).
    */
   function suggestCompact(sessionId: string, session: Session, settings: { auto: boolean; threshold: number }) {
     const boundary = session.compactSuggest;
@@ -4484,6 +4485,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       throw error;
     }
     sentCatalogs.delete(session);
+    // Another conversation is another context: the suggestion to compact may come again in it (t-55bb.8).
+    if ((binding ? binding.threadId : result.thread.id) !== session.threadId) session.compactSuggested = false;
     session.threadId = binding ? binding.threadId : result.thread.id;
     if (binding?.base) session.base = binding.base;
     else delete session.base;
