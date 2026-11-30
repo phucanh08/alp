@@ -79,6 +79,90 @@ test('an assignment hears once that its context nears compaction, with no push t
   assert.equal(peer.steered.length, 3);
 });
 
+/** The restore note's section of steers and answers (t-55bb.3), up to the next section. */
+const receivedSection = (note: string) => note.match(/The steers and answers you received after the brief[\s\S]*?(?=\n\n|$)/)?.[0];
+
+test('after a compaction an assignment gets the steers and answers it received after its brief, in order, and they survive an alpd restart', async t => {
+  const defer = teardown(t);
+  const { directory, root, runs } = await project(t);
+  const runtimes: FakeAgent[] = [];
+  const options = { supervisor: false, libraryDir: path.join(directory, 'home'), runLogDir: runs, liveFile: path.join(directory, 'live.json') };
+  const first = createAlpRuntime({ ...options, transport: fakeTransport(runtimes) });
+  defer(() => first.shutdown());
+  await first.open('root', { cwd: root, persist: true });
+  await first.prompt('root', { clientMessageId: 'm1', delivery: 'auto', content: [{ type: 'text', text: 'Go' }] });
+  const main = runtimes[0];
+  const { assignmentId } = await main.call('alp_delegate', { agent: 'peer', task: 'Long work on the parser', wait: false });
+  const peer = runtimes[1];
+  await until(() => peer.started.length === 1);
+
+  await main.call('alp_send', { to: assignmentId, kind: 'steer', body: 'Use the streaming tokenizer, not the regex one.' });
+  await main.call('alp_send', { to: assignmentId, kind: 'note', body: 'FYI the CI is slow today.' });
+  const asked = peer.call('alp_ask', { question: 'Which output format?' });
+  await until(() => main.steered.some(text => /question from peer/.test(text)), 'the question reaches main');
+  const replyTo = main.steered.find(text => /question from peer/.test(text))!.match(/\[(#\d+)\] question from peer/)![1];
+  await main.call('alp_send', { to: assignmentId, kind: 'answer', replyTo, body: 'JSON lines.' });
+  assert.equal((await asked).answer, 'JSON lines.');
+
+  const steers = peer.steered.length;
+  peer.compact(89_000, 12_000);
+  await until(() => peer.steered.length === steers + 1, 'what ALP holds after the compaction');
+  const note = peer.steered.at(-1)!;
+  assert.match(note, /Your assignment from main, as it was given:\nLong work on the parser/);
+  const section = receivedSection(note);
+  assert.ok(section, note);
+  assert.match(section, /- steer from main at [\d:]+Z:\nUse the streaming tokenizer, not the regex one\.\n- answer from main at [\d:]+Z:\nJSON lines\.$/);
+  assert.doesNotMatch(note, /CI is slow/, 'a note is information, not an instruction');
+  assert.ok(note.indexOf('as it was given') < note.indexOf('The steers and answers'), note);
+
+  // alpd restarts while the peer works: the next one still holds what the peer was told.
+  const { runtime: runtimeKind, model } = first.snapshot('root')!;
+  await first.shutdown();
+  const live = JSON.parse(await readFile(options.liveFile, 'utf8'));
+  assert.deepEqual(live.find((entry: Json) => entry.assignmentId === assignmentId).received.map((item: Json) => [item.kind, item.from, item.body]),
+    [['steer', 'main', 'Use the streaming tokenizer, not the regex one.'], ['answer', 'main', 'JSON lines.']]);
+  const next: FakeAgent[] = [];
+  const runtime = createAlpRuntime({ ...options, transport: fakeTransport(next) });
+  defer(() => runtime.shutdown());
+  await runtime.open('root', { cwd: root, persist: true, restore: { agent: 'main', threadId: main.threadId, runtime: runtimeKind, model } });
+  const outcomes = await runtime.recover('root');
+  assert.deepEqual(outcomes.map(outcome => [outcome.assignmentId, outcome.outcome]), [[assignmentId, 'resumed']]);
+  const peerAgain = next.find(agent => agent.threadId === peer.threadId)!;
+  await until(() => peerAgain.turnId, 'the peer continues');
+  const before = peerAgain.steered.length;
+  peerAgain.compact(90_000, 11_000);
+  await until(() => peerAgain.steered.length === before + 1, 'the note after the restart');
+  assert.equal(receivedSection(peerAgain.steered.at(-1)!), section);
+});
+
+test('the steers an assignment gets back after a compaction stay within their bound, newest kept', async t => {
+  const defer = teardown(t);
+  const { directory, root, runs } = await project(t);
+  const runtimes: FakeAgent[] = [];
+  const runtime = createAlpRuntime({ transport: fakeTransport(runtimes), supervisor: false, libraryDir: path.join(directory, 'home'), runLogDir: runs });
+  defer(() => runtime.shutdown());
+  await runtime.open('root', { cwd: root });
+  await runtime.prompt('root', { clientMessageId: 'm1', delivery: 'auto', content: [{ type: 'text', text: 'Go' }] });
+  const main = runtimes[0];
+  const { assignmentId } = await main.call('alp_delegate', { agent: 'peer', task: 'Long work on the parser', wait: false });
+  const peer = runtimes[1];
+  await until(() => peer.started.length === 1);
+  // 25 long steers, each past the per-message cut: far more than the 6000-character section holds.
+  for (let index = 1; index <= 25; index++) {
+    await main.call('alp_send', { to: assignmentId, kind: 'steer', body: `steer ${String(index).padStart(2, '0')} ${'x'.repeat(3000)}` });
+  }
+  const steers = peer.steered.length;
+  peer.compact(89_000, 12_000);
+  await until(() => peer.steered.length === steers + 1, 'what ALP holds after the compaction');
+  const section = receivedSection(peer.steered.at(-1)!)!;
+  assert.ok(section.length <= 6000, `section is ${section.length} characters`);
+  assert.match(section, /steer 25 x+…\n\(\d+ earlier ones left out\)$/);
+  assert.doesNotMatch(section, /steer 21 /, 'older steers make room for newer ones');
+  // Each kept message is cut to 1500 characters.
+  const kept = [...section.matchAll(/steer \d\d x+…/g)].map(match => match[0]);
+  assert.ok(kept.length >= 2 && kept.every(text => text.length === 1500), kept.map(text => text.length).join(','));
+});
+
 test('main is told between turns without a turn, and after a compaction gets its open assignments and tasks again', async t => {
   const defer = teardown(t);
   const { directory, root, runs } = await project(t);

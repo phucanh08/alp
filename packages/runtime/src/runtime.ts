@@ -46,6 +46,7 @@ import type { AlpEvent, AssignmentSnapshot, Envelope, SessionSnapshot, TurnOrigi
 import { live, normalizePaths, overlapping, renderBoard, type Pin } from './board/board.ts';
 import { verifyConfig } from '@anhlp/alp-core/verify';
 import { createLiveBook, type LiveEntry } from './sessions/lifecycle/live.ts';
+import { receivedFrom, remember, renderReceived, type Received } from './sessions/lifecycle/received.ts';
 import { tell } from './_shared/write-error.ts';
 import { promptSafe } from '@anhlp/alp-core/promptsafe';
 import { CHOICES, words, type Words } from './_shared/language.ts';
@@ -1689,6 +1690,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   async function restoreAfterCompaction(sessionId: string, session: Session, checkpoint?: string) {
     const parts = ['Your context was just compacted. In case the summary lost any of it, this is what ALP holds of your work now.'];
     if (session.parent && session.brief) parts.push(`Your assignment from ${session.parentAgent ?? 'your requester'}, as it was given:\n${cut(session.brief, BRIEF_CHARS)}`);
+    const received = session.parent ? renderReceived(session.received) : undefined;
+    if (received) parts.push(received);
     const running = [...session.assignments.values()].filter(assignment => !assignment.finished);
     if (running.length) {
       parts.push('Your assignments still open:\n' + running.map(assignment =>
@@ -3140,9 +3143,20 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       runLog(rootOf(sessionId), { event: 'mail', to: assignment.id, kind: 'answer', from, assignment: assignment.id, replyTo: args.replyTo, body: args.body });
       emit(assignment.id, { type: 'mail', mail: { id: `answer:${args.replyTo}`, kind: 'answer', from, assignment: assignment.id, replyTo: args.replyTo, body: args.body } });
       assignment.ask.resolve(toolResult(true, { status: 'answered', from, answer: args.body }));
+      receive(assignment.id, { kind: 'answer', from, body: args.body, at: Date.now() });
       return toolResult(true, { sent: true, replyTo: args.replyTo });
     }
+    if (args.kind === 'steer') receive(assignment.id, { kind: 'steer', from, body: args.body, at: Date.now() });
     return toolResult(true, { sent: post(assignment.id, { kind: args.kind, from, assignment: assignment.id, body: args.body, ...(args.replyTo ? { replyTo: args.replyTo } : {}) }).id });
+  }
+
+  /** Records a steer or an answer an assignment received, for the note after its compaction; the live book keeps it across a restart. */
+  function receive(childId: string, item: Received) {
+    const child = sessions.get(childId);
+    if (!child?.parent || child.closed) return;
+    child.received = remember(child.received, item);
+    const entry = inFlight.get(childId);
+    if (entry) void inFlight.put({ ...entry, received: child.received });
   }
 
   /** Asks the user; viewers show the question, and answer() or a timeout resolves it. */
@@ -3167,6 +3181,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
         emit(sessionId, { type: 'question.resolved', questionId: question.id, outcome, ...(answer !== undefined ? { answer } : {}) });
         // The requester learns what its assignment settled with the user.
         if (outcome === 'answered' && session.parent) tellRequester(sessionId, session, `I asked the user: "${body}"\nThe user answered: "${answer}"`);
+        if (outcome === 'answered' && answer !== undefined && !approval) receive(sessionId, { kind: 'answer', from: USER, body: answer, at: Date.now() });
         runLog(rootId, { event: 'human.answer', questionId: question.id, sessionId, agent: question.agent, outcome, ...(answer !== undefined ? { answer } : {}), ...(reason ? { reason } : {}) });
         // An approval nobody answered expired (t-43ed): the user is told, and the asking agent hears 'expired', not a rejection.
         const expired = outcome === 'timeout' && !!approval;
@@ -3856,7 +3871,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       child.brief = brief;
       // From here a restarted alpd can continue it: its thread exists.
       void inFlight.put({
-        brief: cut(brief, BRIEF_CHARS),
+        brief: cut(brief, BRIEF_CHARS), ...(child.received ? { received: child.received } : {}),
         assignmentId: childId, rootId, parentId: sessionId, callId: params.callId, agent: args.agent, project, ancestry: [...session.ancestry, args.agent],
         runtime: child.runtimeKind, model: child.mapping.model, threadId: child.threadId, spec: { ...childSpec, thinking: child.mapping.thinking }, delegation: session.delegation,
         mode: childMode, isolation, ...(assignment.taskId ? { taskId: assignment.taskId } : {}), ...(assignment.worktree ? { worktree: assignment.worktree } : {}),
@@ -4865,6 +4880,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       if (sessions.get(id) !== child) throw new Error('Child session was replaced during recovery');
       child.settle = (state, error) => void finishAssignment(entry.parentId, parent, assignment, state, error);
       if (entry.brief) child.brief = entry.brief;
+      const received = receivedFrom(entry.received);
+      if (received) child.received = received;
       if (assignment.taskId && writes(entry.mode)) {
         const task = await getTask(project, assignment.taskId).catch(() => undefined);
         if (task?.paths.length) {

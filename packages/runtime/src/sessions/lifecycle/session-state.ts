@@ -90,6 +90,8 @@ export type Session = {
   lastUserText?: string;
   /** An assignment's brief as its requester gave it, repeated after a compaction. */
   brief?: string;
+  /** The steers and answers it received after the brief, repeated with it after a compaction (t-55bb.3). */
+  received?: import('./received.ts').Received[];
   /** The skills it has used, each logged once (ALPD §59). */
   skillsUsed?: Set<string>;
   /** Skill files beyond SKILL.md the session has read or run, as `<read|run>:<skill>/<relative path>` (skill-resource events). */
