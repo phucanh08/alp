@@ -155,13 +155,13 @@ test('the supervisor digest says which grandchild results main got and which onl
   await until(() => supervisor.started.length === 1, 'the review of main\'s turn');
   const digest = supervisor.started[0].params.input.at(-1).text;
   const line = (id: string) => digest.split('\n').find((text: string) => text.includes(`assignment ${id} `) && !text.includes(' → '));
-  assert.match(line(reviewed.id), /reviewer assignment \S+ completed, handoff complete, verdict FAIL .*: One blocker \(relay to main posted; not yet in main's input\)$/);
+  assert.match(line(reviewed.id), /reviewer assignment \S+ completed, context unknown, result [\d,]+ chars, handoff complete, verdict FAIL .*: One blocker \(relay to main posted; not yet in main's input\)$/);
   // main's completed turn took the relay with the lead's result: the digest says it received it.
   assert.match(digest, new RegExp(`main received the relay of reviewer assignment ${reviewed.id} \\(its result went to lead\\)`));
   assert.doesNotMatch(digest, new RegExp(`received the relay of reviewer assignment ${dropped.id}`));
-  assert.match(line(dropped.id), /reviewer assignment \S+ canceled, no handoff \(Canceled by lead: Not needed\) \(result went to lead, not to main\)$/);
+  assert.match(line(dropped.id), /reviewer assignment \S+ canceled, context unknown, result [\d,]+ chars, no handoff \(Canceled by lead: Not needed\) \(result went to lead, not to main\)$/);
   // Main's own lead: main was its requester, no mark.
-  assert.match(line(leadId), /lead assignment \S+ completed, handoff complete: Reviewed; fixing$/);
+  assert.match(line(leadId), /lead assignment \S+ completed, context unknown, result [\d,]+ chars, handoff complete: Reviewed; fixing$/);
   // The relay itself is not a second digest line.
   assert.doesNotMatch(digest, /mail relay/);
 });
@@ -211,7 +211,7 @@ test('a relay that comes while the root waits in alp_delegate wait: true is in t
   const digest = supervisor.started[0].params.input.at(-1).text;
   const finished = digest.split('\n').find((line: string) => line.includes(`assignment ${reviewerId} `) && !line.includes(' → ')) ?? digest;
   // Posted is not received: the finish line says only that the relay was posted ...
-  assert.match(finished, /reviewer assignment \S+ completed, handoff complete, verdict FAIL .*: One blocker \(relay to main posted; not yet in main's input\)$/);
+  assert.match(finished, /reviewer assignment \S+ completed, context unknown, result [\d,]+ chars, handoff complete, verdict FAIL .*: One blocker \(relay to main posted; not yet in main's input\)$/);
   // ... and the digest says main received it once its completed turn took it.
   assert.match(digest, new RegExp(`main received the relay of reviewer assignment ${reviewerId} \\(its result went to lead\\)`));
 });

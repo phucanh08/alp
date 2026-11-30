@@ -165,6 +165,24 @@ const unstamped = (line: string) => line.replace(/^\[\d\d:\d\d:\d\d\] /, '');
 const span = (ms: number) => ms < 90_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60_000)} min`;
 /** A token count as people say it: 164k, 1M. */
 const thousands = (tokens: number) => tokens >= 1_000_000 && tokens % 1_000_000 < 50_000 ? `${Math.round(tokens / 1_000_000)}M` : `${Math.round(tokens / 1000)}k`;
+/**
+ * The share of its receiver's context window at which the supervisor's digest marks one brief or
+ * result `oversized` (t-55bb.4, ALPD §77): above the median real result on a 200k window (≈0.9%),
+ * below the largest measured one (≈6%).
+ */
+const OVERSIZED_SHARE = 0.03;
+/** Characters per token for the digest's size estimate; the digest marks it with ≈, as an estimate. */
+const CHARS_PER_TOKEN = 4;
+const percent = (ratio: number) => ratio >= 0.1 ? `${Math.round(ratio * 100)}%` : ratio >= 0.001 ? `${Math.round(ratio * 1000) / 10}%` : '<0.1%';
+/** How full a turn left its context, as turn.usage logged it, or `unknown`: never guessed. */
+const contextLine = (fill: unknown) => typeof fill === 'number' ? `context ${percent(fill)}` : 'context unknown';
+/** A brief's or result's size in characters and, when that agent's window is known, its estimated share of it. */
+const sizeLine = (what: string, chars: number, agent: string, window: unknown) => {
+  const size = `${what} ${chars.toLocaleString('en-US')} chars`;
+  if (typeof window !== 'number' || window <= 0) return size;
+  const share = chars / CHARS_PER_TOKEN / window;
+  return `${size} ≈ ${percent(share)} of ${agent}'s ${thousands(window)} window${share >= OVERSIZED_SHARE ? ', oversized' : ''}`;
+};
 
 /** Cuts text to `limit` characters, keeping its lines. */
 const cut = (text: string, limit: number) => text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
@@ -365,7 +383,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       const final = [...session.text.values()].at(-1);
       if (final) session.journal.push(stamp(`${session.mapping.agent.name} final message: ${clip(final, 1500)}`));
       if (session.userWaiting !== undefined && !final) session.journal.push(stamp(`the user's message of ${clock(session.userWaiting)} got no reply in this turn`));
-      session.journal.push(stamp(`turn ended: ${state}${error ? ` (${clip(errorData(error).message, 200)})` : ''}`));
+      session.journal.push(stamp(`turn ended: ${state}${error ? ` (${clip(errorData(error).message, 200)})` : ''}, ${contextLine(lastFill.get(session))}`));
       // Answering the supervisor is not reviewed again, or the two would loop. A turn the user
       // stopped is the user's choice, not main's mistake: a review would only send mail that an
       // interrupted root never wakes for, and its tree would stay busy.
@@ -531,6 +549,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   const denials = new WeakMap<Session, { all: Denial[]; last?: { denied: Denial[]; answered: boolean; mode: string } }>();
   /** The latest model call's token counts in a session's running turn, as its runtime reported them (t-55bb.1): turn.usage logs them when the turn ends. */
   const turnTokens = new WeakMap<Session, { turnId: string; input?: number; cached?: number; output?: number; used?: number }>();
+  /** The fill turn.usage logged for a session's last ended turn, absent when unknown: the supervisor's digest shows it (t-55bb.4). */
+  const lastFill = new WeakMap<Session, number>();
   function notification(
     sessionId: string,
     session: Session,
@@ -985,8 +1005,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     // posted here; a later line says when a completed turn of the root took it (relayResult).
     const routed = !route ? '' : route.relayed ? ` (relay to ${root.mapping.agent.name} posted; not yet in ${root.mapping.agent.name}'s input)` : ` (result went to ${route.requester}, not to ${root.mapping.agent.name})`;
     const line =
-      entry.event === 'assignment.started' ? `${entry.parentAgent} → ${entry.agent} assignment ${entry.assignmentId}${entry.taskId ? ` for task ${entry.taskId}` : ''} (${entry.model}, ${entry.thinking ?? 'default effort'}, ${entry.mode}, ${entry.isolation}${entry.wait ? '' : ', async'}): ${clip(entry.task)}`
-      : entry.event === 'assignment.finished' ? `${entry.agent} assignment ${entry.assignmentId} ${entry.status}${entry.handoff ? `, handoff ${entry.handoff.outcome}${entry.handoff.verdict ? `, ${verdictLine(entry.handoff.verdict)}` : ''}: ${clip(entry.handoff.summary)}` : ', no handoff'}${entry.error ? ` (${clip(entry.error, 200)})` : ''}${entry.handoff?.discovered?.length ? `; discovered: ${clip(entry.handoff.discovered.join('; '))}` : ''}${routed}`
+      entry.event === 'assignment.started' ? `${entry.parentAgent} → ${entry.agent} assignment ${entry.assignmentId}${entry.taskId ? ` for task ${entry.taskId}` : ''} (${entry.model}, ${entry.thinking ?? 'default effort'}, ${entry.mode}, ${entry.isolation}${entry.wait ? '' : ', async'}; ${sizeLine('brief', String(entry.task ?? '').length, entry.parentAgent, entry.requesterWindow)}): ${clip(entry.task)}`
+      : entry.event === 'assignment.finished' ? `${entry.agent} assignment ${entry.assignmentId} ${entry.status}${typeof entry.resultTextChars === 'number' ? `, ${contextLine(entry.fill)}, ${sizeLine('result', entry.resultTextChars, entry.requester, entry.requesterWindow)}` : ''}${entry.handoff ? `, handoff ${entry.handoff.outcome}${entry.handoff.verdict ? `, ${verdictLine(entry.handoff.verdict)}` : ''}: ${clip(entry.handoff.summary)}` : ', no handoff'}${entry.error ? ` (${clip(entry.error, 200)})` : ''}${entry.handoff?.discovered?.length ? `; discovered: ${clip(entry.handoff.discovered.join('; '))}` : ''}${routed}`
       : entry.event === 'mail' && entry.kind !== 'result' && entry.kind !== 'board' && entry.kind !== 'relay' ? `mail ${entry.kind} from ${entry.from}${entry.replyTo ? ` (reply to ${entry.replyTo})` : ''}: ${clip(entry.body ?? '')}`
       : entry.event === 'human.question' ? `${entry.agent} asked the user: ${clip(entry.body)}`
       : entry.event === 'human.answer' ? `user ${entry.outcome} ${entry.questionId}${entry.answer ? `: ${clip(entry.answer)}` : ''}`
@@ -1438,6 +1458,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     const own = tokens?.turnId === turnId ? tokens : undefined;
     const window = session.usage?.contextWindowMaxTokens;
     const fill = own?.used !== undefined && window ? Math.round((own.used / window) * 1000) / 1000 : undefined;
+    if (fill === undefined) lastFill.delete(session);
+    else lastFill.set(session, fill);
     runLog(rootOf(sessionId), {
       event: 'turn.usage', sessionId, agent: session.mapping.agent.name, ...(session.role ? { role: session.role } : {}), model: `${session.runtimeKind}:${session.mapping.model}`, turnId, state,
       ...(own?.input !== undefined ? { input: own.input } : {}),
@@ -3013,6 +3035,10 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       resultChars: JSON.stringify(result).length,
       resultTextChars: renderResult(result).length,
       handoffChars: result.handoff ? JSON.stringify(result.handoff).length : 0,
+      // How full the child's last turn left its context, and whose window the result lands in (t-55bb.4).
+      ...(child && lastFill.has(child) ? { fill: lastFill.get(child) } : {}),
+      requester: parent.mapping.agent.name,
+      ...(parent.usage?.contextWindowMaxTokens ? { requesterWindow: parent.usage.contextWindowMaxTokens } : {}),
     });
     if (!parent.closed) emit(parentId, { type: 'assignment', assignment: assignmentSnapshot(assignment, state) });
 
@@ -3863,6 +3889,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       ...(args.modelReason ? { modelReason: args.modelReason } : {}),
       wait: args.wait === true,
       task: args.task,
+      // The requester's window, against which the digest sizes the brief (t-55bb.4).
+      ...(session.usage?.contextWindowMaxTokens ? { requesterWindow: session.usage.contextWindowMaxTokens } : {}),
       ...(task ? { taskId: task.id } : {}),
     });
     try {

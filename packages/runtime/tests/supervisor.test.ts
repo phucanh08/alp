@@ -490,6 +490,58 @@ test('the digest says when the user\'s message got no reply in main\'s turn', as
   main.finish('');
   await until(() => supervisor.started.length === 1);
   assert.match(supervisor.started[0].params.input.at(-1).text, /the user's message of \d\d:\d\d:\d\d got no reply in this turn/);
+  // A runtime that reported no window: the fill is unknown, and the digest says so instead of guessing.
+  assert.match(supervisor.started[0].params.input.at(-1).text, /turn ended: completed, context unknown/);
+});
+
+// t-55bb.4: the digest shows how full each turn left its context and how large each brief and result
+// is, with its estimated share of the requester's window; at OVERSIZED_SHARE (3%) it says `oversized`,
+// and the supervisor can ask main about it.
+test('the digest shows context fill and brief and result sizes, and marks a result past 3% of the window oversized', async t => {
+  const { root, runtime, runtimes, prompt } = await setup(t);
+  await runtime.open('root', { cwd: root });
+  await until(() => runtimes.length === 2 && runtimes[1].calls.some(call => call.method === 'thread/start'));
+  const [main, supervisor] = runtimes;
+  const usage = (agent: FakeRuntime, totalTokens: number, modelContextWindow: number) =>
+    agent.notification!('thread/tokenUsage/updated', { threadId: agent.threadId, turnId: agent.turnId, tokenUsage: { last: { totalTokens }, total: { totalTokens }, modelContextWindow } });
+  await prompt('m1', 'Find why retries stop');
+  usage(main, 50_000, 200_000);
+  const large = await main.call('alp_delegate', { agent: 'peer', task: 'Read the retry code', mode: 'read-only', wait: false });
+  await until(() => runtimes.length === 3 && runtimes[2].started.length === 1);
+  const big = runtimes[2];
+  // 40,000 characters ≈ 10,000 tokens = 5% of main's 200k window: past the threshold.
+  usage(big, 100_000, 200_000);
+  big.finish('y'.repeat(40_000));
+  assert.equal((await main.call('alp_wait', { assignments: [large.assignmentId] })).events.length, 1);
+  const small = await main.call('alp_delegate', { agent: 'peer', task: 'Read the retry tests', mode: 'read-only', wait: false });
+  await until(() => runtimes.length === 4 && runtimes[3].started.length === 1);
+  // No usage report: the peer's context is unknown.
+  runtimes[3].finish('Tests cover three retries');
+  assert.equal((await main.call('alp_wait', { assignments: [small.assignmentId] })).events.length, 1);
+  main.finish('Retries stop after three attempts');
+  await until(() => supervisor.started.length === 1);
+  const digest: string = supervisor.started[0].params.input.at(-1).text;
+  const line = (pattern: RegExp) => digest.split('\n').find(entry => pattern.test(entry)) ?? assert.fail(`no line matches ${pattern}:\n${digest}`);
+  assert.match(line(/main → peer assignment \S+ .*: Read the retry code$/), /; brief 19 chars ≈ <0\.1% of main's 200k window\): /);
+  const bigLine = line(new RegExp(`peer assignment ${large.assignmentId} completed`));
+  assert.match(bigLine, /completed, context 50%, result [\d,]+ chars ≈ 5(\.\d)?% of main's 200k window, oversized, no handoff/);
+  const smallLine = line(new RegExp(`peer assignment ${small.assignmentId} completed`));
+  assert.match(smallLine, /completed, context unknown, result [\d,]+ chars ≈ [\d.<]+% of main's 200k window, no handoff/);
+  assert.doesNotMatch(smallLine, /oversized/);
+  assert.match(line(/turn ended:/), /turn ended: completed, context 25%$/);
+  // The run log keeps the numbers the lines come from.
+  const runs = path.join(path.dirname(root), 'runs');
+  await until(async () => (await readdir(runs).catch(() => [])).length > 0);
+  const finished = (await readFile(path.join(runs, (await readdir(runs))[0]), 'utf8')).trim().split('\n').map(entry => JSON.parse(entry))
+    .filter(entry => entry.event === 'assignment.finished');
+  assert.deepEqual(finished.map(entry => [entry.assignmentId, entry.fill, entry.requester, entry.requesterWindow]),
+    [[large.assignmentId, 0.5, 'main', 200_000], [small.assignmentId, undefined, 'main', 200_000]]);
+
+  // The supervisor asks about the oversized result; main gets the note in its next turn.
+  assert.ok((await supervisor.call('alp_send', { to: 'parent', kind: 'note', body: `peer assignment ${large.assignmentId} returned an oversized result (≈5% of your window). Why did its brief not ask for a short handoff?` })).sent);
+  supervisor.finish('asked about the oversized result');
+  await until(() => main.started.length === 2);
+  assert.match(main.started[1].params.input.at(-1).text, /note from supervisor[\s\S]*oversized result/);
 });
 
 
