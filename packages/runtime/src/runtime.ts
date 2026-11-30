@@ -3142,8 +3142,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       if (!assignment.ask || args.replyTo !== assignment.ask.id) return toolResult(false, { error: 'No pending question with that replyTo on this assignment' });
       runLog(rootOf(sessionId), { event: 'mail', to: assignment.id, kind: 'answer', from, assignment: assignment.id, replyTo: args.replyTo, body: args.body });
       emit(assignment.id, { type: 'mail', mail: { id: `answer:${args.replyTo}`, kind: 'answer', from, assignment: assignment.id, replyTo: args.replyTo, body: args.body } });
-      assignment.ask.resolve(toolResult(true, { status: 'answered', from, answer: args.body }));
       receive(assignment.id, { kind: 'answer', from, body: args.body, at: Date.now() });
+      assignment.ask.resolve(toolResult(true, { status: 'answered', from, answer: args.body }));
       return toolResult(true, { sent: true, replyTo: args.replyTo });
     }
     if (args.kind === 'steer') receive(assignment.id, { kind: 'steer', from, body: args.body, at: Date.now() });
