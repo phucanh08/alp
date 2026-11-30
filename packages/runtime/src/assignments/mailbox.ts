@@ -124,8 +124,11 @@ export function renderMail(events: PostedMail[], requester?: string, now = Date.
  * An assignment's result as its requester reads it in rendered mail (t-55bb.6): labeled text, not nested
  * JSON. Nothing is dropped or shortened: every field of the result and of its handoff is shown, in full, and
  * a field ALP adds later is shown too (rest). List items, verdict criteria and findings are one per line,
- * so a reader can take each one up on its own; a value of several lines continues indented by two spaces,
- * except the final message, which comes last.
+ * so a reader can take each one up on its own; a value of several lines continues indented by two spaces.
+ * The whole result is then indented by two more spaces, after every line break of any kind, the final
+ * message included: the result is written by the child, and no line of it may begin at the left margin,
+ * where only ALP's own mail labels and MAIL_HEADER begin. So no value, key or final message can pass for
+ * another mail, such as a note "from user" (t-55bb.6 review). JSON escaped this before.
  * The structured result itself stays on the mail event: alp_wait and alp_delegate wait return it as JSON.
  */
 const HANDOFF_ORDER = ['outcome', 'summary', 'verdict', 'candidate', 'scope', 'verification', 'risks', 'discovered', 'ownership'];
@@ -184,7 +187,12 @@ function renderHandoff(handoff: unknown) {
   }).join('\n');
 }
 
-/** Status and handoff first; the final message last, unindented, as it was written, since nothing follows it. */
+/** Every kind of line break a reader may see as one; a CR LF counts once. */
+const BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
+/** Text with every line, the first included, indented by two spaces; the breaks themselves are kept. */
+export const indented = (text: string) => `  ${text.replace(BREAK, brk => `${brk}  `)}`;
+
+/** Status and handoff first; the final message last; all of it indented under the mail's label. */
 export function renderResult(result: Record<string, unknown>) {
   const keys = [...RESULT_FIRST.filter(key => key in result), ...Object.keys(result).filter(key => !RESULT_FIRST.includes(key) && key !== 'output')];
   const lines = keys.map(key => key === 'handoff' ? renderHandoff(result.handoff) : field(key, result[key]));
@@ -192,5 +200,5 @@ export function renderResult(result: Record<string, unknown>) {
     const output = result.output;
     lines.push(typeof output !== 'string' ? field('output', output) : !output ? 'output (final message): none' : `output (final message):\n${output}`);
   }
-  return lines.join('\n');
+  return indented(lines.join('\n'));
 }
