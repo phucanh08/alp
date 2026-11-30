@@ -225,6 +225,40 @@ test('a main reopened after a restart keeps the strategy its run log recorded, a
   assert.deepEqual(await main.call('alp_strategy', { strategy: 'smart', reason: 'Root cause found' }), { strategy: 'smart', previous: 'deep', reason: 'Root cause found' });
 });
 
+test('a lead alpd resumes after a restart keeps the strategy its run log recorded (t-55bb.5)', async t => {
+  const defer = teardown(t);
+  const directory = await mkdtemp(path.join(tmpdir(), 'alp-strategy-'));
+  defer(() => rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const root = path.join(directory, 'project');
+  await initProject(root);
+  await writeFile(path.join(root, '.alp/settings.json'), JSON.stringify({ workflow: { mode: 'cafe', supervisor: false } }));
+  const options = { language: 'English', libraryDir: path.join(directory, 'home'), runLogDir: path.join(directory, 'runs'), liveFile: path.join(directory, 'live.json') };
+  const firstRuntimes: FakeRuntime[] = [];
+  const first = createAlpRuntime({ ...options, transport: fakeTransport(firstRuntimes) });
+  await first.open('root', { cwd: root, persist: true });
+  await first.prompt('root', { clientMessageId: 'm1', delivery: 'auto', content: [{ type: 'text', text: 'Work' }] });
+  await until(() => firstRuntimes[0]?.turnId);
+  const lead = await delegate(firstRuntimes, firstRuntimes[0], 'lead');
+  const leadId = first.status('root')!.sessions.find(session => session.agent === 'lead')!.id;
+  assert.equal((await lead.call('alp_strategy', { strategy: 'deep', reason: 'Race in the scheduler' })).strategy, 'deep');
+  const { runtime: runtimeKind, model } = first.snapshot('root')!;
+  // alpd stops while the lead works: the lead stays in the live file and resumes in the next alpd.
+  await first.shutdown();
+
+  const next: FakeRuntime[] = [];
+  const second = createAlpRuntime({ ...options, transport: fakeTransport(next) });
+  defer(() => second.shutdown());
+  await second.open('root', { cwd: root, persist: true, restore: { agent: 'main', threadId: firstRuntimes[0].threadId, runtime: runtimeKind, model } });
+  const outcomes = await second.recover('root');
+  assert.deepEqual(outcomes.map(outcome => [outcome.assignmentId, outcome.outcome]), [[leadId, 'resumed']]);
+  // main's harness opens first; the lead's is the next one, and its recovery prompt starts a turn.
+  await until(() => next.length === 2 && next[1].turnId);
+  const resumed = next[1];
+  // The strategy came back from the run log: choosing it again changes nothing, and a change is allowed.
+  assert.deepEqual(await resumed.call('alp_strategy', { strategy: 'deep', reason: 'Still deep' }), { strategy: 'deep', unchanged: true });
+  assert.deepEqual(await resumed.call('alp_strategy', { strategy: 'smart', reason: 'Root cause found' }), { strategy: 'smart', previous: 'deep', reason: 'Root cause found' });
+});
+
 test('a steer is a new user turn: it allows the next strategy change', async t => {
   const { root, runtime, runtimes, runLog } = await setup(t, { workflow: { mode: 'pho', supervisor: false } });
   await runtime.open('root', { cwd: root });
