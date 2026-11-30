@@ -497,19 +497,24 @@ test('the digest says when the user\'s message got no reply in main\'s turn', as
 // t-55bb.4: the digest shows how full each turn left its context and how large each brief and result
 // is, with its estimated share of the requester's window; at OVERSIZED_SHARE (3%) it says `oversized`,
 // and the supervisor can ask main about it.
-test('the digest shows context fill and brief and result sizes, and marks a result past 3% of the window oversized', async t => {
+test('the digest shows context fill and brief and result sizes against the working window, and marks a result past 3% of it oversized', async t => {
   const { root, runtime, runtimes, prompt } = await setup(t);
+  // Main works in a configured 200k window although its model reports 1M (gate g3): fill and shares use 200k.
+  const settingsFile = path.join(root, '.alp/settings.json');
+  const settings = JSON.parse(await readFile(settingsFile, 'utf8'));
+  for (const profile of Object.values(settings.team) as Message[]) profile.main.autocompact = 200_000;
+  await writeFile(settingsFile, JSON.stringify(settings));
   await runtime.open('root', { cwd: root });
   await until(() => runtimes.length === 2 && runtimes[1].calls.some(call => call.method === 'thread/start'));
   const [main, supervisor] = runtimes;
   const usage = (agent: FakeRuntime, totalTokens: number, modelContextWindow: number) =>
     agent.notification!('thread/tokenUsage/updated', { threadId: agent.threadId, turnId: agent.turnId, tokenUsage: { last: { totalTokens }, total: { totalTokens }, modelContextWindow } });
   await prompt('m1', 'Find why retries stop');
-  usage(main, 50_000, 200_000);
+  usage(main, 50_000, 1_000_000);
   const large = await main.call('alp_delegate', { agent: 'peer', task: 'Read the retry code', mode: 'read-only', wait: false });
   await until(() => runtimes.length === 3 && runtimes[2].started.length === 1);
   const big = runtimes[2];
-  // 40,000 characters ≈ 10,000 tokens = 5% of main's 200k window: past the threshold.
+  // 40,000 characters ≈ 10,000 tokens = 5% of main's 200k working window (1% of its model's 1M): past the threshold.
   usage(big, 100_000, 200_000);
   big.finish('y'.repeat(40_000));
   assert.equal((await main.call('alp_wait', { assignments: [large.assignmentId] })).events.length, 1);
@@ -536,6 +541,10 @@ test('the digest shows context fill and brief and result sizes, and marks a resu
     .filter(entry => entry.event === 'assignment.finished');
   assert.deepEqual(finished.map(entry => [entry.assignmentId, entry.fill, entry.requester, entry.requesterWindow]),
     [[large.assignmentId, 0.5, 'main', 200_000], [small.assignmentId, undefined, 'main', 200_000]]);
+  // turn.usage keeps the share of the model's own window: 50k of 1M, where the digest says 25% of 200k.
+  const turnUsage = (await readFile(path.join(runs, (await readdir(runs))[0]), 'utf8')).trim().split('\n').map(entry => JSON.parse(entry))
+    .find(entry => entry.event === 'turn.usage' && entry.agent === 'main');
+  assert.deepEqual([turnUsage.window, turnUsage.fill], [1_000_000, 0.05]);
 
   // The supervisor asks about the oversized result; main gets the note in its next turn.
   assert.ok((await supervisor.call('alp_send', { to: 'parent', kind: 'note', body: `peer assignment ${large.assignmentId} returned an oversized result (≈5% of your window). Why did its brief not ask for a short handoff?` })).sent);
@@ -544,6 +553,35 @@ test('the digest shows context fill and brief and result sizes, and marks a resu
   assert.match(main.started[1].params.input.at(-1).text, /note from supervisor[\s\S]*oversized result/);
 });
 
+
+test('a fill belongs to the turn that ended: a later turn or a child cancelled mid-turn without a report shows context unknown', async t => {
+  const { root, runtime, runtimes, prompt } = await setup(t);
+  await runtime.open('root', { cwd: root });
+  await until(() => runtimes.length === 2 && runtimes[1].calls.some(call => call.method === 'thread/start'));
+  const [main, supervisor] = runtimes;
+  const usage = (agent: FakeRuntime, totalTokens: number, modelContextWindow: number) =>
+    agent.notification!('thread/tokenUsage/updated', { threadId: agent.threadId, turnId: agent.turnId, tokenUsage: { last: { totalTokens }, total: { totalTokens }, modelContextWindow } });
+  await prompt('m1', 'Find why retries stop');
+  usage(main, 50_000, 200_000);
+  main.finish('First look done');
+  await until(() => supervisor.started.length === 1);
+  assert.match(supervisor.started[0].params.input.at(-1).text, /turn ended: completed, context 25%/);
+  supervisor.finish('ok');
+  await settle();
+
+  // Main's second turn reports no usage, and a peer it starts is cancelled before any report.
+  await prompt('m2', 'Look again');
+  await until(() => main.started.length === 2);
+  const peer = await main.call('alp_delegate', { agent: 'peer', task: 'Read the retry code', mode: 'read-only', wait: false });
+  await until(() => runtimes.length === 3 && runtimes[2].started.length === 1);
+  await main.call('alp_cancel', { assignmentId: peer.assignmentId });
+  main.finish('Second look done');
+  await until(() => supervisor.started.length === 2);
+  const digest: string = supervisor.started[1].params.input.at(-1).text;
+  assert.match(digest, /turn ended: completed, context unknown/);
+  assert.doesNotMatch(digest, /context 25%/);
+  assert.match(digest, new RegExp(`peer assignment ${peer.assignmentId} canceled, context unknown, result`));
+});
 
 test('issue labels are validated before asking the user to approve a draft', async t => {
   const calls: Message[] = [];
