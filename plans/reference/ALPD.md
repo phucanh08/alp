@@ -1170,7 +1170,7 @@ Goal (D21, C4): know which instructions a session ran with, so a change in behav
 
 - `openSession` passes the thread's `developerInstructions` to `noteInstructions`, which:
   - sets `session.instructionsSha` (12 hex characters of SHA-256), shown on `SessionSnapshot.instructionsSha`;
-  - logs `{ event: 'instructions', sessionId, agent, sha, chars, parts: { project, agent } }`, where `parts` digest the project's ALP.md and the agent's AGENT.md as resolved.
+  - logs `{ event: 'instructions', sessionId, agent, sha, chars, parts }`. `parts.project` and `parts.agent` are `{ sha, chars }`: the digest and length of the project's ALP.md and the agent's AGENT.md as resolved. Since t-55bb.1 (2026-11-30) every other named part of the text is there too, as `{ chars }` (below). Before that, `parts.project` and `parts.agent` were the digests themselves; `alp log` reads both forms.
 - This covers roots, assignments and supervisors. The text itself is never logged, only its digests and length.
 - `alp log` prints `# main instructions 1d892063c42d (ALP.md 850d6389e73b, AGENT.md fb55cfb0852d, 5210 chars)`.
 - Two assignments with the same sha ran with the same instructions. When the sha differs, `parts` tells whether ALP.md or AGENT.md changed; if neither did, something else changed, such as lessons, skills or the profile.
@@ -1180,6 +1180,26 @@ Goal (D21, C4): know which instructions a session ran with, so a change in behav
 - after ALP.md changes, the sha and the project part change while the agent part stays the same.
 
 Two older tests now skip `instructions` entries when they read the run log.
+
+### 34.1 Context telemetry in the run log (t-55bb.1, 2026-11-30)
+
+Goal (epic t-55bb, context engineering): measure what fills each agent's context before changing it. Everything goes into the existing run log; there is no new storage and no protocol or snapshot change.
+
+- **Instruction parts.** `nativeSessionConfig` tags each piece of `developerInstructions` with a name and counts its characters into `parts.<name>.chars`. The separators between pieces are not counted, so the parts add up to slightly less than `chars`. A part that is empty for a session is left out. The names are:
+  - from the resolved agent: `project` (ALP.md), `agent` (AGENT.md), `skills` (the skills index), `lessons` (main's and the supervisor's lessons), `prompt` (the spec's systemPrompt). A mapping without these pieces reports one `instructions` part instead;
+  - for agents and roots: `skillPlugin`, `permissions`, `targetProfiles`, `modelProfiles`, `houseRules` (the Profile line with the team's house rules), `advisors` (the oracle and usage-context line), `supervised`, `issues`, `delegation` (the identity line with the delegation rules), `tasks`, `background`, `board`, `userTools`, `language`, `conduct` (main's unclear-request and reachability rules), `assignment`, and `writeScope` for a shared writer with a write root;
+  - for the supervisor: `identity`, `permissions`, `language`, `lessonFiles`.
+- **`turn.usage`.** Every ended turn logs `{ event: 'turn.usage', sessionId, agent, role?, model, turnId, state, input?, cached?, output?, context?, window?, fill? }`. `model` is the configured model with its runtime, as `assignment.started` names it (`claude:sonnet`). This covers roots, assignments and supervisors, and turns that fail or are cancelled.
+  - `input`, `cached`, `output` and `context` are the counts of the turn's latest model call as its runtime reported them in `thread/tokenUsage/updated` (`last.inputTokens`, `last.cachedInputTokens`, `last.outputTokens`, `last.totalTokens`). They are not sums over the turn.
+  - `window` is the session's latest known `modelContextWindow`. `fill` is `context / window`, rounded to three places: a ratio of the model's window, not of the agent's compaction setting.
+  - A count the runtime did not report is left out, never guessed. A turn with no report of its own has no counts, even when an earlier turn had some. Without a window there is no `fill`.
+  - Codex: its app-server reports all of the counts and the window. Its `inputTokens` include the cached ones.
+  - Claude: `ClaudeTransport` reports `input` as Claude's uncached `input_tokens`, `cached` as `cache_read_input_tokens`, and `context` as input, cache read, cache creation and output together. The window comes with the turn's `result` (`modelUsage[*].contextWindow`, or what `getContextUsage` measured), which the transport now reports before `turn/completed`, so the first turn also has a `fill`.
+  - Other transports (ACP, Antigravity) report what their runtime gives them, with the same rules.
+- **Result sizes.** `assignment.finished` adds `resultChars`, the length of the JSON result its requester's mail carries (`JSON.stringify(result)`), and `handoffChars`, the length of the handoff's JSON within it (0 without a handoff).
+- `alp log` prints `◔ peer turn completed: in 48k (cached 40k), out 2k, context 25% of 200k`, and `no token counts reported` for a turn without counts.
+
+**Evidence.** `packages/runtime/tests/context-telemetry.test.ts` covers the counts of the latest call, absent counts, a turn without its own report, a window without counts, and `resultChars` and `handoffChars` against the mail main got. `instructions.test.ts` checks the part digests and characters and that the parts make up the text. `context.test.ts` checks that Claude reports the window from its result. `packages/client/tests/golden/log.txt` shows the `alp log` lines.
 
 ## 35. Context-fill advisory as built (2026-10-09)
 
