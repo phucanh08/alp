@@ -41,7 +41,7 @@ import { listTeams, teamOf } from '@anhlp/alp-core/teams';
 import { CONFIGURABLE, changesOf, effectiveOf, executablesOf, nativeModelOf, offered, type ConfigureChange, type ConfigureChanges, type EffectiveConfig } from './sessions/configuration/configure.ts';
 import { anyModel, fitEffort, offers, profileModel, runtimeModelId, selectedProfile } from '@anhlp/alp-core/profiles';
 import { LESSONS_FILE, resolveSession, skillDescription, type ResolvedSession, type RuntimeKind, type SessionSpec } from './providers/resolve.ts';
-import { informational, issued, MAIL_BODY_CHARS, MAIL_HEADER, publicEvent, RELAY_CHARS, renderMail, takeBatch, USER, withRelays, type MailEvent } from './assignments/mailbox.ts';
+import { informational, issued, MAIL_BODY_CHARS, MAIL_HEADER, publicEvent, RELAY_CHARS, renderMail, renderResult, takeBatch, USER, withRelays, type MailEvent } from './assignments/mailbox.ts';
 import type { AlpEvent, AssignmentSnapshot, Envelope, SessionSnapshot, TurnOrigin, UserQuestion } from './events.ts';
 import { live, normalizePaths, overlapping, renderBoard, type Pin } from './board/board.ts';
 import { verifyConfig } from '@anhlp/alp-core/verify';
@@ -2656,7 +2656,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       // its next prompt instead of starving the event loop with immediate retries.
       if (!steered && session.active === turnId) event.defer = true;
     }
-    if (!received) deliver(sessionId, session);
+    // Mail beyond this batch (one result larger than a batch goes alone) follows at once, not at the turn's end (t-55bb.6).
+    if (!received || hasActiveMail(session)) deliver(sessionId, session);
   }
 
   /** Queued behind client operations, so a wake never races a user prompt or an interrupt. */
@@ -3008,8 +3009,9 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       assignmentId: assignment.id,
       durationMs: Date.now() - assignment.startedAt,
       ...result,
-      // What the result costs its requester's context (t-55bb.1): the JSON its mail carries, and the handoff within it.
+      // What the result costs its requester's context (t-55bb.1): the JSON alp_wait returns, the text rendered mail shows (t-55bb.6), and the handoff's JSON.
       resultChars: JSON.stringify(result).length,
+      resultTextChars: renderResult(result).length,
       handoffChars: result.handoff ? JSON.stringify(result.handoff).length : 0,
     });
     if (!parent.closed) emit(parentId, { type: 'assignment', assignment: assignmentSnapshot(assignment, state) });

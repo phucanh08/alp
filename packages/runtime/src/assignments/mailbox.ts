@@ -48,13 +48,23 @@ export function replayedNotice(text: string, at: string | number | undefined) {
 /** Mail first delivered this long after it was posted says when it was posted. */
 export const MAIL_LATE_MS = 10 * 60_000;
 
+/**
+ * What an event costs a batch: its JSON (what alp_wait returns), with its result counted as the longer of
+ * its JSON and its rendered text (what a wake or a steer shows; a tiny result is longer as text), so a
+ * batch stays within the budget either way (t-55bb.6). The envelope's JSON is longer than the mail's label.
+ */
+function chars(event: MailEvent) {
+  const json = JSON.stringify(publicEvent(event)).length;
+  return event.result ? json + Math.max(0, renderResult(event.result).length - JSON.stringify(event.result).length) : json;
+}
+
 /** Oldest undelivered events accepted by `accept`, within the batch budget; never empty when one matches. */
 export function takeBatch(mail: MailEvent[], accept: (event: MailEvent) => boolean, limit = MAIL_BATCH_CHARS) {
   const batch: MailEvent[] = [];
   let size = 0;
   for (const event of mail) {
     if (event.deliveredTurn || !accept(event)) continue;
-    const length = JSON.stringify(publicEvent(event)).length;
+    const length = chars(event);
     if (batch.length && size + length > limit) break;
     batch.push(event);
     size += length;
@@ -67,11 +77,11 @@ export function takeBatch(mail: MailEvent[], accept: (event: MailEvent) => boole
  * the order they were posted: a relay rides with the mail that ends a wait, never ends it itself.
  */
 export function withRelays(mail: MailEvent[], batch: MailEvent[], limit = MAIL_BATCH_CHARS) {
-  let size = batch.reduce((total, event) => total + JSON.stringify(publicEvent(event)).length, 0);
+  let size = batch.reduce((total, event) => total + chars(event), 0);
   const relays: MailEvent[] = [];
   for (const event of mail) {
     if (event.kind !== 'relay' || event.deliveredTurn || event.defer || batch.includes(event)) continue;
-    const length = JSON.stringify(publicEvent(event)).length;
+    const length = chars(event);
     if (size + length > limit) break;
     relays.push(event);
     size += length;
@@ -105,7 +115,82 @@ export function renderMail(events: PostedMail[], requester?: string, now = Date.
       : `assignment ${event.assignment}`]
       .concat(event.replyTo ? [`reply to ${event.replyTo}`] : [], repeat(event))
       .join(', ');
-    return `${label}:\n${event.body ?? JSON.stringify(event.result)}`;
+    return `${label}:\n${event.body ?? (event.result ? renderResult(event.result) : '')}`;
   });
   return [header, ...lines].join('\n\n');
+}
+
+/*
+ * An assignment's result as its requester reads it in rendered mail (t-55bb.6): labeled text, not nested
+ * JSON. Nothing is dropped or shortened: every field of the result and of its handoff is shown, in full, and
+ * a field ALP adds later is shown too (rest). List items, verdict criteria and findings are one per line,
+ * so a reader can take each one up on its own; a value of several lines continues indented by two spaces,
+ * except the final message, which comes last.
+ * The structured result itself stays on the mail event: alp_wait and alp_delegate wait return it as JSON.
+ */
+const HANDOFF_ORDER = ['outcome', 'summary', 'verdict', 'candidate', 'scope', 'verification', 'risks', 'discovered', 'ownership'];
+const RESULT_FIRST = ['status', 'error', 'handoff'];
+
+const scalar = (value: unknown) => typeof value === 'string' ? value : JSON.stringify(value) ?? String(value);
+const continued = (text: string) => text.replace(/\n/g, '\n  ');
+/** `key: value` on one line, or `key:` and the value's lines indented beneath it. */
+function line(key: string, value: unknown) {
+  const text = scalar(value);
+  return text.includes('\n') ? `${key}:\n  ${continued(text)}` : `${key}: ${text}`;
+}
+const list = (key: string, items: unknown[]) => [`${key}:`, ...items.map(item => `- ${continued(scalar(item))}`)].join('\n');
+
+/** Any other value: scalars on one line, a list of short words on one line, objects field by field. */
+function field(key: string, value: unknown): string {
+  if (Array.isArray(value)) {
+    if (!value.length) return `${key}: none`;
+    return value.every(item => typeof item === 'string' && !item.includes('\n') && !item.includes(', '))
+      ? `${key} (${value.length}): ${value.join(', ')}`
+      : list(key, value);
+  }
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value);
+    return entries.length ? entries.map(([name, item]) => field(`${key}.${name}`, item)).join('\n') : `${key}: {}`;
+  }
+  return line(key, value);
+}
+
+function renderVerdict(verdict: Record<string, any>) {
+  const { result, criteria, findings, ...rest } = verdict;
+  const lines = [`verdict: ${String(result).toUpperCase()}`];
+  if (Array.isArray(criteria)) {
+    lines.push('criteria:', ...criteria.map(({ criterion, result: judged, evidence, ...more }: Record<string, unknown>) =>
+      `- [${judged}] ${continued(scalar(criterion))}\n  evidence: ${continued(scalar(evidence))}${Object.keys(more).length ? `\n  ${continued(JSON.stringify(more))}` : ''}`));
+  }
+  if (Array.isArray(findings) && findings.length) {
+    lines.push('findings:', ...findings.map(({ severity, where, problem, fix, ...more }: Record<string, unknown>) =>
+      `- [${severity}] ${continued(scalar(where))}: ${continued(scalar(problem))}${fix !== undefined ? `\n  fix: ${continued(scalar(fix))}` : ''}${Object.keys(more).length ? `\n  ${continued(JSON.stringify(more))}` : ''}`));
+  }
+  for (const [key, value] of Object.entries(rest)) lines.push(field(`verdict.${key}`, value));
+  return lines.join('\n');
+}
+
+function renderHandoff(handoff: unknown) {
+  if (handoff === null || handoff === undefined) return 'handoff: none filed';
+  if (typeof handoff !== 'object' || Array.isArray(handoff)) return field('handoff', handoff);
+  const value = handoff as Record<string, unknown>;
+  const keys = [...HANDOFF_ORDER.filter(key => key in value), ...Object.keys(value).filter(key => !HANDOFF_ORDER.includes(key))];
+  return keys.map(key => {
+    const item = value[key];
+    if (key === 'outcome') return `handoff: ${scalar(item)}`;
+    if (key === 'verdict' && item && typeof item === 'object' && !Array.isArray(item)) return renderVerdict(item as Record<string, unknown>);
+    if (Array.isArray(item)) return item.length ? list(key, item) : `${key}: none`;
+    return field(key, item);
+  }).join('\n');
+}
+
+/** Status and handoff first; the final message last, unindented, as it was written, since nothing follows it. */
+export function renderResult(result: Record<string, unknown>) {
+  const keys = [...RESULT_FIRST.filter(key => key in result), ...Object.keys(result).filter(key => !RESULT_FIRST.includes(key) && key !== 'output')];
+  const lines = keys.map(key => key === 'handoff' ? renderHandoff(result.handoff) : field(key, result[key]));
+  if ('output' in result) {
+    const output = result.output;
+    lines.push(typeof output !== 'string' ? field('output', output) : !output ? 'output (final message): none' : `output (final message):\n${output}`);
+  }
+  return lines.join('\n');
 }
