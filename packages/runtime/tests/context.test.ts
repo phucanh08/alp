@@ -260,6 +260,7 @@ test('Claude reports the window and compaction point it resolved, and no guessed
   transport.onNotification((method, params) => method === 'thread/tokenUsage/updated' && seen.push(params.tokenUsage));
   transport.activeTurn = 'turn-1';
   const assistant = (usage: object) => ({ type: 'assistant', parent_tool_use_id: null, message: { id: `m${seen.length}`, content: [], usage } });
+  transport.handle({ type: 'system', subtype: 'init', model: 'claude-opus-5-5' });
   transport.handle(assistant({ input_tokens: 1000, cache_read_input_tokens: 90_000, cache_creation_input_tokens: 4000, output_tokens: 5000 }));
   transport.handle({ type: 'result', subtype: 'success', is_error: false, modelUsage: { 'claude-opus-5-5': { contextWindow: 1_000_000 } } });
   transport.handle(assistant({ input_tokens: 10, output_tokens: 10 }));
@@ -276,6 +277,49 @@ test('Claude reports the window and compaction point it resolved, and no guessed
   transport.handle(assistant({ input_tokens: 10, output_tokens: 10 }));
   assert.deepEqual(seen.at(-1).modelContextWindow, 400_000);
   assert.equal(seen.at(-1).autoCompactTokens, 367_000);
+});
+
+// t-55bb.1 review: modelUsage lists every model the query called; only the session model's entry is its window.
+test('Claude takes the window of the session\'s own model from a result, never a subagent\'s or the largest', async () => {
+  const windows = async (setup: (transport: ClaudeInternals) => Promise<void> | void, modelUsage: Json) => {
+    const transport = new ClaudeTransport(process.execPath, tmpdir(), process.env) as unknown as ClaudeInternals;
+    const seen: Json[] = [];
+    transport.onNotification((method, params) => method === 'thread/tokenUsage/updated' && seen.push(params.tokenUsage));
+    transport.activeTurn = 'turn-1';
+    await setup(transport);
+    transport.handle({ type: 'result', subtype: 'success', is_error: false, total_cost_usd: 0.01, modelUsage });
+    return seen.at(-1).modelContextWindow;
+  };
+  const both = { 'claude-haiku-5-5': { contextWindow: 200_000 }, 'claude-opus-5-5[1m]': { contextWindow: 1_000_000 } };
+  // A haiku session whose query also ran a larger subagent model: haiku's entry, not the max.
+  assert.equal(await windows(t => t.handle({ type: 'system', subtype: 'init', model: 'claude-haiku-5-5' }), both), 200_000);
+  // A suffixed key, or an entry priced as the model, still matches it.
+  assert.equal(await windows(t => t.handle({ type: 'system', subtype: 'init', model: 'claude-opus-5-5' }), both), 1_000_000);
+  assert.equal(await windows(t => t.handle({ type: 'system', subtype: 'init', model: 'claude-haiku-5-5' }), { 'us.anthropic.claude-haiku-5-5': { contextWindow: 200_000, canonicalModel: 'claude-haiku-5-5' }, 'claude-opus-5-5': { contextWindow: 1_000_000 } }), 200_000);
+  // No entry for the session's model: no window, so turn.usage has no fill.
+  assert.equal(await windows(t => t.handle({ type: 'system', subtype: 'init', model: 'claude-sonnet-5-5' }), both), undefined);
+  assert.equal(await windows(() => {}, both), undefined);
+  // A measured window stays even with auto-compact off, when Claude gives no compaction point.
+  assert.equal(await windows(async t => {
+    t.handle({ type: 'system', subtype: 'init', model: 'claude-haiku-5-5' });
+    t.query = { getContextUsage: async () => ({ rawMaxTokens: 150_000, maxTokens: 150_000, autoCompactThreshold: 140_000, isAutoCompactEnabled: false }) };
+    await t.measureContext();
+  }, { 'claude-haiku-5-5': { contextWindow: 200_000 } }), 150_000);
+});
+
+test('Claude leaves a token count it did not send absent, never a 0', () => {
+  const transport = new ClaudeTransport(process.execPath, tmpdir(), process.env) as unknown as ClaudeInternals;
+  const seen: Json[] = [];
+  transport.onNotification((method, params) => method === 'thread/tokenUsage/updated' && seen.push(params.tokenUsage.last));
+  transport.activeTurn = 'turn-1';
+  const assistant = (usage: object) => ({ type: 'assistant', parent_tool_use_id: null, message: { id: `m${seen.length}`, content: [], usage } });
+  // No cache counts: no cached count, and the context is the input and output.
+  transport.handle(assistant({ input_tokens: 10, output_tokens: 5 }));
+  // No output count: what the context holds is unknown.
+  transport.handle(assistant({ input_tokens: 10, cache_read_input_tokens: 300 }));
+  // No count at all: no report.
+  transport.handle(assistant({}));
+  assert.deepEqual(seen, [{ totalTokens: 15, inputTokens: 10, outputTokens: 5 }, { inputTokens: 10, cachedInputTokens: 300 }]);
 });
 
 // t-7679.12: each token report becomes the session's usage, sent as a usage event and kept in its snapshot.

@@ -73,6 +73,25 @@ type NativeConfig = {
 export { claudeSandboxAvailable };
 
 /** One turn-input part as Claude's: text, or a data-URL image as a base64 image block. */
+/**
+ * The context window of the model a Claude session runs, from a result's modelUsage (t-55bb.1):
+ * the entry keyed by, or priced as, one of the session's model names (the init message's, then the
+ * configured one). modelUsage lists every model the query called, a subagent's too, so no other
+ * entry is the session's window; without a match there is none.
+ */
+function sessionModelWindow(modelUsage: unknown, models: Array<string | undefined>): number | undefined {
+  if (!modelUsage || typeof modelUsage !== 'object') return undefined;
+  const entries = Object.entries(modelUsage as Record<string, any>);
+  const bare = (name: string) => name.replace(/\[[^\]]*\]$/, '');
+  for (const model of models) {
+    if (!model) continue;
+    const entry = entries.find(([key, value]) => key === model || bare(key) === bare(model) || value?.canonicalModel === bare(model))?.[1];
+    const window = entry?.contextWindow;
+    if (typeof window === 'number' && Number.isFinite(window) && window > 0) return window;
+  }
+  return undefined;
+}
+
 export function claudeContent(part: any) {
   const image = part?.type === 'image' && typeof part.url === 'string' ? /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(part.url) : null;
   if (part?.type === 'image' && !image) throw new Error('Claude takes images as inline base64 PNG, JPEG, GIF or WebP only');
@@ -178,6 +197,10 @@ export class ClaudeTransport {
   /** The model's context window and the fill at which Claude compacts it, as Claude reports them (ALPD §57). */
   private contextWindow?: number;
   private compactAt?: number;
+  /** Whether getContextUsage gave the window; a result's modelUsage then never replaces it. */
+  private windowMeasured = false;
+  /** The model Claude's init message says this query runs with. */
+  private nativeModel?: string;
   /** The compaction running now, from its start to its boundary. */
   private compaction?: string;
   /** The plugin directory that loads the agent's skills, removed on close. */
@@ -531,7 +554,10 @@ export class ClaudeTransport {
     const usage: any = await optionalRead(async () => this.query?.getContextUsage({ detail: 'summary' }), 60_000);
     if (!usage) return;
     const window = usage.rawMaxTokens ?? usage.maxTokens;
-    if (typeof window === 'number' && window > 0) this.contextWindow = window;
+    if (typeof window === 'number' && window > 0) {
+      this.contextWindow = window;
+      this.windowMeasured = true;
+    }
     this.compactAt = usage.isAutoCompactEnabled !== false && typeof usage.autoCompactThreshold === 'number' && usage.autoCompactThreshold > 0 ? usage.autoCompactThreshold : undefined;
   }
 
@@ -600,7 +626,10 @@ export class ClaudeTransport {
     }
     if (message.type === 'assistant' && message.error === 'rate_limit') this.limitedTurn = true;
     // The model Claude Code says it runs this query with (its init message), so ALP can show it took a configured one (§12.9).
-    if (message.type === 'system' && message.subtype === 'init' && typeof (message as any).model === 'string') this.emit('alp/nativeModel', { threadId: this.threadId, model: (message as any).model });
+    if (message.type === 'system' && message.subtype === 'init' && typeof (message as any).model === 'string') {
+      this.nativeModel = (message as any).model;
+      this.emit('alp/nativeModel', { threadId: this.threadId, model: (message as any).model });
+    }
     // A compaction, reported as Codex reports one: a contextCompaction item from start to end (ALPD §57).
     if (message.type === 'system' && (message.subtype === 'status' || message.subtype === 'compact_boundary')) {
       const system = message as any;
@@ -624,9 +653,19 @@ export class ClaudeTransport {
     // Until Claude has said what its window is, ALP does not guess one (ALPD §57).
     const usage = message.type === 'assistant' && !message.parent_tool_use_id ? (message.message as any).usage : undefined;
     if (usage) {
-      const totalTokens = (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.output_tokens ?? 0);
-      const last = { totalTokens, inputTokens: usage.input_tokens ?? 0, cachedInputTokens: usage.cache_read_input_tokens ?? 0, outputTokens: usage.output_tokens ?? 0 };
-      this.emit('thread/tokenUsage/updated', {
+      // A count Claude did not send stays absent, never a 0 (t-55bb.1): the total is left out when no count came.
+      const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+      const inputTokens = count(usage.input_tokens), cachedInputTokens = count(usage.cache_read_input_tokens);
+      const creationTokens = count(usage.cache_creation_input_tokens), outputTokens = count(usage.output_tokens);
+      // What the context holds needs the input and the output; a cache count the API left out is no cache use.
+      const context = inputTokens !== undefined && outputTokens !== undefined ? inputTokens + (cachedInputTokens ?? 0) + (creationTokens ?? 0) + outputTokens : undefined;
+      const last = {
+        ...(context !== undefined ? { totalTokens: context } : {}),
+        ...(inputTokens !== undefined ? { inputTokens } : {}),
+        ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+        ...(outputTokens !== undefined ? { outputTokens } : {}),
+      };
+      if (Object.keys(last).length) this.emit('thread/tokenUsage/updated', {
         threadId: this.threadId, turnId: this.activeTurn,
         tokenUsage: { last, total: last, modelContextWindow: this.contextWindow ?? null, ...(this.compactAt ? { autoCompactTokens: this.compactAt } : {}) },
       });
@@ -634,9 +673,10 @@ export class ClaudeTransport {
     if (message.type === 'result') {
       // The session's cost so far, as Claude counts it; a viewer shows it with the context meter.
       const cost = (message as any).total_cost_usd;
-      const windows = Object.values((message as any).modelUsage ?? {}).map((entry: any) => entry?.contextWindow).filter((value): value is number => typeof value === 'number' && value > 0);
       // Only when it was not measured: the measured window may be the setting's, smaller than the model's.
-      if (windows.length && !this.compactAt) this.contextWindow = Math.max(...windows);
+      // modelUsage lists every model the query called, subagents' too: only the session model's entry is its window.
+      const window = this.windowMeasured ? undefined : sessionModelWindow((message as any).modelUsage, [this.nativeModel, this.config?.model]);
+      if (window) this.contextWindow = window;
       // The window goes with the cost, before the turn ends: the first turn's turn.usage can then say how full the context is (t-55bb.1).
       const tokenUsage = {
         ...(typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? { totalCostUsd: cost } : {}),
