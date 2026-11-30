@@ -534,16 +534,23 @@ test('the digest shows context fill and brief and result sizes against the worki
   assert.match(smallLine, /completed, context unknown, result [\d,]+ chars ≈ [\d.<]+% of main's 200k window, no handoff/);
   assert.doesNotMatch(smallLine, /oversized/);
   assert.match(line(/turn ended:/), /turn ended: completed, context 25%$/);
-  // The run log keeps the numbers the lines come from.
+  // The run log keeps the numbers the lines come from. Its writes are queued, so wait until both results and main's turn.usage are on disk.
   const runs = path.join(path.dirname(root), 'runs');
-  await until(async () => (await readdir(runs).catch(() => [])).length > 0);
-  const finished = (await readFile(path.join(runs, (await readdir(runs))[0]), 'utf8')).trim().split('\n').map(entry => JSON.parse(entry))
-    .filter(entry => entry.event === 'assignment.finished');
+  const runLog = async (): Promise<Message[]> => {
+    const files = await readdir(runs).catch(() => []);
+    if (!files.length) return [];
+    return (await readFile(path.join(runs, files[0]), 'utf8')).trim().split('\n').filter(Boolean).map(entry => JSON.parse(entry));
+  };
+  await until(async () => {
+    const entries = await runLog();
+    return entries.filter(entry => entry.event === 'assignment.finished').length === 2 && entries.some(entry => entry.event === 'turn.usage' && entry.agent === 'main');
+  });
+  const logged = await runLog();
+  const finished = logged.filter(entry => entry.event === 'assignment.finished');
   assert.deepEqual(finished.map(entry => [entry.assignmentId, entry.fill, entry.requester, entry.requesterWindow]),
     [[large.assignmentId, 0.5, 'main', 200_000], [small.assignmentId, undefined, 'main', 200_000]]);
   // turn.usage keeps the share of the model's own window: 50k of 1M, where the digest says 25% of 200k.
-  const turnUsage = (await readFile(path.join(runs, (await readdir(runs))[0]), 'utf8')).trim().split('\n').map(entry => JSON.parse(entry))
-    .find(entry => entry.event === 'turn.usage' && entry.agent === 'main');
+  const turnUsage = logged.find(entry => entry.event === 'turn.usage' && entry.agent === 'main');
   assert.deepEqual([turnUsage.window, turnUsage.fill], [1_000_000, 0.05]);
 
   // The supervisor asks about the oversized result; main gets the note in its next turn.
@@ -581,6 +588,25 @@ test('a fill belongs to the turn that ended: a later turn or a child cancelled m
   assert.match(digest, /turn ended: completed, context unknown/);
   assert.doesNotMatch(digest, /context 25%/);
   assert.match(digest, new RegExp(`peer assignment ${peer.assignmentId} canceled, context unknown, result`));
+});
+
+test('a child cancelled mid-turn shows the fill its open turn reported: closing it ends that turn first', async t => {
+  const { root, runtime, runtimes, prompt } = await setup(t);
+  await runtime.open('root', { cwd: root });
+  await until(() => runtimes.length === 2 && runtimes[1].calls.some(call => call.method === 'thread/start'));
+  const [main, supervisor] = runtimes;
+  const usage = (agent: FakeRuntime, totalTokens: number, modelContextWindow: number) =>
+    agent.notification!('thread/tokenUsage/updated', { threadId: agent.threadId, turnId: agent.turnId, tokenUsage: { last: { totalTokens }, total: { totalTokens }, modelContextWindow } });
+  await prompt('m1', 'Find why retries stop');
+  const peer = await main.call('alp_delegate', { agent: 'peer', task: 'Read the retry code', mode: 'read-only', wait: false });
+  await until(() => runtimes.length === 3 && runtimes[2].started.length === 1);
+  usage(runtimes[2], 60_000, 200_000);
+  await settle();
+  await main.call('alp_cancel', { assignmentId: peer.assignmentId });
+  main.finish('Cancelled the read');
+  await until(() => supervisor.started.length === 1);
+  // 60k of the peer's 200k window, reported in the turn that was open when main cancelled it.
+  assert.match(supervisor.started[0].params.input.at(-1).text, new RegExp(`peer assignment ${peer.assignmentId} canceled, context 30%, result`));
 });
 
 test('issue labels are validated before asking the user to approve a draft', async t => {
