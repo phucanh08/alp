@@ -3,7 +3,7 @@
   "agent": "reviewer",
   "runtime": "claude",
   "threadId": "thread-sample-1",
-  "sessionId": "alp-child-0c2d9936-b2f8-4f7c-9d5b-d9e2c96c90e9",
+  "sessionId": "alp-child-00000000-0000-4000-8000-000000000002",
   "status": "completed",
   "handoff": {
    "outcome": "complete",
@@ -79,11 +79,11 @@
   "agent": "lead",
   "runtime": "claude",
   "threadId": "thread-sample-2",
-  "sessionId": "alp-child-fc973066-283f-4e5f-aa31-25c5c6508c64",
+  "sessionId": "alp-child-00000000-0000-4000-8000-000000000004",
   "status": "completed",
   "handoff": {
    "outcome": "complete",
-   "summary": "Acceptance (3) repeated on the FINAL head df7ff00e: PASS. Real agy conversation 3 of 3 (antigravity:gemini-3.8-flash-high, --team pho --agent main --mode workspace-write). Session cli-d14c8e74-c4ac-4e34-b94c-5827cc5e74ef, agy thread 73734b58-f52b-45b0-9b2e-62fad548bd0c, 16:49:08–16:49:47Z. Main opened bug-loop through alp_skill_read (SKILL.md, 3719 bytes), ran node test.js (EXIT_CODE:1, AssertionError -1 !== 5), edited add.js (a-b → a+b), and re-ran it (EXIT_CODE:0, 'test passed'). It answered in Vietnamese, the turn ended completed, and there were 0 denials. The worktree is unchanged at df7ff00e.",
+   "summary": "Acceptance (3) repeated on the FINAL head df7ff00e: PASS. Real agy conversation 3 of 3 (antigravity:gemini-3.8-flash-high, --team pho --agent main --mode workspace-write). Session cli-00000000-0000-4000-8000-00000000000a, agy thread 00000000-0000-4000-8000-00000000000b, 16:49:08–16:49:47Z. Main opened bug-loop through alp_skill_read (SKILL.md, 3719 bytes), ran node test.js (EXIT_CODE:1, AssertionError -1 !== 5), edited add.js (a-b → a+b), and re-ran it (EXIT_CODE:0, 'test passed'). It answered in Vietnamese, the turn ended completed, and there were 0 denials. The worktree is unchanged at df7ff00e.",
    "candidate": [
     "PR #419, head df7ff00e28038fe4b8b8d319173de4988d12985c: no new commit; this assignment only re-ran acceptance (3)"
    ],
@@ -92,15 +92,15 @@
    ],
    "verification": [
     "Worktree before: rev-parse HEAD = df7ff00e28038fe4b8b8d319173de4988d12985c, status --short empty. Build: `pnpm run build` exit 0 (alp-cli 0.0.1-beta.14 + core bundles). Worktree after the run: same HEAD and status --short still empty.",
-    "Isolation: scratch alpd pid 58396 = /usr/local/Cellar/node/26.3.0/bin/node /private/tmp/alp-t-4b59/packages/cli/dist/alpd.js. Lock file: pid 58396, socket /tmp/t-4b59-lead2/home/.alp/alpd.sock. Process env (ps eww): HOME=/tmp/t-4b59-lead2/home, ALP_HOME=/tmp/t-4b59-lead2/home/.alp, PATH=/tmp/t-4b59-lead2/bin:/usr/bin:/bin:/usr/sbin:/sbin (bin holds only a node symlink; no claude/codex), ALP_CLAUDE_BIN=/usr/bin/false, ALP_CODEX_BIN=/usr/bin/false. The CLI ran under env -i with the same vars. agy pid 60013 (parent 58396) was the only process with HOME=/Users/dev, set via the scratch provider env. Its ALP_HOME and PATH were scratch.",
-    "agy argv (pid 60013): /Users/dev/.local/bin/agy --input-format stream-json --output-format stream-json --add-dir /tmp/t-4b59-lead2/ws --disable-slash-commands --mode accept-edits --sandbox --settings {toolPermission:proceed-in-sandbox, enableTerminalSandbox:true, trustedWorkspaces:[ws, /private ws], permissions:{allow:[mcp(alp/*)]}} --model gemini-3.8-flash-high. No skills path is in the argv.",
+    "Isolation: scratch alpd pid 11111 = /usr/local/Cellar/node/26.3.0/bin/node /private/tmp/alp-t-0000/packages/cli/dist/alpd.js. Lock file: pid 11111, socket /tmp/t-4b59-lead2/home/.alp/alpd.sock. Process env (ps eww): HOME=/tmp/t-4b59-lead2/home, ALP_HOME=/tmp/t-4b59-lead2/home/.alp, PATH=/tmp/t-4b59-lead2/bin:/usr/bin:/bin:/usr/sbin:/sbin (bin holds only a node symlink; no claude/codex), ALP_CLAUDE_BIN=/usr/bin/false, ALP_CODEX_BIN=/usr/bin/false. The CLI ran under env -i with the same vars. agy pid 22222 (parent 11111) was the only process with HOME=/Users/dev, set via the scratch provider env. Its ALP_HOME and PATH were scratch.",
+    "agy argv (pid 22222): /Users/dev/.local/bin/agy --input-format stream-json --output-format stream-json --add-dir /tmp/t-4b59-lead2/ws --disable-slash-commands --mode accept-edits --sandbox --settings {toolPermission:proceed-in-sandbox, enableTerminalSandbox:true, trustedWorkspaces:[ws, /private ws], permissions:{allow:[mcp(alp/*)]}} --model gemini-3.8-flash-high. No skills path is in the argv.",
     "Tool sequence (alp run --json events): update_steps; call_mcp_tool alp/alp_skill_read {skill:bug-loop} returned file SKILL.md, bytes 3719; alp_strategy rush; shell `node test.js; echo EXIT_CODE:$?` printed AssertionError -1 !== 5 and EXIT_CODE:1; alp_board; read_file ws/test.js and ws/add.js; read_file /Users/dev/.gemini/antigravity-cli/mcp/alp/alp_pin.json (agy's own tool-schema cache, allowed, see discovered); alp_pin claim {kind,body,paths:[add.js]} pinned p-bc8ec693 (valid args this time); edit_file ws/add.js; shell `node test.js; echo EXIT_CODE:$?` printed 'test passed: add(2, 3) === 5' and EXIT_CODE:0; final assistant message. (agy's shell wrapper reports 'Command exited with code 0' for both, because of the trailing echo; the real test exit codes are the EXIT_CODE lines.)",
     "Final answer (verbatim start): '- **Skill đã dùng**: `bug-loop` (đã mở và áp dụng quy trình qua `alp_skill_read`). - **Nội dung đã sửa**: … từ `return a - b;` thành `return a + b;`. - **Exit code của test**: Trước khi sửa: `1` (AssertionError: `-1 !== 5`) Sau khi sửa: `0`'.",
-    "turn.ended {state: completed}, turnId cb3eba1b-f620-4e9e-935b-6dd0a3ff7f46. No event contains denied or permission-failed text. Event types seen: session.opened, ready, item, prompt.accepted, turn.started, usage, pin, turn.ended.",
-    "Run log home/.alp/runs/cli-d14c8e74….jsonl has exactly 1 skill event: {ts:2026-11-26T16:49:20.135Z, event:skill, agent:main, skill:bug-loop, via:tool}.",
+    "turn.ended {state: completed}, turnId 00000000-0000-4000-8000-00000000000c. No event contains denied or permission-failed text. Event types seen: session.opened, ready, item, prompt.accepted, turn.started, usage, pin, turn.ended.",
+    "Run log home/.alp/runs/cli-0000000a….jsonl has exactly 1 skill event: {ts:2026-11-26T16:49:20.135Z, event:skill, agent:main, skill:bug-loop, via:tool}.",
     "I checked independently afterwards: ws/add.js holds `return a + b;`, `node test.js` exits 0, and git diff shows only add.js (1+/1-).",
-    "~/.gemini/config/mcp_config.json sha256 43d2cf80135dd79944bacc231adaf075f8b79799c9d758e753c5098b9b28395a both before and after the run. Nothing deleted under ~/.gemini, and no credential read or copied. agy wrote its usual state, including conversations/73734b58-….db.",
-    "Cleanup: `alp daemon stop` stopped scratch alpd; pids 58396 and 60013 are gone, and pgrep finds no process referencing t-4b59-lead2. Scratch /tmp/t-4b59-lead2 and /tmp/t-4b59-lead2-build.log were removed by exact path."
+    "~/.gemini/config/mcp_config.json sha256 0000000000000000000000000000000000000000000000000000000000000000 both before and after the run. Nothing deleted under ~/.gemini, and no credential read or copied. agy wrote its usual state, including conversations/0000000b-….db.",
+    "Cleanup: `alp daemon stop` stopped scratch alpd; pids 11111 and 22222 are gone, and pgrep finds no process referencing t-4b59-lead2. Scratch /tmp/t-4b59-lead2 and /tmp/t-4b59-lead2-build.log were removed by exact path."
    ],
    "risks": [
     "Supervisor session (runtime claude) failed at once with 'Claude Code process exited with code 1'. This is by design of the isolation (ALP_CLAUDE_BIN=/usr/bin/false), as in run 2. Supervisor behaviour on this path is not covered by the real run.",
@@ -110,19 +110,19 @@
    "discovered": [
     "In workspace-write, agy itself read /Users/dev/.gemini/antigravity-cli/mcp/alp/alp_pin.json (outside the workspace, under the real HOME) and was allowed. It did this to look up the alp_pin schema, then called alp_pin correctly. So agy's own tool-schema cache dir is readable even though other outside reads are denied. This is relevant to t-ffa1 (containment of agy reads) and explains the run-2 alp_pin arg errors, now self-corrected (board p-e2ef19bb item 1). Information for t-ffa1; no change here."
    ],
-   "ownership": "The worktree /private/tmp/alp-t-4b59 stays clean at df7ff00e and is KEPT for PR #419. No board claim was pinned (no tracked path changed). No peer, reviewer or oracle was started. Real agy conversations used: 3 of 3. Scratch was deleted and no process is left.",
+   "ownership": "The worktree /private/tmp/alp-t-0000 stays clean at df7ff00e and is KEPT for PR #419. No board claim was pinned (no tracked path changed). No peer, reviewer or oracle was started. Real agy conversations used: 3 of 3. Scratch was deleted and no process is left.",
    "verdict": {
     "result": "pass",
     "criteria": [
      {
       "criterion": "(3) Real agy run on final head df7ff00e, workspace-write: opens a skill via alp_skill_read, edits, runs the test, answers",
       "result": "pass",
-      "evidence": "Session cli-d14c8e74-c4ac-4e34-b94c-5827cc5e74ef, thread 73734b58-f52b-45b0-9b2e-62fad548bd0c. alp_skill_read bug-loop returned SKILL.md, 3719 bytes. The test went EXIT_CODE 1→0 and add.js was edited. turn.ended completed, 0 denials. Run log: skill bug-loop via tool."
+      "evidence": "Session cli-00000000-0000-4000-8000-00000000000a, thread 00000000-0000-4000-8000-00000000000b. alp_skill_read bug-loop returned SKILL.md, 3719 bytes. The test went EXIT_CODE 1→0 and add.js was edited. turn.ended completed, 0 denials. Run log: skill bug-loop via tool."
      },
      {
       "criterion": "Isolation as in run 2; mcp_config unchanged; worktree unchanged",
       "result": "pass",
-      "evidence": "Scratch alpd pid 58396 from the worktree dist, with scratch env (verified with ps eww). Only agy had the real HOME. mcp_config sha 43d2cf80… before and after. HEAD df7ff00e, status empty."
+      "evidence": "Scratch alpd pid 11111 from the worktree dist, with scratch env (verified with ps eww). Only agy had the real HOME. mcp_config sha 43d2cf80… before and after. HEAD df7ff00e, status empty."
      }
     ]
    }
@@ -138,7 +138,7 @@
   "agent": "lead",
   "runtime": "claude",
   "threadId": "thread-sample-3",
-  "sessionId": "alp-child-c3f1491b-36be-4d9c-ba22-434e131d7547",
+  "sessionId": "alp-child-00000000-0000-4000-8000-000000000003",
   "status": "completed",
   "handoff": {
    "outcome": "complete",
@@ -172,7 +172,7 @@
   "agent": "peer",
   "runtime": "claude",
   "threadId": "thread-sample-4",
-  "sessionId": "alp-child-015ca9ef-ddc4-493d-8d2a-1c3ca8ff253b",
+  "sessionId": "alp-child-00000000-0000-4000-8000-000000000001",
   "status": "completed",
   "handoff": {
    "outcome": "complete",
@@ -180,7 +180,7 @@
    "candidate": [
     "8d3a48b5bbc21e2ae5c2417041791bfc0ee42945 refactor(desktop): e2e and icon script to strict TypeScript (renames)",
     "153b565e refactor(desktop): e2e and icon script to strict TypeScript (types)",
-    "base 152472f01f74337cc344493331377a94760fa49d (confirmed after fetch + reset); worktree /Users/dev/.alp/worktrees/alp-child-015ca9ef-ddc4-493d-8d2a-1c3ca8ff253b, branch not pushed"
+    "base 152472f01f74337cc344493331377a94760fa49d (confirmed after fetch + reset); worktree /Users/dev/.alp/worktrees/alp-child-00000000-0000-4000-8000-000000000001, branch not pushed"
    ],
    "scope": [
     "Converted with git mv: apps/desktop/e2e/{browser,desktop-feel,install,owner,packaged,shell,shortcut-capture}.spec.mjs → .ts, e2e/support.mjs → .ts, scripts/icon.mjs → .ts",
@@ -222,7 +222,7 @@
   },
   "output": "The desktop e2e and icon script are now strict TypeScript in two local commits, 8d3a48b5 (renames) and 153b565e (types). The converted run gives the same result as base (31 tests, 30 pass, 1 skipped), and I filed the handoff to lead. The type check passes with only the root install, as lead asked; I had to add a small `e2e/electron-fuses.d.ts` for that, which wasn't in the brief, and `packaged.spec` was not run because it needs a DMG.",
   "worktree": {
-   "branch": "alp/alp-child-015ca9ef-ddc4-493d-8d2a-1c3ca8ff253b",
+   "branch": "alp/alp-child-00000000-0000-4000-8000-000000000001",
    "base": "b4425e103b32a9b1afee8db29ff029a87d703a13",
    "commit": "153b565ec8d6c9e51f6652d26eb608057b1ae836",
    "files": [
