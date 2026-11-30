@@ -1485,6 +1485,19 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     });
   }
 
+  /**
+   * How full a session and each of its running assignments are (t-55bb.5, ALPD §78): the share of each
+   * one's working window its last reported usage holds, as contextReport measures it; `unknown` when no
+   * usage was reported yet or a compaction emptied it. Never estimated.
+   */
+  function contextFills(session: Session) {
+    const ratio = (fill: number | undefined) => typeof fill === 'number' && Number.isFinite(fill) ? Math.round(fill * 100) / 100 : 'unknown';
+    const running = [...session.assignments.entries()]
+      .filter(([, assignment]) => !assignment.finished)
+      .map(([childId, assignment]) => ({ assignment: assignment.id, agent: assignment.agent, fill: ratio(sessions.get(childId)?.contextFill) }));
+    return { self: ratio(session.contextFill), ...(running.length ? { running } : {}) };
+  }
+
   function contextReport(sessionId: string, session: Session, usage: any) {
     const used = usage?.last?.totalTokens;
     const window = usage?.modelContextWindow;
@@ -5350,6 +5363,9 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       // Each turn's own model list keeps the live catalog current (t-e5ee).
       feedCatalog(orchestration);
       const snapshot = { ...orchestration as Record<string, unknown> };
+      // Main and lead weigh how full they and their running children are when delegating (t-55bb.5).
+      const fills = choosesStrategy(session.mapping, session.parentAgent, session.role) ? contextFills(session) : undefined;
+      if (fills) snapshot.contextFill = fills;
       const catalogHash = Array.isArray(snapshot.models)
         ? createHash('sha256').update(JSON.stringify([snapshot.runtime, snapshot.catalogAvailable, snapshot.catalogComplete, snapshot.models])).digest('hex')
         : undefined;
