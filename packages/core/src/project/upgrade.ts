@@ -80,7 +80,8 @@ const teamV1 = {
     'f920b505cda38c90f7014827352225846b6b1e35a40675e2f5d01b03cee250ce', // cdbc297
     '10e22e451264a901a7ad62e04189a91fae70940a62f4646f22c1135244986d03', // cc9215e
     '6c306170ee5218313c93dc8bc1049e1dd9daf401073fda4c476ff4b5630765ab', // 1f827c6
-    '6cef391d0c26f37a1ce7a4b5842f6f9b88564abca9a39b13107f353d2448eacc'], // t-6dc5 research pack
+    '6cef391d0c26f37a1ce7a4b5842f6f9b88564abca9a39b13107f353d2448eacc', // t-6dc5 research pack
+    'f1f7852ca922404268877b0eaae7308a6c1b4197c13a72158d555a79d6d2faf4'], // t-55bb.4 sizes and duplicated research
 };
 /** The hashes above, by project-relative path, so a test can hold the list to the templates. */
 export const shippedRoleHashes = teamV1;
