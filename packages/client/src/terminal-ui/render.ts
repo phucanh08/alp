@@ -101,8 +101,14 @@ export function renderLog(rootId: string, entries: LogEntry[]): string[] {
         break;
       case 'turn.usage': {
         // A count the runtime did not report is absent (t-55bb.1); a turn with none says so.
+        // Codex's input count includes its cached tokens; Claude's does not, so the line says which (ALPD §34.1).
+        const runtime = String(entry.model ?? '').split(':')[0];
+        const cached = entry.cached === undefined ? ''
+          : runtime === 'codex' ? ` incl. ${tokens(entry.cached)} cached`
+          : runtime === 'claude' ? ` + ${tokens(entry.cached)} cached`
+          : `, cached ${tokens(entry.cached)}`;
         const counts = [
-          entry.input !== undefined ? `in ${tokens(entry.input)}${entry.cached !== undefined ? ` (cached ${tokens(entry.cached)})` : ''}` : '',
+          entry.input !== undefined ? `in ${tokens(entry.input)}${cached}` : entry.cached !== undefined ? `cached ${tokens(entry.cached)}` : '',
           entry.output !== undefined ? `out ${tokens(entry.output)}` : '',
           entry.fill !== undefined ? `context ${Math.round(entry.fill * 100)}% of ${tokens(entry.window)}` : '',
         ].filter(Boolean);
