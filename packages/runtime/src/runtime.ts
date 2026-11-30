@@ -560,8 +560,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   const denials = new WeakMap<Session, { all: Denial[]; last?: { denied: Denial[]; answered: boolean; mode: string } }>();
   /** The latest model call's token counts in a session's running turn, as its runtime reported them (t-55bb.1): turn.usage logs them when the turn ends. */
   const turnTokens = new WeakMap<Session, { turnId: string; input?: number; cached?: number; output?: number; used?: number }>();
-  /** The fill turn.usage logged for a session's last ended turn, absent when unknown: the supervisor's digest shows it (t-55bb.4). */
-  // How full each session's last ENDED turn left its working window, cleared when a turn starts (t-55bb.4).
+  /** How full a session's last ended turn left its working window, absent when unknown and cleared when a turn starts: the supervisor's digest shows it (t-55bb.4). */
   const lastFill = new WeakMap<Session, number>();
   function notification(
     sessionId: string,
