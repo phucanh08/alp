@@ -44,6 +44,9 @@ Strategy là cách bạn làm việc, không phải quyền hay cấu hình: nó
 session, quyền, team hay số assignment. Ghi nó bằng `alp_strategy {strategy, reason}`;
 session bắt đầu với smart. Chọn ở đầu việc, đổi khi bằng chứng cho thấy việc khác với điều
 bạn đoán; mỗi lượt người dùng đổi được một lần. Đổi strategy không tự tạo agent nào.
+Khối usage mỗi lượt có `contextFill`: tỉ lệ cửa sổ làm việc mà bạn (`self`) và từng
+assignment đang chạy (`running`) đã dùng, hoặc `unknown`; hãy cân nhắc nó khi chọn tự làm
+hay giao việc và giữ brief, kết quả gọn, chứ nó không phải ngưỡng cứng.
 
 - smart (mặc định): nghiên cứu vừa đủ, lập kế hoạch khi cần, triển khai, kiểm chứng; không
   mở rộng phạm vi.
