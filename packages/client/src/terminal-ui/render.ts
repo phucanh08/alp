@@ -95,6 +95,16 @@ export function renderLog(rootId: string, entries: LogEntry[]): string[] {
       case 'instructions':
         text = `# ${entry.agent} instructions ${entry.sha} (ALP.md ${entry.parts?.project}, AGENT.md ${entry.parts?.agent}, ${entry.chars} chars)`;
         break;
+      case 'turn.usage': {
+        // A count the runtime did not report is absent (t-55bb.1); a turn with none says so.
+        const counts = [
+          entry.input !== undefined ? `in ${tokens(entry.input)}${entry.cached !== undefined ? ` (cached ${tokens(entry.cached)})` : ''}` : '',
+          entry.output !== undefined ? `out ${tokens(entry.output)}` : '',
+          entry.fill !== undefined ? `context ${Math.round(entry.fill * 100)}% of ${tokens(entry.window)}` : '',
+        ].filter(Boolean);
+        text = `◔ ${entry.agent} turn ${entry.state}: ${counts.length ? counts.join(', ') : 'no token counts reported'}`;
+        break;
+      }
       case 'context':
         // Before 0.6 the advice came at 60% and 80% of the window (ALPD §35); since, once near compaction (§57).
         text = entry.level === 'soon'

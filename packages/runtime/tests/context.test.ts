@@ -265,7 +265,9 @@ test('Claude reports the window and compaction point it resolved, and no guessed
   transport.handle(assistant({ input_tokens: 10, output_tokens: 10 }));
   // Sub-agent messages are not the session's own context.
   transport.handle({ ...assistant({ input_tokens: 500_000, output_tokens: 1 }), parent_tool_use_id: 'tool-1' });
-  assert.deepEqual(seen.map(usage => [usage.last.totalTokens, usage.modelContextWindow, usage.autoCompactTokens]), [[100_000, null, undefined], [20, 1_000_000, undefined]]);
+  assert.deepEqual(seen.filter(usage => usage.last).map(usage => [usage.last.totalTokens, usage.modelContextWindow, usage.autoCompactTokens]), [[100_000, null, undefined], [20, 1_000_000, undefined]]);
+  // The result says the window before its turn ends (t-55bb.1), so the first turn's turn.usage has a fill.
+  assert.deepEqual(seen[1], { modelContextWindow: 1_000_000 });
 
   // What getContextUsage says wins over a result's window: the setting may make it smaller.
   transport.query = { getContextUsage: async () => ({ rawMaxTokens: 400_000, maxTokens: 400_000, autoCompactThreshold: 367_000, isAutoCompactEnabled: true }) };
