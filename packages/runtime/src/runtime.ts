@@ -166,22 +166,33 @@ const span = (ms: number) => ms < 90_000 ? `${Math.max(1, Math.round(ms / 1000))
 /** A token count as people say it: 164k, 1M. */
 const thousands = (tokens: number) => tokens >= 1_000_000 && tokens % 1_000_000 < 50_000 ? `${Math.round(tokens / 1_000_000)}M` : `${Math.round(tokens / 1000)}k`;
 /**
- * The share of its receiver's context window at which the supervisor's digest marks one brief or
- * result `oversized` (t-55bb.4, ALPD §77): above the median real result on a 200k window (≈0.9%),
- * below the largest measured one (≈6%).
+ * The share of its receiver's working window (workingWindow) at which the supervisor's digest marks
+ * one brief or result `oversized` (t-55bb.4, ALPD §77): above the median real result on a 200k window
+ * (≈0.9%), below the largest measured one (≈6%).
  */
 const OVERSIZED_SHARE = 0.03;
 /** Characters per token for the digest's size estimate; the digest marks it with ≈, as an estimate. */
 const CHARS_PER_TOKEN = 4;
 const percent = (ratio: number) => ratio >= 0.1 ? `${Math.round(ratio * 100)}%` : ratio >= 0.001 ? `${Math.round(ratio * 1000) / 10}%` : '<0.1%';
-/** How full a turn left its context, as turn.usage logged it, or `unknown`: never guessed. */
+/** How full a turn left its working window, or `unknown`: never guessed. */
 const contextLine = (fill: unknown) => typeof fill === 'number' ? `context ${percent(fill)}` : 'context unknown';
-/** A brief's or result's size in characters and, when that agent's window is known, its estimated share of it. */
+/** A brief's or result's size in characters and, when that agent's working window is known, its estimated share of it. */
 const sizeLine = (what: string, chars: number, agent: string, window: unknown) => {
   const size = `${what} ${chars.toLocaleString('en-US')} chars`;
   if (typeof window !== 'number' || window <= 0) return size;
   const share = chars / CHARS_PER_TOKEN / window;
   return `${size} ≈ ${percent(share)} of ${agent}'s ${thousands(window)} window${share >= OVERSIZED_SHARE ? ', oversized' : ''}`;
+};
+/**
+ * The window a session works in (t-55bb.4 gate g3, ALPD §77): its configured autocompact or context
+ * setting, capped by the window its model reported, as contextReport measures main's fill; unknown
+ * until the model reports a window.
+ */
+const workingWindow = (session: Session) => {
+  const window = session.usage?.contextWindowMaxTokens;
+  if (typeof window !== 'number' || window <= 0) return undefined;
+  const { autocompact, context } = session.mapping;
+  return Math.min(typeof autocompact === 'number' ? autocompact : typeof context === 'number' ? context : window, window);
 };
 
 /** Cuts text to `limit` characters, keeping its lines. */
@@ -550,6 +561,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   /** The latest model call's token counts in a session's running turn, as its runtime reported them (t-55bb.1): turn.usage logs them when the turn ends. */
   const turnTokens = new WeakMap<Session, { turnId: string; input?: number; cached?: number; output?: number; used?: number }>();
   /** The fill turn.usage logged for a session's last ended turn, absent when unknown: the supervisor's digest shows it (t-55bb.4). */
+  // How full each session's last ENDED turn left its working window, cleared when a turn starts (t-55bb.4).
   const lastFill = new WeakMap<Session, number>();
   function notification(
     sessionId: string,
@@ -624,6 +636,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     if (method === 'turn/started') {
       if (!session.active && params.turn?.id) {
         session.active = params.turn.id;
+        lastFill.delete(session);
         emit(sessionId, { type: 'turn.started', turnId: params.turn.id, origin: 'runtime' });
       }
       return;
@@ -1458,8 +1471,10 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     const own = tokens?.turnId === turnId ? tokens : undefined;
     const window = session.usage?.contextWindowMaxTokens;
     const fill = own?.used !== undefined && window ? Math.round((own.used / window) * 1000) / 1000 : undefined;
-    if (fill === undefined) lastFill.delete(session);
-    else lastFill.set(session, fill);
+    // The digest's fill is against the working window, as the size shares are; turn.usage keeps the model's.
+    const working = workingWindow(session);
+    if (own?.used !== undefined && working) lastFill.set(session, Math.round((own.used / working) * 1000) / 1000);
+    else lastFill.delete(session);
     runLog(rootOf(sessionId), {
       event: 'turn.usage', sessionId, agent: session.mapping.agent.name, ...(session.role ? { role: session.role } : {}), model: `${session.runtimeKind}:${session.mapping.model}`, turnId, state,
       ...(own?.input !== undefined ? { input: own.input } : {}),
@@ -3035,10 +3050,10 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       resultChars: JSON.stringify(result).length,
       resultTextChars: renderResult(result).length,
       handoffChars: result.handoff ? JSON.stringify(result.handoff).length : 0,
-      // How full the child's last turn left its context, and whose window the result lands in (t-55bb.4).
-      ...(child && lastFill.has(child) ? { fill: lastFill.get(child) } : {}),
+      // How full the child's last ended turn left its working window (none while a turn is open), and whose working window the result lands in (t-55bb.4).
+      ...(child && !child.active && lastFill.has(child) ? { fill: lastFill.get(child) } : {}),
       requester: parent.mapping.agent.name,
-      ...(parent.usage?.contextWindowMaxTokens ? { requesterWindow: parent.usage.contextWindowMaxTokens } : {}),
+      ...(workingWindow(parent) ? { requesterWindow: workingWindow(parent) } : {}),
     });
     if (!parent.closed) emit(parentId, { type: 'assignment', assignment: assignmentSnapshot(assignment, state) });
 
@@ -3889,8 +3904,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       ...(args.modelReason ? { modelReason: args.modelReason } : {}),
       wait: args.wait === true,
       task: args.task,
-      // The requester's window, against which the digest sizes the brief (t-55bb.4).
-      ...(session.usage?.contextWindowMaxTokens ? { requesterWindow: session.usage.contextWindowMaxTokens } : {}),
+      // The requester's working window, against which the digest sizes the brief (t-55bb.4).
+      ...(workingWindow(session) ? { requesterWindow: workingWindow(session) } : {}),
       ...(task ? { taskId: task.id } : {}),
     });
     try {
@@ -5466,6 +5481,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
         prompt.delivery !== 'steer'
       ) {
         session.active = turnId;
+        lastFill.delete(session);
         emit(sessionId, { type: 'turn.started', turnId, origin });
       }
     } finally {
