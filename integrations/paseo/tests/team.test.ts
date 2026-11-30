@@ -341,11 +341,15 @@ test('child files a structured handoff; parent gets it with only the final messa
   assert.deepEqual(value.handoff, { ...handoff, outcome: 'complete' });
   assert.equal(value.output, 'PROOF_1');
   let lines = [];
-  for (let i = 0; i < 200 && lines.length < 2; i++) {
+  for (let i = 0; i < 200 && !lines.some(entry => entry.event === 'assignment.finished'); i++) {
     lines = (await readFile(path.join(runLogDir, 'root.jsonl'), 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.event !== 'instructions');
     await new Promise(resolve => setTimeout(resolve, 5));
   }
-  const [started, finished] = lines;
+  // The peer's turn ends before its result is delivered, so its turn.usage (t-55bb.1) sits between the two lifecycle lines.
+  assert.deepEqual(lines.slice(0, 3).map(entry => entry.event), ['assignment.started', 'turn.usage', 'assignment.finished']);
+  const [started, usage, finished] = lines;
+  assert.equal(usage.sessionId, started.assignmentId);
+  assert.equal(usage.agent, 'peer');
   assert.equal(started.event, 'assignment.started');
   assert.equal(started.rootSessionId, 'root');
   assert.equal(started.parentAgent, 'main');
