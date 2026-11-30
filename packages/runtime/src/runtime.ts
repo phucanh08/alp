@@ -198,6 +198,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   const sessions = new Map<string, Session>();
   // Only internally initiated, accepted compact inputs may be hidden on replay.
   // Keep ownership across native thread restarts; closing an owner releases all its records.
+  const sentCatalogs = new WeakMap<Session, { hash?: string }>();
   const compactEchoes = new Map<Session, Map<string, string>>();
   const inputDigest = (parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
   /** Queue slots preparing a scheduled prompt, before its native turn/start. */
@@ -1506,6 +1507,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     const agent = session.mapping.agent.name;
     runLog(rootOf(sessionId), { event: 'compacted', sessionId, agent, ...trigger, ...tokens, ...(failed ? { failed: true, ...(item.error ? { error: String(item.error) } : {}) } : {}) });
     if (failed) { if (session.compacting?.phase === 'native') compactFailed(sessionId, session, item.error ? String(item.error) : 'the runtime could not compact'); return; }
+    sentCatalogs.delete(session);
     session.contextLevel = 0;
     if (session.supervisor) session.journal.push(stamp(`${agent}'s context was compacted`));
     const checkpoint = session.compacting?.phase === 'native' ? session.compacting.checkpoint : undefined;
@@ -4390,6 +4392,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       finishPending();
       throw error;
     }
+    sentCatalogs.delete(session);
     session.threadId = binding ? binding.threadId : result.thread.id;
     if (binding?.base) session.base = binding.base;
     else delete session.base;
@@ -5200,9 +5203,21 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     }
 
     try {
+      // A compact or restart can invalidate this record while the transport is answering.
+      const sent = sentCatalogs.get(session) ?? {};
+      sentCatalogs.set(session, sent);
       const orchestration = session.runtime.orchestrationContext ? await session.runtime.orchestrationContext().catch(() => ({ available: false })) : { available: false };
       // Each turn's own model list keeps the live catalog current (t-e5ee).
       feedCatalog(orchestration);
+      const snapshot = { ...orchestration as Record<string, unknown> };
+      const catalogHash = Array.isArray(snapshot.models)
+        ? createHash('sha256').update(JSON.stringify([snapshot.runtime, snapshot.catalogAvailable, snapshot.catalogComplete, snapshot.models])).digest('hex')
+        : undefined;
+      if (catalogHash && sent.hash === catalogHash) {
+        delete snapshot.models;
+        delete snapshot.catalogAvailable;
+        delete snapshot.catalogComplete;
+      }
       // Main starts each turn knowing what waits for its acceptance and what is ready.
       const tasks = prompt.delivery !== 'steer' && !session.parent && session.mapping.agent.name === mainOf(session.mapping)
         ? await releaseOrphansOnce(session.mapping.agent.projectRoot, sessionId).then(() => checkGatesOften(session.mapping.agent.projectRoot)).then(() => loadTasks(session.mapping.agent.projectRoot)).then(({ tasks, errors }) => taskDigest(tasks, errors), () => '')
@@ -5222,7 +5237,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       const invoked = session.runtimeKind === 'codex' && origin === 'user' && prompt.delivery !== 'steer'
         ? session.mapping.agent.skills.find(skill => text.match(/^\/(\S+)(?:\s|$)/)?.[1] === skill.name) : undefined;
       const nativeInput = [
-        { type: 'text', text: promptSafe(CATALOG + JSON.stringify({ inputLayout, ...(orchestration as object), ...(listed.length ? { attachments: listed } : {}) })), text_elements: [] },
+        { type: 'text', text: promptSafe(CATALOG + JSON.stringify({ inputLayout, ...snapshot, ...(listed.length ? { attachments: listed } : {}) })), text_elements: [] },
         ...before,
         {
           type: 'text',
@@ -5276,6 +5291,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
           ? session.active!
           : result.turn.id;
 
+      sent.hash = catalogHash;
       if (internalCompact) {
         const echoes = compactEchoes.get(session) ?? new Map<string, string>();
         echoes.set(`${session.threadId}:${turnId}`, inputDigest(nativeInput.flatMap(part => 'text' in part ? [String(part.text)] : [])));
