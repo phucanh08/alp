@@ -6,6 +6,7 @@ import { createLogger } from '@anhlp/alp-core/log';
 import type { RuntimeKind, SessionSpec } from '../../providers/resolve.ts';
 import type { Worktree } from '../../assignments/isolation/workspace.ts';
 import { tell } from '../../_shared/write-error.ts';
+import type { Received } from './received.ts';
 
 /**
  * Assignments that are running, kept on disk so the next alpd can continue them
@@ -42,6 +43,8 @@ export type LiveEntry = {
   startedAt: number;
   /** The brief it was given, repeated to it after a compaction (ALPD §57). */
   brief?: string;
+  /** The steers and answers it received since, repeated with the brief (t-55bb.3). */
+  received?: Received[];
   /** The alpd process that wrote the entry; another epoch means an earlier alpd. */
   epoch: string;
 };
