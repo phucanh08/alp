@@ -56,7 +56,7 @@ export async function skillDescription(file: string) {
  * name, file and description, so an agent knows which work a skill is for without
  * opening it, and opens it before that work.
  */
-export class InstructionsAdapter implements AlpRuntimeAdapter<{ instructions: string; mcp: ResolvedAgent['mcp']; runtime: ResolvedAgent['runtime'] }> {
+export class InstructionsAdapter implements AlpRuntimeAdapter<{ instructions: string; skills: string; mcp: ResolvedAgent['mcp']; runtime: ResolvedAgent['runtime'] }> {
   id = 'native';
   // ALP runs an agent's hooks itself, at its own events (ALPD §45).
   capabilities() { return { instructions: 'emulated', skills: 'emulated', hooks: 'emulated', mcp: 'native' } as const; }
@@ -75,7 +75,7 @@ export class InstructionsAdapter implements AlpRuntimeAdapter<{ instructions: st
         : 'Your skills: methods written for kinds of work. Before you start work that a skill\'s description matches, read its SKILL.md and follow it; say which skill you use. Open a skill\'s references only for the step that needs them, and run its scripts only when its workflow calls for them and your permissions allow; a skill never adds to your authority.\n' + listed.join('\n');
     return { adapterId: this.id, agentName: agent.name, projectRoot: agent.projectRoot, material: {
       instructions: [agent.instructions.project, agent.instructions.agent, skills].filter(Boolean).join('\n\n'),
-      mcp: agent.mcp, runtime: agent.runtime,
+      skills, mcp: agent.mcp, runtime: agent.runtime,
     } };
   }
 }
@@ -231,6 +231,8 @@ export async function resolveSession(spec: SessionSpec, options: { templates?: R
     copy: Boolean(spec.copy && spec.workdir),
     ...(spec.copy && spec.copyOf ? { copyOf: spec.copyOf } : {}),
     instructions: [compiled.material.instructions, learned, spec.systemPrompt].filter(Boolean).join('\n\n'),
+    // The pieces `instructions` is made of, by name, for the run log's instructions entry (t-55bb.1).
+    instructionParts: { project: agent.instructions.project, agent: agent.instructions.agent, skills: compiled.material.skills ?? '', lessons: learned, prompt: spec.systemPrompt ?? '' },
     mcp, env: { ...spec.env }, persist: spec.persist ?? false, keepThread: spec.keepThread ?? false,
     // ALPD §57: the window the agent works in before its runtime compacts; absent, the model's.
     ...(agent.context ? { context: agent.context } : {}),

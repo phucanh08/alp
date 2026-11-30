@@ -4151,8 +4151,9 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
         );
       }
 
-      const nativeConfig = await configOf(session);
-      noteInstructions(sessionId, session, nativeConfig.developerInstructions);
+      const instructionParts: Record<string, number> = {};
+      const nativeConfig = await configOf(session, instructionParts);
+      noteInstructions(sessionId, session, nativeConfig.developerInstructions, instructionParts);
 
       // A Claude fork or rewind that has not had its first prompt yet is made from its base (§12.7).
       const base = mapping.threadId ? spec.restore?.base : undefined;
@@ -4288,20 +4289,25 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   /**
    * Records which instructions a session runs with (ALPD §34): a short digest of the
    * whole text, and of the project's ALP.md and the agent's AGENT.md that go into it,
-   * so a change in behaviour can be traced to the file that changed.
+   * so a change in behaviour can be traced to the file that changed; and how many
+   * characters each named part holds (t-55bb.1), so it shows what fills the context.
    */
-  function noteInstructions(sessionId: string, session: Session, instructions: string) {
+  function noteInstructions(sessionId: string, session: Session, instructions: string, chars: Record<string, number> = {}) {
     const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
     const { project, agent } = session.mapping.agent.instructions;
     session.instructionsSha = digest(instructions);
+    const parts: Record<string, { sha?: string; chars: number }> = {
+      project: { sha: digest(project), chars: chars.project ?? 0 },
+      agent: { sha: digest(agent), chars: chars.agent ?? 0 },
+    };
+    for (const [name, count] of Object.entries(chars)) if (!Object.hasOwn(parts, name)) parts[name] = { chars: count };
     runLog(rootOf(sessionId), {
-      event: 'instructions', sessionId, agent: session.mapping.agent.name, sha: session.instructionsSha, chars: instructions.length,
-      parts: { project: digest(project), agent: digest(agent) },
+      event: 'instructions', sessionId, agent: session.mapping.agent.name, sha: session.instructionsSha, chars: instructions.length, parts,
     });
   }
 
   /** The native thread configuration of a session: its instructions, tools and sandbox. */
-  async function configOf(session: Session) {
+  async function configOf(session: Session, parts: Record<string, number> = {}) {
     const { mapping } = session;
     const targets = Object.hasOwn(session.graph, mapping.agent.name) ? session.graph[mapping.agent.name] : [];
     const config = nativeSessionConfig(
@@ -4313,9 +4319,12 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       supervises(session),
       lessonFiles(mapping),
       Object.fromEntries(await Promise.all(targets.map(async target => [target, await profileFor(mapping.agent.projectRoot, options.libraryDir, target, { readOnly: readOnlyMember(mapping, target) }).catch(() => null)] as const))),
+      parts,
     );
     if (session.spec.writeRoot && session.runtimeKind === 'claude' && mapping.mode === 'workspace-write' && claudeSandboxAvailable()) Object.assign(config, { floor: 'workspace-write' });
+    if (session.spec.writeRoot) parts.writeScope = -config.developerInstructions.length;
     if (session.spec.writeRoot) config.developerInstructions += `\nWrite scope: change files only under ${session.spec.writeRoot}. Your working directory is there; the ALP project, tasks and board remain ${mapping.agent.projectRoot}. Board paths are project-relative or absolute; use absolute paths for this write root. This scope does not grant permission to write outside your mode.`;
+    if (parts.writeScope !== undefined) parts.writeScope += config.developerInstructions.length;
     return config;
   }
 
@@ -4427,8 +4436,9 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       transport.onFailure(error => { failure ??= error; });
       session.runtime = transport;
       await transport.initialize();
-      const config = await configOf(shape ? { ...session, ...shape } : session);
-      noteInstructions(sessionId, session, config.developerInstructions);
+      const instructionParts: Record<string, number> = {};
+      const config = await configOf(shape ? { ...session, ...shape } : session, instructionParts);
+      noteInstructions(sessionId, session, config.developerInstructions, instructionParts);
       if (session.closed) throw new Error('Session closed during restart');
       result = binding
         ? await transport.request('thread/resume', {

@@ -13,6 +13,9 @@ export type PsSession = {
 // any: run-log entries are a union of some thirty event shapes that alp-core does not type yet
 export type LogEntry = { ts: string, event: string, [field: string]: any };
 
+/** An instructions part's digest: the part itself in older logs, its `sha` since t-55bb.1. */
+const partSha = (part: unknown): unknown => part && typeof part === 'object' ? (part as { sha?: unknown }).sha : part;
+
 const TASK_PAST:Record<string, string> = { create: 'created', update: 'updated', link: 'linked', start: 'started', close: 'closed', reopen: 'reopened', delegate: 'delegated', submit: 'submitted', release: 'released', gate: 'gated', clear: 'cleared a gate of', orphaned: 'reopened (its assignment ended with alpd)' };
 
 /** How long ago `since` was, as 42s, 3m05s or 2h10m. */
@@ -93,7 +96,8 @@ export function renderLog(rootId: string, entries: LogEntry[]): string[] {
         text = `▶ ${entry.agent} ${entry.assignmentId} resumed`;
         break;
       case 'instructions':
-        text = `# ${entry.agent} instructions ${entry.sha} (ALP.md ${entry.parts?.project}, AGENT.md ${entry.parts?.agent}, ${entry.chars} chars)`;
+        // Since t-55bb.1 each part is { sha?, chars }; before, the digest itself.
+        text = `# ${entry.agent} instructions ${entry.sha} (ALP.md ${partSha(entry.parts?.project)}, AGENT.md ${partSha(entry.parts?.agent)}, ${entry.chars} chars)`;
         break;
       case 'turn.usage': {
         // A count the runtime did not report is absent (t-55bb.1); a turn with none says so.
