@@ -342,6 +342,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
 
     const turnId = session.active;
     session.active = undefined;
+    logTurnUsage(sessionId, session, turnId, state);
     void runHooks(sessionId, session, 'turn.end', { turn: { id: turnId, state } });
 
     // Tool calls of the ended turn stop waiting.
@@ -528,6 +529,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   type Denial = { tool: string; path: string | null; reason: string };
   /** What a runtime denied in a session's turns, and whether its last turn ended on a denial (t-a648). */
   const denials = new WeakMap<Session, { all: Denial[]; last?: { denied: Denial[]; answered: boolean; mode: string } }>();
+  /** The latest model call's token counts in a session's running turn, as its runtime reported them (t-55bb.1): turn.usage logs them when the turn ends. */
+  const turnTokens = new WeakMap<Session, { turnId: string; input?: number; cached?: number; output?: number; used?: number }>();
   function notification(
     sessionId: string,
     session: Session,
@@ -586,6 +589,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     }
 
     if (method === 'thread/tokenUsage/updated') {
+      noteTurnTokens(session, params?.tokenUsage);
       const usage = sessionUsage(session.usage, params?.tokenUsage);
       if (usage) {
         session.usage = usage;
@@ -1410,6 +1414,39 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
    * the window, or of the context setting. Nothing earlier, and no push to hand off: the
    * runtime compacts and keeps going, and ALP gives the session its state again after.
    */
+  /** Keeps the token counts of the running turn's latest model call; a report without them (a cost, a window) changes nothing. */
+  function noteTurnTokens(session: Session, usage: any) {
+    const last = usage?.last;
+    if (!session.active || !last || typeof last !== 'object') return;
+    const count = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+    const tokens = { input: count(last.inputTokens), cached: count(last.cachedInputTokens ?? usage.cachedInputTokens), output: count(last.outputTokens), used: count(last.totalTokens) };
+    if (Object.values(tokens).every(value => value === undefined)) return;
+    turnTokens.set(session, { turnId: session.active, ...tokens });
+  }
+
+  /**
+   * Logs what a turn cost in tokens when it ends (t-55bb.1, ALPD §34): the latest model call's
+   * input, cached input and output tokens as the runtime reported them, and how full that call
+   * left the context, as a ratio of the window the runtime reported. A count the runtime did not
+   * report is left out, never guessed; a turn with no report logs none.
+   */
+  function logTurnUsage(sessionId: string, session: Session, turnId: string, state: string) {
+    const tokens = turnTokens.get(session);
+    turnTokens.delete(session);
+    const own = tokens?.turnId === turnId ? tokens : undefined;
+    const window = session.usage?.contextWindowMaxTokens;
+    const fill = own?.used !== undefined && window ? Math.round((own.used / window) * 1000) / 1000 : undefined;
+    runLog(rootOf(sessionId), {
+      event: 'turn.usage', sessionId, agent: session.mapping.agent.name, ...(session.role ? { role: session.role } : {}), model: `${session.runtimeKind}:${session.mapping.model}`, turnId, state,
+      ...(own?.input !== undefined ? { input: own.input } : {}),
+      ...(own?.cached !== undefined ? { cached: own.cached } : {}),
+      ...(own?.output !== undefined ? { output: own.output } : {}),
+      ...(own?.used !== undefined ? { context: own.used } : {}),
+      ...(window ? { window } : {}),
+      ...(fill !== undefined ? { fill } : {}),
+    });
+  }
+
   function contextReport(sessionId: string, session: Session, usage: any) {
     const used = usage?.last?.totalTokens;
     const window = usage?.modelContextWindow;
@@ -2944,6 +2981,9 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       assignmentId: assignment.id,
       durationMs: Date.now() - assignment.startedAt,
       ...result,
+      // What the result costs its requester's context (t-55bb.1): the JSON its mail carries, and the handoff within it.
+      resultChars: JSON.stringify(result).length,
+      handoffChars: result.handoff ? JSON.stringify(result.handoff).length : 0,
     });
     if (!parent.closed) emit(parentId, { type: 'assignment', assignment: assignmentSnapshot(assignment, state) });
 
