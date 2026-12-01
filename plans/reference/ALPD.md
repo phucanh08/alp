@@ -459,7 +459,7 @@ Goal: the user and main talk without main ending its turn, the user can reach an
 
 Goal: agents working independently on one project, in one tree or in several, neither edit each other's files nor pursue different ideas (D15).
 
-**The board.** Each project root has one board that every agent working on it shares, across trees and clients. A pin is `{ id, project, kind, body, paths?, agent, sessionId, rootId, at, released? }` with one of three kinds:
+**The board.** Each project root has one board that every agent working on it shares, across trees and clients. A pin is `{ id, project, kind, body, paths?, task?, rev?, refs?, agent, sessionId, rootId, at, released? }` with one of three kinds:
 
 - `claim`: paths the agent is about to change, project-relative files or directories (`.` is the whole project). Paths outside the project are refused.
 - `decision`: the approach others should follow.
@@ -478,6 +478,14 @@ A session's claims end with the session; decisions and findings stay.
 **Storage.** `boardDir` (alpd: `$ALP_HOME/boards`) holds one JSONL file per project, named by a hash of the project root, with `{pin}` and `{release, at}` lines. On first use after a restart, claims are marked released (their sessions ended with the daemon), the board is pruned to the 200 most recent decisions and findings, and the file is compacted. Without `boardDir` the board lives in memory.
 
 **Observability.** The runtime emits `pin` and `unpin { pinId, reason: unpinned | session_ended }` on the pinning session, and logs `board.pin` and `board.unpin` to the run log. `runtime.board(projectRoot)` and alpd's `board.list { projectRoot }` return the live pins. `TreeStatus.claims` lists the tree's claims. The CLI adds `alp board [--project DIR] [--json]`, shows claims in `alp top`, and shows pins and releases in `alp log`. The Paseo plugin ignores pin events.
+
+**Revisions and refs (t-55bb.7, 2026-12-01).** A decision or finding may carry `refs`, the project-relative files it rests on, each `path`, `path:line` or `path:start-end` (at most 50, normalized like `paths`), and `rev`, the commit they were read at (7 to 64 hex digits, stored lowercase). `alp_pin { kind, body, paths?, refs?, rev? }` refuses both on a claim. Given `refs` without `rev`, ALP fills `rev` with the HEAD of the pinning session's own checkout, the code the agent read; a worktree shares the project's commits, so its HEAD resolves in the project. A pin that is not in a git checkout keeps its refs without a rev.
+
+When the board is read (`alp_board`, `runtime.board` and alpd's `board.list`, and the digest a new assignment and a compaction reminder get), a ref is **stale** when its file, or any file under it for a directory, differs in the project root's git checkout from `rev`: committed (`git diff --name-only rev HEAD`) or not yet (`git diff --name-only HEAD`, working tree and index). The digest shows `refs [a.ts:3]@<rev12> (may be stale: a.ts changed since <rev12>)`; `alp_board` and `board.list` return the pins with `stale: [refs]` on a copy. `stale` is never stored, logged or sent in `pin` events, and the pin and its body are not changed. A pin without `rev` and `refs` renders and is returned exactly as before.
+
+Limits: the mark says *may* be stale. It compares whole files, so an edit elsewhere in the file marks a `path:line` ref, a file changed and changed back between the two commits still differs only if its content does, and a file already uncommitted when the pin was made is marked at once. A renamed or deleted ref counts as changed. Untracked files are not seen. An unknown `rev` (not in this repository, a shallow clone, a commit of another clone not yet fetched), a project that is not a git checkout, a git that fails, takes over 2 s or prints over 8 MB: no mark, never an error. Absolute refs in an external write root are never marked.
+
+Cost: a board without `rev` and `refs` runs no git. Otherwise each read runs `rev-parse HEAD` and `diff HEAD` together, and one `diff rev HEAD` per revision not seen at this HEAD (cached per project, revision and HEAD, 256 kept; at most 16 git calls at once). Measured on this repository (1,405 files, macOS, about 30 ms to spawn git) with 200 findings of two refs each: no refs 0 to 1 ms; one shared rev 72 ms the first time, 38 ms after; 50 revisions 319 ms the first time at a new HEAD, 38 ms after. Rendering alone takes 0.03 ms.
 
 **Not built (next phase).** A channel for pinning tasks, and showing the board in Paseo.
 
