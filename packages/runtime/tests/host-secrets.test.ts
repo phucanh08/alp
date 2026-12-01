@@ -3,11 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ClaudeTransport, withoutHostSecrets } from '@anhlp/alp-runtime';
+import { ClaudeTransport, hostSecretValues, reclaimMcpDirectories, withheldHostServers, withoutHostSecrets } from '@anhlp/alp-runtime';
 import { createLiveBook } from '../dist/sessions/lifecycle/live.js';
 import { teardown } from '../../../test/support/teardown.ts';
 
@@ -26,6 +27,37 @@ test('withoutHostSecrets leaves out the servers that carry credentials and keeps
   assert.equal(withoutHostSecrets(plain), plain);
   const none = { cwd: '/p' };
   assert.equal(withoutHostSecrets(none), none);
+  assert.deepEqual(withheldHostServers(spec), ['paseo', 'tool']);
+});
+
+test('credentials in a URL or in arguments count too; plain headers do not', () => {
+  const servers = {
+    query: { type: 'http' as const, url: `https://h.example/mcp?key=${TOKEN}` },
+    user: { type: 'http' as const, url: `https://me:${TOKEN}@h.example/mcp` },
+    flag: { type: 'stdio' as const, command: 'tool', args: ['--api-key', TOKEN] },
+    inline: { type: 'stdio' as const, command: 'tool', args: [`--token=${TOKEN}`] },
+    plain: { type: 'http' as const, url: 'https://h.example/mcp', headers: { 'Content-Type': 'application/json' } },
+    args: { type: 'stdio' as const, command: 'tool', args: ['--port', '8080', '/srv/data'] },
+  };
+  assert.deepEqual(withheldHostServers({ mcpServers: servers }), ['query', 'user', 'flag', 'inline']);
+  const values = hostSecretValues(servers);
+  assert.ok(values.includes(TOKEN));
+  assert.ok(!values.includes('application/json') && !values.includes('/srv/data'));
+  // `Bearer <token>` gives the token alone too; short values are never replaced in text.
+  assert.deepEqual(hostSecretValues({ a: HOST.paseo, b: { type: 'http', url: 'u', headers: { 'X-Key': 'short' } } }), [`Bearer ${TOKEN}`, TOKEN]);
+});
+
+test('reclaimMcpDirectories removes the private MCP directories of processes that are gone, and nothing else', async t => {
+  const defer = teardown(t);
+  const directory = await mkdtemp(path.join(tmpdir(), 'alp-mcp-reclaim-'));
+  defer(() => rm(directory, { recursive: true, force: true }));
+  // A pid that ran and exited.
+  const gone = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout;
+  const names = { dead: `alp-mcp-${gone}-abc123`, mine: `alp-mcp-${process.pid}-abc123`, parent: `alp-mcp-${process.ppid}-abc123`, other: 'alp-mcp-notapid', near: `alp-mcp-${gone}-abc123x` };
+  for (const name of Object.values(names)) await mkdir(path.join(directory, name, 'inner'), { recursive: true });
+  assert.equal(reclaimMcpDirectories(directory), 1);
+  await assert.rejects(stat(path.join(directory, names.dead)), { code: 'ENOENT' });
+  for (const name of [names.mine, names.parent, names.other, names.near]) await stat(path.join(directory, name));
 });
 
 test('live.json keeps no client MCP credential; the entry in memory keeps them', async t => {
@@ -42,6 +74,7 @@ test('live.json keeps no client MCP credential; the entry in memory keeps them',
   const written = await readFile(file, 'utf8');
   assert.equal(written.includes(TOKEN), false);
   assert.deepEqual(JSON.parse(written)[0].spec.mcpServers, { open: HOST.open });
+  assert.deepEqual(JSON.parse(written)[0].withheldMcp, ['paseo', 'tool']);
   assert.deepEqual(book.get('a1')!.spec.mcpServers, HOST);
 });
 
@@ -68,6 +101,7 @@ test('Claude gets its process MCP servers from a private file, not on its comman
   assert.equal(configs.length, 1);
   const [file] = configs;
   assert.ok(path.isAbsolute(file));
+  assert.match(path.basename(path.dirname(file)), new RegExp(`^alp-mcp-${process.pid}-[A-Za-z0-9]{6}$`), 'the directory names its process');
   if (process.platform !== 'win32') {
     assert.equal((await stat(file)).mode & 0o777, 0o600);
     assert.equal((await stat(path.dirname(file))).mode & 0o777, 0o700);

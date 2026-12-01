@@ -7,7 +7,7 @@ import type { RuntimeKind, SessionSpec } from '../../providers/resolve.ts';
 import type { Worktree } from '../../assignments/isolation/workspace.ts';
 import { tell } from '../../_shared/write-error.ts';
 import type { Received } from './received.ts';
-import { withoutHostSecrets } from '../host-secrets.ts';
+import { withheldHostServers, withoutHostSecrets } from '../host-secrets.ts';
 
 /**
  * Assignments that are running, kept on disk so the next alpd can continue them
@@ -30,8 +30,10 @@ export type LiveEntry = {
   /** The model without its runtime prefix, as the session resolved it. */
   model: string;
   threadId: string;
-  /** The spec the assignment's session was opened with. */
+  /** The spec the assignment's session was opened with; on disk without the client's MCP servers that carry credentials. */
   spec: SessionSpec;
+  /** On disk only: the names of the client's MCP servers left out of `spec` (t-c212). */
+  withheldMcp?: string[];
   delegation: boolean;
   mode: string;
   isolation: 'shared' | 'worktree';
@@ -54,6 +56,13 @@ const valid = (entry: any): entry is LiveEntry => !!entry && typeof entry === 'o
   ['assignmentId', 'rootId', 'parentId', 'agent', 'project', 'runtime', 'model', 'threadId', 'mode', 'isolation', 'epoch'].every(key => typeof entry[key] === 'string') &&
   Array.isArray(entry.ancestry) && !!entry.spec && typeof entry.spec === 'object' && typeof entry.startedAt === 'number';
 
+/** An entry as live.json keeps it: the client's MCP credentials stay in memory, their servers are named (t-c212). */
+function stored(entry: LiveEntry): LiveEntry {
+  const spec = withoutHostSecrets(entry.spec);
+  if (spec === entry.spec) return entry;
+  return { ...entry, spec, withheldMcp: withheldHostServers(entry.spec) };
+}
+
 /** The book of running assignments, in `file` when given, else in memory; `onError` hears of each failed write. */
 export function createLiveBook(file?: string, onError: (error: unknown) => void = () => {}) {
   let entries: LiveEntry[] = [];
@@ -64,7 +73,7 @@ export function createLiveBook(file?: string, onError: (error: unknown) => void 
   const save = () => {
     if (!file) return writes;
     // The client's MCP credentials stay in memory (t-c212).
-    const body = JSON.stringify(entries.map(entry => ({ ...entry, spec: withoutHostSecrets(entry.spec) })), null, 2) + '\n';
+    const body = JSON.stringify(entries.map(stored), null, 2) + '\n';
     writes = writes.then(async () => {
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       const temporary = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;

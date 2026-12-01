@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, mkdtempSync, realpathSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { optionalRead, claudeUsage, claudeAccount } from '../runtime-context.ts';
@@ -155,6 +155,37 @@ export async function claudeChain(sessionId: string, dir?: string): Promise<Arra
 }
 
 /** Maps Claude Agent SDK streaming sessions to the normalized runtime protocol. */
+/** A transport's private MCP directory in the temporary directory: `alp-mcp-<pid of its process>-<random>`. */
+const MCP_PREFIX = 'alp-mcp-';
+const MCP_DIRECTORY = /^alp-mcp-(\d+)-[A-Za-z0-9]{6}$/;
+
+/**
+ * Removes the private MCP directories (credentials, t-c212) that transports of processes no longer
+ * running left in `directory` (a crash or a kill skips close()), each by its exact path. A directory
+ * of a running process, another user's, or a link is left alone. Returns how many it removed.
+ */
+export function reclaimMcpDirectories(directory = os.tmpdir()): number {
+  let removed = 0;
+  let names: string[];
+  try { names = readdirSync(directory); } catch { return 0; }
+  for (const name of names) {
+    const pid = Number(MCP_DIRECTORY.exec(name)?.[1]);
+    if (!pid || pid === process.pid || alive(pid)) continue;
+    const target = path.join(directory, name);
+    try {
+      const info = lstatSync(target);
+      if (!info.isDirectory() || (typeof process.getuid === 'function' && info.uid !== process.getuid())) continue;
+      rmSync(target, { recursive: true, force: true });
+      removed++;
+    } catch {}
+  }
+  return removed;
+}
+
+function alive(pid: number) {
+  try { process.kill(pid, 0); return true; } catch (error: any) { return error?.code === 'EPERM'; }
+}
+
 export class ClaudeTransport {
   declare private readonly command: string;
   declare private readonly cwd: string;
@@ -570,7 +601,7 @@ export class ClaudeTransport {
 
   /** Writes `servers` as Claude's --mcp-config file in this transport's private directory; a restart rewrites it. */
   private writeMcpConfig(servers: Record<string, any>) {
-    this.mcpDirectory ??= mkdtempSync(path.join(os.tmpdir(), 'alp-mcp-'));
+    this.mcpDirectory ??= mkdtempSync(path.join(os.tmpdir(), `${MCP_PREFIX}${process.pid}-`));
     const file = path.join(this.mcpDirectory, 'mcp.json');
     writeFileSync(file, JSON.stringify({ mcpServers: servers }), { mode: 0o600 });
     return file;

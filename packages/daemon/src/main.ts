@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import templates from 'alp:templates';
 import { alpHome, daemonPaths, assertPrivateDirectory, PROTOCOL_VERSION, withDaemonLifecycle } from '@anhlp/alp-client/index';
-import { attachmentStageDir, createAlpRuntime, reclaimCopies, reclaimWorktrees, setActiveCatalog } from '@anhlp/alp-runtime/index';
+import { attachmentStageDir, createAlpRuntime, reclaimCopies, reclaimMcpDirectories, reclaimWorktrees, setActiveCatalog } from '@anhlp/alp-runtime/index';
 import type { LeftWorktree } from '@anhlp/alp-runtime/index';
 import { createDaemonServer } from './server.ts';
 import { acquireLock, heartbeat, releaseLock, updateLock } from './lock.ts';
@@ -267,6 +267,8 @@ async function run(home: string) {
   // Review copies of interrupted assignments hold nothing to keep.
   const copyDir = path.join(home, 'copies');
   await reclaimCopies(copyDir).catch(() => 0);
+  // Claude MCP configuration files (credentials) a crashed alpd left in the temporary directory (t-c212).
+  reclaimMcpDirectories();
   // Requested starts lift the existing hold before launching. Never erase a stop
   // published while this daemon was starting.
   const settings = await userSettings(home);

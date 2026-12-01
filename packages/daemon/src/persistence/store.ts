@@ -3,8 +3,8 @@ import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile
 import { replaceFile } from '../lock.ts';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { createLogger, scrubText } from '@anhlp/alp-core/log';
-import { withoutHostSecrets, type Envelope, type SessionSnapshot, type SessionSpec } from '@anhlp/alp-runtime/index';
+import { createLogger, REDACTED, scrubText } from '@anhlp/alp-core/log';
+import { withheldHostServers, withoutHostSecrets, type Envelope, type SessionSnapshot, type SessionSpec } from '@anhlp/alp-runtime/index';
 import type { SessionError, SessionStatus } from '@anhlp/alp-protocol/session';
 import type { TurnAttention } from '@anhlp/alp-protocol/events';
 import type { ConversationBranch, ForkProvenance, NativeBase } from '@anhlp/alp-protocol/session';
@@ -34,8 +34,10 @@ export type SessionRecord = {
   version: 1;
   id: string;
   rootId: string;
-  /** The client's request, kept for roots so they can be resumed. */
+  /** The client's request, kept for roots so they can be resumed; on disk without the client's MCP servers that carry credentials. */
   spec?: SessionSpec;
+  /** On disk only: the names of the client's MCP servers left out of `spec` (t-c212). */
+  withheldMcp?: string[];
   delegation?: boolean;
   session?: SessionSnapshot;
   status: SessionStatus;
@@ -90,26 +92,53 @@ export type StoreHealth = { ok: boolean; failures: number; lastError?: { at: str
 const log = createLogger({ component: 'store' });
 
 /**
- * An envelope as a timeline keeps it: a tool call's command and output pass through the log's
- * credential scrubbing (core/_shared/log.ts), uncut, so a token an agent printed is not written to
- * disk (t-c212). Viewers watching live saw the item as it was.
+ * An envelope as a timeline keeps it (t-c212): every string in it has the credential values in
+ * `secrets` (the client's MCP credentials alpd holds) replaced, and a tool call's command and output
+ * also pass through the log's pattern scrubbing (core/_shared/log.ts), uncut. Other text is not
+ * pattern-scrubbed: it would redact source code. Viewers watching live saw the item as it was.
  */
-export function scrubbedEnvelope(envelope: Envelope): Envelope {
+export function scrubbedEnvelope(envelope: Envelope, secrets: readonly string[] = []): Envelope {
+  let result = envelope;
   const event = envelope.event as { type?: string; item?: { kind?: string; detail?: Record<string, unknown> } };
   const detail = event?.type === 'item' && event.item?.kind === 'tool_call' ? event.item.detail : undefined;
-  if (!detail || typeof detail !== 'object') return envelope;
-  let changed = false;
-  const scrubbed: Record<string, unknown> = { ...detail };
-  for (const key of ['command', 'output'] as const) {
-    if (typeof detail[key] !== 'string') continue;
-    const text = scrubText(detail[key], { max: Number.POSITIVE_INFINITY });
-    if (text !== detail[key]) { scrubbed[key] = text; changed = true; }
+  if (detail && typeof detail === 'object') {
+    let changed = false;
+    const scrubbed: Record<string, unknown> = { ...detail };
+    for (const key of ['command', 'output'] as const) {
+      if (typeof detail[key] !== 'string') continue;
+      const text = scrubText(detail[key], { max: Number.POSITIVE_INFINITY });
+      if (text !== detail[key]) { scrubbed[key] = text; changed = true; }
+    }
+    if (changed) result = { ...envelope, event: { ...event, item: { ...event.item, detail: scrubbed } } } as Envelope;
   }
-  return changed ? { ...envelope, event: { ...event, item: { ...event.item, detail: scrubbed } } } as Envelope : envelope;
+  return secrets.length ? withoutLiterals(result, secrets) as Envelope : result;
+}
+
+/** `value` with each of `secrets` (longest first) replaced in every string; the same object when none occurs. */
+function withoutLiterals(value: unknown, secrets: readonly string[]): unknown {
+  if (typeof value === 'string') {
+    let text = value;
+    for (const secret of secrets) if (text.includes(secret)) text = text.split(secret).join(REDACTED);
+    return text;
+  }
+  if (!value || typeof value !== 'object') return value;
+  let copy: any;
+  const entries = Array.isArray(value) ? value.map((item, index) => [index, item] as const) : Object.entries(value);
+  for (const [key, item] of entries) {
+    const next = withoutLiterals(item, secrets);
+    if (next === item) continue;
+    copy ??= Array.isArray(value) ? [...value] : { ...value };
+    copy[key] = next;
+  }
+  return copy ?? value;
 }
 
 /** A record as a file keeps it: the client's MCP credentials stay in memory (t-c212). */
-const storedRecord = (record: SessionRecord): SessionRecord => record.spec ? { ...record, spec: withoutHostSecrets(record.spec) } : record;
+function storedRecord(record: SessionRecord): SessionRecord {
+  if (!record.spec) return record;
+  const spec = withoutHostSecrets(record.spec);
+  return spec === record.spec ? record : { ...record, spec, withheldMcp: withheldHostServers(record.spec) };
+}
 
 const SAFE = /[^\w.:-]/g;
 const fileName = (id: string) => id.replace(SAFE, '_');
@@ -129,6 +158,8 @@ export function createStore(root: string, options: { onWriteError?: (error: unkn
   /** Timelines whose tail this process has checked for a line a crash cut short. */
   const repaired = new Set<string>();
   const health: StoreHealth = { ok: true, failures: 0 };
+  /** The client's MCP credential values alpd holds in memory, longest first: never written to a timeline (t-c212). */
+  let secrets: string[] = [];
   let ready: Promise<void> | undefined;
   const prepare = () => ready ??= Promise.all([
     mkdir(sessionsDir, { recursive: true, mode: 0o700 }),
@@ -225,6 +256,14 @@ export function createStore(root: string, options: { onWriteError?: (error: unkn
   return {
     /** The state directory this store keeps its files in. */
     root,
+
+    /** Credential values a timeline must never hold, from a client's MCP servers (hostSecretValues). */
+    rememberSecrets(values: readonly string[]) {
+      const known = new Set(secrets);
+      if (values.every(value => known.has(value))) return;
+      for (const value of values) known.add(value);
+      secrets = [...known].sort((a, b) => b.length - a.length);
+    },
 
     put(record: SessionRecord) {
       const file = path.join(sessionsDir, `${fileName(record.id)}.json`);
@@ -323,7 +362,7 @@ export function createStore(root: string, options: { onWriteError?: (error: unkn
 
     append(rootId: string, envelope: Envelope) {
       const file = path.join(timelineDir, `${fileName(rootId)}.jsonl`);
-      const line = `${JSON.stringify(scrubbedEnvelope(envelope))}\n`;
+      const line = `${JSON.stringify(scrubbedEnvelope(envelope, secrets))}\n`;
       // A lost line leaves a gap in the timeline for good, so a timeline stays failed once it lost one.
       return queue(appends, rootId, `timeline ${rootId}`, async () => {
         if (!repaired.has(rootId)) { await repairTail(file); repaired.add(rootId); }
@@ -389,7 +428,7 @@ export function createStore(root: string, options: { onWriteError?: (error: unkn
     createTimeline(rootId: string, envelopes: Envelope[]) {
       const file = path.join(timelineDir, `${fileName(rootId)}.jsonl`);
       return queue(appends, rootId, `timeline ${rootId}`, async () => {
-        await writeAtomic(file, envelopes.map(envelope => `${JSON.stringify(scrubbedEnvelope(envelope))}\n`).join(''));
+        await writeAtomic(file, envelopes.map(envelope => `${JSON.stringify(scrubbedEnvelope(envelope, secrets))}\n`).join(''));
         await Promise.all(['.jsonl.idx', '.jsonl.history.json'].map(suffix => rm(path.join(timelineDir, `${fileName(rootId)}${suffix}`), { force: true })));
         historyIndexes.delete(rootId);
         repaired.add(rootId);

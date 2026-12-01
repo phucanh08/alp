@@ -688,6 +688,8 @@ export function createDaemonServer({ runtime, socketPath, version, onShutdown, s
         persist: true,
         restore: { agent: session.agent, threadId: session.threadId, runtime: session.runtime, model: session.model, workflow: session.workflow, ...(record.base ? { base: record.base } : {}) },
       }, { history: 'skip', delegation: record.delegation ?? true });
+      // The client's MCP servers with credentials were not kept on disk (t-c212): the root goes on without them until its client reopens it.
+      if (record.withheldMcp?.length) recoveryLog.warn(`recovered ${record.id} without the client's MCP servers ${record.withheldMcp.join(', ')}; they return when the client reopens it`, { code: 'ALP_RECOVERY_MCP_WITHHELD', sessionId: record.id, rootId: record.rootId });
       // The session is open again: a job that waits for it may be delivered.
       open();
       const outcomes = await runtime.recover(record.id, { continueRoot: working, parkedRoot: session.parked });

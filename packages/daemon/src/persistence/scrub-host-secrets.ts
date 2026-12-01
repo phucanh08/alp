@@ -1,7 +1,7 @@
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { withoutHostSecrets } from '@anhlp/alp-runtime/index';
+import { withheldHostServers, withoutHostSecrets } from '@anhlp/alp-runtime/index';
 import { replaceFile } from '../lock.ts';
 
 /**
@@ -23,7 +23,7 @@ export async function scrubStoredHostSecrets(state: string): Promise<{ sessions:
     if (!record || typeof record !== 'object' || !record.spec || typeof record.spec !== 'object') continue;
     const spec = withoutHostSecrets(record.spec);
     if (spec === record.spec) continue;
-    await rewrite(file, JSON.stringify({ ...record, spec }));
+    await rewrite(file, JSON.stringify({ ...record, spec, withheldMcp: withheldHostServers(record.spec) }));
     sessions++;
   }
   let live = false;
@@ -33,7 +33,7 @@ export async function scrubStoredHostSecrets(state: string): Promise<{ sessions:
     const scrubbed = entries.map((entry: any) => {
       if (!entry || typeof entry !== 'object' || !entry.spec || typeof entry.spec !== 'object') return entry;
       const spec = withoutHostSecrets(entry.spec);
-      return spec === entry.spec ? entry : { ...entry, spec };
+      return spec === entry.spec ? entry : { ...entry, spec, withheldMcp: withheldHostServers(entry.spec) };
     });
     if (scrubbed.some((entry, index) => entry !== entries[index])) {
       await rewrite(book, JSON.stringify(scrubbed, null, 2) + '\n');
