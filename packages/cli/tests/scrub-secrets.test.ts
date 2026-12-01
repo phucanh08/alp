@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireDaemonLock, daemonPaths, lockAlive, readLock, releaseDaemonLock } from '@anhlp/alp-client/index';
+import { teardown } from '../../../test/support/teardown.ts';
 
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 const TOKEN = 'FAKE0000000000000000t230b';
@@ -16,7 +17,7 @@ const SERVERS = { paseo: { type: 'http', url: 'http://127.0.0.1:9/mcp', headers:
 
 async function leakingHome(t: TestContext) {
   const home = await mkdtemp(path.join(tmpdir(), 'alp-scrub-'));
-  t.after(() => rm(home, { recursive: true, force: true }));
+  teardown(t)(() => rm(home, { recursive: true, force: true }));
   const state = path.join(home, 'state');
   await mkdir(path.join(state, 'sessions'), { recursive: true, mode: 0o700 });
   await mkdir(path.join(state, 'timeline'), { recursive: true, mode: 0o700 });
@@ -75,7 +76,7 @@ test('alp daemon scrub-secrets refuses while alpd runs for that home and changes
   const home = await leakingHome(t);
   // This test process holds alpd's lock, as a running alpd does.
   await acquireDaemonLock(home, { version: 'test', protocolVersion: 1, socket: daemonPaths(home).socket });
-  t.after(() => releaseDaemonLock(home).catch(() => {}));
+  teardown(t)(() => releaseDaemonLock(home));
   const before = await holding(home);
   const refused = alp(home, 'daemon', 'scrub-secrets', '--apply');
   assert.notEqual(refused.status, 0);
@@ -86,4 +87,35 @@ test('alp daemon scrub-secrets refuses while alpd runs for that home and changes
 test('alp --help names alp daemon scrub-secrets and its flags', () => {
   const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8', timeout: 10_000 });
   assert.match(`${help.stdout}${help.stderr}`, /alp daemon scrub-secrets \[--apply\] \[--json\] \[--values-file FILE\]/);
+});
+
+test('alp daemon scrub-secrets --values-file replaces the values it names, refuses short ones, and lets go of the lock on failure', async t => {
+  const home = await leakingHome(t);
+  const OTHER = 'FAKE2222222222222222valuesfile';
+  await writeFile(path.join(home, 'state', 'timeline', 'ses_2.jsonl'), JSON.stringify({ cursor: 1, event: { text: `old ${OTHER}` } }) + '\n', { mode: 0o600 });
+  const short = path.join(home, 'short.txt');
+  await writeFile(short, 'abc\n', { mode: 0o600 });
+  const refused = alp(home, 'daemon', 'scrub-secrets', '--apply', `--values-file=${short}`);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /1 value in --values-file is shorter than 8 characters/);
+  assert.equal(refused.stderr.includes('abc'), false, 'the refused value is not printed');
+  assert.equal(lockAlive(await readLock(home)), false, 'the lock is released after a failure');
+  assert.equal((await holding(home)).length, 3, 'nothing was changed');
+
+  const values = path.join(home, 'values.txt');
+  await writeFile(values, `${OTHER}\n`, { mode: 0o600 });
+  const applied = alp(home, 'daemon', 'scrub-secrets', '--apply', '--json', '--values-file', values);
+  assert.equal(applied.status, 0, applied.stderr);
+  assert.equal(applied.stdout.includes(OTHER), false);
+  assert.deepEqual(await holding(home), []);
+  assert.equal((await readFile(path.join(home, 'state', 'timeline', 'ses_2.jsonl'), 'utf8')).includes(OTHER), false);
+});
+
+test('alp daemon run --scrub-host-secrets refuses without the lock of alp daemon scrub-secrets', async t => {
+  const home = await leakingHome(t);
+  const direct = alp(home, 'daemon', 'run', '--scrub-host-secrets', '--apply');
+  assert.notEqual(direct.status, 0);
+  assert.match(direct.stderr, /this repair runs only through alp daemon scrub-secrets/);
+  assert.equal((await holding(home)).length, 3, 'nothing was changed');
+  assert.equal(lockAlive(await readLock(home)), false, 'no alpd was started');
 });
