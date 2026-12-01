@@ -5,6 +5,7 @@
  * logs, holds, watchers) stays alpd's and reaches them through the context below.
  */
 import { randomBytes } from 'node:crypto';
+import { createLogger } from '@anhlp/alp-core/log';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ERROR, PROMPT_IMAGES, RPC_ERROR, base64Bytes } from '@anhlp/alp-protocol';
@@ -23,6 +24,8 @@ import type { createWorkspaceWorktrees } from '../../workspaces/worktrees.ts';
 import { projectKey } from '../../schedules/schedules.ts';
 import type { AttachmentRuntime, createAttachmentStore } from '../../attachments/attachments.ts';
 import type { createConversation } from '../conversation.ts';
+
+const restoreLog = createLogger({ component: 'alpd.sessions' });
 
 /** The most labels one root carries (capability `session.meta`). */
 const SESSION_LABELS_MAX = 20;
@@ -264,8 +267,13 @@ export function createSessionHandlers({ runtime, store, runLogDir, registry, wor
           // Only entries of a client MCP server's shape; anything else stays out.
           const given = Object.fromEntries(Object.entries(spec.mcpServers as Record<string, any>).filter(([, server]) => server && typeof server === 'object' &&
             (server.type === 'stdio' ? typeof server.command === 'string' : (server.type === 'http' || server.type === 'sse') && typeof server.url === 'string')));
-          await runtime.restoreHostServers(id, given, withheld).catch(() => []);
-          if (kept?.spec && withheld.length) {
+          // A failed restore leaves the record as it was: it still names the servers, and the next reopening tries again.
+          let restored = true;
+          await runtime.restoreHostServers(id, given, withheld).catch((error: unknown) => {
+            restored = false;
+            restoreLog.warn(`could not give the client's MCP servers back to ${id}`, { code: 'ALP_MCP_RESTORE_FAILED', sessionId: id, error });
+          });
+          if (restored && kept?.spec && withheld.length) {
             const back = Object.fromEntries(withheld.filter(name => Object.hasOwn(given, name)).map(name => [name, given[name]]));
             kept.spec = { ...kept.spec, mcpServers: { ...kept.spec.mcpServers, ...back } };
             kept.withheldMcp = withheld.filter(name => !Object.hasOwn(back, name));
