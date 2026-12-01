@@ -35,6 +35,11 @@ function alp(home: string, ...args: string[]) {
   return result;
 }
 
+/** Every file and directory under `home`. */
+async function files(home: string) {
+  return (await readdir(home, { recursive: true })).map(String).sort();
+}
+
 /** The files under `home` that hold the token. */
 async function holding(home: string) {
   const found: string[] = [];
@@ -49,12 +54,16 @@ test('alp daemon scrub-secrets reports without --apply, and with it leaves no to
   const all = [path.join('state', 'live.json'), path.join('state', 'sessions', 'ses_1.json'), path.join('state', 'timeline', 'ses_1.jsonl')];
   assert.deepEqual(await holding(home), all);
 
+  const listed = await files(home);
   const dry = alp(home, 'daemon', 'scrub-secrets');
   assert.equal(dry.status, 0, dry.stderr);
   assert.match(dry.stdout, /dry run: nothing was changed; pass --apply to write/);
   assert.match(dry.stdout, /state[\\/]sessions[\\/]ses_1\.json: would withhold paseo; 0 values to replace/);
   assert.match(dry.stdout, /state[\\/]timeline[\\/]ses_1\.jsonl: 1 line, 1 value to replace/);
   assert.deepEqual(await holding(home), all, 'a dry run changes nothing');
+  assert.deepEqual(await files(home), listed, 'a dry run leaves no file behind (lock, start hold, temporary file)');
+  assert.match(dry.stdout, /state[\\/]live\.json: 1 entry; would withhold paseo; 0 values to replace; fields to change: spec\.mcpServers, withheldMcp/);
+  assert.match(dry.stdout, /no other file of the home holds a value after --apply \(searched: the whole home, backups' content too\)/);
 
   const applied = alp(home, 'daemon', 'scrub-secrets', '--apply', '--json');
   assert.equal(applied.status, 0, applied.stderr);

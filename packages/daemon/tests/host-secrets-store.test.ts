@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { createStore, scrubbedEnvelope } from '@anhlp/alp-daemon/store';
 import { scrubStoredHostSecrets } from '../dist/persistence/scrub-host-secrets.js';
@@ -139,8 +140,8 @@ test('the one-off repair removes client MCP credentials from records and live.js
   const dry = await scrubStoredHostSecrets(home);
   assert.deepEqual(await snapshot(home), before, 'a dry run changes no file');
   assert.equal(JSON.stringify(dry).includes(TOKEN), false, 'the report never holds a value');
-  assert.deepEqual(dry.sessions, [{ file: path.join('state', 'sessions', 'a.json'), servers: ['paseo'], replaced: 0 }]);
-  assert.deepEqual(dry.live, { file: path.join('state', 'live.json'), servers: ['paseo'], entries: 1, replaced: 1 });
+  assert.deepEqual(dry.sessions, [{ file: path.join('state', 'sessions', 'a.json'), servers: ['paseo'], replaced: 0, fields: ['spec.mcpServers', 'withheldMcp'] }]);
+  assert.deepEqual(dry.live, { file: path.join('state', 'live.json'), servers: ['paseo'], entries: 1, replaced: 1, fields: ['brief', 'spec.mcpServers', 'withheldMcp'] }, 'the fields a value is replaced in are named');
   assert.deepEqual(dry.unreadable, [path.join('state', 'sessions', 'broken.json')]);
   assert.deepEqual(dry.remaining, []);
 
@@ -184,7 +185,7 @@ test('the one-off repair replaces the values in old timelines and their history 
     { file: path.join('state', 'timeline', 'r.jsonl'), lines: 3, replaced: 4 },
   ]);
   assert.deepEqual(dry.indexes, [path.join('state', 'timeline', 'r.jsonl.idx'), path.join('state', 'timeline', 'r.jsonl.history.json')]);
-  assert.deepEqual(dry.remaining, [path.join('logs', 'alpd.log')], 'what it does not change is named');
+  assert.deepEqual(dry.remaining, [{ file: path.join('logs', 'alpd.log'), occurrences: 1 }], 'what it does not change is named');
   await scrubStoredHostSecrets(home, { apply: true, extraValues: [OTHER] });
   for (const name of ['r.jsonl', 'r.branch-b.jsonl']) {
     const text = await readFile(path.join(state, 'timeline', name), 'utf8');
@@ -220,6 +221,38 @@ test('a repair cut short while writing the timelines leaves the records, so a se
   const report = await scrubStoredHostSecrets(home, { apply: true });
   assert.deepEqual([report.timelines.length, report.sessions.length], [1, 1]);
   assert.equal((await readFile(path.join(state, 'timeline', 'r.jsonl'), 'utf8')).includes(TOKEN), false);
+});
+
+test('the repair names every other file of the home that still holds a value, backups\' gzip content too, with counts only', async t => {
+  const home = await scratch(t);
+  const state = path.join(home, 'state');
+  await mkdir(path.join(state, 'sessions'), { recursive: true });
+  await writeFile(path.join(state, 'sessions', 'r.json'), JSON.stringify({ version: 1, id: 'r', rootId: 'r', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x' }), { mode: 0o600 });
+  const put = async (relative: string, body: string | Buffer) => {
+    await mkdir(path.dirname(path.join(home, relative)), { recursive: true });
+    await writeFile(path.join(home, relative), body, { mode: 0o600 });
+  };
+  await put('runs/r.jsonl', `${JSON.stringify({ text: TOKEN })}\n${JSON.stringify({ text: `again ${TOKEN}` })}\n`);
+  await put('boards/p.jsonl', JSON.stringify({ body: `Bearer ${TOKEN}` }) + '\n');
+  await put('copies/c/settings.json', JSON.stringify({ token: TOKEN }));
+  await put('backups/backup-1.alpbackup', gzipSync(JSON.stringify({ unit: 'state/sessions/', body: JSON.stringify({ headers: { Authorization: `Bearer ${TOKEN}` } }) }) + '\n'));
+  await put('backups/broken.alpbackup', Buffer.from([0x1f, 0x8b, 0, 1, 2]));
+  await put('runs/clean.jsonl', '{}\n');
+  await put('worktrees/a1/notes.md', TOKEN);
+  await put('copies/c/node_modules/x/index.js', TOKEN);
+
+  const dry = await scrubStoredHostSecrets(home);
+  assert.equal(JSON.stringify(dry).includes(TOKEN), false, 'the report never holds a value');
+  assert.deepEqual(dry.remaining, [
+    { file: path.join('backups', 'backup-1.alpbackup'), occurrences: 1 },
+    { file: path.join('boards', 'p.jsonl'), occurrences: 1 },
+    { file: path.join('copies', 'c', 'settings.json'), occurrences: 1 },
+    { file: path.join('runs', 'r.jsonl'), occurrences: 2 },
+  ]);
+  assert.deepEqual(dry.notSearched, [path.join('copies', 'c', 'node_modules'), 'worktrees'], 'what it did not search is named');
+  assert.deepEqual(dry.unreadable, [path.join('backups', 'broken.alpbackup')]);
+  const applied = await scrubStoredHostSecrets(home, { apply: true });
+  assert.deepEqual(applied.remaining, dry.remaining, 'it does not change them');
 });
 
 /** Every file under `directory` with its contents. */
