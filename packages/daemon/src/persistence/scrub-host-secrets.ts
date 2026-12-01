@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { hostSecretValues, withheldHostServers, withoutHostSecrets } from '@anhlp/alp-runtime/index';
 import { REDACTED } from '@anhlp/alp-core/log';
+import { readLock } from '@anhlp/alp-client/index';
 import { replaceFile } from '../lock.ts';
 import { withoutLiterals } from './store.ts';
 
@@ -26,8 +27,10 @@ export type ScrubReport = {
 
 /** Shorter values are not replaced in text: they would match too much (as host-secrets' MIN_SECRET). */
 const MIN_VALUE = 8;
-/** Files larger than this are not searched for `remaining`; they are named as unreadable. */
-const MAX_SCAN = 512 * 1024 * 1024;
+/** Larger files are not read whole (a string's limit is near 512 MiB): a timeline is refused before anything is written, another file named as unreadable. */
+const MAX_READ = 256 * 1024 * 1024;
+/** The lock's `maintenance` while `alp daemon scrub-secrets` runs. */
+export const SCRUB_MAINTENANCE = 'daemon scrub-secrets';
 
 /**
  * One-off repair of an ALP home written before t-c212 (t-230b), run with alpd stopped by
@@ -40,7 +43,9 @@ const MAX_SCAN = 512 * 1024 * 1024;
  * rewrites loses its index (`.idx`, `.history.json`), which alpd rebuilds from the timeline on the
  * next read. Writes are atomic (a synced temporary file renamed over the old one). Without `apply`
  * it only reports what it would change. A value it never saw in a record is not replaced: a
- * timeline whose record alpd already rewrote keeps it, unless `extraValues` names it.
+ * timeline whose record alpd already rewrote keeps it, unless `extraValues` names it. The
+ * timelines are written first, the records they take the values from last: a run cut short
+ * finds the same values again when it is run again.
  */
 export async function scrubStoredHostSecrets(home: string, { apply = false, extraValues = [] }: { apply?: boolean; extraValues?: readonly string[] } = {}): Promise<ScrubReport> {
   const state = path.join(home, 'state');
@@ -54,7 +59,7 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
   for (const name of (await list(sessionsDir)).sort()) {
     if (!name.endsWith('.json')) continue;
     const file = path.join(sessionsDir, name);
-    if (!(await lstat(file)).isFile()) continue;
+    if (!await regular(file)) continue;
     try { records.push({ file, record: JSON.parse(await readFile(file, 'utf8')) }); } catch { report.unreadable.push(relative(file)); }
   }
   const liveFile = path.join(state, 'live.json');
@@ -87,6 +92,8 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
     return { next, replaced: count.replaced };
   };
 
+  /** The records and live.json as they are to be written, after the timelines. */
+  const later: Array<[string, string]> = [];
   for (const { file, record } of records) {
     const servers: string[] = [];
     const { next, replaced } = scrubbed(record, servers);
@@ -95,7 +102,7 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
     report.sessions.push({ file: relative(file), servers, replaced });
     handled.add(file);
     if (holds(body, values)) report.remaining.push(relative(file));
-    if (apply) await rewrite(file, body);
+    later.push([file, body]);
   }
 
   if (Array.isArray(entries)) {
@@ -112,16 +119,22 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
       report.live = { file: relative(liveFile), servers: [...new Set(servers)], entries: changed, replaced };
       handled.add(liveFile);
       if (holds(body, values)) report.remaining.push(relative(liveFile));
-      if (apply) await rewrite(liveFile, body);
+      later.push([liveFile, body]);
     }
   }
 
   // Timelines, the roots' and their branches': only lines that hold a value are written again.
   const timelineDir = path.join(state, 'timeline');
-  for (const name of (await list(timelineDir)).sort()) {
-    if (!name.endsWith('.jsonl') || !values.length) continue;
+  const timelines: string[] = [];
+  for (const name of values.length ? (await list(timelineDir)).sort() : []) {
     const file = path.join(timelineDir, name);
-    if (!(await lstat(file)).isFile()) continue;
+    if (!name.endsWith('.jsonl')) continue;
+    const info = await regular(file);
+    if (!info) continue;
+    if (info.size > MAX_READ) throw new Error(`${relative(file)} is ${Math.round(info.size / 1024 / 1024)} MiB, more than this repair reads (${MAX_READ / 1024 / 1024} MiB); nothing was changed`);
+    timelines.push(file);
+  }
+  for (const file of timelines) {
     const lines = (await readFile(file, 'utf8')).split('\n');
     let replaced = 0, changed = 0;
     for (let index = 0; index < lines.length; index++) {
@@ -158,15 +171,17 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
       for (const index of indexes) await rm(index, { force: true });
     }
   }
+  if (apply) for (const [file, body] of later) await rewrite(file, body);
 
   // What still holds a value: the files above as they are (or would be) written, and every other file in state/ and logs/.
   if (values.length) for (const top of ['state', 'logs']) {
     for (const file of await walk(path.join(home, top))) {
       if (handled.has(file)) continue;
-      const info = await lstat(file);
-      if (info.size > MAX_SCAN) { report.unreadable.push(relative(file)); continue; }
-      const text = await readFile(file, 'utf8').catch(() => undefined);
-      if (text !== undefined && holds(text, values)) report.remaining.push(relative(file));
+      const info = await regular(file);
+      if (!info) continue;
+      const text = info.size > MAX_READ ? undefined : await readFile(file, 'utf8').catch(() => undefined);
+      if (text === undefined) report.unreadable.push(relative(file));
+      else if (holds(text, values)) report.remaining.push(relative(file));
     }
   }
   report.remaining.sort();
@@ -178,6 +193,9 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
  * lock already taken for the repair. Prints what it changed or would change; never a value.
  */
 export async function scrubCommand(home: string, args: string[]) {
+  // Only under the lock alp daemon scrub-secrets takes: `alp daemon run --scrub-host-secrets` would skip its checks.
+  const lock = await readLock(home);
+  if (lock?.pid !== process.pid || lock.maintenance !== SCRUB_MAINTENANCE) throw new Error('this repair runs only through alp daemon scrub-secrets, which refuses while alpd runs and holds alpd\'s lock for it');
   const { values } = parseArgs({ args, options: { 'scrub-host-secrets': { type: 'boolean' }, apply: { type: 'boolean' }, json: { type: 'boolean' }, 'values-file': { type: 'string' } } });
   const extra = values['values-file'] === undefined ? [] : (await readFile(path.resolve(values['values-file']), 'utf8')).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const short = extra.filter(value => value.length < MIN_VALUE).length;
@@ -204,6 +222,9 @@ const escaped = (value: string) => JSON.stringify(value).slice(1, -1);
 const holds = (text: string, values: readonly string[]) => values.some(value => text.includes(value) || text.includes(escaped(value)));
 
 async function list(directory: string): Promise<string[]> {
+  // A link in place of a directory is not followed.
+  const info = await lstat(directory).catch(() => undefined);
+  if (!info?.isDirectory()) return [];
   return readdir(directory).catch((error: any) => { if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return [] as string[]; throw error; });
 }
 
@@ -212,11 +233,18 @@ async function walk(directory: string): Promise<string[]> {
   const files: string[] = [];
   for (const name of await list(directory)) {
     const file = path.join(directory, name);
-    const info = await lstat(file);
+    const info = await lstat(file).catch(() => undefined);
+    if (!info) continue;
     if (info.isDirectory()) files.push(...await walk(file));
     else if (info.isFile()) files.push(file);
   }
   return files;
+}
+
+/** `file`'s stats when it is a regular file (not a link); undefined when it is not, or is gone. */
+async function regular(file: string) {
+  const info = await lstat(file).catch(() => undefined);
+  return info?.isFile() ? info : undefined;
 }
 
 /** Writes `body` to `file` atomically: a synced temporary file beside it, renamed over it. */

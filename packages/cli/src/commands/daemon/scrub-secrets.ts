@@ -27,7 +27,7 @@ export async function scrubSecrets(args: string[], { script = DAEMON_SCRIPT }: {
   const wasHeld = await daemonHeld(home);
   await holdDaemon(home, 'alp daemon scrub-secrets');
   try {
-    await acquireDaemonLock(home, { version: VERSION, protocolVersion: PROTOCOL_VERSION, socket: daemonPaths(home).socket, maintenance: 'daemon scrub-secrets' });
+    await acquireDaemonLock(home, { version: VERSION, protocolVersion: PROTOCOL_VERSION, socket: daemonPaths(home).socket, maintenance: 'daemon scrub-secrets' }); // SCRUB_MAINTENANCE in alpd's scrub-host-secrets.ts
     try {
       await runRole('daemon', script, ['--scrub-host-secrets', ...(values.apply ? ['--apply'] : []), ...(values.json ? ['--json'] : []), ...(values['values-file'] !== undefined ? [`--values-file=${values['values-file']}`] : [])]);
     } finally { await releaseDaemonLock(home); }

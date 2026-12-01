@@ -3,7 +3,7 @@
 // directory written before. A fake token only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createStore, scrubbedEnvelope } from '@anhlp/alp-daemon/store';
@@ -200,6 +200,26 @@ test('the one-off repair replaces the values in old timelines and their history 
   // Nothing is left to do.
   const again = await scrubStoredHostSecrets(home, { apply: true, extraValues: [OTHER] });
   assert.deepEqual([again.timelines, again.indexes], [[], []]);
+});
+
+test('a repair cut short while writing the timelines leaves the records, so a second run finds the values again', { skip: process.platform === 'win32' && 'chmod does not stop writes on Windows' }, async t => {
+  const home = await scratch(t);
+  const defer = teardown(t);
+  const state = path.join(home, 'state');
+  await mkdir(path.join(state, 'sessions'), { recursive: true });
+  await mkdir(path.join(state, 'timeline'), { recursive: true });
+  const record = JSON.stringify({ version: 1, id: 'r', rootId: 'r', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x' });
+  await writeFile(path.join(state, 'sessions', 'r.json'), record, { mode: 0o600 });
+  await writeFile(path.join(state, 'timeline', 'r.jsonl'), JSON.stringify({ cursor: 1, event: { text: TOKEN } }) + '\n', { mode: 0o600 });
+  // No file can be created in the timeline directory: the timeline's write fails.
+  await chmod(path.join(state, 'timeline'), 0o500);
+  defer(() => chmod(path.join(state, 'timeline'), 0o700));
+  await assert.rejects(scrubStoredHostSecrets(home, { apply: true }), { code: 'EACCES' });
+  assert.equal(await readFile(path.join(state, 'sessions', 'r.json'), 'utf8'), record, 'the record keeps what the timelines are scrubbed with');
+  await chmod(path.join(state, 'timeline'), 0o700);
+  const report = await scrubStoredHostSecrets(home, { apply: true });
+  assert.deepEqual([report.timelines.length, report.sessions.length], [1, 1]);
+  assert.equal((await readFile(path.join(state, 'timeline', 'r.jsonl'), 'utf8')).includes(TOKEN), false);
 });
 
 /** Every file under `directory` with its contents. */
