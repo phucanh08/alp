@@ -2015,6 +2015,72 @@
    }
   },
   {
+   "name": "board.list with a finding that has a rev, refs and stale refs",
+   "check": "result",
+   "method": "board.list",
+   "valid": true,
+   "value": {
+    "pins": [
+     {
+      "id": "pin_1",
+      "project": "/work/project",
+      "kind": "claim",
+      "body": "Đang sửa server",
+      "paths": [
+       "src/server.ts"
+      ],
+      "agent": "peer",
+      "sessionId": "ses_child",
+      "rootId": "ses_fixture",
+      "at": "2026-10-15T00:00:00.000Z"
+     },
+     {
+      "id": "pin_2",
+      "project": "/work/project",
+      "kind": "finding",
+      "body": "server.ts:42 bỏ qua lỗi",
+      "agent": "peer",
+      "sessionId": "ses_child",
+      "rootId": "ses_fixture",
+      "at": "2026-10-15T00:00:00.000Z",
+      "rev": "5eff1e61550c911e558112f6b40e4eebea73a0b0",
+      "refs": [
+       "src/server.ts:42",
+       "src/client.ts:10-20"
+      ],
+      "stale": [
+       "src/server.ts:42"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "board.list with refs as one text",
+   "check": "result",
+   "method": "board.list",
+   "valid": false,
+   "value": {
+    "pins": [
+     {
+      "id": "pin_1",
+      "project": "/work/project",
+      "kind": "finding",
+      "body": "Đang sửa server",
+      "paths": [
+       "src/server.ts"
+      ],
+      "agent": "peer",
+      "sessionId": "ses_child",
+      "rootId": "ses_fixture",
+      "at": "2026-10-15T00:00:00.000Z",
+      "rev": "5eff1e6",
+      "refs": "src/server.ts"
+     }
+    ]
+   }
+  },
+  {
    "name": "question.list params",
    "check": "params",
    "method": "question.list",

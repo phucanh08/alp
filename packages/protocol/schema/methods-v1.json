@@ -6856,6 +6856,24 @@
         },
         "task": {
           "type": "string"
+        },
+        "rev": {
+          "type": "string",
+          "description": "Decisions and findings: the commit the refs were read at."
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Decisions and findings: project-relative files they rest on, each path, path:line or path:start-end."
+        },
+        "stale": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Computed when the board is read, never stored: the refs whose file changed in the project's git checkout since rev."
         }
       },
       "required": [

@@ -38,6 +38,16 @@ export type Pin = {
   released?: string;
   /** The task the claiming assignment works on. */
   task?: string;
+  /** Decisions and findings: the commit the refs were read at (7 to 64 lowercase hex digits). */
+  rev?: string;
+  /** Decisions and findings: project-relative files they rest on, each `path`, `path:line` or `path:start-end`. */
+  refs?: string[];
+  /**
+   * Computed when the board is read (board.list, alp_board), never stored or sent in `pin` events:
+   * the refs whose file changed in the project's git checkout since `rev`. Absent when none did,
+   * or when that cannot be told (no rev, unknown rev, not a git checkout).
+   */
+  stale?: string[];
 };
 
 /** A project's task as task screens show it (schema/methods-v1.json `taskRow`). */
