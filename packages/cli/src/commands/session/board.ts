@@ -18,6 +18,8 @@ export async function board(args: string[]) {
   for (const pin of pins) {
     const mark = pin.kind === 'claim' ? '⚑' : pin.kind === 'decision' ? '◆' : '•';
     console.log(`${mark} ${pin.kind.padEnd(8)} ${pin.id}  ${pin.agent}  ${ago(pin.at)} ago${pin.paths ? `  [${pin.paths.join(', ')}]` : ''}`);
+    if (pin.refs?.length) console.log(`  refs ${pin.refs.join(', ')}${pin.rev ? ` @ ${pin.rev.slice(0, 12)}` : ''}`);
+    if (pin.stale?.length) console.log(`  may be stale: ${pin.stale.join(', ')} changed since ${pin.rev?.slice(0, 12)}`);
     console.log(`  ${pin.body.replace(/\n/g, '\n  ')}`);
   }
 }
