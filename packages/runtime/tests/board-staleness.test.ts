@@ -109,6 +109,12 @@ test('refs are normalized like paths and keep their line suffix', () => {
   assert.match(normalizeRefs(['../outside.ts:1'], project) as string, /outside the project/);
   assert.match(normalizeRefs(['src/a.ts:9-3'], project) as string, /range/);
   assert.match(normalizeRefs([], project) as string, /refs must list/);
+  // What storedPin would drop on reload is refused at write time instead (a POSIX name may hold a backslash).
+  for (const ref of ['src/a\\b.ts:1', 'src/a\nb.ts', 'src/a\u0007.ts']) {
+    assert.match(normalizeRefs([ref], project) as string, /backslash or a control character/, JSON.stringify(ref));
+  }
+  const kept = normalizeRefs(['src/a.ts:1'], project) as string[];
+  assert.deepEqual(storedPin(note('p-1', { rev: 'a'.repeat(40), refs: kept })).refs, kept);
 });
 
 test('alp_pin fills rev from HEAD, alp_board, board() and a new assignment\'s digest mark a pin whose ref changed', async t => {
@@ -293,6 +299,32 @@ test('git calls never exceed the concurrency limit, even when a caller arrives a
   while (held.length || inflight) { held.shift()?.(); await new Promise(resolve => setImmediate(resolve)); }
   await Promise.all(reads);
   assert.equal(most, 16, 'sixteen at once, never more');
+});
+
+test('a git runner that rejects gives no marks, leaves no unhandled rejection and is asked again later', async t => {
+  let clock = 0;
+  let throwing = true;
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+  process.on('unhandledRejection', onUnhandled);
+  t.after(() => { process.off('unhandledRejection', onUnhandled); });
+  const { calls, run } = fakeGit(new Set(['c'.repeat(40)]));
+  const { stale } = createStaleness(async (cwd, args) => {
+    if (throwing && args.includes(`${'c'.repeat(40)}^{commit}`)) { calls.push(args); throw new Error('runner failed'); }
+    return run(cwd, args);
+  }, () => clock);
+  const pins = [note('p-1', { rev: 'c'.repeat(40), refs: ['src/a.ts'] })];
+  const asked = () => calls.filter(args => args.includes(`${'c'.repeat(40)}^{commit}`)).length;
+
+  assert.deepEqual([...await stale('/p', pins)], []);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(unhandled, []);
+  throwing = false;
+  await stale('/p', pins);
+  assert.equal(asked(), 1, 'a failure is kept like an unknown rev');
+  clock += 30_001;
+  assert.deepEqual(Object.fromEntries(await stale('/p', pins)), { 'p-1': ['src/a.ts'] });
+  assert.equal(asked(), 2);
 });
 
 test('unknown revisions are cached briefly; a new HEAD asks again', async () => {
