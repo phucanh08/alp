@@ -7,6 +7,7 @@ import { scrubText } from '@anhlp/alp-core/log';
 import { UsageError } from '../_shared/usage.ts';
 import { DAEMON_ENTRY, DAEMON_SCRIPT } from '../../paths.ts';
 import { runRole } from '../_shared/run-role.ts';
+import { scrubSecrets } from './scrub-secrets.ts';
 
 // `lock!` in this file: lockAlive() is false for a missing lock, and start()/ready() return only
 // once alpd's lock exists, so the lock read after them is defined.
@@ -70,6 +71,8 @@ async function daemon([action, ...rest]: string[]): Promise<unknown> {
   // alpd itself in this process (alpd.js on this Node, even where the bundle ships the native alpd);
   // its own options (--detach, --service, --startup-timeout=MS) follow.
   if (action === 'run') { await built(DAEMON_SCRIPT); return runRole('daemon', DAEMON_SCRIPT, rest); }
+  // The one-off repair of a home written before t-c212 (t-230b), with alpd stopped.
+  if (action === 'scrub-secrets') { await built(DAEMON_SCRIPT); return scrubSecrets(rest); }
   if (rest.length && !(action === 'status' && rest.length === 1 && rest[0] === '--json')) throw new UsageError();
   if (action === 'start') {
     const socket = await start();

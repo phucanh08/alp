@@ -10,6 +10,7 @@ import type { LeftWorktree } from '@anhlp/alp-runtime/index';
 import { createDaemonServer } from './server.ts';
 import { acquireLock, heartbeat, releaseLock, updateLock } from './lock.ts';
 import { createStore } from './persistence/store.ts';
+import { scrubCommand } from './persistence/scrub-host-secrets.ts';
 import { createDiskGuard, guardOutput, isDiskError } from './persistence/disk.ts';
 import { readAttachmentConfig } from './attachments/attachments.ts';
 import { validateUserSettings } from '@anhlp/alp-core/validation';
@@ -386,7 +387,9 @@ let restoreMarker: (() => Promise<void>) | undefined;
 let diskReport = (_error: unknown) => {};
 // Before anything logs: a log write the full disk refused must not end alpd (t-2831).
 guardOutput(error => { if (isDiskError(error)) diskReport(error); }, { fstatSync, writeSync });
-try {
+// `alp daemon scrub-secrets` (t-230b) runs this script for its one-off repair, with alpd's lock taken for it: no alpd starts.
+if (process.argv.includes('--scrub-host-secrets')) await scrubCommand(home, process.argv.slice(2));
+else try {
   if (process.argv.includes('--detach')) await detach(home);
   else {
     // A direct foreground/login invocation is an explicit start. Do this before

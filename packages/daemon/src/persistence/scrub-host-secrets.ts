@@ -1,52 +1,230 @@
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, open, readdir, readFile, rm } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { withheldHostServers, withoutHostSecrets } from '@anhlp/alp-runtime/index';
+import { parseArgs } from 'node:util';
+import { hostSecretValues, withheldHostServers, withoutHostSecrets } from '@anhlp/alp-runtime/index';
+import { REDACTED } from '@anhlp/alp-core/log';
 import { replaceFile } from '../lock.ts';
+import { withoutLiterals } from './store.ts';
+
+/** One file the repair changes (or would change): where, what, and how many values; never the values. */
+export type ScrubChange = { file: string; replaced: number; servers?: string[]; entries?: number; lines?: number };
+export type ScrubReport = {
+  apply: boolean;
+  /** How many distinct credential values were looked for. */
+  values: number;
+  sessions: ScrubChange[];
+  live?: ScrubChange;
+  timelines: ScrubChange[];
+  /** The timeline indexes removed (or that would be): alpd rebuilds them from the timeline. */
+  indexes: string[];
+  /** Files under state/ and logs/ that hold one of the values after the repair: it does not change them. */
+  remaining: string[];
+  /** Files it could not read as JSON and left as they were. */
+  unreadable: string[];
+};
+
+/** Shorter values are not replaced in text: they would match too much (as host-secrets' MIN_SECRET). */
+const MIN_VALUE = 8;
+/** Files larger than this are not searched for `remaining`; they are named as unreadable. */
+const MAX_SCAN = 512 * 1024 * 1024;
 
 /**
- * One-off repair of a state directory written before t-c212: the client's MCP servers that carry
- * credentials (headers, env) are removed from every session record (`sessions/*.json`) and from
- * the running assignments (`live.json`), as alpd now writes them. Run it with alpd stopped: a
- * running alpd of an earlier version writes them again. Timelines are not rewritten (their
- * indexes point at byte offsets). Returns how many files it changed; it never reads them out.
+ * One-off repair of an ALP home written before t-c212 (t-230b), run with alpd stopped by
+ * `alp daemon scrub-secrets`. The client's MCP servers that carry credentials are taken out of every
+ * session record (`state/sessions/*.json`) and running assignment (`state/live.json`) and named in
+ * `withheldMcp`, as alpd writes them since t-c212: nothing else of a record changes, no record is
+ * removed, and the client's reopening gives the servers back. Their credential values (the
+ * `hostSecretValues` rules), and those in `extraValues`, are then replaced by `[redacted]` in every
+ * string of those records and of every timeline line (`state/timeline/*.jsonl`); a timeline it
+ * rewrites loses its index (`.idx`, `.history.json`), which alpd rebuilds from the timeline on the
+ * next read. Writes are atomic (a synced temporary file renamed over the old one). Without `apply`
+ * it only reports what it would change. A value it never saw in a record is not replaced: a
+ * timeline whose record alpd already rewrote keeps it, unless `extraValues` names it.
  */
-export async function scrubStoredHostSecrets(state: string): Promise<{ sessions: number; live: boolean }> {
-  let sessions = 0;
-  const directory = path.join(state, 'sessions');
-  const names = await readdir(directory).catch((error: any) => { if (error?.code === 'ENOENT') return [] as string[]; throw error; });
-  for (const name of names) {
+export async function scrubStoredHostSecrets(home: string, { apply = false, extraValues = [] }: { apply?: boolean; extraValues?: readonly string[] } = {}): Promise<ScrubReport> {
+  const state = path.join(home, 'state');
+  const relative = (file: string) => path.relative(home, file);
+  const report: ScrubReport = { apply, values: 0, sessions: [], timelines: [], indexes: [], remaining: [], unreadable: [] };
+  const handled = new Set<string>();
+
+  // Session records and live.json: read once, for their values and their new contents.
+  const sessionsDir = path.join(state, 'sessions');
+  const records: Array<{ file: string; record: any }> = [];
+  for (const name of (await list(sessionsDir)).sort()) {
     if (!name.endsWith('.json')) continue;
-    const file = path.join(directory, name);
-    let record: any;
-    try { record = JSON.parse(await readFile(file, 'utf8')); } catch { continue; }
-    if (!record || typeof record !== 'object' || !record.spec || typeof record.spec !== 'object') continue;
-    const spec = withoutHostSecrets(record.spec);
-    if (spec === record.spec) continue;
-    await rewrite(file, JSON.stringify({ ...record, spec, withheldMcp: withheldHostServers(record.spec) }));
-    sessions++;
+    const file = path.join(sessionsDir, name);
+    if (!(await lstat(file)).isFile()) continue;
+    try { records.push({ file, record: JSON.parse(await readFile(file, 'utf8')) }); } catch { report.unreadable.push(relative(file)); }
   }
-  let live = false;
-  const book = path.join(state, 'live.json');
-  const entries: unknown = await readFile(book, 'utf8').then(text => JSON.parse(text)).catch(() => undefined);
+  const liveFile = path.join(state, 'live.json');
+  let entries: unknown;
+  const liveText = await readFile(liveFile, 'utf8').catch((error: any) => { if (error?.code === 'ENOENT') return undefined; throw error; });
+  if (liveText !== undefined) { try { entries = JSON.parse(liveText); } catch { report.unreadable.push(relative(liveFile)); } }
+
+  const found = new Set<string>();
+  const specOf = (holder: any) => holder && typeof holder === 'object' && holder.spec && typeof holder.spec === 'object' ? holder.spec : undefined;
+  for (const { record } of records) for (const value of hostSecretValues(specOf(record)?.mcpServers)) found.add(value);
+  if (Array.isArray(entries)) for (const entry of entries) for (const value of hostSecretValues(specOf(entry)?.mcpServers)) found.add(value);
+  for (const value of extraValues) if (value.length >= MIN_VALUE) found.add(value);
+  const values = [...found].sort((a, b) => b.length - a.length);
+  report.values = values.length;
+
+  /** `holder` without its credentialed servers (named in withheldMcp) and with every value replaced. */
+  const scrubbed = (holder: any, servers: string[]) => {
+    let next = holder;
+    const spec = specOf(holder);
+    if (spec) {
+      const kept = withoutHostSecrets(spec);
+      if (kept !== spec) {
+        const names = withheldHostServers(spec);
+        servers.push(...names);
+        next = { ...holder, spec: kept, withheldMcp: [...new Set([...(Array.isArray(holder.withheldMcp) ? holder.withheldMcp : []), ...names])] };
+      }
+    }
+    const count = { replaced: 0 };
+    next = values.length ? withoutLiterals(next, values, count) : next;
+    return { next, replaced: count.replaced };
+  };
+
+  for (const { file, record } of records) {
+    const servers: string[] = [];
+    const { next, replaced } = scrubbed(record, servers);
+    if (next === record) continue;
+    const body = JSON.stringify(next);
+    report.sessions.push({ file: relative(file), servers, replaced });
+    handled.add(file);
+    if (holds(body, values)) report.remaining.push(relative(file));
+    if (apply) await rewrite(file, body);
+  }
+
   if (Array.isArray(entries)) {
-    const scrubbed = entries.map((entry: any) => {
-      if (!entry || typeof entry !== 'object' || !entry.spec || typeof entry.spec !== 'object') return entry;
-      const spec = withoutHostSecrets(entry.spec);
-      return spec === entry.spec ? entry : { ...entry, spec, withheldMcp: withheldHostServers(entry.spec) };
+    const servers: string[] = [];
+    let replaced = 0, changed = 0;
+    const next = entries.map(entry => {
+      const result = scrubbed(entry, servers);
+      replaced += result.replaced;
+      if (result.next !== entry) changed++;
+      return result.next;
     });
-    if (scrubbed.some((entry, index) => entry !== entries[index])) {
-      await rewrite(book, JSON.stringify(scrubbed, null, 2) + '\n');
-      live = true;
+    if (changed) {
+      const body = JSON.stringify(next, null, 2) + '\n';
+      report.live = { file: relative(liveFile), servers: [...new Set(servers)], entries: changed, replaced };
+      handled.add(liveFile);
+      if (holds(body, values)) report.remaining.push(relative(liveFile));
+      if (apply) await rewrite(liveFile, body);
     }
   }
-  return { sessions, live };
+
+  // Timelines, the roots' and their branches': only lines that hold a value are written again.
+  const timelineDir = path.join(state, 'timeline');
+  for (const name of (await list(timelineDir)).sort()) {
+    if (!name.endsWith('.jsonl') || !values.length) continue;
+    const file = path.join(timelineDir, name);
+    if (!(await lstat(file)).isFile()) continue;
+    const lines = (await readFile(file, 'utf8')).split('\n');
+    let replaced = 0, changed = 0;
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+      if (!line || !holds(line, values)) continue;
+      let next: string;
+      try {
+        const count = { replaced: 0 };
+        next = JSON.stringify(withoutLiterals(JSON.parse(line), values, count));
+        replaced += count.replaced;
+      } catch {
+        // A line a crash cut short is not JSON: its text is replaced as it is.
+        next = line;
+        for (const value of values) for (const form of new Set([value, escaped(value)])) {
+          const parts = next.split(form);
+          replaced += parts.length - 1;
+          next = parts.join(REDACTED);
+        }
+      }
+      if (next !== line) { lines[index] = next; changed++; }
+    }
+    if (!changed) continue;
+    const body = lines.join('\n');
+    report.timelines.push({ file: relative(file), lines: changed, replaced });
+    handled.add(file);
+    if (holds(body, values)) report.remaining.push(relative(file));
+    const indexes = [`${file}.idx`, `${file}.history.json`];
+    for (const index of indexes) {
+      if (await lstat(index).then(() => true, () => false)) { report.indexes.push(relative(index)); handled.add(index); }
+    }
+    if (apply) {
+      // The timeline first: an index left behind no longer matches its inode, and alpd rebuilds it anyway.
+      await rewrite(file, body);
+      for (const index of indexes) await rm(index, { force: true });
+    }
+  }
+
+  // What still holds a value: the files above as they are (or would be) written, and every other file in state/ and logs/.
+  if (values.length) for (const top of ['state', 'logs']) {
+    for (const file of await walk(path.join(home, top))) {
+      if (handled.has(file)) continue;
+      const info = await lstat(file);
+      if (info.size > MAX_SCAN) { report.unreadable.push(relative(file)); continue; }
+      const text = await readFile(file, 'utf8').catch(() => undefined);
+      if (text !== undefined && holds(text, values)) report.remaining.push(relative(file));
+    }
+  }
+  report.remaining.sort();
+  return report;
 }
 
+/**
+ * The entry `alp daemon scrub-secrets` runs in alpd's script (`--scrub-host-secrets`), with alpd's
+ * lock already taken for the repair. Prints what it changed or would change; never a value.
+ */
+export async function scrubCommand(home: string, args: string[]) {
+  const { values } = parseArgs({ args, options: { 'scrub-host-secrets': { type: 'boolean' }, apply: { type: 'boolean' }, json: { type: 'boolean' }, 'values-file': { type: 'string' } } });
+  const extra = values['values-file'] === undefined ? [] : (await readFile(path.resolve(values['values-file']), 'utf8')).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const short = extra.filter(value => value.length < MIN_VALUE).length;
+  if (short) throw new Error(`${short} value${short === 1 ? '' : 's'} in --values-file ${short === 1 ? 'is' : 'are'} shorter than ${MIN_VALUE} characters: they would replace ordinary text; remove ${short === 1 ? 'it' : 'them'}`);
+  const report = await scrubStoredHostSecrets(home, { apply: values.apply === true, extraValues: extra });
+  if (values.json) { console.log(JSON.stringify(report)); return report; }
+  const s = (count: number) => count === 1 ? '' : 's';
+  console.log(`${report.apply ? 'scrubbed' : 'dry run: nothing was changed; pass --apply to write'} (${home})`);
+  console.log(`  ${report.values} credential value${s(report.values)} looked for (from the client MCP servers in session records and live.json${extra.length ? ', and --values-file' : ''})`);
+  const verb = report.apply ? '' : 'would ';
+  const replaced = report.apply ? 'replaced' : 'to replace';
+  for (const change of report.sessions) console.log(`  ${change.file}: ${change.servers!.length ? `${verb}withhold ${change.servers!.join(', ')}; ` : ''}${change.replaced} value${s(change.replaced)} ${replaced}`);
+  if (report.live) console.log(`  ${report.live.file}: ${report.live.entries} entr${report.live.entries === 1 ? 'y' : 'ies'}; ${report.live.servers!.length ? `${verb}withhold ${report.live.servers!.join(', ')}; ` : ''}${report.live.replaced} value${s(report.live.replaced)} ${replaced}`);
+  for (const change of report.timelines) console.log(`  ${change.file}: ${change.lines} line${s(change.lines!)}, ${change.replaced} value${s(change.replaced)} ${replaced}`);
+  if (report.indexes.length) console.log(`  ${verb}remove ${report.indexes.length} timeline index file${s(report.indexes.length)} (alpd rebuilds them): ${report.indexes.join(', ')}`);
+  if (!report.sessions.length && !report.live && !report.timelines.length) console.log('  nothing to change');
+  if (report.remaining.length) console.log(`  still holding a value${report.apply ? '' : ' after --apply'} (this command does not change them): ${report.remaining.join(', ')}`);
+  if (report.unreadable.length) console.log(`  not read (not JSON, or too large to search): ${report.unreadable.join(', ')}`);
+  return report;
+}
+
+const escaped = (value: string) => JSON.stringify(value).slice(1, -1);
+/** Whether `text` holds one of `values`, as it is or as JSON writes it. */
+const holds = (text: string, values: readonly string[]) => values.some(value => text.includes(value) || text.includes(escaped(value)));
+
+async function list(directory: string): Promise<string[]> {
+  return readdir(directory).catch((error: any) => { if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return [] as string[]; throw error; });
+}
+
+/** The regular files under `directory`; links are not followed. */
+async function walk(directory: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const name of await list(directory)) {
+    const file = path.join(directory, name);
+    const info = await lstat(file);
+    if (info.isDirectory()) files.push(...await walk(file));
+    else if (info.isFile()) files.push(file);
+  }
+  return files;
+}
+
+/** Writes `body` to `file` atomically: a synced temporary file beside it, renamed over it. */
 async function rewrite(file: string, body: string) {
   const temporary = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {
-    await writeFile(temporary, body, { mode: 0o600 });
+    const handle = await open(temporary, 'wx', 0o600);
+    try { await handle.writeFile(body); await handle.sync(); } finally { await handle.close(); }
     await replaceFile(temporary, file);
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => {});

@@ -13,6 +13,8 @@ const USAGE = `Usage:
   alp daemon status [--json]             liveness and readiness; exit 0 ready, 3 not running, 4 not ready
   alp daemon <install|uninstall>         run alpd as a login service that restarts after a crash
   alp daemon run [--detach] [--service]  run alpd in this process (what services written by 0.0.1-beta.5/6 start)
+  alp daemon scrub-secrets [--apply] [--json] [--values-file FILE]   with alpd stopped, take the client MCP credentials earlier
+            versions wrote out of state/ (sessions, live.json, timelines); reports only, without --apply
   alp acp                                serve ALP to an editor (Zed, JetBrains) over the Agent Client Protocol on stdio
   alp dashboard [--port N] [--host 127.0.0.1|localhost] [--no-open|--print]   open ALP's dashboard in the browser (alp-dashboard, loopback only); --no-open/--print only print its address
   alp dashboard --print --json           as --print, but one JSON line on stdout (schema alp.dashboard.print: url, origin, token, port, pid; or error.code) and exit codes 0-8, for programs

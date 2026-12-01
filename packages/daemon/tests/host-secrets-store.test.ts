@@ -3,7 +3,7 @@
 // directory written before. A fake token only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createStore, scrubbedEnvelope } from '@anhlp/alp-daemon/store';
@@ -123,23 +123,90 @@ test('scrubbing a long tool output takes linear time', () => {
 });
 
 test('the one-off repair removes client MCP credentials from records and live.json, and nothing else', async t => {
-  const state = await scratch(t);
-  await mkdir(path.join(state, 'sessions'));
-  const leaking = { version: 1, id: 'a', rootId: 'a', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x' };
+  const home = await scratch(t);
+  const state = path.join(home, 'state');
+  await mkdir(path.join(state, 'sessions'), { recursive: true });
+  const leaking = { version: 1, id: 'a', rootId: 'a', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x', withheldMcp: ['earlier'] };
   const plain = { version: 1, id: 'b', rootId: 'b', spec: { cwd: '/p', mcpServers: { open: HOST.open } }, status: 'closed', createdAt: 'x', updatedAt: 'x' };
   await writeFile(path.join(state, 'sessions', 'a.json'), JSON.stringify(leaking), { mode: 0o600 });
   const plainText = JSON.stringify(plain);
   await writeFile(path.join(state, 'sessions', 'b.json'), plainText, { mode: 0o600 });
   await writeFile(path.join(state, 'sessions', 'broken.json'), '{', { mode: 0o600 });
-  await writeFile(path.join(state, 'live.json'), JSON.stringify([{ assignmentId: 'x', spec: { cwd: '/p', mcpServers: HOST } }, { assignmentId: 'y', spec: { cwd: '/p' } }]), { mode: 0o600 });
+  await writeFile(path.join(state, 'live.json'), JSON.stringify([{ assignmentId: 'x', spec: { cwd: '/p', mcpServers: HOST }, brief: `use ${TOKEN}` }, { assignmentId: 'y', spec: { cwd: '/p' } }]), { mode: 0o600 });
+  const before = await snapshot(home);
 
-  assert.deepEqual(await scrubStoredHostSecrets(state), { sessions: 1, live: true });
+  // A dry run reports and writes nothing.
+  const dry = await scrubStoredHostSecrets(home);
+  assert.deepEqual(await snapshot(home), before, 'a dry run changes no file');
+  assert.equal(JSON.stringify(dry).includes(TOKEN), false, 'the report never holds a value');
+  assert.deepEqual(dry.sessions, [{ file: path.join('state', 'sessions', 'a.json'), servers: ['paseo'], replaced: 0 }]);
+  assert.deepEqual(dry.live, { file: path.join('state', 'live.json'), servers: ['paseo'], entries: 1, replaced: 1 });
+  assert.deepEqual(dry.unreadable, [path.join('state', 'sessions', 'broken.json')]);
+  assert.deepEqual(dry.remaining, []);
+
+  const applied = await scrubStoredHostSecrets(home, { apply: true });
+  assert.deepEqual({ ...applied, apply: false }, dry, 'it does what the dry run said');
   for (const file of ['sessions/a.json', 'live.json']) assert.equal((await readFile(path.join(state, file), 'utf8')).includes(TOKEN), false, file);
-  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'sessions', 'a.json'), 'utf8')), { ...leaking, spec: { cwd: '/p', mcpServers: { open: HOST.open } }, withheldMcp: ['paseo'] });
+  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'sessions', 'a.json'), 'utf8')), { ...leaking, spec: { cwd: '/p', mcpServers: { open: HOST.open } }, withheldMcp: ['earlier', 'paseo'] });
   assert.equal(await readFile(path.join(state, 'sessions', 'b.json'), 'utf8'), plainText, 'a record without credentials is left as it was');
   assert.equal(await readFile(path.join(state, 'sessions', 'broken.json'), 'utf8'), '{');
-  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'live.json'), 'utf8')), [{ assignmentId: 'x', spec: { cwd: '/p', mcpServers: { open: HOST.open } }, withheldMcp: ['paseo'] }, { assignmentId: 'y', spec: { cwd: '/p' } }]);
-  // A second run finds nothing to do; a missing state directory is not an error.
-  assert.deepEqual(await scrubStoredHostSecrets(state), { sessions: 0, live: false });
-  assert.deepEqual(await scrubStoredHostSecrets(path.join(state, 'missing')), { sessions: 0, live: false });
+  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'live.json'), 'utf8')), [{ assignmentId: 'x', spec: { cwd: '/p', mcpServers: { open: HOST.open } }, brief: 'use [redacted]', withheldMcp: ['paseo'] }, { assignmentId: 'y', spec: { cwd: '/p' } }]);
+  // The store still loads every record it loaded before.
+  assert.deepEqual((await createStore(state).list()).map(record => record.id).sort(), ['a', 'b']);
+  // A second run finds nothing to do; a home without state is not an error.
+  const again = await scrubStoredHostSecrets(home, { apply: true });
+  assert.deepEqual([again.sessions, again.live, again.timelines, again.values], [[], undefined, [], 0]);
+  assert.deepEqual((await scrubStoredHostSecrets(path.join(home, 'missing'))).sessions, []);
 });
+
+test('the one-off repair replaces the values in old timelines and their history still reads', async t => {
+  const home = await scratch(t);
+  const state = path.join(home, 'state');
+  await mkdir(path.join(state, 'sessions'), { recursive: true });
+  await mkdir(path.join(state, 'timeline'), { recursive: true });
+  await mkdir(path.join(home, 'logs'), { recursive: true });
+  await writeFile(path.join(state, 'sessions', 'r.json'), JSON.stringify({ version: 1, id: 'r', rootId: 'r', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x' }), { mode: 0o600 });
+  const OTHER = 'FAKE1111111111111111other';
+  // As alpd wrote them before t-c212: the values as they were, in any string.
+  const item = (cursor: number, text: string) => ({ sessionId: 'r', epoch: 'e', seq: cursor, ts: 'x', cursor, event: { type: 'item', item: { kind: 'assistant_message', id: `m${cursor}`, text } } });
+  const lines = [item(1, 'hello'), item(2, `token Bearer ${TOKEN} here`), item(3, `quote "${TOKEN}" and ${OTHER}`), item(4, 'é unicode after')];
+  await writeFile(path.join(state, 'timeline', 'r.jsonl'), lines.map(line => JSON.stringify(line) + '\n').join('') + `{"cut":"${TOKEN}`, { mode: 0o600 });
+  await writeFile(path.join(state, 'timeline', 'r.branch-b.jsonl'), JSON.stringify(item(9, TOKEN)) + '\n', { mode: 0o600 });
+  await writeFile(path.join(home, 'logs', 'alpd.log'), `old line ${TOKEN}\n`, { mode: 0o600 });
+  // The history index over the old timeline (a line a crash cut short is not in it).
+  const old = await createStore(state).history('r', 'r', { limit: 10 });
+  assert.equal(old.items.length, 4);
+  for (const suffix of ['.idx', '.history.json']) await access(path.join(state, 'timeline', `r.jsonl${suffix}`));
+
+  const dry = await scrubStoredHostSecrets(home, { extraValues: [OTHER] });
+  assert.deepEqual(dry.timelines, [
+    { file: path.join('state', 'timeline', 'r.branch-b.jsonl'), lines: 1, replaced: 1 },
+    { file: path.join('state', 'timeline', 'r.jsonl'), lines: 3, replaced: 4 },
+  ]);
+  assert.deepEqual(dry.indexes, [path.join('state', 'timeline', 'r.jsonl.idx'), path.join('state', 'timeline', 'r.jsonl.history.json')]);
+  assert.deepEqual(dry.remaining, [path.join('logs', 'alpd.log')], 'what it does not change is named');
+  await scrubStoredHostSecrets(home, { apply: true, extraValues: [OTHER] });
+  for (const name of ['r.jsonl', 'r.branch-b.jsonl']) {
+    const text = await readFile(path.join(state, 'timeline', name), 'utf8');
+    assert.equal(text.includes(TOKEN) || text.includes(OTHER), false, name);
+  }
+  for (const suffix of ['.idx', '.history.json']) await assert.rejects(access(path.join(state, 'timeline', `r.jsonl${suffix}`)), { code: 'ENOENT' });
+  // The history reads again, every line in its place with its cursor; only the values changed.
+  const page = await createStore(state).history('r', 'r', { limit: 10 });
+  assert.deepEqual(page.items.map((entry: any) => [entry.cursor, entry.event.item.text]), [[1, 'hello'], [2, 'token [redacted] here'], [3, 'quote "[redacted]" and [redacted]'], [4, 'é unicode after']]);
+  assert.notEqual(page.generation, old.generation, 'cursors given out before are refused as stale, not misread');
+  assert.equal(page.tipCursor, 4);
+  assert.match(await readFile(path.join(state, 'timeline', 'r.jsonl'), 'utf8'), /\{"cut":"\[redacted\]$/, 'a cut line keeps its place, its value replaced');
+  // Nothing is left to do.
+  const again = await scrubStoredHostSecrets(home, { apply: true, extraValues: [OTHER] });
+  assert.deepEqual([again.timelines, again.indexes], [[], []]);
+});
+
+/** Every file under `directory` with its contents. */
+async function snapshot(directory: string): Promise<Record<string, string>> {
+  const files: Record<string, string> = {};
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) files[path.join(entry.parentPath, entry.name)] = await readFile(path.join(entry.parentPath, entry.name), 'utf8');
+  }
+  return files;
+}
