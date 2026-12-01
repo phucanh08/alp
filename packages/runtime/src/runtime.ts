@@ -43,7 +43,7 @@ import { anyModel, fitEffort, offers, profileModel, runtimeModelId, selectedProf
 import { LESSONS_FILE, resolveSession, skillDescription, type ResolvedSession, type RuntimeKind, type SessionSpec } from './providers/resolve.ts';
 import { informational, issued, MAIL_BODY_CHARS, MAIL_HEADER, publicEvent, RELAY_CHARS, renderMail, renderResult, takeBatch, USER, withRelays, type MailEvent } from './assignments/mailbox.ts';
 import type { AlpEvent, AssignmentSnapshot, Envelope, SessionSnapshot, TurnOrigin, UserQuestion } from './events.ts';
-import { live, normalizePaths, overlapping, renderBoard, type Pin } from './board/board.ts';
+import { live, normalizePaths, overlapping, type Pin } from './board/board.ts';
 import { verifyConfig } from '@anhlp/alp-core/verify';
 import { createLiveBook, type LiveEntry } from './sessions/lifecycle/live.ts';
 import { receivedFrom, remember, renderReceived, type Received } from './sessions/lifecycle/received.ts';
@@ -1816,7 +1816,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       const project = session.mapping.agent.projectRoot;
       const tasks = await loadTasks(project).then(({ tasks, errors }) => taskDigest(tasks, errors), () => '');
       if (tasks) parts.push(tasks);
-      const board = renderBoard(await boardOf(project));
+      const board = await boardDigest(project);
       if (board) parts.push(board);
     }
     if (checkpoint) parts.push(`The checkpoint you wrote before the compaction, by skill compact:\n${cut(checkpoint, BRIEF_CHARS)}`);
@@ -3329,7 +3329,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   }
 
   const boardDomain = createBoardDomain({ options, sessions, boards, loadedBoards, rootOf, lineage, runLog, emit, post, steerMail });
-  const { boardOf, claimConflicts, taskOf, addPin, pinTool, boardTool, unpinTool, releaseClaims } = boardDomain;
+  const { boardOf, marked: markedBoard, digest: boardDigest, claimConflicts, taskOf, addPin, pinTool, boardTool, unpinTool, releaseClaims } = boardDomain;
 
   /** A note from an assignment to its requester, sent by ALP so it is never forgotten. */
   function tellRequester(sessionId: string, session: Session, body: string) {
@@ -3953,7 +3953,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
       }
       emit(sessionId, { type: 'assignment', assignment: assignmentSnapshot(assignment, 'running') });
 
-      const digest = renderBoard(await boardOf(session.mapping.agent.projectRoot));
+      const digest = await boardDigest(session.mapping.agent.projectRoot);
       // A child inherits the requester's client configuration, never its native thread.
       const { restore: _restore, ...inherited } = session.spec;
       const childSpec: SessionSpec = {
@@ -5869,7 +5869,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
 
     async board(projectRoot) {
       if (typeof projectRoot !== 'string' || !path.isAbsolute(projectRoot)) throw new Error('board needs an absolute projectRoot');
-      return (await boardOf(path.resolve(projectRoot))).filter(live);
+      const project = path.resolve(projectRoot);
+      return markedBoard(project, (await boardOf(project)).filter(live));
     },
 
     questions() {
