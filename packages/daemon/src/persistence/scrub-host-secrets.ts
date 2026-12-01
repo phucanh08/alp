@@ -1,7 +1,8 @@
 import { lstat, open, readdir, readFile, rm } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
+import { gunzip } from 'node:zlib';
 import { hostSecretValues, withheldHostServers, withoutHostSecrets } from '@anhlp/alp-runtime/index';
 import { REDACTED } from '@anhlp/alp-core/log';
 import { readLock } from '@anhlp/alp-client/index';
@@ -9,7 +10,13 @@ import { replaceFile } from '../lock.ts';
 import { withoutLiterals } from './store.ts';
 
 /** One file the repair changes (or would change): where, what, and how many values; never the values. */
-export type ScrubChange = { file: string; replaced: number; servers?: string[]; entries?: number; lines?: number };
+/**
+ * `fields`: the top-level fields of a record (one level deeper under `spec`) the repair changes, so
+ * an unexpected one (a `cwd`, a `title` that happens to hold a value) shows before `--apply`.
+ */
+export type ScrubChange = { file: string; replaced: number; servers?: string[]; entries?: number; lines?: number; fields?: string[] };
+/** A file that holds one of the values after the repair, and how many times; never the value. */
+export type ScrubRemaining = { file: string; occurrences: number };
 export type ScrubReport = {
   apply: boolean;
   /** How many distinct credential values were looked for. */
@@ -19,9 +26,14 @@ export type ScrubReport = {
   timelines: ScrubChange[];
   /** The timeline indexes removed (or that would be): alpd rebuilds them from the timeline. */
   indexes: string[];
-  /** Files under state/ and logs/ that hold one of the values after the repair: it does not change them. */
-  remaining: string[];
-  /** Files it could not read as JSON and left as they were. */
+  /**
+   * Files anywhere in the home (backups' gzip content included) that hold one of the values after
+   * the repair: it does not change them.
+   */
+  remaining: ScrubRemaining[];
+  /** Directories of the home not searched for remaining values (project checkouts, dependencies). */
+  notSearched: string[];
+  /** Files it could not read (as JSON, or to search: too large, unreadable) and left as they were. */
   unreadable: string[];
 };
 
@@ -50,8 +62,13 @@ export const SCRUB_MAINTENANCE = 'daemon scrub-secrets';
 export async function scrubStoredHostSecrets(home: string, { apply = false, extraValues = [] }: { apply?: boolean; extraValues?: readonly string[] } = {}): Promise<ScrubReport> {
   const state = path.join(home, 'state');
   const relative = (file: string) => path.relative(home, file);
-  const report: ScrubReport = { apply, values: 0, sessions: [], timelines: [], indexes: [], remaining: [], unreadable: [] };
+  const report: ScrubReport = { apply, values: 0, sessions: [], timelines: [], indexes: [], remaining: [], notSearched: [], unreadable: [] };
   const handled = new Set<string>();
+  let values: string[] = [];
+  const remain = (file: string, text: string | Buffer) => {
+    const occurrences = count(text, values);
+    if (occurrences) report.remaining.push({ file, occurrences });
+  };
 
   // Session records and live.json: read once, for their values and their new contents.
   const sessionsDir = path.join(state, 'sessions');
@@ -72,11 +89,11 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
   for (const { record } of records) for (const value of hostSecretValues(specOf(record)?.mcpServers)) found.add(value);
   if (Array.isArray(entries)) for (const entry of entries) for (const value of hostSecretValues(specOf(entry)?.mcpServers)) found.add(value);
   for (const value of extraValues) if (value.length >= MIN_VALUE) found.add(value);
-  const values = [...found].sort((a, b) => b.length - a.length);
+  values = [...found].sort((a, b) => b.length - a.length);
   report.values = values.length;
 
   /** `holder` without its credentialed servers (named in withheldMcp) and with every value replaced. */
-  const scrubbed = (holder: any, servers: string[]) => {
+  const scrubbed = (holder: any, servers: string[], fields: Set<string>) => {
     let next = holder;
     const spec = specOf(holder);
     if (spec) {
@@ -89,6 +106,7 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
     }
     const count = { replaced: 0 };
     next = values.length ? withoutLiterals(next, values, count) : next;
+    if (next !== holder) for (const field of changedFields(holder, next)) fields.add(field);
     return { next, replaced: count.replaced };
   };
 
@@ -96,29 +114,31 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
   const later: Array<[string, string]> = [];
   for (const { file, record } of records) {
     const servers: string[] = [];
-    const { next, replaced } = scrubbed(record, servers);
+    const fields = new Set<string>();
+    const { next, replaced } = scrubbed(record, servers, fields);
     if (next === record) continue;
     const body = JSON.stringify(next);
-    report.sessions.push({ file: relative(file), servers, replaced });
+    report.sessions.push({ file: relative(file), servers, replaced, fields: [...fields].sort() });
     handled.add(file);
-    if (holds(body, values)) report.remaining.push(relative(file));
+    remain(relative(file), body);
     later.push([file, body]);
   }
 
   if (Array.isArray(entries)) {
     const servers: string[] = [];
+    const fields = new Set<string>();
     let replaced = 0, changed = 0;
     const next = entries.map(entry => {
-      const result = scrubbed(entry, servers);
+      const result = scrubbed(entry, servers, fields);
       replaced += result.replaced;
       if (result.next !== entry) changed++;
       return result.next;
     });
     if (changed) {
       const body = JSON.stringify(next, null, 2) + '\n';
-      report.live = { file: relative(liveFile), servers: [...new Set(servers)], entries: changed, replaced };
+      report.live = { file: relative(liveFile), servers: [...new Set(servers)], entries: changed, replaced, fields: [...fields].sort() };
       handled.add(liveFile);
-      if (holds(body, values)) report.remaining.push(relative(liveFile));
+      remain(relative(liveFile), body);
       later.push([liveFile, body]);
     }
   }
@@ -160,7 +180,7 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
     const body = lines.join('\n');
     report.timelines.push({ file: relative(file), lines: changed, replaced });
     handled.add(file);
-    if (holds(body, values)) report.remaining.push(relative(file));
+    remain(relative(file), body);
     const indexes = [`${file}.idx`, `${file}.history.json`];
     for (const index of indexes) {
       if (await lstat(index).then(() => true, () => false)) { report.indexes.push(relative(index)); handled.add(index); }
@@ -173,18 +193,22 @@ export async function scrubStoredHostSecrets(home: string, { apply = false, extr
   }
   if (apply) for (const [file, body] of later) await rewrite(file, body);
 
-  // What still holds a value: the files above as they are (or would be) written, and every other file in state/ and logs/.
-  if (values.length) for (const top of ['state', 'logs']) {
-    for (const file of await walk(path.join(home, top))) {
+  // What still holds a value: the files above as they are (or would be) written, and every other
+  // file of the home, the run logs, boards, copies and backups (a backup is gzip: its content is searched).
+  if (values.length) {
+    const { files, skipped } = await walk(home, home);
+    report.notSearched.push(...skipped.map(relative));
+    for (const file of files) {
       if (handled.has(file)) continue;
       const info = await regular(file);
       if (!info) continue;
-      const text = info.size > MAX_READ ? undefined : await readFile(file, 'utf8').catch(() => undefined);
-      if (text === undefined) report.unreadable.push(relative(file));
-      else if (holds(text, values)) report.remaining.push(relative(file));
+      let bytes: Buffer | undefined = info.size > MAX_READ ? undefined : await readFile(file).catch(() => undefined);
+      if (bytes && bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzipAsync(bytes, { maxOutputLength: MAX_READ }).catch(() => undefined);
+      if (bytes === undefined) report.unreadable.push(relative(file));
+      else remain(relative(file), bytes);
     }
   }
-  report.remaining.sort();
+  report.remaining.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
   return report;
 }
 
@@ -207,19 +231,53 @@ export async function scrubCommand(home: string, args: string[]) {
   console.log(`  ${report.values} credential value${s(report.values)} looked for (from the client MCP servers in session records and live.json${extra.length ? ', and --values-file' : ''})`);
   const verb = report.apply ? '' : 'would ';
   const replaced = report.apply ? 'replaced' : 'to replace';
-  for (const change of report.sessions) console.log(`  ${change.file}: ${change.servers!.length ? `${verb}withhold ${change.servers!.join(', ')}; ` : ''}${change.replaced} value${s(change.replaced)} ${replaced}`);
-  if (report.live) console.log(`  ${report.live.file}: ${report.live.entries} entr${report.live.entries === 1 ? 'y' : 'ies'}; ${report.live.servers!.length ? `${verb}withhold ${report.live.servers!.join(', ')}; ` : ''}${report.live.replaced} value${s(report.live.replaced)} ${replaced}`);
+  const fields = (change: ScrubChange) => change.fields?.length ? `; fields ${report.apply ? 'changed' : 'to change'}: ${change.fields.join(', ')}` : '';
+  for (const change of report.sessions) console.log(`  ${change.file}: ${change.servers!.length ? `${verb}withhold ${change.servers!.join(', ')}; ` : ''}${change.replaced} value${s(change.replaced)} ${replaced}${fields(change)}`);
+  if (report.live) console.log(`  ${report.live.file}: ${report.live.entries} entr${report.live.entries === 1 ? 'y' : 'ies'}; ${report.live.servers!.length ? `${verb}withhold ${report.live.servers!.join(', ')}; ` : ''}${report.live.replaced} value${s(report.live.replaced)} ${replaced}${fields(report.live)}`);
   for (const change of report.timelines) console.log(`  ${change.file}: ${change.lines} line${s(change.lines!)}, ${change.replaced} value${s(change.replaced)} ${replaced}`);
   if (report.indexes.length) console.log(`  ${verb}remove ${report.indexes.length} timeline index file${s(report.indexes.length)} (alpd rebuilds them): ${report.indexes.join(', ')}`);
   if (!report.sessions.length && !report.live && !report.timelines.length) console.log('  nothing to change');
-  if (report.remaining.length) console.log(`  still holding a value${report.apply ? '' : ' after --apply'} (this command does not change them): ${report.remaining.join(', ')}`);
-  if (report.unreadable.length) console.log(`  not read (not JSON, or too large to search): ${report.unreadable.join(', ')}`);
+  if (report.remaining.length) {
+    console.log(`  still holding a value${report.apply ? '' : ' after --apply'} (this command does not change them; searched: the whole home, backups' content too):`);
+    for (const { file, occurrences } of report.remaining) console.log(`    ${file}: ${occurrences} occurrence${s(occurrences)}`);
+  } else if (report.values) console.log(`  no other file of the home holds a value${report.apply ? '' : ' after --apply'} (searched: the whole home, backups' content too)`);
+  if (report.notSearched.length) console.log(`  not searched (project checkouts, dependencies): ${report.notSearched.join(', ')}`);
+  if (report.unreadable.length) console.log(`  not read (not JSON, unreadable, or over ${MAX_READ / 1024 / 1024} MiB to search): ${report.unreadable.join(', ')}`);
   return report;
 }
 
 const escaped = (value: string) => JSON.stringify(value).slice(1, -1);
 /** Whether `text` holds one of `values`, as it is or as JSON writes it. */
 const holds = (text: string, values: readonly string[]) => values.some(value => text.includes(value) || text.includes(escaped(value)));
+const gunzipAsync = promisify(gunzip) as (buffer: Buffer, options: { maxOutputLength: number }) => Promise<Buffer>;
+
+/** How many times `text` holds one of `values`, as it is or as JSON writes it (a longer value's occurrence counted once). */
+function count(text: string | Buffer, values: readonly string[]): number {
+  let total = 0;
+  const seen: Array<[number, number]> = [];
+  for (const value of values) for (const form of new Set([value, escaped(value)])) {
+    const length = typeof text === 'string' ? form.length : Buffer.byteLength(form);
+    for (let at = text.indexOf(form); at !== -1; at = text.indexOf(form, at + 1)) {
+      const end = at + length;
+      if (seen.some(([from, to]) => at < to && end > from)) continue;
+      seen.push([at, end]);
+      total++;
+    }
+  }
+  return total;
+}
+
+/** The record's top-level fields that differ, and `spec`'s one level deeper ("spec.mcpServers"). */
+function changedFields(before: any, after: any): string[] {
+  const fields: string[] = [];
+  for (const key of new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {
+    if (before?.[key] === after?.[key]) continue;
+    const inner = key === 'spec' && before?.spec && after?.spec && typeof before.spec === 'object' && typeof after.spec === 'object';
+    if (!inner) { fields.push(key); continue; }
+    for (const sub of new Set([...Object.keys(before.spec), ...Object.keys(after.spec)])) if (before.spec[sub] !== after.spec[sub]) fields.push(`spec.${sub}`);
+  }
+  return fields;
+}
 
 async function list(directory: string): Promise<string[]> {
   // A link in place of a directory is not followed.
@@ -228,17 +286,24 @@ async function list(directory: string): Promise<string[]> {
   return readdir(directory).catch((error: any) => { if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return [] as string[]; throw error; });
 }
 
-/** The regular files under `directory`; links are not followed. */
-async function walk(directory: string): Promise<string[]> {
-  const files: string[] = [];
-  for (const name of await list(directory)) {
+/** Directories the remaining-values search does not enter: project checkouts and their dependencies (`$ALP_HOME/worktrees` holds git worktrees of the user's projects). */
+const NOT_SEARCHED = new Set(['.git', 'node_modules']);
+
+/** The regular files under `directory`, and the directories skipped; links are not followed. */
+async function walk(directory: string, home: string): Promise<{ files: string[]; skipped: string[] }> {
+  const files: string[] = [], skipped: string[] = [];
+  for (const name of (await list(directory)).sort()) {
     const file = path.join(directory, name);
     const info = await lstat(file).catch(() => undefined);
     if (!info) continue;
-    if (info.isDirectory()) files.push(...await walk(file));
-    else if (info.isFile()) files.push(file);
+    if (info.isDirectory()) {
+      if (NOT_SEARCHED.has(name) || (directory === home && name === 'worktrees')) { skipped.push(file); continue; }
+      const inner = await walk(file, home);
+      files.push(...inner.files);
+      skipped.push(...inner.skipped);
+    } else if (info.isFile()) files.push(file);
   }
-  return files;
+  return { files, skipped };
 }
 
 /** `file`'s stats when it is a regular file (not a link); undefined when it is not, or is gone. */
