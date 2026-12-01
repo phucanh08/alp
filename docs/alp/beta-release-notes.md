@@ -1,3 +1,127 @@
+# ALP 0.0.1-beta.15 — release notes
+
+Prepared 2026-12-01 from the commits `c279caf9..578c8867` (217 commits, PRs #408 to #442; #429 is
+not a pull request; task t-474d bumped the version). npm (8 packages, `beta` tag) and the GitHub
+release (archives, installers and the two macOS DMGs) carry the same version from one main SHA, as
+in beta.14. Release acceptance runs the repository's fake Codex and fake Claude on the packed
+tarballs. **The gate's real-provider rows R1–R7 (§6.1 of [beta-scope.md](beta-scope.md)) were not
+run for beta.15;** none of them is claimed as passed here. Everything below was tested with fake
+providers only, unless a real run is named.
+
+**This is a security release.** Up to beta.14, alpd wrote the MCP servers a client gave it (for
+Paseo, its own MCP server with an `Authorization` header) in plain text to
+`~/.alp/state/sessions/*.json` and `~/.alp/state/live.json`, put them on the command line of every
+Claude process it started (readable by any local process while it ran), and wrote a token an agent
+printed verbatim to `~/.alp/state/timeline/*.jsonl` (t-c212, #441). beta.15 stops all three, and
+adds a command that removes what earlier versions stored (t-230b, #442). The new alpd does not
+remove the old copies by itself.
+
+**Upgrading from beta.14 — follow this order.** Run it in a terminal outside ALP and Paseo: an
+agent started by ALP stops with alpd. `alp daemon scrub-secrets` must run **before** the new alpd
+starts: once alpd beta.15 rewrites a session record without its credentials, the record no longer
+names the value, so that session's old timeline keeps it unless you pass it with `--values-file`.
+
+1. `alp daemon stop`. alpd then stays stopped until `alp daemon start`, a prompt in Paseo, Paseo
+   starting again, or (with `alp daemon install`) the next login: do none of these until step 6.
+   A Paseo plugin of beta.14 would start the beta.14 alpd, which writes the credentials again.
+2. Install beta.15: `alp update` (bundle) or `npm install -g @anhlp/alp@beta` (npm), and, if you use
+   the Paseo integration, `npm install -g @anhlp/alp-paseo@beta`. Check with `alp --version`. With
+   alpd stopped, `alp update` does not offer to restart it.
+3. `alp backup`. It refuses while alpd runs. The backup holds the old credentials too (step 5).
+4. `alp daemon scrub-secrets` (dry run: changes nothing). Read the report: the session records,
+   `live.json` entries and timelines it would change, with counts and field paths, never a value;
+   then the other files of the home that still hold a value (run logs, `backups/`, `logs/alpd.log`
+   and so on), which it never changes. It refuses while alpd runs.
+5. `alp daemon scrub-secrets --apply`. It removes every client MCP server that carries credentials
+   from `spec.mcpServers` of each record and `live.json` entry and names it in `withheldMcp` (no
+   session or entry is removed), and replaces the credential values with `[redacted]` in those
+   files and in every timeline line. Rewritten timelines lose their `.idx` and `.history.json`;
+   alpd rebuilds them. The report again lists the files it left that still hold a value: a backup
+   there (including the one from step 3) is yours to delete once you no longer need it.
+6. `alp daemon start` (through its service when `alp daemon install` set one up), then restart Paseo so its
+   plugin is beta.15 too. A session alpd reopens by itself runs without the client's MCP servers
+   until the client opens it again (`ALP_RECOVERY_MCP_WITHHELD` in the log); Paseo gives them back
+   when you open the session.
+7. Rotate the Paseo MCP token in Paseo, so the old value is worthless wherever a copy remains. The
+   scrub does not touch files outside `$ALP_HOME`: Claude Code's own session files (`~/.claude`),
+   Codex's, Paseo's, and your shell history are not searched or changed.
+
+Then, as for any beta: `alp dashboard --stop` and `alp dashboard` if you want the dashboard on the
+new build; install `ALP-0.0.1-beta.15-<arch>.dmg` for the matching ALP.app (still ad-hoc signed and
+not notarized, [desktop.md](desktop.md) §8).
+
+Security (t-c212, #441; t-230b, #442):
+
+- **Client MCP credentials are held in memory only.** A client's MCP server is withheld from every
+  session record and `live.json` entry when it has an env value, a header value other than a
+  descriptive one (`Content-Type`, `Accept`), a URL with a user name or a query, or a
+  credential-looking argument (`TOKEN=…`, `--token=…`, `sk-…`, the value after `--api-key`), and is
+  named in `withheldMcp`. A token in a URL's path or in a stdio server's `command` is not recognised.
+  The client gives the servers again when it reopens a session; a live Claude connects them through
+  its control channel.
+- **Claude gets its MCP servers from a file, not its command line**: one `--mcp-config` file,
+  `mcp.json` (0600) in a private `$TMPDIR/alp-mcp-<pid>-<random>` directory (0700), removed when the
+  session closes; alpd removes those of dead processes at start. A stdio server's own arguments are
+  still on that server's command line.
+- **Timelines**: each line is written with every credential value alpd holds for a client replaced
+  by `[redacted]`, and a tool call's command and output also go through the log's pattern scrubbing.
+  The log scrubber's `NAME=value` and `--flag value` patterns now run in linear time (an input of
+  100 kB took minutes before).
+- **`alp daemon scrub-secrets [--apply] [--json] [--values-file FILE]`**: the one-off repair above.
+  It takes alpd's lock while it runs, as `alp backup` does, so no alpd starts meanwhile. It does not
+  enter `$ALP_HOME/worktrees/`, `.git` or `node_modules`, and names files it could not read or that
+  are over 256 MiB. Full rules: ALPD §60 *Client MCP credentials* (`plans/reference/ALPD.md`).
+
+Other changes that affect an existing user:
+
+- **Antigravity**: roles read their skills with the new tool `alp_skill_read`, so a skill outside
+  the workspace no longer ends an agy turn (t-4b59, #419); an empty agy MCP config is read as `{}`,
+  and invalid JSON names the file (t-321a, #420); no `--effort` beside a model id that already names
+  its effort, so a supervisor on `gemini-…-high` starts (t-ca83, #421).
+- **A supervisor that cannot start or take a review** shows a warning notice in the root session
+  (#421); before, only the run log said so.
+- **Codex missing mid-session** no longer leaves a restart pending and mail hanging (t-aad3, #422).
+- **`alp doctor`** shows the Claude Bash sandbox check again (t-b156, #427).
+- **Board pins** (decisions and findings) can carry the commit and files they rest on (`rev`,
+  `refs`); the board marks one *may be stale* when a referenced file changed since (t-55bb.7, #440).
+  Optional protocol fields; `protocolVersion` is unchanged. The web and desktop board do not show
+  them yet.
+- **Results in mail as text**: an assignment's result reaches its requester as labelled text with
+  every field, not as JSON; a result larger than a mail batch goes alone without holding later mail
+  (t-55bb.6, #436). `alp_wait` and `alp_delegate` with `wait` still return JSON.
+- **Context use**: the run log records each turn's usage and result sizes (t-55bb.1, #434); the
+  supervisor digest shows context fill and brief/result sizes and checks oversized ones and
+  duplicated research (t-55bb.4, #437, #438); main and lead see their own and their running
+  assignments' context fill in the usage snapshot (t-55bb.5, #439); ALP suggests (never runs) a
+  compaction when main is idle at a task boundary (t-55bb.8, #435).
+- **After a compaction** a child gets back the steers and answers it received after its brief
+  (#433); the model catalog is sent only when a conversation needs it (#432).
+- Templates changed for main, lead and the supervisor (#437, #439): projects pick them up with
+  `alp update-template`, as before.
+
+Changes with no product effect: the monorepo is managed with pnpm (t-fa0a.7, #414; end users still
+install with npm or the bundle); all sources, scripts and tests are strict TypeScript (#409–#413,
+#416–#418); packages are grouped by domain (#408, #415, #430, #431); test-only fixes (#423–#426,
+#428).
+
+Known issues:
+
+- The scrub only knows the values it finds in records or that you give it with `--values-file`, and
+  old timeline lines do not get the pattern scrubbing new ones get (a credential under an ordinary
+  name, `MYAPP_CFG=<token>`, that no record names stays). Rotating the token (step 7) covers what it
+  misses.
+- `Paseo MCP still works` with a real Claude after the change was not checked before the release
+  (user decision, t-c212 gate g3); tests use a fake Claude.
+- **A deny rule may not match a command line written in non-plain shell syntax** (pre-existing;
+  open).
+- Antigravity: agy's own read tools are not confined to the workspace, and a read-only Antigravity
+  role can run only `pwd`, so it cannot run `git diff` or tests.
+- R1 (Codex) of the real-provider gate was last recorded as failing (t-beb5).
+- Carried from beta.14: a relay is not kept across an alpd restart; the dashboard and Paseo token
+  sockets are checked on macOS only; the desktop app is macOS only, not notarized, with no
+  auto-update; the Claude Agent SDK's bundled zod is inside the advisory range
+  ([zod-advisory.md](zod-advisory.md)); remote mode (`@anhlp/alp-gateway`) is not published.
+
 # ALP 0.0.1-beta.14 — release notes
 
 Prepared 2026-11-25 from the commits `v0.0.1-beta.13..ae55ea23` (49 commits, PRs #389 to #406;
