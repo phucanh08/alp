@@ -9,6 +9,7 @@ import { initProject } from '@anhlp/alp-core/init';
 import { createAlpRuntime, renderBoard, renderPin } from '@anhlp/alp-runtime';
 import { createStaleness } from '../src/board/board-staleness.ts';
 import { normalizeRefs, type Pin } from '../src/board/board.ts';
+import { teardown } from '../../../test/support/teardown.ts';
 
 // `any`: the app-server messages the fake answers and sends are JSON of every shape.
 type Message = any;
@@ -49,7 +50,7 @@ const commit = (cwd: string, message: string) => { git(cwd, 'add', '-A'); git(cw
 
 async function repository(t: TestContext) {
   const directory = await realpath(await mkdtemp(path.join(tmpdir(), 'alp-board-stale-')));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  teardown(t)(() => rm(directory, { recursive: true, force: true }));
   const project = path.join(directory, 'project');
   await mkdir(path.join(project, 'src'), { recursive: true });
   await writeFile(path.join(project, 'src/a.ts'), 'a\n');
@@ -115,7 +116,7 @@ test('alp_pin fills rev from HEAD, alp_board, board() and a new assignment\'s di
   const head = git(project, 'rev-parse', 'HEAD');
   const fakes: Fake[] = [];
   const runtime = createAlpRuntime({ assignmentResultFile: path.join(directory, 'results.json'), transport: fakeTransport(fakes), runLogDir: path.join(directory, 'runs') });
-  t.after(() => runtime.shutdown());
+  teardown(t)(() => runtime.shutdown());
   await runtime.open('root', { cwd: project, mode: 'workspace-write', persist: true });
   const main = fakes.at(-1)!;
   await runtime.prompt('root', { clientMessageId: 'root-1', delivery: 'auto', content: [{ type: 'text', text: 'Go' }] });
