@@ -82,8 +82,8 @@ const PATTERNS: Array<[RegExp, string]> = [
  * makes a name a secret's, its value read where the separator ends].
  */
 const NAMED: Array<[RegExp, RegExp, RegExp]> = [
-  [/\b([\w.-]{1,128})["']?\s{0,8}[=:]\s{0,8}(?="[^"]{4}|'[^']{4}|[^\s,;&"']{8})/g, /key|token|secret|passw(?:or)?d|credential|authorization|cookie/i, /"[^"]{4,}"|'[^']{4,}'|[^\s,;&"']{8,}/y],
-  [/--([\w-]{1,128})\s{1,8}(?=[^\s-])/g, /key|token|secret|passw(?:or)?d|credential/i, /[^\s-]\S*/y],
+  [/\b([\w.-]{1,128})["']?\s{0,64}[=:]\s{0,64}(?="[^"]{4}|'[^']{4}|[^\s,;&"']{8})/g, /key|token|secret|passw(?:or)?d|credential|authorization|cookie/i, /"[^"]{4,}"|'[^']{4,}'|[^\s,;&"']{8,}/y],
+  [/--([\w-]{1,128})\s{1,64}(?=[^\s-])/g, /key|token|secret|passw(?:or)?d|credential/i, /[^\s-]\S*/y],
 ];
 
 /** `text` with the value after each secret-looking name replaced. */
