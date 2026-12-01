@@ -269,22 +269,42 @@ const escaped = (value: string) => JSON.stringify(value).slice(1, -1);
 const holds = (text: string, values: readonly string[]) => values.some(value => text.includes(value) || text.includes(escaped(value)));
 const gunzipAsync = promisify(gunzip) as (buffer: Buffer, options: { maxOutputLength: number }) => Promise<Buffer>;
 
-/** How many times `text` holds one of `values`, as it is or as JSON writes it (overlapping occurrences counted once). */
+/**
+ * How many times `text` holds one of `values`, as it is or as JSON writes it (overlapping
+ * occurrences counted once). The forms' matches are merged in order as they are found, so memory
+ * stays one position per form however many matches a file holds.
+ */
 function count(text: string | Buffer, values: readonly string[]): number {
-  const found: Array<[number, number]> = [];
-  for (const value of values) for (const form of new Set([value, escaped(value)])) {
-    const length = typeof text === 'string' ? form.length : Buffer.byteLength(form);
-    for (let at = text.indexOf(form); at !== -1; at = text.indexOf(form, at + 1)) found.push([at, at + length]);
-  }
-  found.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const forms = [...new Set(values.flatMap(value => [value, escaped(value)]))].filter(form => form.length)
+    .map(form => ({ form, length: typeof text === 'string' ? form.length : Buffer.byteLength(form), at: text.indexOf(form) }));
   let total = 0, end = -1;
-  for (const [from, to] of found) {
-    if (from < end) { end = Math.max(end, to); continue; }
-    total++;
-    end = to;
+  for (;;) {
+    let next: (typeof forms)[number] | undefined;
+    for (const form of forms) if (form.at !== -1 && (!next || form.at < next.at || (form.at === next.at && form.length > next.length))) next = form;
+    if (!next) return total;
+    const from = next.at, to = from + next.length;
+    if (from < end) end = Math.max(end, to);
+    else { total++; end = to; }
+    next.at = text.indexOf(next.form, from + 1);
   }
-  return total;
 }
+
+/** The lines of `content`, as views, one at a time. */
+function* linesOf(content: Buffer): Generator<Buffer> {
+  for (let from = 0; from < content.length;) {
+    const end = content.indexOf(0x0a, from);
+    const stop = end === -1 ? content.length : end;
+    yield content.subarray(from, stop);
+    from = stop + 1;
+  }
+}
+
+/** How a backup starts: core writes the header first with these keys first (`JSON.stringify` keeps their order). */
+const BACKUP_START = Buffer.from('{"t":"header","format":"alp-backup",');
+const FILE_START = Buffer.from('{"t":"file",');
+const DATA_START = Buffer.from('{"t":"data",');
+/** A label taken from a backup, its control and direction characters escaped so it cannot change the terminal's output. */
+const printable = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 /**
  * Occurrences in gunzipped `content`. An ALP backup (core `state/backup.ts`: JSON lines, a header
@@ -293,16 +313,9 @@ function count(text: string | Buffer, values: readonly string[]): number {
  * may cross one; its other lines as they are. Other gzip content is searched as it is.
  */
 function searchGzip(content: Buffer, values: readonly string[]): { occurrences: number; inner?: string[] } {
-  const lines: Buffer[] = [];
-  for (let from = 0; from < content.length;) {
-    const end = content.indexOf(0x0a, from);
-    const stop = end === -1 ? content.length : end;
-    lines.push(content.subarray(from, stop));
-    from = stop + 1;
-  }
+  // Only content that starts as core's header does is read line by line; anything else is searched whole, nothing parsed.
+  if (!content.subarray(0, BACKUP_START.length).equals(BACKUP_START)) return { occurrences: count(content, values) };
   const parse = (line: Buffer): any => { try { return JSON.parse(line.toString('utf8')); } catch { return undefined; } };
-  const header = lines.length ? parse(lines[0]) : undefined;
-  if (header?.t !== 'header' || header.format !== 'alp-backup') return { occurrences: count(content, values) };
   let occurrences = 0;
   const inner = new Set<string>();
   let current: { label: string; chunks: Buffer[] } | undefined;
@@ -312,11 +325,13 @@ function searchGzip(content: Buffer, values: readonly string[]): { occurrences: 
     if (found) { occurrences += found; inner.add(current.label); }
     current = undefined;
   };
-  for (const line of lines) {
-    const record = parse(line);
+  for (const line of linesOf(content)) {
+    const starts = (prefix: Buffer) => line.subarray(0, prefix.length).equals(prefix);
+    const record = starts(DATA_START) || starts(FILE_START) ? parse(line) : undefined;
     if (record?.t === 'data' && typeof record.b === 'string' && current) { current.chunks.push(Buffer.from(record.b, 'base64')); continue; }
     finish();
-    if (record?.t === 'file' && typeof record.path === 'string') current = { label: `${record.area && record.area !== 'home' ? `${record.area}:` : ''}${record.path}`, chunks: [] };
+    if (record?.t === 'file' && typeof record.path === 'string') current = { label: printable(`${typeof record.area === 'string' && record.area !== 'home' ? `${record.area}:` : ''}${record.path}`), chunks: [] };
+    // The header, a file's own line, a directory or link entry and the end line: searched as they are.
     const found = count(line, values);
     if (found) { occurrences += found; inner.add('(backup entries)'); }
   }
