@@ -1000,12 +1000,16 @@ export function createDaemonServer({ runtime, socketPath, version, onShutdown, s
       attach(connection, record.id);
       const opened = await runtime.open(record.id, {
         ...record.spec,
+        // The client's MCP servers as it gives them now: their credentials were never written to disk (t-c212).
+        ...(spec.mcpServers !== undefined ? { mcpServers: spec.mcpServers } : {}),
         ...(spec.mode !== undefined ? { mode: spec.mode } : {}),
         ...(spec.thinking !== undefined ? { thinking: spec.thinking } : {}),
         persist: true,
         restore: { agent: session.agent, threadId: session.threadId, runtime: session.runtime, model: session.model, workflow: session.workflow, ...(record.base ? { base: record.base } : {}) },
       }, { history: stored.length ? 'skip' : history, delegation: record.delegation ?? delegation });
       applied = true;
+      // Kept in memory only: a fork of this root opens with them too.
+      if (spec.mcpServers !== undefined) record.spec = { ...record.spec, mcpServers: spec.mcpServers };
       await persistAcceptedSpec(record.id, opened, { mode: spec.mode !== undefined, thinking: spec.thinking !== undefined });
       if (history === 'replay') replayHistory(connection, record.id, stored);
       return opened;
