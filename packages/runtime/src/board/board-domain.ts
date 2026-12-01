@@ -2,7 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { moveFile } from '@anhlp/alp-core/atomic';
 import path from 'node:path';
-import { BOARD_KEEP, live, normalizePaths, overlapping, PIN_BODY_CHARS, PIN_KINDS, renderPin, type Pin, type PinKind } from './board.ts';
+import { BOARD_KEEP, live, normalizePaths, normalizeRefs, overlapping, PIN_BODY_CHARS, PIN_KINDS, PIN_REV, renderBoard, renderPin, type Pin, type PinKind } from './board.ts';
+import { createStaleness, headOf } from './board-staleness.ts';
 import { plainObject, toolResult } from '../tools/tool-results.ts';
 import type { RuntimeOptions } from '../contracts.ts';
 import type { Session } from '../sessions/lifecycle/session-state.ts';
@@ -26,6 +27,19 @@ type BoardContext = {
 export function createBoardDomain({ options, sessions, boards, loadedBoards, rootOf, lineage, runLog, emit, post, steerMail }: BoardContext) {
   const boardFile = (project: string) => path.join(options.boardDir!, `${createHash('sha256').update(project).digest('hex').slice(0, 16)}.jsonl`);
   let boardWrites = Promise.resolve();
+  const { stale } = createStaleness();
+
+  /** Live pins with `stale` set on copies of those whose refs changed since their rev. */
+  async function marked(project: string, pins: Pin[]) {
+    const refs = await stale(project, pins);
+    return pins.map(pin => refs.has(pin.id) ? { ...pin, stale: refs.get(pin.id) } : pin);
+  }
+
+  /** The board digest for a new assignment or a reminder, with stale refs marked. */
+  async function digest(project: string) {
+    const pins = await boardOf(project);
+    return renderBoard(pins, undefined, await stale(project, pins));
+  }
 
   /** Live claims, then the most recent decisions and findings. */
   function prune(pins: Pin[]) {
@@ -93,16 +107,17 @@ export function createBoardDomain({ options, sessions, boards, loadedBoards, roo
   }
 
   /** Pins to the project board `pins` (from boardOf) and tells agents at work on the project. */
-  function addPin(sessionId: string, session: Session, pins: Pin[], fields: Pick<Pin, 'kind' | 'body' | 'paths' | 'task'>) {
+  function addPin(sessionId: string, session: Session, pins: Pin[], fields: Pick<Pin, 'kind' | 'body' | 'paths' | 'task' | 'rev' | 'refs'>) {
     const project = session.mapping.agent.projectRoot;
     const pin: Pin = {
       id: `p-${randomUUID().slice(0, 8)}`, project, kind: fields.kind, body: fields.body, ...(fields.paths ? { paths: fields.paths } : {}), ...(fields.task ? { task: fields.task } : {}),
+      ...(fields.rev ? { rev: fields.rev } : {}), ...(fields.refs ? { refs: fields.refs } : {}),
       agent: session.mapping.agent.name, sessionId, rootId: rootOf(sessionId), at: new Date().toISOString(),
     };
     const kept = prune([...pins, pin]);
     pins.splice(0, pins.length, ...kept);
     saveBoard(project, { pin });
-    runLog(pin.rootId, { event: 'board.pin', pinId: pin.id, kind: pin.kind, agent: pin.agent, body: pin.body, ...(pin.paths ? { paths: pin.paths } : {}), ...(pin.task ? { task: pin.task } : {}) });
+    runLog(pin.rootId, { event: 'board.pin', pinId: pin.id, kind: pin.kind, agent: pin.agent, body: pin.body, ...(pin.paths ? { paths: pin.paths } : {}), ...(pin.task ? { task: pin.task } : {}), ...(pin.rev ? { rev: pin.rev } : {}), ...(pin.refs ? { refs: pin.refs } : {}) });
     emit(sessionId, { type: 'pin', pin });
     // Agents at work on the project read it in their running turn; idle ones see it on alp_board or their next assignment.
     for (const [id, other] of sessions) {
@@ -114,7 +129,7 @@ export function createBoardDomain({ options, sessions, boards, loadedBoards, roo
   }
 
   async function pinTool(sessionId: string, session: Session, args: unknown) {
-    if (!plainObject(args, ['kind', 'body', 'paths']) || !PIN_KINDS.includes(args.kind) || typeof args.body !== 'string' || !args.body.trim() || args.body.length > PIN_BODY_CHARS) {
+    if (!plainObject(args, ['kind', 'body', 'paths', 'rev', 'refs']) || !PIN_KINDS.includes(args.kind) || typeof args.body !== 'string' || !args.body.trim() || args.body.length > PIN_BODY_CHARS) {
       return toolResult(false, { error: `A pin needs kind (${PIN_KINDS.join(', ')}) and a body of at most ${PIN_BODY_CHARS} characters` });
     }
     // A claim reserves files to change; a read-only session changes none.
@@ -125,6 +140,21 @@ export function createBoardDomain({ options, sessions, boards, loadedBoards, roo
       const normalized = normalizePaths(args.paths, project, session.spec.writeRoot ? [session.spec.writeRoot] : undefined);
       if (typeof normalized === 'string') return toolResult(false, { error: normalized });
       paths = normalized;
+    }
+    let refs: string[] | undefined;
+    let rev: string | undefined;
+    if (args.kind === 'claim' && (args.refs !== undefined || args.rev !== undefined)) return toolResult(false, { error: 'refs and rev belong to a decision or finding; a claim lists paths' });
+    if (args.refs !== undefined) {
+      const normalized = normalizeRefs(args.refs, project, session.spec.writeRoot ? [project, session.spec.writeRoot] : undefined);
+      if (typeof normalized === 'string') return toolResult(false, { error: normalized });
+      refs = normalized;
+    }
+    if (args.rev !== undefined) {
+      if (typeof args.rev !== 'string' || !PIN_REV.test(args.rev.trim().toLowerCase())) return toolResult(false, { error: 'rev is a commit id of 7 to 64 hex digits' });
+      rev = args.rev.trim().toLowerCase();
+    } else if (refs) {
+      // The commit the agent read the refs at: the HEAD of its own checkout (a worktree shares the project's commits).
+      rev = await headOf(session.mapping.workdir);
     }
     const pins = await boardOf(project);
     if (session.closed) return toolResult(false, { error: 'Session closed' });
@@ -138,8 +168,8 @@ export function createBoardDomain({ options, sessions, boards, loadedBoards, roo
       }
     }
     const task = args.kind === 'claim' ? taskOf(sessionId) : undefined;
-    const pin = addPin(sessionId, session, pins, { kind: args.kind as PinKind, body: args.body, ...(paths ? { paths } : {}), ...(task ? { task } : {}) });
-    return toolResult(true, { pinned: pin.id, kind: pin.kind, ...(paths ? { paths } : {}), ...(task ? { task } : {}) });
+    const pin = addPin(sessionId, session, pins, { kind: args.kind as PinKind, body: args.body, ...(paths ? { paths } : {}), ...(task ? { task } : {}), ...(rev ? { rev } : {}), ...(refs ? { refs } : {}) });
+    return toolResult(true, { pinned: pin.id, kind: pin.kind, ...(paths ? { paths } : {}), ...(task ? { task } : {}), ...(rev ? { rev } : {}), ...(refs ? { refs } : {}) });
   }
 
   async function boardTool(session: Session, args: unknown) {
@@ -149,7 +179,7 @@ export function createBoardDomain({ options, sessions, boards, loadedBoards, roo
     const kinds: string[] = args.kinds ?? [...PIN_KINDS];
     const pins = (await boardOf(session.mapping.agent.projectRoot)).filter(pin => live(pin) && kinds.includes(pin.kind));
     const claims = pins.filter(pin => pin.kind === 'claim');
-    const notes = pins.filter(pin => pin.kind !== 'claim').slice(-(args.limit ?? 30));
+    const notes = await marked(session.mapping.agent.projectRoot, pins.filter(pin => pin.kind !== 'claim').slice(-(args.limit ?? 30)));
     const view = ({ project: _project, rootId: _root, released: _released, ...pin }: Pin) => pin;
     return toolResult(true, { claims: claims.map(view), notes: notes.map(view) });
   }
@@ -181,5 +211,5 @@ export function createBoardDomain({ options, sessions, boards, loadedBoards, roo
     });
   }
 
-  return { boardOf, claimConflicts, taskOf, addPin, pinTool, boardTool, unpinTool, releaseClaims, flush: () => boardWrites };
+  return { boardOf, marked, digest, claimConflicts, taskOf, addPin, pinTool, boardTool, unpinTool, releaseClaims, flush: () => boardWrites };
 }

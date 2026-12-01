@@ -21,6 +21,11 @@ export const PIN_PATHS = 50;
 export const PIN_PATH_CHARS = 1024;
 /** alp_pin's paths and alp_board's kinds, checked before any schema walks them. */
 export const PIN_PATHS_INPUT: InputLimits = { bytes: PIN_PATHS * (3 * PIN_PATH_CHARS + 3), items: PIN_PATHS, depth: 1, string: PIN_PATH_CHARS };
+/** A ref is a path with an optional `:line` or `:start-end`; the suffix adds at most this much. */
+export const PIN_REF_CHARS = PIN_PATH_CHARS + 24;
+export const PIN_REFS_INPUT: InputLimits = { bytes: PIN_PATHS * (3 * PIN_REF_CHARS + 3), items: PIN_PATHS, depth: 1, string: PIN_REF_CHARS };
+/** A commit id, abbreviated (at least 7 hex digits) or full (SHA-1 or SHA-256). */
+export const PIN_REV = /^[0-9a-f]{7,64}$/;
 export const BOARD_KINDS_INPUT: InputLimits = { bytes: 64, items: PIN_KINDS.length, depth: 1, string: 16 };
 /** Decisions and findings kept per project; live claims are always kept. */
 export const BOARD_KEEP = 200;
@@ -53,6 +58,28 @@ export function normalizePaths(paths: unknown, project: string, roots: string[] 
   return [...new Set(normalized)];
 }
 
+const LINES = /:(\d+)(?:-(\d+))?$/;
+
+/** The file or directory a ref names, without its line suffix. */
+export const refPath = (ref: string) => ref.replace(LINES, '');
+
+/** Normalized refs (`path`, `path:line` or `path:start-end`), whose paths normalizePaths accepts. */
+export function normalizeRefs(refs: unknown, project: string, roots: string[] = [project]): string[] | string {
+  if (!Array.isArray(refs) || !refs.length || refs.length > PIN_PATHS) return `refs must list 1 to ${PIN_PATHS} files, each with an optional :line or :start-end`;
+  const normalized: string[] = [];
+  for (const entry of refs) {
+    if (typeof entry !== 'string' || !entry.trim()) return 'refs must be nonempty strings';
+    if (entry.length > PIN_REF_CHARS) return `refs must be at most ${PIN_REF_CHARS} characters each`;
+    const ref = entry.trim();
+    const lines = ref.match(LINES);
+    if (lines && (Number(lines[1]) < 1 || (lines[2] !== undefined && Number(lines[2]) < Number(lines[1])))) return `${entry}: lines start at 1 and a range ends at or after its start`;
+    const file = normalizePaths([refPath(ref)], project, roots);
+    if (typeof file === 'string') return file.replace(/^paths/, 'refs');
+    normalized.push(`${file[0]}${lines ? lines[0] : ''}`);
+  }
+  return [...new Set(normalized)];
+}
+
 /** Two paths overlap when one is the other or contains it; '.' is the whole project. */
 const contains = (outer: string, inner: string) => path.isAbsolute(outer) === path.isAbsolute(inner) && (outer === '.' || inner === outer || inner.startsWith(outer.endsWith('/') ? outer : `${outer}/`));
 
@@ -62,20 +89,23 @@ export function overlapping(a: string[], b: string[]) {
 
 export const live = (pin: Pin) => !pin.released;
 
-export function renderPin(pin: Pin) {
+/** `stale`: the pin's refs whose file changed since its rev (board-staleness.ts). */
+export function renderPin(pin: Pin, stale?: readonly string[]) {
   const where = pin.paths?.length ? ` [${pin.paths.join(', ')}]` : '';
-  return `${pin.kind} ${pin.id} by ${pin.agent}${pin.task ? ` for task ${pin.task}` : ''}${where}: ${pin.body}`;
+  const refs = pin.refs?.length ? ` refs [${pin.refs.join(', ')}]${pin.rev ? `@${pin.rev.slice(0, 12)}` : ''}` : '';
+  const mark = stale?.length ? ` (may be stale: ${stale.map(refPath).join(', ')} changed since ${pin.rev!.slice(0, 12)})` : '';
+  return `${pin.kind} ${pin.id} by ${pin.agent}${pin.task ? ` for task ${pin.task}` : ''}${where}${refs}${mark}: ${pin.body}`;
 }
 
 /** What an agent should know before it starts: live claims, then recent decisions and findings. */
-export function renderBoard(pins: Pin[], limit = DIGEST_CHARS) {
+export function renderBoard(pins: Pin[], limit = DIGEST_CHARS, stale?: ReadonlyMap<string, readonly string[]>) {
   const claims = pins.filter(pin => pin.kind === 'claim' && live(pin));
   const notes = pins.filter(pin => pin.kind !== 'claim' && live(pin)).reverse();
   if (!claims.length && !notes.length) return '';
   const lines = ['Project board (shared by every agent on this project; read more with alp_board):'];
   let size = lines[0].length;
   for (const pin of [...claims, ...notes]) {
-    const line = `- ${renderPin(pin)}`;
+    const line = `- ${renderPin(pin, stale?.get(pin.id))}`;
     if (size + line.length > limit) {
       lines.push('- … more on alp_board');
       break;

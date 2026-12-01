@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BOARD_KINDS_INPUT, PIN_BODY_CHARS, PIN_KINDS, PIN_PATH_CHARS, PIN_PATHS, PIN_PATHS_INPUT } from '../../board/board.ts';
+import { BOARD_KINDS_INPUT, PIN_BODY_CHARS, PIN_KINDS, PIN_PATH_CHARS, PIN_PATHS, PIN_PATHS_INPUT, PIN_REF_CHARS, PIN_REFS_INPUT } from '../../board/board.ts';
 import { RESULT_OUTCOMES } from '../../assignments/completion/assignment-results.ts';
 import { inputLimitError, POUR_VARS, VAR_NAME, type InputLimits } from '../../_shared/input-limits.ts';
 import { CLOSE_REASONS, GATE_KINDS, TASK_STATUSES, TASK_TYPES } from '@anhlp/alp-core/tasks';
@@ -146,6 +146,8 @@ export const toolShapes: Record<string, Record<string, z.ZodType>> = {
     kind: z.enum(PIN_KINDS),
     body: z.string().min(1).max(PIN_BODY_CHARS),
     paths: bounded(z.array(z.string().min(1).max(PIN_PATH_CHARS)).max(PIN_PATHS), PIN_PATHS_INPUT).optional(),
+    refs: bounded(z.array(z.string().min(1).max(PIN_REF_CHARS)).max(PIN_PATHS), PIN_REFS_INPUT).optional(),
+    rev: z.string().regex(/^[0-9a-fA-F]{7,64}$/).optional(),
   },
   alp_board: {
     kinds: bounded(z.array(z.enum(PIN_KINDS)).max(PIN_KINDS.length), BOARD_KINDS_INPUT).optional(),

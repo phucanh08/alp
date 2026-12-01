@@ -2,7 +2,7 @@ import { CLOSE_REASONS, GATE_KINDS, TASK_STATUSES, TASK_TYPES, TASKS_DIR, type T
 import { READ_ONLY_AGENTS, type ResolvedSession } from '../providers/resolve.ts';
 import { READ_ONLY_ROLES } from '@anhlp/alp-core/permissions';
 
-import { PIN_KINDS, PIN_PATH_CHARS, PIN_PATHS } from '../board/board.ts';
+import { PIN_KINDS, PIN_PATH_CHARS, PIN_REF_CHARS, PIN_PATHS } from '../board/board.ts';
 import { POUR_VARS } from '../_shared/input-limits.ts';
 import { RECALL_KEEP_MS } from '../assignments/recall.ts';
 import { RESULT_OUTCOMES } from '../assignments/completion/assignment-results.ts';
@@ -193,6 +193,8 @@ export const PIN_TOOL = {
       kind: { type: 'string', enum: PIN_KINDS },
       body: { type: 'string', description: 'For a claim, what you are changing; otherwise the decision or finding itself.' },
       paths: { type: 'array', items: { type: 'string', maxLength: PIN_PATH_CHARS }, maxItems: PIN_PATHS, description: `Project-relative files or directories, at most ${PIN_PATHS}. Required for a claim.` },
+      refs: { type: 'array', items: { type: 'string', maxLength: PIN_REF_CHARS }, maxItems: PIN_PATHS, description: `Decision or finding only: project-relative files it rests on, each path, path:line or path:start-end, at most ${PIN_PATHS}. The board marks the pin as maybe stale once one of them changes.` },
+      rev: { type: 'string', pattern: '^[0-9a-fA-F]{7,64}$', description: 'Commit the refs were read at. Default: the HEAD of your checkout.' },
     },
     required: ['kind', 'body'],
     additionalProperties: false,
