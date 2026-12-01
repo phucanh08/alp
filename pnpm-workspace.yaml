@@ -16,7 +16,7 @@ packages:
 # checked against that layout. pnpm's default isolated layout would hide undeclared packages.
 nodeLinker: hoisted
 
-# The internal dependencies are exact versions ("0.0.1-beta.14"), not workspace: specs, so the
+# The internal dependencies are exact versions ("0.0.1-beta.15"), not workspace: specs, so the
 # published package.json files stay as they are; this links them to the local workspaces.
 linkWorkspacePackages: true
 # Every workspace dependency is linked at the root already (the root devDependencies); without this
