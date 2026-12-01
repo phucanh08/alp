@@ -71,6 +71,8 @@ function credentialsOf(server: unknown): { withheld: boolean; values: string[] }
     try { parsed = new URL(url); } catch {}
     if (parsed && (parsed.username || parsed.password || parsed.search)) {
       withheld = true;
+      // Either part of the userinfo may be the credential (`https://<token>@host`, Basic with no password).
+      if (parsed.username) add(decoded(parsed.username));
       if (parsed.password) add(decoded(parsed.password));
       for (const [name, value] of parsed.searchParams) if (SECRET_NAME.test(name) || scrubbed(value)) add(value);
     }
