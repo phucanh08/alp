@@ -1,6 +1,6 @@
 {
   "name": "@anhlp/alp-core",
-  "version": "0.0.1-beta.14",
+  "version": "0.0.1-beta.15",
   "type": "module",
   "description": "ALP core module",
   "files": [
@@ -324,7 +324,7 @@
     "node": ">=22.12"
   },
   "dependencies": {
-    "@anhlp/alp-protocol": "0.0.1-beta.14"
+    "@anhlp/alp-protocol": "0.0.1-beta.15"
   },
   "scripts": {
     "build": "node ../../scripts/build-workspace.ts core",
