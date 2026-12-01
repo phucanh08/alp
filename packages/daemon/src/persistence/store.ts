@@ -3,8 +3,8 @@ import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile
 import { replaceFile } from '../lock.ts';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { createLogger } from '@anhlp/alp-core/log';
-import type { Envelope, SessionSnapshot, SessionSpec } from '@anhlp/alp-runtime/index';
+import { createLogger, scrubText } from '@anhlp/alp-core/log';
+import { withoutHostSecrets, type Envelope, type SessionSnapshot, type SessionSpec } from '@anhlp/alp-runtime/index';
 import type { SessionError, SessionStatus } from '@anhlp/alp-protocol/session';
 import type { TurnAttention } from '@anhlp/alp-protocol/events';
 import type { ConversationBranch, ForkProvenance, NativeBase } from '@anhlp/alp-protocol/session';
@@ -88,6 +88,28 @@ export type UnreadableReceipt = { version: 1; state: 'unreadable' };
 export type StoreHealth = { ok: boolean; failures: number; lastError?: { at: string; operation: string; message: string } };
 
 const log = createLogger({ component: 'store' });
+
+/**
+ * An envelope as a timeline keeps it: a tool call's command and output pass through the log's
+ * credential scrubbing (core/_shared/log.ts), uncut, so a token an agent printed is not written to
+ * disk (t-c212). Viewers watching live saw the item as it was.
+ */
+export function scrubbedEnvelope(envelope: Envelope): Envelope {
+  const event = envelope.event as { type?: string; item?: { kind?: string; detail?: Record<string, unknown> } };
+  const detail = event?.type === 'item' && event.item?.kind === 'tool_call' ? event.item.detail : undefined;
+  if (!detail || typeof detail !== 'object') return envelope;
+  let changed = false;
+  const scrubbed: Record<string, unknown> = { ...detail };
+  for (const key of ['command', 'output'] as const) {
+    if (typeof detail[key] !== 'string') continue;
+    const text = scrubText(detail[key], { max: Number.POSITIVE_INFINITY });
+    if (text !== detail[key]) { scrubbed[key] = text; changed = true; }
+  }
+  return changed ? { ...envelope, event: { ...event, item: { ...event.item, detail: scrubbed } } } as Envelope : envelope;
+}
+
+/** A record as a file keeps it: the client's MCP credentials stay in memory (t-c212). */
+const storedRecord = (record: SessionRecord): SessionRecord => record.spec ? { ...record, spec: withoutHostSecrets(record.spec) } : record;
 
 const SAFE = /[^\w.:-]/g;
 const fileName = (id: string) => id.replace(SAFE, '_');
@@ -206,7 +228,7 @@ export function createStore(root: string, options: { onWriteError?: (error: unkn
 
     put(record: SessionRecord) {
       const file = path.join(sessionsDir, `${fileName(record.id)}.json`);
-      const body = JSON.stringify(record);
+      const body = JSON.stringify(storedRecord(record));
       return queue(writes, record.id, `record ${record.id}`, () => writeAtomic(file, body), false, { sessionId: record.id, rootId: record.rootId });
     },
 
@@ -301,7 +323,7 @@ export function createStore(root: string, options: { onWriteError?: (error: unkn
 
     append(rootId: string, envelope: Envelope) {
       const file = path.join(timelineDir, `${fileName(rootId)}.jsonl`);
-      const line = `${JSON.stringify(envelope)}\n`;
+      const line = `${JSON.stringify(scrubbedEnvelope(envelope))}\n`;
       // A lost line leaves a gap in the timeline for good, so a timeline stays failed once it lost one.
       return queue(appends, rootId, `timeline ${rootId}`, async () => {
         if (!repaired.has(rootId)) { await repairTail(file); repaired.add(rootId); }
@@ -367,7 +389,7 @@ export function createStore(root: string, options: { onWriteError?: (error: unkn
     createTimeline(rootId: string, envelopes: Envelope[]) {
       const file = path.join(timelineDir, `${fileName(rootId)}.jsonl`);
       return queue(appends, rootId, `timeline ${rootId}`, async () => {
-        await writeAtomic(file, envelopes.map(envelope => `${JSON.stringify(envelope)}\n`).join(''));
+        await writeAtomic(file, envelopes.map(envelope => `${JSON.stringify(scrubbedEnvelope(envelope))}\n`).join(''));
         await Promise.all(['.jsonl.idx', '.jsonl.history.json'].map(suffix => rm(path.join(timelineDir, `${fileName(rootId)}${suffix}`), { force: true })));
         historyIndexes.delete(rootId);
         repaired.add(rootId);

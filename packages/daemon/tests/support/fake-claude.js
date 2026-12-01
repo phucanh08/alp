@@ -9,10 +9,12 @@
 // A marker in a prompt chooses what happens to its turn:
 //   [hold]         answer, but never finish the turn until an interrupt ends it
 //   [tool NAME JSON]  first call the tool NAME: a tool_use with JSON's `input`, then its tool_result with
-//                  JSON's `text` (is_error when `error`) and `structured` as the SDK's tool_use_result
+//                  JSON's `text` (is_error when `error`; `$MCP_CONFIG` in it is the MCP servers it was given)
+//                  and `structured` as the SDK's tool_use_result
 // `--session-id=<id>` names a new session and `--resume=<id>` keeps the resumed id (with
 // `--fork-session`, the new --session-id). `--version` and `auth status` answer as the real CLI does.
-import { appendFileSync } from 'node:fs';
+// The MCP servers of `--mcp-config` (JSON or a file's path) are recorded with the spawn.
+import { appendFileSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 
@@ -54,7 +56,10 @@ const MODELS = [
 ];
 const WINDOW = 200_000;
 
-record({ method: 'spawn', ppid: process.ppid, sessionId, ...(resume ? { resume } : {}), ...(fork ? { fork } : {}), args });
+// --mcp-config takes JSON or a file's path, as the real CLI: the servers it read are recorded.
+const mcpConfig = option('mcp-config');
+const mcpServers = typeof mcpConfig === 'string' ? JSON.parse(mcpConfig.trimStart().startsWith('{') ? mcpConfig : readFileSync(mcpConfig, 'utf8')).mcpServers : undefined;
+record({ method: 'spawn', ppid: process.ppid, sessionId, ...(resume ? { resume } : {}), ...(fork ? { fork } : {}), args, ...(mcpServers ? { mcpServers } : {}) });
 process.on('SIGTERM', () => { record({ method: 'sigterm' }); process.exit(0); });
 
 let turns = 0;
@@ -101,7 +106,9 @@ function startTurn(text, prompt) {
     const call = JSON.parse(json);
     const id = `toolu_fake_${process.pid}_${++messages}`;
     send({ type: 'assistant', session_id: sessionId, uuid: randomUUID(), parent_tool_use_id: null, message: { id: `msg_fake_${process.pid}_${messages}`, type: 'message', role: 'assistant', model, content: [{ type: 'tool_use', id, name, input: call.input ?? {} }], stop_reason: 'tool_use', stop_sequence: null, usage: usage(1, 1) } });
-    send({ type: 'user', session_id: sessionId, uuid: randomUUID(), parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: call.text ?? '', ...(call.error ? { is_error: true } : {}) }] }, ...(call.structured !== undefined ? { tool_use_result: call.structured } : {}) });
+    // `$MCP_CONFIG` in the text is the MCP configuration this process was given, as `cat` or `ps` would show it.
+    const result = (call.text ?? '').replaceAll('$MCP_CONFIG', JSON.stringify({ mcpServers: mcpServers ?? {} }));
+    send({ type: 'user', session_id: sessionId, uuid: randomUUID(), parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: result, ...(call.error ? { is_error: true } : {}) }] }, ...(call.structured !== undefined ? { tool_use_result: call.structured } : {}) });
   }
   reply(turn, text, prompt);
   if (!turn.held) setTimeout(() => endTurn(turn, { subtype: 'success', is_error: false, result: turn.answer, stop_reason: 'end_turn', terminal_reason: 'completed' }), 20);
