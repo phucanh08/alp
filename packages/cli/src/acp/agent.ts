@@ -457,6 +457,11 @@ export function createAcpAgent(options: AcpAgentOptions) {
       // The history comes as updates before the answer, as ACP asks; a live root is followed, a closed one reopens on its next prompt.
       const live = record.status === 'idle' || record.status === 'running';
       await request('session.attach', { sessionId: session.id, replay: true });
+      // A root alpd kept running (or reopened after a restart) gets the editor's MCP servers back: alpd
+      // never wrote their credentials to disk (t-c212). A closed root gets them when it reopens.
+      if (live && Object.keys(session.mcpServers).length) {
+        await request('session.create', { sessionId: session.id, spec: { cwd, persist: true, mcpServers: session.mcpServers }, history: 'skip', resume: true }).catch(() => {});
+      }
       session.opened = live;
       await session.queue;
       send(session, { sessionUpdate: 'available_commands_update', availableCommands: COMMANDS });

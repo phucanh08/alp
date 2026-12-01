@@ -39,6 +39,7 @@ type ClaudeQuery = AsyncGenerator<SDKMessage, void> & {
   getContextUsage(options: { detail: 'summary' | 'full' }): Promise<any>;
   interrupt(): Promise<unknown>;
   setPermissionMode(mode: 'default' | 'acceptEdits' | 'bypassPermissions'): Promise<void>;
+  setMcpServers(servers: Record<string, unknown>): Promise<{ added: string[]; removed: string[]; errors: Record<string, string> }>;
   close(): void;
   initializationResult?(): Promise<unknown>;
 };
@@ -238,6 +239,8 @@ export class ClaudeTransport {
   private skillDirectory?: string;
   /** The private directory (0700) of the MCP configuration file (0600) Claude reads at start, removed on close (t-c212). */
   private mcpDirectory?: string;
+  /** ALP's in-process MCP server of this process, given again with every mcp/set. */
+  private sdkServers: Record<string, any> = {};
   /** Whether a turn ran in this process; before one, an error result is a boot refusal. */
   private turnsStarted = false;
   /** Rejects when the process fails, for a resume that waits for Claude to start. */
@@ -351,6 +354,17 @@ export class ClaudeTransport {
       await this.query.setPermissionMode(claudePermissionMode(params.sandbox));
       this.config.sandbox = params.sandbox;
       return {};
+    }
+
+    // The session's MCP servers change while Claude runs (t-c212: a client gives back those alpd withheld):
+    // Claude connects them through its control channel, never its command line; a restart reads the file.
+    if (method === 'mcp/set') {
+      if (!this.query || !this.config) throw new Error('Claude thread is not initialized');
+      this.config.mcpServers = params.mcpServers;
+      const external = this.convertMcp(params.mcpServers);
+      if (Object.keys(external).length) this.writeMcpConfig(external);
+      const result = await this.query.setMcpServers({ ...external, ...this.sdkServers });
+      return { added: result?.added ?? [], errors: result?.errors ?? {} };
     }
 
     if (method === 'thread/chain') return { entries: await claudeChain(params.threadId, params.cwd ?? this.cwd) };
@@ -554,6 +568,7 @@ export class ClaudeTransport {
         // The skills stay listed in the instructions by file.
       }
     }
+    this.sdkServers = mcpServers;
     const options = {
       cwd: config.cwd,
       env: this.env,
