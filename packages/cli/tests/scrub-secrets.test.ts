@@ -63,7 +63,7 @@ test('alp daemon scrub-secrets reports without --apply, and with it leaves no to
   assert.deepEqual(await holding(home), all, 'a dry run changes nothing');
   assert.deepEqual(await files(home), listed, 'a dry run leaves no file behind (lock, start hold, temporary file)');
   assert.match(dry.stdout, /state[\\/]live\.json: 1 entry; would withhold paseo; 0 values to replace; fields to change: spec\.mcpServers, withheldMcp/);
-  assert.match(dry.stdout, /no other file of the home holds a value after --apply \(searched: the whole home, backups' content too\)/);
+  assert.match(dry.stdout, /no other file of the home holds a value after --apply \(searched: the whole home, the files inside backups too\)/);
 
   const applied = alp(home, 'daemon', 'scrub-secrets', '--apply', '--json');
   assert.equal(applied.status, 0, applied.stderr);
