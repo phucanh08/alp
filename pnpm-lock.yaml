@@ -9,13 +9,13 @@ importers:
   .:
     dependencies:
       '@anhlp/alp-client':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:packages/client
       '@anhlp/alp-core':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:packages/core
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:packages/protocol
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.292
@@ -28,22 +28,22 @@ importers:
         specifier: 1.7.0
         version: 1.7.0(zod@4.6.7)
       '@anhlp/alp-cli':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:packages/cli
       '@anhlp/alp-daemon':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:packages/daemon
       '@anhlp/alp-gateway':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:apps/gateway
       '@anhlp/alp-runtime':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:packages/runtime
       '@anhlp/alp-tui':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:apps/tui
       '@anhlp/alp-web':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:apps/web
       '@anthropic-ai/sdk':
         specifier: ^0.131.0
@@ -125,13 +125,13 @@ importers:
   apps/gateway:
     dependencies:
       '@anhlp/alp-client':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/client
       '@anhlp/alp-core':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/core
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/protocol
       ws:
         specifier: ^8.22.0
@@ -142,10 +142,10 @@ importers:
   apps/web:
     dependencies:
       '@anhlp/alp-client':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/client
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/protocol
       '@codemirror/language':
         specifier: 6.12.4
@@ -260,19 +260,19 @@ importers:
   integrations/paseo:
     dependencies:
       '@anhlp/alp-client':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/client
       '@anhlp/alp-core':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/core
       '@anhlp/alp-daemon':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/daemon
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/protocol
       '@anhlp/alp-runtime':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../packages/runtime
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.292
@@ -319,13 +319,13 @@ importers:
         specifier: 1.7.0
         version: 1.7.0(zod@4.6.7)
       '@anhlp/alp-client':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../client
       '@anhlp/alp-core':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../core
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../protocol
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.292
@@ -335,7 +335,7 @@ importers:
         version: 1.9.0
     devDependencies:
       '@anhlp/alp-gateway':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../../apps/gateway
     optionalDependencies:
       node-pty:
@@ -345,31 +345,31 @@ importers:
   packages/client:
     dependencies:
       '@anhlp/alp-core':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../core
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../protocol
 
   packages/core:
     dependencies:
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../protocol
 
   packages/daemon:
     dependencies:
       '@anhlp/alp-client':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../client
       '@anhlp/alp-core':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../core
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../protocol
       '@anhlp/alp-runtime':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../runtime
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.292
@@ -403,10 +403,10 @@ importers:
         specifier: 1.7.0
         version: 1.7.0(zod@4.6.7)
       '@anhlp/alp-core':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../core
       '@anhlp/alp-protocol':
-        specifier: 0.0.1-beta.14
+        specifier: 0.0.1-beta.15
         version: link:../protocol
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.292
