@@ -135,6 +135,8 @@ P('assignment.recall', { assignmentId: 'a_1' }, false, 'without a question');
 R('assignment.recall', { assignmentId: 'a_1', agent: 'peer', taskId: 'bd-1', finishedAt: ts, answer: 'Đã sửa server.ts' });
 P('board.list', { projectRoot: '/work/project' }); P('board.list', {}, false, 'without projectRoot');
 R('board.list', { pins: [pin] });
+R('board.list', { pins: [pin, { ...pin, id: 'pin_2', kind: 'finding', body: 'server.ts:42 bỏ qua lỗi', paths: undefined, rev: '5eff1e61550c911e558112f6b40e4eebea73a0b0', refs: ['src/server.ts:42', 'src/client.ts:10-20'], stale: ['src/server.ts:42'] }] }, true, 'with a finding that has a rev, refs and stale refs');
+R('board.list', { pins: [{ ...pin, kind: 'finding', rev: '5eff1e6', refs: 'src/server.ts' }] }, false, 'with refs as one text');
 P('question.list', { projectRoot: '/work/project' }); R('question.list', { questions: [question] });
 P('question.watch', { projectRoot: '/work/project' }); P('question.watch', {}, true, 'every tree'); R('question.watch', { questions: [question] });
 P('question.watch', { projectRoot: 7 }, false, 'with a numeric projectRoot');
