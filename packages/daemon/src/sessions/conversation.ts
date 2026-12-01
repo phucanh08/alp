@@ -637,7 +637,7 @@ export function createConversation(ctx: ConversationContext) {
       const moved = plan.cwd !== source.spec.cwd;
       const now = new Date().toISOString();
       const record: SessionRecord = {
-        version: 1, id: plan.newSessionId, rootId: plan.newSessionId, spec: { ...source.spec, cwd: plan.cwd }, ...(source.delegation !== undefined ? { delegation: source.delegation } : {}),
+        version: 1, id: plan.newSessionId, rootId: plan.newSessionId, spec: { ...source.spec, cwd: plan.cwd }, ...(source.withheldMcp?.length ? { withheldMcp: source.withheldMcp } : {}), ...(source.delegation !== undefined ? { delegation: source.delegation } : {}),
         session: { ...kept_, id: plan.newSessionId, threadId: native.threadId, busy: false, ...(moved ? { projectRoot: await realpath(plan.cwd).catch(() => path.resolve(plan.cwd)) } : {}) },
         status: 'closed', title: plan.title, forkedFrom, forkAttempt: { key: entry.key, attemptId: entry.attemptId, createdAt: entry.createdAt, fingerprint: entry.fingerprint }, ...(native.base ? { base: native.base } : {}), createdAt: now, updatedAt: now,
       };

@@ -1011,7 +1011,11 @@ export function createDaemonServer({ runtime, socketPath, version, onShutdown, s
       }, { history: stored.length ? 'skip' : history, delegation: record.delegation ?? delegation });
       applied = true;
       // Kept in memory only: a fork of this root opens with them too.
-      if (spec.mcpServers !== undefined) record.spec = { ...record.spec, mcpServers: spec.mcpServers };
+      if (spec.mcpServers !== undefined) {
+        record.spec = { ...record.spec, mcpServers: spec.mcpServers };
+        // The client gave its servers again: nothing stays withheld but what its spec withholds now.
+        delete record.withheldMcp;
+      }
       await persistAcceptedSpec(record.id, opened, { mode: spec.mode !== undefined, thinking: spec.thinking !== undefined });
       if (history === 'replay') replayHistory(connection, record.id, stored);
       return opened;

@@ -137,7 +137,16 @@ function withoutLiterals(value: unknown, secrets: readonly string[]): unknown {
 function storedRecord(record: SessionRecord): SessionRecord {
   if (!record.spec) return record;
   const spec = withoutHostSecrets(record.spec);
-  return spec === record.spec ? record : { ...record, spec, withheldMcp: withheldHostServers(record.spec) };
+  const withheld = withheldNames(record.spec, spec, record.withheldMcp);
+  if (spec === record.spec && withheld.join('\0') === (record.withheldMcp ?? []).join('\0')) return record;
+  const { withheldMcp: _stale, ...rest } = record;
+  return { ...rest, spec, ...(withheld.length ? { withheldMcp: withheld } : {}) };
+}
+
+/** The servers withheld now, and those withheld before (a recovered record) the spec has not got back. */
+function withheldNames(full: SessionSpec, stored: SessionSpec, before: string[] = []) {
+  const kept = new Set(Object.keys(stored.mcpServers ?? {}));
+  return [...new Set([...withheldHostServers(full), ...before.filter(name => !kept.has(name))])];
 }
 
 const SAFE = /[^\w.:-]/g;

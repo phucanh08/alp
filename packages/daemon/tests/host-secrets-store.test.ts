@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createStore, scrubbedEnvelope } from '@anhlp/alp-daemon/store';
 import { scrubStoredHostSecrets } from '../dist/persistence/scrub-host-secrets.js';
+import { hostSecretValues } from '@anhlp/alp-runtime/index';
 import { teardown } from '../../../test/support/teardown.ts';
 
 const TOKEN = 'FAKE0000000000000000tc212';
@@ -82,6 +83,43 @@ test('a credential alpd holds is replaced in every string of a timeline line, wh
   // A line without one is the same object.
   const clean = item(4, { kind: 'assistant_message', id: 'b', text: 'hello' });
   assert.equal(scrubbedEnvelope(clean as any, [TOKEN]), clean);
+});
+
+test('a record keeps naming a withheld server until its spec has it again', async t => {
+  const state = await scratch(t);
+  const store = createStore(state);
+  const file = path.join(state, 'sessions', 'ses_2.json');
+  const base = { version: 1 as const, id: 'ses_2', rootId: 'ses_2', status: 'idle' as const, createdAt: 'x', updatedAt: 'x' };
+  // Recovered: the spec on disk lacks paseo, and the record says so.
+  await store.put({ ...base, spec: { cwd: state, mcpServers: { open: HOST.open } }, withheldMcp: ['paseo'] } as any);
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).withheldMcp, ['paseo']);
+  // The client gave paseo back without credentials: nothing is withheld any more.
+  await store.put({ ...base, spec: { cwd: state, mcpServers: { open: HOST.open, paseo: { type: 'http', url: 'u' } } }, withheldMcp: ['paseo'] } as any);
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).withheldMcp, undefined);
+});
+
+test('ordinary settings of a client\'s MCP servers stay readable in the timeline; its credentials do not', async t => {
+  const state = await scratch(t);
+  const store = createStore(state);
+  store.rememberSecrets(hostSecretValues({
+    tool: { type: 'stdio', command: 'tool', env: { NODE_ENV: 'production', HOST: 'localhost:8080', API_KEY: TOKEN } },
+    web: { type: 'http', url: 'https://h.example/mcp', headers: { 'X-Region': 'europe-west1', Authorization: `Bearer ${TOKEN}` } },
+  }));
+  const said = { sessionId: 's', epoch: 'e', seq: 1, ts: 'x', cursor: 1, event: { type: 'item', item: { kind: 'assistant_message', id: 'a', text: `production on localhost:8080 in europe-west1, key ${TOKEN}` } } };
+  await store.append('r', said as any);
+  const [line] = (await readFile(path.join(state, 'timeline', 'r.jsonl'), 'utf8')).trim().split('\n').map(text => JSON.parse(text));
+  assert.equal(line.event.item.text, 'production on localhost:8080 in europe-west1, key [redacted]');
+});
+
+test('scrubbing a long tool output takes linear time', () => {
+  // Runs of name-like text without a separator made the log's NAME=value pattern backtrack (t-c212).
+  for (const output of ['a.'.repeat(50_000), 'tokenabc.'.repeat(11_000), 'a='.repeat(50_000), `http://${'a:'.repeat(50_000)}`, `--${'a-'.repeat(50_000)}`]) {
+    const envelope = { sessionId: 's', epoch: 'e', seq: 1, ts: 'x', event: { type: 'item', item: { kind: 'tool_call', id: 'i', callId: 'c', name: 'Bash', status: 'completed', detail: { type: 'shell', command: 'cat big', output } } } };
+    const started = performance.now();
+    scrubbedEnvelope(envelope as any, [TOKEN]);
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < 1000, `${output.slice(0, 12)}… (${output.length} characters) took ${Math.round(elapsed)} ms`);
+  }
 });
 
 test('the one-off repair removes client MCP credentials from records and live.json, and nothing else', async t => {

@@ -2,7 +2,7 @@
 // A stand-in for the Claude Code executable that ClaudeTransport launches through the Claude Agent
 // SDK's query() (`--output-format stream-json --verbose --input-format stream-json ...`), for
 // hermetic tests, `alp doctor` and the fake acceptance run. No model is called. It speaks the SDK's
-// stream-json lines and its control protocol (initialize, interrupt, set_permission_mode, set_model,
+// stream-json lines and its control protocol (initialize, interrupt, set_permission_mode, set_model, mcp_set_servers,
 // get_usage, get_context_usage, mcp_status), and appends what it receives to $FAKE_CLAUDE_JOURNAL.
 // Every prompt is answered `ok N: <prompt>` (its last text part, after the context ALP puts first),
 // then its turn ends with a success result; a prompt sent mid-turn is answered within that turn.
@@ -136,6 +136,12 @@ function control(request) {
     case 'set_permission_mode': permissionMode = request.mode; return {};
     case 'set_model': model = request.model ?? model; return {};
     case 'mcp_status': return { mcpServers: [] };
+    case 'mcp_set_servers': {
+      // The servers Claude is told to run now; the journal keeps them as `--mcp-config` ones are kept.
+      const servers = Object.fromEntries(Object.entries(request.servers ?? {}).filter(([, server]) => server.type !== 'sdk'));
+      record({ method: 'mcp/set', mcpServers: servers });
+      return { added: Object.keys(servers), removed: [], errors: {} };
+    }
     case 'get_usage':
       return {
         session: { total_cost_usd: 0, total_api_duration_ms: Date.now() - started, total_duration_ms: Date.now() - started, total_lines_added: 0, total_lines_removed: 0, model_usage: modelUsage() },
@@ -160,7 +166,7 @@ lines.on('line', line => {
   const message = JSON.parse(line);
   if (message.type === 'control_request') {
     const { request_id, request } = message;
-    record({ method: request.subtype, ...(request.mode ? { mode: request.mode } : {}), ...(request.model ? { model: request.model } : {}) });
+    if (request.subtype !== 'mcp_set_servers') record({ method: request.subtype, ...(request.mode ? { mode: request.mode } : {}), ...(request.model ? { model: request.model } : {}) });
     try {
       send({ type: 'control_response', response: { subtype: 'success', request_id, response: control(request) } });
     } catch (error) {

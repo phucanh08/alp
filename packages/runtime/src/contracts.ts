@@ -1,5 +1,5 @@
 import type { ProviderFactories, ProviderRegistry } from './providers/providers.ts';
-import type { RuntimeKind, SessionSpec } from './providers/resolve.ts';
+import type { HostMcpServer, RuntimeKind, SessionSpec } from './providers/resolve.ts';
 import type { Envelope, SessionSnapshot, TreeStatus, UserQuestion } from './events.ts';
 import type { Pin } from './board/board.ts';
 import type { LiveEntry } from './sessions/lifecycle/live.ts';
@@ -256,6 +256,12 @@ export type AlpRuntime = {
    * opens, the session fails as a provider failure does.
    */
   rebind?(sessionId: string, binding: NativeBinding): Promise<SessionSnapshot>;
+  /**
+   * Gives a recovered tree back the client's MCP servers alpd withheld from disk (t-c212): `servers`
+   * as the client sent them when it reopened the root, `withheld` the names the root's record lacks.
+   * Answers the sessions that got servers back.
+   */
+  restoreHostServers?(rootId: string, servers: Record<string, HostMcpServer>, withheld: string[]): Promise<string[]>;
   /**
    * Restarts an idle live root's native process on the conversation it runs now (a reload, §12.8):
    * the same binding, the session's own configuration, id and viewers. Refused as rebind is. The new

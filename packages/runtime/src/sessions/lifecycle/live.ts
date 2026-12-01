@@ -59,8 +59,12 @@ const valid = (entry: any): entry is LiveEntry => !!entry && typeof entry === 'o
 /** An entry as live.json keeps it: the client's MCP credentials stay in memory, their servers are named (t-c212). */
 function stored(entry: LiveEntry): LiveEntry {
   const spec = withoutHostSecrets(entry.spec);
-  if (spec === entry.spec) return entry;
-  return { ...entry, spec, withheldMcp: withheldHostServers(entry.spec) };
+  // Those withheld now, and those an entry restored without (withheld before) has not got back.
+  const kept = new Set(Object.keys(spec.mcpServers ?? {}));
+  const withheld = [...new Set([...withheldHostServers(entry.spec), ...(entry.withheldMcp ?? []).filter(name => !kept.has(name))])];
+  if (spec === entry.spec && withheld.join('\0') === (entry.withheldMcp ?? []).join('\0')) return entry;
+  const { withheldMcp: _stale, ...rest } = entry;
+  return { ...rest, spec, ...(withheld.length ? { withheldMcp: withheld } : {}) };
 }
 
 /** The book of running assignments, in `file` when given, else in memory; `onError` hears of each failed write. */

@@ -256,7 +256,21 @@ export function createSessionHandlers({ runtime, store, runLogDir, registry, wor
         await reserve();
         attach(connection, id);
         announce(connection, id, history);
-        return { session: existing, attached: true };
+        // A root alpd reopened by itself after a restart lacks the client's MCP servers with credentials
+        // (never on disk, t-c212): the client's own reopening gives them back to it and its tree.
+        const kept = records.get(id);
+        if (!connection.agent && spec.mcpServers && typeof spec.mcpServers === 'object' && Object.keys(spec.mcpServers).length && runtime.restoreHostServers) {
+          const withheld = kept?.withheldMcp ?? [];
+          await runtime.restoreHostServers(id, spec.mcpServers, withheld).catch(() => []);
+          if (kept?.spec && withheld.length) {
+            const back = Object.fromEntries(withheld.filter(name => Object.hasOwn(spec.mcpServers, name)).map(name => [name, spec.mcpServers[name]]));
+            kept.spec = { ...kept.spec, mcpServers: { ...kept.spec.mcpServers, ...back } };
+            kept.withheldMcp = withheld.filter(name => !Object.hasOwn(back, name));
+            if (!kept.withheldMcp.length) delete kept.withheldMcp;
+            await store?.put(kept).catch(() => {});
+          }
+        }
+        return { session: runtime.snapshot(id) ?? existing, attached: true };
       }
       const record = records.get(id);
       if (!record && resuming) throw new RpcError(ERROR.notFound, `ALP session ${id} no longer exists in alpd`);

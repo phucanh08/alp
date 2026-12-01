@@ -44,7 +44,8 @@ async function holding(directory: string, needle: string): Promise<string[]> {
   return found;
 }
 
-test('a client MCP credential stays out of alpd state, the timeline and Claude\'s command line', { skip }, async t => {
+/** A project and an ALP_HOME in a temporary directory, and alpd on the fake Claude started on them. */
+async function fixture(t: Parameters<typeof teardown>[0]) {
   const defer = teardown(t);
   const directory = await mkdtemp(path.join(tmpdir(), 'alpd-host-mcp-'));
   defer(() => rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
@@ -85,6 +86,12 @@ test('a client MCP credential stays out of alpd state, the timeline and Claude\'
     };
   }
   const ended = (daemon: { events: Json[] }) => daemon.events.filter((e: Json) => e.event.type === 'turn.ended');
+  return { home, project, journal, start, ended, started };
+}
+
+test('a client MCP credential stays out of alpd state, the timeline and Claude\'s command line', { skip }, async t => {
+  const { home, project, journal, start, ended } = await fixture(t);
+  const defer = teardown(t);
 
   const first = await start();
   const { session } = await first.request('session.create', { spec: { cwd: project, persist: true, model: 'claude:sonnet', mcpServers: HOST } });
@@ -130,4 +137,31 @@ test('a client MCP credential stays out of alpd state, the timeline and Claude\'
   assert.deepEqual(resumed.at(-1).mcpServers?.paseo?.headers, HOST.paseo.headers);
   assert.equal(resumed.at(-1).args.filter((arg: string) => arg.includes(TOKEN)).length, 0);
   assert.deepEqual(await holding(home, TOKEN), [], 'no file under ALP_HOME holds the token after the resume');
+});
+
+test('a root alpd reopened by itself after a crash gets the client\'s MCP servers back when the client reopens it', { skip }, async t => {
+  const { home, project, journal, start, started } = await fixture(t);
+  const defer = teardown(t);
+  const first = await start();
+  const { session } = await first.request('session.create', { spec: { cwd: project, persist: true, model: 'claude:sonnet', mcpServers: HOST } });
+  await first.request('session.prompt', { sessionId: session.id, clientMessageId: 'h1', content: text('work on it [hold]') });
+  await until(() => first.events.some((e: Json) => e.event.type === 'turn.started'), 'the held turn to start');
+  // alpd dies while its root works; the next alpd reopens the root by itself, without the withheld server.
+  const [crashed] = started;
+  process.kill(-crashed.pid!, 'SIGKILL');
+  await until(() => crashed.exitCode !== null || crashed.signalCode !== null, 'alpd to die');
+  const second = await start();
+  defer(() => second.stop());
+  await until(async () => (await journal()).some(entry => entry.method === 'spawn' && entry.resume), 'alpd to reopen the root');
+  const recovered = (await journal()).filter(entry => entry.method === 'spawn' && entry.resume).at(-1);
+  assert.equal(recovered.mcpServers?.paseo, undefined, 'the reopened root runs without the withheld server');
+  assert.deepEqual(JSON.parse(await readFile(path.join(home, 'state', 'sessions', `${session.id}.json`), 'utf8')).withheldMcp, ['paseo']);
+
+  // The client reopens it: Claude connects the server, with its header, through its control channel.
+  await second.request('session.create', { sessionId: session.id, spec: { cwd: project, persist: true, model: 'claude:sonnet', mcpServers: HOST }, history: 'skip', resume: true });
+  await until(async () => (await journal()).some(entry => entry.method === 'mcp/set'), 'Claude to be given the server');
+  const given = (await journal()).filter(entry => entry.method === 'mcp/set').at(-1);
+  assert.deepEqual(given.mcpServers.paseo, { type: 'http', url: HOST.paseo.url, headers: HOST.paseo.headers });
+  assert.ok(second.events.some((e: Json) => e.event.type === 'item' && e.event.item?.kind === 'notice' && /MCP servers paseo are back/.test(e.event.item.text)), 'the session says so');
+  assert.deepEqual(await holding(home, TOKEN), [], 'no file under ALP_HOME holds the token');
 });

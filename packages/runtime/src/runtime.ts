@@ -40,7 +40,7 @@ import { isTrusted, trustProject } from '@anhlp/alp-core/trust';
 import { listTeams, teamOf } from '@anhlp/alp-core/teams';
 import { CONFIGURABLE, changesOf, effectiveOf, executablesOf, nativeModelOf, offered, type ConfigureChange, type ConfigureChanges, type EffectiveConfig } from './sessions/configuration/configure.ts';
 import { anyModel, fitEffort, offers, profileModel, runtimeModelId, selectedProfile } from '@anhlp/alp-core/profiles';
-import { LESSONS_FILE, resolveSession, skillDescription, type ResolvedSession, type RuntimeKind, type SessionSpec } from './providers/resolve.ts';
+import { LESSONS_FILE, hostMcpServer, resolveSession, skillDescription, type HostMcpServer, type ResolvedSession, type RuntimeKind, type SessionSpec } from './providers/resolve.ts';
 import { informational, issued, MAIL_BODY_CHARS, MAIL_HEADER, publicEvent, RELAY_CHARS, renderMail, renderResult, takeBatch, USER, withRelays, type MailEvent } from './assignments/mailbox.ts';
 import type { AlpEvent, AssignmentSnapshot, Envelope, SessionSnapshot, TurnOrigin, UserQuestion } from './events.ts';
 import { live, normalizePaths, overlapping, type Pin } from './board/board.ts';
@@ -259,6 +259,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
   const assignmentResults = createAssignmentResults(options.assignmentResultFile, writeFailed);
   /** Running assignments, so the next alpd continues them (ALPD §31). */
   const inFlight = createLiveBook(options.liveFile, writeFailed);
+  /** Recovered assignments: the client's MCP servers left out of their spec on disk (t-c212), until the client gives them back. */
+  const withheldOf = new Map<string, string[]>();
   /** Those an earlier alpd left running; recover() takes them once their root is open again. */
   let inherited = inFlight.all().filter(entry => entry.epoch !== epoch);
   /** Pauses by runtime, or of everything; kept in pauseFile across restarts. */
@@ -4953,6 +4955,44 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
    * its requester's tree: its thread, worktree or copy, write lease, task and claims.
    * Throws, leaving nothing behind but the worktree's branch, when it cannot continue.
    */
+  /**
+   * Gives back to a recovered tree the client's MCP servers alpd withheld from disk (t-c212), from the
+   * servers the client sent when it reopened `rootId`: the root gets those named in `withheld`, every
+   * session below it those and its own recovered ones, each only when it lacks a server of that name.
+   * A live Claude process connects them at once (mcp/set); another runtime gets them at its next start,
+   * and its session says so. Answers the sessions that got servers back.
+   */
+  async function restoreHostServers(rootId: string, servers: Record<string, HostMcpServer>, withheld: string[]) {
+    const restored: string[] = [];
+    const visit = async (id: string) => {
+      const session = sessions.get(id);
+      if (!session || session.closed) return;
+      const names = [...new Set([...withheld, ...(withheldOf.get(id) ?? [])])];
+      const back = names.filter(name => Object.hasOwn(servers, name) && servers[name].type !== 'sse' &&
+        !Object.hasOwn(session.spec.mcpServers ?? {}, name) && !Object.hasOwn(session.mapping.mcp ?? {}, name));
+      if (back.length) {
+        const added = Object.fromEntries(back.map(name => [name, servers[name]]));
+        session.spec = { ...session.spec, mcpServers: { ...session.spec.mcpServers, ...added } };
+        session.mapping = { ...session.mapping, mcp: { ...session.mapping.mcp, ...Object.fromEntries(back.map(name => [name, hostMcpServer(servers[name] as Exclude<HostMcpServer, { type: 'sse' }>)])) } };
+        const entry = inFlight.get(id);
+        if (entry) void inFlight.put({ ...entry, spec: { ...entry.spec, mcpServers: { ...entry.spec.mcpServers, ...added } } });
+        let live = false;
+        if (session.runtimeKind === 'claude') {
+          try { await session.runtime.request('mcp/set', { mcpServers: session.mapping.mcp }); live = true; } catch {}
+        }
+        runLog(rootId, { event: 'session.mcp_restored', sessionId: id, servers: back, live });
+        emit(id, { type: 'item', item: { kind: 'notice', id: `notice-${randomUUID().slice(0, 8)}`, level: live ? 'info' : 'warning',
+          text: live ? `The client's MCP servers ${back.join(', ')} are back.` : `The client's MCP servers ${back.join(', ')} come back when this session's agent restarts.` } });
+        restored.push(id);
+      }
+      const left = (withheldOf.get(id) ?? []).filter(name => !Object.hasOwn(session.spec.mcpServers ?? {}, name));
+      if (left.length) withheldOf.set(id, left); else withheldOf.delete(id);
+      for (const child of session.children) await visit(child);
+    };
+    await visit(rootId);
+    return restored;
+  }
+
   async function resumeAssignment(entry: LiveEntry) {
     const parent = sessions.get(entry.parentId);
     if (!parent || parent.closed) throw new Error('its requester did not come back');
@@ -4976,6 +5016,7 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     }
     // The client's MCP servers with credentials were not kept on disk (t-c212): the assignment goes on without them.
     if (entry.withheldMcp?.length) {
+      withheldOf.set(id, entry.withheldMcp);
       runLog(entry.rootId, { event: 'assignment.mcp_withheld', assignmentId: id, servers: entry.withheldMcp });
       post(entry.parentId, { kind: 'note', from: entry.agent, assignment: id, passive: true, body: `Resuming ${id} without the client's MCP servers ${entry.withheldMcp.join(', ')}: ALP keeps their credentials in memory only, and this assignment was restored after alpd restarted.` });
     }
@@ -5698,6 +5739,8 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
     branch: request => branchConversation(request),
 
     rebind: (sessionId, binding) => enqueue(() => rebindSession(sessionId, binding)),
+
+    restoreHostServers: (rootId, servers, withheld) => enqueue(() => restoreHostServers(rootId, servers, withheld)),
 
     reload: sessionId => enqueue(() => reloadSession(sessionId)),
     compact: (sessionId: string) => requestCompact(sessionId),

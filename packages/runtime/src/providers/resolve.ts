@@ -27,6 +27,13 @@ export type { RuntimeKind } from '@anhlp/alp-protocol/dto';
 import type { HostMcpServer, SessionSpec } from '@anhlp/alp-protocol/session';
 export type { HostMcpServer, SessionSpec } from '@anhlp/alp-protocol/session';
 
+/** A client's MCP server as a resolved session's `mcp` holds it (the runtimes' own shape). */
+export function hostMcpServer(value: Exclude<HostMcpServer, { type: 'sse' }>) {
+  return value.type === 'stdio'
+    ? { command: value.command, args: value.args ?? [], env: value.env ?? {} }
+    : { url: value.url, http_headers: value.headers ?? {} };
+}
+
 export type ResolvedSession = Awaited<ReturnType<typeof resolveSession>>;
 
 async function exists(target: string) {
@@ -207,10 +214,7 @@ export async function resolveSession(spec: SessionSpec, options: { templates?: R
   for (const [name, value] of Object.entries(spec.mcpServers ?? {})) {
     if (Object.hasOwn(mcp, name)) throw new Error(`MCP server name collision: '${name}'`);
     if (value.type === 'sse') throw new Error(`SSE MCP server '${name}' is unsupported by this runtime`);
-    const server = value.type === 'stdio'
-      ? { command: value.command, args: value.args ?? [], env: value.env ?? {} }
-      : { url: value.url, http_headers: value.headers ?? {} };
-    Object.defineProperty(mcp, name, { value: server, enumerable: true, writable: true });
+    Object.defineProperty(mcp, name, { value: hostMcpServer(value), enumerable: true, writable: true });
   }
   // Main follows its lessons; the supervisor checks them.
   let learned = '';

@@ -43,6 +43,12 @@ test('credentials in a URL or in arguments count too; plain headers do not', () 
   const values = hostSecretValues(servers);
   assert.ok(values.includes(TOKEN));
   assert.ok(!values.includes('application/json') && !values.includes('/srv/data'));
+  // `--token=VALUE` gives VALUE alone too.
+  assert.deepEqual(hostSecretValues({ inline: servers.inline }), [TOKEN]);
+  // Ordinary settings make a server withheld but are never replaced in text.
+  const settings = { tool: { type: 'stdio' as const, command: 'tool', env: { NODE_ENV: 'production', HOST: 'localhost:8080', API_KEY: TOKEN } }, web: { type: 'http' as const, url: 'https://h.example/mcp', headers: { 'X-Region': 'europe-west1', Authorization: `Bearer ${TOKEN}` } } };
+  assert.deepEqual(withheldHostServers({ mcpServers: settings }), ['tool', 'web']);
+  assert.deepEqual(hostSecretValues(settings), [TOKEN, `Bearer ${TOKEN}`]);
   // `Bearer <token>` gives the token alone too; short values are never replaced in text.
   assert.deepEqual(hostSecretValues({ a: HOST.paseo, b: { type: 'http', url: 'u', headers: { 'X-Key': 'short' } } }), [`Bearer ${TOKEN}`, TOKEN]);
 });
