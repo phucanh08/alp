@@ -43,6 +43,8 @@ test('credentials in a URL or in arguments count too; plain headers do not', () 
   const values = hostSecretValues(servers);
   assert.ok(values.includes(TOKEN));
   assert.ok(!values.includes('application/json') && !values.includes('/srv/data'));
+  // A token as the URL's user name (`https://<token>@host`) is a literal too.
+  assert.deepEqual(hostSecretValues({ bare: { type: 'http' as const, url: `https://${TOKEN}@h.example/mcp` } }), [TOKEN]);
   // `--token=VALUE` gives VALUE alone too.
   assert.deepEqual(hostSecretValues({ inline: servers.inline }), [TOKEN]);
   // Ordinary settings make a server withheld but are never replaced in text.
