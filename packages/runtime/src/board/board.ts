@@ -80,6 +80,42 @@ export function normalizeRefs(refs: unknown, project: string, roots: string[] = 
   return [...new Set(normalized)];
 }
 
+/**
+ * A stored ref, checked without the filesystem: a board file is data that may be corrupt or
+ * hand-edited, and what normalizeRefs wrote is a project-relative path without `.` or `..`
+ * segments, or an absolute path in a write root, with an optional line suffix. Control
+ * characters are refused, so a ref cannot add lines to a digest.
+ */
+function storedRef(ref: unknown): ref is string {
+  if (typeof ref !== 'string' || !ref || ref.length > PIN_REF_CHARS || /[\u0000-\u001f\u007f\\]/.test(ref)) return false;
+  const file = refPath(ref);
+  if (file === '.') return true;
+  const absolute = file.startsWith('/') || /^[A-Za-z]:\//.test(file);
+  const segments = (absolute ? file.replace(/^([A-Za-z]:)?\//, '') : file).split('/');
+  return !segments.some(segment => !segment || segment === '.' || segment === '..');
+}
+
+/**
+ * A pin read back from a board file with rev, refs and paths it cannot trust dropped: a
+ * malformed value would throw in rendering, and a rev reaches git's argv. The pin itself is
+ * kept and renders without them. `stale` is computed on read and never stored.
+ */
+export function storedPin(pin: Pin): Pin {
+  // Fields are deleted in place on a copy, so a pin keeps its key order and an old pin serializes as before.
+  const kept: Pin = { ...pin };
+  delete kept.stale;
+  if ('rev' in kept && !(typeof kept.rev === 'string' && PIN_REV.test(kept.rev))) delete kept.rev;
+  if ('refs' in kept) {
+    const refs = Array.isArray(kept.refs) ? [...new Set(kept.refs.filter(storedRef))].slice(0, PIN_PATHS) : [];
+    if (refs.length) kept.refs = refs; else delete kept.refs;
+  }
+  if ('paths' in kept && !(Array.isArray(kept.paths) && kept.paths.every(entry => typeof entry === 'string'))) delete kept.paths;
+  return kept;
+}
+
+/** Whether stale() may take this pin's rev and refs to git: a pin made in memory is checked too. */
+export const checkable = (pin: Pin) => typeof pin.rev === 'string' && PIN_REV.test(pin.rev) && Array.isArray(pin.refs) && pin.refs.length > 0 && pin.refs.every(storedRef);
+
 /** Two paths overlap when one is the other or contains it; '.' is the whole project. */
 const contains = (outer: string, inner: string) => path.isAbsolute(outer) === path.isAbsolute(inner) && (outer === '.' || inner === outer || inner.startsWith(outer.endsWith('/') ? outer : `${outer}/`));
 
