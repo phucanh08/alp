@@ -19,11 +19,17 @@ remove the old copies by itself.
 **Upgrading from beta.14 — follow this order.** Run it in a terminal outside ALP and Paseo: an
 agent started by ALP stops with alpd. `alp daemon scrub-secrets` must run **before** the new alpd
 starts: once alpd beta.15 rewrites a session record without its credentials, the record no longer
-names the value, so that session's old timeline keeps it unless you pass it with `--values-file`.
+names the value, so that session's old timeline keeps it unless you pass it with `--values-file FILE`:
+a text file with one value per line, each at least 8 characters (the command refuses shorter ones,
+they would replace ordinary text). That file holds the token itself: keep it private (for example
+`chmod 600`, outside any repository) and delete it after the scrub.
 
 1. Quit Paseo first if you use it, then `alp daemon stop`. alpd then stays stopped until
-   `alp daemon start`, a prompt in Paseo, Paseo starting again, or (with `alp daemon install`) the
-   next login: do none of these until step 6. *Derived from the code, not run:* a running Paseo
+   `alp daemon start`, a prompt in Paseo, Paseo starting again, `alp acp` (an editor that uses ALP
+   over ACP starts it), starting `alp dashboard`, opening the ALP desktop app (it runs
+   `alp dashboard --print --json`, which starts the dashboard), or (with `alp daemon install`) the
+   next login: each of these starts alpd and lifts the hold `alp daemon stop` left. Do none of them
+   until step 6; close editors using `alp acp` and the ALP desktop app first. *Derived from the code, not run:* a running Paseo
    with the beta.14 plugin starts the alpd bundled with that plugin (`alpd.js` beside the plugin,
    so beta.14 even after you install the beta.15 CLI) when you send it a prompt, and that alpd
    writes the credentials again. Quitting Paseo (app and its server; how is Paseo's) avoids it.
@@ -76,7 +82,8 @@ Security (t-c212, #441; t-230b, #442):
 - **`alp daemon scrub-secrets [--apply] [--json] [--values-file FILE]`**: the one-off repair above.
   It takes alpd's lock while it runs, as `alp backup` does, so no alpd starts meanwhile. It does not
   enter `$ALP_HOME/worktrees/`, `.git` or `node_modules`, and names files it could not read or that
-  are over 256 MiB. Full rules: ALPD §60 *Client MCP credentials* (`plans/reference/ALPD.md`).
+  are over 256 MiB. `--values-file` adds values to look for (one per line, at least 8 characters
+  each); the file holds the secrets, so keep it private and delete it afterwards. Full rules: ALPD §60 *Client MCP credentials* (`plans/reference/ALPD.md`).
 
 Other changes that affect an existing user:
 
