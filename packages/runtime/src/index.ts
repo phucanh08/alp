@@ -8,6 +8,7 @@ export { resolveSession, InstructionsAdapter, skillDescription } from './provide
 export { resourceUses, pathActions } from './tools/skill-resources.ts';
 export { readSkillFile, readsSkillsByTool, supervisorMayCall, SKILL_FILE_BYTES } from './tools/skill-files.ts';
 export type { SessionSpec, HostMcpServer, ResolvedSession, RuntimeKind } from './providers/resolve.ts';
+export { withoutHostSecrets } from './sessions/host-secrets.ts';
 export { DEFAULT_MODEL, DEFAULT_CLAUDE_MODEL, entries as catalogEntries, models, modes, thinkingOptions, thinkingOptionsFor } from './sessions/configuration/catalog.ts';
 export type { CatalogEntry } from './sessions/configuration/catalog.ts';
 export { ModelCatalog, mergeCatalog, liveFromContext, feedCatalog, feedAcpSession, acpSessionModels, setActiveCatalog, activeCatalog, POLICY as CATALOG_POLICY, REFRESH_MS as CATALOG_REFRESH_MS } from './providers/models/model-catalog.ts';

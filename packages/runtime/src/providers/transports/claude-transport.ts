@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, realpathSync, rmdirSync, rmSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdtempSync, realpathSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { optionalRead, claudeUsage, claudeAccount } from '../runtime-context.ts';
@@ -205,6 +205,8 @@ export class ClaudeTransport {
   private compaction?: string;
   /** The plugin directory that loads the agent's skills, removed on close. */
   private skillDirectory?: string;
+  /** The private directory (0700) of the MCP configuration file (0600) Claude reads at start, removed on close (t-c212). */
+  private mcpDirectory?: string;
   /** Whether a turn ran in this process; before one, an error result is a boot refusal. */
   private turnsStarted = false;
   /** Rejects when the process fails, for a resume that waits for Claude to start. */
@@ -434,7 +436,11 @@ export class ClaudeTransport {
   private async start(from?: { resume: string; fork: boolean; at?: string }) {
     const { createSdkMcpServer, query, tool } = await claudeSdk();
     const config = this.config!;
-    const mcpServers = this.convertMcp(config.mcpServers);
+    // Process MCP servers reach Claude in a private file, never on its command line, where any
+    // local process could read their headers and env (t-c212). Only ALP's in-process server stays an option.
+    const external = this.convertMcp(config.mcpServers);
+    const mcpConfig = Object.keys(external).length ? this.writeMcpConfig(external) : undefined;
+    const mcpServers: Record<string, any> = {};
 
     if (config.dynamicTools.length) {
       const tools = config.dynamicTools.map(definition => {
@@ -527,6 +533,7 @@ export class ClaudeTransport {
       ...permissions,
       ...(Object.keys(settings).length ? { settings } : {}),
       mcpServers,
+      ...(mcpConfig ? { extraArgs: { 'mcp-config': mcpConfig } } : {}),
       strictMcpConfig: true,
       settingSources: [],
       ...(plugins.length ? { plugins } : {}),
@@ -559,6 +566,14 @@ export class ClaudeTransport {
       this.windowMeasured = true;
     }
     this.compactAt = usage.isAutoCompactEnabled !== false && typeof usage.autoCompactThreshold === 'number' && usage.autoCompactThreshold > 0 ? usage.autoCompactThreshold : undefined;
+  }
+
+  /** Writes `servers` as Claude's --mcp-config file in this transport's private directory; a restart rewrites it. */
+  private writeMcpConfig(servers: Record<string, any>) {
+    this.mcpDirectory ??= mkdtempSync(path.join(os.tmpdir(), 'alp-mcp-'));
+    const file = path.join(this.mcpDirectory, 'mcp.json');
+    writeFileSync(file, JSON.stringify({ mcpServers: servers }), { mode: 0o600 });
+    return file;
   }
 
   private convertMcp(values: Record<string, any>) {
@@ -826,6 +841,7 @@ export class ClaudeTransport {
     this.listeners.clear();
     this.failures.clear();
     if (this.skillDirectory) rmSync(this.skillDirectory, { recursive: true, force: true });
+    if (this.mcpDirectory) rmSync(this.mcpDirectory, { recursive: true, force: true });
     // Claude's sandbox leaves an empty .claude/.cc-writes in the workspace; remove what it created.
     if (this.claudeDirectory === false && this.config) {
       for (const directory of ['.claude/.cc-writes', '.claude']) { try { rmdirSync(path.join(this.config.cwd, directory)); } catch {} }
