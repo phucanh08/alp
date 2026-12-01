@@ -113,3 +113,20 @@ test('readLogTail returns records, scrubs older free-form lines, and tolerates a
   await writeFile(file, `${JSON.stringify({ time: 't', level: 'error', component: 'x', msg: `bad ${SECRETS[0]}`, token: SECRETS[1] })}\n`);
   assert.ok(!JSON.stringify(await readLogTail(file)).match(/sk-ant|ghp_/));
 });
+
+test('a value aligned in columns (YAML) is redacted, and adversarial text stays linear', () => {
+  const token = 'FAKE0000000000000000tc212';
+  const aligned = `name:${' '.repeat(20)}alp\napi_key:${' '.repeat(20)}${token}\nrun --token${' '.repeat(20)}${token}`;
+  const out = scrubText(aligned, { env: {}, max: Number.POSITIVE_INFINITY });
+  assert.ok(!out.includes(token), out);
+  assert.ok(out.includes('alp'));
+  const size = 100_000;
+  const inputs = ['a.', 'tokenabc.', `token${' '.repeat(64)}`, `${'k'.repeat(128)}${' '.repeat(64)}`, `--token${' '.repeat(64)}-`, `secret ${' '.repeat(63)}:`]
+    .map(unit => unit.repeat(Math.ceil(size / unit.length)).slice(0, size));
+  for (const input of inputs) {
+    const started = performance.now();
+    scrubText(input, { env: {}, max: Number.POSITIVE_INFINITY });
+    const took = performance.now() - started;
+    assert.ok(took < 3000, `${JSON.stringify(input.slice(0, 12))}… took ${Math.round(took)} ms`);
+  }
+});
