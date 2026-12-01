@@ -7,6 +7,7 @@ import type { RuntimeKind, SessionSpec } from '../../providers/resolve.ts';
 import type { Worktree } from '../../assignments/isolation/workspace.ts';
 import { tell } from '../../_shared/write-error.ts';
 import type { Received } from './received.ts';
+import { withoutHostSecrets } from '../host-secrets.ts';
 
 /**
  * Assignments that are running, kept on disk so the next alpd can continue them
@@ -62,7 +63,8 @@ export function createLiveBook(file?: string, onError: (error: unknown) => void 
   let writes = Promise.resolve();
   const save = () => {
     if (!file) return writes;
-    const body = JSON.stringify(entries, null, 2) + '\n';
+    // The client's MCP credentials stay in memory (t-c212).
+    const body = JSON.stringify(entries.map(entry => ({ ...entry, spec: withoutHostSecrets(entry.spec) })), null, 2) + '\n';
     writes = writes.then(async () => {
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       const temporary = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
