@@ -460,7 +460,8 @@ export function createAcpAgent(options: AcpAgentOptions) {
       // A root alpd kept running (or reopened after a restart) gets the editor's MCP servers back: alpd
       // never wrote their credentials to disk (t-c212). A closed root gets them when it reopens.
       if (live && Object.keys(session.mcpServers).length) {
-        await request('session.create', { sessionId: session.id, spec: { cwd, persist: true, mcpServers: session.mcpServers }, history: 'skip', resume: true }).catch(() => {});
+        await request('session.create', { sessionId: session.id, spec: { cwd, persist: true, mcpServers: session.mcpServers }, history: 'skip', resume: true })
+          .catch(error => log('could not give the editor\'s MCP servers back to the session', { code: 'ALP_ACP_MCP_RESTORE_FAILED', error }));
       }
       session.opened = live;
       await session.queue;

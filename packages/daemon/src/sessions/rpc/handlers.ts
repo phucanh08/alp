@@ -261,9 +261,12 @@ export function createSessionHandlers({ runtime, store, runLogDir, registry, wor
         const kept = records.get(id);
         if (!connection.agent && spec.mcpServers && typeof spec.mcpServers === 'object' && Object.keys(spec.mcpServers).length && runtime.restoreHostServers) {
           const withheld = kept?.withheldMcp ?? [];
-          await runtime.restoreHostServers(id, spec.mcpServers, withheld).catch(() => []);
+          // Only entries of a client MCP server's shape; anything else stays out.
+          const given = Object.fromEntries(Object.entries(spec.mcpServers as Record<string, any>).filter(([, server]) => server && typeof server === 'object' &&
+            (server.type === 'stdio' ? typeof server.command === 'string' : (server.type === 'http' || server.type === 'sse') && typeof server.url === 'string')));
+          await runtime.restoreHostServers(id, given, withheld).catch(() => []);
           if (kept?.spec && withheld.length) {
-            const back = Object.fromEntries(withheld.filter(name => Object.hasOwn(spec.mcpServers, name)).map(name => [name, spec.mcpServers[name]]));
+            const back = Object.fromEntries(withheld.filter(name => Object.hasOwn(given, name)).map(name => [name, given[name]]));
             kept.spec = { ...kept.spec, mcpServers: { ...kept.spec.mcpServers, ...back } };
             kept.withheldMcp = withheld.filter(name => !Object.hasOwn(back, name));
             if (!kept.withheldMcp.length) delete kept.withheldMcp;

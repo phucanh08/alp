@@ -140,7 +140,9 @@ function control(request) {
       // The servers Claude is told to run now; the journal keeps them as `--mcp-config` ones are kept.
       const servers = Object.fromEntries(Object.entries(request.servers ?? {}).filter(([, server]) => server.type !== 'sdk'));
       record({ method: 'mcp/set', mcpServers: servers });
-      return { added: Object.keys(servers), removed: [], errors: {} };
+      // $FAKE_CLAUDE_MCP_REFUSE names a server Claude cannot connect.
+      const refused = process.env.FAKE_CLAUDE_MCP_REFUSE;
+      return { added: Object.keys(servers).filter(name => name !== refused), removed: [], errors: refused && servers[refused] ? { [refused]: 'connection refused' } : {} };
     }
     case 'get_usage':
       return {
