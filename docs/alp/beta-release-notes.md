@@ -21,12 +21,17 @@ agent started by ALP stops with alpd. `alp daemon scrub-secrets` must run **befo
 starts: once alpd beta.15 rewrites a session record without its credentials, the record no longer
 names the value, so that session's old timeline keeps it unless you pass it with `--values-file`.
 
-1. `alp daemon stop`. alpd then stays stopped until `alp daemon start`, a prompt in Paseo, Paseo
-   starting again, or (with `alp daemon install`) the next login: do none of these until step 6.
-   A Paseo plugin of beta.14 would start the beta.14 alpd, which writes the credentials again.
+1. Quit Paseo first if you use it, then `alp daemon stop`. alpd then stays stopped until
+   `alp daemon start`, a prompt in Paseo, Paseo starting again, or (with `alp daemon install`) the
+   next login: do none of these until step 6. *Derived from the code, not run:* a running Paseo
+   with the beta.14 plugin starts the alpd bundled with that plugin (`alpd.js` beside the plugin,
+   so beta.14 even after you install the beta.15 CLI) when you send it a prompt, and that alpd
+   writes the credentials again. Quitting Paseo (app and its server; how is Paseo's) avoids it.
 2. Install beta.15: `alp update` (bundle) or `npm install -g @anhlp/alp@beta` (npm), and, if you use
-   the Paseo integration, `npm install -g @anhlp/alp-paseo@beta`. Check with `alp --version`. With
-   alpd stopped, `alp update` does not offer to restart it.
+   the Paseo integration, `npm install -g @anhlp/alp-paseo@beta`. With alpd stopped, `alp update`
+   does not offer to restart it. Check with `alp --version` (`0.0.1-beta.15`); step 4 shows the
+   new command is there. `alp daemon scrub-secrets --help` is not a check: subcommands have no help
+   of their own, so it prints the general usage and exits 1.
 3. `alp backup`. It refuses while alpd runs. The backup holds the old credentials too (step 5).
 4. `alp daemon scrub-secrets` (dry run: changes nothing). Read the report: the session records,
    `live.json` entries and timelines it would change, with counts and field paths, never a value;
@@ -38,11 +43,12 @@ names the value, so that session's old timeline keeps it unless you pass it with
    files and in every timeline line. Rewritten timelines lose their `.idx` and `.history.json`;
    alpd rebuilds them. The report again lists the files it left that still hold a value: a backup
    there (including the one from step 3) is yours to delete once you no longer need it.
-6. `alp daemon start` (through its service when `alp daemon install` set one up), then restart Paseo so its
-   plugin is beta.15 too. A session alpd reopens by itself runs without the client's MCP servers
+6. `alp daemon start` (through its service when `alp daemon install` set one up), then start Paseo again so
+   its plugin is beta.15 too. A session alpd reopens by itself runs without the client's MCP servers
    until the client opens it again (`ALP_RECOVERY_MCP_WITHHELD` in the log); Paseo gives them back
    when you open the session.
-7. Rotate the Paseo MCP token in Paseo, so the old value is worthless wherever a copy remains. The
+7. Rotate the Paseo MCP token, so the old value is worthless wherever a copy remains. This is done
+   in Paseo, not with ALP; how to rotate it is Paseo's and is not described in this repository. The
    scrub does not touch files outside `$ALP_HOME`: Claude Code's own session files (`~/.claude`),
    Codex's, Paseo's, and your shell history are not searched or changed.
 
