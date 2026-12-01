@@ -3,13 +3,14 @@
 // directory written before. A fake token only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { createStore, scrubbedEnvelope } from '@anhlp/alp-daemon/store';
 import { scrubStoredHostSecrets } from '../dist/persistence/scrub-host-secrets.js';
 import { hostSecretValues } from '@anhlp/alp-runtime/index';
+import { backup } from '@anhlp/alp-core';
 import { teardown } from '../../../test/support/teardown.ts';
 
 const TOKEN = 'FAKE0000000000000000tc212';
@@ -253,6 +254,59 @@ test('the repair names every other file of the home that still holds a value, ba
   assert.deepEqual(dry.unreadable, [path.join('backups', 'broken.alpbackup')]);
   const applied = await scrubStoredHostSecrets(home, { apply: true });
   assert.deepEqual(applied.remaining, dry.remaining, 'it does not change them');
+});
+
+test('the repair searches the files inside a backup alp backup wrote, a value crossing a base64 chunk too', async t => {
+  const home = await scratch(t);
+  const sessions = path.join(home, 'state', 'sessions');
+  await mkdir(sessions, { recursive: true });
+  await writeFile(path.join(sessions, 'r.json'), JSON.stringify({ version: 1, id: 'r', rootId: 'r', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x' }), { mode: 0o600 });
+  // A record whose title puts the token across the backup's 1 MiB chunk boundary.
+  const prefix = '{"title":"';
+  const pad = 'x'.repeat(1024 * 1024 - prefix.length - 5);
+  await writeFile(path.join(sessions, 'big.json'), `${prefix}${pad}${TOKEN}"}`, { mode: 0o600 });
+  await mkdir(path.join(home, 'backups'), { recursive: true, mode: 0o700 });
+  await backup.createBackup({ home, out: path.join(home, 'backups', 'manual.alpbackup') });
+
+  const dry = await scrubStoredHostSecrets(home);
+  assert.equal(JSON.stringify(dry).includes(TOKEN), false, 'the report never holds a value');
+  const held = dry.remaining.find(entry => entry.file === path.join('backups', 'manual.alpbackup'));
+  assert.deepEqual(held, { file: path.join('backups', 'manual.alpbackup'), occurrences: 2, inner: ['state/sessions/big.json', 'state/sessions/r.json'] });
+  const applied = await scrubStoredHostSecrets(home, { apply: true });
+  assert.deepEqual(applied.remaining.find(entry => entry.file === held!.file), held, 'the backup is named after --apply too: the command does not change it');
+  const again = await scrubStoredHostSecrets(home, { extraValues: [TOKEN] });
+  assert.deepEqual(again.remaining.find(entry => entry.file === held!.file), held, 'a later run finds it through a value it is given');
+});
+
+test('a directory of the home it cannot read is named as not read, after --apply wrote, and the report still comes', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async t => {
+  const home = await scratch(t);
+  const defer = teardown(t);
+  await mkdir(path.join(home, 'state', 'sessions'), { recursive: true });
+  await writeFile(path.join(home, 'state', 'sessions', 'r.json'), JSON.stringify({ version: 1, id: 'r', rootId: 'r', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x' }), { mode: 0o600 });
+  await mkdir(path.join(home, 'runs', 'locked'), { recursive: true });
+  await writeFile(path.join(home, 'runs', 'locked', 'r.jsonl'), TOKEN);
+  await writeFile(path.join(home, 'runs', 'open.jsonl'), TOKEN);
+  await chmod(path.join(home, 'runs', 'locked'), 0o000);
+  defer(() => chmod(path.join(home, 'runs', 'locked'), 0o700));
+
+  const applied = await scrubStoredHostSecrets(home, { apply: true });
+  assert.equal(applied.sessions.length, 1);
+  assert.equal((await readFile(path.join(home, 'state', 'sessions', 'r.json'), 'utf8')).includes(TOKEN), false);
+  assert.deepEqual(applied.unreadable, [path.join('runs', 'locked')]);
+  assert.deepEqual(applied.remaining, [{ file: path.join('runs', 'open.jsonl'), occurrences: 1 }]);
+});
+
+test('a home given as a link is searched where it leads', { skip: process.platform === 'win32' }, async t => {
+  const root = await scratch(t);
+  const home = path.join(root, 'real');
+  await mkdir(path.join(home, 'state', 'sessions'), { recursive: true });
+  await writeFile(path.join(home, 'state', 'sessions', 'r.json'), JSON.stringify({ version: 1, id: 'r', rootId: 'r', spec: { cwd: '/p', mcpServers: HOST }, status: 'closed', createdAt: 'x', updatedAt: 'x' }), { mode: 0o600 });
+  await mkdir(path.join(home, 'runs'));
+  await writeFile(path.join(home, 'runs', 'r.jsonl'), TOKEN);
+  await symlink(home, path.join(root, 'link'));
+  const dry = await scrubStoredHostSecrets(path.join(root, 'link'));
+  assert.equal(dry.sessions.length, 1);
+  assert.deepEqual(dry.remaining, [{ file: path.join('runs', 'r.jsonl'), occurrences: 1 }]);
 });
 
 /** Every file under `directory` with its contents. */
