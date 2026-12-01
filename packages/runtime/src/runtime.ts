@@ -4962,6 +4962,9 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
    * A live Claude process connects them at once (mcp/set); another runtime gets them at its next start,
    * and its session says so. Answers the sessions that got servers back.
    */
+  /** How long a live Claude has to take back the client's MCP servers before they wait for its next start. */
+  const MCP_SET_MS = 15_000;
+
   async function restoreHostServers(rootId: string, servers: Record<string, HostMcpServer>, withheld: string[]) {
     const restored: string[] = [];
     const visit = async (id: string) => {
@@ -4976,13 +4979,24 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
         session.mapping = { ...session.mapping, mcp: { ...session.mapping.mcp, ...Object.fromEntries(back.map(name => [name, hostMcpServer(servers[name] as Exclude<HostMcpServer, { type: 'sse' }>)])) } };
         const entry = inFlight.get(id);
         if (entry) void inFlight.put({ ...entry, spec: { ...entry.spec, mcpServers: { ...entry.spec.mcpServers, ...added } } });
-        let live = false;
+        // Connected now only when Claude says so: a refusal or no answer leaves them for the next start.
+        let connected: string[] = [];
         if (session.runtimeKind === 'claude') {
-          try { await session.runtime.request('mcp/set', { mcpServers: session.mapping.mcp }); live = true; } catch {}
+          let timer: NodeJS.Timeout | undefined;
+          try {
+            const answer: any = await Promise.race([
+              session.runtime.request('mcp/set', { mcpServers: session.mapping.mcp }),
+              new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('no answer')), MCP_SET_MS); }),
+            ]);
+            const errors = answer?.errors && typeof answer.errors === 'object' ? answer.errors : {};
+            connected = back.filter(name => !Object.hasOwn(errors, name));
+          } catch {} finally { clearTimeout(timer); }
         }
-        runLog(rootId, { event: 'session.mcp_restored', sessionId: id, servers: back, live });
-        emit(id, { type: 'item', item: { kind: 'notice', id: `notice-${randomUUID().slice(0, 8)}`, level: live ? 'info' : 'warning',
-          text: live ? `The client's MCP servers ${back.join(', ')} are back.` : `The client's MCP servers ${back.join(', ')} come back when this session's agent restarts.` } });
+        const later = back.filter(name => !connected.includes(name));
+        runLog(rootId, { event: 'session.mcp_restored', sessionId: id, servers: back, connected, later });
+        const say = (level: 'info' | 'warning', text: string) => emit(id, { type: 'item', item: { kind: 'notice', id: `notice-${randomUUID().slice(0, 8)}`, level, text } });
+        if (connected.length) say('info', `The client's MCP servers ${connected.join(', ')} are back.`);
+        if (later.length) say('warning', `The client's MCP servers ${later.join(', ')} come back when this session's agent restarts.`);
         restored.push(id);
       }
       const left = (withheldOf.get(id) ?? []).filter(name => !Object.hasOwn(session.spec.mcpServers ?? {}, name));
