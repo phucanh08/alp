@@ -71,12 +71,36 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/\bAIza[0-9A-Za-z_-]{30,}/g, REDACTED],
   [/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g, REDACTED],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, REDACTED],
-  [/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, `$1${REDACTED}@`],
-  // NAME=value and NAME: value for names that look like secrets; also JSON "token": "value".
-  [/(\b[\w.-]*(?:key|token|secret|passw(?:or)?d|credential|authorization|cookie)[\w.-]*["']?\s*[=:]\s*)(?:"[^"]{4,}"|'[^']{4,}'|[^\s,;&"']{8,})/gi, `$1${REDACTED}`],
-  // --token value, --api-key value
-  [/(--[\w-]*(?:key|token|secret|passw(?:or)?d|credential)[\w-]*\s+)[^\s-][^\s]*/gi, `$1${REDACTED}`],
+  [/(\b[a-z][a-z0-9+.-]{0,32}:\/\/)[^\s/@:]{1,256}:[^\s/@]{1,256}@/gi, `$1${REDACTED}@`],
 ];
+
+/**
+ * NAME=value and NAME: value for names that look like secrets (also JSON "token": "value"), and
+ * --token value, --api-key value. The name is a bounded run, checked once it matched, and only a
+ * secret's value is then read: one regular expression with the keyword inside an unbounded name
+ * took quadratic, then exponential, time on long text (t-c212). Each is [name and separator, what
+ * makes a name a secret's, its value read where the separator ends].
+ */
+const NAMED: Array<[RegExp, RegExp, RegExp]> = [
+  [/\b([\w.-]{1,128})["']?\s{0,8}[=:]\s{0,8}(?="[^"]{4}|'[^']{4}|[^\s,;&"']{8})/g, /key|token|secret|passw(?:or)?d|credential|authorization|cookie/i, /"[^"]{4,}"|'[^']{4,}'|[^\s,;&"']{8,}/y],
+  [/--([\w-]{1,128})\s{1,8}(?=[^\s-])/g, /key|token|secret|passw(?:or)?d|credential/i, /[^\s-]\S*/y],
+];
+
+/** `text` with the value after each secret-looking name replaced. */
+function withoutNamedValues(text: string, [named, secret, value]: [RegExp, RegExp, RegExp]) {
+  let out = '';
+  let last = 0;
+  named.lastIndex = 0;
+  for (let match = named.exec(text); match; match = named.exec(text)) {
+    if (!secret.test(match[1])) continue;
+    const start = match.index + match[0].length;
+    value.lastIndex = start;
+    if (!value.test(text)) continue;
+    out += `${text.slice(last, start)}${REDACTED}`;
+    last = named.lastIndex = value.lastIndex;
+  }
+  return out + text.slice(last);
+}
 
 /** Values of secret-named variables in `env`, long enough that replacing them is not noise. */
 function secretValues(env: Env | undefined): string[] {
@@ -90,6 +114,7 @@ export function scrubText(text: unknown, { env = process.env, max = MAX_STRING }
   let result = String(text);
   for (const value of secretValues(env)) result = result.split(value).join(REDACTED);
   for (const [pattern, replacement] of PATTERNS) result = result.replace(pattern, replacement);
+  for (const named of NAMED) result = withoutNamedValues(result, named);
   return result.length > max ? `${result.slice(0, max)}... (${result.length - max} more characters)` : result;
 }
 
