@@ -99,6 +99,8 @@ test('a client MCP credential stays out of alpd state, the timeline and Claude\'
   assert.deepEqual(spawned.mcpServers?.paseo, { type: 'http', url: HOST.paseo.url, headers: HOST.paseo.headers });
   // …from a private file, not from the command line.
   assert.equal(spawned.args.filter((arg: string) => arg.includes(TOKEN)).length, 0, 'no argument of Claude holds the token');
+  // One --mcp-config, the file: ALP's own server (main has ALP tools) is an SDK server, which the SDK does not put there.
+  assert.equal(spawned.args.filter((arg: string) => arg === '--mcp-config' || arg.startsWith('--mcp-config=')).length, 1);
   const config = spawned.args[spawned.args.indexOf('--mcp-config') + 1];
   assert.ok(path.isAbsolute(config), 'the MCP configuration is a file');
   if (process.platform !== 'win32') {
