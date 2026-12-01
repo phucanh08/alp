@@ -278,6 +278,32 @@ test('the repair searches the files inside a backup alp backup wrote, a value cr
   assert.deepEqual(again.remaining.find(entry => entry.file === held!.file), held, 'a later run finds it through a value it is given');
 });
 
+test('the repair names a project\'s file inside a backup by its area, and searches other gzip content whole', async t => {
+  const home = await scratch(t);
+  const project = path.join(home, 'project');
+  await mkdir(path.join(project, '.alp'), { recursive: true });
+  await writeFile(path.join(project, '.alp', 'settings.json'), JSON.stringify({ note: TOKEN }));
+  await mkdir(path.join(home, 'backups'), { recursive: true, mode: 0o700 });
+  await backup.createBackup({ home, out: path.join(home, 'backups', 'p.alpbackup'), units: [], projects: [project] });
+  await rm(project, { recursive: true, force: true });
+  // Not a backup: one first line of 4 MiB, then a million empty lines, the token at each end.
+  await writeFile(path.join(home, 'backups', 'raw.gz'), gzipSync(Buffer.concat([Buffer.from(TOKEN), Buffer.alloc(4 * 1024 * 1024, 'x'), Buffer.alloc(1_000_000, '\n'), Buffer.from(TOKEN)])));
+  // Starts as a backup header would, then is not one: searched line by line, nothing breaks.
+  await writeFile(path.join(home, 'backups', 'odd.gz'), gzipSync(`{"t":"header","format":"alp-backup",broken\n${TOKEN}\n`));
+  // A file path holding terminal control characters is printed escaped.
+  const lines = [{ t: 'header', format: 'alp-backup', version: 1 }, { t: 'file', area: 'home', path: 'runs/\u001b[31mx\n', chunks: 1 }, { t: 'data', b: Buffer.from(TOKEN).toString('base64') }];
+  await writeFile(path.join(home, 'backups', 'ctl.alpbackup'), gzipSync(lines.map(line => JSON.stringify(line)).join('\n')));
+
+  const dry = await scrubStoredHostSecrets(home, { extraValues: [TOKEN] });
+  assert.equal(JSON.stringify(dry).includes(TOKEN), false, 'the report never holds a value');
+  assert.deepEqual(dry.remaining, [
+    { file: path.join('backups', 'ctl.alpbackup'), occurrences: 1, inner: ['runs/\\u001b[31mx\\u000a'] },
+    { file: path.join('backups', 'odd.gz'), occurrences: 1, inner: ['(backup entries)'] },
+    { file: path.join('backups', 'p.alpbackup'), occurrences: 1, inner: ['project:0:.alp/settings.json'] },
+    { file: path.join('backups', 'raw.gz'), occurrences: 2 },
+  ]);
+});
+
 test('a directory of the home it cannot read is named as not read, after --apply wrote, and the report still comes', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async t => {
   const home = await scratch(t);
   const defer = teardown(t);
