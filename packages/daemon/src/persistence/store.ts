@@ -114,18 +114,25 @@ export function scrubbedEnvelope(envelope: Envelope, secrets: readonly string[] 
   return secrets.length ? withoutLiterals(result, secrets) as Envelope : result;
 }
 
-/** `value` with each of `secrets` (longest first) replaced in every string; the same object when none occurs. */
-function withoutLiterals(value: unknown, secrets: readonly string[]): unknown {
+/**
+ * `value` with each of `secrets` (longest first) replaced in every string; the same object when none occurs.
+ * `count.replaced` (when given) grows by each occurrence replaced.
+ */
+export function withoutLiterals(value: unknown, secrets: readonly string[], count?: { replaced: number }): unknown {
   if (typeof value === 'string') {
     let text = value;
-    for (const secret of secrets) if (text.includes(secret)) text = text.split(secret).join(REDACTED);
+    for (const secret of secrets) if (text.includes(secret)) {
+      const parts = text.split(secret);
+      if (count) count.replaced += parts.length - 1;
+      text = parts.join(REDACTED);
+    }
     return text;
   }
   if (!value || typeof value !== 'object') return value;
   let copy: any;
   const entries = Array.isArray(value) ? value.map((item, index) => [index, item] as const) : Object.entries(value);
   for (const [key, item] of entries) {
-    const next = withoutLiterals(item, secrets);
+    const next = withoutLiterals(item, secrets, count);
     if (next === item) continue;
     copy ??= Array.isArray(value) ? [...value] : { ...value };
     copy[key] = next;
