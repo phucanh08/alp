@@ -63,7 +63,7 @@ const LINES = /:(\d+)(?:-(\d+))?$/;
 /** The file or directory a ref names, without its line suffix. */
 export const refPath = (ref: string) => ref.replace(LINES, '');
 
-/** Normalized refs (`path`, `path:line` or `path:start-end`), whose paths normalizePaths accepts. */
+/** Normalized refs (`path`, `path:line` or `path:start-end`), whose paths normalizePaths accepts and storedRef keeps on reload. */
 export function normalizeRefs(refs: unknown, project: string, roots: string[] = [project]): string[] | string {
   if (!Array.isArray(refs) || !refs.length || refs.length > PIN_PATHS) return `refs must list 1 to ${PIN_PATHS} files, each with an optional :line or :start-end`;
   const normalized: string[] = [];
@@ -75,7 +75,10 @@ export function normalizeRefs(refs: unknown, project: string, roots: string[] = 
     if (lines && (Number(lines[1]) < 1 || (lines[2] !== undefined && Number(lines[2]) < Number(lines[1])))) return `${entry}: lines start at 1 and a range ends at or after its start`;
     const file = normalizePaths([refPath(ref)], project, roots);
     if (typeof file === 'string') return file.replace(/^paths/, 'refs');
-    normalized.push(`${file[0]}${lines ? lines[0] : ''}`);
+    const stored = `${file[0]}${lines ? lines[0] : ''}`;
+    // The rule a board file is read back with (storedRef), so a ref accepted now is not dropped on reload.
+    if (!storedRef(stored)) return `${entry}: refs may not contain a backslash or a control character`;
+    normalized.push(stored);
   }
   return [...new Set(normalized)];
 }

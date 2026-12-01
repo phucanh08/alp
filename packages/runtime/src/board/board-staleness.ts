@@ -41,8 +41,8 @@ export function gitRunner({ start = spawn as Spawn, timeoutMs = GIT_TIMEOUT_MS, 
     let size = 0;
     let done = false;
     const finish = (output: string | undefined) => { if (done) return; done = true; clearTimeout(timer); resolve(output); };
+    // Not unref'd: the timeout must fire even when nothing else holds the event loop open.
     const timer = setTimeout(() => { child.kill(); finish(undefined); }, timeoutMs);
-    timer.unref?.();
     child.stdout!.on('data', (chunk: Buffer) => {
       if (done) return;
       size += chunk.length;
@@ -95,11 +95,12 @@ export function createStaleness(run: Git = runGit, now: () => number = Date.now)
     if (cached && (cached.until === undefined || cached.until > now())) return cached.changed;
     // `rev` is hex (checkable) and `--end-of-options` (git 2.24) ends options before it anyway.
     const changed = rev === head || head.startsWith(rev) ? Promise.resolve(new Set<string>())
-      : git(project, ['diff', '--name-only', '-z', '--no-renames', '--relative', '--end-of-options', `${rev}^{commit}`, head, '--']).then(output => output === undefined ? undefined : changedSet(output));
+      // A runner that throws counts as an unknown revision, so `changed` never rejects.
+      : git(project, ['diff', '--name-only', '-z', '--no-renames', '--relative', '--end-of-options', `${rev}^{commit}`, head, '--']).then(output => output === undefined ? undefined : changedSet(output), () => undefined);
     const entry: { changed: typeof changed, until?: number } = { changed };
     ranges.delete(key);
     ranges.set(key, entry);
-    // An unknown revision may arrive later (a fetch): it is asked about again after a while.
+    // An unknown revision may arrive later (a fetch), and a failed or slow git may recover: asked about again after a while.
     void changed.then(set => { if (!set) entry.until = now() + UNKNOWN_KEPT_MS; });
     while (ranges.size > RANGES_KEPT) ranges.delete(ranges.keys().next().value!);
     return changed;
