@@ -11,6 +11,7 @@ import { ERROR, PROMPT_IMAGES, RPC_ERROR, base64Bytes } from '@anhlp/alp-protoco
 import type { PromptContent, RuntimeAttachment, SessionSummary } from '@anhlp/alp-protocol/session';
 import type { TurnAttention } from '@anhlp/alp-protocol/index';
 import type { AlpRuntime, Envelope, SessionSnapshot } from '@anhlp/alp-runtime/index';
+import { hostSecretValues } from '@anhlp/alp-runtime/index';
 import { RpcError } from '../../rpc/rpc-error.ts';
 import { agentRefused, digest, listCursor, persistenceFailed, principalOf } from '../../rpc/helpers.ts';
 import type { Connection } from '../../rpc/connection.ts';
@@ -216,6 +217,8 @@ export function createSessionHandlers({ runtime, store, runLogDir, registry, wor
         if (prior && prior !== workspaceId) throw new RpcError(ERROR.conflict, 'Session belongs to another workspace', { reason: 'workspace_mismatch' });
       }
       if (!spec || typeof spec !== 'object' || typeof spec.cwd !== 'string') throw new RpcError(-32602, 'spec.cwd is required');
+      // The client's MCP credentials are held in memory only; a timeline never holds them (t-c212).
+      store?.rememberSecrets(hostSecretValues(spec.mcpServers));
       // spec.restore opens a named native thread (or a Claude base) as this root's conversation: the
       // owner's alone. A connection an ALP agent opened never passes it on (a gateway refuses it).
       if (connection.agent && spec.restore !== undefined) {

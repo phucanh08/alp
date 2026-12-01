@@ -4974,6 +4974,11 @@ export function createAlpRuntime(options: RuntimeOptions = {}): AlpRuntime {
         spec = { ...spec, thinking };
       }
     }
+    // The client's MCP servers with credentials were not kept on disk (t-c212): the assignment goes on without them.
+    if (entry.withheldMcp?.length) {
+      runLog(entry.rootId, { event: 'assignment.mcp_withheld', assignmentId: id, servers: entry.withheldMcp });
+      post(entry.parentId, { kind: 'note', from: entry.agent, assignment: id, passive: true, body: `Resuming ${id} without the client's MCP servers ${entry.withheldMcp.join(', ')}: ALP keeps their credentials in memory only, and this assignment was restored after alpd restarted.` });
+    }
     if (writes(entry.mode)) assignment.writeCheckout = entry.worktree?.checkout ?? await checkoutKey(spec.workdir ?? parent.mapping.workdir);
     const undo = async () => {
       parent.children.delete(id);

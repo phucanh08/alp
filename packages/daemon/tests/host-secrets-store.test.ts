@@ -31,6 +31,7 @@ test('a session record is written without the client\'s MCP credentials', async 
   const written = await readFile(path.join(state, 'sessions', 'ses_1.json'), 'utf8');
   assert.equal(written.includes(TOKEN), false);
   assert.deepEqual(JSON.parse(written).spec.mcpServers, { open: HOST.open });
+  assert.deepEqual(JSON.parse(written).withheldMcp, ['paseo'], 'the record names what it left out');
   assert.deepEqual(record.spec.mcpServers, HOST, 'the record in memory keeps them');
 });
 
@@ -59,6 +60,30 @@ test('a tool call\'s command and output are scrubbed in the timeline, other item
   assert.equal(scrubbedEnvelope(long as any), long);
 });
 
+test('a credential alpd holds is replaced in every string of a timeline line, whatever the item', async t => {
+  const state = await scratch(t);
+  const store = createStore(state);
+  store.rememberSecrets([`Bearer ${TOKEN}`, TOKEN]);
+  const config = JSON.stringify({ mcpServers: HOST });
+  const item = (seq: number, item: object) => ({ sessionId: 's', epoch: 'e', seq, ts: 'x', cursor: seq, event: { type: 'item', item } });
+  const lines = [
+    item(1, { kind: 'tool_call', id: 'r', callId: 'r', name: 'Read', status: 'completed', detail: { type: 'read', filePath: '/tmp/alp-mcp-1-abcdef/mcp.json', content: config } }),
+    item(2, { kind: 'tool_call', id: 'm', callId: 'm', name: 'mcp__paseo__x', status: 'completed', detail: { type: 'unknown', input: { auth: TOKEN }, output: [{ text: `token ${TOKEN}` }] } }),
+    item(3, { kind: 'assistant_message', id: 'a', text: `Your token is ${TOKEN}.` }),
+  ];
+  for (const line of lines) await store.append('r', line as any);
+  const written = await readFile(path.join(state, 'timeline', 'r.jsonl'), 'utf8');
+  assert.equal(written.includes(TOKEN), false);
+  const [read, mcp, said] = written.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(JSON.parse(read.event.item.detail.content).mcpServers.paseo.headers, { Authorization: '[redacted]' });
+  assert.equal(read.event.item.detail.filePath, '/tmp/alp-mcp-1-abcdef/mcp.json');
+  assert.deepEqual(mcp.event.item.detail, { type: 'unknown', input: { auth: '[redacted]' }, output: [{ text: 'token [redacted]' }] });
+  assert.equal(said.event.item.text, 'Your token is [redacted].');
+  // A line without one is the same object.
+  const clean = item(4, { kind: 'assistant_message', id: 'b', text: 'hello' });
+  assert.equal(scrubbedEnvelope(clean as any, [TOKEN]), clean);
+});
+
 test('the one-off repair removes client MCP credentials from records and live.json, and nothing else', async t => {
   const state = await scratch(t);
   await mkdir(path.join(state, 'sessions'));
@@ -72,10 +97,10 @@ test('the one-off repair removes client MCP credentials from records and live.js
 
   assert.deepEqual(await scrubStoredHostSecrets(state), { sessions: 1, live: true });
   for (const file of ['sessions/a.json', 'live.json']) assert.equal((await readFile(path.join(state, file), 'utf8')).includes(TOKEN), false, file);
-  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'sessions', 'a.json'), 'utf8')), { ...leaking, spec: { cwd: '/p', mcpServers: { open: HOST.open } } });
+  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'sessions', 'a.json'), 'utf8')), { ...leaking, spec: { cwd: '/p', mcpServers: { open: HOST.open } }, withheldMcp: ['paseo'] });
   assert.equal(await readFile(path.join(state, 'sessions', 'b.json'), 'utf8'), plainText, 'a record without credentials is left as it was');
   assert.equal(await readFile(path.join(state, 'sessions', 'broken.json'), 'utf8'), '{');
-  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'live.json'), 'utf8')), [{ assignmentId: 'x', spec: { cwd: '/p', mcpServers: { open: HOST.open } } }, { assignmentId: 'y', spec: { cwd: '/p' } }]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'live.json'), 'utf8')), [{ assignmentId: 'x', spec: { cwd: '/p', mcpServers: { open: HOST.open } }, withheldMcp: ['paseo'] }, { assignmentId: 'y', spec: { cwd: '/p' } }]);
   // A second run finds nothing to do; a missing state directory is not an error.
   assert.deepEqual(await scrubStoredHostSecrets(state), { sessions: 0, live: false });
   assert.deepEqual(await scrubStoredHostSecrets(path.join(state, 'missing')), { sessions: 0, live: false });

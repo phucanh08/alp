@@ -8,7 +8,7 @@ export { resolveSession, InstructionsAdapter, skillDescription } from './provide
 export { resourceUses, pathActions } from './tools/skill-resources.ts';
 export { readSkillFile, readsSkillsByTool, supervisorMayCall, SKILL_FILE_BYTES } from './tools/skill-files.ts';
 export type { SessionSpec, HostMcpServer, ResolvedSession, RuntimeKind } from './providers/resolve.ts';
-export { withoutHostSecrets } from './sessions/host-secrets.ts';
+export { hostSecretValues, withheldHostServers, withoutHostSecrets } from './sessions/host-secrets.ts';
 export { DEFAULT_MODEL, DEFAULT_CLAUDE_MODEL, entries as catalogEntries, models, modes, thinkingOptions, thinkingOptionsFor } from './sessions/configuration/catalog.ts';
 export type { CatalogEntry } from './sessions/configuration/catalog.ts';
 export { ModelCatalog, mergeCatalog, liveFromContext, feedCatalog, feedAcpSession, acpSessionModels, setActiveCatalog, activeCatalog, POLICY as CATALOG_POLICY, REFRESH_MS as CATALOG_REFRESH_MS } from './providers/models/model-catalog.ts';
@@ -22,7 +22,7 @@ export { AcpTransport, acpDecision, acpEnv, acpPermission } from './providers/tr
 export type { AcpProvider } from './providers/transports/acp-transport.ts';
 export { AntigravityTransport } from './providers/transports/antigravity-transport.ts';
 export type { AntigravityProvider } from './providers/transports/antigravity-transport.ts';
-export { ClaudeTransport, claudePermissions, claudeSandboxAvailable, customClearAliases, nativeCommandRefusal, skillPlugin, SKILL_PLUGIN, toolShapes as claudeToolShapes } from './providers/transports/claude-transport.ts';
+export { ClaudeTransport, reclaimMcpDirectories, claudePermissions, claudeSandboxAvailable, customClearAliases, nativeCommandRefusal, skillPlugin, SKILL_PLUGIN, toolShapes as claudeToolShapes } from './providers/transports/claude-transport.ts';
 export { MAIL_BATCH_CHARS, MAIL_BODY_CHARS, publicEvent, renderMail, takeBatch, USER } from './assignments/mailbox.ts';
 export type { MailEvent, MailKind } from './assignments/mailbox.ts';
 export { createCopy, gitEnvironment, reattachWorktree, reclaimCopies, reclaimWorktrees, removeCopy } from './assignments/isolation/workspace.ts';

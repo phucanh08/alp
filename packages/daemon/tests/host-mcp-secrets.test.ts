@@ -91,6 +91,11 @@ test('a client MCP credential stays out of alpd state, the timeline and Claude\'
   // The agent prints the configuration it was given, as `cat` of its file or `ps` would.
   await first.request('session.prompt', { sessionId: session.id, clientMessageId: 'm1', content: text('[tool Bash {"input":{"command":"cat mcp.json"},"text":"$MCP_CONFIG"}] show it') });
   await until(() => ended(first).length === 1, 'the first turn to end');
+  // Read of the file and an MCP tool's answer show it too; the timeline holds none of it.
+  await first.request('session.prompt', { sessionId: session.id, clientMessageId: 'm1b', content: text('[tool Read {"input":{"file_path":"mcp.json"},"text":"$MCP_CONFIG"}] read it') });
+  await until(() => ended(first).length === 2, 'the read turn to end');
+  await first.request('session.prompt', { sessionId: session.id, clientMessageId: 'm1c', content: text('[tool mcp__paseo__whoami {"input":{},"text":"$MCP_CONFIG"}] ask paseo') });
+  await until(() => ended(first).length === 3, 'the MCP turn to end');
   const shown = first.events.find((e: Json) => e.event.type === 'item' && e.event.item?.kind === 'tool_call' && e.event.item.detail?.type === 'shell' && e.event.item.status === 'completed');
   assert.ok(shown, 'the tool call reached the viewer');
 
@@ -112,7 +117,7 @@ test('a client MCP credential stays out of alpd state, the timeline and Claude\'
   await first.stop();
   // Claude's configuration file goes with its session.
   await assert.rejects(stat(config), { code: 'ENOENT' });
-  assert.deepEqual(await holding(path.join(home, 'state'), TOKEN), [], 'no file of alpd\'s state holds the token');
+  assert.deepEqual(await holding(home, TOKEN), [], 'no file under ALP_HOME holds the token');
 
   // After a restart the client gives its servers again; the resumed Claude has them.
   const second = await start();
@@ -124,5 +129,5 @@ test('a client MCP credential stays out of alpd state, the timeline and Claude\'
   assert.ok(resumed.length >= 1, 'alpd resumed Claude');
   assert.deepEqual(resumed.at(-1).mcpServers?.paseo?.headers, HOST.paseo.headers);
   assert.equal(resumed.at(-1).args.filter((arg: string) => arg.includes(TOKEN)).length, 0);
-  assert.deepEqual(await holding(path.join(home, 'state'), TOKEN), [], 'no file of alpd\'s state holds the token after the resume');
+  assert.deepEqual(await holding(home, TOKEN), [], 'no file under ALP_HOME holds the token after the resume');
 });
