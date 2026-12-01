@@ -1066,7 +1066,7 @@ Goal (D21, step A): work survives alpd and its native processes. Gas City treats
 
 **Live assignments.** `createLiveBook(liveFile)` (alpd: `$ALP_HOME/state/live.json`, written atomically) holds one `LiveEntry` per running assignment:
 - `assignmentId`, `rootId`, `parentId`, `callId`, `agent`, `project`, `ancestry`;
-- `runtime`, `model`, `threadId`, the session `spec` it was opened with, and `delegation`;
+- `runtime`, `model`, `threadId`, the session `spec` it was opened with (without the client's MCP servers that carry credentials, see below), and `delegation`;
 - `mode`, `isolation`, `taskId`, `worktree`, `copyOf`, `lease` and `fingerprint`;
 - `startedAt`, and the `epoch` of the alpd that wrote it.
 
@@ -1956,7 +1956,7 @@ Goal (D30, step 1): editors that speak the Agent Client Protocol use ALP as thei
   Updates go out in order, and a prompt answers after its updates. Work after the prompt (wake turns) streams into the thread too.
 - **Questions to the user** appear as a message with the options. `/answer <text>` and `/dismiss [reason]` (offered as available commands) answer the oldest open question of the tree.
 - **List and load.** `session/list` lists persistent roots of the project. `session/load` attaches with replay: the history comes as updates before the answer, the user's prompts as `user_message_chunk`. A closed root reopens on its next prompt (`resume`). A session of another project is refused.
-- **Editor MCP servers** become `mcpServers` of the spec, beside the agents' own.
+- **Editor MCP servers** become `mcpServers` of the spec, beside the agents' own. Their credentials (an http/sse server's `headers`, a stdio server's `env`) are held in memory only (t-c212): see *Client MCP credentials* below.
 - When the editor closes stdin, each open root is released: alpd closes it once idle and lets running work finish.
 
 **Evidence.** `test/acp-agent.test.js`, an editor over in-memory ndjson streams against an in-process alpd with scripted agents:
@@ -1964,6 +1964,13 @@ Goal (D30, step 1): editors that speak the Agent Client Protocol use ALP as thei
 - a question from main reaches the thread and `/answer SQLite` answers it;
 - cancel ends a turn as `cancelled`; a second editor lists the session by its first prompt and loads its history, and a load from another project is refused;
 - prompt blocks and ACP MCP servers convert as expected.
+
+**Client MCP credentials (t-c212, 2026-12-01).** A client's MCP server that carries credentials (an http/sse server with `headers`, a stdio server with `env`; Paseo's Authorization header) is never written to disk or put on a command line:
+- alpd and the runtime keep the full `spec.mcpServers` in memory, and children inherit it from there (§ t-15d4 decides whether they should). Every write of a spec — a session record (`state/sessions/<id>.json`) and a `live.json` entry — goes through `withoutHostSecrets`, which leaves such servers out (a server without its credentials is unusable); servers without credentials are kept.
+- A client gives its servers again when it reopens a root: `session.create` with `resume` uses the `spec.mcpServers` it carries (the ACP agent sends the editor's on `session/load`'s next prompt). A root or an assignment that alpd reopens by itself after a restart runs without the servers that were left out until its client reopens it.
+- Claude gets its process MCP servers (the agent's and the client's) in a `--mcp-config` file, `mcp.json` (0600) in a private directory (`$TMPDIR/alp-mcp-*`, 0700) per transport, removed when the session closes; only ALP's in-process server is an SDK option. The Agent SDK would otherwise put them on Claude's command line as JSON (`--mcp-config <json>`, sdk.mjs 0.3.292), readable by any local process.
+- A timeline keeps a tool call's `detail.command` and `detail.output` through the log's credential scrubbing (`scrubText` of `@anhlp/alp-core/log`, uncut), on append and when a fork's timeline is written whole. Viewers watching live see the item as it was.
+- `scrubStoredHostSecrets(stateDir)` (daemon `persistence/scrub-host-secrets.ts`) repairs a state directory written before: it removes those servers from every record and `live.json`, with alpd stopped. It is not run automatically. Timelines written before are left as they are.
 
 Live: `node src/cli.js acp` on a temp `ALP_HOME` answered `initialize` (version 0.6.0), `session/new` in an empty directory (set up as an ALP project; Phở and Cafe, full access) and `session/list`.
 
