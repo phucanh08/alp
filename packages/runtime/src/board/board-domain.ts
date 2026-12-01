@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { moveFile } from '@anhlp/alp-core/atomic';
 import path from 'node:path';
-import { BOARD_KEEP, live, normalizePaths, normalizeRefs, overlapping, PIN_BODY_CHARS, PIN_KINDS, PIN_REV, renderBoard, renderPin, type Pin, type PinKind } from './board.ts';
+import { BOARD_KEEP, live, normalizePaths, normalizeRefs, overlapping, PIN_BODY_CHARS, PIN_KINDS, PIN_REV, renderBoard, renderPin, storedPin, type Pin, type PinKind } from './board.ts';
 import { createStaleness, headOf } from './board-staleness.ts';
 import { plainObject, toolResult } from '../tools/tool-results.ts';
 import type { RuntimeOptions } from '../contracts.ts';
@@ -58,7 +58,7 @@ export function createBoardDomain({ options, sessions, boards, loadedBoards, roo
         for (const line of text.split('\n').filter(Boolean)) {
           try {
             const entry = JSON.parse(line);
-            if (entry.pin?.id) pins.set(entry.pin.id, entry.pin);
+            if (entry.pin && typeof entry.pin === 'object' && typeof entry.pin.id === 'string') pins.set(entry.pin.id, storedPin(entry.pin));
             else if (entry.release && pins.has(entry.release)) pins.get(entry.release)!.released = entry.at;
           } catch {}
         }

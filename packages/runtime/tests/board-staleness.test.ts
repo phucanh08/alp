@@ -2,13 +2,16 @@ import test from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { initProject } from '@anhlp/alp-core/init';
 import { createAlpRuntime, renderBoard, renderPin } from '@anhlp/alp-runtime';
-import { createStaleness } from '../src/board/board-staleness.ts';
-import { normalizeRefs, type Pin } from '../src/board/board.ts';
+import { createStaleness, gitRunner } from '../src/board/board-staleness.ts';
+import { normalizeRefs, storedPin, type Pin } from '../src/board/board.ts';
 import { teardown } from '../../../test/support/teardown.ts';
 
 // `any`: the app-server messages the fake answers and sends are JSON of every shape.
@@ -151,4 +154,197 @@ test('alp_pin fills rev from HEAD, alp_board, board() and a new assignment\'s di
   const prompt = JSON.stringify(child.calls.filter(call => call.method === 'turn/start').map(call => call.params.input));
   assert.match(prompt, new RegExp(`${pinned.pinned} by \\S+ refs \\[src/a\\.ts:1\\]@${head.slice(0, 12)} \\(may be stale: src/a\\.ts changed since ${head.slice(0, 12)}\\)`));
   assert.match(prompt, new RegExp(`${explicit.pinned} by \\S+ refs \\[src/b\\.ts\\]@${first.slice(0, 12)}: keep b\\.ts`));
+});
+
+const HEAD = 'a'.repeat(40);
+/** A fake git: HEAD is `head()`, the working tree is clean, and only revs in `known` exist. */
+function fakeGit(known: Set<string>, head = () => HEAD) {
+  const calls: string[][] = [];
+  const run = async (_cwd: string, args: string[]) => {
+    calls.push(args);
+    if (args[0] === 'rev-parse') return `${head()}\n`;
+    const end = args.indexOf('--end-of-options');
+    const revs = args.slice(end + 1, args.indexOf('--'));
+    if (revs.length === 1) return '';
+    return known.has(revs[0].replace('^{commit}', '')) ? 'src/a.ts\0' : undefined;
+  };
+  return { calls, run };
+}
+
+test('hostile stored rev and refs never reach git as options and never break a read', async t => {
+  const hostile: Array<Record<string, unknown>> = [
+    { rev: '--output=/tmp/x', refs: ['src/a.ts'] },
+    { rev: '-cfoo=bar', refs: ['src/a.ts'] },
+    { rev: 'HEAD~1', refs: ['src/a.ts'] },
+    { rev: 'b'.repeat(40), refs: 'src/a.ts' },
+    { rev: 'b'.repeat(40), refs: [7, null, {}] },
+    { rev: 'b'.repeat(40), refs: ['../outside.ts', '/etc/../x', 'src/./a.ts', 'a\nb', 'src\\a.ts', ''] },
+    { rev: 12345, refs: ['src/a.ts'], paths: 'src' },
+  ];
+  const pins = hostile.map((fields, index) => note(`p-${index}`, fields as unknown as Partial<Pin>));
+  const { calls, run } = fakeGit(new Set(['b'.repeat(40)]));
+  const { stale } = createStaleness(run);
+  assert.deepEqual([...await stale('/p', pins)], [], 'no hostile pin is checked');
+  assert.equal(calls.length, 0, 'git never ran for them');
+
+  for (const pin of pins) {
+    const kept = storedPin(pin);
+    assert.ok(kept.rev === undefined || /^[0-9a-f]{40}$/.test(kept.rev), `${pin.id} rev ${kept.rev}`);
+    assert.ok(kept.refs === undefined || kept.refs.every(ref => !ref.includes('..') && !ref.includes('\n')), `${pin.id} refs ${kept.refs}`);
+    assert.doesNotThrow(() => renderBoard([kept]));
+  }
+  assert.equal(storedPin(pins[6]).paths, undefined, 'paths that are not a string list are dropped');
+  assert.deepEqual(storedPin(note('p-ok', { rev: 'b'.repeat(40), refs: ['src/a.ts:3', '.', '/abs/file.ts', '../x'], stale: ['src/a.ts:3'] })),
+    note('p-ok', { rev: 'b'.repeat(40), refs: ['src/a.ts:3', '.', '/abs/file.ts'] }), 'good refs kept, a stored stale dropped');
+  const old = note('p-old', { paths: ['src'], task: 't-1' });
+  assert.equal(JSON.stringify(storedPin(old)), JSON.stringify(old), 'an old pin reads back unchanged, key order included');
+
+  // A good pin beside them: every argument after --end-of-options is data and none is an option.
+  await stale('/p', [...pins, note('p-good', { rev: 'b'.repeat(40), refs: ['src/a.ts'] })]);
+  assert.ok(calls.length >= 3);
+  for (const args of calls) {
+    const end = args.indexOf('--end-of-options');
+    if (args[0] === 'rev-parse') { assert.deepEqual(args, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']); continue; }
+    assert.deepEqual(args.slice(0, end), ['diff', '--name-only', '-z', '--no-renames', '--relative']);
+    assert.ok(args.slice(end + 1, -1).every(arg => !arg.startsWith('-')), args.join(' '));
+    assert.equal(args.at(-1), '--');
+  }
+
+  // A stale() that throws inside still answers: no marks.
+  const broken = createStaleness(async () => { throw new Error('boom'); });
+  assert.deepEqual([...await broken.stale('/p', [note('p-good', { rev: 'b'.repeat(40), refs: ['src/a.ts'] })])], []);
+  const weird = note('p-weird', { rev: 'b'.repeat(40) });
+  Object.defineProperty(weird, 'refs', { get() { throw new Error('getter'); }, enumerable: true });
+  assert.deepEqual([...await stale('/p', [weird])], []);
+});
+
+test('a corrupt board file still reads through board(), alp_board and the digest, and writes nothing through git', async t => {
+  const { directory, project } = await repository(t);
+  await initProject(project);
+  await writeFile(path.join(project, '.alp/settings.json'), JSON.stringify({ delegation: { main: ['peer'] }, workflow: { maxPeers: 3 } }));
+  const head = commit(project, 'alp');
+  const boards = path.join(directory, 'boards');
+  await mkdir(boards);
+  const target = path.join(directory, 'written-by-git');
+  const pin = (id: string, fields: Record<string, unknown>) => JSON.stringify({ pin: { id, project, kind: 'finding', body: id, agent: 'peer', sessionId: 's', rootId: 'r', at: '2026-12-01T00:00:00.000Z', ...fields } });
+  await writeFile(path.join(boards, `${createHash('sha256').update(project).digest('hex').slice(0, 16)}.jsonl`), [
+    pin('p-output', { rev: `--output=${target}`, refs: ['src/a.ts'] }),
+    pin('p-config', { rev: '-c', refs: ['src/a.ts'] }),
+    pin('p-string-refs', { rev: head, refs: 'src/a.ts' }),
+    pin('p-bad-refs', { rev: head, refs: [1, '../../etc/passwd', 'x\ny'] }),
+    pin('p-bad-paths', { paths: { a: 1 } }),
+    '{"pin": "not an object"}',
+    'not json',
+    pin('p-good', { rev: head, refs: ['src/a.ts:1'] }),
+  ].join('\n') + '\n');
+  await writeFile(path.join(project, 'src/a.ts'), 'a edited\n');
+
+  const fakes: Fake[] = [];
+  const runtime = createAlpRuntime({ assignmentResultFile: path.join(directory, 'results.json'), transport: fakeTransport(fakes), runLogDir: path.join(directory, 'runs'), boardDir: boards });
+  teardown(t)(() => runtime.shutdown());
+  const listed = await runtime.board(project);
+  assert.deepEqual(listed.map(entry => entry.id).sort(), ['p-bad-paths', 'p-bad-refs', 'p-config', 'p-good', 'p-output', 'p-string-refs']);
+  const byId = (id: string) => listed.find(entry => entry.id === id)!;
+  assert.deepEqual(byId('p-good').stale, ['src/a.ts:1']);
+  assert.equal(byId('p-output').rev, undefined);
+  assert.equal(byId('p-output').stale, undefined);
+  assert.equal(byId('p-string-refs').refs, undefined);
+  assert.equal(byId('p-bad-refs').refs, undefined);
+  assert.equal(byId('p-bad-paths').paths, undefined);
+
+  await runtime.open('root', { cwd: project, mode: 'workspace-write', persist: true });
+  const main = fakes.at(-1)!;
+  await runtime.prompt('root', { clientMessageId: 'root-1', delivery: 'auto', content: [{ type: 'text', text: 'Go' }] });
+  const board = await main.call('alp_board', {}, 'board-1');
+  assert.equal(board.notes.length, 6);
+  await main.call('alp_delegate', { agent: 'peer', task: 'Look', mode: 'read-only', wait: false }, 'delegate-1');
+  const prompt = JSON.stringify(fakes.at(-1)!.calls.filter(call => call.method === 'turn/start').map(call => call.params.input));
+  assert.match(prompt, /p-good by peer refs \[src\/a\.ts:1\]@\w+ \(may be stale/);
+  assert.match(prompt, /finding p-output by peer refs \[src\/a\.ts\]: p-output/, "rev dropped, its good refs kept, no mark");
+  await assert.rejects(access(target), 'git wrote no file');
+});
+
+test('git calls never exceed the concurrency limit, even when a caller arrives as a slot is handed over', async () => {
+  let inflight = 0;
+  let most = 0;
+  const held: Array<() => void> = [];
+  // rev..HEAD diffs wait until the test lets them finish; HEAD and working-tree calls finish on their own.
+  const run = (_cwd: string, args: string[]) => {
+    inflight++;
+    most = Math.max(most, inflight);
+    return new Promise<string>(resolve => {
+      const done = () => { inflight--; resolve(args[0] === 'rev-parse' ? `${HEAD}\n` : ''); };
+      if (args.some(arg => arg.endsWith('^{commit}') && arg !== 'HEAD^{commit}')) held.push(done);
+      else setImmediate(done);
+    });
+  };
+  const { stale } = createStaleness(run);
+  const board = (offset: number, count: number) => Array.from({ length: count }, (_, i) => note(`p-${offset}-${i}`, { rev: (0x1000000 + offset * 1000 + i).toString(16), refs: ['src/a.ts'] }));
+  const reads: Promise<unknown>[] = [stale('/a', board(1, 20))];
+  while (held.length < 16) await new Promise(resolve => setImmediate(resolve));
+  // Finish one call and, a few microtasks later, start a new read: it must wait for the slot the queued call was given.
+  for (let depth = 0; depth < 4; depth++) {
+    let start = () => { reads.push(stale(`/b${depth}`, board(depth + 2, 1))); };
+    for (let i = 0; i < depth; i++) { const inner = start; start = () => queueMicrotask(inner); }
+    held.shift()!();
+    queueMicrotask(start);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  while (held.length || inflight) { held.shift()?.(); await new Promise(resolve => setImmediate(resolve)); }
+  await Promise.all(reads);
+  assert.equal(most, 16, 'sixteen at once, never more');
+});
+
+test('unknown revisions are cached briefly; a new HEAD asks again', async () => {
+  let clock = 0;
+  let head = HEAD;
+  const known = new Set<string>();
+  const { calls, run } = fakeGit(known, () => head);
+  const { stale } = createStaleness(run, () => clock);
+  const pins = [note('p-1', { rev: 'c'.repeat(40), refs: ['src/a.ts'] })];
+  const asked = () => calls.filter(args => args.includes(`${'c'.repeat(40)}^{commit}`)).length;
+
+  assert.deepEqual([...await stale('/p', pins)], []);
+  assert.equal(asked(), 1);
+  clock += 10_000;
+  await stale('/p', pins);
+  assert.equal(asked(), 1, 'within 30 s an unknown rev is not asked again');
+  clock += 25_000;
+  known.add('c'.repeat(40));
+  assert.deepEqual(Object.fromEntries(await stale('/p', pins)), { 'p-1': ['src/a.ts'] }, 'after it, a fetched rev is found');
+  assert.equal(asked(), 2);
+  await stale('/p', pins);
+  assert.equal(asked(), 2, 'a known range is cached');
+  head = 'd'.repeat(40);
+  await stale('/p', pins);
+  assert.equal(asked(), 3, 'a new HEAD invalidates the range');
+  assert.equal(calls.at(-1)!.at(-2), head);
+});
+
+/** A spawned git that answers by `script`. */
+function fakeSpawn(script: (child: EventEmitter & { stdout: PassThrough }) => void) {
+  const killed: string[] = [];
+  const start = (() => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), kill() { killed.push('kill'); return true; } });
+    setImmediate(() => script(child));
+    return child;
+  }) as unknown as NonNullable<NonNullable<Parameters<typeof gitRunner>[0]>['start']>;
+  return { start, killed };
+}
+
+test('the git runner gives up on a slow call and on oversized output, and kills the process', async () => {
+  const slow = fakeSpawn(() => {});
+  assert.equal(await gitRunner({ start: slow.start, timeoutMs: 20 })('/p', ['status']), undefined);
+  assert.deepEqual(slow.killed, ['kill']);
+
+  const big = fakeSpawn(child => { child.stdout.write(Buffer.alloc(600)); child.stdout.write(Buffer.alloc(600)); setImmediate(() => child.emit('close', 0)); });
+  assert.equal(await gitRunner({ start: big.start, outputBytes: 1000 })('/p', ['diff']), undefined);
+  assert.deepEqual(big.killed, ['kill']);
+
+  const fine = fakeSpawn(child => { child.stdout.write('src/a.ts\0'); setImmediate(() => child.emit('close', 0)); });
+  assert.equal(await gitRunner({ start: fine.start, outputBytes: 1000 })('/p', ['diff']), 'src/a.ts\0');
+  const failed = fakeSpawn(child => child.emit('close', 128));
+  assert.equal(await gitRunner({ start: failed.start })('/p', ['diff']), undefined);
+  const missing = fakeSpawn(child => child.emit('error', new Error('ENOENT')));
+  assert.equal(await gitRunner({ start: missing.start })('/p', ['diff']), undefined);
 });
