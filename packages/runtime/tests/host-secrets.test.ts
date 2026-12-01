@@ -25,7 +25,7 @@ test('withoutHostSecrets leaves out the servers that carry credentials and keeps
   assert.deepEqual(spec.mcpServers, HOST, 'the spec in memory is unchanged');
   const plain = { cwd: '/p', mcpServers: { open: HOST.open, empty: { type: 'http' as const, url: 'u', headers: {} } } };
   assert.equal(withoutHostSecrets(plain), plain);
-  const none = { cwd: '/p' };
+  const none: { cwd: string, mcpServers?: undefined } = { cwd: '/p' };
   assert.equal(withoutHostSecrets(none), none);
   assert.deepEqual(withheldHostServers(spec), ['paseo', 'tool']);
 });
