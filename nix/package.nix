@@ -138,7 +138,7 @@ buildNpmPackage rec {
       --set ALP_NODE_ENV production
 
     # Create wrapper for the CLI
-    makeWrapper ${nodejs}/bin/node $out/bin/paseo \
+    makeWrapper ${nodejs}/bin/node $out/bin/alp \
       --add-flags "$out/lib/paseo/packages/cli/dist/index.js" \
       --set NODE_PATH "$out/lib/paseo/node_modules"
 

@@ -1,10 +1,10 @@
 {
   "name": "@alp/cli",
   "version": "0.19.1",
-  "description": "Paseo CLI - control your AI coding agents from the command line",
+  "description": "Alp CLI - control your AI coding agents from the command line",
   "license": "Apache-2.0",
   "bin": {
-    "paseo": "bin/paseo"
+    "alp": "bin/alp"
   },
   "files": [
     "bin",

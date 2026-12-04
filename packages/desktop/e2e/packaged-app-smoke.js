@@ -9,7 +9,7 @@ const { extractFile } = require("@electron/asar");
 const { WebSocket } = require("ws");
 const assert = require("node:assert/strict");
 
-const EXECUTABLE_NAME = "Paseo";
+const EXECUTABLE_NAME = "Alp";
 const SMOKE_TIMEOUT_MS = 60_000;
 const DAEMON_STATUS_CALL_TIMEOUT_MS = 10_000;
 const ARTIFACT_PAGE_TIMEOUT_MS = 5_000;

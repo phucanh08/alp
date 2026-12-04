@@ -77,26 +77,26 @@ jobs:
           }
           trap cleanup EXIT
 
-          ALP_WEB_UI_ENABLED=true ALP_RELAY_ENABLED=false ./result/bin/paseo daemon run >"$WRAPPER_LOG" 2>&1 &
+          ALP_WEB_UI_ENABLED=true ALP_RELAY_ENABLED=false ./result/bin/alp daemon run >"$WRAPPER_LOG" 2>&1 &
           DAEMON_PID=$!
 
           deadline=$((SECONDS + 30))
           while (( SECONDS < deadline )); do
-            if STATUS_JSON="$(./result/bin/paseo daemon status --json)" \
+            if STATUS_JSON="$(./result/bin/alp daemon status --json)" \
               && jq -e '.connectedDaemon == "reachable"' <<<"$STATUS_JSON" >/dev/null; then
               echo "$STATUS_JSON"
               curl --fail --silent --show-error http://127.0.0.1:6868/ >"$ALP_HOME/web-ui.html"
               [[ -s "$ALP_HOME/web-ui.html" ]]
-              if ! TERMINAL_JSON="$(./result/bin/paseo terminal create --cwd "$ALP_HOME" --name nix-smoke --json)"; then
+              if ! TERMINAL_JSON="$(./result/bin/alp terminal create --cwd "$ALP_HOME" --name nix-smoke --json)"; then
                 break
               fi
               TERMINAL_ID="$(jq -er '.id' <<<"$TERMINAL_JSON")"
-              ./result/bin/paseo terminal send-keys "$TERMINAL_ID" 'PATH= "$ALP_HOOK_CLI" --version && printf "nix-terminal-%s\n" ok' Enter
+              ./result/bin/alp terminal send-keys "$TERMINAL_ID" 'PATH= "$ALP_HOOK_CLI" --version && printf "nix-terminal-%s\n" ok' Enter
               deadline=$((SECONDS + 15))
               while (( SECONDS < deadline )); do
-                if ./result/bin/paseo terminal capture "$TERMINAL_ID" --json \
+                if ./result/bin/alp terminal capture "$TERMINAL_ID" --json \
                   | jq -e '.lines | any(. == "nix-terminal-ok")' >/dev/null; then
-                  ./result/bin/paseo terminal kill "$TERMINAL_ID"
+                  ./result/bin/alp terminal kill "$TERMINAL_ID"
                   exit 0
                 fi
                 sleep 1
@@ -122,7 +122,7 @@ jobs:
           echo "::endgroup::"
 
           echo "::group::paseo daemon status"
-          ./result/bin/paseo daemon status || true
+          ./result/bin/alp daemon status || true
           echo "::endgroup::"
 
           exit 1
@@ -150,5 +150,5 @@ jobs:
           app="result-desktop/Applications/Paseo.app"
           test -x "$app/Contents/MacOS/Paseo"
           test -L result-desktop/bin/paseo-desktop
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = "sh.paseo.desktop"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = "dev.alp.desktop"
           find "$app" -name Info.plist -print0 | xargs -0 -n 1 plutil -lint

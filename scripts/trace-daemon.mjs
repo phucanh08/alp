@@ -158,14 +158,14 @@ async function main() {
   // manifests and workspace symlinks used by Node's resolution.
   const runtimeDependencies = new Map([
     ["packages/cli/dist/index.js", ["@alp/server"]],
-    [terminalModule, ["@alp/cli/bin/paseo", "node-pty/package.json"]],
+    [terminalModule, ["@alp/cli/bin/alp", "node-pty/package.json"]],
     [sherpaModule, ["sherpa-onnx-node"]],
     [sherpaEnvModule, [`${sherpaPlatformPackageName()}/package.json`]],
     ...(traceDesktop
       ? [
           ["packages/desktop/dist/daemon/runtime-paths.js", ["@alp/server"]],
           ["packages/desktop/dist/daemon/cli/entrypoints.js", ["@alp/cli/dist/run.js"]],
-          ["packages/desktop/dist/integrations/cli-install/paths.js", ["@alp/cli/bin/paseo"]],
+          ["packages/desktop/dist/integrations/cli-install/paths.js", ["@alp/cli/bin/alp"]],
         ]
       : []),
   ]);

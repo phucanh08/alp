@@ -6,7 +6,7 @@ import { dirname, join, resolve as resolvePath } from "node:path";
 // apart from terminal.ts so the daemon can resolve it without loading node-pty.
 
 const require = createRequire(import.meta.url);
-const ALP_CLI_BIN_ENTRY = "@alp/cli/bin/paseo";
+const ALP_CLI_BIN_ENTRY = "@alp/cli/bin/alp";
 
 export function resolveExternalProcessPath(filePath: string): string {
   return filePath.replace(/\.asar(?=[/\\]|$)/, ".asar.unpacked");

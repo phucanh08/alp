@@ -49,7 +49,7 @@
     "packages/cli": {
       "entry": [
         "src/index.ts",
-        "bin/paseo",
+        "bin/alp",
         "scripts/**/*.mjs",
         "src/**/*.test.{ts,tsx}",
         "tests/**/*.{ts,tsx}"

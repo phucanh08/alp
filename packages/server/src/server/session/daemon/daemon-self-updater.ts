@@ -39,8 +39,16 @@ export class DaemonSelfUpdateInProgressError extends Error {
   }
 }
 
+// alp is a personal fork that is never published to npm. "npm install -g <cli>@latest" would pull
+// whatever the public registry holds under that name, so the default runtime never installs.
+const SELF_UPDATE_DISABLED_ERROR =
+  "Self-update is disabled: this daemon is a fork that is not published to npm. Rebuild it from source.";
+
 const defaultRuntime: DaemonSelfUpdateRuntime = {
-  npm: npmGlobalPaseoCli,
+  npm: {
+    inspect: (options) => npmGlobalPaseoCli.inspect(options),
+    installLatest: async () => ({ exitCode: 1, stdout: "", stderr: SELF_UPDATE_DISABLED_ERROR }),
+  },
   installOrigin: daemonInstallOriginRuntime,
 };
 
