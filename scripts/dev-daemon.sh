@@ -7,7 +7,7 @@ export PATH="$SCRIPT_DIR/../node_modules/.bin:$PATH"
 source "$SCRIPT_DIR/dev-home.sh"
 
 export ALP_LISTEN="${ALP_LISTEN:-127.0.0.1:6768}"
-configure_dev_paseo_home
+configure_dev_alp_home
 
 if [ -z "${ALP_LOCAL_MODELS_DIR}" ]; then
   export ALP_LOCAL_MODELS_DIR="$HOME/.alp/models/local-speech"

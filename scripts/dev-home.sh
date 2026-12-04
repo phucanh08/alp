@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
-default_dev_paseo_root() {
+default_dev_alp_root() {
   git rev-parse --show-toplevel 2>/dev/null || pwd
 }
 
-seed_worktree_paseo_home() {
+seed_worktree_alp_home() {
   local script_dir
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   node "$script_dir/seed-dev-home.mjs" "${ALP_DEV_SEED_HOME:-$HOME/.alp}" "$1"
@@ -43,11 +43,11 @@ resolve_dev_daemon_endpoint() {
   esac
 }
 
-configure_dev_paseo_home() {
+configure_dev_alp_home() {
   if [ -n "${ALP_HOME:-}" ]; then
     export ALP_HOME
     if [ -n "${ALP_DEV_SEED_HOME:-}" ]; then
-      seed_worktree_paseo_home "$ALP_HOME"
+      seed_worktree_alp_home "$ALP_HOME"
     fi
     mkdir -p "$ALP_HOME"
     if [ "${ALP_DEV_MANAGED_HOME:-0}" = "1" ] || [ -n "${ALP_DEV_SEED_HOME:-}" ]; then
@@ -58,12 +58,12 @@ configure_dev_paseo_home() {
 
   export ALP_HOME
   local dev_root
-  dev_root="${ALP_DEV_ROOT:-$(default_dev_paseo_root)}"
+  dev_root="${ALP_DEV_ROOT:-$(default_dev_alp_root)}"
   ALP_HOME="$dev_root/.dev/alp-home"
   export ALP_DEV_MANAGED_HOME=1
 
   if [ -n "${ALP_DEV_SEED_HOME:-}" ]; then
-    seed_worktree_paseo_home "$ALP_HOME"
+    seed_worktree_alp_home "$ALP_HOME"
   fi
 
   mkdir -p "$ALP_HOME"
@@ -79,7 +79,7 @@ configure_dev_command_env() {
     fi
   fi
 
-  configure_dev_paseo_home
+  configure_dev_alp_home
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
@@ -88,5 +88,5 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     exec "$@"
   fi
 
-  configure_dev_paseo_home
+  configure_dev_alp_home
 fi

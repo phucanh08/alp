@@ -8,7 +8,7 @@ export PATH="$ROOT_DIR/node_modules/.bin:$PATH"
 source "$SCRIPT_DIR/dev-home.sh"
 
 export ALP_LISTEN="${ALP_LISTEN:-127.0.0.1:6768}"
-configure_dev_paseo_home
+configure_dev_alp_home
 
 EXPO_PORT="${EXPO_PORT:-8081}"
 DAEMON_ENDPOINT="$(resolve_dev_daemon_endpoint)"
