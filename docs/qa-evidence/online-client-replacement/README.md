@@ -36,7 +36,7 @@ The frame below is extracted without modification from that final RED trace whil
 Restore the production seed without changing the test files, then run:
 
 ```sh
-npm run test:e2e --workspace=@alp/app -- \
+npm run test:e2e --workspace=@getpaseo/app -- \
   e2e/browser/viewed-agent-timelines.spec.ts \
   --grep 'online connection replacement|visible chat reports updating until reconnect' \
   --workers=1
@@ -62,7 +62,7 @@ npm run format
 
 Whole-workspace typecheck exited 0. Changed-file lint reported `Found 0 warnings and 0 errors.` Formatting passed.
 
-The original runtime fix is unchanged by this test follow-up. Its previous native validation remains: both unmodified and fixed renderers exported with `ALP_WEB_PLATFORM=electron npm exec -- expo export --platform web`; server dependencies and desktop main built through repository scripts; both packaged locally with `electron-builder --config electron-builder.yml --publish never --mac --arm64 --dir -c.mac.notarize=false`, with certificate discovery disabled.
+The original runtime fix is unchanged by this test follow-up. Its previous native validation remains: both unmodified and fixed renderers exported with `PASEO_WEB_PLATFORM=electron npm exec -- expo export --platform web`; server dependencies and desktop main built through repository scripts; both packaged locally with `electron-builder --config electron-builder.yml --publish never --mac --arm64 --dir -c.mac.notarize=false`, with certificate discovery disabled.
 
 The existing `packages/desktop/e2e/packaged-app-smoke.js --app <built-app>` passed for both packages with fresh temporary user data/daemon homes and loopback ports:
 

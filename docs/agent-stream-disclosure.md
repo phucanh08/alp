@@ -212,9 +212,7 @@ subclass keeps the offset. Android keeps a removed view's last frame, so it keep
 React Native 0.88 skips the adjustment for a removed anchor
 ([PR #57294](https://github.com/react/react-native/pull/57294)).
 
-**End pin during a drag.** Both subclasses recognize the pin by its native ID, `alp-end-pin`,
-and skip its correction while the user drags ([user scroll](#user-scroll)). This one has no React
-Native counterpart; it stays while the timeline uses the pin.
+**End pin during a drag.** Both native subclasses use `paseo-end-pin` to skip correction while the user drags ([user scroll](#user-scroll)). The current React component sends `alp-end-pin`, so the native end-pin guard does not recognize that view. Keep the ID consistent across JavaScript, Android, and iOS when fixing the mismatch.
 
 **Touched text (Android).** Chat text is selectable, and Android focuses selectable text when it is
 touched. React Native scrolls a newly focused view fully into view, so tapping a link or a word, or

@@ -115,12 +115,12 @@ Read the setup guide for each provider:
 Browser setup is the default for a fresh database. For an unattended deployment, create the first operator from environment variables instead:
 
 ```dotenv
-ALP_BOOTSTRAP_ORGANIZATION=My organization
-ALP_BOOTSTRAP_OWNER_EMAIL=me@example.com
-ALP_BOOTSTRAP_OWNER_PASSWORD=replace-with-a-temporary-password
+PASEO_BOOTSTRAP_ORGANIZATION=My organization
+PASEO_BOOTSTRAP_OWNER_EMAIL=me@example.com
+PASEO_BOOTSTRAP_OWNER_PASSWORD=replace-with-a-temporary-password
 ```
 
-The password must be at least 12 characters. Sign in once, replace the password in the dashboard, and remove `ALP_BOOTSTRAP_OWNER_PASSWORD`. Hub keeps the account and organization.
+The password must be at least 12 characters. Sign in once, replace the password in the dashboard, and remove `PASEO_BOOTSTRAP_OWNER_PASSWORD`. Hub keeps the account and organization.
 
 ## Docker Compose
 

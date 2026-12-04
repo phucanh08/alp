@@ -101,7 +101,7 @@ these fields during installation.
 
 ### Requirements
 
-`requirements` is an optional object. Its supported keys, `alp` and `app`, accept an npm semver
+`requirements` is an optional object. Its supported keys, `paseo` and `app`, accept an npm semver
 range. An omitted `requirements.paseo` means `<0.8.0`: the plugin predates the first breaking
 plugin release. Alp 0.8 and later reject it with a link to the [migration guide](migration).
 Empty strings, invalid ranges, and unknown manifest requirement keys are rejected.

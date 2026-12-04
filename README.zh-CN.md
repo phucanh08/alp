@@ -129,9 +129,9 @@ npx skills add getpaseo/paseo
 
 然后在任意 agent 对话中使用：
 
-- `/alp-handoff` — 在 agents 之间交接工作。我会用它先和 Claude 规划，再交给 Codex 实现。
-- `/alp-advisor` — 启动单个 agent 作为 advisor，提供第二意见，但不把工作委托出去。
-- `/alp-committee` — 组建两个风格互补的 agents，让它们后退一步做根因分析并产出计划。
+- `/paseo-handoff` — 在 agents 之间交接工作。我会用它先和 Claude 规划，再交给 Codex 实现。
+- `/paseo-advisor` — 启动单个 agent 作为 advisor，提供第二意见，但不把工作委托出去。
+- `/paseo-committee` — 组建两个风格互补的 agents，让它们后退一步做根因分析并产出计划。
 
 ## 开发
 
@@ -170,7 +170,7 @@ Alp 由一个人开发，靠使用它的人来资助。你可以通过 [GitHub S
 ## 相关项目
 
 - [getpaseo/paseo-relay](https://github.com/getpaseo/paseo-relay) — 官方分布式 relay，使用 Elixir 编写
-- [alp-vscode](https://marketplace.visualstudio.com/items?itemName=hinnes.alp-vscode) — VS Code 扩展
+- [paseo-vscode](https://marketplace.visualstudio.com/items?itemName=hinnes.paseo-vscode) — VS Code 扩展
 
 ### 自托管 relay TLS
 

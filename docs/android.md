@@ -4,10 +4,10 @@
 
 Controlled by `APP_VARIANT` in `packages/app/app.config.js` (vanilla Expo, no custom Gradle plugin):
 
-| Variant       | App name  | Package ID       |
-| ------------- | --------- | ---------------- |
-| `production`  | Alp       | `sh.paseo`       |
-| `development` | Alp Debug | `sh.paseo.debug` |
+| Variant       | App name    | Package ID       |
+| ------------- | ----------- | ---------------- |
+| `production`  | Paseo       | `sh.paseo`       |
+| `development` | Paseo Debug | `sh.paseo.debug` |
 
 EAS profiles: `development`, `production`, and `production-apk` in `packages/app/eas.json`.
 
@@ -137,7 +137,7 @@ These check that React Native sizes text at the window's density when the window
 
 ### Diagnostic logs without ADB
 
-In a dogfood build, open Android's Files app → Downloads → **Alp diagnostics** and share all
+In a dogfood build, open Android's Files app → Downloads → **Paseo diagnostics** and share all
 retained `.jsonl` files. No app screen, storage permission, or attached debugger is required.
 The recorder retains eight files of about 5 MiB each across reconnects and app restarts. Rotation
 replaces the oldest files, so collect them soon after reproducing a freeze. Uninstall/reinstall

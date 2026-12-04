@@ -24,11 +24,9 @@ alp plugin add owner/slug
 
 ```bash
 alp plugin init /absolute/path/to/workspace-plugin
-cd /absolute/path/to/workspace-plugin
-npm install
 ```
 
-`init` 会写入一个严格模式的 TypeScript 项目，但不会运行包管理器。`npm install` 只添加用于类型检查和测试的开发依赖；插件 SDK、React、React Native、TanStack Query 和 Zod 由 Alp 在运行时提供。
+`init` 会生成严格模式的 TypeScript 项目。接着用 Alp 加载脚手架，插件 SDK、React、React Native、TanStack Query 和 Zod 由 Alp 在运行时提供。若要单独进行类型检查，请使用匹配的源码构建来解析生成的 `@alp/*` 开发依赖。
 
 生成的脚手架就是一个可用的插件：一个从侧边栏打开的界面，其中有一个按钮，通过 RPC 向 daemon 请求一句问候。
 
@@ -92,10 +90,9 @@ export default function contribute(server: PluginServerContext) {
 
 在你要安装到的 daemon 上，打开 **设置 → 插件** 下的 **启用插件**。它是该 daemon 上所有插件的全局开关，也对应 daemon 的 `config.json` 中根级的 `pluginsEnabled` 字段；编辑该文件后，用 `alp reload --json` 应用更改。自动化工具必须先读取当前值，并在获得你的明确许可后才能打开它。
 
-然后进行类型检查并安装：
+安装脚手架。
 
 ```bash
-npm run typecheck
 alp plugin install /absolute/path/to/workspace-plugin
 alp plugin ls
 ```
@@ -187,7 +184,6 @@ client.addCommandCenterItem({
 只有在重新加载插件后，源码改动才会生效：
 
 ```bash
-npm run typecheck
 alp plugin reload workspace-plugin
 ```
 

@@ -205,10 +205,10 @@ docker build \
   .
 ```
 
-The upstream release workflow builds the image on `main` as a non-publishing check.
-Stable `vX.Y.Z` tag pushes publish `ghcr.io/getpaseo/paseo:X.Y.Z` and
-`ghcr.io/getpaseo/paseo:latest`. Beta tags publish only the exact prerelease tag, such as
-`ghcr.io/getpaseo/paseo:0.1.102-beta.1`, and do not update `latest`.
+The Docker workflow builds the image on `main` as a non-publishing check.
+Stable `vX.Y.Z` tag pushes publish `ghcr.io/<owner>/alp:X.Y.Z` and
+`ghcr.io/<owner>/alp:latest`. Beta tags publish only the exact prerelease tag, such as
+`ghcr.io/<owner>/alp:0.1.102-beta.1`, and do not update `latest`.
 
 To replace a Docker image in place without rebuilding desktop, APK, or EAS
 mobile release artifacts, dispatch the Docker workflow manually instead of
@@ -225,7 +225,7 @@ Manual Docker publishes require an explicit `paseo_version`. The workflow builds
 from the checked-out source tree and publishes only the exact prerelease image
 tag for prerelease versions.
 
-The published image is multi-arch for `linux/amd64` and `linux/arm64`.
+The workflow uses the lowercase GitHub repository owner for `<owner>`. The published image is multi-arch for `linux/amd64` and `linux/arm64`.
 
 ## Troubleshooting
 

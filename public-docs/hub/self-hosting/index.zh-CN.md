@@ -113,12 +113,12 @@ DISCORD_BOT_TOKEN=
 全新数据库默认通过浏览器完成初始化。无人值守部署可以改用环境变量创建第一个管理员：
 
 ```dotenv
-ALP_BOOTSTRAP_ORGANIZATION=My organization
-ALP_BOOTSTRAP_OWNER_EMAIL=me@example.com
-ALP_BOOTSTRAP_OWNER_PASSWORD=replace-with-a-temporary-password
+PASEO_BOOTSTRAP_ORGANIZATION=My organization
+PASEO_BOOTSTRAP_OWNER_EMAIL=me@example.com
+PASEO_BOOTSTRAP_OWNER_PASSWORD=replace-with-a-temporary-password
 ```
 
-密码至少需要 12 个字符。登录一次并在控制台中修改密码后，移除 `ALP_BOOTSTRAP_OWNER_PASSWORD`。Hub 会保留该账号和组织。
+密码至少需要 12 个字符。登录一次并在控制台中修改密码后，移除 `PASEO_BOOTSTRAP_OWNER_PASSWORD`。Hub 会保留该账号和组织。
 
 ## Docker Compose {#docker-compose}
 

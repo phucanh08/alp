@@ -42,13 +42,11 @@ Use an absolute path on the daemon machine:
 
 ```bash
 alp plugin init /absolute/path/to/workspace-plugin
-cd /absolute/path/to/workspace-plugin
-npm install
 ```
 
-`init` writes a strict TypeScript project and does not run the package manager. `npm install` adds
-development dependencies for typechecking and tests only; Alp supplies the plugin SDK, React,
-React Native, TanStack Query, and Zod at runtime.
+`init` writes a strict TypeScript project. Continue to loading the scaffold with Alp, which supplies
+the plugin SDK, React, React Native, TanStack Query, and Zod at runtime. For standalone typechecking,
+resolve the generated `@alp/*` development dependencies from a matching source build.
 
 The scaffold is a working plugin: a screen, opened from the sidebar, with a button that asks the daemon for a
 greeting through an RPC.
@@ -126,10 +124,9 @@ the global switch for every plugin on that daemon. It is also the root `pluginsE
 daemon's `config.json`; after editing the file, apply it with `alp reload --json`. An automated
 tool must read the current value and get your explicit permission before turning it on.
 
-Then typecheck and install:
+Install the scaffold.
 
 ```bash
-npm run typecheck
 alp plugin install /absolute/path/to/workspace-plugin
 alp plugin ls
 ```
@@ -233,7 +230,6 @@ client.addCommandCenterItem({
 Source changes take effect only when you reload the plugin:
 
 ```bash
-npm run typecheck
 alp plugin reload workspace-plugin
 ```
 

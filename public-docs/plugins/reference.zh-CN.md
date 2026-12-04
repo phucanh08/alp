@@ -91,7 +91,7 @@ my-plugin/
 
 ### 版本要求 {#requirements}
 
-`requirements` 是一个可选对象。它目前支持的键 `alp` 接受一个 npm semver 范围。省略 `requirements.paseo` 表示 `<0.8.0`：即该插件早于第一个破坏性的插件版本。Alp 0.8 及更高版本会拒绝它，并附上[迁移指南](migration)的链接。空字符串、无效的范围以及未知的 manifest 要求键都会被拒绝。
+`requirements` 是一个可选对象。它支持 `paseo` 和 `app` 两个键，两者都接受 npm semver 范围。省略 `requirements.paseo` 表示 `<0.8.0`：即该插件早于第一个破坏性的插件版本。Alp 0.8 及更高版本会拒绝它，并附上[迁移指南](migration)的链接。空字符串、无效的范围以及未知的 manifest 要求键都会被拒绝。
 
 | 范围             | 兼容的版本                                           |
 | ---------------- | ---------------------------------------------------- |
