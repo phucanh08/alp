@@ -22,7 +22,7 @@ Events on the same Linear issue continue the same agent session by default (`con
 
 ## Respond to issue comments
 
-Save this file as `.paseo/triggers/linear-help.yml`, replace the connection slug and user UUID, and set `run.target` to a [connected daemon](/docs/hub/daemons):
+Save this file as `.alp/triggers/linear-help.yml`, replace the connection slug and user UUID, and set `run.target` to a [connected daemon](/docs/hub/daemons):
 
 ```yaml
 name: linear-help

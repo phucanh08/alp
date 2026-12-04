@@ -23,7 +23,7 @@ export function seedPaseoHome(source, target) {
     return;
   }
 
-  if (process.env.PASEO_DEV_RESET_HOME !== "1" && hasEntries(target)) {
+  if (process.env.ALP_DEV_RESET_HOME !== "1" && hasEntries(target)) {
     console.log(`  Seed:    skipped (${target} already has data)`);
     return;
   }
@@ -33,7 +33,7 @@ export function seedPaseoHome(source, target) {
     ? JSON.parse(readFileSync(configPath, "utf8").replace(/^\uFEFF/, ""))
     : { version: 1 };
 
-  if (process.env.PASEO_DEV_RESET_HOME === "1") {
+  if (process.env.ALP_DEV_RESET_HOME === "1") {
     rmSync(target, { recursive: true, force: true });
   }
 

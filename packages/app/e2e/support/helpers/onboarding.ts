@@ -23,8 +23,8 @@ export async function openAppAsNewUser(
     endpoint: `127.0.0.1:${host.port}`,
     nowIso: new Date().toISOString(),
   });
-  await page.route(/:6767\b/, (route) => route.abort());
-  await page.routeWebSocket(/:6767\b/, async (webSocket) => {
+  await page.route(/:6868\b/, (route) => route.abort());
+  await page.routeWebSocket(/:6868\b/, async (webSocket) => {
     await webSocket.close({ code: 1008, reason: "Blocked developer daemon during e2e." });
   });
   await page.addInitScript(

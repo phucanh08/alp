@@ -123,11 +123,11 @@ describe("worktree shell selection", () => {
         worktreePath,
         branchName: "main",
         runtimeEnv: {
-          PASEO_SOURCE_CHECKOUT_PATH: worktreePath,
-          PASEO_ROOT_PATH: worktreePath,
-          PASEO_WORKTREE_PATH: worktreePath,
-          PASEO_BRANCH_NAME: "main",
-          PASEO_WORKTREE_PORT: "12345",
+          ALP_SOURCE_CHECKOUT_PATH: worktreePath,
+          ALP_ROOT_PATH: worktreePath,
+          ALP_WORKTREE_PATH: worktreePath,
+          ALP_BRANCH_NAME: "main",
+          ALP_WORKTREE_PORT: "12345",
         },
         onEvent: () => {},
       });

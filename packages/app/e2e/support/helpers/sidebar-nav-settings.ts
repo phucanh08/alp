@@ -293,7 +293,7 @@ export async function hoverFooterAddProject(page: Page): Promise<void> {
 }
 
 export async function footerScreenshot(page: Page, name: string): Promise<void> {
-  const directory = process.env.PASEO_QA_SCREENSHOT_DIR;
+  const directory = process.env.ALP_QA_SCREENSHOT_DIR;
   if (!directory) return;
   await page.waitForTimeout(600);
   await page.addStyleTag({ content: ".__expo_fast_refresh { display: none !important; }" });

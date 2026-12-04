@@ -385,7 +385,7 @@ export function setupCommandOutput(detail: { commands: Array<{ log: string }> })
 
 /** Hold this isolated daemon's terminal worker so script exit cannot race a layout change. */
 export async function pauseWorkspaceTerminalWorker(terminalId: string): Promise<() => void> {
-  const home = process.env.E2E_PASEO_HOME;
+  const home = process.env.E2E_ALP_HOME;
   if (!home) throw new Error("Missing isolated E2E home");
   const directory = path.join(home, "terminal-worker");
   for (const name of await readdir(directory)) {

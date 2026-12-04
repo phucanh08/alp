@@ -22,7 +22,7 @@ import { listTerminalWorkerRecords, terminalWorkerDirectory } from "./terminal-w
 // replaces that installation's files, so a worker launched from them would fail its next
 // terminal create (node-pty's spawn-helper, the zsh integration). A built daemon therefore
 // copies the worker bundle, its shell integration and node-pty into
-// $PASEO_HOME/terminal-worker/<paseoVersion>-<content hash>/ and launches the worker from there.
+// $ALP_HOME/terminal-worker/<paseoVersion>-<content hash>/ and launches the worker from there.
 // The hash keeps two builds of one version (a local rebuild) from sharing a copy. A copy is
 // removed once no worker record names it: after a worker drains, after a kill cleanup, and at
 // daemon start. Dev runs (.ts source) launch from source and copy nothing.

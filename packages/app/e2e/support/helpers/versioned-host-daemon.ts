@@ -108,7 +108,7 @@ interface VersionedHostDaemonOptions {
   pluginRegistryUrl?: string;
 }
 
-// Starts the versioned test daemon on an explicit port with a caller-owned PASEO_HOME. The caller
+// Starts the versioned test daemon on an explicit port with a caller-owned ALP_HOME. The caller
 // removes the home root.
 async function startVersionedHostDaemon(
   options: VersionedHostDaemonOptions,
@@ -119,7 +119,7 @@ async function startVersionedHostDaemon(
     {
       stdio: ["ignore", "pipe", "pipe", "ipc"],
       env: options.pluginRegistryUrl
-        ? { ...process.env, PASEO_PLUGIN_REGISTRY: options.pluginRegistryUrl }
+        ? { ...process.env, ALP_PLUGIN_REGISTRY: options.pluginRegistryUrl }
         : process.env,
     },
   );

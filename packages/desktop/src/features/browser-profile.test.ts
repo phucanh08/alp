@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { getBrowserPartition, PASEO_BROWSER_PROFILE_PARTITION } from "./browser-partition.js";
+import { getBrowserPartition, ALP_BROWSER_PROFILE_PARTITION } from "./browser-partition.js";
 import {
   clearPaseoBrowserProfile,
   deleteBrowserProfilePartitionDirectories,
@@ -168,7 +168,7 @@ describe("getPaseoBrowserProfileSessions", () => {
     });
     expect(defaults).toHaveLength(4);
     expect(openedPartitions(sessions)).toEqual([
-      PASEO_BROWSER_PROFILE_PARTITION,
+      ALP_BROWSER_PROFILE_PARTITION,
       `persist:${legacy}`,
       hostDefault,
       getHostBrowserProxyPartition("remote-host-3"),
@@ -184,7 +184,7 @@ describe("getPaseoBrowserProfileSessions", () => {
     });
     expect(all).toContain(liveSession);
     expect(openedPartitions(sessions)).toEqual([
-      PASEO_BROWSER_PROFILE_PARTITION,
+      ALP_BROWSER_PROFILE_PARTITION,
       "persist:paseo-profile-work",
       "persist:paseo-profile-customer",
       `persist:${legacy}`,
@@ -205,7 +205,7 @@ describe("getPaseoBrowserProfileSessions", () => {
 
   it("reads host proxy and legacy browser IDs safely", () => {
     expect(getPaseoBrowserProfileSession({ fromPartition: (p) => ({ p }) as never })).toEqual({
-      p: PASEO_BROWSER_PROFILE_PARTITION,
+      p: ALP_BROWSER_PROFILE_PARTITION,
     });
     expect(
       readLegacyPaseoBrowserIds([

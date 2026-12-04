@@ -10,9 +10,9 @@ category: Hub
 
 A trigger defines what starts an agent on your daemon, who is allowed to invoke it, which agent runs, and what tools or replies it can use.
 
-You can author triggers in the Hub dashboard under **Triggers** (in Form or YAML view), or store them in `.paseo/triggers/*.yml` and deploy with `paseo hub deploy`.
+You can author triggers in the Hub dashboard under **Triggers** (in Form or YAML view), or store them in `.alp/triggers/*.yml` and deploy with `paseo hub deploy`.
 
-`.paseo/triggers/github-issue.yml`:
+`.alp/triggers/github-issue.yml`:
 
 ```yaml
 name: triage-issue

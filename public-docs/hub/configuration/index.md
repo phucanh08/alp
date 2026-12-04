@@ -11,7 +11,7 @@ category: Hub
 Each Hub trigger is one self-contained YAML file. Edit triggers in the Hub dashboard under **Triggers**, or keep them in your repository and deploy them with `paseo hub deploy`:
 
 ```text
-.paseo/
+.alp/
 └── triggers/
     └── <trigger>.yml
 ```
@@ -25,7 +25,7 @@ Run `paseo hub init` from the repository where the agent will work. Setup connec
 For a Slack integration named `my-team`, setup generates:
 
 ```yaml
-# .paseo/triggers/slack-help.yml
+# .alp/triggers/slack-help.yml
 name: slack-help
 enabled: true
 on:
@@ -97,7 +97,7 @@ paseo hub deploy --dry-run
 paseo hub deploy
 ```
 
-Both commands read every direct `.paseo/triggers/*.yml` file in deterministic path order. The CLI rejects nested directories, `.yaml` extensions, symlinks, and unreadable files, and does not search parent directories.
+Both commands read every direct `.alp/triggers/*.yml` file in deterministic path order. The CLI rejects nested directories, `.yaml` extensions, symlinks, and unreadable files, and does not search parent directories.
 
 `--dry-run` validates every file against Hub and your connected daemons without writing revisions. `paseo hub deploy` validates all files first, then installs each trigger by its YAML `name`.
 
@@ -106,14 +106,14 @@ If a later trigger fails to install, the error lists the files already installed
 Origin precedence:
 
 1. Explicit command origin or `--hub`
-2. `PASEO_HUB_URL`
+2. `ALP_HUB_URL`
 3. Active stored CLI login
 4. `https://hub.paseo.sh`
 
 Credential precedence:
 
 1. `--api-key`
-2. `PASEO_HUB_API_KEY`
+2. `ALP_HUB_API_KEY`
 3. Stored CLI login for the exact resolved origin
 
 Flags and environment API keys are never written to disk.

@@ -40,7 +40,7 @@ describe("opening Direct connection", () => {
     expect(openDirectConnection()).toEqual({
       mode: "form",
       host: "",
-      port: "6767",
+      port: "6868",
       useTls: false,
       password: "",
     });
@@ -57,9 +57,9 @@ describe("switching from Form to URI", () => {
   });
 
   it("carries host, port, SSL and password into the URI", () => {
-    const input = form({ host: "192.168.1.20", port: "6767", useTls: true, password: "pw" });
+    const input = form({ host: "192.168.1.20", port: "6868", useTls: true, password: "pw" });
     expect(switchMode(input, "uri")).toMatchObject({
-      uri: "tcp://192.168.1.20:6767?ssl=true&password=pw",
+      uri: "tcp://192.168.1.20:6868?ssl=true&password=pw",
     });
   });
 
@@ -81,7 +81,7 @@ describe("switching from Form to URI", () => {
   it("encodes a password with reserved characters", () => {
     const input = form({ host: "h", password: "a&b=c d" });
     const switched = switchMode(input, "uri");
-    expect(switched).toMatchObject({ uri: "tcp://h:6767?password=a%26b%3Dc+d" });
+    expect(switched).toMatchObject({ uri: "tcp://h:6868?password=a%26b%3Dc+d" });
     expect(switchMode(switched, "form")).toMatchObject({ password: "a&b=c d" });
   });
 
@@ -110,13 +110,13 @@ describe("switching from URI to Form", () => {
   it("parses a partial URI leniently", () => {
     expect(switchMode(uri("tcp://myhost"), "form")).toMatchObject({
       host: "myhost",
-      port: "6767",
+      port: "6868",
     });
     expect(switchMode(uri("myhost:70"), "form")).toMatchObject({ host: "myhost", port: "70" });
-    expect(switchMode(uri("tcp://h:6767?pass"), "form")).toEqual({
+    expect(switchMode(uri("tcp://h:6868?pass"), "form")).toEqual({
       mode: "form",
       host: "h",
-      port: "6767",
+      port: "6868",
       useTls: false,
       password: "",
     });

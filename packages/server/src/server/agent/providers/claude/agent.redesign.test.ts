@@ -329,11 +329,11 @@ test("does not keep a query started in a mode that Claude Code rejected", async 
 });
 
 test("logs redacted query summary and never leaks sentinel secrets", async () => {
-  const envSecret = "PASEO_ENV_SENTINEL_SECRET";
-  const runtimeSecret = "PASEO_RUNTIME_SENTINEL_SECRET";
-  const systemSecret = "PASEO_SYSTEM_PROMPT_SENTINEL_SECRET";
-  const previousEnv = process.env.PASEO_TEST_SENTINEL_SECRET;
-  process.env.PASEO_TEST_SENTINEL_SECRET = envSecret;
+  const envSecret = "ALP_ENV_SENTINEL_SECRET";
+  const runtimeSecret = "ALP_RUNTIME_SENTINEL_SECRET";
+  const systemSecret = "ALP_SYSTEM_PROMPT_SENTINEL_SECRET";
+  const previousEnv = process.env.ALP_TEST_SENTINEL_SECRET;
+  process.env.ALP_TEST_SENTINEL_SECRET = envSecret;
 
   sdkQueryFactory.mockImplementation(() => {
     let step = 0;
@@ -385,7 +385,7 @@ test("logs redacted query summary and never leaks sentinel secrets", async () =>
     queryFactory: sdkQueryFactory,
     runtimeSettings: {
       env: {
-        PASEO_RUNTIME_SENTINEL_SECRET: runtimeSecret,
+        ALP_RUNTIME_SENTINEL_SECRET: runtimeSecret,
       },
     },
     resolveBinary: async () => "/test/claude/bin",
@@ -418,9 +418,9 @@ test("logs redacted query summary and never leaks sentinel secrets", async () =>
   } finally {
     await session.close();
     if (previousEnv === undefined) {
-      delete process.env.PASEO_TEST_SENTINEL_SECRET;
+      delete process.env.ALP_TEST_SENTINEL_SECRET;
     } else {
-      process.env.PASEO_TEST_SENTINEL_SECRET = previousEnv;
+      process.env.ALP_TEST_SENTINEL_SECRET = previousEnv;
     }
   }
 });

@@ -3080,7 +3080,7 @@ paseo --host <url> plugin logs my-plugin
 
 Paseo 在内存中为每个插件最多保留 500 个条目和 256 KiB。单行最多 16 KiB。重新加载、停用、编译失败、
 初始化失败和进程失败都会保留日志尾部。移除插件会清空它，daemon 重启则会开始新的日志尾部。结构化的副本
-也会写入位于 `$PASEO_HOME/daemon.log` 的 daemon 日志。
+也会写入位于 `$ALP_HOME/daemon.log` 的 daemon 日志。
 
 只有 daemon 端的输出会被捕获。客户端界面的日志留在应用运行时中。不要记录凭据、访问令牌或其他机密：已连接
 的用户可以读取保留的日志尾部，而 daemon 日志会把它持久保存。
@@ -3221,7 +3221,7 @@ Paseo 按以下顺序解析标识：
 
 默认注册表是 `https://plugins.paseo.sh`。浏览[已发布的插件](https://paseo.sh/plugins)，并用
 `paseo plugin add owner/slug` 安装。注册表记录决定修订版本和插件路径。显式的 GitHub 简写请使用
-`git:owner/repository`，或者使用完整的 Git URL。设置 `PASEO_PLUGIN_REGISTRY` 可以使用自托管的默认 URL，
+`git:owner/repository`，或者使用完整的 Git URL。设置 `ALP_PLUGIN_REGISTRY` 可以使用自托管的默认 URL，
 包括路径前缀。私有注册表的凭据在 daemon 配置中使用
 `pluginRegistries: { "host": { "authorization": "Bearer token" } }`。修改这些启动设置后请重启 daemon。
 凭据只会发送给该注册表，永远不会发送给制品主机或重定向目标。当默认值变化时，已安装的插件保留它们记录的

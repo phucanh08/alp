@@ -594,10 +594,10 @@ function processOwningConnection({ localPort, peerPort }) {
   return pid ? Number(pid) : null;
 }
 
-/** Names the daemon a process belongs to: every daemon process inherits PASEO_SERVER_ID. */
+/** Names the daemon a process belongs to: every daemon process inherits ALP_SERVER_ID. */
 function describeProcess(pid) {
   const environ = fs.readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
-  const serverId = environ.find((entry) => entry.startsWith("PASEO_SERVER_ID="))?.slice(16);
+  const serverId = environ.find((entry) => entry.startsWith("ALP_SERVER_ID="))?.slice(16);
   const command = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").join(" ").trim();
   return { pid, serverId: serverId ?? null, command };
 }
@@ -1251,7 +1251,7 @@ async function verifyCrossHostAutomationAndUploadBoundary({
 
 async function main() {
   const artifactDir =
-    process.env.PASEO_DESKTOP_BROWSER_PROXY_E2E_ARTIFACT_DIR ??
+    process.env.ALP_DESKTOP_BROWSER_PROXY_E2E_ARTIFACT_DIR ??
     fs.mkdtempSync(path.join(os.tmpdir(), "paseo-browser-proxy-e2e-artifacts-"));
   const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), "paseo-browser-proxy-e2e-"));
   fs.mkdirSync(artifactDir, { recursive: true });
@@ -1345,13 +1345,13 @@ async function main() {
 
     const baseEnv = {
       ...process.env,
-      PASEO_CORS_ORIGINS: "*",
-      PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
-      PASEO_DICTATION_ENABLED: "0",
-      PASEO_VOICE_MODE_ENABLED: "0",
+      ALP_CORS_ORIGINS: "*",
+      ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+      ALP_DICTATION_ENABLED: "0",
+      ALP_VOICE_MODE_ENABLED: "0",
       FORCE_COLOR: "0",
       NO_COLOR: "1",
-      PASEO_NODE_ENV: "development",
+      ALP_NODE_ENV: "development",
     };
 
     const localDaemon = spawnLogged(
@@ -1362,11 +1362,11 @@ async function main() {
         cwd: rootDir,
         env: {
           ...baseEnv,
-          PASEO_HOME: localHome,
-          PASEO_LISTEN: `127.0.0.1:${localDaemonPort}`,
-          PASEO_SERVER_ID: "e2e-local-host",
-          PASEO_PASSWORD: localDaemonPassword,
-          PASEO_DESKTOP_MANAGED: "1",
+          ALP_HOME: localHome,
+          ALP_LISTEN: `127.0.0.1:${localDaemonPort}`,
+          ALP_SERVER_ID: "e2e-local-host",
+          ALP_PASSWORD: localDaemonPassword,
+          ALP_DESKTOP_MANAGED: "1",
         },
       },
       artifactDir,
@@ -1381,9 +1381,9 @@ async function main() {
         cwd: rootDir,
         env: {
           ...baseEnv,
-          PASEO_HOME: remoteHome,
-          PASEO_LISTEN: `127.0.0.1:${remoteDaemonPort}`,
-          PASEO_SERVER_ID: "e2e-remote-host",
+          ALP_HOME: remoteHome,
+          ALP_LISTEN: `127.0.0.1:${remoteDaemonPort}`,
+          ALP_SERVER_ID: "e2e-remote-host",
         },
       },
       artifactDir,
@@ -1398,9 +1398,9 @@ async function main() {
         cwd: rootDir,
         env: {
           ...baseEnv,
-          PASEO_HOME: oldHome,
-          PASEO_LISTEN: `127.0.0.1:${oldDaemonPort}`,
-          PASEO_SERVER_ID: "e2e-old-host",
+          ALP_HOME: oldHome,
+          ALP_LISTEN: `127.0.0.1:${oldDaemonPort}`,
+          ALP_SERVER_ID: "e2e-old-host",
         },
       },
       artifactDir,
@@ -1415,9 +1415,9 @@ async function main() {
         cwd: rootDir,
         env: {
           ...baseEnv,
-          PASEO_HOME: routedHome,
-          PASEO_LISTEN: `127.0.0.1:${routedDaemonPort}`,
-          PASEO_SERVER_ID: "e2e-routed-host",
+          ALP_HOME: routedHome,
+          ALP_LISTEN: `127.0.0.1:${routedDaemonPort}`,
+          ALP_SERVER_ID: "e2e-routed-host",
         },
       },
       artifactDir,
@@ -1469,15 +1469,15 @@ async function main() {
         cwd: rootDir,
         env: {
           ...baseEnv,
-          PASEO_HOME: localHome,
-          PASEO_LISTEN: `127.0.0.1:${localDaemonPort}`,
-          PASEO_DAEMON_ENDPOINT: `localhost:${localDaemonPort}`,
+          ALP_HOME: localHome,
+          ALP_LISTEN: `127.0.0.1:${localDaemonPort}`,
+          ALP_DAEMON_ENDPOINT: `localhost:${localDaemonPort}`,
           EXPO_UNSTABLE_HEADLESS: "1",
           EXPO_PORT: String(expoPort),
           EXPO_DEV_URL: `http://localhost:${expoPort}`,
-          PASEO_ELECTRON_REMOTE_DEBUGGING_PORT: String(cdpPort),
-          PASEO_ELECTRON_USER_DATA_DIR: userData,
-          PASEO_ELECTRON_FLAGS: `--remote-debugging-address=127.0.0.1 --remote-debugging-port=${cdpPort}`,
+          ALP_ELECTRON_REMOTE_DEBUGGING_PORT: String(cdpPort),
+          ALP_ELECTRON_USER_DATA_DIR: userData,
+          ALP_ELECTRON_FLAGS: `--remote-debugging-address=127.0.0.1 --remote-debugging-port=${cdpPort}`,
         },
       },
       artifactDir,

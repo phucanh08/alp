@@ -58,7 +58,7 @@ async function getAvailablePort(): Promise<number> {
 export async function getAvailableHostDaemonPort(): Promise<number> {
   const primaryPort = Number(process.env.E2E_DAEMON_PORT ?? 0);
   let port = await getAvailablePort();
-  while (port === 6767 || port === 6768 || port === primaryPort) port = await getAvailablePort();
+  while (port === 6868 || port === 6768 || port === primaryPort) port = await getAvailablePort();
   return port;
 }
 
@@ -232,12 +232,12 @@ export async function startIsolatedHostDaemon(
       env: withDisabledE2ESpeechEnv({
         ...process.env,
         ...options.environment,
-        PASEO_HOME: paseoHome,
-        PASEO_SERVER_ID: serverId,
-        PASEO_LISTEN: `127.0.0.1:${port}`,
-        PASEO_CORS_ORIGINS: `http://localhost:${metroPort}`,
-        PASEO_RELAY_ENABLED: options.mutableRelay ? undefined : "0",
-        PASEO_NODE_ENV: "development",
+        ALP_HOME: paseoHome,
+        ALP_SERVER_ID: serverId,
+        ALP_LISTEN: `127.0.0.1:${port}`,
+        ALP_CORS_ORIGINS: `http://localhost:${metroPort}`,
+        ALP_RELAY_ENABLED: options.mutableRelay ? undefined : "0",
+        ALP_NODE_ENV: "development",
         NODE_ENV: "development",
       }),
       stdio: ["ignore", "ignore", "pipe"],

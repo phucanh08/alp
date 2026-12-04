@@ -154,7 +154,7 @@ URLs, and isolated external links. The website adapter and corpus tests live in
 this policy. Installed-plugin descriptions in the app remain plain text.
 
 Use `host/owner/slug` for a registry at `https://host`, or set
-`PASEO_PLUGIN_REGISTRY` to change the default base (including a path prefix).
+`ALP_PLUGIN_REGISTRY` to change the default base (including a path prefix).
 Private registry credentials live in daemon config under
 `pluginRegistries: { "host": { "authorization": "Bearer token" } }`.
 Restart your daemon after changing these startup settings. Credentials go only to the registry,
@@ -237,9 +237,9 @@ Server contributions can write to stdout and stderr with normal Node logging. Pa
 entries for loading, ready, stopping, and stopped transitions. Compilation and load failures are
 recorded as stderr entries before a subprocess exists. Inspect the recent in-memory
 tail from the host plugin settings or with `paseo plugin logs <id>`. Git preparation commands are
-recorded in `$PASEO_HOME/daemon.log` before a plugin exists, rather than the plugin log tail. Reload, disable, and process
+recorded in `$ALP_HOME/daemon.log` before a plugin exists, rather than the plugin log tail. Reload, disable, and process
 failure retain the tail; removing the plugin clears it. Daemon restarts do not retain the tail, but
-structured copies remain in `$PASEO_HOME/daemon.log`. Plugin output can contain secrets, so do not
+structured copies remain in `$ALP_HOME/daemon.log`. Plugin output can contain secrets, so do not
 log credentials or tokens.
 
 ## Contribute behavior and UI

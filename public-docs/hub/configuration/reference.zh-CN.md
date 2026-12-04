@@ -1,12 +1,12 @@
 ---
 title: 触发器 YAML 参考
-description: .paseo/triggers/*.yml 中自包含 Hub 触发器文档的完整字段参考。
+description: .alp/triggers/*.yml 中自包含 Hub 触发器文档的完整字段参考。
 nav: 触发器 YAML 参考
 ---
 
 # 触发器 YAML 参考 {#trigger-yaml-reference}
 
-每个 `.paseo/triggers/<name>.yml` 文件定义一个自包含的 Hub 触发器。Hub 控制台的 YAML 视图和 `POST /api/v1/triggers/install` 接受相同的格式。
+每个 `.alp/triggers/<name>.yml` 文件定义一个自包含的 Hub 触发器。Hub 控制台的 YAML 视图和 `POST /api/v1/triggers/install` 接受相同的格式。
 
 ## 顶层字段 {#top-level-fields}
 

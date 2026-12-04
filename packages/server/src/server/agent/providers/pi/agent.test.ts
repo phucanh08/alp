@@ -147,7 +147,7 @@ function piAssistantEntry(id: string, parentId: string): PiSessionEntry {
 }
 
 function parseEntryCapture(notification: string): unknown {
-  const prefix = "PASEO_ENTRY_CAPTURE ";
+  const prefix = "ALP_ENTRY_CAPTURE ";
   expect(notification.startsWith(prefix)).toBe(true);
   return JSON.parse(notification.slice(prefix.length));
 }
@@ -2503,7 +2503,7 @@ describe("PiRpcAgentSession", () => {
     );
 
     expect(notifications).toEqual([
-      'PASEO_SUBMITTED_USER_ENTRY {"entry":{"id":"entry-new","parentId":"entry-old-assistant","text":"new prompt"}}',
+      'ALP_SUBMITTED_USER_ENTRY {"entry":{"id":"entry-new","parentId":"entry-old-assistant","text":"new prompt"}}',
     ]);
 
     await session.close();
@@ -4226,7 +4226,7 @@ describe("PiRpcAgentClient", () => {
         mcpServers: {
           paseo: {
             type: "http",
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           },
           localSecret: {
             type: "stdio",
@@ -4270,7 +4270,7 @@ describe("PiRpcAgentClient", () => {
           directTools: ["brave_llm_context"],
         },
         paseo: {
-          url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+          url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           auth: false,
           oauth: false,
         },
@@ -4299,7 +4299,7 @@ describe("PiRpcAgentClient", () => {
       client.createSession(
         createConfig({
           mcpServers: {
-            paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents" },
+            paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents" },
           },
         }),
         { env: { PI_CODING_AGENT_DIR: agentDir } },
@@ -4321,7 +4321,7 @@ describe("PiRpcAgentClient", () => {
         mcpServers: {
           paseo: {
             type: "http",
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
             headers: { Authorization: "Bearer token" },
           },
           local: { type: "stdio", command: "node", args: ["server.js"], env: { KEY: "`${x}`" } },
@@ -4335,7 +4335,7 @@ describe("PiRpcAgentClient", () => {
     const extensionPath = actualLaunch.extensionPaths[0]!;
     expect(await readRegisteredMcpServers(extensionPath)).toEqual({
       paseo: {
-        url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+        url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
         headers: { Authorization: "Bearer token" },
       },
       local: { command: "node", args: ["server.js"], env: { KEY: "`${x}`" } },
@@ -4379,7 +4379,7 @@ describe("PiRpcAgentClient", () => {
     ]);
     const session = await createClient(pi).createSession(
       createConfig({
-        mcpServers: { paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents" } },
+        mcpServers: { paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents" } },
       }),
       { env: { PI_CODING_AGENT_DIR: agentDir } },
     );
@@ -4413,7 +4413,7 @@ describe("PiRpcAgentClient", () => {
         mcpServers: {
           paseo: {
             type: "http",
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           },
         },
       }),
@@ -4441,8 +4441,8 @@ describe("PiRpcAgentClient history resume", () => {
     source: "extension",
     sourceInfo: { path: "builtin:mcp" },
   } as const;
-  const PASEO_MCP_SERVERS = {
-    paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents" },
+  const ALP_MCP_SERVERS = {
+    paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents" },
   } as const;
 
   interface ArchivedPiSession {
@@ -4693,7 +4693,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     pi.queueCommands([BUILTIN_MCP_COMMAND]);
 
     const session = await resumeArchived(createClient(pi), archived, "history", {
-      mcpServers: PASEO_MCP_SERVERS,
+      mcpServers: ALP_MCP_SERVERS,
     });
     onTestFinished(() => session.close());
 
@@ -4734,7 +4734,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     });
 
     const session = await resumeArchived(client, archived, "history", {
-      mcpServers: PASEO_MCP_SERVERS,
+      mcpServers: ALP_MCP_SERVERS,
     });
     onTestFinished(() => session.close());
 

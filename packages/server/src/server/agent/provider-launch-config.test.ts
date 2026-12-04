@@ -373,7 +373,7 @@ describe("createProviderEnv", () => {
     const sparse = sanitizeProviderEnvOverlay({
       SESSION_TOKEN: "session",
       CLAUDECODE: "parent",
-      PASEO_NODE_ENV: "development",
+      ALP_NODE_ENV: "development",
     });
     expect(sparse).toEqual({ SESSION_TOKEN: "session" });
 

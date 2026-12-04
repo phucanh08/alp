@@ -165,7 +165,7 @@ recalculations, paints and main-thread commits per second on a quiet running tur
 the indicator components, the loader's and the ring's cadence, the frames a ring draws beside an
 idle chat and beside a running tool call, whether the shimmer moves only on the ring's frames,
 reduced motion, and a hidden tab. Run it with
-`PASEO_RUNNING_INDICATORS_FRAMES=1` to also save reference frames of every indicator at fixed
+`ALP_RUNNING_INDICATORS_FRAMES=1` to also save reference frames of every indicator at fixed
 points of its cycle, for a pixel comparison across a change.
 
 To hold a turn in the running state without streaming, send the mock load-test agent

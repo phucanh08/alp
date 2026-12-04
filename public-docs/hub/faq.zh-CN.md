@@ -16,7 +16,7 @@ Hub 可以运行你已连接的 Paseo daemon 上配置的任意 Provider，包�
 
 ## 触发器保存在哪里？ {#where-do-triggers-live}
 
-你可以直接在 Hub 控制台的 **Triggers** 中创建和编辑触发器，也可以将它们作为自包含的 `.paseo/triggers/*.yml` 文件保存在仓库中，并通过 `paseo hub deploy` 部署。两种方式使用相同的 YAML 结构和校验。
+你可以直接在 Hub 控制台的 **Triggers** 中创建和编辑触发器，也可以将它们作为自包含的 `.alp/triggers/*.yml` 文件保存在仓库中，并通过 `paseo hub deploy` 部署。两种方式使用相同的 YAML 结构和校验。
 
 ## 一个组织可以连接多个 GitHub、Linear、Slack 或 Discord 工作区吗？ {#can-one-organization-connect-multiple-github-linear-slack-or-discord-workspaces}
 
@@ -48,7 +48,7 @@ GitHub、Slack 和 Discord 触发器支持 `from_users: ["*"]`，这是控制台
 
 ## 退出登录会断开我的 daemon 吗？ {#does-logging-out-disconnect-my-daemon}
 
-不会。CLI 登录是保存在 `PASEO_HOME` 下的个人凭据，而已注册的 daemon 持有自己的关系凭据。
+不会。CLI 登录是保存在 `ALP_HOME` 下的个人凭据，而已注册的 daemon 持有自己的关系凭据。
 
 交互式 `paseo hub logout` 会在删除登录前询问是否断开连接到同一 Hub 的 daemon。非交互式和 `--json` 退出登录除非传入 `--disconnect-daemon`，否则不会断开 daemon。
 

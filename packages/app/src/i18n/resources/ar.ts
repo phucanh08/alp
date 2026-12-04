@@ -2027,7 +2027,7 @@ export const ar: TranslationResources = {
       passwordSetSummary: "مضبوطة",
       passwordSetHint: "مطلوبة للاتصالات البعيدة",
       passwordEnvSummary: "مضبوطة عبر البيئة",
-      passwordEnvHint: "يتم التحكم بها عبر PASEO_PASSWORD على هذا المضيف",
+      passwordEnvHint: "يتم التحكم بها عبر ALP_PASSWORD على هذا المضيف",
     },
     password: {
       setTitle: "تعيين كلمة المرور",
@@ -3802,7 +3802,7 @@ export const ar: TranslationResources = {
         newScript: "نص جديد",
         editScript: "تحرير{{name}}",
         runAsService: "تشغيل كخدمة",
-        serviceHint: "يشرف Paseo على العملية ويعين منفذًا عبر $PASEO_PORT",
+        serviceHint: "يشرف Paseo على العملية ويعين منفذًا عبر $ALP_PORT",
         actions: {
           add: "إضافة البرنامج النصي",
           edit: "يحرر",

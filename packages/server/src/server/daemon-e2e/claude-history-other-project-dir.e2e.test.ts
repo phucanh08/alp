@@ -39,7 +39,7 @@ describe("daemon E2E - Claude history stored under another project folder", () =
 
   beforeEach(() => {
     tempRoot = mkdtempSync(path.join(tmpdir(), "claude-history-other-project-"));
-    paseoHomeRoot = path.join(tempRoot, "paseo-home");
+    paseoHomeRoot = path.join(tempRoot, "alp-home");
     configDir = path.join(tempRoot, "claude-config");
     transcriptCwd = path.join(tempRoot, "where-claude-started");
     agentCwd = path.join(tempRoot, "agent-cwd");

@@ -743,7 +743,7 @@ describe("agent MCP caller authorization policy", () => {
       PARENT_SERVER_ID_LABEL,
       "paseo.open-agent-tab.client-1",
       "paseo.schedule-id",
-      "PASEO.parent-agent-id",
+      "ALP.parent-agent-id",
     ]) {
       await expect(
         parentCatalog.executeTool("create_agent", {

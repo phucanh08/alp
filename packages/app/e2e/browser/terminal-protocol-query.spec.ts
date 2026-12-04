@@ -14,7 +14,7 @@ const OSC11_CAPTURE_SCRIPT = `
 let captured = Buffer.alloc(0);
 
 function finish() {
-  process.stdout.write("PASEO_OSC11_CAPTURE:" + JSON.stringify(captured.toString("latin1")) + "\\n");
+  process.stdout.write("ALP_OSC11_CAPTURE:" + JSON.stringify(captured.toString("latin1")) + "\\n");
   process.exit(0);
 }
 
@@ -305,17 +305,17 @@ test.describe("Terminal protocol queries", () => {
       const terminal = harness.terminalSurface(page);
       await terminal.pressSequentially("node osc11-capture.cjs\n", { delay: 0 });
 
-      await waitForTerminalContent(page, (text) => text.includes("PASEO_OSC11_CAPTURE:"), 10_000);
+      await waitForTerminalContent(page, (text) => text.includes("ALP_OSC11_CAPTURE:"), 10_000);
       await page.waitForTimeout(500);
 
       const text = await getTerminalBufferText(page);
       const captureLine =
-        text.split("\n").find((line) => line.includes("PASEO_OSC11_CAPTURE:")) ?? "";
+        text.split("\n").find((line) => line.includes("ALP_OSC11_CAPTURE:")) ?? "";
       const capturedMatches = captureLine.match(/\]11;rgb:[0-9a-f/]+/g) ?? [];
 
       expect(capturedMatches).toHaveLength(1);
       expect(browserOscReplies).toEqual([]);
-      const afterCapture = text.slice(text.indexOf("PASEO_OSC11_CAPTURE:") + captureLine.length);
+      const afterCapture = text.slice(text.indexOf("ALP_OSC11_CAPTURE:") + captureLine.length);
       expect(afterCapture).not.toContain("rgb:");
     } finally {
       await harness.killTerminal(terminalInstance.id);

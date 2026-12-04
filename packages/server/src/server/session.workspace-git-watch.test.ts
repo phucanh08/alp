@@ -280,7 +280,7 @@ function createSessionForWorkspaceGitWatchTests(options?: {
     tunnelManager: options?.tunnelManager,
     scriptRuntimeStore: options?.scriptRuntimeStore,
     onBranchChanged: options?.onBranchChanged,
-    getDaemonTcpPort: () => 6767,
+    getDaemonTcpPort: () => 6868,
   });
 
   asInternals<SessionInternals>(session).listAgentPayloads = async () => [];

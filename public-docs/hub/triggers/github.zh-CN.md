@@ -10,7 +10,7 @@ nav: GitHub
 
 ## 分拣新 issue {#triage-new-issues}
 
-`.paseo/triggers/triage-issue.yml`：
+`.alp/triggers/triage-issue.yml`：
 
 ```yaml
 name: triage-issue
@@ -45,7 +45,7 @@ run:
 
 ## 审查 Pull Request {#review-pull-requests}
 
-`.paseo/triggers/review-pr.yml`：
+`.alp/triggers/review-pr.yml`：
 
 ```yaml
 name: review-pr
@@ -85,7 +85,7 @@ Pull Request 上下文包含 `github.pull_request.draft` 和 `github.pull_reques
 
 ## 回复评论 {#respond-to-comments}
 
-`.paseo/triggers/respond-issue-comment.yml`：
+`.alp/triggers/respond-issue-comment.yml`：
 
 ```yaml
 name: respond-issue-comment
@@ -128,7 +128,7 @@ issue 评论使用 `github.issue_comment_created`，Pull Request 对话评论使
 
 ## 根据标签开始工作 {#start-work-on-a-label}
 
-`.paseo/triggers/implement-ready-issue.yml`：
+`.alp/triggers/implement-ready-issue.yml`：
 
 ```yaml
 name: implement-ready-issue

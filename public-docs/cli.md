@@ -72,14 +72,14 @@ A completed query exits with status `0`, including when individual reports are u
 `registrationId`, not their label.
 
 ```sh
-paseo --host localhost:6767 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
-paseo --host localhost:6767 host ls --json
-paseo --host localhost:6767 host inspect hst_123
-paseo --host localhost:6767 host update hst_123 --meta team=tools --remove-meta obsolete
-paseo --host localhost:6767 host update hst_123 --connection 'ssh://deploy@new-address'
-paseo --host localhost:6767 host disable hst_123
-paseo --host localhost:6767 host enable hst_123
-paseo --host localhost:6767 host rm hst_123
+paseo --host localhost:6868 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
+paseo --host localhost:6868 host ls --json
+paseo --host localhost:6868 host inspect hst_123
+paseo --host localhost:6868 host update hst_123 --meta team=tools --remove-meta obsolete
+paseo --host localhost:6868 host update hst_123 --connection 'ssh://deploy@new-address'
+paseo --host localhost:6868 host disable hst_123
+paseo --host localhost:6868 host enable hst_123
+paseo --host localhost:6868 host rm hst_123
 ```
 
 Add accepts TCP/host-and-port, `ws://`/`wss://`, local socket/pipe, SSH, and relay/pairing URLs.
@@ -98,7 +98,7 @@ Ask the daemon to inspect the provider environment it actually uses:
 ```bash
 paseo provider diagnostic claude
 paseo provider diagnostic codex --json
-paseo --host devbox:6767 provider diagnostic opencode
+paseo --host devbox:6868 provider diagnostic opencode
 ```
 
 The diagnostic includes the configured command, daemon `PATH` and shell, matching binaries, resolved path, version, model count, and provider status. Use the global `--host` option for a remote daemon. This is the same diagnostic shown under **Settings → your host → Providers → provider → Diagnostic report**.
@@ -122,7 +122,7 @@ From a human shell, a bare `paseo run` creates a new local workspace for the cur
 
 Worktree creation accepts `--worktree-mode branch-off|checkout-branch|checkout-pr` plus the matching `--new-branch`/`--base`, `--branch`, or `--pr-number`/`--forge` options. Use `--worktree-slug` to choose the managed directory slug.
 
-When an existing Paseo agent runs the same command, Paseo recognizes it through `PASEO_AGENT_ID`. Without explicit placement, the new agent becomes its subagent in the same workspace. `--workspace` can place that subagent elsewhere without changing its parent.
+When an existing Paseo agent runs the same command, Paseo recognizes it through `ALP_AGENT_ID`. Without explicit placement, the new agent becomes its subagent in the same workspace. `--workspace` can place that subagent elsewhere without changing its parent.
 
 Use `--output-schema` to return only matching JSON output. You can pass a schema file path or an inline JSON schema object. This mode cannot be used with `--no-wait`.
 
@@ -153,10 +153,10 @@ paseo project delete <project-id>
 
 `--reset` restores the name derived from the project directory. Deleting a project archives its active workspaces and removes the project from Paseo. It does not delete the project directory.
 
-For a local daemon, `paseo project create [path]` defaults to the current directory and resolves relative paths on the CLI machine. When you use the global `--host` option or `PASEO_HOST`, provide a path that the target daemon can access:
+For a local daemon, `paseo project create [path]` defaults to the current directory and resolves relative paths on the CLI machine. When you use the global `--host` option or `ALP_HOST`, provide a path that the target daemon can access:
 
 ```bash
-paseo --host devbox:6767 project create /srv/repos/api
+paseo --host devbox:6868 project create /srv/repos/api
 ```
 
 The remote daemon interprets that path on its own machine. See [Workspaces](/docs/workspaces) for how projects group working directories and sessions.
@@ -213,7 +213,7 @@ paseo workspace rename <workspace-id> --reset   # back to the branch or director
 paseo workspace archive <workspace-id>
 ```
 
-Inside an agent session, `PASEO_WORKSPACE_ID` holds the agent's own workspace ID, so an agent can run `paseo workspace rename "$PASEO_WORKSPACE_ID" "Auth rework"` or `paseo workspace archive "$PASEO_WORKSPACE_ID"` even when other workspaces share its directory.
+Inside an agent session, `ALP_WORKSPACE_ID` holds the agent's own workspace ID, so an agent can run `paseo workspace rename "$ALP_WORKSPACE_ID" "Auth rework"` or `paseo workspace archive "$ALP_WORKSPACE_ID"` even when other workspaces share its directory.
 
 Add `--forge <name>` to PR checkout when Paseo cannot infer the forge from the source checkout. See [Git worktrees](/docs/worktrees) for setup hooks and services.
 
@@ -324,7 +324,7 @@ paseo send <id> --behavior interrupt "stop and do this instead"
 
 Leave `--behavior` out unless the message cannot wait. The defaults depend on who sends:
 
-- From an agent (`PASEO_AGENT_ID` set), the default is `queue`. The message waits until the recipient's running turn ends. `--behavior steer` adds the message to the running turn, and `--behavior interrupt` stops the turn and starts a new one with the message. A steer or interrupt also delivers the messages you queued before it, in order.
+- From an agent (`ALP_AGENT_ID` set), the default is `queue`. The message waits until the recipient's running turn ends. `--behavior steer` adds the message to the running turn, and `--behavior interrupt` stops the turn and starts a new one with the message. A steer or interrupt also delivers the messages you queued before it, in order.
 - From a person, the default is `interrupt`. `--behavior steer` adds the message to the running turn instead.
 
 If the recipient's provider cannot steer, `steer` interrupts the running turn instead. With `--no-wait`, the output says what happened to an agent's message and how to deliver a queued message now.
@@ -412,12 +412,12 @@ The root aliases `start`, `status`, `restart`, `reload`, and `pair` use the same
 Use environment overrides with the foreground deployment command:
 
 ```bash
-PASEO_LISTEN=127.0.0.1:6799 PASEO_RELAY_ENABLED=false paseo daemon run --home ~/paseo-test
+ALP_LISTEN=127.0.0.1:6799 ALP_RELAY_ENABLED=false paseo daemon run --home ~/paseo-test
 ```
 
 It stays attached until the supervisor exits or you cancel, without a readiness timeout. Worker restart retains these launch inputs. Stop and relaunch the deployment to change them. If the home already has a live supervisor, `run` returns `already_running` without owning or launching a foreground process.
 
-Managed `start` ignores inherited daemon-setting overrides, including `PORT`, `PASEO_LISTEN`, relay, voice, and web UI settings. It preserves provider credentials and executable/runtime controls. `start --foreground` is removed; use `daemon run`. Former start/restart configuration flags such as `--port`, `--no-relay`, and `--web-ui` fail before side effects, with the corresponding `config set` migration. See [configuration edits](/docs/configuration#apply-changes).
+Managed `start` ignores inherited daemon-setting overrides, including `PORT`, `ALP_LISTEN`, relay, voice, and web UI settings. It preserves provider credentials and executable/runtime controls. `start --foreground` is removed; use `daemon run`. Former start/restart configuration flags such as `--port`, `--no-relay`, and `--web-ui` fail before side effects, with the corresponding `config set` migration. See [configuration edits](/docs/configuration#apply-changes).
 
 ### Select one daemon
 
@@ -428,11 +428,11 @@ Every daemon-connected CLI command accepts global `--home` or `--host`, before o
 | `--home`                                   | That local home, overriding both environment selectors |
 | `--host`                                   | That endpoint, overriding both environment selectors   |
 | Both flags, or conflicting duplicate flags | `TARGET_AMBIGUOUS`                                     |
-| Only `PASEO_HOME` or only `PASEO_HOST`     | The corresponding target                               |
+| Only `ALP_HOME` or only `ALP_HOST`         | The corresponding target                               |
 | Both environment selectors, without a flag | `TARGET_AMBIGUOUS`                                     |
-| Neither                                    | Default local home, `~/.paseo`                         |
+| Neither                                    | Default local home, `~/.alp`                           |
 
-Local-only `start`, `daemon run`, `config`, `onboard`, and `set-password` reject explicit `--host` and ignore `PASEO_HOST`. Endpoint operations retain TCP, Unix socket, Windows pipe, SSH, and pairing-offer transports. A host-side CLI controlling a container needs `--host` or `PASEO_HOST`.
+Local-only `start`, `daemon run`, `config`, `onboard`, and `set-password` reject explicit `--host` and ignore `ALP_HOST`. Endpoint operations retain TCP, Unix socket, Windows pipe, SSH, and pairing-offer transports. A host-side CLI controlling a container needs `--host` or `ALP_HOST`.
 
 Relay pairing connections allow up to 90 seconds for the initial handshake.
 
@@ -448,26 +448,26 @@ paseo hub permissions list     # Show what this Hub may do on this daemon
 paseo hub permissions grant hub.execute    # Let Hub automations run agents here
 paseo hub permissions revoke hub.execute   # Take it back
 paseo hub disconnect           # End it
-paseo hub deploy               # Validate and install .paseo/triggers/*.yml
+paseo hub deploy               # Validate and install .alp/triggers/*.yml
 paseo hub deploy --dry-run     # Validate without installing
 paseo hub deploy -p <project>   # Deploy an existing legacy project bundle
 paseo hub run <trigger> [prompt]  # Start a manual.run trigger
 paseo hub logout               # Remove the active stored CLI login
 ```
 
-Run `paseo hub deploy` from the repository root. By default, it reads every direct `.paseo/triggers/*.yml` file in deterministic path order and validates all triggers before installing them one at a time.
+Run `paseo hub deploy` from the repository root. By default, it reads every direct `.alp/triggers/*.yml` file in deterministic path order and validates all triggers before installing them one at a time.
 
 If an installation fails after earlier ones succeeded, the error lists the installed files. `--dry-run` validates without creating or activating revisions. Pass `-p, --project <slug>` for an existing legacy project bundle.
 
-`paseo hub login` opens the Hub approval page and stores an organization-scoped CLI credential under `PASEO_HOME`. In an interactive terminal, it offers to connect this daemon (default yes) and separately asks whether to grant `hub.execute` (default no).
+`paseo hub login` opens the Hub approval page and stores an organization-scoped CLI credential under `ALP_HOME`. In an interactive terminal, it offers to connect this daemon (default yes) and separately asks whether to grant `hub.execute` (default no).
 
 `--json` and non-TTY logins never prompt. The stored CLI login stays separate from the daemon relationship created by `connect`.
 
 `paseo hub init` requires a TTY, signs in and connects the daemon as needed, and selects a ready integration (or sends you to **Hub → Apps** if none is ready). It then prompts for an enabled provider on your daemon that exposes both a selectable model and at least one execution mode.
 
-Providers that report zero execution modes (such as Pi) are filtered out by `paseo hub init`, but can still be configured in the Hub dashboard or in `.paseo/triggers/*.yml` and deployed with `paseo hub deploy`.
+Providers that report zero execution modes (such as Pi) are filtered out by `paseo hub init`, but can still be configured in the Hub dashboard or in `.alp/triggers/*.yml` and deployed with `paseo hub deploy`.
 
-Setup next asks for the allowed sender identity (GitHub username, Slack member ID, or Discord user ID), validates the trigger against the connected daemon, writes `.paseo/triggers/<provider>-help.yml`, and asks whether to deploy. Replacing an existing starter file requires confirmation while preserving other trigger files. See the [generated starter trigger](/docs/hub/configuration#generated-starter-trigger).
+Setup next asks for the allowed sender identity (GitHub username, Slack member ID, or Discord user ID), validates the trigger against the connected daemon, writes `.alp/triggers/<provider>-help.yml`, and asks whether to deploy. Replacing an existing starter file requires confirmation while preserving other trigger files. See the [generated starter trigger](/docs/hub/configuration#generated-starter-trigger).
 
 `paseo hub run` starts a trigger that has a `manual.run` event:
 
@@ -479,14 +479,14 @@ RUN_ID=$(paseo hub run triage --prompt-file report.md --quiet)
 
 Set declared inputs with `-i name=value`, once per input. A value cannot contain spaces; put free text in the prompt or in `--prompt-file`. Hub receives inputs and prompt as one string, so `${{ paseo.prompt }}` starts with the `name=value` pairs, and pairs at the start of the prompt or prompt file set inputs too. If that text is untrusted, set every declared input with `-i`; Hub rejects a second value. In a terminal, omit the trigger to pick one, and answer for any required input you left out. Non-TTY, `--json`, and `--quiet` runs never prompt.
 
-The command exits `0` when Hub accepts the run. It does not wait for the run to finish; follow it under **Activity** in Hub. In CI, set `PASEO_HUB_URL` and `PASEO_HUB_API_KEY`. The key needs `runs:dispatch`; add `configuration:validate` so `-i` names are checked before the run starts. The sender name is `paseo-cli`; pass `--actor <name>` when the trigger's `filters.from_users` restricts senders. If you don't know whether Hub received a request, retry with the `--delivery-key` from the error so the run starts once. Hub keeps the first request sent with a key, so use a new key when you change anything.
+The command exits `0` when Hub accepts the run. It does not wait for the run to finish; follow it under **Activity** in Hub. In CI, set `ALP_HUB_URL` and `ALP_HUB_API_KEY`. The key needs `runs:dispatch`; add `configuration:validate` so `-i` names are checked before the run starts. The sender name is `paseo-cli`; pass `--actor <name>` when the trigger's `filters.from_users` restricts senders. If you don't know whether Hub received a request, retry with the `--delivery-key` from the error so the run starts once. Hub keeps the first request sent with a key, so use a new key when you change anything.
 
 Interactive `paseo hub logout` checks for a daemon connected to the same Hub and asks whether to disconnect it before deleting the login. JSON and non-interactive logouts never prompt or disconnect unless you pass `--disconnect-daemon` (with optional `--force`). If disconnection fails, the login stays intact.
 
 Every Hub command resolves its destination and credentials in order:
 
-- Origin precedence: explicit `[url]` or `--hub`, then `PASEO_HUB_URL`, then the active stored login, then `https://hub.paseo.sh`.
-- Credential precedence: `--api-key <secret>`, then `PASEO_HUB_API_KEY`, then a stored login matching the exact resolved origin.
+- Origin precedence: explicit `[url]` or `--hub`, then `ALP_HUB_URL`, then the active stored login, then `https://hub.paseo.sh`.
+- Credential precedence: `--api-key <secret>`, then `ALP_HUB_API_KEY`, then a stored login matching the exact resolved origin.
 - API keys passed via flags or environment variables are never written to disk, and stored credentials are never sent to another origin.
 
 Human output prints the resolved destination before each action, while `--json` writes machine-readable output including the normalized Hub origin. Diagnostics name file paths without printing contents or credentials.
@@ -514,7 +514,7 @@ paseo --host 'https://app.paseo.sh/#offer=eyJ2IjoyLC...' ls
 paseo --host "$OFFER_URL" run "fix the failing tests"
 ```
 
-You can also set it once via `PASEO_HOST` instead of passing `--host` on every command. An explicit flag overrides the environment variable.
+You can also set it once via `ALP_HOST` instead of passing `--host` on every command. An explicit flag overrides the environment variable.
 
 ## Multi-agent workflows
 

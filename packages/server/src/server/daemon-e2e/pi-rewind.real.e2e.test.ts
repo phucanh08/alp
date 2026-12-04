@@ -76,7 +76,7 @@ interface PiTurn {
 
 function piPrompt(input: PiTurn): string {
   return [
-    `PASEO_PI_REWIND_PROMPT_${input.promptToken}.`,
+    `ALP_PI_REWIND_PROMPT_${input.promptToken}.`,
     "Remember this marker for the conversation.",
     ...(input.filler ? [`Ignore this filler: ${input.filler}`] : []),
     `Reply exactly: ${input.doneToken}`,

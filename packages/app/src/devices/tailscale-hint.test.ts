@@ -23,10 +23,10 @@ describe("the Tailscale row's hint", () => {
     expect(hint({ ip: null, address: null, state: "unavailable", lockedBy: "launch" })).toBe(
       "Tailscale is not running on this host",
     );
-    expect(hint({ ...off, state: "waiting", address: "100.101.102.103:6767" })).toBe(
+    expect(hint({ ...off, state: "waiting", address: "100.101.102.103:6868" })).toBe(
       "Waiting for Tailscale to start on this host",
     );
-    expect(hint({ ...off, state: "on", address: "100.101.102.103:6767", lockedBy: "main" })).toBe(
+    expect(hint({ ...off, state: "on", address: "100.101.102.103:6868", lockedBy: "main" })).toBe(
       "Always on, because this host already accepts Tailscale connections",
     );
     expect(hint({ ...off, lockedBy: "launch" })).toBe(

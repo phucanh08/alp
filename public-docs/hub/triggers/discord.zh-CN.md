@@ -10,7 +10,7 @@ nav: Discord
 
 请先在 **Integrations** 下连接 Discord 服务器（自托管 Hub 请先配置 [Discord 应用](/docs/hub/self-hosting/discord-app)）。
 
-`.paseo/triggers/discord-help.yml`：
+`.alp/triggers/discord-help.yml`：
 
 ```yaml
 name: discord-help

@@ -55,23 +55,23 @@ describe("buildWorkspaceServiceEnv", () => {
       }),
     ).toEqual({
       HOST: "127.0.0.1",
-      PASEO_PORT: "5173",
-      PASEO_URL: "http://localhost:5173",
-      PASEO_SERVICE_API_PORT: "4000",
-      PASEO_SERVICE_API_URL: "http://localhost:4000",
-      PASEO_SERVICE_WEB_PORT: "5173",
-      PASEO_SERVICE_WEB_URL: "http://localhost:5173",
+      ALP_PORT: "5173",
+      ALP_URL: "http://localhost:5173",
+      ALP_SERVICE_API_PORT: "4000",
+      ALP_SERVICE_API_URL: "http://localhost:4000",
+      ALP_SERVICE_WEB_PORT: "5173",
+      ALP_SERVICE_WEB_URL: "http://localhost:5173",
     });
   });
 
-  it("omits PORT while keeping PASEO_PORT", () => {
+  it("omits PORT while keeping ALP_PORT", () => {
     const env = buildWorkspaceServiceEnv({
       scriptName: "daemon",
       daemonListenHost: null,
       peers: [{ scriptName: "daemon", port: 5173 }],
     });
 
-    expect(env.PASEO_PORT).toBe("5173");
+    expect(env.ALP_PORT).toBe("5173");
     expect(env).not.toHaveProperty("PORT");
   });
 

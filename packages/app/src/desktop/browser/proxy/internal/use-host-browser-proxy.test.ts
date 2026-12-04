@@ -99,7 +99,7 @@ describe("resolveBrowserProxyPaneState", () => {
     const supportedRouting = {
       kind: "remote" as const,
       support: "supported" as const,
-      target: "tcp://10.0.0.5:6767",
+      target: "tcp://10.0.0.5:6868",
     };
 
     expect(
@@ -266,7 +266,7 @@ describe("resolveBrowserProxyPaneState", () => {
     const supportedRouting = {
       kind: "remote" as const,
       support: "supported" as const,
-      target: "tcp://10.0.0.5:6767",
+      target: "tcp://10.0.0.5:6868",
     };
     const base = {
       hostLabel: "devbox",

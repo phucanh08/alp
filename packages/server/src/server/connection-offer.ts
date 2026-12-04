@@ -52,7 +52,7 @@ export function encodeOfferToFragmentUrl(args: {
 }
 
 function getPrimaryLanIp(): string | null {
-  const override = process.env.PASEO_PRIMARY_LAN_IP?.trim();
+  const override = process.env.ALP_PRIMARY_LAN_IP?.trim();
   if (override) return override;
 
   const nets = os.networkInterfaces();

@@ -36,7 +36,7 @@ Each default is a match on the model id or name, so the first enabled provider t
 
 In Manual mode, Paseo tries only your configured models, in your order. It never adds the built-in defaults or the selected model, so your prompts and diffs only go to providers you chose. If every configured model fails, generation fails: workspace titles and branch names are not generated, and commits and pull requests get placeholder text. Pick a model that works for these tasks.
 
-Every failure is written to `$PASEO_HOME/daemon.log` (`~/.paseo/daemon.log` by default) with the provider, the model and the error. Look there when a manual model doesn't produce titles, branch names, commit messages or pull request text.
+Every failure is written to `$ALP_HOME/daemon.log` (`~/.alp/daemon.log` by default) with the provider, the model and the error. Look there when a manual model doesn't produce titles, branch names, commit messages or pull request text.
 
 ## Choose a model
 
@@ -44,7 +44,7 @@ Open **Settings → Host → Workspaces** and select **Automatic** or **Manual**
 
 ## Configure a custom fallback order
 
-To use more than one model in Manual mode, list them in `agents.metadataGeneration.providers` in `~/.paseo/config.json`. Paseo tries your entries in order and nothing else. An empty list means Automatic.
+To use more than one model in Manual mode, list them in `agents.metadataGeneration.providers` in `~/.alp/config.json`. Paseo tries your entries in order and nothing else. An empty list means Automatic.
 
 ```json
 {
@@ -69,7 +69,7 @@ The Settings screen replaces only the first entry and preserves the rest of a cu
 
 ## Host-wide instructions
 
-To guide all metadata generated on a host, open **Settings → Host → Workspaces** and edit **Instructions** under **Metadata generation**, or set `agents.metadataGeneration.instructions` in `~/.paseo/config.json`.
+To guide all metadata generated on a host, open **Settings → Host → Workspaces** and edit **Instructions** under **Metadata generation**, or set `agents.metadataGeneration.instructions` in `~/.alp/config.json`.
 
 ```json
 {

@@ -20,7 +20,7 @@ nav: Linear
 
 ## 回复 issue 评论 {#respond-to-issue-comments}
 
-将以下内容保存为 `.paseo/triggers/linear-help.yml`，替换连接 slug 和用户 UUID，并将 `run.target` 设为[已连接的 daemon](/docs/hub/daemons)：
+将以下内容保存为 `.alp/triggers/linear-help.yml`，替换连接 slug 和用户 UUID，并将 `run.target` 设为[已连接的 daemon](/docs/hub/daemons)：
 
 ```yaml
 name: linear-help

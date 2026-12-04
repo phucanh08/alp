@@ -72,11 +72,11 @@ Choose your local Hub endpoint (`http://localhost:3000`) and select your Slack c
 | Your Slack member ID                    | Your Slack ID, such as `U01234567`. Only listed users can trigger the bot.                                                       |
 | Deploy now?                             | Yes, to validate and install the trigger in Hub.                                                                                 |
 
-Providers that advertise zero execution modes (such as Pi) are skipped by `paseo hub init`, but you can configure them in the Hub dashboard or in `.paseo/triggers/*.yml` and deploy with `paseo hub deploy`.
+Providers that advertise zero execution modes (such as Pi) are skipped by `paseo hub init`, but you can configure them in the Hub dashboard or in `.alp/triggers/*.yml` and deploy with `paseo hub deploy`.
 
 See [Find your Slack IDs](/docs/hub/triggers/slack#find-your-slack-ids) to copy your member ID.
 
-Setup validates the agent configuration against your connected daemon, writes `.paseo/triggers/slack-help.yml`, and deploys it. If you skip deployment during setup, run `paseo hub deploy` from the repository root when ready.
+Setup validates the agent configuration against your connected daemon, writes `.alp/triggers/slack-help.yml`, and deploys it. If you skip deployment during setup, run `paseo hub deploy` from the repository root when ready.
 
 You can also create and edit triggers directly in the Hub dashboard under **Triggers**.
 
@@ -96,7 +96,7 @@ If nothing runs, check [Activity](/docs/hub/activity) to tell a filtered mention
 
 - [How Hub works](/docs/hub/concepts) explains integrations, daemons, triggers, and continuation.
 - [Triggers](/docs/hub/triggers) lists all event sources, including GitHub, Linear, schedules, and webhooks.
-- [Generated starter trigger](/docs/hub/configuration#generated-starter-trigger) walks through `.paseo/triggers/slack-help.yml`.
+- [Generated starter trigger](/docs/hub/configuration#generated-starter-trigger) walks through `.alp/triggers/slack-help.yml`.
 - [Hub security](/docs/hub/security) explains host boundaries and safe allowlists before you add more users or permissions.
 
 Hub stores local data under `~/.local/share/paseo-hub` by default. See [Self-hosting](/docs/hub/self-hosting) when you are ready for PostgreSQL or a public HTTPS deployment.

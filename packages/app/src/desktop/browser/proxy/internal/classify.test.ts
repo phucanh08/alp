@@ -31,7 +31,7 @@ describe("loopback URL classification", () => {
 
   it("matches only http/https loopback URLs", () => {
     expect(isLoopbackBrowserUrl("http://localhost:5173")).toBe(true);
-    expect(isLoopbackBrowserUrl("https://app.localhost:6767/dashboard")).toBe(true);
+    expect(isLoopbackBrowserUrl("https://app.localhost:6868/dashboard")).toBe(true);
     expect(isLoopbackBrowserUrl("http://127.0.0.1:3000/api")).toBe(true);
     expect(isLoopbackBrowserUrl("http://[::1]:8080")).toBe(true);
 
@@ -44,14 +44,14 @@ describe("loopback URL classification", () => {
 
 describe("classifyHostBrowserRouting", () => {
   const remoteTcp: HostConnection = {
-    id: "direct:10.0.0.5:6767",
+    id: "direct:10.0.0.5:6868",
     type: "directTcp",
-    endpoint: "10.0.0.5:6767",
+    endpoint: "10.0.0.5:6868",
   };
   const localTcp: HostConnection = {
-    id: "direct:127.0.0.1:6767",
+    id: "direct:127.0.0.1:6868",
     type: "directTcp",
-    endpoint: "127.0.0.1:6767",
+    endpoint: "127.0.0.1:6868",
   };
   const localSocket: HostConnection = {
     id: "socket:/tmp/paseo.sock",
@@ -63,7 +63,7 @@ describe("classifyHostBrowserRouting", () => {
     type: "remoteSsh",
     host: "devbox",
     sshPort: 2222,
-    daemonPort: 6767,
+    daemonPort: 6868,
   };
   const relayConn: HostConnection = {
     id: "relay:relay.paseo.sh",
@@ -92,8 +92,8 @@ describe("classifyHostBrowserRouting", () => {
         connections: [localTcp],
         activeConnection: {
           type: "directTcp",
-          endpoint: "127.0.0.1:6767",
-          display: "127.0.0.1:6767",
+          endpoint: "127.0.0.1:6868",
+          display: "127.0.0.1:6868",
         },
         activeConnectionId: localTcp.id,
         connectionStatus: "online",
@@ -110,8 +110,8 @@ describe("classifyHostBrowserRouting", () => {
         connections: [remoteTcp],
         activeConnection: {
           type: "directTcp",
-          endpoint: "10.0.0.5:6767",
-          display: "10.0.0.5:6767",
+          endpoint: "10.0.0.5:6868",
+          display: "10.0.0.5:6868",
         },
         activeConnectionId: remoteTcp.id,
         connectionStatus: "online",
@@ -121,7 +121,7 @@ describe("classifyHostBrowserRouting", () => {
     ).toEqual({
       kind: "remote",
       support: "supported",
-      target: "tcp://10.0.0.5:6767",
+      target: "tcp://10.0.0.5:6868",
     });
 
     expect(extractBrowserProxyTarget("remote-ssh", remoteSsh)).toBe("ssh://devbox:2222");
@@ -138,8 +138,8 @@ describe("classifyHostBrowserRouting", () => {
         connections: [remoteTcp],
         activeConnection: {
           type: "directTcp",
-          endpoint: "10.0.0.5:6767",
-          display: "10.0.0.5:6767",
+          endpoint: "10.0.0.5:6868",
+          display: "10.0.0.5:6868",
         },
         activeConnectionId: remoteTcp.id,
         connectionStatus: "online",
@@ -198,7 +198,7 @@ describe("classifyHostBrowserRouting", () => {
     const supportedRemote = {
       kind: "remote" as const,
       support: "supported" as const,
-      target: "tcp://10.0.0.5:6767",
+      target: "tcp://10.0.0.5:6868",
     };
     const oldRemote = { kind: "remote" as const, support: "daemon_update_required" as const };
     const local = { kind: "local" as const };
@@ -274,17 +274,17 @@ describe("classifyHostBrowserRouting for routed hosts", () => {
   it("routes through a loopback TCP origin instead of treating the routed host as local", () => {
     const origin: BrowserRoutingHost = {
       ...localSocketOrigin,
-      connections: [{ id: "direct:127.0.0.1:6767", type: "directTcp", endpoint: "127.0.0.1:6767" }],
+      connections: [{ id: "direct:127.0.0.1:6868", type: "directTcp", endpoint: "127.0.0.1:6868" }],
       activeConnection: {
         type: "directTcp",
-        endpoint: "127.0.0.1:6767",
-        display: "127.0.0.1:6767",
+        endpoint: "127.0.0.1:6868",
+        display: "127.0.0.1:6868",
       },
-      activeConnectionId: "direct:127.0.0.1:6767",
+      activeConnectionId: "direct:127.0.0.1:6868",
     };
     expect(classify({}, origin)).toMatchObject({
       support: "supported",
-      target: { via: "tcp://127.0.0.1:6767", serverId: "srv-b" },
+      target: { via: "tcp://127.0.0.1:6868", serverId: "srv-b" },
     });
   });
 
@@ -301,10 +301,10 @@ describe("classifyHostBrowserRouting for routed hosts", () => {
     expect(
       classify(
         {},
-        remote({ id: "tcp", type: "directTcp", endpoint: "a.example:6767", useTls: true }),
+        remote({ id: "tcp", type: "directTcp", endpoint: "a.example:6868", useTls: true }),
       ),
     ).toMatchObject({
-      target: { via: "tcp://a.example:6767?ssl=true", originPassword: "origin-secret" },
+      target: { via: "tcp://a.example:6868?ssl=true", originPassword: "origin-secret" },
     });
     expect(
       classify({}, remote({ id: "ssh", type: "remoteSsh", host: "me@a", sshPort: 2222 })),
@@ -386,7 +386,7 @@ describe("toBrowserRoutingHost", () => {
     label: "A",
     appearance: defaultHostAppearance(),
     lifecycle: {},
-    connections: [{ id: "tcp", type: "directTcp", endpoint: "a.example:6767" }],
+    connections: [{ id: "tcp", type: "directTcp", endpoint: "a.example:6868" }],
     preferredConnectionId: null,
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-01T00:00:00.000Z",
@@ -398,7 +398,7 @@ describe("toBrowserRoutingHost", () => {
         serverId: "srv-a",
         profile,
         snapshot: {
-          activeConnection: { type: "directTcp", endpoint: "a.example:6767", display: "a" },
+          activeConnection: { type: "directTcp", endpoint: "a.example:6868", display: "a" },
           activeConnectionId: "tcp",
           connectionStatus: "online",
         },
@@ -408,7 +408,7 @@ describe("toBrowserRoutingHost", () => {
       serverId: "srv-a",
       password: "origin-secret",
       connections: profile.connections,
-      activeConnection: { type: "directTcp", endpoint: "a.example:6767", display: "a" },
+      activeConnection: { type: "directTcp", endpoint: "a.example:6868", display: "a" },
       activeConnectionId: "tcp",
       connectionStatus: "online",
       features: { networkTunnel: true, routedNetworkTunnel: true },

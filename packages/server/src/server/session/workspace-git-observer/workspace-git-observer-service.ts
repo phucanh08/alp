@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import type pino from "pino";
-import { PASEO_CONFIG_FILE_NAME } from "../../../utils/paseo-config-file.js";
+import { ALP_CONFIG_FILE_NAME } from "../../../utils/paseo-config-file.js";
 import { workspaceFileObserver, type FileObserver } from "../../file-explorer/observer.js";
 import type { WorkspaceDescriptorPayload } from "../../messages.js";
 import type {
@@ -107,7 +107,7 @@ export function createWorkspaceGitObserverService(deps: {
     void (async () => {
       try {
         const subscription = await configObserver.subscribe(
-          { cwd, path: PASEO_CONFIG_FILE_NAME },
+          { cwd, path: ALP_CONFIG_FILE_NAME },
           refresh,
         );
         if (released) {

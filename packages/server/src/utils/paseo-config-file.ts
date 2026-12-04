@@ -20,9 +20,9 @@ export {
   type ProjectConfigRpcError,
 } from "@alp/protocol/paseo-config-schema";
 
-export const PASEO_CONFIG_FILE_NAME = "paseo.json";
+export const ALP_CONFIG_FILE_NAME = "paseo.json";
 // Configuration is deliberately small. Bound both IO and main-thread JSON/schema work.
-export const MAX_PASEO_CONFIG_BYTES = 256 * 1024;
+export const MAX_ALP_CONFIG_BYTES = 256 * 1024;
 
 export type ReadPaseoConfigForEditResult =
   | { ok: true; config: PaseoConfigRaw | null; revision: PaseoConfigRevision | null }
@@ -40,7 +40,7 @@ export interface WritePaseoConfigForEditInput {
 }
 
 export function resolvePaseoConfigPath(repoRoot: string): string {
-  return join(repoRoot, PASEO_CONFIG_FILE_NAME);
+  return join(repoRoot, ALP_CONFIG_FILE_NAME);
 }
 
 function revision(stats: Stats): PaseoConfigRevision {
@@ -62,8 +62,8 @@ export async function statPaseoConfigPath(repoRoot: string): Promise<PaseoConfig
 }
 
 function admit(stats: Stats): void {
-  if (!stats.isFile() || stats.size > MAX_PASEO_CONFIG_BYTES) {
-    throw new Error(`paseo.json must be a regular file of at most ${MAX_PASEO_CONFIG_BYTES} bytes`);
+  if (!stats.isFile() || stats.size > MAX_ALP_CONFIG_BYTES) {
+    throw new Error(`paseo.json must be a regular file of at most ${MAX_ALP_CONFIG_BYTES} bytes`);
   }
 }
 
@@ -224,14 +224,14 @@ class ProjectConfigOwner {
       try {
         const openedStats = await handle.stat();
         admit(openedStats);
-        const bytes = Buffer.alloc(MAX_PASEO_CONFIG_BYTES + 1);
+        const bytes = Buffer.alloc(MAX_ALP_CONFIG_BYTES + 1);
         let length = 0;
         while (length < bytes.length) {
           const { bytesRead } = await handle.read(bytes, length, bytes.length - length, null);
           if (bytesRead === 0) break;
           length += bytesRead;
         }
-        if (length > MAX_PASEO_CONFIG_BYTES) throw new Error("paseo.json exceeds byte limit");
+        if (length > MAX_ALP_CONFIG_BYTES) throw new Error("paseo.json exceeds byte limit");
         // Never publish bytes under a revision that did not describe the opened file.
         if (fingerprint(await handle.stat()) !== fingerprint(openedStats)) {
           throw new Error("paseo.json changed while reading; retry the operation");
@@ -273,10 +273,10 @@ class ProjectConfigOwner {
       const { edit: parsed, runtime } = await validateConfig(input.config);
       if (!parsed.success) return { ok: false, error: { code: "invalid_project_config" } };
       const content = `${JSON.stringify(parsed.data, null, 2)}\n`;
-      if (Buffer.byteLength(content) > MAX_PASEO_CONFIG_BYTES) {
+      if (Buffer.byteLength(content) > MAX_ALP_CONFIG_BYTES) {
         return { ok: false, error: { code: "invalid_project_config" } };
       }
-      const tempPath = join(root, `.${PASEO_CONFIG_FILE_NAME}.${process.pid}.${randomUUID()}.tmp`);
+      const tempPath = join(root, `.${ALP_CONFIG_FILE_NAME}.${process.pid}.${randomUUID()}.tmp`);
       try {
         await writeFile(tempPath, content, { flag: "wx" });
         const savedStats = await stat(tempPath);

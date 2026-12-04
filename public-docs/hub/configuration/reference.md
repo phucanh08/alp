@@ -1,6 +1,6 @@
 ---
 title: Trigger YAML reference
-description: Complete field reference for Hub self-contained trigger documents in .paseo/triggers/*.yml.
+description: Complete field reference for Hub self-contained trigger documents in .alp/triggers/*.yml.
 nav: Trigger YAML reference
 order: 74
 category: Hub
@@ -8,7 +8,7 @@ category: Hub
 
 # Trigger YAML reference
 
-Each `.paseo/triggers/<name>.yml` file defines one self-contained Hub trigger. The Hub dashboard YAML view and `POST /api/v1/triggers/install` accept the same format.
+Each `.alp/triggers/<name>.yml` file defines one self-contained Hub trigger. The Hub dashboard YAML view and `POST /api/v1/triggers/install` accept the same format.
 
 ## Top-level fields
 

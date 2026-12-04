@@ -10,7 +10,7 @@ nav: Slack
 
 请先在 **Integrations** 下连接 Slack 工作区（自托管 Hub 请先配置 [Slack 应用](/docs/hub/self-hosting/slack-app)），并将机器人邀请到它监听的频道。
 
-`.paseo/triggers/slack-help.yml`：
+`.alp/triggers/slack-help.yml`：
 
 ```yaml
 name: slack-help

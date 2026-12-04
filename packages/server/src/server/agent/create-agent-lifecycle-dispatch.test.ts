@@ -51,7 +51,7 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
   const tempDir = mkdtempSync(path.join(tmpdir(), "lifecycle-dispatch-"));
   cleanupPaths.push(tempDir);
   const repoDir = path.join(tempDir, "repo");
-  const paseoHome = path.join(tempDir, ".paseo");
+  const paseoHome = path.join(tempDir, ".alp");
   mkdirSync(repoDir, { recursive: true });
   execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
   execFileSync("git", ["config", "user.email", "test@getpaseo.local"], {
@@ -64,7 +64,7 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
     JSON.stringify({
       worktree: {
         teardown: [
-          `node -e "require('fs').writeFileSync(process.env.PASEO_SOURCE_CHECKOUT_PATH + '/${markerName}', 'ran')"`,
+          `node -e "require('fs').writeFileSync(process.env.ALP_SOURCE_CHECKOUT_PATH + '/${markerName}', 'ran')"`,
         ],
       },
     }),

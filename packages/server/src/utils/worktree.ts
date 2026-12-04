@@ -77,11 +77,11 @@ export interface CreatedWorktree extends WorktreeConfig {
 
 export interface WorktreeRuntimeEnv {
   [key: string]: string;
-  PASEO_SOURCE_CHECKOUT_PATH: string;
-  PASEO_ROOT_PATH: string;
-  PASEO_WORKTREE_PATH: string;
-  PASEO_BRANCH_NAME: string;
-  PASEO_WORKTREE_PORT: string;
+  ALP_SOURCE_CHECKOUT_PATH: string;
+  ALP_ROOT_PATH: string;
+  ALP_WORKTREE_PATH: string;
+  ALP_BRANCH_NAME: string;
+  ALP_WORKTREE_PORT: string;
 }
 
 export interface WorktreeSetupCommandResult {
@@ -856,12 +856,12 @@ export async function resolveWorktreeRuntimeEnv(options: {
     // Source checkout path is the original git repo root (shared across worktrees), not the
     // worktree itself. This allows setup scripts to copy local files (e.g. .env) from the
     // source checkout.
-    PASEO_SOURCE_CHECKOUT_PATH: repoRootPath,
+    ALP_SOURCE_CHECKOUT_PATH: repoRootPath,
     // Backward-compatible alias.
-    PASEO_ROOT_PATH: repoRootPath,
-    PASEO_WORKTREE_PATH: options.worktreePath,
-    PASEO_BRANCH_NAME: branchName,
-    PASEO_WORKTREE_PORT: String(worktreePort),
+    ALP_ROOT_PATH: repoRootPath,
+    ALP_WORKTREE_PATH: options.worktreePath,
+    ALP_BRANCH_NAME: branchName,
+    ALP_WORKTREE_PORT: String(worktreePort),
   };
 }
 
@@ -891,12 +891,12 @@ export async function runWorktreeTeardownCommands(options: {
     // Source checkout path is the original git repo root (shared across worktrees), not the
     // worktree itself. This allows lifecycle scripts to copy or clean resources using paths
     // from the source checkout.
-    PASEO_SOURCE_CHECKOUT_PATH: repoRootPath,
+    ALP_SOURCE_CHECKOUT_PATH: repoRootPath,
     // Backward-compatible alias.
-    PASEO_ROOT_PATH: repoRootPath,
-    PASEO_WORKTREE_PATH: options.worktreePath,
-    PASEO_BRANCH_NAME: branchName,
-    ...(worktreePort !== null ? { PASEO_WORKTREE_PORT: String(worktreePort) } : {}),
+    ALP_ROOT_PATH: repoRootPath,
+    ALP_WORKTREE_PATH: options.worktreePath,
+    ALP_BRANCH_NAME: branchName,
+    ...(worktreePort !== null ? { ALP_WORKTREE_PORT: String(worktreePort) } : {}),
   };
 
   // One deadline covers every command. Reaching it counts as failure and keeps the worktree.

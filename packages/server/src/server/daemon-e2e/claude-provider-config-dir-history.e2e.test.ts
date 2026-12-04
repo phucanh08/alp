@@ -31,7 +31,7 @@ describe("daemon E2E - Claude history lives in the provider's CLAUDE_CONFIG_DIR"
 
   beforeEach(() => {
     tempRoot = mkdtempSync(path.join(tmpdir(), "claude-provider-config-dir-"));
-    paseoHomeRoot = path.join(tempRoot, "paseo-home");
+    paseoHomeRoot = path.join(tempRoot, "alp-home");
     providerConfigDir = path.join(tempRoot, "custom-claude-dir");
     cwd = path.join(tempRoot, "repo");
     mkdirSync(paseoHomeRoot, { recursive: true });

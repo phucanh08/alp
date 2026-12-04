@@ -21,7 +21,7 @@ export interface ParsedBrowserPartition {
 }
 
 export const DEFAULT_BROWSER_PROFILE_SLUG = "default";
-export const PASEO_BROWSER_PROFILE_PARTITION = "persist:paseo-browser";
+export const ALP_BROWSER_PROFILE_PARTITION = "persist:paseo-browser";
 
 const PERSIST = "persist:";
 const LOCAL_PROFILE_PREFIX = "paseo-profile-";
@@ -49,7 +49,7 @@ export function getBrowserPartition(route: BrowserRoute, profileSlug: string): s
   }
   if (route.kind === "local") {
     return isDefault
-      ? PASEO_BROWSER_PROFILE_PARTITION
+      ? ALP_BROWSER_PROFILE_PARTITION
       : `${PERSIST}${LOCAL_PROFILE_PREFIX}${profileSlug}`;
   }
   const hostPartition = `${PERSIST}${HOST_PREFIX}${hostKey(route.serverId)}`;
@@ -61,7 +61,7 @@ export function parseBrowserPartition(partition: unknown): ParsedBrowserPartitio
   if (typeof partition !== "string" || !partition.startsWith(PERSIST)) {
     return null;
   }
-  if (partition === PASEO_BROWSER_PROFILE_PARTITION) {
+  if (partition === ALP_BROWSER_PROFILE_PARTITION) {
     return { route: "local", profileSlug: DEFAULT_BROWSER_PROFILE_SLUG };
   }
   const name = partition.slice(PERSIST.length);

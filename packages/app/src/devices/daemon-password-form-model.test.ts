@@ -147,7 +147,7 @@ describe("daemon password form model", () => {
       shouldSyncHostProfilePassword({
         localCredentialAuth: true,
         connections: [
-          { id: "direct:127.0.0.1:6767", type: "directTcp", endpoint: "127.0.0.1:6767" },
+          { id: "direct:127.0.0.1:6868", type: "directTcp", endpoint: "127.0.0.1:6868" },
         ],
       }),
     ).toBe(false);
@@ -157,7 +157,7 @@ describe("daemon password form model", () => {
       shouldSyncHostProfilePassword({
         localCredentialAuth: true,
         connections: [
-          { id: "direct:127.0.0.1:6767", type: "directTcp", endpoint: "127.0.0.1:6767" },
+          { id: "direct:127.0.0.1:6868", type: "directTcp", endpoint: "127.0.0.1:6868" },
           {
             id: "relay:relay.paseo.sh:443",
             type: "relay",
@@ -173,7 +173,7 @@ describe("daemon password form model", () => {
       shouldSyncHostProfilePassword({
         localCredentialAuth: false,
         connections: [
-          { id: "direct:127.0.0.1:6767", type: "directTcp", endpoint: "127.0.0.1:6767" },
+          { id: "direct:127.0.0.1:6868", type: "directTcp", endpoint: "127.0.0.1:6868" },
         ],
       }),
     ).toBe(true);

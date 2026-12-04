@@ -80,7 +80,7 @@ paseo heartbeat update <id> --cron "*/10 * * * *"
 paseo heartbeat delete <id>
 ```
 
-更新 heartbeat 只会改变它的 cron 节奏和可选的时区。它的目标和提示词保持不变。heartbeat 命令需要 `PASEO_AGENT_ID`，Paseo 会在 Agent 会话中设置它。
+更新 heartbeat 只会改变它的 cron 节奏和可选的时区。它的目标和提示词保持不变。heartbeat 命令需要 `ALP_AGENT_ID`，Paseo 会在 Agent 会话中设置它。
 
 heartbeat 需要原始的 `--cron` 表达式。下文的 `--every` 预设只适用于新建 Agent 的定时任务。
 

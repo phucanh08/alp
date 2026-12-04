@@ -29,7 +29,7 @@ Paseo starts the daemon locally, then asks whether to enable the end-to-end encr
 
 The daemon can also serve the browser web app itself, so you can use the full UI without the hosted app. See [Self-hosting the web UI](/docs/web-ui).
 
-Configuration and local state live under `PASEO_HOME` (defaults to `~/.paseo`).
+Configuration and local state live under `ALP_HOME` (defaults to `~/.alp`).
 
 ## Docker
 
@@ -37,14 +37,14 @@ For servers, dev boxes, NAS devices, or homelab hosts, run the official image:
 
 ```bash
 docker run -d --name paseo \
-  -p 6767:6767 \
-  -e PASEO_PASSWORD=change-me \
-  -v "$PWD/paseo-home:/home/paseo" \
+  -p 6868:6868 \
+  -e ALP_PASSWORD=change-me \
+  -v "$PWD/alp-home:/home/paseo" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
 
-Then open `http://localhost:6767`.
+Then open `http://localhost:6868`.
 
 The image runs the daemon and serves the bundled web UI. It does not bundle agent CLIs, so extend it with the agents you use. See [Docker](/docs/docker) for Compose, reverse proxy, agent install, and security examples.
 

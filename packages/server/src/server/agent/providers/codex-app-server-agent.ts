@@ -153,7 +153,7 @@ import {
   CodexProviderOptionsSchema,
   type CodexProviderOptions,
 } from "./codex/options.js";
-import { PASEO_MCP_SERVER_NAME } from "../runtime-mcp-config.js";
+import { ALP_MCP_SERVER_NAME } from "../runtime-mcp-config.js";
 
 function assertChildWithPipes(
   child: ChildProcess,
@@ -6231,8 +6231,8 @@ export class CodexAppServerAgentSession implements AgentSession {
       }
     }
     let configured = applyCodexToolPolicy(innerConfig, this.config.toolPolicy);
-    if (this.deps.voiceToolsEnabled && this.config.mcpServers?.[PASEO_MCP_SERVER_NAME]) {
-      configured = applyCodexMcpToolApproval(configured, PASEO_MCP_SERVER_NAME, "speak");
+    if (this.deps.voiceToolsEnabled && this.config.mcpServers?.[ALP_MCP_SERVER_NAME]) {
+      configured = applyCodexMcpToolApproval(configured, ALP_MCP_SERVER_NAME, "speak");
     }
     return Object.keys(configured).length > 0 ? configured : null;
   }

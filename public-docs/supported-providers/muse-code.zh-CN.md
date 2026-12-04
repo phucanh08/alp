@@ -41,7 +41,7 @@ Muse Code 内置于 Paseo 且默认启用。请使用 Muse 1.3.0 或更高版本
 | `sandbox.network` | `"proxy-only"` | 沙箱网络策略：`"proxy-only"`、`"restricted"` 或 `"enabled"`。禁用沙箱时，Muse 允许完全的网络访问。 |
 | `trustWorkspace`  | `true`         | 允许 Muse 加载项目规则、技能和配置。                                                               |
 
-要为所有 Muse Agent 更改默认值，请在 daemon 主机的 `~/.paseo/config.json` 中配置 `agents.providers.muse.options`：
+要为所有 Muse Agent 更改默认值，请在 daemon 主机的 `~/.alp/config.json` 中配置 `agents.providers.muse.options`：
 
 ```json
 {

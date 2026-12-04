@@ -53,7 +53,7 @@ function ScheduleChrome() {
         <WindowTrafficLights />
         <div className="flex min-w-0 items-center gap-1.5 font-mono text-[11.5px] text-white/65">
           <Clock className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-          <span className="wrap-anywhere">.paseo/triggers/daily-ci-optimizer.yml</span>
+          <span className="wrap-anywhere">.alp/triggers/daily-ci-optimizer.yml</span>
         </div>
       </div>
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-green/50 bg-brand-green/20 px-2 py-0.5 text-[10.5px] font-medium text-accent-text">

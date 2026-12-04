@@ -11,23 +11,23 @@ import { stripAppImageRuntimeEnv as stripFromProcess } from "../utils/spawn.js";
 
 describe("paseo env contract", () => {
   const ELECTRON_RUN_AS_NODE = "ELECTRON_RUN_AS_NODE";
-  const PASEO_NODE_ENV = "PASEO_NODE_ENV";
+  const ALP_NODE_ENV = "ALP_NODE_ENV";
   const baseEnv = {
     [ELECTRON_RUN_AS_NODE]: "1",
     ELECTRON_NO_ATTACH_CONSOLE: "1",
     NODE_ENV: "development",
     PATH: "/usr/bin",
-    PASEO_AGENT_ID: "agent-123",
-    PASEO_DESKTOP_MANAGED: "1",
-    [PASEO_NODE_ENV]: "production",
-    PASEO_SUPERVISED: "1",
+    ALP_AGENT_ID: "agent-123",
+    ALP_DESKTOP_MANAGED: "1",
+    [ALP_NODE_ENV]: "production",
+    ALP_SUPERVISED: "1",
     ESBUILD_BINARY_PATH: "/Applications/Paseo.app/Contents/Resources/app.asar.unpacked/esbuild",
   };
   const runtimeControlEnvKeys = [
     "ELECTRON_RUN_AS_NODE",
-    "PASEO_NODE_ENV",
-    "PASEO_DESKTOP_MANAGED",
-    "PASEO_SUPERVISED",
+    "ALP_NODE_ENV",
+    "ALP_DESKTOP_MANAGED",
+    "ALP_SUPERVISED",
     "ELECTRON_NO_ATTACH_CONSOLE",
     "ESBUILD_BINARY_PATH",
   ] as const;
@@ -40,10 +40,10 @@ describe("paseo env contract", () => {
       ELECTRON_NO_ATTACH_CONSOLE: "1",
       NODE_ENV: "development",
       PATH: "/usr/bin",
-      PASEO_DESKTOP_MANAGED: "1",
-      [PASEO_NODE_ENV]: "production",
-      PASEO_SUPERVISED: "1",
-      PASEO_AGENT_ID: "agent-123",
+      ALP_DESKTOP_MANAGED: "1",
+      [ALP_NODE_ENV]: "production",
+      ALP_SUPERVISED: "1",
+      ALP_AGENT_ID: "agent-123",
     });
   });
 
@@ -52,9 +52,9 @@ describe("paseo env contract", () => {
       ELECTRON_NO_ATTACH_CONSOLE: "1",
       ELECTRON_RUN_AS_NODE: "0",
       EXTRA_VALUE: "from-overlay",
-      PASEO_DESKTOP_MANAGED: "1",
-      PASEO_NODE_ENV: "test",
-      PASEO_SUPERVISED: "1",
+      ALP_DESKTOP_MANAGED: "1",
+      ALP_NODE_ENV: "test",
+      ALP_SUPERVISED: "1",
       PATH: "/custom/bin",
     });
 
@@ -62,7 +62,7 @@ describe("paseo env contract", () => {
       expect(env[key]).toBeUndefined();
     }
     expect(env.NODE_ENV).toBe("development");
-    expect(env.PASEO_AGENT_ID).toBe("agent-123");
+    expect(env.ALP_AGENT_ID).toBe("agent-123");
     expect(env.PATH).toBe("/custom/bin");
   });
 
@@ -77,17 +77,17 @@ describe("paseo env contract", () => {
   test("builds external command env without process.execPath special-casing", () => {
     const env = createExternalCommandProcessEnv(process.execPath, baseEnv, {
       ELECTRON_RUN_AS_NODE: "0",
-      PASEO_NODE_ENV: "test",
+      ALP_NODE_ENV: "test",
     });
 
     expect(env[ELECTRON_RUN_AS_NODE]).toBeUndefined();
     expect(env.NODE_ENV).toBe("development");
-    expect(env.PASEO_AGENT_ID).toBe("agent-123");
+    expect(env.ALP_AGENT_ID).toBe("agent-123");
     expect(env.PATH).toBe("/usr/bin");
     expect(env.ELECTRON_NO_ATTACH_CONSOLE).toBeUndefined();
-    expect(env.PASEO_DESKTOP_MANAGED).toBeUndefined();
-    expect(env[PASEO_NODE_ENV]).toBeUndefined();
-    expect(env.PASEO_SUPERVISED).toBeUndefined();
+    expect(env.ALP_DESKTOP_MANAGED).toBeUndefined();
+    expect(env[ALP_NODE_ENV]).toBeUndefined();
+    expect(env.ALP_SUPERVISED).toBeUndefined();
   });
 
   test("builds self node command with Electron node mode", () => {
@@ -100,9 +100,9 @@ describe("paseo env contract", () => {
     expect(command.env[ELECTRON_RUN_AS_NODE]).toBe("1");
     expect(command.env.CUSTOM).toBe("value");
     expect(command.env.ELECTRON_NO_ATTACH_CONSOLE).toBeUndefined();
-    expect(command.env.PASEO_DESKTOP_MANAGED).toBeUndefined();
-    expect(command.env[PASEO_NODE_ENV]).toBeUndefined();
-    expect(command.env.PASEO_SUPERVISED).toBeUndefined();
+    expect(command.env.ALP_DESKTOP_MANAGED).toBeUndefined();
+    expect(command.env[ALP_NODE_ENV]).toBeUndefined();
+    expect(command.env.ALP_SUPERVISED).toBeUndefined();
   });
 
   test("does not add Electron node mode for non-execPath commands", () => {
@@ -115,10 +115,10 @@ describe("paseo env contract", () => {
 
   test("does not use user NODE_ENV as Paseo runtime mode", () => {
     expect(resolvePaseoNodeEnv({ NODE_ENV: "development" })).toBeUndefined();
-    expect(resolvePaseoNodeEnv({ NODE_ENV: "development", PASEO_NODE_ENV: "production" })).toBe(
+    expect(resolvePaseoNodeEnv({ NODE_ENV: "development", ALP_NODE_ENV: "production" })).toBe(
       "production",
     );
-    expect(resolvePaseoNodeEnv({ NODE_ENV: "test", PASEO_NODE_ENV: "local" })).toBeUndefined();
+    expect(resolvePaseoNodeEnv({ NODE_ENV: "test", ALP_NODE_ENV: "local" })).toBeUndefined();
   });
 
   test.runIf(process.platform === "linux")(

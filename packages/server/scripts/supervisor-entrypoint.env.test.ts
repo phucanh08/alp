@@ -31,7 +31,7 @@ test.runIf(loaderKey && loaderEnv)(
     `,
     );
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !key.startsWith("PASEO_")),
+      Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_")),
     );
     // Start from a parent environment that does not already list the speech library directory.
     const envLoaderKey =
@@ -50,7 +50,7 @@ test.runIf(loaderKey && loaderEnv)(
           ...env,
           HOME: root,
           USERPROFILE: root,
-          PASEO_HOME: path.join(root, "home"),
+          ALP_HOME: path.join(root, "home"),
           NODE_OPTIONS: `--import=${pathToFileURL(preloadPath).href}`,
         },
         stdio: ["ignore", "pipe", "pipe"],

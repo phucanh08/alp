@@ -535,7 +535,7 @@ async function collectCandidates(
   return { candidates: Array.from(candidates.values()), tableError: null };
 }
 
-// A terminal's programs inherit PASEO_TERMINAL_ID (terminal-manager.ts) from its PTY program.
+// A terminal's programs inherit ALP_TERMINAL_ID (terminal-manager.ts) from its PTY program.
 // A process in a later session that happens to reuse the session id does not carry it.
 async function proveTerminalMember(
   inspector: TerminalWorkerProcessInspector,
@@ -552,10 +552,10 @@ async function proveTerminalMember(
     };
   }
   if (environment === null) return { status: "gone" };
-  if (environment.includes(`PASEO_TERMINAL_ID=${terminalId}`)) return { status: "owned" };
+  if (environment.includes(`ALP_TERMINAL_ID=${terminalId}`)) return { status: "owned" };
   // Another terminal's id proves the process belongs elsewhere. No id at all proves nothing: a
   // job started with a scrubbed environment (`env -i`) can still be this terminal's.
-  return environment.some((entry) => entry.startsWith("PASEO_TERMINAL_ID="))
+  return environment.some((entry) => entry.startsWith("ALP_TERMINAL_ID="))
     ? { status: "unrelated", reason: "environment carries another terminal's id" }
     : { status: "unknown", reason: "its environment carries no terminal id" };
 }

@@ -174,7 +174,7 @@ function makeCheckoutSession(options?: {
     checkoutDiffManager:
       options?.diff ?? createFakeDiffSubscriber({ cwd: "", files: [], error: null }).subscriber,
     gitMetadataGenerator,
-    paseoHome: options?.paseoHome ?? "/tmp/paseo-home",
+    paseoHome: options?.paseoHome ?? "/tmp/alp-home",
     worktreesRoot: undefined,
     logger: pino({ level: "silent" }),
   });

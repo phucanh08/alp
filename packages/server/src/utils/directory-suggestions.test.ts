@@ -945,13 +945,13 @@ describe("relative typed-entry configuration", () => {
   });
 
   it("suffix mode resolves explicit hidden file paths without broad hidden traversal", async () => {
-    const targetPath = path.join(workspaceDir, ".dev", "paseo-home", "daemon.log");
+    const targetPath = path.join(workspaceDir, ".dev", "alp-home", "daemon.log");
     mkdirSync(path.dirname(targetPath), { recursive: true });
     writeFileSync(targetPath, "daemon log\n");
 
     const results = await searchRelativeDirectoryEntries({
       cwd: workspaceDir,
-      query: ".dev/paseo-home/daemon.log",
+      query: ".dev/alp-home/daemon.log",
       limit: 20,
       includeFiles: true,
       includeDirectories: false,
@@ -959,7 +959,7 @@ describe("relative typed-entry configuration", () => {
       maxEntriesScanned: 1,
     });
 
-    expect(results).toEqual([{ path: ".dev/paseo-home/daemon.log", kind: "file" }]);
+    expect(results).toEqual([{ path: ".dev/alp-home/daemon.log", kind: "file" }]);
   });
 
   it("resolves an exact gitignored path while keeping it out of discovery results", async () => {

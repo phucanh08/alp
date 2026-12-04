@@ -676,7 +676,7 @@ describe("mountBrowserAutomationHandler", () => {
       readHostBrowserRouting: () => ({
         kind: "remote",
         support: "supported",
-        target: "tcp://10.0.0.5:6767",
+        target: "tcp://10.0.0.5:6868",
       }),
       prepareHostBrowserPartition: async (serverId) => {
         preparedServers.push(serverId);
@@ -834,7 +834,7 @@ describe("mountBrowserAutomationHandler", () => {
       readHostBrowserRouting: () => ({
         kind: "remote",
         support: "supported",
-        target: "tcp://10.0.0.5:6767",
+        target: "tcp://10.0.0.5:6868",
       }),
     });
     remoteHarness.receive(uploadRequest);

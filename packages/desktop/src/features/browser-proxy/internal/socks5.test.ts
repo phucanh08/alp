@@ -77,12 +77,12 @@ describe("SOCKS5 handshake", () => {
     const methodReply = await readBytes(client, 2);
     expect(Array.from(methodReply)).toEqual([0x05, 0x00]);
 
-    // Send domain CONNECT for web.localhost:6767 + pipelined "GET /"
+    // Send domain CONNECT for web.localhost:6868 + pipelined "GET /"
     const domain = Buffer.from("web.localhost", "utf8");
     const req = Buffer.concat([
       Buffer.from([0x05, 0x01, 0x00, 0x03, domain.length]),
       domain,
-      Buffer.from([0x1a, 0x6f]), // 6767
+      Buffer.from([0x1a, 0x6f]), // 6868
       Buffer.from("GET /"),
     ]);
     client.write(req.subarray(0, 6));
@@ -90,7 +90,7 @@ describe("SOCKS5 handshake", () => {
 
     const result = await handshakePromise;
     expect(result.host).toBe("web.localhost");
-    expect(result.port).toBe(6767);
+    expect(result.port).toBe(6868);
     expect(result.leftover.toString("utf8")).toBe("GET /");
 
     writeSocks5Reply(server, Socks5ReplyCode.Succeeded);

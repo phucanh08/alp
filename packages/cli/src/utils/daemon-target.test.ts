@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 test("explicit selectors win over both environment selectors", () => {
-  const env = { PASEO_HOME: "/tmp/a", PASEO_HOST: "unused:12345" };
+  const env = { ALP_HOME: "/tmp/a", ALP_HOST: "unused:12345" };
   expect(selectDaemonTarget({ home: "/tmp/b" }, env)).toEqual({ kind: "instance", home: "/tmp/b" });
   expect(selectDaemonTarget({ host: "chosen:23456" }, env)).toEqual({
     kind: "endpoint",
@@ -24,26 +24,27 @@ test("explicit selectors win over both environment selectors", () => {
 
 test("slow relay connections get the full handshake budget, including status probes", () => {
   const relay = { kind: "endpoint", host: "relay://relay.example:443/srv?key=key" } as const;
-  const direct = { kind: "endpoint", host: "127.0.0.1:6767" } as const;
+  const direct = { kind: "endpoint", host: "127.0.0.1:6868" } as const;
   expect(defaultConnectTimeout(relay)).toBe(90_000);
   expect(defaultConnectTimeout(relay, 1_500)).toBe(90_000);
   expect(defaultConnectTimeout(direct)).toBe(15_000);
   expect(defaultConnectTimeout(direct, 1_500)).toBe(1_500);
 });
 
-test("endpoint connections resolve local credentials from PASEO_HOME", () => {
+test("endpoint connections resolve local credentials from ALP_HOME", () => {
   expect(
     resolveClientPaseoHome(
-      { kind: "endpoint", host: "localhost:6767" },
-      { PASEO_HOME: "/tmp/custom-home" },
+      { kind: "endpoint", host: "localhost:6868" },
+      { ALP_HOME: "/tmp/custom-home" },
     ),
   ).toBe("/tmp/custom-home");
 });
 
 test("local operations ignore routing environment but reject an explicit endpoint", () => {
-  expect(
-    selectDaemonTarget({}, { PASEO_HOME: "/tmp/b", PASEO_HOST: "unused:12345" }, true),
-  ).toEqual({ kind: "instance", home: "/tmp/b" });
+  expect(selectDaemonTarget({}, { ALP_HOME: "/tmp/b", ALP_HOST: "unused:12345" }, true)).toEqual({
+    kind: "instance",
+    home: "/tmp/b",
+  });
   expect(() => selectDaemonTarget({ host: "chosen:23456" }, {}, true)).toThrow();
 });
 
@@ -64,16 +65,16 @@ test("a pairing offer without a URL prefix still redacts its key", () => {
     v: 2,
     serverId: "srv_example",
     daemonPublicKeyB64: "example-secret",
-    relay: { endpoint: "localhost:6767", useTls: false },
+    relay: { endpoint: "localhost:6868", useTls: false },
   };
   const host = `#offer=${Buffer.from(JSON.stringify(offer)).toString("base64url")}`;
   expect(describeDaemonTarget({ kind: "endpoint", host })).toBe(
-    "relay://localhost:6767/srv_example",
+    "relay://localhost:6868/srv_example",
   );
 });
 
 test("malformed endpoint diagnostics never expose the supplied credential", () => {
-  const target = { kind: "endpoint" as const, host: "alice:example-secret@localhost:6767" };
+  const target = { kind: "endpoint" as const, host: "alice:example-secret@localhost:6868" };
   expect(describeDaemonTarget(target)).not.toContain("example-secret");
   for (const message of [
     `Invalid connection ${target.host}`,
@@ -94,42 +95,42 @@ test("TLS guidance keeps port 80 from the bare endpoint", () => {
 
 test("CLI selects an explicit password before a matching local credential and never sends the latter remotely", async () => {
   const home = await mkdtemp(join(tmpdir(), "paseo-cli-credential-"));
-  const previousPassword = process.env.PASEO_PASSWORD;
-  delete process.env.PASEO_PASSWORD;
+  const previousPassword = process.env.ALP_PASSWORD;
+  delete process.env.ALP_PASSWORD;
   try {
     const token = "a".repeat(43);
-    await writeFile(join(home, "paseo.pid"), JSON.stringify({ listen: "127.0.0.1:6767" }));
+    await writeFile(join(home, "paseo.pid"), JSON.stringify({ listen: "127.0.0.1:6868" }));
     await writeFile(join(home, "local-credential"), token);
-    expect(resolveDaemonCredential("tcp://localhost:6767", home)).toEqual({
+    expect(resolveDaemonCredential("tcp://localhost:6868", home)).toEqual({
       kind: "localCredential",
       token,
     });
-    expect(resolveDaemonCredential("tcp://remote.example:6767", home)).toBeNull();
-    expect(resolveDaemonCredential("tcp://localhost:6767?password=explicit", home)).toEqual({
+    expect(resolveDaemonCredential("tcp://remote.example:6868", home)).toBeNull();
+    expect(resolveDaemonCredential("tcp://localhost:6868?password=explicit", home)).toEqual({
       kind: "password",
       password: "explicit",
     });
-    process.env.PASEO_PASSWORD = "from-env";
+    process.env.ALP_PASSWORD = "from-env";
     expect(
-      resolveDaemonCredential("tcp://localhost:6767", home, { preferLocalCredential: true }),
+      resolveDaemonCredential("tcp://localhost:6868", home, { preferLocalCredential: true }),
     ).toEqual({
       kind: "localCredential",
       token,
     });
     expect(
-      resolveDaemonCredential("tcp://remote.example:6767", home, { preferLocalCredential: true }),
+      resolveDaemonCredential("tcp://remote.example:6868", home, { preferLocalCredential: true }),
     ).toEqual({
       kind: "password",
       password: "from-env",
     });
   } finally {
-    if (previousPassword === undefined) delete process.env.PASEO_PASSWORD;
-    else process.env.PASEO_PASSWORD = previousPassword;
+    if (previousPassword === undefined) delete process.env.ALP_PASSWORD;
+    else process.env.ALP_PASSWORD = previousPassword;
     await rm(home, { recursive: true, force: true });
   }
 });
 
-test.each(["/tmp/paseo.sock", "\\\\.\\pipe\\paseo", "localhost:6767", "[::1]:6767", "6767"])(
+test.each(["/tmp/paseo.sock", "\\\\.\\pipe\\paseo", "localhost:6868", "[::1]:6868", "6868"])(
   "validated bare target %s keeps its spelling in command hints",
   (host) => {
     expect(describeDaemonTarget({ kind: "endpoint", host })).toBe(host);
@@ -155,7 +156,7 @@ test("validated URI command hints preserve their transport address without crede
   expect(
     describeDaemonTarget({
       kind: "endpoint",
-      host: "tcp://localhost:6767?daemonPort=example-secret&ssl=example-secret",
+      host: "tcp://localhost:6868?daemonPort=example-secret&ssl=example-secret",
     }),
   ).not.toContain("example-secret");
 });

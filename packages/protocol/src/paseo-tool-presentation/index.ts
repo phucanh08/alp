@@ -1,6 +1,6 @@
 import type { ToolCallDetail } from "../agent-types.js";
 import { getPaseoToolLeafName, isPaseoToolName } from "../tool-name-normalization.js";
-import { getPaseoToolEntry, PASEO_TOOL_CATALOG, type PaseoToolName } from "./catalog.js";
+import { getPaseoToolEntry, ALP_TOOL_CATALOG, type PaseoToolName } from "./catalog.js";
 import { toSummaryText } from "./summary-text.js";
 
 export { legacyAgentNotificationToolCall } from "./agent-message.js";
@@ -24,7 +24,7 @@ export interface PaseoToolDisplay {
   summary?: string;
 }
 
-export const PASEO_TOOL_NAMES = Object.keys(PASEO_TOOL_CATALOG) as readonly PaseoToolName[];
+export const ALP_TOOL_NAMES = Object.keys(ALP_TOOL_CATALOG) as readonly PaseoToolName[];
 
 /** Returns null for tools outside the Paseo namespace. */
 export function buildPaseoToolDisplay(input: PaseoToolDisplayInput): PaseoToolDisplay | null {

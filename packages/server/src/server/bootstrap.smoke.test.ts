@@ -431,7 +431,7 @@ describe("paseo daemon bootstrap", () => {
 
   test("stores timelines in paseo.db and serves them after a restart without loading the agent", async () => {
     const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-timeline-restart-"));
-    const paseoHome = path.join(paseoHomeRoot, ".paseo");
+    const paseoHome = path.join(paseoHomeRoot, ".alp");
     const obsoleteTimelineDirectory = path.join(paseoHome, "agent-timelines");
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-timeline-agent-"));
     await mkdir(obsoleteTimelineDirectory, { recursive: true });
@@ -485,7 +485,7 @@ describe("paseo daemon bootstrap", () => {
 
   test("reload applies live HTTP, MCP, Git, provider, relay, and app policies", async () => {
     const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-config-reload-runtime-"));
-    const paseoHome = path.join(paseoHomeRoot, ".paseo");
+    const paseoHome = path.join(paseoHomeRoot, ".alp");
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-config-reload-agent-"));
     await mkdir(paseoHome, { recursive: true });
@@ -680,7 +680,7 @@ describe("paseo daemon bootstrap", () => {
 
   test("logs a startup deprecation warning when daemon.serviceProxy is configured and boots cleanly", async () => {
     const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-service-proxy-deprecated-"));
-    const paseoHome = path.join(paseoHomeRoot, ".paseo");
+    const paseoHome = path.join(paseoHomeRoot, ".alp");
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     await mkdir(paseoHome, { recursive: true });
     await writeFile(
@@ -913,7 +913,7 @@ describe("paseo daemon bootstrap", () => {
   // SQLite removes paseo.db's WAL file when the last connection closes cleanly.
   test("closes paseo.db when the daemon fails to start", async () => {
     const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-failed-start-"));
-    const paseoHome = path.join(paseoHomeRoot, ".paseo");
+    const paseoHome = path.join(paseoHomeRoot, ".alp");
     // A directory where the keypair file belongs makes construction throw after paseo.db opens.
     const keyPairPath = path.join(paseoHome, "daemon-keypair.json");
     await mkdir(path.join(keyPairPath, "blocked"), { recursive: true });
@@ -1022,7 +1022,7 @@ describe("paseo daemon bootstrap", () => {
 
   test("relay config changes during Hub enrollment reach the live runtime", async () => {
     const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-relay-startup-"));
-    const paseoHome = path.join(paseoHomeRoot, ".paseo");
+    const paseoHome = path.join(paseoHomeRoot, ".alp");
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     await mkdir(paseoHome, { recursive: true });
     await writeFile(
@@ -1141,7 +1141,7 @@ describe("paseo daemon bootstrap", () => {
     await new Promise<void>((resolve) => occupiedMain.listen(mainPort, "127.0.0.1", resolve));
 
     const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-main-rollback-"));
-    const paseoHome = path.join(paseoHomeRoot, ".paseo");
+    const paseoHome = path.join(paseoHomeRoot, ".alp");
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const pluginDirectory = path.join(paseoHomeRoot, "plugin");
     const pluginPidPath = path.join(pluginDirectory, "plugin.pid");
@@ -1250,7 +1250,7 @@ export default function contribute(plugin: unknown) {
 
   test("starts when OpenAI speech provider is configured without credentials", async () => {
     const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-openai-config-"));
-    const paseoHome = path.join(paseoHomeRoot, ".paseo");
+    const paseoHome = path.join(paseoHomeRoot, ".alp");
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     await mkdir(paseoHome, { recursive: true });
 
@@ -1341,23 +1341,23 @@ export default function contribute(plugin: unknown) {
   });
 
   test("parses whitespace-padded numeric port strings", () => {
-    expect(parseListenString(" 6767 ")).toEqual({
+    expect(parseListenString(" 6868 ")).toEqual({
       type: "tcp",
       host: "127.0.0.1",
-      port: 6767,
+      port: 6868,
     });
   });
 
   test("parses IPv6 listen targets correctly", () => {
-    expect(parseListenString("[::1]:6767")).toEqual({
+    expect(parseListenString("[::1]:6868")).toEqual({
       type: "tcp",
       host: "::1",
-      port: 6767,
+      port: 6868,
     });
-    expect(parseListenString("[::]:6767")).toEqual({
+    expect(parseListenString("[::]:6868")).toEqual({
       type: "tcp",
       host: "::",
-      port: 6767,
+      port: 6868,
     });
   });
 
@@ -1365,7 +1365,7 @@ export default function contribute(plugin: unknown) {
     // A Windows drive path like C:\daemon must NOT be silently parsed as TCP
     // (split(":") would yield host="C" and port="\\daemon" which is nonsensical).
     expect(() => parseListenString(String.raw`C:\daemon`)).toThrow();
-    expect(() => parseListenString(String.raw`D:\Users\foo\.paseo\daemon.sock`)).toThrow();
+    expect(() => parseListenString(String.raw`D:\Users\foo\.alp\daemon.sock`)).toThrow();
     // Single-letter "host" with no valid port is not a valid listen string
     expect(() => parseListenString(String.raw`C:\some\path`)).toThrow();
   });
@@ -1404,7 +1404,7 @@ export default function contribute(plugin: unknown) {
         await daemon.start();
         await client.connect();
         const extra = `127.0.0.1:${await findFreePort()}`;
-        await persist(`127.0.0.1:6767,${extra}`);
+        await persist(`127.0.0.1:6868,${extra}`);
         expect(await client.reloadDaemonConfig()).toMatchObject({
           appliedPaths: [],
           restartRequiredPaths: ["daemon.listen"],
@@ -1427,7 +1427,7 @@ export default function contribute(plugin: unknown) {
     "generates a relay pairing offer for unix socket listeners",
     async () => {
       const paseoHomeRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-socket-relay-"));
-      const paseoHome = path.join(paseoHomeRoot, ".paseo");
+      const paseoHome = path.join(paseoHomeRoot, ".alp");
       const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
       const socketPath = path.join(paseoHomeRoot, "run", "paseo.sock,127.0.0.1:12345");
       await mkdir(path.dirname(socketPath), { recursive: true });
@@ -1585,10 +1585,10 @@ function probeWebSocketConnection(
 test("disabled recovery closes stale active records without resuming sessions", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "paseo-stale-status-"));
   const logger = pino({ level: "silent" });
-  const storagePath = path.join(root, ".paseo", "agents");
+  const storagePath = path.join(root, ".alp", "agents");
   const storage = new AgentStorage(storagePath, logger);
   const timestamp = "2025-01-01T00:00:00.000Z";
-  const registryDir = path.join(root, ".paseo", "projects");
+  const registryDir = path.join(root, ".alp", "projects");
   await new FileBackedProjectRegistry(path.join(registryDir, "projects.json"), logger).upsert(
     createPersistedProjectRecord({
       projectId: "existing-project",
@@ -1893,7 +1893,7 @@ export default function contribute(server: { registerProvider(p: ProviderRegistr
   );
 
   const paseoHomeRoot = path.join(root, "home");
-  const paseoHome = path.join(paseoHomeRoot, ".paseo");
+  const paseoHome = path.join(paseoHomeRoot, ".alp");
   const logger = pino({ level: "silent" });
   const storage = new AgentStorage(path.join(paseoHome, "agents"), logger);
   const agentId = randomUUID();

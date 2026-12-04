@@ -2065,7 +2065,7 @@ export const ptBR: TranslationResources = {
       passwordSetSummary: "Definida",
       passwordSetHint: "Obrigatória para conexões remotas",
       passwordEnvSummary: "Definida pelo ambiente",
-      passwordEnvHint: "Controlada por PASEO_PASSWORD neste host",
+      passwordEnvHint: "Controlada por ALP_PASSWORD neste host",
     },
     password: {
       setTitle: "Definir senha",
@@ -3824,7 +3824,7 @@ export const ptBR: TranslationResources = {
         newScript: "Novo script",
         editScript: "Editar {{name}}",
         runAsService: "Executar como serviço",
-        serviceHint: "O Paseo supervisiona o processo e atribui uma porta via $PASEO_PORT",
+        serviceHint: "O Paseo supervisiona o processo e atribui uma porta via $ALP_PORT",
         actions: {
           add: "Adicionar script",
           edit: "Editar",

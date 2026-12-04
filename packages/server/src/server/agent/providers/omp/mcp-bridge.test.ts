@@ -156,7 +156,7 @@ describe("OMP MCP host tools", () => {
         },
       },
       undefined,
-      { PASEO_AGENT_ID: "agent-123", OMP_MCP_PRECEDENCE: "launch" },
+      { ALP_AGENT_ID: "agent-123", OMP_MCP_PRECEDENCE: "launch" },
     );
     try {
       const runtime = omp.runtime();

@@ -52,8 +52,7 @@ try {
   // Test 2: wait requires id argument
   {
     console.log("Test 2: wait requires id argument");
-    const result =
-      await $`PASEO_HOME=${paseoHome} npx paseo --host localhost:${port} wait`.nothrow();
+    const result = await $`ALP_HOME=${paseoHome} npx paseo --host localhost:${port} wait`.nothrow();
     assert.notStrictEqual(result.exitCode, 0, "should fail without id");
     const output = result.stdout + result.stderr;
     // Commander should complain about missing argument
@@ -69,7 +68,7 @@ try {
   {
     console.log("Test 3: wait handles daemon not running");
     const result =
-      await $`PASEO_HOME=${paseoHome} npx paseo --host localhost:${port} wait abc123`.nothrow();
+      await $`ALP_HOME=${paseoHome} npx paseo --host localhost:${port} wait abc123`.nothrow();
     // Should fail because daemon not running
     assert.notStrictEqual(result.exitCode, 0, "should fail when daemon not running");
     const output = result.stdout + result.stderr;
@@ -85,7 +84,7 @@ try {
   {
     console.log("Test 4: wait --timeout flag is accepted");
     const result =
-      await $`PASEO_HOME=${paseoHome} npx paseo wait --timeout 30 --host localhost:${port} abc123`.nothrow();
+      await $`ALP_HOME=${paseoHome} npx paseo wait --timeout 30 --host localhost:${port} abc123`.nothrow();
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept --timeout flag");
     assert(!output.includes("error: option"), "should not have option parsing error");
@@ -96,7 +95,7 @@ try {
   {
     console.log("Test 5: wait --host flag is accepted");
     const result =
-      await $`PASEO_HOME=${paseoHome} npx paseo wait --host localhost:${port} abc123`.nothrow();
+      await $`ALP_HOME=${paseoHome} npx paseo wait --host localhost:${port} abc123`.nothrow();
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept --host flag");
     assert(!output.includes("error: option"), "should not have option parsing error");
@@ -107,7 +106,7 @@ try {
   {
     console.log("Test 6: -q (quiet) flag is accepted with wait");
     const result =
-      await $`PASEO_HOME=${paseoHome} npx paseo --host localhost:${port} -q wait abc123`.nothrow();
+      await $`ALP_HOME=${paseoHome} npx paseo --host localhost:${port} -q wait abc123`.nothrow();
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept -q flag");
     assert(!output.includes("error: option"), "should not have option parsing error");
@@ -118,7 +117,7 @@ try {
   {
     console.log("Test 7: --json flag is accepted with wait");
     const result =
-      await $`PASEO_HOME=${paseoHome} npx paseo --host localhost:${port} wait abc123 --json`.nothrow();
+      await $`ALP_HOME=${paseoHome} npx paseo --host localhost:${port} wait abc123 --json`.nothrow();
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept --json flag");
     assert(!output.includes("error: option"), "should not have option parsing error");
@@ -129,7 +128,7 @@ try {
   {
     console.log("Test 8: --format yaml flag is accepted with wait");
     const result =
-      await $`PASEO_HOME=${paseoHome} npx paseo --host localhost:${port} --format yaml wait abc123`.nothrow();
+      await $`ALP_HOME=${paseoHome} npx paseo --host localhost:${port} --format yaml wait abc123`.nothrow();
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept --format yaml flag");
     assert(!output.includes("error: option"), "should not have option parsing error");

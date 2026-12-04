@@ -249,7 +249,7 @@ function createSessionForWireCompatTest(options?: {
     logger: pino({ level: "silent" }),
     downloadTokenStore: {} as SessionOptions["downloadTokenStore"],
     pushNotifications: {} as SessionOptions["pushNotifications"],
-    paseoHome: "/tmp/paseo-home",
+    paseoHome: "/tmp/alp-home",
     agentManager: new InMemoryAgentManager(
       options?.rows ?? rows,
     ) as unknown as SessionOptions["agentManager"],
@@ -584,7 +584,7 @@ describe("wire compatibility", () => {
     const workflow = new InMemoryWorktreeWorkflow();
 
     const dependencies = {
-      paseoHome: "/tmp/paseo-home",
+      paseoHome: "/tmp/alp-home",
       describeWorkspaceRecord: async () =>
         ({
           id: "ws-1",
@@ -671,7 +671,7 @@ describe("wire compatibility", () => {
       action: undefined,
       githubPrNumber: undefined,
 
-      paseoHome: "/tmp/paseo-home",
+      paseoHome: "/tmp/alp-home",
     });
   });
 });

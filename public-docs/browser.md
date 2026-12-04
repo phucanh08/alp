@@ -26,7 +26,7 @@ Because you share the browser with the agent, you can watch it work — and step
 Browser tools are off by default. Turn them on per host:
 
 - **In the app:** open **Settings → Host → Tools & prompts**. Turn on **Enable tools**, expand it, and turn on **Browser**.
-- **In `config.json`** (`~/.paseo/config.json`):
+- **In `config.json`** (`~/.alp/config.json`):
 
 ```json
 {

@@ -293,7 +293,7 @@ server.addHook("command.run.before", async ({ request }) => ({
 | `cwd`         | Read-only; where the command runs                                                                                                               |
 | `purpose`     | Read-only; `setup` or `teardown`                                                                                                                |
 | `command`     | Read-only; the command as written in `paseo.json`. Paseo runs it with `bash -c` on macOS and Linux, and with PowerShell or `cmd.exe` on Windows |
-| `env`         | Variables Paseo adds to the daemon's environment: `PASEO_SOURCE_CHECKOUT_PATH`, `PASEO_WORKTREE_PATH`, `PASEO_BRANCH_NAME`, and the rest        |
+| `env`         | Variables Paseo adds to the daemon's environment: `ALP_SOURCE_CHECKOUT_PATH`, `ALP_WORKTREE_PATH`, `ALP_BRANCH_NAME`, and the rest              |
 | `wrap`        | Optional [launch wrap](#launch-wraps). Paseo starts the shell behind it: `[...wrap, "bash", "-c", command]` on macOS and Linux                  |
 
 Setup starts after the workspace is registered and `workspace.create.after` is emitted, and runs alongside the first agent. When setup runs again, such as from **Run setup** on a worktree whose setup was blocked, each command runs the hook again. Teardown runs when the last workspace on a worktree is archived, before Paseo removes the directory.
@@ -792,7 +792,7 @@ Creation request
   → resolve defaults and validate provider configuration
   → derive launch configuration with Paseo runtime tools and daemon prompt
   → agent.open.before hooks (same ordering; env and plugin-local tools and MCP servers)
-  → set PASEO_AGENT_ID, PASEO_AGENT_CWD, and PASEO_WORKSPACE_ID when the agent has a workspace
+  → set ALP_AGENT_ID, ALP_AGENT_CWD, and ALP_WORKSPACE_ID when the agent has a workspace
   → open provider session and save agent configuration
 ```
 

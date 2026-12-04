@@ -14,7 +14,7 @@ On a self-hosted Hub, configure a [public HTTPS address](/docs/hub/self-hosting#
 
 ## Create a webhook trigger
 
-Choose **Webhook received** in the Hub dashboard trigger editor, or save `.paseo/triggers/alert-handler.yml` and run `paseo hub deploy`:
+Choose **Webhook received** in the Hub dashboard trigger editor, or save `.alp/triggers/alert-handler.yml` and run `paseo hub deploy`:
 
 ```yaml
 name: alert-handler

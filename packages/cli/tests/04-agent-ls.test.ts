@@ -64,7 +64,7 @@ try {
   {
     console.log("Test 3: paseo ls handles daemon not running");
     const result = await runLocalPaseo(["ls"], {
-      PASEO_HOST: `localhost:${port}`,
+      ALP_HOST: `localhost:${port}`,
     });
     // Should fail because daemon not running
     assert.notStrictEqual(result.exitCode, 0, "should fail when daemon not running");
@@ -86,7 +86,7 @@ try {
   {
     console.log("Test 4: paseo ls --json handles errors");
     const result = await runLocalPaseo(["ls", "--json"], {
-      PASEO_HOST: `localhost:${port}`,
+      ALP_HOST: `localhost:${port}`,
     });
     // Should still fail (daemon not running)
     assert.notStrictEqual(result.exitCode, 0, "should fail when daemon not running");
@@ -109,7 +109,7 @@ try {
   {
     console.log("Test 5: paseo ls -a flag is accepted");
     const result = await runLocalPaseo(["ls", "-a"], {
-      PASEO_HOST: `localhost:${port}`,
+      ALP_HOST: `localhost:${port}`,
     });
     // Will fail due to no daemon, but flag should be parsed without error
     // (no "unknown option" error)
@@ -123,7 +123,7 @@ try {
   {
     console.log("Test 6: paseo ls -g flag is accepted");
     const result = await runLocalPaseo(["ls", "-g"], {
-      PASEO_HOST: `localhost:${port}`,
+      ALP_HOST: `localhost:${port}`,
     });
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept -g flag");
@@ -135,7 +135,7 @@ try {
   {
     console.log("Test 7: paseo ls -ag combined flags are accepted");
     const result = await runLocalPaseo(["ls", "-ag"], {
-      PASEO_HOST: `localhost:${port}`,
+      ALP_HOST: `localhost:${port}`,
     });
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept -ag flags");
@@ -147,7 +147,7 @@ try {
   {
     console.log("Test 8: -q (quiet) flag is accepted");
     const result = await runLocalPaseo(["-q", "ls"], {
-      PASEO_HOST: `localhost:${port}`,
+      ALP_HOST: `localhost:${port}`,
     });
     const output = result.stdout + result.stderr;
     assert(!output.includes("unknown option"), "should accept -q flag");
@@ -159,7 +159,7 @@ try {
   {
     console.log("Test 9: paseo ls --ui is rejected");
     const result = await runLocalPaseo(["ls", "--ui"], {
-      PASEO_HOST: `localhost:${port}`,
+      ALP_HOST: `localhost:${port}`,
     });
     assert.notStrictEqual(result.exitCode, 0, "should fail for removed --ui flag");
     const output = result.stdout + result.stderr;
@@ -172,8 +172,8 @@ try {
     console.log("Test 10: global --host targets the requested daemon");
     const host = `localhost:${port}`;
     const result = await runLocalPaseo(["--host", host, "ls"], {
-      PASEO_HOST: "localhost:1",
-      PASEO_HOME: paseoHome,
+      ALP_HOST: "localhost:1",
+      ALP_HOME: paseoHome,
     });
     const output = result.stdout + result.stderr;
     assert.notStrictEqual(result.exitCode, 0, "should fail when the selected daemon is absent");
@@ -192,20 +192,20 @@ try {
       const address = server.address();
       assert(address && typeof address !== "string");
       const host = `127.0.0.1:${address.port}`;
-      const result = await runLocalPaseo(["--host", host, "ls"], { PASEO_HOME: paseoHome });
+      const result = await runLocalPaseo(["--host", host, "ls"], { ALP_HOME: paseoHome });
       assert.strictEqual(result.exitCode, 1);
       assert.match(result.stderr, /Unexpected server response: 400/);
       assert(result.stderr.includes(`If this endpoint uses TLS, use wss://${host}`));
 
       const portOnly = await runLocalPaseo(["--host", String(address.port), "ls"], {
-        PASEO_HOME: paseoHome,
+        ALP_HOME: paseoHome,
       });
       assert.strictEqual(portOnly.exitCode, 1);
       assert.match(portOnly.stderr, /Unexpected server response: 400/);
       assert(portOnly.stderr.includes(`If this endpoint uses TLS, use wss://${host}`));
 
       const explicit = await runLocalPaseo(["--host", `ws://${host}`, "ls"], {
-        PASEO_HOME: paseoHome,
+        ALP_HOME: paseoHome,
       });
       assert.strictEqual(explicit.exitCode, 1);
       assert.match(explicit.stderr, /Unexpected server response: 400/);

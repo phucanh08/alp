@@ -9,7 +9,7 @@ const roots: string[] = [];
 async function createPaseoHome(config: unknown): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "paseo-config-web-ui-"));
   roots.push(root);
-  const paseoHome = path.join(root, ".paseo");
+  const paseoHome = path.join(root, ".alp");
   await mkdir(paseoHome, { recursive: true });
   await writeFile(path.join(paseoHome, "config.json"), JSON.stringify(config, null, 2));
   return paseoHome;
@@ -47,21 +47,21 @@ describe("daemon web UI config", () => {
     expectBundledWebUiDistDir(config.webUi.distDir);
   });
 
-  test("PASEO_WEB_UI_ENABLED overrides persisted setting", async () => {
+  test("ALP_WEB_UI_ENABLED overrides persisted setting", async () => {
     const home = await createPaseoHome({
       version: 1,
       features: { webUi: { enabled: true } },
     });
 
-    const config = loadConfig(home, { env: { PASEO_WEB_UI_ENABLED: "false" } });
+    const config = loadConfig(home, { env: { ALP_WEB_UI_ENABLED: "false" } });
 
     expect(config.webUi.enabled).toBe(false);
   });
 
-  test("PASEO_WEB_UI_ENABLED=true enables web UI", async () => {
+  test("ALP_WEB_UI_ENABLED=true enables web UI", async () => {
     const home = await createPaseoHome({ version: 1 });
 
-    const config = loadConfig(home, { env: { PASEO_WEB_UI_ENABLED: "true" } });
+    const config = loadConfig(home, { env: { ALP_WEB_UI_ENABLED: "true" } });
 
     expect(config.webUi.enabled).toBe(true);
   });
@@ -73,7 +73,7 @@ describe("daemon web UI config", () => {
     });
 
     const config = loadConfig(home, {
-      env: { PASEO_WEB_UI_ENABLED: "false" },
+      env: { ALP_WEB_UI_ENABLED: "false" },
       cli: { webUiEnabled: true },
     });
 
@@ -87,23 +87,23 @@ describe("daemon web UI config", () => {
     });
 
     const config = loadConfig(home, {
-      env: { PASEO_WEB_UI_ENABLED: "true" },
+      env: { ALP_WEB_UI_ENABLED: "true" },
       cli: { webUiEnabled: false },
     });
 
     expect(config.webUi.enabled).toBe(false);
   });
 
-  test("resolves PASEO_WEB_UI_DIST_DIR as absolute path", async () => {
+  test("resolves ALP_WEB_UI_DIST_DIR as absolute path", async () => {
     const home = await createPaseoHome({ version: 1 });
     const distDir = path.join(os.tmpdir(), "paseo-web-ui-dist");
 
-    const config = loadConfig(home, { env: { PASEO_WEB_UI_DIST_DIR: distDir } });
+    const config = loadConfig(home, { env: { ALP_WEB_UI_DIST_DIR: distDir } });
 
     expect(config.webUi.distDir).toBe(path.resolve(distDir));
   });
 
-  test("resolves relative persisted distDir against PASEO_HOME", async () => {
+  test("resolves relative persisted distDir against ALP_HOME", async () => {
     const home = await createPaseoHome({
       version: 1,
       features: { webUi: { distDir: "web-ui-dist" } },
@@ -114,14 +114,14 @@ describe("daemon web UI config", () => {
     expect(config.webUi.distDir).toBe(path.join(home, "web-ui-dist"));
   });
 
-  test("PASEO_WEB_UI_DIST_DIR overrides persisted distDir", async () => {
+  test("ALP_WEB_UI_DIST_DIR overrides persisted distDir", async () => {
     const home = await createPaseoHome({
       version: 1,
       features: { webUi: { distDir: "/persisted/dist" } },
     });
     const envDir = path.join(os.tmpdir(), "env-dist");
 
-    const config = loadConfig(home, { env: { PASEO_WEB_UI_DIST_DIR: envDir } });
+    const config = loadConfig(home, { env: { ALP_WEB_UI_DIST_DIR: envDir } });
 
     expect(config.webUi.distDir).toBe(path.resolve(envDir));
   });

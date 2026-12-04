@@ -89,9 +89,9 @@ function twoHoursAgo(): string {
   return new Date(Date.now() - 2 * 60 * 60_000).toISOString();
 }
 
-/** Set PASEO_QA_SCREENSHOT_DIR to keep a QA screenshot. */
+/** Set ALP_QA_SCREENSHOT_DIR to keep a QA screenshot. */
 async function qaScreenshot(page: Page, name: string, target: "page" | "summary" = "page") {
-  const directory = process.env.PASEO_QA_SCREENSHOT_DIR;
+  const directory = process.env.ALP_QA_SCREENSHOT_DIR;
   if (!directory) return;
   await page.waitForTimeout(600);
   await page.addStyleTag({ content: ".__expo_fast_refresh { display: none !important; }" });

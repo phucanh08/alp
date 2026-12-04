@@ -8,9 +8,9 @@ nav: 触发器
 
 触发器定义了什么条件会在你的 daemon 上启动 Agent、允许谁触发、运行哪个 Agent，以及它可以使用哪些工具或回复能力。
 
-你可以在 Hub 控制台的 **Triggers** 页面使用表单或 YAML 视图编写触发器，也可以将其保存在 `.paseo/triggers/*.yml` 中，通过 `paseo hub deploy` 部署。
+你可以在 Hub 控制台的 **Triggers** 页面使用表单或 YAML 视图编写触发器，也可以将其保存在 `.alp/triggers/*.yml` 中，通过 `paseo hub deploy` 部署。
 
-`.paseo/triggers/github-issue.yml`：
+`.alp/triggers/github-issue.yml`：
 
 ```yaml
 name: triage-issue

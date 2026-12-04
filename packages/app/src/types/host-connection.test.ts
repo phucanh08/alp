@@ -62,21 +62,21 @@ describe("normalizeStoredHostProfile", () => {
       label: "Old Host",
       connections: [
         {
-          id: "direct:127.0.0.1:6767",
+          id: "direct:127.0.0.1:6868",
           type: "directTcp",
-          endpoint: "127.0.0.1:6767",
+          endpoint: "127.0.0.1:6868",
         },
       ],
-      preferredConnectionId: "direct:127.0.0.1:6767",
+      preferredConnectionId: "direct:127.0.0.1:6868",
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-02T00:00:00.000Z",
     });
 
     expect(profile).not.toBeNull();
     expect(profile?.connections[0]).toEqual({
-      id: "direct:localhost:6767",
+      id: "direct:localhost:6868",
       type: "directTcp",
-      endpoint: "localhost:6767",
+      endpoint: "localhost:6868",
       useTls: false,
     });
     expect(profile?.connections[0]).not.toHaveProperty("password");
@@ -85,7 +85,7 @@ describe("normalizeStoredHostProfile", () => {
   it("moves a stored direct TCP password to the host profile", () => {
     const profile = normalizeStoredHostProfile({
       serverId: "srv_legacy",
-      connections: [{ type: "directTcp", endpoint: "localhost:6767", password: "old-secret" }],
+      connections: [{ type: "directTcp", endpoint: "localhost:6868", password: "old-secret" }],
     });
     expect(profile?.password).toBe("old-secret");
     expect(profile?.connections[0]).not.toHaveProperty("password");
@@ -97,17 +97,17 @@ describe("normalizeStoredHostProfile", () => {
       password: "secret",
       connections: [
         { id: "future:1", type: "futureKind", address: "future.example.com" },
-        { id: "direct:lan:6767", type: "directTcp", endpoint: "lan:6767", futureField: true },
-        { id: "direct:remote:6767", type: "directTcp", endpoint: "remote:6767" },
+        { id: "direct:lan:6868", type: "directTcp", endpoint: "lan:6868", futureField: true },
+        { id: "direct:remote:6868", type: "directTcp", endpoint: "remote:6868" },
       ],
-      preferredConnectionId: "direct:remote:6767",
+      preferredConnectionId: "direct:remote:6868",
     });
 
     expect(profile?.password).toBe("secret");
     expect(profile?.connections).toEqual([
-      { id: "direct:remote:6767", type: "directTcp", endpoint: "remote:6767", useTls: false },
+      { id: "direct:remote:6868", type: "directTcp", endpoint: "remote:6868", useTls: false },
     ]);
-    expect(profile?.preferredConnectionId).toBe("direct:remote:6767");
+    expect(profile?.preferredConnectionId).toBe("direct:remote:6868");
   });
 
   it("preserves legacy relay ids when TLS is absent", () => {
@@ -219,9 +219,9 @@ describe("normalizeStoredHostProfile", () => {
 
 describe("readHostRegistry and writeHostRegistry", () => {
   const direct: HostConnection = {
-    id: "direct:lan:6767",
+    id: "direct:lan:6868",
     type: "directTcp",
-    endpoint: "lan:6767",
+    endpoint: "lan:6868",
     useTls: false,
   };
   const future = { id: "future:1", type: "futureKind", address: "future.example.com" };
@@ -260,7 +260,7 @@ describe("readHostRegistry and writeHostRegistry", () => {
     const registry = readHostRegistry([
       {
         serverId: "srv_legacy",
-        connections: [future, { type: "directTcp", endpoint: "lan:6767", password: "old-secret" }],
+        connections: [future, { type: "directTcp", endpoint: "lan:6868", password: "old-secret" }],
       },
     ]);
 
@@ -305,14 +305,14 @@ describe("upsertHostConnectionInProfiles", () => {
     (savedC) => {
       const route: HostConnection = { id: "via:srv_a", type: "routed", originServerId: "srv_a" };
       const directB: HostConnection = {
-        id: "direct:b:6767",
+        id: "direct:b:6868",
         type: "directTcp",
-        endpoint: "b:6767",
+        endpoint: "b:6868",
       };
       const directC: HostConnection = {
-        id: "direct:c:6767",
+        id: "direct:c:6868",
         type: "directTcp",
-        endpoint: "c:6767",
+        endpoint: "c:6868",
       };
       const b: HostProfile = {
         ...makeHost("srv_b"),
@@ -388,9 +388,9 @@ describe("upsertHostConnectionInProfiles", () => {
 
   it("replaces a direct connection when its settings change", () => {
     const existingConnection: HostConnection = {
-      id: "direct:example.test:6767",
+      id: "direct:example.test:6868",
       type: "directTcp",
-      endpoint: "example.test:6767",
+      endpoint: "example.test:6868",
       useTls: false,
     };
     const existing: HostProfile = {
@@ -421,7 +421,7 @@ describe("upsertHostConnectionInProfiles", () => {
 });
 
 describe("relay daemon identity", () => {
-  const direct: HostConnection = { id: "direct:lan:6767", type: "directTcp", endpoint: "lan:6767" };
+  const direct: HostConnection = { id: "direct:lan:6868", type: "directTcp", endpoint: "lan:6868" };
   const savedRelay: HostConnection = {
     id: "relay:wss:relay.paseo.sh:443",
     type: "relay",
@@ -749,10 +749,10 @@ describe("resolveActiveHostServerId", () => {
 
 describe("hostConnectionUri", () => {
   it.each<[HostConnection, string]>([
-    [{ id: "d", type: "directTcp", endpoint: "10.0.0.5:6767" }, "tcp://10.0.0.5:6767"],
+    [{ id: "d", type: "directTcp", endpoint: "10.0.0.5:6868" }, "tcp://10.0.0.5:6868"],
     [
-      { id: "d", type: "directTcp", endpoint: "[::1]:6767", useTls: true },
-      "tcp://[::1]:6767?ssl=true",
+      { id: "d", type: "directTcp", endpoint: "[::1]:6868", useTls: true },
+      "tcp://[::1]:6868?ssl=true",
     ],
     [{ id: "s", type: "directSocket", path: "/tmp/paseo.sock" }, "unix:///tmp/paseo.sock"],
     [{ id: "p", type: "directPipe", path: "\\\\.\\pipe\\paseo" }, "pipe://\\\\.\\pipe\\paseo"],
@@ -834,7 +834,7 @@ describe("upsertHostConnectionInProfiles identity replacement", () => {
       upsertHostConnectionInProfiles({
         profiles: [saved],
         serverId: "srv-host",
-        connection: { id: "direct:127.0.0.1:6767", type: "directTcp", endpoint: "127.0.0.1:6767" },
+        connection: { id: "direct:127.0.0.1:6868", type: "directTcp", endpoint: "127.0.0.1:6868" },
       }).identityReplaced,
     ).toBe(false);
   });

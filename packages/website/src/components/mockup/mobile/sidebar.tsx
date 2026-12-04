@@ -143,7 +143,7 @@ const WORKING: RowData[] = [
 
 const READY: RowData[] = [
   {
-    key: "paseo-homepage",
+    key: "alp-homepage",
     icon: <WorkspaceGlyph />,
     title: "Paseo homepage",
     time: "now",

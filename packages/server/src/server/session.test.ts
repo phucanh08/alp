@@ -419,7 +419,7 @@ function createSessionForTest(options: SessionForTestOptions = {}): Session {
     logger,
     downloadTokenStore: options.downloadTokenStore ?? asDownloadTokenStore(),
     pushNotifications: options.pushNotifications ?? asPushNotifications(),
-    paseoHome: options.paseoHome ?? "/tmp/paseo-home",
+    paseoHome: options.paseoHome ?? "/tmp/alp-home",
     agentManager: asAgentManager({
       listAgents: vi.fn(() => []),
       listProviderSubagentActivity: vi.fn(() => []),
@@ -2249,7 +2249,7 @@ describe("daemon status + pairing RPC", () => {
       paseoHome: makeHome(),
       serverId: "srv-test",
       daemonVersion: "9.9.9",
-      daemonRuntimeConfig: { listen: "127.0.0.1:6767", getRelayConfig: () => null },
+      daemonRuntimeConfig: { listen: "127.0.0.1:6868", getRelayConfig: () => null },
       agentManager: {
         listProviderAvailability: vi.fn().mockResolvedValue([
           { provider: "claude", available: true },
@@ -2270,7 +2270,7 @@ describe("daemon status + pairing RPC", () => {
           pid: process.pid,
           nodePath: process.execPath,
           startedAt: null,
-          listen: "127.0.0.1:6767",
+          listen: "127.0.0.1:6868",
           relay: null,
           providers: [
             { provider: "claude", available: true, error: null },
@@ -2309,7 +2309,7 @@ describe("daemon status + pairing RPC", () => {
       paseoHome,
       serverId: "srv-test",
       daemonVersion: "9.9.9",
-      daemonRuntimeConfig: { listen: "127.0.0.1:6767", getRelayConfig: () => null },
+      daemonRuntimeConfig: { listen: "127.0.0.1:6868", getRelayConfig: () => null },
       agentManager: { listProviderAvailability: vi.fn().mockResolvedValue([]) },
     });
 
@@ -2334,7 +2334,7 @@ describe("daemon status + pairing RPC", () => {
       paseoHome,
       serverId: "srv-test",
       daemonVersion: "9.9.9",
-      daemonRuntimeConfig: { listen: "127.0.0.1:6767", getRelayConfig: () => null },
+      daemonRuntimeConfig: { listen: "127.0.0.1:6868", getRelayConfig: () => null },
       agentManager: { listProviderAvailability: vi.fn().mockResolvedValue([]) },
     });
 
@@ -2361,7 +2361,7 @@ describe("daemon status + pairing RPC", () => {
       paseoHome: makeHome(),
       serverId: "srv-test",
       daemonVersion: "9.9.9",
-      daemonRuntimeConfig: { listen: "127.0.0.1:6767", getRelayConfig: () => null },
+      daemonRuntimeConfig: { listen: "127.0.0.1:6868", getRelayConfig: () => null },
       agentManager: {
         listProviderAvailability: vi.fn().mockRejectedValue(new Error("provider listing failed")),
       },
@@ -2397,7 +2397,7 @@ describe("daemon status + pairing RPC", () => {
       messages,
       paseoHome: makeHome(),
       daemonRuntimeConfig: {
-        listen: "127.0.0.1:6767",
+        listen: "127.0.0.1:6868",
         getRelayConfig: () => ({
           enabled: false,
           endpoint: "relay.paseo.sh:443",
@@ -2741,7 +2741,7 @@ describe("session checkout merge handling", () => {
         baseRef: "main",
         mode: "merge",
       },
-      { paseoHome: "/tmp/paseo-home" },
+      { paseoHome: "/tmp/alp-home" },
     );
     expect(workspaceGitService.getSnapshot).toHaveBeenCalledWith("/tmp/base-worktree", {
       force: true,
@@ -2826,7 +2826,7 @@ describe("session checkout merge handling", () => {
         baseRef: "main",
         requireCleanTarget: true,
       },
-      { paseoHome: "/tmp/paseo-home", worktreesRoot: undefined },
+      { paseoHome: "/tmp/alp-home", worktreesRoot: undefined },
     );
     expect(workspaceGitService.getSnapshot).toHaveBeenCalledWith("/tmp/request-worktree", {
       force: true,
@@ -3284,7 +3284,7 @@ diff --git a/file.txt b/file.txt
         base: "main",
       },
       expect.anything(),
-      { paseoHome: "/tmp/paseo-home", worktreesRoot: undefined },
+      { paseoHome: "/tmp/alp-home", worktreesRoot: undefined },
     );
     expect(messages).toContainEqual({
       type: "checkout_pr_create_response",
@@ -3409,7 +3409,7 @@ diff --git a/file.txt b/file.txt
         base: "main",
       },
       expect.anything(),
-      { paseoHome: "/tmp/paseo-home", worktreesRoot: undefined },
+      { paseoHome: "/tmp/alp-home", worktreesRoot: undefined },
     );
     expect(messages).toContainEqual({
       type: "checkout_pr_create_response",
@@ -4167,7 +4167,7 @@ describe("session checkout pull and push handling", () => {
     expect(checkoutGitMocks.pushCurrentBranch).toHaveBeenCalledWith(
       "/tmp/request-worktree",
       undefined,
-      { paseoHome: "/tmp/paseo-home", worktreesRoot: undefined },
+      { paseoHome: "/tmp/alp-home", worktreesRoot: undefined },
     );
     expect(workspaceGitService.getSnapshot).toHaveBeenCalledWith("/tmp/request-worktree", {
       force: true,
@@ -5132,7 +5132,7 @@ describe("session workspace script handling", () => {
         subscribeTerminalWorkspaceContributionChanged: vi.fn(() => () => {}),
       },
       scriptRuntimeStore: { listForWorkspace: vi.fn(() => []) },
-      getDaemonTcpPort: () => 6767,
+      getDaemonTcpPort: () => 6868,
       getDaemonTcpHost: () => "127.0.0.1",
       messages,
     });

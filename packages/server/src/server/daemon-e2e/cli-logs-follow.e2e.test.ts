@@ -43,7 +43,7 @@ test("logs --follow preserves the same assistant text as one-shot logs", async (
         "assistant_message",
       ],
       {
-        env: { ...process.env, PASEO_HOME: daemon.paseoHome },
+        env: { ...process.env, ALP_HOME: daemon.paseoHome },
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
@@ -180,7 +180,7 @@ test.each([
           ...flags,
         ],
         {
-          env: { ...process.env, PASEO_HOME: daemon.paseoHome },
+          env: { ...process.env, ALP_HOME: daemon.paseoHome },
           stdio: ["ignore", "pipe", "pipe"],
         },
       );
@@ -265,7 +265,7 @@ test.each([
           ...flags,
         ],
         {
-          env: { ...process.env, PASEO_HOME: daemon.paseoHome },
+          env: { ...process.env, ALP_HOME: daemon.paseoHome },
           stdio: ["ignore", "pipe", "pipe"],
         },
       );
@@ -337,7 +337,7 @@ test.skipIf(process.platform === "win32")(
           "--json",
         ],
         {
-          env: { ...process.env, PASEO_HOME: daemon.paseoHome },
+          env: { ...process.env, ALP_HOME: daemon.paseoHome },
           stdio: ["ignore", "pipe", "pipe"],
         },
       );

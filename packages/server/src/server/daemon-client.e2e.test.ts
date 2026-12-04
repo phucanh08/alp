@@ -30,7 +30,7 @@ import type {
 const openaiApiKey = process.env.OPENAI_API_KEY ?? null;
 
 const localModelsDir =
-  process.env.PASEO_LOCAL_MODELS_DIR ?? path.join(homedir(), ".paseo", "models", "local-speech");
+  process.env.ALP_LOCAL_MODELS_DIR ?? path.join(homedir(), ".alp", "models", "local-speech");
 const testFileDir = path.dirname(fileURLToPath(import.meta.url));
 const appE2eFixturesDir = path.resolve(testFileDir, "../../../app/e2e/support/fixtures");
 
@@ -1540,7 +1540,7 @@ test("resume_agent keeps the workspace of the agent it matches", async () => {
     await localCtx.client.archiveAgent(created.id);
     const resumed = await localCtx.client.resumeAgent(created.persistence);
 
-    expect(provider.resumeLaunchContexts[0]?.env?.PASEO_WORKSPACE_ID).toBe(workspaceId);
+    expect(provider.resumeLaunchContexts[0]?.env?.ALP_WORKSPACE_ID).toBe(workspaceId);
     expect(resumed.workspaceId).toBe(workspaceId);
   } finally {
     await localCtx.cleanup();

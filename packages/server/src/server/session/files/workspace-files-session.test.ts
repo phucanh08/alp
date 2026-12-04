@@ -634,7 +634,7 @@ describe("WorkspaceFilesSession daemon state", () => {
    */
   function makeMachine() {
     const root = makeDir("workspace-files-machine-");
-    const home = join(root, "paseo-home");
+    const home = join(root, "alp-home");
     const worktree = join(home, "worktrees", "proj", "feature");
     const project = join(root, "project");
     mkdirSync(worktree, { recursive: true });
@@ -689,7 +689,7 @@ describe("WorkspaceFilesSession daemon state", () => {
     ["the daemon home as cwd", (m: ReturnType<typeof makeMachine>) => [m.home, "local-credential"]],
     [
       "a path into the daemon home",
-      (m: ReturnType<typeof makeMachine>) => [m.root, "paseo-home/daemon-keypair.json"],
+      (m: ReturnType<typeof makeMachine>) => [m.root, "alp-home/daemon-keypair.json"],
     ],
     [
       "a `..` traversal",
@@ -707,7 +707,7 @@ describe("WorkspaceFilesSession daemon state", () => {
       "a symlink in a managed worktree",
       (m: ReturnType<typeof makeMachine>) => [
         m.root,
-        "paseo-home/worktrees/proj/feature/credential-link",
+        "alp-home/worktrees/proj/feature/credential-link",
       ],
     ],
   ])("refuses to read daemon secrets through %s", async (_name, target) => {
@@ -749,7 +749,7 @@ describe("WorkspaceFilesSession daemon state", () => {
 
     for (const [cwd, path] of [
       [machine.home, "."],
-      [machine.root, "paseo-home"],
+      [machine.root, "alp-home"],
       [machine.project, "home-link"],
     ]) {
       emitted.length = 0;
@@ -824,7 +824,7 @@ describe("WorkspaceFilesSession daemon state", () => {
     await subsystem.handleFileEntryCreateRequest({
       type: "fs.entry.create.request",
       cwd: machine.root,
-      parentPath: "paseo-home",
+      parentPath: "alp-home",
       name: "planted.json",
       kind: "file",
       requestId: "req-create",
@@ -868,9 +868,9 @@ describe("WorkspaceFilesSession daemon state", () => {
 
     for (const [cwd, path, content] of [
       [machine.worktree, "README.md", "worktree file"],
-      [machine.root, "paseo-home/worktrees/proj/feature/README.md", "worktree file"],
+      [machine.root, "alp-home/worktrees/proj/feature/README.md", "worktree file"],
       [join(machine.home, "uploads", "upload-1"), "pasted.txt", "uploaded"],
-      [machine.root, "paseo-home/plans/feature.md", "# Plan"],
+      [machine.root, "alp-home/plans/feature.md", "# Plan"],
       [machine.project, "notes.txt", "project file"],
     ]) {
       const payload = await readFile(subsystem, emitted, cwd, path);
@@ -923,7 +923,7 @@ describe("WorkspaceFilesSession daemon state", () => {
     expect(logPayload.error).toBeNull();
     expect(logPayload.file?.content).toBe("daemon started\n");
 
-    // Owner can list $PASEO_HOME, and secret entries are filtered out
+    // Owner can list $ALP_HOME, and secret entries are filtered out
     emitted.length = 0;
     await subsystem.handleFileExplorerRequest({
       type: "file_explorer_request",

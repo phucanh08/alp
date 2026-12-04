@@ -18,7 +18,7 @@ Hub 将 Provider 令牌保留在服务端，并在每次工具调用时校验连
 4. 在 **Channel IDs** 中输入允许访问的频道 ID。
 5. 选择 **Read messages**、**Post messages** 或两者。
 
-在 `.paseo/triggers/*.yml` 中添加 `run.tools`：
+在 `.alp/triggers/*.yml` 中添加 `run.tools`：
 
 ```yaml
 name: nightly-digest

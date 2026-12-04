@@ -2009,7 +2009,7 @@ export const zhCN: TranslationResources = {
       passwordSetSummary: "已设置",
       passwordSetHint: "远程连接必填",
       passwordEnvSummary: "由环境变量设置",
-      passwordEnvHint: "由此主机上的 PASEO_PASSWORD 控制",
+      passwordEnvHint: "由此主机上的 ALP_PASSWORD 控制",
     },
     password: {
       setTitle: "设置密码",
@@ -3721,7 +3721,7 @@ export const zhCN: TranslationResources = {
         newScript: "新建 script",
         editScript: "编辑 {{name}}",
         runAsService: "作为服务运行",
-        serviceHint: "Paseo 会监管该进程，并通过 $PASEO_PORT 分配端口",
+        serviceHint: "Paseo 会监管该进程，并通过 $ALP_PORT 分配端口",
         actions: {
           add: "添加 script",
           edit: "编辑",

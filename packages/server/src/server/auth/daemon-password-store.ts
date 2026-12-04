@@ -164,7 +164,7 @@ export class DaemonPasswordStore {
     if (this.managedByEnv) {
       throw new DaemonPasswordError(
         "managed_by_env",
-        "Daemon password is controlled by PASEO_PASSWORD",
+        "Daemon password is controlled by ALP_PASSWORD",
       );
     }
 

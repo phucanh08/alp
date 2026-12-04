@@ -14,7 +14,7 @@ import { CodexAppServerAgentClient } from "./providers/codex-app-server-agent.js
 import { ClaudeAgentClient } from "./providers/claude/agent.js";
 
 // Opt in to the same workflow with the installed providers instead of test clients.
-const real = process.env.PASEO_ARCHIVE_REAL === "1";
+const real = process.env.ALP_ARCHIVE_REAL === "1";
 const StatusSchema = z.object({ snapshot: AgentSnapshotPayloadSchema });
 const ListSchema = z.object({ agents: z.array(AgentListItemPayloadSchema) });
 

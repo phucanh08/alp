@@ -1515,11 +1515,11 @@ async function runRegression({
 
 async function main() {
   const artifactDir =
-    process.env.PASEO_DESKTOP_BROWSER_E2E_ARTIFACT_DIR ??
+    process.env.ALP_DESKTOP_BROWSER_E2E_ARTIFACT_DIR ??
     fs.mkdtempSync(path.join(os.tmpdir(), "paseo-desktop-browser-e2e-artifacts-"));
   const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), "paseo-desktop-browser-e2e-"));
   fs.mkdirSync(artifactDir, { recursive: true });
-  const paseoHome = path.join(runtimeDir, "paseo-home");
+  const paseoHome = path.join(runtimeDir, "alp-home");
   const userData = path.join(runtimeDir, "electron-user-data");
   const workspaceRoot = path.join(runtimeDir, "workspaces");
   fs.mkdirSync(paseoHome, { recursive: true });
@@ -1545,13 +1545,13 @@ async function main() {
   try {
     const commonEnv = {
       ...process.env,
-      PASEO_HOME: paseoHome,
-      PASEO_LISTEN: listen,
-      PASEO_DAEMON_ENDPOINT: `localhost:${daemonPort}`,
-      PASEO_CORS_ORIGINS: "*",
-      PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
-      PASEO_DICTATION_ENABLED: "0",
-      PASEO_VOICE_MODE_ENABLED: "0",
+      ALP_HOME: paseoHome,
+      ALP_LISTEN: listen,
+      ALP_DAEMON_ENDPOINT: `localhost:${daemonPort}`,
+      ALP_CORS_ORIGINS: "*",
+      ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+      ALP_DICTATION_ENABLED: "0",
+      ALP_VOICE_MODE_ENABLED: "0",
       FORCE_COLOR: "0",
       NO_COLOR: "1",
     };
@@ -1559,7 +1559,7 @@ async function main() {
       "daemon",
       process.execPath,
       ["--import", "tsx", path.join(rootDir, "packages/server/scripts/dev-runner.ts")],
-      { cwd: rootDir, env: { ...commonEnv, PASEO_NODE_ENV: "development" } },
+      { cwd: rootDir, env: { ...commonEnv, ALP_NODE_ENV: "development" } },
       artifactDir,
     );
     children.push(daemon.child);
@@ -1573,10 +1573,10 @@ async function main() {
         cwd: rootDir,
         env: {
           ...commonEnv,
-          PASEO_HOME: remoteHome,
-          PASEO_LISTEN: `127.0.0.1:${remotePort}`,
-          PASEO_SERVER_ID: "plugin-links-remote",
-          PASEO_NODE_ENV: "development",
+          ALP_HOME: remoteHome,
+          ALP_LISTEN: `127.0.0.1:${remotePort}`,
+          ALP_SERVER_ID: "plugin-links-remote",
+          ALP_NODE_ENV: "development",
         },
       },
       artifactDir,
@@ -1594,7 +1594,7 @@ async function main() {
       fs.writeFileSync(externalOpenLog, "");
       fs.writeFileSync(
         path.join(openerDirectory, "xdg-open"),
-        '#!/bin/sh\nprintf "%s\\n" "$1" >> "$PASEO_TEST_EXTERNAL_OPEN_LOG"\n',
+        '#!/bin/sh\nprintf "%s\\n" "$1" >> "$ALP_TEST_EXTERNAL_OPEN_LOG"\n',
         { mode: 0o755 },
       );
 
@@ -1605,7 +1605,7 @@ async function main() {
       });
       desktopEnv.SHELL = loginShell;
       desktopEnv.PATH = `${openerDirectory}${path.delimiter}${process.env.PATH}`;
-      desktopEnv.PASEO_TEST_EXTERNAL_OPEN_LOG = externalOpenLog;
+      desktopEnv.ALP_TEST_EXTERNAL_OPEN_LOG = externalOpenLog;
     }
 
     const desktopArgs = [
@@ -1632,9 +1632,9 @@ async function main() {
             EXPO_UNSTABLE_HEADLESS: "1",
             EXPO_PORT: String(expoPort),
             EXPO_DEV_URL: `http://localhost:${expoPort}`,
-            PASEO_ELECTRON_REMOTE_DEBUGGING_PORT: String(cdpPort),
-            PASEO_ELECTRON_USER_DATA_DIR: userData,
-            PASEO_ELECTRON_FLAGS: `--remote-debugging-address=127.0.0.1 --remote-debugging-port=${cdpPort}`,
+            ALP_ELECTRON_REMOTE_DEBUGGING_PORT: String(cdpPort),
+            ALP_ELECTRON_USER_DATA_DIR: userData,
+            ALP_ELECTRON_FLAGS: `--remote-debugging-address=127.0.0.1 --remote-debugging-port=${cdpPort}`,
           },
         },
         artifactDir,
@@ -1688,7 +1688,7 @@ async function main() {
         await profileClient.close();
       }
     }
-    if (process.env.PASEO_DESKTOP_BROWSER_PROFILES_ONLY === "1") {
+    if (process.env.ALP_DESKTOP_BROWSER_PROFILES_ONLY === "1") {
       const profiles = await checkProfiles();
       writeJson(path.join(artifactDir, "result.json"), { profiles });
       console.log("Per-tab browser profile journey passed.");
@@ -1726,7 +1726,7 @@ async function main() {
         targetUrl: target.url,
         browserWorkspaceId: workspaceIds[0],
       });
-    if (process.env.PASEO_DESKTOP_BROWSER_PERMISSIONS_ONLY === "1") {
+    if (process.env.ALP_DESKTOP_BROWSER_PERMISSIONS_ONLY === "1") {
       const callerAgentId = await createCallerAgent(daemonPort);
       client = await connectBrowserToolClient(daemonPort, callerAgentId);
       const permissions = await checkPermissions(client);
@@ -1734,7 +1734,7 @@ async function main() {
       console.log("Desktop browser permissions regression passed.");
       return;
     }
-    if (process.env.PASEO_DESKTOP_BROWSER_FOCUS_ONLY === "1") {
+    if (process.env.ALP_DESKTOP_BROWSER_FOCUS_ONLY === "1") {
       const callerAgentId = await createCallerAgent(daemonPort);
       const typingAgent = {
         workspaceId: workspaceIds.at(-1),
@@ -1746,7 +1746,7 @@ async function main() {
       console.log("Desktop browser focus isolation regression passed.");
       return;
     }
-    if (process.env.PASEO_DESKTOP_PLUGIN_LINKS_ONLY === "1") {
+    if (process.env.ALP_DESKTOP_PLUGIN_LINKS_ONLY === "1") {
       const pluginLinks = await checkPluginLinks();
       writeJson(path.join(artifactDir, "result.json"), { pluginLinks });
       console.log("Plugin external links and workspace browser passed.");
@@ -1755,13 +1755,13 @@ async function main() {
     const settingsScroll = await runSettingsScrollRegression(page, (size) =>
       resizeDesktopWindow(inspectorPort, size),
     );
-    if (process.env.PASEO_DESKTOP_SETTINGS_SCROLL_ONLY === "1") {
+    if (process.env.ALP_DESKTOP_SETTINGS_SCROLL_ONLY === "1") {
       writeJson(path.join(artifactDir, "result.json"), { settingsScroll });
       console.log("Desktop Settings scroll regression passed.");
       return;
     }
     const settingsMemory = await runSettingsMemoryRegression(page);
-    if (process.env.PASEO_DESKTOP_SETTINGS_MEMORY_ONLY === "1") {
+    if (process.env.ALP_DESKTOP_SETTINGS_MEMORY_ONLY === "1") {
       writeJson(path.join(artifactDir, "result.json"), { settingsMemory });
       console.log(
         `Desktop Settings memory regression passed: ${settingsMemory.detachedAfterWarmRound} detached panes after warm and stress rotations.`,

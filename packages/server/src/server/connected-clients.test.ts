@@ -53,7 +53,7 @@ describe("buildConnectedClientsSnapshot", () => {
           identity: {
             transport: "direct",
             peer: "external",
-            localEndpoint: "100.87.1.2:6767",
+            localEndpoint: "100.87.1.2:6868",
           },
           connectedAt: "2026-11-28T11:00:00.000Z",
         }),
@@ -65,7 +65,7 @@ describe("buildConnectedClientsSnapshot", () => {
         }),
       ],
       {
-        isTailscaleEndpoint: (endpoint) => endpoint === "100.87.1.2:6767",
+        isTailscaleEndpoint: (endpoint) => endpoint === "100.87.1.2:6868",
       },
     );
 
@@ -226,7 +226,7 @@ describe("buildConnectedClientsSnapshot", () => {
           identity: {
             transport: "direct",
             peer: "external",
-            localEndpoint: "100.87.1.2:6767",
+            localEndpoint: "100.87.1.2:6868",
             remoteAddress: "::ffff:100.84.12.9",
           },
         }),
@@ -264,7 +264,7 @@ describe("buildConnectedClientsSnapshot", () => {
           },
         }),
       ],
-      { isTailscaleEndpoint: (endpoint) => endpoint === "100.87.1.2:6767" },
+      { isTailscaleEndpoint: (endpoint) => endpoint === "100.87.1.2:6868" },
     );
 
     const byId = new Map(snapshot.sessions.map((s) => [s.sessionId, s]));

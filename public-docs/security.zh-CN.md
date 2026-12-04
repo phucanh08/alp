@@ -29,7 +29,7 @@ Paseo daemon 可以运行在任何你想运行 Agent 的地方：你的笔记本
 
 ### 工作原理 {#how-it-works}
 
-1. 首次运行时，daemon 会生成一个持久的 Curve25519 密钥对，并保存在 `$PASEO_HOME/daemon-keypair.json` 中（Unix 下权限为 `0600`）。
+1. 首次运行时，daemon 会生成一个持久的 Curve25519 密钥对，并保存在 `$ALP_HOME/daemon-keypair.json` 中（Unix 下权限为 `0600`）。
 2. 当你扫描二维码或打开配对链接（`https://app.paseo.sh/#offer=...`）时，客户端会从 URL 片段中读取 daemon 的公钥。浏览器从不把 URL 片段发送到服务器，因此 `app.paseo.sh` 永远看不到该公钥。
 3. 客户端通过中继连接时，双方都会生成新的临时密钥，并围绕 daemon 的公钥执行 Noise `NK` 握手。握手使用 `X25519`、`ChaCha20-Poly1305` 和 `SHA-256`。在握手完成之前，daemon 会忽略所有命令。
 4. 握手完成后，每条消息都使用 `ChaCha20-Poly1305` 和递增计数器加密。当任意一方尚未支持 Noise 且 daemon 允许旧版连接（`daemon.relay.requireProtectedSecurity: false`）时，会话会回退到 NaCl `box`（`XSalsa20-Poly1305`）。
@@ -55,7 +55,7 @@ daemon 在接受任何命令之前都要求一次有效的密码学握手。被�
 
 ## 直接连接 {#direct-connections}
 
-daemon 默认监听 `127.0.0.1:6767`（仅限 localhost）。这对本地 CLI 使用是安全的，但你的手机或其他设备无法访问。
+daemon 默认监听 `127.0.0.1:6868`（仅限 localhost）。这对本地 CLI 使用是安全的，但你的手机或其他设备无法访问。
 
 中继和 Tailscale 的设置说明见[连接方式](/docs/connectivity)。
 
@@ -108,13 +108,13 @@ Paseo 使用主机白名单校验传入请求的 `Host` 请求头。主机无法
 
 ## 用 Docker 自托管 {#docker-self-hosting}
 
-官方 Docker 镜像在一个容器中运行 daemon 和内置的 Web UI。它在容器内绑定 `0.0.0.0:6767`，以便 Docker 端口发布和反向代理可以正常工作。
+官方 Docker 镜像在一个容器中运行 daemon 和内置的 Web UI。它在容器内绑定 `0.0.0.0:6868`，以便 Docker 端口发布和反向代理可以正常工作。
 
 对于 Docker 部署：
 
-- 在把端口发布到局域网、VPN 或公网地址之前，设置 `PASEO_PASSWORD`。
+- 在把端口发布到局域网、VPN 或公网地址之前，设置 `ALP_PASSWORD`。
 - 在 localhost 之外通过浏览器访问时，在反向代理上使用 HTTPS。
-- 为你用来访问容器的所有 DNS 名称设置 `PASEO_HOSTNAMES`。
+- 为你用来访问容器的所有 DNS 名称设置 `ALP_HOSTNAMES`。
 - 让 `/workspace` 挂载只包含 Agent 应该能读写的仓库。
 - 把 `/home/paseo` 视为敏感目录，它可能包含 daemon 状态和 Provider 凭据。
 
@@ -142,15 +142,15 @@ Paseo 从不保存或传输 Provider API 密钥。Agent 在你的用户上下文
 
 ## Hub 身份与凭据 {#hub-identities-and-credentials}
 
-Hub CLI 登录和 daemon 注册是两个独立的身份。`paseo hub login [origin]` 会在 `PASEO_HOME` 下的私有文件中保存持久的组织级凭据，以规范化后的 Hub 地址为键。
+Hub CLI 登录和 daemon 注册是两个独立的身份。`paseo hub login [origin]` 会在 `ALP_HOME` 下的私有文件中保存持久的组织级凭据，以规范化后的 Hub 地址为键。
 
-保存的凭据从不会发送到其他地址，请将 `PASEO_HOME` 作为敏感的本地状态加以保护。Hub CLI 凭据是 bearer 密钥，远程 Hub 地址必须使用 HTTPS（仅 `localhost`、`127.0.0.1` 和 `[::1]` 接受明文 HTTP）。
+保存的凭据从不会发送到其他地址，请将 `ALP_HOME` 作为敏感的本地状态加以保护。Hub CLI 凭据是 bearer 密钥，远程 Hub 地址必须使用 HTTPS（仅 `localhost`、`127.0.0.1` 和 `[::1]` 接受明文 HTTP）。
 
 `paseo hub connect [origin]` 只用 CLI 登录或 API 密钥申请短期有效的一次性注册令牌。daemon 用该令牌换取自己独立的关系凭据。
 
 退出 CLI 登录不会悄悄移除 daemon 权限。交互式 `logout` 会在删除登录前询问是否断开同一地址的 daemon，而 JSON 和非交互式退出需要传入 `--disconnect-daemon` 才会移除两个身份。
 
-`--api-key` 和 `PASEO_HUB_API_KEY` 会覆盖已保存的登录而不会持久化。用于自动化时，优先通过环境变量或密钥管理器注入，并在本地进程列表或 shell 历史对其他用户可见时避免使用命令行参数。
+`--api-key` 和 `ALP_HUB_API_KEY` 会覆盖已保存的登录而不会持久化。用于自动化时，优先通过环境变量或密钥管理器注入，并在本地进程列表或 shell 历史对其他用户可见时避免使用命令行参数。
 
 ## 建议 {#recommendations}
 
@@ -160,4 +160,4 @@ Hub CLI 登录和 daemon 注册是两个独立的身份。`paseo hub login [orig
 - **不要在没有密码的情况下绑定到 0.0.0.0**，否则你网络中的任何设备都可以连接
 - **严格限定 Docker 挂载范围**，Agent 可以访问挂载的工作区和 Provider 凭据
 - **保持 daemon 为最新版本**，安全改进会定期发布
-- **保护 Hub 触发器文件和组织访问权限**，对 `.paseo/triggers/*.yml` 的推送权限决定了 Hub 可以在你的 daemon 上运行什么，见 [Hub 的工作原理](/docs/hub/concepts)
+- **保护 Hub 触发器文件和组织访问权限**，对 `.alp/triggers/*.yml` 的推送权限决定了 Hub 可以在你的 daemon 上运行什么，见 [Hub 的工作原理](/docs/hub/concepts)

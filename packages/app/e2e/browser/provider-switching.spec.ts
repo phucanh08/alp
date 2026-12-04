@@ -82,7 +82,7 @@ async function expectSwitchMarkerCountAfterScroll(page: Page, expected: number):
 }
 
 async function captureQaScreenshot(page: Page, fileName: string): Promise<void> {
-  const dir = process.env.PASEO_QA_SCREENSHOT_DIR?.trim();
+  const dir = process.env.ALP_QA_SCREENSHOT_DIR?.trim();
   if (!dir) return;
   await mkdir(dir, { recursive: true });
   await page.screenshot({ path: path.join(dir, fileName), fullPage: false });

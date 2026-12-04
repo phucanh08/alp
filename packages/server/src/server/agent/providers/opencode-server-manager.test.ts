@@ -319,7 +319,7 @@ describe("OpenCodeServerManager generations", () => {
 
     const shared = await manager.acquireCurrent();
     const wrapped = await manager.acquireDedicated({
-      env: { PASEO_AGENT_ID: "wrapped" },
+      env: { ALP_AGENT_ID: "wrapped" },
       wrap: ["/opt/sandbox/bin/run", "--profile", "a b"],
     });
 
@@ -335,7 +335,7 @@ describe("OpenCodeServerManager generations", () => {
     const { manager, runtime } = createTestManager([4475]);
 
     const dedicatedAcquisition = await manager.acquireDedicated({
-      env: { PASEO_AGENT_ID: "parent" },
+      env: { ALP_AGENT_ID: "parent" },
     });
     const existingAcquisition = manager.acquireExisting(dedicatedAcquisition.server.url);
 
@@ -351,7 +351,7 @@ describe("OpenCodeServerManager generations", () => {
   test("acquireExisting returns null for unknown or dead server urls", async () => {
     const { manager, runtime } = createTestManager([4476]);
 
-    const acquisition = await manager.acquireDedicated({ env: { PASEO_AGENT_ID: "parent" } });
+    const acquisition = await manager.acquireDedicated({ env: { ALP_AGENT_ID: "parent" } });
     const url = acquisition.server.url;
 
     expect(manager.acquireExisting("http://127.0.0.1:9999")).toBe(null);

@@ -42,7 +42,7 @@ GitHub / Linear / Slack / Discord / Schedule / Webhook
 你可以通过两种方式创建和编辑触发器：
 
 - 在 Hub 控制台的 **Triggers** 页面使用可视化表单或 YAML 编辑器。
-- 在仓库中保存 `.paseo/triggers/*.yml` 文件，并通过 `paseo hub deploy` 部署。
+- 在仓库中保存 `.alp/triggers/*.yml` 文件，并通过 `paseo hub deploy` 部署。
 
 两种方式使用相同的 YAML 结构。保存或部署触发器时，Hub 会校验 YAML，并查找用于事件路由的连接和目标 daemon。
 
@@ -62,4 +62,4 @@ Hub 在启动运行时解析 `run.github.connection`。如果连接不可用或 
 
 Hub 负责验证入站请求、执行发送者白名单、签发受控 GitHub 令牌，并在服务端对每次 Hub MCP 工具调用做鉴权。它不会在你机器上为编程 Agent 进程提供沙箱隔离。
 
-请保护你的 Hub 组织访问权限，以及任何用于部署 `.paseo/triggers/*.yml` 的仓库。在扩大白名单或授予仓库写入权限之前，请先阅读 [Hub 安全](/docs/hub/security)。
+请保护你的 Hub 组织访问权限，以及任何用于部署 `.alp/triggers/*.yml` 的仓库。在扩大白名单或授予仓库写入权限之前，请先阅读 [Hub 安全](/docs/hub/security)。

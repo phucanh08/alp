@@ -206,7 +206,7 @@ function AuthoringYamlCard() {
   return (
     <div className="flex flex-col bg-[#0c1110]">
       <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.02] px-5 py-3">
-        <span className="font-mono text-xs text-white/70">.paseo/triggers/slack-help.yml</span>
+        <span className="font-mono text-xs text-white/70">.alp/triggers/slack-help.yml</span>
         <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/40">
           YAML
         </span>

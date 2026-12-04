@@ -94,9 +94,7 @@ test("Claude sends the current plugin system prompt after refreshing a session",
     const payload = JSON.parse(body);
     const system = JSON.stringify(payload.system ?? "");
     requests.push({
-      markers: ["PASEO-APPEND-ALPHA", "PASEO-APPEND-BETA"].filter((marker) =>
-        system.includes(marker),
-      ),
+      markers: ["ALP-APPEND-ALPHA", "ALP-APPEND-BETA"].filter((marker) => system.includes(marker)),
       hasPriorTurn: JSON.stringify(payload.messages).includes("First turn of the append test."),
     });
     const events = [
@@ -145,7 +143,7 @@ test("Claude sends the current plugin system prompt after refreshing a session",
       path.join(directory, "paseo-plugin.json"),
       JSON.stringify({ id: pluginId, requirements: { paseo: ">=0.17.0" } }),
     );
-    await writeHook("PASEO-APPEND-ALPHA");
+    await writeHook("ALP-APPEND-ALPHA");
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Fixture has no TCP address");
@@ -178,14 +176,14 @@ test("Claude sends the current plugin system prompt after refreshing a session",
 
     await client.sendMessage(agent.id, "First turn of the append test.");
     expect((await client.waitForFinish(agent.id, 15_000)).status).toBe("idle");
-    expect(requests.at(-1)?.markers).toEqual(["PASEO-APPEND-ALPHA"]);
+    expect(requests.at(-1)?.markers).toEqual(["ALP-APPEND-ALPHA"]);
 
-    await writeHook("PASEO-APPEND-BETA");
+    await writeHook("ALP-APPEND-BETA");
     expect((await client.reloadPlugin(pluginId)).status).toBe("running");
     await client.refreshAgent(agent.id);
     await client.sendMessage(agent.id, "Second turn of the append test.");
     expect((await client.waitForFinish(agent.id, 15_000)).status).toBe("idle");
-    expect(requests.at(-1)).toEqual({ markers: ["PASEO-APPEND-BETA"], hasPriorTurn: true });
+    expect(requests.at(-1)).toEqual({ markers: ["ALP-APPEND-BETA"], hasPriorTurn: true });
 
     await client.disablePlugin(pluginId);
     await client.refreshAgent(agent.id);

@@ -72,7 +72,7 @@ test.skipIf(process.platform !== "linux").each(["pi", "omp"] as const)(
       });
       await client.sendMessage(
         agent.id,
-        "Remember the marker PASEO_STOP_RESUME_3749. Reply with only OK.",
+        "Remember the marker ALP_STOP_RESUME_3749. Reply with only OK.",
       );
       const initial = await client.waitForFinish(agent.id, 90_000);
       expect(initial.status, initial.error ?? undefined).toBe("idle");
@@ -109,7 +109,7 @@ test.skipIf(process.platform !== "linux").each(["pi", "omp"] as const)(
         ({ item }) => item.type === "assistant_message",
       )?.item;
       expect(lastMessage).toMatchObject({
-        text: expect.stringContaining("PASEO_STOP_RESUME_3749"),
+        text: expect.stringContaining("ALP_STOP_RESUME_3749"),
       });
     } finally {
       if (suspendedPid && runtimePids(cwd).includes(suspendedPid))

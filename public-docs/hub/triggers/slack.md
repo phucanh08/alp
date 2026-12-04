@@ -12,7 +12,7 @@ category: Hub
 
 First connect a Slack workspace under **Integrations** (or configure a [Slack app](/docs/hub/self-hosting/slack-app) on a self-hosted Hub) and invite the bot to the channels it watches.
 
-`.paseo/triggers/slack-help.yml`:
+`.alp/triggers/slack-help.yml`:
 
 ```yaml
 name: slack-help

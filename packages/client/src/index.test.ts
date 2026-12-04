@@ -1836,7 +1836,7 @@ test("canceled timeline handles and captured state are collectible while their A
     for (const result of Object.values(disposed)) assert.deepEqual(result, { handles: 0, states: 0 });
   `;
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !/^(PASEO_|EXPO_|E2E_|AGENT_BROWSER_)/.test(key)),
+    Object.entries(process.env).filter(([key]) => !/^(ALP_|EXPO_|E2E_|AGENT_BROWSER_)/.test(key)),
   );
   const result = await promisify(execFile)(
     process.execPath,

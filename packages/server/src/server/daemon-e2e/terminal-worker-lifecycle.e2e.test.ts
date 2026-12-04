@@ -100,16 +100,16 @@ async function startSupervisor(
   mkdirSync(workDir, { recursive: true });
   const port = options.port ?? (await getAvailablePort());
   const env: NodeJS.ProcessEnv = {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("PASEO_"))),
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_"))),
     HOME: home,
     USERPROFILE: home,
-    PASEO_HOME: home,
-    PASEO_LISTEN: `127.0.0.1:${port}`,
-    PASEO_RELAY_ENABLED: "false",
-    PASEO_NODE_INSPECT: "0",
-    PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
-    PASEO_DICTATION_ENABLED: "0",
-    PASEO_VOICE_MODE_ENABLED: "0",
+    ALP_HOME: home,
+    ALP_LISTEN: `127.0.0.1:${port}`,
+    ALP_RELAY_ENABLED: "false",
+    ALP_NODE_INSPECT: "0",
+    ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+    ALP_DICTATION_ENABLED: "0",
+    ALP_VOICE_MODE_ENABLED: "0",
     CI: "true",
   };
   if (options.pathPrefix) {

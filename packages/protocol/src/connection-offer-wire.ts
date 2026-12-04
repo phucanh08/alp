@@ -1,7 +1,7 @@
 /**
  * Zero-Zod wire parser for relay-only pairing offers.
  *
- * `serverId` is a stable daemon identifier scoped to `PASEO_HOME`, and is also
+ * `serverId` is a stable daemon identifier scoped to `ALP_HOME`, and is also
  * used as the relay session identifier.
  */
 export interface ConnectionOfferV2 {

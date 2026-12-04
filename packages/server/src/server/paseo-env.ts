@@ -1,12 +1,12 @@
 import path from "node:path";
 
-const PASEO_NODE_ENV = "PASEO_NODE_ENV";
+const ALP_NODE_ENV = "ALP_NODE_ENV";
 const ELECTRON_RUN_AS_NODE = "ELECTRON_RUN_AS_NODE";
 
 const RUNTIME_CONTROL_ENV_KEYS = [
-  PASEO_NODE_ENV,
-  "PASEO_DESKTOP_MANAGED",
-  "PASEO_SUPERVISED",
+  ALP_NODE_ENV,
+  "ALP_DESKTOP_MANAGED",
+  "ALP_SUPERVISED",
   ELECTRON_RUN_AS_NODE,
   "ELECTRON_NO_ATTACH_CONSOLE",
   "ESBUILD_BINARY_PATH",
@@ -153,6 +153,6 @@ export function buildSelfNodeCommand(
 }
 
 export function resolvePaseoNodeEnv(env: NodeJS.ProcessEnv): PaseoNodeEnv | undefined {
-  const value = env[PASEO_NODE_ENV];
+  const value = env[ALP_NODE_ENV];
   return value === "development" || value === "production" || value === "test" ? value : undefined;
 }

@@ -6,7 +6,7 @@ nav: 公开 API
 
 # Hub 公开 API {#hub-public-api}
 
-Hub 公开 API 让脚本和 CI 流水线能够管理一个组织的触发器、webhook 密钥、手动运行和 daemon 注册。请将 `PASEO_HUB_URL` 设为你的 Hub 地址，例如 `https://hub.example.com`。
+Hub 公开 API 让脚本和 CI 流水线能够管理一个组织的触发器、webhook 密钥、手动运行和 daemon 注册。请将 `ALP_HUB_URL` 设为你的 Hub 地址，例如 `https://hub.example.com`。
 
 ## API 参考 {#api-reference}
 
@@ -17,7 +17,7 @@ Hub 公开 API 让脚本和 CI 流水线能够管理一个组织的触发器、w
 
 ## 认证 {#authentication}
 
-交互式 CLI 访问请运行 `paseo hub login [origin]`。Paseo 会在 `PASEO_HOME` 下为该精确地址保存一个可撤销的组织凭据。
+交互式 CLI 访问请运行 `paseo hub login [origin]`。Paseo 会在 `ALP_HOME` 下为该精确地址保存一个可撤销的组织凭据。
 
 自动化场景请在 Hub 的 **Settings → API keys** 下创建组织 API 密钥。两种凭据都作为 Bearer 令牌发送：
 
@@ -79,7 +79,7 @@ API 错误返回 RFC 9457 `application/problem+json` 格式并带有 `X-Request-
 }
 ```
 
-无效 YAML、未知集成或被拒绝的 Agent 设置会返回 `422` 及字段级错误详情。`paseo hub deploy --dry-run` 和 `paseo hub deploy` 会针对 `.paseo/triggers/*.yml` 调用这两个端点。
+无效 YAML、未知集成或被拒绝的 Agent 设置会返回 `422` 及字段级错误详情。`paseo hub deploy --dry-run` 和 `paseo hub deploy` 会针对 `.alp/triggers/*.yml` 调用这两个端点。
 
 ## Webhook 密钥 {#webhook-secrets}
 
@@ -152,8 +152,8 @@ paseo hub run deploy -i environment=staging "ship the hotfix"
 
 ```bash
 curl --fail-with-body -sS -X POST \
-  "$PASEO_HUB_URL/api/v1/daemons/enrollment-tokens" \
-  -H "Authorization: Bearer $PASEO_HUB_API_KEY"
+  "$ALP_HUB_URL/api/v1/daemons/enrollment-tokens" \
+  -H "Authorization: Bearer $ALP_HUB_API_KEY"
 ```
 
 响应（`201`）：

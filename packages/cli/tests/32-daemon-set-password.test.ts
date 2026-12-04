@@ -16,7 +16,7 @@ import {
 console.log("=== Daemon Set Password Command ===\n");
 
 const root = await mkdtemp(join(tmpdir(), "paseo-set-password-"));
-const paseoHome = join(root, ".paseo");
+const paseoHome = join(root, ".alp");
 
 function promptSequence(values: string[]): PromptPassword {
   return async () => {
@@ -126,7 +126,7 @@ try {
     };
     assert.strictEqual(error.code, "PASSWORD_TTY_REQUIRED");
     assert.match(error.message, /needs a terminal/);
-    assert.match(error.details, /PASEO_PASSWORD/);
+    assert.match(error.details, /ALP_PASSWORD/);
     await assert.rejects(readFile(join(pipedHome, "config.json"), "utf-8"));
     console.log("✓ piped stdin reports that a terminal is required\n");
   }

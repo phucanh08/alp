@@ -88,7 +88,7 @@ If the row shows `SSH session: no`, do these steps in a terminal on the daemon h
 
 If the row shows `SSH session: yes`, do the same steps in a terminal that is not an SSH session. Use `SSH_CONNECTION=1 agy models` in step 1 and `SSH_CONNECTION=1 agy` in step 2.
 
-To keep both sign-ins and make Paseo use the one from your SSH terminal, set an SSH variable for the provider in `~/.paseo/config.json`:
+To keep both sign-ins and make Paseo use the one from your SSH terminal, set an SSH variable for the provider in `~/.alp/config.json`:
 
 ```json
 {

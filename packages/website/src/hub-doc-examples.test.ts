@@ -44,9 +44,9 @@ describe("Hub public documentation examples", () => {
       await Promise.all((await markdownFiles(hubDocs)).map((file) => readFile(file, "utf8")))
     ).join("\n");
 
-    expect(markdown).not.toContain(".paseo/partials/");
-    expect(markdown).not.toContain(".paseo/workflows/");
-    expect(markdown).not.toContain(".paseo/hub.yml");
+    expect(markdown).not.toContain(".alp/partials/");
+    expect(markdown).not.toContain(".alp/workflows/");
+    expect(markdown).not.toContain(".alp/hub.yml");
     expect(markdown).not.toMatch(/^triggers:/mu);
     expect(markdown).not.toMatch(/^steps:/mu);
     expect(markdown).not.toMatch(/^\s+allow_outputs:/mu);

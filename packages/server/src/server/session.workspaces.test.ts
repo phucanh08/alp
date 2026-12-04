@@ -1033,7 +1033,7 @@ test("create_agent_request keeps requested child cwd when grouped under an exist
         logger: asSessionLogger(logger),
         downloadTokenStore: asDownloadTokenStore(),
         pushNotifications: asPushNotifications(),
-        paseoHome: path.join(workdir, "paseo-home"),
+        paseoHome: path.join(workdir, "alp-home"),
         agentManager,
         agentStorage,
         projectRegistry,
@@ -1189,7 +1189,7 @@ test("create_agent_request launches from an exact subdirectory in a created work
       logger: asSessionLogger(logger),
       downloadTokenStore: asDownloadTokenStore(),
       pushNotifications: asPushNotifications(),
-      paseoHome: path.join(workdir, "paseo-home"),
+      paseoHome: path.join(workdir, "alp-home"),
       agentManager,
       agentStorage,
       projectRegistry,
@@ -1324,7 +1324,7 @@ test("create_agent_request does not title an existing workspace from the agent p
         logger: asSessionLogger(logger),
         downloadTokenStore: asDownloadTokenStore(),
         pushNotifications: asPushNotifications(),
-        paseoHome: path.join(workdir, "paseo-home"),
+        paseoHome: path.join(workdir, "alp-home"),
         agentManager,
         agentStorage,
         projectRegistry,
@@ -1456,7 +1456,7 @@ test("create_agent_request does not publish the pre-prompt snapshot after the pr
         logger: asSessionLogger(logger),
         downloadTokenStore: asDownloadTokenStore(),
         pushNotifications: asPushNotifications(),
-        paseoHome: path.join(workdir, "paseo-home"),
+        paseoHome: path.join(workdir, "alp-home"),
         agentManager,
         agentStorage,
         projectRegistry,
@@ -4210,7 +4210,7 @@ test("create paseo worktree response preserves an explicit non-Git project", asy
   vi.setSystemTime(new Date(createdAt));
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "session-worktree-test-")));
   const repoDir = path.join(tempDir, "repo");
-  const paseoHome = path.join(tempDir, "paseo-home");
+  const paseoHome = path.join(tempDir, "alp-home");
   mkdirSync(repoDir, { recursive: true });
   execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
   execFileSync("git", ["config", "user.email", "test@test.com"], {
@@ -4854,7 +4854,7 @@ test("open_project_request does not match a new child directory to an existing p
   const projects = new Map<string, ReturnType<typeof createPersistedProjectRecord>>();
   const workspaces = new Map<string, ReturnType<typeof createPersistedWorkspaceRecord>>();
   const home = path.resolve("/home/developer");
-  const worktree = path.join(home, ".paseo", "worktrees", "project-config-lifecycle-textarea");
+  const worktree = path.join(home, ".alp", "worktrees", "project-config-lifecycle-textarea");
 
   projects.set(
     home,
@@ -4921,7 +4921,7 @@ test("open_project_request does not unarchive an archived parent workspace for a
   const projects = new Map<string, ReturnType<typeof createPersistedProjectRecord>>();
   const workspaces = new Map<string, ReturnType<typeof createPersistedWorkspaceRecord>>();
   const home = path.resolve("/home/developer");
-  const worktree = path.join(home, ".paseo", "worktrees", "project-config-lifecycle-textarea");
+  const worktree = path.join(home, ".alp", "worktrees", "project-config-lifecycle-textarea");
   const archivedAt = "2026-04-24T08:00:00.000Z";
 
   projects.set(
@@ -4992,7 +4992,7 @@ test("open_project_request reclassifies an archived directory workspace when git
   const repoRoot = path.resolve("/home/developer/dev/paseo");
   const cwd = path.join(
     path.resolve("/home/developer"),
-    ".paseo",
+    ".alp",
     "worktrees",
     "orchestrate",
     "desktop-daemon-settings",
@@ -5088,7 +5088,7 @@ test("open_project_request reclassifies an active directory workspace when git m
   const repoRoot = path.resolve("/home/developer/dev/paseo");
   const cwd = path.join(
     path.resolve("/home/developer"),
-    ".paseo",
+    ".alp",
     "worktrees",
     "orchestrate",
     "desktop-daemon-settings",
@@ -5204,7 +5204,7 @@ test("open_project_request gives a plain git worktree its own exact-root project
   const repoRoot = path.resolve("/home/developer/dev/paseo");
   const cwd = path.join(
     path.resolve("/home/developer"),
-    ".paseo",
+    ".alp",
     "worktrees",
     "orchestrate",
     "desktop-daemon-settings",
@@ -5898,7 +5898,7 @@ test("legacy refresh_agent_request restores a real deleted worktree", async () =
   execFileSync("git", ["branch", branch], { cwd: repoDir, stdio: "pipe" });
 
   const worktreesRoot = path.join(tempDir, "worktrees");
-  const paseoHome = path.join(tempDir, "paseo-home");
+  const paseoHome = path.join(tempDir, "alp-home");
   const created = await createWorktree({
     cwd: repoDir,
     worktreeSlug: "keep",
@@ -6147,7 +6147,7 @@ test("archive_workspace_request archives a worktree-kind workspace and removes t
     stdio: "pipe",
   });
 
-  const paseoHome = path.join(tempDir, ".paseo");
+  const paseoHome = path.join(tempDir, ".alp");
   const worktree = await createWorktree({
     cwd: repoDir,
     worktreeSlug: "worktree-kind-archive",
@@ -6250,7 +6250,7 @@ test.skip("opening a new worktree reconciles older local workspaces into the rem
 
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "session-workspace-reconcile-")));
   const mainWorkspaceId = path.join(tempDir, "inkwell");
-  const worktreeWorkspaceId = path.join(mainWorkspaceId, ".paseo", "worktrees", "feature-a");
+  const worktreeWorkspaceId = path.join(mainWorkspaceId, ".alp", "worktrees", "feature-a");
   const localProjectId = mainWorkspaceId;
   const remoteProjectId = "remote:github.com/zimakki/inkwell";
 
@@ -6360,7 +6360,7 @@ test.skip("fetch_workspaces_request reconciles remote URL changes for existing w
 
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "session-workspace-fetch-")));
   const mainWorkspaceId = path.join(tempDir, "inkwell");
-  const worktreeWorkspaceId = path.join(mainWorkspaceId, ".paseo", "worktrees", "feature-a");
+  const worktreeWorkspaceId = path.join(mainWorkspaceId, ".alp", "worktrees", "feature-a");
   const oldProjectId = "remote:github.com/old-owner/inkwell";
   const newProjectId = "remote:github.com/new-owner/inkwell";
 
@@ -8193,7 +8193,7 @@ test("project.icon.set.request publishes a custom icon that project.icon.get ser
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "session-project-icon-test-")));
   const session = asTestSession(
     createSessionForWorkspaceTests({
-      paseoHome: path.join(tempDir, "paseo-home"),
+      paseoHome: path.join(tempDir, "alp-home"),
       onMessage: (message) => emitted.push(message),
     }),
   );
@@ -9229,7 +9229,7 @@ function createWorkspaceCreatePrRepo(): WorkspaceCreatePrRepoFixture {
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "workspace-create-pr-")));
   const repoDir = path.join(tempDir, "repo");
   const remoteDir = path.join(tempDir, "origin.git");
-  const paseoHome = path.join(tempDir, ".paseo");
+  const paseoHome = path.join(tempDir, ".alp");
   const prNumber = 123;
   const headRef = "feature/review-pr";
   const prFileName = "pr-123.txt";

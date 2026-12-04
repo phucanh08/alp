@@ -290,7 +290,7 @@ server.addHook("command.run.before", async ({ request }) => ({
 | `cwd`         | 只读，命令的运行目录                                                                                                   |
 | `purpose`     | 只读，`setup` 或 `teardown`                                                                                            |
 | `command`     | 只读，`paseo.json` 中写的命令：在 macOS 和 Linux 上用 `bash -c` 运行，在 Windows 上用 PowerShell 或 `cmd.exe` 运行     |
-| `env`         | Paseo 在 daemon 环境之上添加的变量：`PASEO_SOURCE_CHECKOUT_PATH`、`PASEO_WORKTREE_PATH`、`PASEO_BRANCH_NAME` 等        |
+| `env`         | Paseo 在 daemon 环境之上添加的变量：`ALP_SOURCE_CHECKOUT_PATH`、`ALP_WORKTREE_PATH`、`ALP_BRANCH_NAME` 等              |
 | `wrap`        | 可选的[启动包装](#launch-wraps)。Paseo 在包装之后启动 shell：在 macOS 和 Linux 上是 `[...wrap, "bash", "-c", command]` |
 
 setup 在工作区注册并发出 `workspace.create.after` 之后开始，与第一个 Agent 同时运行。setup 再次运行时，例如在 setup 被阻止的 worktree 上点击 **运行设置**，每条命令都会再次触发此钩子。teardown 在 worktree 上最后一个工作区归档时运行，在 Paseo 删除目录之前。
@@ -741,7 +741,7 @@ Creation request
   → resolve defaults and validate provider configuration
   → derive launch configuration with Paseo runtime tools and daemon prompt
   → agent.open.before hooks (same ordering; env and plugin-local tools and MCP servers)
-  → set PASEO_AGENT_ID, PASEO_AGENT_CWD, and PASEO_WORKSPACE_ID when the agent has a workspace
+  → set ALP_AGENT_ID, ALP_AGENT_CWD, and ALP_WORKSPACE_ID when the agent has a workspace
   → open provider session and save agent configuration
 ```
 

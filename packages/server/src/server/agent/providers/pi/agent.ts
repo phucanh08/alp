@@ -133,12 +133,12 @@ const PI_PROVIDER = "pi";
 const PI_PROJECT_TRUST_ARGS = ["--approve"];
 const DEFAULT_PI_THINKING_LEVEL: PiThinkingLevel = "medium";
 const PI_BINARY_COMMAND = process.env.PI_COMMAND ?? process.env.PI_ACP_PI_COMMAND ?? "pi";
-const PASEO_PI_TREE_EXTENSION_COMMAND = "paseo_tree";
-const PASEO_PI_CAPTURE_EXTENSION_COMMAND = "paseo_capture_entries";
-const PASEO_PI_REWIND_ENTRY_TYPE = "paseo_rewind";
-const PASEO_PI_ENTRY_CAPTURE_MARKER = "PASEO_ENTRY_CAPTURE";
-const PASEO_PI_SUBMITTED_USER_ENTRY_MARKER = "PASEO_SUBMITTED_USER_ENTRY";
-const PASEO_PI_COMMAND_RESULT_MARKER = "PASEO_COMMAND_RESULT";
+const ALP_PI_TREE_EXTENSION_COMMAND = "paseo_tree";
+const ALP_PI_CAPTURE_EXTENSION_COMMAND = "paseo_capture_entries";
+const ALP_PI_REWIND_ENTRY_TYPE = "paseo_rewind";
+const ALP_PI_ENTRY_CAPTURE_MARKER = "ALP_ENTRY_CAPTURE";
+const ALP_PI_SUBMITTED_USER_ENTRY_MARKER = "ALP_SUBMITTED_USER_ENTRY";
+const ALP_PI_COMMAND_RESULT_MARKER = "ALP_COMMAND_RESULT";
 const DEFAULT_PI_EXTENSION_RESULT_TIMEOUT_MS = 30_000;
 const DEFAULT_PI_RPC_TIMEOUT_MS = 60_000;
 
@@ -695,7 +695,7 @@ function createPiPaseoExtensionFile({
 
 	function emitEntryCapture(ctx, reason, requestId) {
 	  ctx.ui.notify(
-	    "${PASEO_PI_ENTRY_CAPTURE_MARKER} " +
+	    "${ALP_PI_ENTRY_CAPTURE_MARKER} " +
 	      JSON.stringify({
 	        reason,
 	        requestId,
@@ -708,7 +708,7 @@ function createPiPaseoExtensionFile({
 
 	function emitCommandResult(ctx, requestId, result) {
 	  ctx.ui.notify(
-	    "${PASEO_PI_COMMAND_RESULT_MARKER} " + JSON.stringify({ requestId, ...result }),
+	    "${ALP_PI_COMMAND_RESULT_MARKER} " + JSON.stringify({ requestId, ...result }),
 	    result.ok ? "info" : "error",
 	  );
 	}
@@ -735,7 +735,7 @@ function createPiPaseoExtensionFile({
 	      submittedUserMessages.splice(index, 1);
 	      index -= 1;
 	      ctx.ui.notify(
-	        "${PASEO_PI_SUBMITTED_USER_ENTRY_MARKER} " +
+	        "${ALP_PI_SUBMITTED_USER_ENTRY_MARKER} " +
 	          JSON.stringify({ entry: toCapturedUserEntry(entry) }),
 	        "info",
 	      );
@@ -771,7 +771,7 @@ function createPiPaseoExtensionFile({
 	    emitEntryCapture(ctx, "turn_end");
 	  });
 
-	  pi.registerCommand("${PASEO_PI_CAPTURE_EXTENSION_COMMAND}", {
+	  pi.registerCommand("${ALP_PI_CAPTURE_EXTENSION_COMMAND}", {
 	    description: "Internal Paseo entry capture bridge",
 	    handler: async (args, ctx) => {
 	      const payload = decodePayload(args.trim());
@@ -779,14 +779,14 @@ function createPiPaseoExtensionFile({
 	    },
 	  });
 
-	  pi.registerCommand("${PASEO_PI_TREE_EXTENSION_COMMAND}", {
+	  pi.registerCommand("${ALP_PI_TREE_EXTENSION_COMMAND}", {
 	    description: "Internal Paseo tree navigation bridge",
 	    handler: async (args, ctx) => {
 	      const payload = decodePayload(args.trim());
 	      try {
 	        const result = await ctx.navigateTree(payload.targetId, { summarize: false });
 	        // Pi reopens a session at its last entry, so record the rewind on the new branch to keep it.
-	        pi.appendEntry("${PASEO_PI_REWIND_ENTRY_TYPE}", { targetId: payload.targetId });
+	        pi.appendEntry("${ALP_PI_REWIND_ENTRY_TYPE}", { targetId: payload.targetId });
 	        emitEntryCapture(ctx, "tree_navigation");
 	        emitCommandResult(ctx, payload.requestId, { ok: true, result });
 	      } catch (error) {
@@ -1690,7 +1690,7 @@ export class PiRpcAgentSession implements AgentSession {
     const requestId = randomUUID();
     const resultPromise = this.waitForExtensionResult(requestId);
     const payload = Buffer.from(JSON.stringify({ targetId, requestId })).toString("base64url");
-    await this.runtimeSession.prompt(`/${PASEO_PI_TREE_EXTENSION_COMMAND} ${payload}`);
+    await this.runtimeSession.prompt(`/${ALP_PI_TREE_EXTENSION_COMMAND} ${payload}`);
     return await resultPromise;
   }
 
@@ -2090,7 +2090,7 @@ export class PiRpcAgentSession implements AgentSession {
     const requestId = randomUUID();
     const resultPromise = this.waitForExtensionResult(requestId);
     const payload = Buffer.from(JSON.stringify({ requestId, reason })).toString("base64url");
-    await this.runtimeSession.prompt(`/${PASEO_PI_CAPTURE_EXTENSION_COMMAND} ${payload}`);
+    await this.runtimeSession.prompt(`/${ALP_PI_CAPTURE_EXTENSION_COMMAND} ${payload}`);
     await resultPromise;
   }
 
@@ -2141,7 +2141,7 @@ export class PiRpcAgentSession implements AgentSession {
   }
 
   private handleSubmittedUserEntryMarker(message: string): boolean {
-    const payload = parseExtensionMarkerPayload(message, PASEO_PI_SUBMITTED_USER_ENTRY_MARKER);
+    const payload = parseExtensionMarkerPayload(message, ALP_PI_SUBMITTED_USER_ENTRY_MARKER);
     if (!payload) {
       return false;
     }
@@ -2168,7 +2168,7 @@ export class PiRpcAgentSession implements AgentSession {
   }
 
   private handleEntryCaptureMarker(message: string): boolean {
-    const payload = parseExtensionMarkerPayload(message, PASEO_PI_ENTRY_CAPTURE_MARKER);
+    const payload = parseExtensionMarkerPayload(message, ALP_PI_ENTRY_CAPTURE_MARKER);
     if (!payload) {
       return false;
     }
@@ -2180,7 +2180,7 @@ export class PiRpcAgentSession implements AgentSession {
   }
 
   private handleCommandResultMarker(message: string): boolean {
-    const payload = parseExtensionMarkerPayload(message, PASEO_PI_COMMAND_RESULT_MARKER);
+    const payload = parseExtensionMarkerPayload(message, ALP_PI_COMMAND_RESULT_MARKER);
     if (!payload) {
       return false;
     }

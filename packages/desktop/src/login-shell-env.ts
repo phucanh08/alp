@@ -11,7 +11,7 @@ import { stripAppImageRuntimeEnv } from "@alp/server/process";
 import defaultLog from "electron-log/main";
 
 const DEFAULT_RESOLVE_TIMEOUT_MS = 30_000;
-const TIMEOUT_ENV_KEY = "PASEO_SHELL_ENV_TIMEOUT_MS";
+const TIMEOUT_ENV_KEY = "ALP_SHELL_ENV_TIMEOUT_MS";
 const STDERR_LOG_LIMIT = 2000;
 
 type LoginShellEnvLogger = Pick<typeof defaultLog, "info" | "warn">;
@@ -407,9 +407,9 @@ function resolveShellEnv({ deps, timeoutMs }: ResolveShellEnvInput): ResolvedShe
   const { command, attempts } = shellEnvCommand({ shell, mark });
 
   const shellEnv = { ...deps.env };
-  delete shellEnv.PASEO_NODE_ENV;
-  delete shellEnv.PASEO_DESKTOP_MANAGED;
-  delete shellEnv.PASEO_SUPERVISED;
+  delete shellEnv.ALP_NODE_ENV;
+  delete shellEnv.ALP_DESKTOP_MANAGED;
+  delete shellEnv.ALP_SUPERVISED;
   stripAppImageRuntimeEnv(shellEnv, { platform: deps.platform });
 
   deps.logger.info("[login-shell-env] start", {

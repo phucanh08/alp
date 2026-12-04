@@ -110,7 +110,7 @@ for (const width of [320, 390]) {
 
 const KEEP_ALIVE = 'node -e "setInterval(() => {}, 1000)"';
 const WEB_SERVER =
-  "node -e \"require('http').createServer((q, r) => r.end('ok')).listen(process.env.PASEO_PORT)\"";
+  "node -e \"require('http').createServer((q, r) => r.end('ok')).listen(process.env.ALP_PORT)\"";
 
 async function openWorkspaceWithScripts(page: Page) {
   const workspace = await seedWorkspace({

@@ -12,7 +12,7 @@ category: Hub
 
 First connect a Discord server under **Integrations** (or configure a [Discord app](/docs/hub/self-hosting/discord-app) on a self-hosted Hub).
 
-`.paseo/triggers/discord-help.yml`:
+`.alp/triggers/discord-help.yml`:
 
 ```yaml
 name: discord-help

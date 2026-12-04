@@ -76,7 +76,7 @@ const CONNECTED_HOSTS: ConnectedHost[] = [
     device: Computer,
     tone: HOST_TONE["mac-mini"],
     link: "tailscale",
-    endpoint: "mac-mini:6767",
+    endpoint: "mac-mini:6868",
     latency: "12ms",
   },
   {

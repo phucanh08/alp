@@ -286,7 +286,7 @@ describe("edxeth/pi-subagents adapter", () => {
         expect.objectContaining({
           item: expect.objectContaining({
             type: "assistant_message",
-            text: mode === "foreground" ? "PASEO_EDXETH_UPSTREAM_OK" : "PASEO_EDXETH_LEAN_OK",
+            text: mode === "foreground" ? "ALP_EDXETH_UPSTREAM_OK" : "ALP_EDXETH_LEAN_OK",
           }),
         }),
       );

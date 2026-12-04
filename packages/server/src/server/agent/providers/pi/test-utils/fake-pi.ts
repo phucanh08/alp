@@ -484,7 +484,7 @@ export class FakePiSession implements PiRuntimeSession {
       type: "extension_ui_request",
       id: `submitted-user-${entry.id}`,
       method: "notify",
-      message: `PASEO_SUBMITTED_USER_ENTRY ${JSON.stringify({ entry })}`,
+      message: `ALP_SUBMITTED_USER_ENTRY ${JSON.stringify({ entry })}`,
     });
   }
 
@@ -526,7 +526,7 @@ export class FakePiSession implements PiRuntimeSession {
       type: "extension_ui_request",
       id: `capture-${requestId ?? reason}`,
       method: "notify",
-      message: `PASEO_ENTRY_CAPTURE ${JSON.stringify({
+      message: `ALP_ENTRY_CAPTURE ${JSON.stringify({
         reason,
         requestId,
         treeEntries: this.treeUserEntries,
@@ -542,7 +542,7 @@ export class FakePiSession implements PiRuntimeSession {
       type: "extension_ui_request",
       id: `command-${requestId}`,
       method: "notify",
-      message: `PASEO_COMMAND_RESULT ${JSON.stringify({ requestId, ...result })}`,
+      message: `ALP_COMMAND_RESULT ${JSON.stringify({ requestId, ...result })}`,
     });
   }
 }

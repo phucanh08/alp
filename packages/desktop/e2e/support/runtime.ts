@@ -30,12 +30,12 @@ export interface RealDaemonState {
 /**
  * Reads live state from the running E2E test daemon: version from the HTTP
  * status endpoint, PID from the paseo.pid lock file, log path from the
- * E2E_PASEO_HOME directory. Call this in Node test code (not in the browser).
+ * E2E_ALP_HOME directory. Call this in Node test code (not in the browser).
  */
 export async function loadRealDaemonState(): Promise<RealDaemonState> {
   const port = getE2EDaemonPort();
-  const paseoHome = process.env.E2E_PASEO_HOME;
-  if (!paseoHome) throw new Error("E2E_PASEO_HOME not set — the worker fixture must run first");
+  const paseoHome = process.env.E2E_ALP_HOME;
+  if (!paseoHome) throw new Error("E2E_ALP_HOME not set — the worker fixture must run first");
 
   const resp = await fetch(`http://127.0.0.1:${port}/api/status`);
   const data: DaemonApiStatus = await resp.json();
@@ -72,7 +72,7 @@ export interface DesktopRuntimeConfig {
   daemonLogPath?: string;
   /** Initial manageBuiltInDaemon setting. Defaults to false. */
   manageBuiltInDaemon?: boolean;
-  /** Daemon listen address reported by desktop_daemon_status. Defaults to 127.0.0.1:6767. */
+  /** Daemon listen address reported by desktop_daemon_status. Defaults to 127.0.0.1:6868. */
   daemonListen?: string;
   /** Keep start_desktop_daemon pending to hold the desktop startup blocker open. */
   hangDaemonStart?: boolean;
@@ -165,7 +165,7 @@ export async function installDesktopRuntime(
       return {
         serverId: cfg.serverId,
         status: daemonRunning ? "running" : "stopped",
-        listen: cfg.daemonListen ?? "127.0.0.1:6767",
+        listen: cfg.daemonListen ?? "127.0.0.1:6868",
         hostname: null,
         pid: currentPid,
         home: cfg.daemonHome ?? "",

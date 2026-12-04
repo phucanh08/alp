@@ -56,7 +56,7 @@ function cleanEnvForDesktopLaunch(): NodeJS.ProcessEnv {
   // desktop app would start as a bare Node process instead of Electron.
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ELECTRON_NO_ATTACH_CONSOLE;
-  delete env.PASEO_NODE_ENV;
+  delete env.ALP_NODE_ENV;
   return env;
 }
 
@@ -69,7 +69,7 @@ function spawnDetached(command: string, args: string[]): void {
 }
 
 function launchDesktop(args: string[]): void {
-  if (process.env.PASEO_DESKTOP_CLI === "1") {
+  if (process.env.ALP_DESKTOP_CLI === "1") {
     throw new Error("Cannot open Paseo Desktop while running in desktop CLI passthrough mode.");
   }
 

@@ -47,10 +47,10 @@ console.log("=== CLI IPC Target Helpers ===\n");
 
 {
   console.log("Test 3: tcp URI host targets honor ssl=true");
-  const target = resolveDaemonTarget("tcp://example.com:6767?ssl=true&password=query-secret");
+  const target = resolveDaemonTarget("tcp://example.com:6868?ssl=true&password=query-secret");
   assert.deepStrictEqual(target, {
     type: "tcp",
-    url: "wss://example.com:6767/ws",
+    url: "wss://example.com:6868/ws",
   });
   console.log("✓ tcp URI host targets honor ssl=true\n");
 }
@@ -58,8 +58,8 @@ console.log("=== CLI IPC Target Helpers ===\n");
 {
   console.log("Test 4: tcp URI hosts normalize into canonical direct TCP targets");
   assert.strictEqual(
-    normalizeDaemonHost("tcp://Example.com:6767?ssl=true&password=query-secret"),
-    "tcp://Example.com:6767?ssl=true&password=query-secret",
+    normalizeDaemonHost("tcp://Example.com:6868?ssl=true&password=query-secret"),
+    "tcp://Example.com:6868?ssl=true&password=query-secret",
   );
   console.log("✓ tcp URI hosts normalize into canonical direct TCP targets\n");
 }
@@ -72,7 +72,7 @@ console.log("=== CLI IPC Target Helpers ===\n");
 
 {
   console.log("Test 5b: Windows absolute paths are NOT treated as unix sockets");
-  assert.strictEqual(normalizeDaemonHost("C:\\Users\\foo\\.paseo\\paseo.sock"), null);
+  assert.strictEqual(normalizeDaemonHost("C:\\Users\\foo\\.alp\\paseo.sock"), null);
   assert.strictEqual(normalizeDaemonHost("D:\\project\\socket"), null);
   console.log("✓ Windows absolute paths are not treated as unix sockets\n");
 }
@@ -80,11 +80,11 @@ console.log("=== CLI IPC Target Helpers ===\n");
 {
   const target = selectDaemonTarget(
     { home: "/tmp/selected-home" },
-    { PASEO_HOST: "ignored:12345", PASEO_LISTEN: "ignored:23456" },
+    { ALP_HOST: "ignored:12345", ALP_LISTEN: "ignored:23456" },
   );
   assert.deepStrictEqual(target, { kind: "instance", home: "/tmp/selected-home" });
   assert.strictEqual(getDaemonHost({ target }), "home /tmp/selected-home");
-  assert.throws(() => selectDaemonTarget({}, { PASEO_HOME: "/tmp/a", PASEO_HOST: "unused:12345" }));
+  assert.throws(() => selectDaemonTarget({}, { ALP_HOME: "/tmp/a", ALP_HOST: "unused:12345" }));
 }
 
 {
@@ -95,45 +95,45 @@ console.log("=== CLI IPC Target Helpers ===\n");
 
 {
   console.log("Test 10: daemon password resolution prefers TCP URI query, falls back to env");
-  const previousEnv = process.env.PASEO_PASSWORD;
+  const previousEnv = process.env.ALP_PASSWORD;
   try {
-    delete process.env.PASEO_PASSWORD;
+    delete process.env.ALP_PASSWORD;
     assert.strictEqual(
-      resolveDaemonPassword("tcp://example.com:6767?ssl=true&password=query-secret"),
+      resolveDaemonPassword("tcp://example.com:6868?ssl=true&password=query-secret"),
       "query-secret",
     );
-    assert.strictEqual(resolveDaemonPassword("tcp://missing.example:6767"), undefined);
-    assert.strictEqual(resolveDaemonPassword("example.com:6767"), undefined);
+    assert.strictEqual(resolveDaemonPassword("tcp://missing.example:6868"), undefined);
+    assert.strictEqual(resolveDaemonPassword("example.com:6868"), undefined);
 
-    process.env.PASEO_PASSWORD = "env-secret";
+    process.env.ALP_PASSWORD = "env-secret";
     assert.strictEqual(
-      resolveDaemonPassword("tcp://example.com:6767?ssl=true&password=query-secret"),
+      resolveDaemonPassword("tcp://example.com:6868?ssl=true&password=query-secret"),
       "query-secret",
       "URI password should take precedence over env var",
     );
     assert.strictEqual(
-      resolveDaemonPassword("tcp://missing.example:6767"),
+      resolveDaemonPassword("tcp://missing.example:6868"),
       "env-secret",
       "TCP host without query password should fall back to env var",
     );
     assert.strictEqual(
-      resolveDaemonPassword("example.com:6767"),
+      resolveDaemonPassword("example.com:6868"),
       "env-secret",
       "Bare host should pick up env var password",
     );
-    assert.strictEqual(resolveDaemonPassword("localhost:6767"), "env-secret");
+    assert.strictEqual(resolveDaemonPassword("localhost:6868"), "env-secret");
 
-    process.env.PASEO_PASSWORD = "";
+    process.env.ALP_PASSWORD = "";
     assert.strictEqual(
-      resolveDaemonPassword("localhost:6767"),
+      resolveDaemonPassword("localhost:6868"),
       undefined,
       "Empty env var should be treated as unset",
     );
   } finally {
     if (previousEnv === undefined) {
-      delete process.env.PASEO_PASSWORD;
+      delete process.env.ALP_PASSWORD;
     } else {
-      process.env.PASEO_PASSWORD = previousEnv;
+      process.env.ALP_PASSWORD = previousEnv;
     }
   }
   console.log("✓ daemon password resolution prefers TCP URI query, falls back to env\n");

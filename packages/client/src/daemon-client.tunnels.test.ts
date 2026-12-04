@@ -152,7 +152,7 @@ describe("DaemonClient tunnel RPCs", () => {
   test("fails closed with unsupported_capability when daemon does not advertise tunnelProviders", async () => {
     const { transport, sent } = createFakeTransport({});
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client",
       transportFactory: () => transport,
     });
@@ -169,7 +169,7 @@ describe("DaemonClient tunnel RPCs", () => {
   test("refuses script tunnels on a daemon that has tunnel providers but not script tunnels", async () => {
     const { transport, sent } = createFakeTransport({ tunnelProviders: true });
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client",
       transportFactory: () => transport,
     });
@@ -198,7 +198,7 @@ describe("DaemonClient tunnel RPCs", () => {
       workspaceScriptTunnels: true,
     });
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client",
       transportFactory: () => transport,
     });

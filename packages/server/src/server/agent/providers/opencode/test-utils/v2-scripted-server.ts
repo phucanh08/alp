@@ -7,7 +7,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 /** A real OpenCode v2 binary; local end-to-end tests run against whatever this resolves to. */
-export const OPENCODE_V2_COMMAND = process.env.PASEO_OPENCODE_V2_BIN ?? "opencode";
+export const OPENCODE_V2_COMMAND = process.env.ALP_OPENCODE_V2_BIN ?? "opencode";
 export const SCRIPTED_MODEL = "test/test-model";
 
 export interface ScriptedTool {

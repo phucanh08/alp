@@ -8,7 +8,7 @@ const routedViaLocal = { via: "unix:///tmp/paseo.sock", serverId: "srv-dev" } as
 
 describe("parseBrowserProxyTarget", () => {
   test.each<[string, unknown, HostTransportSpec | null]>([
-    ["direct TCP", " tcp://10.0.0.5:6767?ssl=true ", "tcp://10.0.0.5:6767?ssl=true"],
+    ["direct TCP", " tcp://10.0.0.5:6868?ssl=true ", "tcp://10.0.0.5:6868?ssl=true"],
     ["remote SSH", "ssh://me@box:2222?daemonPort=7000", "ssh://me@box:2222?daemonPort=7000"],
     ["relay", relay, relay],
     ["an empty connection", "", null],
@@ -16,8 +16,8 @@ describe("parseBrowserProxyTarget", () => {
     ["routed via a local socket origin", routedViaLocal, routedViaLocal],
     [
       "routed via a password-protected remote TCP origin",
-      { via: "tcp://a.example.test:6767", serverId: "srv-b", originPassword: "pw", extra: 1 },
-      { via: "tcp://a.example.test:6767", serverId: "srv-b", originPassword: "pw" },
+      { via: "tcp://a.example.test:6868", serverId: "srv-b", originPassword: "pw", extra: 1 },
+      { via: "tcp://a.example.test:6868", serverId: "srv-b", originPassword: "pw" },
     ],
     [
       "routed via a named pipe origin",
@@ -25,10 +25,10 @@ describe("parseBrowserProxyTarget", () => {
       { via: "pipe://\\\\.\\pipe\\paseo", serverId: "srv-b" },
     ],
     ["routed without an origin", { serverId: "srv-b" }, null],
-    ["routed without a destination", { via: "tcp://a.example.test:6767", serverId: " " }, null],
+    ["routed without a destination", { via: "tcp://a.example.test:6868", serverId: " " }, null],
     ["routed via an invalid origin", { via: "not a host", serverId: "srv-b" }, null],
     ["routed through another routed origin", { via: routedViaLocal, serverId: "srv-c" }, null],
-    ["a number", 6767, null],
+    ["a number", 6868, null],
   ])("%s", (_name, raw, expected) => {
     expect(parseBrowserProxyTarget(raw)).toEqual(expected);
   });
@@ -36,7 +36,7 @@ describe("parseBrowserProxyTarget", () => {
   test("keeps an origin password's surrounding whitespace verbatim", () => {
     expect(
       parseBrowserProxyTarget({
-        via: "tcp://a.example.test:6767",
+        via: "tcp://a.example.test:6868",
         serverId: "srv-b",
         originPassword: "  pw with spaces ",
       }),
@@ -46,8 +46,8 @@ describe("parseBrowserProxyTarget", () => {
 
 describe("targetsEqual", () => {
   test.each<[string, HostTransportSpec, HostTransportSpec, boolean]>([
-    ["identical connections", "tcp://10.0.0.5:6767", "tcp://10.0.0.5:6767", true],
-    ["a different TLS mode", "tcp://10.0.0.5:6767", "tcp://10.0.0.5:6767?ssl=true", false],
+    ["identical connections", "tcp://10.0.0.5:6868", "tcp://10.0.0.5:6868", true],
+    ["a different TLS mode", "tcp://10.0.0.5:6868", "tcp://10.0.0.5:6868?ssl=true", false],
     ["identical routed", routedViaLocal, structuredClone(routedViaLocal), true],
     [
       "routed to a different destination",
@@ -58,7 +58,7 @@ describe("targetsEqual", () => {
     [
       "routed through a different origin connection",
       routedViaLocal,
-      { ...routedViaLocal, via: "tcp://127.0.0.1:6767" },
+      { ...routedViaLocal, via: "tcp://127.0.0.1:6868" },
       false,
     ],
     [

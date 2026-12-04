@@ -12,25 +12,25 @@ The official image:
 
 - builds `@alp/server` and `@alp/cli` from source-built workspace tarballs
 - runs the daemon as the non-root `paseo` user
-- listens on `0.0.0.0:6767` inside the container
-- enables the bundled daemon web UI with `PASEO_WEB_UI_ENABLED=true`
+- listens on `0.0.0.0:6868` inside the container
+- enables the bundled daemon web UI with `ALP_WEB_UI_ENABLED=true`
 - stores daemon state and agent credentials under `/home/paseo`
 - leaves agent CLIs out of the base image
 
-Open the container's HTTP origin, for example `http://localhost:6767`, to load
+Open the container's HTTP origin, for example `http://localhost:6868`, to load
 the web UI. The served app receives a same-origin connection hint and connects
 back to that daemon. Static UI files load without daemon auth; API and
-WebSocket requests still require `PASEO_PASSWORD` when one is configured.
+WebSocket requests still require `ALP_PASSWORD` when one is configured.
 
-Host-side CLI commands select the container explicitly, for example `paseo project ls --host 127.0.0.1:6767`. Without an endpoint selector the CLI looks for a local home’s supervisor. Container environment settings are deployment overrides; worker restart preserves them. Your container manager owns full supervisor replacement.
+Host-side CLI commands select the container explicitly, for example `paseo project ls --host 127.0.0.1:6868`. Without an endpoint selector the CLI looks for a local home’s supervisor. Container environment settings are deployment overrides; worker restart preserves them. Your container manager owns full supervisor replacement.
 
 ## Quick Start
 
 ```bash
 docker run -d --name paseo \
-  -p 6767:6767 \
-  -e PASEO_PASSWORD=change-me \
-  -v "$PWD/paseo-home:/home/paseo" \
+  -p 6868:6868 \
+  -e ALP_PASSWORD=change-me \
+  -v "$PWD/alp-home:/home/paseo" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
@@ -38,10 +38,10 @@ docker run -d --name paseo \
 Then open:
 
 ```text
-http://localhost:6767
+http://localhost:6868
 ```
 
-If you set `PASEO_PASSWORD`, enter the same password when adding the direct
+If you set `ALP_PASSWORD`, enter the same password when adding the direct
 daemon connection in the web UI or another Paseo client.
 
 ## Docker Compose
@@ -62,9 +62,9 @@ services:
     image: ghcr.io/getpaseo/paseo:latest
     restart: unless-stopped
     ports:
-      - "6767:6767"
+      - "6868:6868"
     environment:
-      PASEO_PASSWORD: "change-me"
+      ALP_PASSWORD: "change-me"
     volumes:
       - ./paseo-home:/home/paseo
       - ./workspace:/workspace
@@ -115,18 +115,18 @@ or `compose.environment`; Paseo passes them to launched agents.
 
 ## Volumes
 
-| Mount         | Purpose                                                                  |
-| ------------- | ------------------------------------------------------------------------ |
-| `/home/paseo` | Paseo state under `.paseo` plus agent config such as `.codex`, `.claude` |
-| `/workspace`  | Code that Paseo and launched agents can read and write                   |
+| Mount         | Purpose                                                                |
+| ------------- | ---------------------------------------------------------------------- |
+| `/home/paseo` | Paseo state under `.alp` plus agent config such as `.codex`, `.claude` |
+| `/workspace`  | Code that Paseo and launched agents can read and write                 |
 
 The image defaults:
 
-| Variable       | Default              |
-| -------------- | -------------------- |
-| `HOME`         | `/home/paseo`        |
-| `PASEO_HOME`   | `/home/paseo/.paseo` |
-| `PASEO_LISTEN` | `0.0.0.0:6767`       |
+| Variable     | Default            |
+| ------------ | ------------------ |
+| `HOME`       | `/home/paseo`      |
+| `ALP_HOME`   | `/home/paseo/.alp` |
+| `ALP_LISTEN` | `0.0.0.0:6868`     |
 
 If you bind-mount host directories on Linux, make sure the container user can
 write them. The built-in `paseo` user has uid/gid `1000:1000`. For a different
@@ -142,7 +142,7 @@ Caddy example:
 
 ```caddy
 paseo.example.com {
-  reverse_proxy 127.0.0.1:6767
+  reverse_proxy 127.0.0.1:6868
 }
 ```
 
@@ -154,7 +154,7 @@ server {
     server_name paseo.example.com;
 
     location / {
-        proxy_pass http://127.0.0.1:6767;
+        proxy_pass http://127.0.0.1:6868;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -164,19 +164,19 @@ server {
 }
 ```
 
-If you reach the daemon by DNS name, set `PASEO_HOSTNAMES` so host-header
+If you reach the daemon by DNS name, set `ALP_HOSTNAMES` so host-header
 validation allows that name:
 
 ```yaml
 environment:
-  PASEO_HOSTNAMES: "paseo.example.com,.lan"
+  ALP_HOSTNAMES: "paseo.example.com,.lan"
 ```
 
 IPs and `localhost` are allowed by default.
 
 ## Security
 
-- Set `PASEO_PASSWORD` for any published port or network-reachable deployment.
+- Set `ALP_PASSWORD` for any published port or network-reachable deployment.
 - Prefer HTTPS at the reverse proxy for direct browser access.
 - Use the [official Paseo relay](https://github.com/getpaseo/paseo-relay) for
   untrusted networks or mobile access when you do not want to expose the daemon
@@ -199,7 +199,7 @@ To assert the source tree version while building:
 
 ```bash
 docker build \
-  --build-arg PASEO_VERSION=0.1.102 \
+  --build-arg ALP_VERSION=0.1.102 \
   -t paseo:0.1.102 \
   -f docker/base/Dockerfile \
   .
@@ -229,12 +229,12 @@ The published image is multi-arch for `linux/amd64` and `linux/arm64`.
 
 ## Troubleshooting
 
-- **The web UI loads but cannot connect**: if `PASEO_PASSWORD` is set, add a
+- **The web UI loads but cannot connect**: if `ALP_PASSWORD` is set, add a
   direct connection with the same password.
-- **403 Host not allowed**: set `PASEO_HOSTNAMES` to the DNS names you use.
+- **403 Host not allowed**: set `ALP_HOSTNAMES` to the DNS names you use.
 - **Provider not available**: install that agent CLI in a child image or mount a
   runtime where the binary is on `PATH`.
 - **Permission errors in `/workspace`**: make the mounted directory writable by
   uid/gid `1000:1000`, or run the container as the host uid/gid.
 - **Logs**: inspect `docker logs paseo` or
-  `/home/paseo/.paseo/daemon.log` inside the container.
+  `/home/paseo/.alp/daemon.log` inside the container.

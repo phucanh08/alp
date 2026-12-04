@@ -277,7 +277,7 @@ test("recursive observation updates tracked state and prunes ignored storms", as
   });
   const service = new WorkspaceGitServiceImpl({
     logger: createLogger(),
-    paseoHome: path.join(tempDir, "paseo-home"),
+    paseoHome: path.join(tempDir, "alp-home"),
     fileObserver,
     deps: {
       getCheckoutSnapshotFacts,
@@ -722,7 +722,7 @@ test("Git event identity preserves Windows namespace, case and subtree boundarie
   const { GitObservationPaths } = await import("./git-observation-paths.js");
   const paths = await GitObservationPaths.create("C:\\paseo-observation-contract");
   const accept = paths.createEventFilter(["C:\\paseo-observation-contract\\Build"]);
-  expect(paths.relative("\\\\?\\C:\\PASEO-OBSERVATION-CONTRACT\\refs\\heads\\MixedCase")).toBe(
+  expect(paths.relative("\\\\?\\C:\\ALP-OBSERVATION-CONTRACT\\refs\\heads\\MixedCase")).toBe(
     "refs/heads/MixedCase",
   );
   expect(accept("\\\\?\\C:\\paseo-observation-contract\\build\\noise")).toBe(false);
@@ -820,8 +820,8 @@ test.skipIf(process.platform !== "linux")(
     }
     const trace = path.join(root, "git.jsonl");
     writeFileSync(trace, "");
-    const previousTrace = process.env.PASEO_GIT_TRACE_FILE;
-    process.env.PASEO_GIT_TRACE_FILE = trace;
+    const previousTrace = process.env.ALP_GIT_TRACE_FILE;
+    process.env.ALP_GIT_TRACE_FILE = trace;
     let degraded = false;
     let suspended = false;
     const logger = pino(
@@ -892,8 +892,8 @@ test.skipIf(process.platform !== "linux")(
       await service.dispose();
       // The diagnostic sink outlives Git commands and owns writes into this fixture.
       await flushGitCommandTrace();
-      if (previousTrace === undefined) delete process.env.PASEO_GIT_TRACE_FILE;
-      else process.env.PASEO_GIT_TRACE_FILE = previousTrace;
+      if (previousTrace === undefined) delete process.env.ALP_GIT_TRACE_FILE;
+      else process.env.ALP_GIT_TRACE_FILE = previousTrace;
       rmSync(root, { recursive: true, force: true });
     }
   },

@@ -3,18 +3,18 @@ import {
   DEFAULT_BROWSER_PROFILE_SLUG,
   getBrowserProfilePartition,
   isNamedBrowserProfileSlug,
-  PASEO_BROWSER_DEFAULT_PARTITION,
+  ALP_BROWSER_DEFAULT_PARTITION,
   pickNextBrowserProfileColor,
   resolveBrowserProfile,
 } from "./profiles";
 
 test("maps default and named slugs synchronously to persistent partitions", () => {
   expect(getBrowserProfilePartition(DEFAULT_BROWSER_PROFILE_SLUG)).toBe(
-    PASEO_BROWSER_DEFAULT_PARTITION,
+    ALP_BROWSER_DEFAULT_PARTITION,
   );
   expect(getBrowserProfilePartition("work")).toBe("persist:paseo-profile-work");
   expect(getBrowserProfilePartition("staging-admin")).toBe("persist:paseo-profile-staging-admin");
-  expect(getBrowserProfilePartition("Invalid Slug")).toBe(PASEO_BROWSER_DEFAULT_PARTITION);
+  expect(getBrowserProfilePartition("Invalid Slug")).toBe(ALP_BROWSER_DEFAULT_PARTITION);
   expect(isNamedBrowserProfileSlug("work")).toBe(true);
   expect(isNamedBrowserProfileSlug("default")).toBe(false);
 });

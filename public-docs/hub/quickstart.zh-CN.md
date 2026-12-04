@@ -70,11 +70,11 @@ paseo hub init
 | 你的 Slack 成员 ID              | 你的 Slack ID，例如 `U01234567`。只有列出的用户才能触发机器人。                                    |
 | 是否立即部署？                  | 选择是，在 Hub 中校验并安装该触发器。                                                              |
 
-不提供执行模式的 Provider（例如 Pi）会被 `paseo hub init` 跳过，但仍可在 Hub 控制台或 `.paseo/triggers/*.yml` 中配置并通过 `paseo hub deploy` 部署。
+不提供执行模式的 Provider（例如 Pi）会被 `paseo hub init` 跳过，但仍可在 Hub 控制台或 `.alp/triggers/*.yml` 中配置并通过 `paseo hub deploy` 部署。
 
 查看[查找 Slack ID](/docs/hub/triggers/slack#find-your-slack-ids)了解如何复制成员 ID。
 
-设置流程会对照已连接的 daemon 校验 Agent 配置，写入 `.paseo/triggers/slack-help.yml`，并完成部署。如果你在设置时跳过了部署，准备好后在仓库根目录运行 `paseo hub deploy` 即可。
+设置流程会对照已连接的 daemon 校验 Agent 配置，写入 `.alp/triggers/slack-help.yml`，并完成部署。如果你在设置时跳过了部署，准备好后在仓库根目录运行 `paseo hub deploy` 即可。
 
 你也可以直接在 Hub 控制台的 **Triggers** 页面创建和编辑触发器。
 
@@ -94,7 +94,7 @@ Hub 会在你的 daemon 上启动 Agent，并在 Slack 讨论串中发布回复�
 
 - [Hub 的工作原理](/docs/hub/concepts)介绍集成、daemon、触发器和会话延续。
 - [触发器](/docs/hub/triggers)列出所有事件来源，包括 GitHub、Linear、定时任务和 webhook。
-- [生成的入门触发器](/docs/hub/configuration#generated-starter-trigger)逐字段说明 `.paseo/triggers/slack-help.yml`。
+- [生成的入门触发器](/docs/hub/configuration#generated-starter-trigger)逐字段说明 `.alp/triggers/slack-help.yml`。
 - [Hub 安全](/docs/hub/security)在你扩大白名单或授予更多权限前介绍主机边界和安全配置。
 
 Hub 默认将本地数据保存在 `~/.local/share/paseo-hub`。准备使用 PostgreSQL 或公开 HTTPS 部署时，请参阅[自托管](/docs/hub/self-hosting)。

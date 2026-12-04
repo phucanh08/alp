@@ -82,7 +82,7 @@ function createFakeMacBundle(options: {
       pluginHelperPath,
       [
         "#!/bin/sh",
-        'printf "plugin-helper env=%s/%s cli=%s\\n" "$ELECTRON_RUN_AS_NODE" "$PASEO_NODE_ENV" "$PASEO_CLI"',
+        'printf "plugin-helper env=%s/%s cli=%s\\n" "$ELECTRON_RUN_AS_NODE" "$ALP_NODE_ENV" "$ALP_CLI"',
         'printf "args=%s\\n" "$*"',
         "",
       ].join("\n"),

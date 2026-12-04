@@ -98,7 +98,7 @@ describe("DaemonClient.createNetworkTunnelTicket", () => {
   test("fails closed with unsupported_capability when daemon does not advertise features.networkTunnel", async () => {
     const { transport, sent } = createFakeTransport({});
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client",
       transportFactory: () => transport,
     });
@@ -121,7 +121,7 @@ describe("DaemonClient.createNetworkTunnelTicket", () => {
   test("requests and returns a network tunnel ticket when features.networkTunnel is advertised", async () => {
     const { transport } = createFakeTransport({ networkTunnel: true });
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client",
       transportFactory: () => transport,
     });

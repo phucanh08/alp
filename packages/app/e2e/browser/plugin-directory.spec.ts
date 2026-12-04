@@ -33,7 +33,7 @@ test("shows scorecard progressive disclosure, updates, custom links, and related
   page,
   directoryHost,
 }) => {
-  const captureDir = process.env.PASEO_CAPTURE_DIR;
+  const captureDir = process.env.ALP_CAPTURE_DIR;
   if (captureDir) {
     await page.emulateMedia({ colorScheme: "dark" });
   }
@@ -89,7 +89,7 @@ test("renders branded sponsor buttons for single and stacked platforms in light 
   page,
   directoryHost,
 }) => {
-  const captureDir = process.env.PASEO_CAPTURE_DIR;
+  const captureDir = process.env.ALP_CAPTURE_DIR;
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.emulateMedia({ colorScheme: "dark" });
   await openDirectory(page, directoryHost);

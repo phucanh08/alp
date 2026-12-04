@@ -123,7 +123,7 @@ describe("runWorktreeAutoTerminals", () => {
     realTerminalManagers = [];
     tempDir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-bootstrap-test-")));
     repoDir = join(tempDir, "repo");
-    paseoHome = join(tempDir, "paseo-home");
+    paseoHome = join(tempDir, "alp-home");
 
     mkdirSync(repoDir, { recursive: true });
     execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
@@ -369,12 +369,12 @@ describe("runWorktreeAutoTerminals", () => {
     expect(createTerminalCalls[0]?.name).toBe("api");
     expect(terminalRecords[0]?.sentInputs).toEqual(["npm run api\r"]);
     expect(createTerminalCalls[0]?.env).not.toHaveProperty("PORT");
-    const apiPort = createTerminalCalls[0]?.env?.PASEO_PORT;
+    const apiPort = createTerminalCalls[0]?.env?.ALP_PORT;
     expect(apiPort).toEqual(expect.stringMatching(/^\d+$/));
     expect(createTerminalCalls[0]?.env?.HOST).toBe("127.0.0.1");
-    expect(createTerminalCalls[0]?.env?.PASEO_URL).toBe(`http://localhost:${apiPort}`);
-    expect(createTerminalCalls[0]?.env?.PASEO_SERVICE_API_PORT).toBe(apiPort);
-    expect(createTerminalCalls[0]?.env?.PASEO_SERVICE_API_URL).toBe(`http://localhost:${apiPort}`);
+    expect(createTerminalCalls[0]?.env?.ALP_URL).toBe(`http://localhost:${apiPort}`);
+    expect(createTerminalCalls[0]?.env?.ALP_SERVICE_API_PORT).toBe(apiPort);
+    expect(createTerminalCalls[0]?.env?.ALP_SERVICE_API_URL).toBe(`http://localhost:${apiPort}`);
   }
 
   async function assertServiceTerminalCallPeerEnv(params: {
@@ -393,10 +393,10 @@ describe("runWorktreeAutoTerminals", () => {
     if (plannedAppServerPort === undefined) {
       throw new Error("Expected app-server to be present in the service port plan");
     }
-    expect(createTerminalCalls[0]?.env?.PASEO_SERVICE_APP_SERVER_PORT).toBe(
+    expect(createTerminalCalls[0]?.env?.ALP_SERVICE_APP_SERVER_PORT).toBe(
       String(plannedAppServerPort),
     );
-    expect(createTerminalCalls[0]?.env?.PASEO_SERVICE_APP_SERVER_URL).toBe(
+    expect(createTerminalCalls[0]?.env?.ALP_SERVICE_APP_SERVER_URL).toBe(
       `http://localhost:${plannedAppServerPort}`,
     );
   }
@@ -722,7 +722,7 @@ describe("runWorktreeAutoTerminals", () => {
   it("starts a service added to paseo.json without restarting the daemon", async () => {
     const backend = {
       type: "service" as const,
-      command: "uv run uvicorn app.main:app --reload --port $PASEO_PORT",
+      command: "uv run uvicorn app.main:app --reload --port $ALP_PORT",
     };
     commitPaseoScripts({ "backend-dev": backend });
 
@@ -743,7 +743,7 @@ describe("runWorktreeAutoTerminals", () => {
       JSON.stringify({
         scripts: {
           "backend-dev": backend,
-          web: { type: "service", command: "pnpm run dev -- --port $PASEO_PORT" },
+          web: { type: "service", command: "pnpm run dev -- --port $ALP_PORT" },
         },
       }),
     );
@@ -751,9 +751,9 @@ describe("runWorktreeAutoTerminals", () => {
 
     expect(webResult.port).toEqual(expect.any(Number));
     expect(webResult.port).not.toBe(backendResult.port);
-    expect(terminalRecords[1]?.sentInputs).toEqual(["pnpm run dev -- --port $PASEO_PORT\r"]);
-    expect(createTerminalCalls[1]?.env?.PASEO_PORT).toBe(String(webResult.port));
-    expect(createTerminalCalls[1]?.env?.PASEO_SERVICE_BACKEND_DEV_PORT).toBe(
+    expect(terminalRecords[1]?.sentInputs).toEqual(["pnpm run dev -- --port $ALP_PORT\r"]);
+    expect(createTerminalCalls[1]?.env?.ALP_PORT).toBe(String(webResult.port));
+    expect(createTerminalCalls[1]?.env?.ALP_SERVICE_BACKEND_DEV_PORT).toBe(
       String(backendResult.port),
     );
     expect(runtimeStore.listRunningServices()).toHaveLength(2);
@@ -905,9 +905,9 @@ describe("runWorktreeAutoTerminals", () => {
       throw new Error("Expected second service spawn to return a port");
     }
     expect(secondPort).not.toBe(firstPort);
-    expect(createTerminalCalls[2]?.env?.PASEO_PORT).toBe(String(secondPort));
-    expect(createTerminalCalls[2]?.env?.PASEO_URL).toBe(`http://localhost:${secondPort}`);
-    expect(createTerminalCalls[2]?.env?.PASEO_SERVICE_WORKER_PORT).toBe(String(workerPort));
+    expect(createTerminalCalls[2]?.env?.ALP_PORT).toBe(String(secondPort));
+    expect(createTerminalCalls[2]?.env?.ALP_URL).toBe(`http://localhost:${secondPort}`);
+    expect(createTerminalCalls[2]?.env?.ALP_SERVICE_WORKER_PORT).toBe(String(workerPort));
     expect(runtimeStore.get({ workspaceId: repoDir, scriptName: "api" })).toMatchObject({
       lifecycle: "running",
       port: secondPort,
@@ -991,8 +991,8 @@ describe("runWorktreeAutoTerminals", () => {
 
     expect(Array.from(plan.keys())).toEqual(["app-server", "worker"]);
     expect(createTerminalCalls).toHaveLength(1);
-    expect(createTerminalCalls[0]?.env).toHaveProperty("PASEO_SERVICE_APP_SERVER_PORT");
-    expect(createTerminalCalls[0]?.env).toHaveProperty("PASEO_SERVICE_WORKER_PORT");
+    expect(createTerminalCalls[0]?.env).toHaveProperty("ALP_SERVICE_APP_SERVER_PORT");
+    expect(createTerminalCalls[0]?.env).toHaveProperty("ALP_SERVICE_WORKER_PORT");
   });
 
   it("binds services to the network when the daemon listens on a non-loopback host", async () => {
@@ -1032,6 +1032,6 @@ describe("runWorktreeAutoTerminals", () => {
 
     expect(createTerminalCalls).toHaveLength(1);
     expect(createTerminalCalls[0]?.env?.HOST).toBe("0.0.0.0");
-    expect(createTerminalCalls[0]?.env?.PASEO_URL).toBe(`http://localhost:${result.port}`);
+    expect(createTerminalCalls[0]?.env?.ALP_URL).toBe(`http://localhost:${result.port}`);
   });
 });

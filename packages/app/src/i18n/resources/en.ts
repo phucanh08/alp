@@ -2057,7 +2057,7 @@ export const en = {
       passwordSetSummary: "Set",
       passwordSetHint: "Required for remote connections",
       passwordEnvSummary: "Set by environment",
-      passwordEnvHint: "Controlled by PASEO_PASSWORD on this host",
+      passwordEnvHint: "Controlled by ALP_PASSWORD on this host",
     },
     password: {
       setTitle: "Set password",
@@ -3924,7 +3924,7 @@ export const en = {
         newScript: "New script",
         editScript: "Edit {{name}}",
         runAsService: "Run as a service",
-        serviceHint: "Paseo supervises the process and assigns a port via $PASEO_PORT",
+        serviceHint: "Paseo supervises the process and assigns a port via $ALP_PORT",
         actions: {
           add: "Add script",
           edit: "Edit",

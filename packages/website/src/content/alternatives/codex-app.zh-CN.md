@@ -55,7 +55,7 @@ ChatGPT Remote 可以通过一台已连接的桌面主机，在 iOS 和 Android 
 
 Codex App 在 `$CODEX_HOME/worktrees` 下创建由 Codex 管理的 worktree，并通过 `.codex` 配置支持本地环境设置脚本和项目操作。
 
-Paseo 在 `$PASEO_HOME/worktrees` 下创建 worktree，运行 `paseo.json` 中的设置和清理钩子，并为每个 worktree 提供独立的开发服务器 URL，例如 `web--fix-auth--my-app.localhost`，这样并行的服务就不会争抢端口。
+Paseo 在 `$ALP_HOME/worktrees` 下创建 worktree，运行 `paseo.json` 中的设置和清理钩子，并为每个 worktree 提供独立的开发服务器 URL，例如 `web--fix-auth--my-app.localhost`，这样并行的服务就不会争抢端口。
 
 ## GitHub 与审查 {#github-and-review}
 
@@ -72,7 +72,7 @@ Paseo 的 CLI 控制的是与应用相同的 daemon：
 ```bash
 paseo run --provider codex "implement OAuth"
 paseo run --provider claude --worktree refactor-auth "refactor auth"
-paseo run --host devbox:6767 "run the test suite"
+paseo run --host devbox:6868 "run the test suite"
 paseo ls
 paseo send <agent-id> "add tests"
 paseo schedule create --cron "0 9 * * 1" "audit the codebase"

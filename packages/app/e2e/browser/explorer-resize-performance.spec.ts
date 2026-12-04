@@ -16,7 +16,7 @@ async function waitForResizePaint(page: Page): Promise<void> {
 }
 
 async function beginResizeMeasurement(page: Page): Promise<void> {
-  await page.evaluate(() => globalThis.__PASEO_RESET_RENDER_PROFILE__!());
+  await page.evaluate(() => globalThis.__ALP_RESET_RENDER_PROFILE__!());
   await rememberSharedStylesheet(page);
 }
 
@@ -42,7 +42,7 @@ async function previewExplorerResize(page: Page, distance: number) {
   const measurement = {
     stylesheetChanges: await readSharedStylesheetChanges(page),
     paneRenders: await page.evaluate(() =>
-      Object.entries(globalThis.__PASEO_RENDER_PROFILE_REASONS__ ?? {})
+      Object.entries(globalThis.__ALP_RENDER_PROFILE_REASONS__ ?? {})
         .filter(([id]) => id.startsWith("SplitPaneView:"))
         .reduce((sum, [, reasons]) => sum + (reasons.render ?? 0), 0),
     ),
@@ -74,7 +74,7 @@ test("Explorer drag previews without rerendering panes or changing the shared st
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.addInitScript(() => {
-    globalThis.__PASEO_RENDER_PROFILE_ENABLED__ = true;
+    globalThis.__ALP_RENDER_PROFILE_ENABLED__ = true;
   });
   const workspace = await withWorkspace();
   await workspace.navigateTo();
@@ -86,7 +86,7 @@ test("Explorer drag previews without rerendering panes or changing the shared st
   // Verify that direct pane renders are being counted before resetting them.
   expect(
     await page.evaluate(() =>
-      Object.keys(globalThis.__PASEO_RENDER_PROFILE_REASONS__ ?? {}).some((id) =>
+      Object.keys(globalThis.__ALP_RENDER_PROFILE_REASONS__ ?? {}).some((id) =>
         id.startsWith("SplitPaneView:"),
       ),
     ),

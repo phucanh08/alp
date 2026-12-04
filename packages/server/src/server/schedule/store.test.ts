@@ -370,7 +370,7 @@ describe("ScheduleStore", () => {
       const scopedStore = new ScheduleStore(schedulesDir, createTestLogger());
       const configPath = join(tempDir, "config.json");
       const siblingPath = join(tempDir, "sibling.json");
-      const configContent = JSON.stringify({ port: 6767 });
+      const configContent = JSON.stringify({ port: 6868 });
       const siblingContent = JSON.stringify({
         id: "../sibling",
         name: "outside",

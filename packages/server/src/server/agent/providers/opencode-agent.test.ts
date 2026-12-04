@@ -1497,7 +1497,7 @@ describe("OpenCode adapter startTurn error handling", () => {
         mcpServers: {
           paseo: {
             type: "http",
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=test-agent",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=test-agent",
           },
         },
       });
@@ -1510,7 +1510,7 @@ describe("OpenCode adapter startTurn error handling", () => {
           name: "paseo",
           config: {
             type: "remote",
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=test-agent",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=test-agent",
             enabled: true,
           },
         },
@@ -1548,7 +1548,7 @@ describe("OpenCode adapter startTurn error handling", () => {
         mcpServers: {
           paseo: {
             type: "http",
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=test-agent",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=test-agent",
           },
         },
       });
@@ -4817,7 +4817,7 @@ describe("OpenCode persisted sessions", () => {
       {
         config: { provider: "opencode", cwd },
         storedConfig: { provider: "opencode", cwd },
-        launchContext: { env: { PASEO_AGENT_ID: "imported" }, wrap },
+        launchContext: { env: { ALP_AGENT_ID: "imported" }, wrap },
       },
     );
     await imported.session.close();
@@ -4895,7 +4895,7 @@ describe("OpenCode provider subagent contract", () => {
     });
     const parent = await client.createSession(
       { provider: "opencode", cwd: "/workspace/repo" },
-      { env: { PASEO_AGENT_ID: "parent-agent" } },
+      { env: { ALP_AGENT_ID: "parent-agent" } },
     );
 
     parentClient.emitEvent({
@@ -4919,7 +4919,7 @@ describe("OpenCode provider subagent contract", () => {
         metadata: { cwd: "/workspace/repo" },
       },
       undefined,
-      { env: { PASEO_AGENT_ID: "child-agent" } },
+      { env: { ALP_AGENT_ID: "child-agent" } },
     );
     return { runtime, provider: client, parent, child, childClient };
   }
@@ -4964,7 +4964,7 @@ describe("OpenCode provider subagent contract", () => {
     });
     const parent = await client.createSession(
       { provider: "opencode", cwd: "/workspace/repo" },
-      { env: { PASEO_AGENT_ID: "parent-agent" } },
+      { env: { ALP_AGENT_ID: "parent-agent" } },
     );
     const events: AgentStreamEvent[] = [];
     parent.subscribe((event) => events.push(event));
@@ -4990,7 +4990,7 @@ describe("OpenCode provider subagent contract", () => {
         metadata: { cwd: "/workspace/repo" },
       },
       undefined,
-      { env: { PASEO_AGENT_ID: "child-agent" } },
+      { env: { ALP_AGENT_ID: "child-agent" } },
     );
     await child.close();
     await parent.close();
@@ -5007,7 +5007,7 @@ describe("OpenCode provider subagent contract", () => {
       },
     });
     expect(runtime.acquisitions).toEqual([
-      { kind: "dedicated", env: { PASEO_AGENT_ID: "parent-agent" }, releaseCount: 1 },
+      { kind: "dedicated", env: { ALP_AGENT_ID: "parent-agent" }, releaseCount: 1 },
       { kind: "existing", url: runtime.server.url, releaseCount: 1 },
     ]);
     expect(runtime.clientCreations).toEqual([
@@ -5029,7 +5029,7 @@ describe("OpenCode provider subagent contract", () => {
     });
     const parent = await client.createSession(
       { provider: "opencode", cwd: "/workspace/repo" },
-      { env: { PASEO_AGENT_ID: "parent-agent" } },
+      { env: { ALP_AGENT_ID: "parent-agent" } },
     );
     parentClient.emitEvent({
       type: "session.created",
@@ -5049,7 +5049,7 @@ describe("OpenCode provider subagent contract", () => {
         metadata: { cwd: "/workspace/repo" },
       },
       undefined,
-      { env: { PASEO_AGENT_ID: "child-agent" }, wrap },
+      { env: { ALP_AGENT_ID: "child-agent" }, wrap },
     );
     await child.close();
     await parent.close();
@@ -7222,7 +7222,7 @@ describe("OpenCode snapshot summary false-idle regression", () => {
     });
     const session = await client.createSession(
       { provider: "opencode", cwd: "/workspace/repo" },
-      { env: { PASEO_AGENT_ID: "snapshot-agent" } },
+      { env: { ALP_AGENT_ID: "snapshot-agent" } },
     );
     const events: AgentStreamEvent[] = [];
     session.subscribe((event) => events.push(event));

@@ -233,7 +233,7 @@ async function startRestartDaemon(input: {
   origin: string;
 }): Promise<StartedDaemon> {
   const port = await getAvailablePort();
-  if (port === 6767 || String(port) === process.env.E2E_DAEMON_PORT) {
+  if (port === 6868 || String(port) === process.env.E2E_DAEMON_PORT) {
     return startRestartDaemon(input);
   }
 
@@ -242,12 +242,12 @@ async function startRestartDaemon(input: {
     cwd: serverDir,
     env: withDisabledE2ESpeechEnv({
       ...process.env,
-      PASEO_HOME: input.paseoHome,
-      PASEO_SERVER_ID: SERVER_ID,
-      PASEO_LISTEN: `127.0.0.1:${port}`,
-      PASEO_CORS_ORIGINS: input.origin,
-      PASEO_RELAY_ENABLED: "0",
-      PASEO_NODE_ENV: "development",
+      ALP_HOME: input.paseoHome,
+      ALP_SERVER_ID: SERVER_ID,
+      ALP_LISTEN: `127.0.0.1:${port}`,
+      ALP_CORS_ORIGINS: input.origin,
+      ALP_RELAY_ENABLED: "0",
+      ALP_NODE_ENV: "development",
       NODE_ENV: "development",
     }),
     stdio: ["ignore", "ignore", "pipe"],
@@ -302,9 +302,9 @@ function loadAppVersion(): string {
 }
 
 async function seedBrowserForDaemon(page: Page, input: { serverId: string; port: number }) {
-  await page.route(/:(6767)\b/, (route) => route.abort());
-  await page.routeWebSocket(/:(6767)\b/, async (ws) => {
-    await ws.close({ code: 1008, reason: "Blocked connection to localhost:6767 during e2e." });
+  await page.route(/:(6868)\b/, (route) => route.abort());
+  await page.routeWebSocket(/:(6868)\b/, async (ws) => {
+    await ws.close({ code: 1008, reason: "Blocked connection to localhost:6868 during e2e." });
   });
   await page.route(
     "**/*",

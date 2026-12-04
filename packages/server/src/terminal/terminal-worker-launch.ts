@@ -40,7 +40,7 @@ export async function launchTerminalWorker(input: {
     "--launch",
     "--record-id",
     recordId,
-    "--paseo-home",
+    "--alp-home",
     input.paseoHome,
     "--paseo-version",
     input.paseoVersion,

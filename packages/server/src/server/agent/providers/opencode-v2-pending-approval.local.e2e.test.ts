@@ -61,7 +61,7 @@ async function startApprovalTurn(): Promise<{
     { persistSession: false },
   );
   const { turnId } = await session.startTurn(
-    scriptedCall("shell", { command: "printf PASEO_PROBE", description: "Probe" }),
+    scriptedCall("shell", { command: "printf ALP_PROBE", description: "Probe" }),
   );
   await expect.poll(() => session.getPendingPermissions().length, { timeout: 30_000 }).toBe(1);
   return { session, turnId, requestId: session.getPendingPermissions()[0].id };

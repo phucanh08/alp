@@ -50,7 +50,7 @@ async function createWorkspaceFiles() {
   run(repoDir, ["add", "README.md"]);
   run(repoDir, ["-c", "commit.gpgsign=false", "commit", "-m", "initial"]);
 
-  const paseoHome = path.join(tempDir, ".paseo");
+  const paseoHome = path.join(tempDir, ".alp");
   const worktree = await createWorktree({
     cwd: repoDir,
     worktreeSlug: "workspace",

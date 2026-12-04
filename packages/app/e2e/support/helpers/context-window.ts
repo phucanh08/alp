@@ -255,9 +255,9 @@ export async function scriptAgentUsage(page: Page): Promise<AgentUsageScript> {
   };
 }
 
-/** Set PASEO_QA_SCREENSHOT_DIR to keep a QA screenshot. */
+/** Set ALP_QA_SCREENSHOT_DIR to keep a QA screenshot. */
 export async function qaScreenshot(page: Page, name: string): Promise<void> {
-  const directory = process.env.PASEO_QA_SCREENSHOT_DIR;
+  const directory = process.env.ALP_QA_SCREENSHOT_DIR;
   if (!directory) return;
   // Let the sheet and hover card animations settle.
   await page.waitForTimeout(600);

@@ -178,7 +178,7 @@ the current provider so those items dispatch first. Promoting the switch cuts th
 already on the target takes the message and its settings as a plain prompt. A switch that fails keeps
 the message and holds the queue; the reason is in the daemon log.
 
-The queue is saved in `$PASEO_HOME/paseo.db` ([data model](data-model.md#agent-message-queues)),
+The queue is saved in `$ALP_HOME/paseo.db` ([data model](data-model.md#agent-message-queues)),
 and a message is saved before its receipt is sent. Inline images are first saved as uploads, so the
 queue holds references. An empty message is refused, and a recipient holds at most 100
 messages.
@@ -206,7 +206,7 @@ scope, and return at permission checkpoints and when the queue is held.
 
 Finish notification intent has a separate daemon-owned lifetime. The finish-subscriptions module
 persists caller, child, host, and ownership policy through an injectable store; its JSON adapter uses
-`$PASEO_HOME/finish-subscriptions.json`. Registration must commit before creation or queued-prompt
+`$ALP_HOME/finish-subscriptions.json`. Registration must commit before creation or queued-prompt
 acknowledgment promises a notification. A pending replacement retains its predecessor until dispatch
 accepts; rejected dispatch removes only the candidate. The record keeps the prompt's `messageId`, so
 withdrawing that message removes the subscription, also after a restart. Recovery coalesces
@@ -538,7 +538,7 @@ Closing a subagent's tab on one client doesn't affect other clients' layouts. Th
 ## Storage
 
 ```
-$PASEO_HOME/agents/{cwd-with-dashes}/{agent-id}.json
+$ALP_HOME/agents/{cwd-with-dashes}/{agent-id}.json
 ```
 
 `{cwd-with-dashes}` is derived from the agent's filesystem `cwd`. It is not the workspace id; agent storage stays cwd-keyed while workspace identity is the opaque workspace id.

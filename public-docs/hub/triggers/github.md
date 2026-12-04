@@ -12,7 +12,7 @@ Use semantic GitHub events to start an agent from one GitHub action. First conne
 
 ## Triage new issues
 
-`.paseo/triggers/triage-issue.yml`:
+`.alp/triggers/triage-issue.yml`:
 
 ```yaml
 name: triage-issue
@@ -47,7 +47,7 @@ run:
 
 ## Review pull requests
 
-`.paseo/triggers/review-pr.yml`:
+`.alp/triggers/review-pr.yml`:
 
 ```yaml
 name: review-pr
@@ -87,7 +87,7 @@ Pull request context includes `github.pull_request.draft` and `github.pull_reque
 
 ## Respond to comments
 
-`.paseo/triggers/respond-issue-comment.yml`:
+`.alp/triggers/respond-issue-comment.yml`:
 
 ```yaml
 name: respond-issue-comment
@@ -130,7 +130,7 @@ On `github.issue_comment_created`, `github.pull_request_comment_created`, `githu
 
 ## Start work on a label
 
-`.paseo/triggers/implement-ready-issue.yml`:
+`.alp/triggers/implement-ready-issue.yml`:
 
 ```yaml
 name: implement-ready-issue

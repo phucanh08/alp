@@ -68,7 +68,7 @@ describe("useDaemonUploadedImage", () => {
           fileName: "photo.jpg",
           mimeType: "image/jpeg",
           size: 4,
-          path: "/home/user/.paseo/uploads/upload_reload_1/photo.jpg",
+          path: "/home/user/.alp/uploads/upload_reload_1/photo.jpg",
         },
         client: { readFile },
         serverId: "srv-1",
@@ -78,10 +78,7 @@ describe("useDaemonUploadedImage", () => {
     await waitFor(() => {
       expect(result.current).not.toBeNull();
     });
-    expect(readFile).toHaveBeenCalledWith(
-      "/",
-      "/home/user/.paseo/uploads/upload_reload_1/photo.jpg",
-    );
+    expect(readFile).toHaveBeenCalledWith("/", "/home/user/.alp/uploads/upload_reload_1/photo.jpg");
     expect(result.current).toMatchObject({
       mimeType: "image/jpeg",
       fileName: "photo.jpg",

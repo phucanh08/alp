@@ -23,14 +23,14 @@ nav: 概览
 npx @alp/cli
 ```
 
-它监听 `ws://127.0.0.1:6767/ws`。
+它监听 `ws://127.0.0.1:6868/ws`。
 
 ## 运行 Agent {#run-an-agent}
 
 ```ts
 import { createPaseoClient } from "@alp/client";
 
-const client = createPaseoClient({ url: "ws://127.0.0.1:6767/ws" });
+const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
 await client.connect();
 
 const agent = await client.agents.create({

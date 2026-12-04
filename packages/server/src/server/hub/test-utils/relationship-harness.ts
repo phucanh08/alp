@@ -1432,7 +1432,7 @@ export class HubRelationshipHarness {
   private async createHome(): Promise<void> {
     this.root = await mkdtemp(path.join(tmpdir(), "paseo-hub-relationship-"));
     await cp(await getHubGitTemplate(), this.root, { recursive: true });
-    this.paseoHome = path.join(this.root, ".paseo");
+    this.paseoHome = path.join(this.root, ".alp");
     const staticDir = path.join(this.root, "static");
     await Promise.all([mkdir(this.paseoHome, { recursive: true }), mkdir(staticDir)]);
     this.config = {

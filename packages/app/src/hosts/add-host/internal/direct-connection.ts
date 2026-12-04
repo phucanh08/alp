@@ -37,7 +37,7 @@ export type ResolvedDirectConnection =
   | { kind: "direct"; uri: string; endpoint: string; useTls: boolean; password?: string }
   | { kind: "relay"; link: string; password?: string };
 
-const DEFAULT_PORT = "6767";
+const DEFAULT_PORT = "6868";
 const TCP_URI_PATTERN = /^tcp:\/\//i;
 
 export function openDirectConnection(): DirectConnectionForm {

@@ -465,7 +465,7 @@ describe("shared messages attachments", () => {
       fileName: "photo.jpg",
       mimeType: "image/jpeg",
       size: 4096,
-      path: "/home/user/.paseo/uploads/upload_abc/photo.jpg",
+      path: "/home/user/.alp/uploads/upload_abc/photo.jpg",
       role: "image" as const,
     };
 
@@ -524,7 +524,7 @@ describe("shared messages attachments", () => {
       fileName: "photo.jpg",
       mimeType: "image/jpeg",
       size: 4096,
-      path: "/home/user/.paseo/uploads/upload_abc/photo.jpg",
+      path: "/home/user/.alp/uploads/upload_abc/photo.jpg",
     });
   });
 
@@ -534,7 +534,7 @@ describe("shared messages attachments", () => {
       fileName: "photo.jpg",
       mimeType: "image/jpeg",
       size: 4096,
-      path: "/home/user/.paseo/uploads/upload_abc/photo.jpg",
+      path: "/home/user/.alp/uploads/upload_abc/photo.jpg",
     };
 
     const withImages = AgentTimelineItemPayloadSchema.parse({

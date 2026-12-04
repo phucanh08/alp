@@ -2546,7 +2546,7 @@ it("preserves daemon-uploaded images on canonical user_message events including 
     fileName: "photo.jpg",
     mimeType: "image/jpeg",
     size: 4096,
-    path: "/home/user/.paseo/uploads/upload_1/photo.jpg",
+    path: "/home/user/.alp/uploads/upload_1/photo.jpg",
   };
 
   // Reload / cross-device: canonical image-only message renders with daemon-upload image metadata.

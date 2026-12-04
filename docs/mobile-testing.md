@@ -27,10 +27,10 @@ npm run test:e2e:mobile
 
 The runner uses an isolated Agent Device state directory, verifies or starts Metro for this checkout, prewarms the iOS runner, discovers each script's platform from its `context` header, and cleans its sessions, runner lease, daemon, and any Metro process it started. Attempt results, timings, logs, and failure artifacts go under `.dev/agent-device-artifacts`.
 
-Set `PASEO_MOBILE_E2E_METRO_PORT` when this worktree already has Metro on a non-default port:
+Set `ALP_MOBILE_E2E_METRO_PORT` when this worktree already has Metro on a non-default port:
 
 ```bash
-PASEO_MOBILE_E2E_METRO_PORT=62093 npm run test:e2e:mobile
+ALP_MOBILE_E2E_METRO_PORT=62093 npm run test:e2e:mobile
 ```
 
 [native-terminal-basic.ios.ad](../packages/app/e2e/mobile/agent-device/native-terminal-basic.ios.ad) and [native-terminal-basic.android.ad](../packages/app/e2e/mobile/agent-device/native-terminal-basic.android.ad) are the smallest examples. Each opens a fresh terminal, types a command at zero delay, submits it, and asserts its distinct output. The app must be connected to a daemon with an active workspace.
@@ -45,7 +45,7 @@ ANDROID_SERIAL=emulator-5574 node packages/app/e2e/mobile/fold/android.mjs
 The AVD must expose `CLOSED` and `OPENED` device states. The test backgrounds the app,
 changes posture, resumes immediately, and asserts compact/wide workspace controls without
 restarting the process. It writes snapshots and native failure state under
-`.dev/agent-device-artifacts/android-fold`. Set `PASEO_MOBILE_APP_ID=sh.paseo` for a
+`.dev/agent-device-artifacts/android-fold`. Set `ALP_MOBILE_APP_ID=sh.paseo` for a
 production package. This needs a native rebuild when the Unistyles patch changes; a Metro
 reload cannot update it.
 
@@ -73,7 +73,7 @@ ANDROID_SERIAL=emulator-5554 node packages/app/e2e/mobile/terminal-keyboard/andr
 
 Use a real docked software keyboard. The harness taps Ctrl, Esc, and Enter and checks Android's
 focused input identity and IME hide/show events. It saves screenshots and logs under
-`.dev/agent-device-artifacts/terminal-keyboard-android`. Set `PASEO_TERMINAL_KEYBOARD_APP_ID=sh.paseo`
+`.dev/agent-device-artifacts/terminal-keyboard-android`. Set `ALP_TERMINAL_KEYBOARD_APP_ID=sh.paseo`
 to test an installed production build. It never submits a chat message.
 
 `npm run test:e2e:composer-keyboard:android` preserves the chat control and
@@ -100,7 +100,7 @@ fade. The image comparison excludes the scrollbar; keyboard dismissal alone
 does not prove that native scrolling receives touches.
 Artifacts are grouped by host under
 `.dev/agent-device-artifacts/composer-keyboard-android`. Configure its daemon,
-Metro, and device through the `PASEO_COMPOSER_KEYBOARD_*` variables in
+Metro, and device through the `ALP_COMPOSER_KEYBOARD_*` variables in
 `packages/app/e2e/mobile/composer-keyboard/android.sh`. Use a software keyboard;
 the headless input helper cannot verify the
 [visible composer constraints](floating-panels.md#gotcha-3--keyboard-layout-and-portal-anchors).
@@ -109,7 +109,7 @@ checks on each host, skipping the chat baseline and the growth, dismissal, and
 stream scenarios:
 
 ```bash
-PASEO_COMPOSER_KEYBOARD_SCENARIO=overlays npm run test:e2e:composer-keyboard:android
+ALP_COMPOSER_KEYBOARD_SCENARIO=overlays npm run test:e2e:composer-keyboard:android
 ```
 
 `node packages/app/e2e/mobile/composer-keyboard/ios.mjs` runs the same
@@ -119,7 +119,7 @@ keyboard opens (`fill` taps and types at once), after it settles, with it closed
 and before it reopens. `test:e2e:mobile` cannot host this: its `.ad` flows assert
 accessibility state and cannot compare bounds. Run it where `agent-device`
 reaches the simulator, with the development app connected to the fixture host
-and its Claude provider available. Set `PASEO_COMPOSER_KEYBOARD_SERVER_ID`,
+and its Claude provider available. Set `ALP_COMPOSER_KEYBOARD_SERVER_ID`,
 `_AGENT_ID` (an idle mock chat), and `_WORKSPACE_ID` (its workspace); `_DEVICE`,
 `_SESSION`, and `_DRAFT_ID` are optional. Artifacts go to
 `.dev/agent-device-artifacts/composer-keyboard-ios`.
@@ -273,7 +273,7 @@ Two reusable flows handle Expo dev client screens after launch:
 
 ### Reach the composer
 
-`flows/land-in-chat.yaml` is the canonical "get into a chat" primitive. It `clearState`s, runs `launch.yaml`, taps the welcome screen's direct-connection option, types `127.0.0.1:6767`, submits, and waits for `message-input-root`. Compose any composer-level fixture on top of it:
+`flows/land-in-chat.yaml` is the canonical "get into a chat" primitive. It `clearState`s, runs `launch.yaml`, taps the welcome screen's direct-connection option, types `127.0.0.1:6868`, submits, and waits for `message-input-root`. Compose any composer-level fixture on top of it:
 
 ```yaml
 appId: sh.paseo
@@ -284,7 +284,7 @@ appId: sh.paseo
 
 See `image-picker-repro.yaml` for an example.
 
-**Prefer direct connection over relay pairing for local E2E.** Relay needs a 400+ character pairing URL typed into an input; direct needs `127.0.0.1:6767`. The daemon listens on 6767 and the simulator can reach it directly.
+**Prefer direct connection over relay pairing for local E2E.** Relay needs a 400+ character pairing URL typed into an input; direct needs `127.0.0.1:6868`. The daemon listens on 6868 and the simulator can reach it directly.
 
 ### New Workspace Creation
 
@@ -311,7 +311,7 @@ New workspace scenarios should compose the reusable subflows in `packages/app/ma
 - `new-workspace-select-codex-gpt54.yaml`
 - `new-workspace-submit-and-assert-created.yaml`
 
-The workspace-create shell scripts render those subflows into a temp directory before running Maestro, which keeps nested `runFlow` paths and `${PASEO_MAESTRO_*}` placeholders working together.
+The workspace-create shell scripts render those subflows into a temp directory before running Maestro, which keeps nested `runFlow` paths and `${ALP_MAESTRO_*}` placeholders working together.
 
 ### Inputs that Maestro types into
 
@@ -601,4 +601,4 @@ xcrun simctl ui booted appearance dark     # set dark
 xcrun simctl ui booted appearance light    # set light
 ```
 
-Expo dev server logs are in the tmux pane running `npm run dev`. Daemon logs are at `$PASEO_HOME/daemon.log` (see [development.md](development.md)).
+Expo dev server logs are in the tmux pane running `npm run dev`. Daemon logs are at `$ALP_HOME/daemon.log` (see [development.md](development.md)).

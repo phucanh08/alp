@@ -16,10 +16,10 @@ This page covers the git-specific details: where worktrees live, how branches ar
 
 ## Layout and workflow
 
-Worktrees live under `$PASEO_HOME/worktrees/` by default, grouped by a hash of the source checkout path. You can change the base directory with `worktrees.root` in `config.json`. Each worktree gets a slug and a branch when its workspace is created.
+Worktrees live under `$ALP_HOME/worktrees/` by default, grouped by a hash of the source checkout path. You can change the base directory with `worktrees.root` in `config.json`. Each worktree gets a slug and a branch when its workspace is created.
 
 ```
-~/.paseo/worktrees/
+~/.alp/worktrees/
 └── 1vnnm9k3/               # hash of source checkout path
     ├── tidy-fox/           # worktree slug
     └── bold-owl/
@@ -139,7 +139,7 @@ Plugins can use [`worktree.create.after`](/docs/plugins/hooks#worktreecreateafte
 
 Both fields accept a multiline shell script or an array of commands; commands run sequentially either way.
 
-Commands run with the worktree as `cwd`. Use `$PASEO_SOURCE_CHECKOUT_PATH` to reach files in the original checkout (untracked config, local caches, etc).
+Commands run with the worktree as `cwd`. Use `$ALP_SOURCE_CHECKOUT_PATH` to reach files in the original checkout (untracked config, local caches, etc).
 
 Teardown commands share a one minute limit. Set `teardownTimeoutMs` to change it, in milliseconds:
 
@@ -179,26 +179,26 @@ Run them from the app, or manage them from automation with [`paseo script`](/doc
   "scripts": {
     "web": {
       "type": "service",
-      "command": "npm run dev -- --port $PASEO_PORT",
+      "command": "npm run dev -- --port $ALP_PORT",
       "port": 3000
     },
     "api": {
       "type": "service",
-      "command": "npm run api -- --port $PASEO_PORT"
+      "command": "npm run api -- --port $ALP_PORT"
     }
   }
 }
 ```
 
-Omit `port` to let Paseo auto-assign one. Bind your process to `$PASEO_PORT` rather than hard-coding, each worktree gets a distinct port so multiple copies of the same service coexist.
+Omit `port` to let Paseo auto-assign one. Bind your process to `$ALP_PORT` rather than hard-coding, each worktree gets a distinct port so multiple copies of the same service coexist.
 
 ### Dynamic port allocation
 
 By default, Paseo asks the OS for an available ephemeral port. Configure a range globally in
-`~/.paseo/config.json` or per project in `paseo.json`:
+`~/.alp/config.json` or per project in `paseo.json`:
 
 ```json
-// ~/.paseo/config.json
+// ~/.alp/config.json
 {
   "worktrees": {
     "servicePorts": { "range": "3000-4000" }
@@ -230,8 +230,8 @@ For an external allocator, configure `portScript` instead:
 
 Paseo runs the executable in the workspace directory with four arguments: service name, workspace
 ID, branch name, and worktree path. Since the script is executed directly without a shell, `portScript` must point to a real executable (such as a compiled binary or a script with a proper shebang line like `#!/bin/bash`) rather than an inline shell command or pipeline. If you need shell evaluation or pipelines, wrap them in a small executable script. A missing branch is passed as an empty string. The same values
-are available as `PASEO_SCRIPTNAME`, `PASEO_WORKSPACE_ID`, `PASEO_BRANCH_NAME`, and
-`PASEO_WORKTREE_PATH`. It must print one valid TCP port to stdout. `portScript` wins over `range` in
+are available as `ALP_SCRIPTNAME`, `ALP_WORKSPACE_ID`, `ALP_BRANCH_NAME`, and
+`ALP_WORKTREE_PATH`. It must print one valid TCP port to stdout. `portScript` wins over `range` in
 the same block. Paseo trusts the external allocator, so the returned port may already be in use, for
 example by a service Paseo will attach to.
 
@@ -244,15 +244,15 @@ Every running service listens on its allocated `http://localhost:<port>`. To sha
 Services launched from the same workspace see each other's local ports and URLs. Given `web` and `api` above, each process gets:
 
 ```
-PASEO_PORT=3000                         # this service's port
-PASEO_URL=http://localhost:3000         # this service's local URL
-PASEO_SERVICE_API_PORT=51732
-PASEO_SERVICE_API_URL=http://localhost:51732
-PASEO_SERVICE_WEB_PORT=3000
-PASEO_SERVICE_WEB_URL=http://localhost:3000
+ALP_PORT=3000                         # this service's port
+ALP_URL=http://localhost:3000         # this service's local URL
+ALP_SERVICE_API_PORT=51732
+ALP_SERVICE_API_URL=http://localhost:51732
+ALP_SERVICE_WEB_PORT=3000
+ALP_SERVICE_WEB_URL=http://localhost:3000
 ```
 
-Script names are upper-cased and non-alphanumerics become `_`. Point your frontend at `$PASEO_SERVICE_API_URL` instead of hard-coding a port.
+Script names are upper-cased and non-alphanumerics become `_`. Point your frontend at `$ALP_SERVICE_API_URL` instead of hard-coding a port.
 
 ## Terminals
 
@@ -273,16 +273,16 @@ Open terminals automatically when a worktree is created. Useful for tailing logs
 
 Setup, teardown, scripts, and services all see:
 
-- `$PASEO_SOURCE_CHECKOUT_PATH`, the original repo root
-- `$PASEO_WORKTREE_PATH`, the worktree directory
-- `$PASEO_BRANCH_NAME`, the worktree's branch
-- `$PASEO_WORKTREE_PORT`, legacy per-worktree port (prefer `$PASEO_PORT` inside services)
+- `$ALP_SOURCE_CHECKOUT_PATH`, the original repo root
+- `$ALP_WORKTREE_PATH`, the worktree directory
+- `$ALP_BRANCH_NAME`, the worktree's branch
+- `$ALP_WORKTREE_PORT`, legacy per-worktree port (prefer `$ALP_PORT` inside services)
 
 Services additionally get:
 
-- `$PASEO_PORT`, this service's assigned port
-- `$PASEO_URL`, this service's proxy URL
-- `$PASEO_SERVICE_<NAME>_PORT` / `_URL`, peer service ports and URLs
+- `$ALP_PORT`, this service's assigned port
+- `$ALP_URL`, this service's proxy URL
+- `$ALP_SERVICE_<NAME>_PORT` / `_URL`, peer service ports and URLs
 - `$HOST`, `127.0.0.1` for local-only daemons, `0.0.0.0` when the daemon binds all interfaces
 
 ## Manage the workspace

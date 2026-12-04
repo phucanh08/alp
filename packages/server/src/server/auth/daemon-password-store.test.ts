@@ -83,7 +83,7 @@ describe("DaemonPasswordStore", () => {
     ).rejects.toMatchObject({ code: "invalid_password" });
   });
 
-  test("rejects mutations with managed_by_env when PASEO_PASSWORD controls auth", async () => {
+  test("rejects mutations with managed_by_env when ALP_PASSWORD controls auth", async () => {
     const store = new DaemonPasswordStore({
       initialHash: hashDaemonPassword("env-secret"),
       managedByEnv: true,

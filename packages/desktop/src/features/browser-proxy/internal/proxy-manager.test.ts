@@ -202,7 +202,7 @@ describe("BrowserProxyManager", () => {
     });
     managers.push(manager);
 
-    const target = "tcp://10.0.0.5:6767";
+    const target = "tcp://10.0.0.5:6868";
     const ready = await manager.ensureHostProxy({ serverId: "remote-1", target });
     const expectedPartition = getBrowserPartition(
       { kind: "host", serverId: "remote-1" },
@@ -240,7 +240,7 @@ describe("BrowserProxyManager", () => {
     const secondReply = await socks5ConnectAndExchange(
       ready.socksPort!,
       "app.localhost",
-      6767,
+      6868,
       "again",
     );
     expect(secondReply).toBe("ECHO:again");
@@ -264,7 +264,7 @@ describe("BrowserProxyManager", () => {
 
     const ready = await manager.ensureHostProxy({
       serverId: "remote-owner-check",
-      target: "tcp://10.0.0.9:6767",
+      target: "tcp://10.0.0.9:6868",
     });
 
     const outcome = await new Promise<"closed_without_data" | "received_data">((resolve) => {
@@ -301,7 +301,7 @@ describe("BrowserProxyManager", () => {
 
     const result = await manager.ensureHostProxy({
       serverId: "remote-broken-proxy",
-      target: "tcp://10.0.0.10:6767",
+      target: "tcp://10.0.0.10:6868",
     });
 
     expect(result.status).toBe("error");
@@ -339,7 +339,7 @@ describe("BrowserProxyManager", () => {
     });
     managers.push(manager);
 
-    const target = "tcp://10.0.0.11:6767";
+    const target = "tcp://10.0.0.11:6868";
     const initialFail = await manager.ensureHostProxy({ serverId: "remote-flaky", target });
     expect(initialFail.status).toBe("error");
     expect(initialFail.socksPort).toBeNull();
@@ -398,7 +398,7 @@ describe("BrowserProxyManager", () => {
     const route = { kind: "host", serverId: "remote-profiles" } as const;
     const defaultPartition = getBrowserPartition(route, "default");
     const workPartition = getBrowserPartition(route, "work");
-    const target = "tcp://10.0.0.20:6767";
+    const target = "tcp://10.0.0.20:6868";
 
     const [first, second] = await Promise.all([
       manager.ensureHostProxy({ serverId: "remote-profiles", target }),
@@ -446,7 +446,7 @@ describe("BrowserProxyManager", () => {
     await expect(
       manager.ensureHostProxy({
         serverId: "remote-invalid",
-        target: "tcp://10.0.0.21:6767",
+        target: "tcp://10.0.0.21:6868",
         profileSlug: "Not Valid",
       }),
     ).rejects.toThrow(/profile/i);
@@ -473,7 +473,7 @@ describe("BrowserProxyManager", () => {
     const route = { kind: "host", serverId: "remote-release" } as const;
     const defaultPartition = getBrowserPartition(route, "default");
     const workPartition = getBrowserPartition(route, "work");
-    const target = "tcp://10.0.0.22:6767";
+    const target = "tcp://10.0.0.22:6868";
 
     const manager = createBrowserProxyManager({
       verifySocketOwner: async () => true,
@@ -574,7 +574,7 @@ describe("BrowserProxyManager", () => {
     releaseRouteGate = createGate();
     const inFlightRoute = manager.ensureHostProxy({
       serverId: pendingRouteServerId,
-      target: "tcp://10.0.0.23:6767",
+      target: "tcp://10.0.0.23:6868",
       profileSlug: "work",
     });
     await routeStartedGate.promise;

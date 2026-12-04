@@ -19,9 +19,9 @@ $.verbose = false;
 
 const pollIntervalMs = 100;
 const testEnv = {
-  PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: process.env.PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD ?? "0",
-  PASEO_DICTATION_ENABLED: process.env.PASEO_DICTATION_ENABLED ?? "0",
-  PASEO_VOICE_MODE_ENABLED: process.env.PASEO_VOICE_MODE_ENABLED ?? "0",
+  ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: process.env.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD ?? "0",
+  ALP_DICTATION_ENABLED: process.env.ALP_DICTATION_ENABLED ?? "0",
+  ALP_VOICE_MODE_ENABLED: process.env.ALP_VOICE_MODE_ENABLED ?? "0",
 };
 
 function sleep(ms: number): Promise<void> {
@@ -66,7 +66,7 @@ interface DaemonStatus {
 
 async function readDaemonStatus(paseoHome: string): Promise<DaemonStatus> {
   const result =
-    await $`PASEO_HOME=${paseoHome} PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD} PASEO_DICTATION_ENABLED=${testEnv.PASEO_DICTATION_ENABLED} PASEO_VOICE_MODE_ENABLED=${testEnv.PASEO_VOICE_MODE_ENABLED} npx paseo daemon status --home ${paseoHome} --json`.nothrow();
+    await $`ALP_HOME=${paseoHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx paseo daemon status --home ${paseoHome} --json`.nothrow();
   if (result.exitCode !== 0) {
     return { localDaemon: null, connectedDaemon: null, pid: null };
   }
@@ -136,9 +136,9 @@ try {
       env: {
         ...process.env,
         ...testEnv,
-        PASEO_HOME: paseoHome,
-        PASEO_LISTEN: host,
-        PASEO_RELAY_ENABLED: "false",
+        ALP_HOME: paseoHome,
+        ALP_LISTEN: host,
+        ALP_RELAY_ENABLED: "false",
         CI: "true",
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -166,7 +166,7 @@ try {
 
   console.log("Test 2: home-selected stop leaves the unowned reachable worker running");
   const stopResult =
-    await $`PASEO_HOME=${paseoHome} PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD} PASEO_DICTATION_ENABLED=${testEnv.PASEO_DICTATION_ENABLED} PASEO_VOICE_MODE_ENABLED=${testEnv.PASEO_VOICE_MODE_ENABLED} npx paseo daemon stop --home ${paseoHome} --json`.nothrow();
+    await $`ALP_HOME=${paseoHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx paseo daemon stop --home ${paseoHome} --json`.nothrow();
   assert.strictEqual(stopResult.exitCode, 0, `stop should succeed: ${stopResult.stderr}`);
   const stopJson = JSON.parse(stopResult.stdout) as {
     action?: unknown;
@@ -193,7 +193,7 @@ try {
     });
   }
 
-  await $`PASEO_HOME=${paseoHome} PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD} PASEO_DICTATION_ENABLED=${testEnv.PASEO_DICTATION_ENABLED} PASEO_VOICE_MODE_ENABLED=${testEnv.PASEO_VOICE_MODE_ENABLED} npx paseo daemon stop --home ${paseoHome} --force`.nothrow();
+  await $`ALP_HOME=${paseoHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx paseo daemon stop --home ${paseoHome} --force`.nothrow();
   await rm(paseoHome, { recursive: true, force: true });
 }
 

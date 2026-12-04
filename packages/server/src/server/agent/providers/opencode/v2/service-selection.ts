@@ -9,10 +9,10 @@ export type OpenCodeServiceSelection =
 
 // Provider env keys that choose and reach a server rather than configure its process.
 const CONNECTION_ENV = new Set([
-  "PASEO_OPENCODE_SERVER_URL",
-  "PASEO_OPENCODE_SERVER_PASSWORD",
-  "PASEO_OPENCODE_BRIDGE_URL",
-  "PASEO_OPENCODE_BRIDGE_PORT",
+  "ALP_OPENCODE_SERVER_URL",
+  "ALP_OPENCODE_SERVER_PASSWORD",
+  "ALP_OPENCODE_BRIDGE_URL",
+  "ALP_OPENCODE_BRIDGE_PORT",
 ]);
 // A discovered service is found through these, and its configuration directory is checked.
 const DISCOVERY_ENV = new Set(["XDG_CONFIG_HOME", "XDG_STATE_HOME", "OPENCODE_CONFIG_DIR"]);

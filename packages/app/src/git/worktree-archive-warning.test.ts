@@ -8,7 +8,7 @@ import {
   toWorktreeArchiveRisk,
 } from "@/git/worktree-archive-warning";
 
-const WORKTREE = "/home/me/.paseo/worktrees/repo/feature";
+const WORKTREE = "/home/me/.alp/worktrees/repo/feature";
 
 function hostAnswering(status: CheckoutStatusPayload): CheckoutStatusClient & { asked: string[] } {
   const asked: string[] = [];

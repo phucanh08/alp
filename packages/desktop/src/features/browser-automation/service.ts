@@ -1720,7 +1720,7 @@ function buildEvaluateScript(
   elementExpression: string | undefined,
 ): string {
   return String.raw`(async (readFunction) => {
-    const __PASEO_BROWSER_EVALUATE__ = true;
+    const __ALP_BROWSER_EVALUATE__ = true;
     try {
       const userFunction = readFunction();
       if (typeof userFunction !== 'function') {

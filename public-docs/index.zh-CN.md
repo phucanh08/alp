@@ -27,7 +27,7 @@ Paseo 会在本地启动 daemon，然后询问是否启用端到端加密中继�
 
 daemon 还可以自己提供浏览器网页应用，这样你无需托管版应用也能使用完整界面。参见[自托管网页界面](/docs/web-ui)。
 
-配置和本地状态位于 `PASEO_HOME` 下（默认为 `~/.paseo`）。
+配置和本地状态位于 `ALP_HOME` 下（默认为 `~/.alp`）。
 
 ## Docker {#docker}
 
@@ -35,14 +35,14 @@ daemon 还可以自己提供浏览器网页应用，这样你无需托管版应�
 
 ```bash
 docker run -d --name paseo \
-  -p 6767:6767 \
-  -e PASEO_PASSWORD=change-me \
-  -v "$PWD/paseo-home:/home/paseo" \
+  -p 6868:6868 \
+  -e ALP_PASSWORD=change-me \
+  -v "$PWD/alp-home:/home/paseo" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
 
-然后打开 `http://localhost:6767`。
+然后打开 `http://localhost:6868`。
 
 该镜像运行 daemon 并提供内置的网页界面。它不包含 Agent CLI，因此请用你使用的 Agent 扩展它。Compose、反向代理、Agent 安装和安全方面的示例见 [Docker](/docs/docker)。
 

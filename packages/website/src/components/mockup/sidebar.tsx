@@ -52,7 +52,7 @@ interface WorkspaceRow {
   selected?: boolean;
 }
 
-const PASEO: Avatar = { kind: "paseo" };
+const ALP: Avatar = { kind: "paseo" };
 const BLANK_PAGE: Avatar = { kind: "blank-page" };
 
 const PINNED_ROWS: WorkspaceRow[] = [
@@ -68,7 +68,7 @@ const WORKING_ROWS: WorkspaceRow[] = [
   {
     id: "safe-area",
     title: "Fix commit safe area in emulators",
-    avatar: PASEO,
+    avatar: ALP,
     host: "mac-mini",
     time: "4m",
     running: true,
@@ -86,7 +86,7 @@ const READY_TO_REVIEW_ROWS: WorkspaceRow[] = [
   {
     id: "lineage",
     title: "Paseo homepage",
-    avatar: PASEO,
+    avatar: ALP,
     host: "devbox",
     pr: "3981",
     passed: true,
@@ -107,14 +107,14 @@ const READY_TO_REVIEW_ROWS: WorkspaceRow[] = [
 const DELEGATED_ROWS: WorkspaceRow[] = DELEGATED_TASKS.map((task) => ({
   id: task.id,
   title: task.title,
-  avatar: PASEO,
+  avatar: ALP,
   host: task.host,
   time: "now",
   running: true,
 }));
 
 const DONE_ROWS: WorkspaceRow[] = [
-  { id: "beta", title: "Release v0.7.0-beta.2", avatar: PASEO, time: "2h" },
+  { id: "beta", title: "Release v0.7.0-beta.2", avatar: ALP, time: "2h" },
   {
     id: "blank-page-focus",
     title: "Preserve focus between pages",
@@ -126,7 +126,7 @@ const DONE_ROWS: WorkspaceRow[] = [
   {
     id: "perms",
     title: "Design semantic permission sy…",
-    avatar: PASEO,
+    avatar: ALP,
     host: "devbox",
     pr: "3981",
     passed: true,
@@ -135,19 +135,19 @@ const DONE_ROWS: WorkspaceRow[] = [
   {
     id: "modules",
     title: "Plan modules and abstractions",
-    avatar: PASEO,
+    avatar: ALP,
     host: "mac-mini",
     pr: "3884",
     passed: true,
     time: "1d",
   },
-  { id: "resume", title: "Resume in-progress work", avatar: PASEO, time: "3d" },
-  { id: "undef", title: "Undefined task", avatar: PASEO, time: "3d" },
-  { id: "codex-issue", title: "Diagnose cloud/Codex issue re…", avatar: PASEO, time: "4d" },
-  { id: "cws", title: "Diagnose create_workspace 37…", avatar: PASEO, time: "4d" },
-  { id: "taps", title: "Diagnose tap interactions", avatar: PASEO, time: "4d" },
-  { id: "clarify", title: "Clarify task requirements", avatar: PASEO, time: "5d" },
-  { id: "abc", title: "Task for abcdefghi", avatar: PASEO, time: "5d" },
+  { id: "resume", title: "Resume in-progress work", avatar: ALP, time: "3d" },
+  { id: "undef", title: "Undefined task", avatar: ALP, time: "3d" },
+  { id: "codex-issue", title: "Diagnose cloud/Codex issue re…", avatar: ALP, time: "4d" },
+  { id: "cws", title: "Diagnose create_workspace 37…", avatar: ALP, time: "4d" },
+  { id: "taps", title: "Diagnose tap interactions", avatar: ALP, time: "4d" },
+  { id: "clarify", title: "Clarify task requirements", avatar: ALP, time: "5d" },
+  { id: "abc", title: "Task for abcdefghi", avatar: ALP, time: "5d" },
 ];
 
 // --- pieces -----------------------------------------------------------------

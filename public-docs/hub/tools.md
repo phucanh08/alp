@@ -20,7 +20,7 @@ Hub keeps provider tokens on the server and enforces the connection, action, and
 4. Enter the allowed channel IDs in **Channel IDs**.
 5. Select **Read messages**, **Post messages**, or both.
 
-In `.paseo/triggers/*.yml`, add `run.tools`:
+In `.alp/triggers/*.yml`, add `run.tools`:
 
 ```yaml
 name: nightly-digest

@@ -522,7 +522,7 @@ describe("installSkills / updateSkills", () => {
     await writeFiles(legacy, {
       ...managed,
       "notes/mine.md": "personal notes",
-      ".paseo-managed-files.json": JSON.stringify({ version: 1, files: hashes }),
+      ".alp-managed-files.json": JSON.stringify({ version: 1, files: hashes }),
     });
     const status = await autoUpdateInstalledSkills(sandbox.targets, ALL_SKILLS);
     expect(status.state).toBe("up-to-date");
@@ -539,7 +539,7 @@ describe("installSkills / updateSkills", () => {
     const originalHash = createHash("sha256").update("paseo-v1").digest("hex");
     await writeOnDiskSkill(sandbox.targets.codexDir, "paseo", {
       "SKILL.md": "personalized skill",
-      ".paseo-managed-files.json": JSON.stringify({
+      ".alp-managed-files.json": JSON.stringify({
         version: 1,
         files: { "SKILL.md": originalHash },
       }),

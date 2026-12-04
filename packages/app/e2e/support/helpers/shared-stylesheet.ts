@@ -32,7 +32,7 @@ interface SharedStylesheetWatch {
 
 declare global {
   interface Window {
-    __PASEO_SHARED_STYLESHEET_WATCH__?: SharedStylesheetWatch;
+    __ALP_SHARED_STYLESHEET_WATCH__?: SharedStylesheetWatch;
   }
 }
 
@@ -60,7 +60,7 @@ function readSharedStylesheetRules(): Map<string, SharedStylesheetRule> {
 // Chromium sets named properties such as `style.width` without an accessor the watch can wrap;
 // reading the changes compares rule text to catch those. Installed once per page.
 function installSharedStylesheetWatch(): void {
-  const marker = "__PASEO_SHARED_STYLESHEET_WATCHED__";
+  const marker = "__ALP_SHARED_STYLESHEET_WATCHED__";
   const flags = window as unknown as Record<string, boolean>;
   if (flags[marker]) return;
   flags[marker] = true;
@@ -69,7 +69,7 @@ function installSharedStylesheetWatch(): void {
     const tag = document.getElementById("unistyles-web");
     return Boolean(sheet) && tag instanceof HTMLStyleElement && sheet === tag.sheet;
   };
-  const watch = () => window.__PASEO_SHARED_STYLESHEET_WATCH__;
+  const watch = () => window.__ALP_SHARED_STYLESHEET_WATCH__;
   const wrapMethod = <Target>(
     prototype: object,
     name: string,
@@ -123,7 +123,7 @@ function installSharedStylesheetWatch(): void {
 export async function rememberSharedStylesheet(page: Page): Promise<void> {
   await page.evaluate(`(() => {
     (${installSharedStylesheetWatch.toString()})();
-    window.__PASEO_SHARED_STYLESHEET_WATCH__ = {
+    window.__ALP_SHARED_STYLESHEET_WATCH__ = {
       rules: (${readSharedStylesheetRules.toString()})(),
       added: 0,
       removed: 0,
@@ -135,7 +135,7 @@ export async function rememberSharedStylesheet(page: Page): Promise<void> {
 
 export async function readSharedStylesheetChanges(page: Page): Promise<SharedStylesheetChanges> {
   return page.evaluate(`(() => {
-    const watch = window.__PASEO_SHARED_STYLESHEET_WATCH__;
+    const watch = window.__ALP_SHARED_STYLESHEET_WATCH__;
     if (!watch) throw new Error("Shared stylesheet was not remembered");
     const after = (${readSharedStylesheetRules.toString()})();
     let edited = watch.edited;

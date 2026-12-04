@@ -77,7 +77,7 @@ function terminalPasswordPrompt(): PromptPassword {
     throw createCommandError(
       "PASSWORD_TTY_REQUIRED",
       "paseo daemon set-password needs a terminal to read the password",
-      "Run it in an interactive terminal, or set PASEO_PASSWORD in the daemon's environment instead.",
+      "Run it in an interactive terminal, or set ALP_PASSWORD in the daemon's environment instead.",
     );
   }
   return (message) => passwordPrompt({ message });
@@ -147,7 +147,7 @@ export async function setDaemonPasswordInConfig(
   if (newPassword !== null) {
     validatePasswordBytes(newPassword);
   }
-  const paseoHome = resolvePaseoHome({ PASEO_HOME: options.home });
+  const paseoHome = resolvePaseoHome({ ALP_HOME: options.home });
   const configPath = persistDaemonPasswordHash(
     paseoHome,
     newPassword === null ? null : hashDaemonPassword(newPassword),
@@ -228,8 +228,8 @@ function toPasswordRpcCommandError(error: DaemonRpcError): CommandError {
   if (error.code === "managed_by_env") {
     return createCommandError(
       "PASSWORD_MANAGED_BY_ENV",
-      "Daemon password is controlled by PASEO_PASSWORD",
-      "Update or unset PASEO_PASSWORD in the daemon's environment and restart.",
+      "Daemon password is controlled by ALP_PASSWORD",
+      "Update or unset ALP_PASSWORD in the daemon's environment and restart.",
     );
   }
   return createCommandError(
@@ -252,7 +252,7 @@ export async function runSetPasswordCommand(
       );
 
   const home = options.daemonTarget.kind === "instance" ? options.daemonTarget.home : undefined;
-  const paseoHome = resolvePaseoHome({ PASEO_HOME: home });
+  const paseoHome = resolvePaseoHome({ ALP_HOME: home });
   const configPath = path.join(paseoHome, CONFIG_FILENAME);
 
   const liveConnection = await tryConnectLiveClient(options);

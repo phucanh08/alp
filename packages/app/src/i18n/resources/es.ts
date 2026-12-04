@@ -2081,7 +2081,7 @@ export const es: TranslationResources = {
       passwordSetSummary: "Configurada",
       passwordSetHint: "Obligatoria para conexiones remotas",
       passwordEnvSummary: "Definida por el entorno",
-      passwordEnvHint: "Controlada por PASEO_PASSWORD en este host",
+      passwordEnvHint: "Controlada por ALP_PASSWORD en este host",
     },
     password: {
       setTitle: "Establecer contraseña",
@@ -3843,7 +3843,7 @@ export const es: TranslationResources = {
         newScript: "Nuevo guión",
         editScript: "Editar{{name}}",
         runAsService: "Ejecutar como servicio",
-        serviceHint: "Paseosupervisa el proceso y asigna un puerto vía $PASEO_PORT",
+        serviceHint: "Paseosupervisa el proceso y asigna un puerto vía $ALP_PORT",
         actions: {
           add: "Agregar guión",
           edit: "Editar",

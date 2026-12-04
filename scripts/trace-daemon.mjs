@@ -146,7 +146,7 @@ async function main() {
     ).href
   );
 
-  const traceDesktop = process.env.PASEO_TRACE_DESKTOP === "1";
+  const traceDesktop = process.env.ALP_TRACE_DESKTOP === "1";
   const terminalModule = "packages/server/dist/server/terminal/terminal.js";
   const sherpaModule =
     "packages/server/dist/server/server/speech/providers/local/sherpa/sherpa-onnx-node-loader.js";

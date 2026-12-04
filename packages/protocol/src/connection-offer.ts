@@ -10,7 +10,7 @@ export {
 /**
  * Relay-only pairing offer.
  *
- * `serverId` is a stable daemon identifier scoped to `PASEO_HOME`, and is also
+ * `serverId` is a stable daemon identifier scoped to `ALP_HOME`, and is also
  * used as the relay session identifier.
  */
 export const ConnectionOfferV2Schema = z.object({

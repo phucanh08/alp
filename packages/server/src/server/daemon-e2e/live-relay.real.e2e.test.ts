@@ -8,7 +8,7 @@ import { CodexAppServerAgentClient } from "../agent/providers/codex-app-server-a
 import { buildRelayWebSocketUrl } from "@alp/protocol/daemon-endpoints";
 import { parseConnectionOfferFromUrl, type ConnectionOffer } from "@alp/protocol/connection-offer";
 
-const relayEndpoint = process.env.PASEO_LIVE_RELAY_ENDPOINT ?? "paseo-relay-next.fly.dev:443";
+const relayEndpoint = process.env.ALP_LIVE_RELAY_ENDPOINT ?? "paseo-relay-next.fly.dev:443";
 const liveTest = process.env.RUN_LIVE_RELAY_E2E === "1" ? test : test.skip;
 
 function requireOffer(url: string): ConnectionOffer {

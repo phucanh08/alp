@@ -94,7 +94,7 @@ async function waitUntilGone(pid: number): Promise<void> {
 
 // A member of the terminal "t1" carries its id, as every program a terminal starts does.
 function terminalEnv(terminalId: string): NodeJS.ProcessEnv {
-  return { ...process.env, PASEO_TERMINAL_ID: terminalId };
+  return { ...process.env, ALP_TERMINAL_ID: terminalId };
 }
 
 // A process's start environment: /proc where the real inspector reads it (Linux), `ps -E` on

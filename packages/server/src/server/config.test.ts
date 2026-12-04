@@ -23,7 +23,7 @@ describe("server config", () => {
   test("resolves reloadable settings without resolving the startup password", async () => {
     const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-auth-reload-"));
     roots.push(paseoHome);
-    const env = { PASEO_PASSWORD: "synthetic-audit-password" };
+    const env = { ALP_PASSWORD: "synthetic-audit-password" };
     const persisted = loadPersistedConfig(paseoHome);
     const startup = resolveConfigFromPersisted(paseoHome, persisted, { env });
     const { result: reloaded, blockingMs } = await measureMainThreadWork(
@@ -63,7 +63,7 @@ describe("server config", () => {
     roots.push(paseoHome);
 
     const desktopConfig = loadConfig(paseoHome, {
-      env: { PASEO_DESKTOP_MANAGED: "1" },
+      env: { ALP_DESKTOP_MANAGED: "1" },
     });
     const standaloneConfig = loadConfig(paseoHome, { env: {} });
 
@@ -118,13 +118,13 @@ describe("server config", () => {
     roots.push(paseoHome);
     const config = loadConfig(paseoHome, {
       env: {
-        PASEO_LISTEN: "127.0.0.1:7000",
-        PASEO_PASSWORD: "secret",
-        PASEO_RELAY_ENDPOINT: "relay.example.test:443",
-        PASEO_TRUSTED_PROXIES: "true",
-        PASEO_WEB_UI_ENABLED: "true",
-        PASEO_LOG_FILE_PATH: "custom.log",
-        PASEO_VOICE_LLM_PROVIDER: "codex",
+        ALP_LISTEN: "127.0.0.1:7000",
+        ALP_PASSWORD: "secret",
+        ALP_RELAY_ENDPOINT: "relay.example.test:443",
+        ALP_TRUSTED_PROXIES: "true",
+        ALP_WEB_UI_ENABLED: "true",
+        ALP_LOG_FILE_PATH: "custom.log",
+        ALP_VOICE_LLM_PROVIDER: "codex",
       },
       cli: { relayUseTls: false },
     });
@@ -198,9 +198,9 @@ describe("server config", () => {
       {
         env: {
           OPENAI_API_KEY: "test-api-key",
-          PASEO_DICTATION_LOCAL_STT_MODEL: "parakeet-tdt-0.6b-v2-int8",
-          PASEO_VOICE_LOCAL_STT_MODEL: "parakeet-tdt-0.6b-v2-int8",
-          PASEO_VOICE_LOCAL_TTS_MODEL: "kokoro-en-v0_19",
+          ALP_DICTATION_LOCAL_STT_MODEL: "parakeet-tdt-0.6b-v2-int8",
+          ALP_VOICE_LOCAL_STT_MODEL: "parakeet-tdt-0.6b-v2-int8",
+          ALP_VOICE_LOCAL_TTS_MODEL: "kokoro-en-v0_19",
           STT_CONFIDENCE_THRESHOLD: "0.5",
           STT_MODEL: "whisper-1",
           TTS_MODEL: "tts-1",
@@ -267,7 +267,7 @@ test("loads private plugin registry settings through the configuration boundary"
     const pluginRegistries = { "plugins.example.test": { authorization: "Bearer fixture" } };
     await writeFile(path.join(home, "config.json"), JSON.stringify({ pluginRegistries }));
     const config = loadConfig(home, {
-      env: { PASEO_PLUGIN_REGISTRY: "https://plugins.example.test/internal" },
+      env: { ALP_PLUGIN_REGISTRY: "https://plugins.example.test/internal" },
     });
     expect(config.pluginRegistryUrl).toBe("https://plugins.example.test/internal");
     expect(config.pluginRegistries).toEqual(pluginRegistries);

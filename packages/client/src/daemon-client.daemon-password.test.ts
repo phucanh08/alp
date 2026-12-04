@@ -126,7 +126,7 @@ describe("DaemonClient.setDaemonPassword", () => {
   test("sends daemon.auth.password.set.request for set and remove", async () => {
     const { transport, sent } = createFakeTransport({});
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client-1",
       transportFactory: () => transport,
       reconnect: { enabled: false },
@@ -173,7 +173,7 @@ describe("DaemonClient.setDaemonPassword", () => {
   test("gates on server_info.features.daemonPasswordManagement", async () => {
     const { transport } = createFakeTransport({ features: {} });
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client-1",
       transportFactory: () => transport,
       reconnect: { enabled: false },
@@ -196,7 +196,7 @@ describe("DaemonClient.setDaemonPassword", () => {
       }),
     });
     const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
+      url: "ws://127.0.0.1:6868/ws",
       clientId: "test-client-1",
       transportFactory: () => transport,
       reconnect: { enabled: false },

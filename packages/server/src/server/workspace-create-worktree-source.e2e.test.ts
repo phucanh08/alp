@@ -168,7 +168,7 @@ test.each([false, true])(
       `
 const fs = require("node:fs");
 if (process.argv[2] === "serve") {
-  require("node:net").createServer().listen(Number(process.env.PASEO_WORKTREE_PORT), "127.0.0.1", () => {
+  require("node:net").createServer().listen(Number(process.env.ALP_WORKTREE_PORT), "127.0.0.1", () => {
     fs.writeFileSync("setup-pid.txt", String(process.pid));
     process.send?.("ready");
   });

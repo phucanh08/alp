@@ -14,16 +14,16 @@ console.log("=== Daemon Status Auth ===\n");
 // Keep host-installed provider CLIs out so a slow runner cannot time out these checks.
 const emptyPath = await mkdtemp(join(tmpdir(), "paseo status empty path "));
 const daemon = await startTestDaemon({
-  env: { PASEO_PASSWORD: "shared-secret", PATH: emptyPath },
+  env: { ALP_PASSWORD: "shared-secret", PATH: emptyPath },
 });
 
 try {
   {
     console.log("Test 1: local status uses the daemon's local credential");
     const result = await runLocalPaseo(["daemon", "status", "--json"], {
-      PASEO_HOME: daemon.paseoHome,
-      PASEO_HOST: "",
-      PASEO_PASSWORD: "",
+      ALP_HOME: daemon.paseoHome,
+      ALP_HOST: "",
+      ALP_PASSWORD: "",
     });
 
     assert.strictEqual(result.exitCode, 0, "status should still succeed");
@@ -40,9 +40,9 @@ try {
   {
     console.log("Test 2: status reports rejected supplied password separately");
     const result = await runLocalPaseo(["daemon", "status", "--json"], {
-      PASEO_HOME: daemon.paseoHome,
-      PASEO_HOST: "",
-      PASEO_PASSWORD: "wrong-secret",
+      ALP_HOME: daemon.paseoHome,
+      ALP_HOST: "",
+      ALP_PASSWORD: "wrong-secret",
     });
 
     assert.strictEqual(result.exitCode, 0, "status should still succeed");
@@ -58,9 +58,9 @@ try {
   {
     console.log("Test 3: status reaches the same daemon when password is supplied");
     const result = await runLocalPaseo(["daemon", "status", "--json"], {
-      PASEO_HOME: daemon.paseoHome,
-      PASEO_HOST: "",
-      PASEO_PASSWORD: "shared-secret",
+      ALP_HOME: daemon.paseoHome,
+      ALP_HOST: "",
+      ALP_PASSWORD: "shared-secret",
     });
 
     assert.strictEqual(result.exitCode, 0, "status should succeed with password");
@@ -76,8 +76,8 @@ try {
   {
     console.log("Regression: workspace ls preserves connection errors");
     const env = {
-      PASEO_HOME: daemon.paseoHome,
-      PASEO_PASSWORD: "wrong-secret",
+      ALP_HOME: daemon.paseoHome,
+      ALP_PASSWORD: "wrong-secret",
     };
     const endpoint =
       process.platform === "win32"
@@ -88,7 +88,7 @@ try {
         args: [],
         code: "AUTH_FAILED",
         message: /: Incorrect password$/,
-        remedy: "The daemon rejected the password. Check PASEO_PASSWORD and retry.",
+        remedy: "The daemon rejected the password. Check ALP_PASSWORD and retry.",
       },
       {
         args: ["--host", endpoint],
@@ -114,7 +114,7 @@ try {
 
     const success = await runLocalPaseo(["workspace", "ls", "--json"], {
       ...env,
-      PASEO_PASSWORD: "shared-secret",
+      ALP_PASSWORD: "shared-secret",
     });
     assert.strictEqual(success.exitCode, 0, success.stderr);
     assert.deepStrictEqual(JSON.parse(success.stdout), []);
@@ -144,9 +144,9 @@ try {
     });
     try {
       const env = {
-        PASEO_HOME: daemon.paseoHome,
-        PASEO_HOST: "",
-        PASEO_PASSWORD: "shared-secret",
+        ALP_HOME: daemon.paseoHome,
+        ALP_HOST: "",
+        ALP_PASSWORD: "shared-secret",
       };
       const json = await runLocalPaseo(["daemon", "status", "--json"], env);
       const human = await runLocalPaseo(
@@ -209,11 +209,11 @@ import('node:fs').then(({appendFileSync}) => {
     slowDaemon = await startTestDaemon({
       paseoHome: home,
       workDir,
-      env: { PASEO_PASSWORD: "shared-secret" },
+      env: { ALP_PASSWORD: "shared-secret" },
     });
     console.log("Test 4: local status separates authenticated reachability from slow details");
     const local = await runLocalPaseo(["daemon", "status", "--home", home, "--json"], {
-      PASEO_PASSWORD: "shared-secret",
+      ALP_PASSWORD: "shared-secret",
     });
     assert.strictEqual(local.exitCode, 0, local.stderr);
     const status = JSON.parse(local.stdout);
@@ -234,7 +234,7 @@ import('node:fs').then(({appendFileSync}) => {
     console.log("Test 5: explicit endpoint status remains an error when details time out");
     const remote = await runLocalPaseo(
       ["daemon", "status", "--host", `127.0.0.1:${slowDaemon.port}`, "--json"],
-      { PASEO_PASSWORD: "shared-secret" },
+      { ALP_PASSWORD: "shared-secret" },
     );
     assert.notStrictEqual(remote.exitCode, 0);
     const { error } = JSON.parse(remote.stderr);

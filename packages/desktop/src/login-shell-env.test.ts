@@ -362,7 +362,7 @@ describe("login shell env retry behavior", () => {
   it("uses the configured shell env timeout", () => {
     const env = {
       ...createEnv(fakeHome),
-      PASEO_SHELL_ENV_TIMEOUT_MS: "1234",
+      ALP_SHELL_ENV_TIMEOUT_MS: "1234",
     };
     const logger = new RecordingLoginShellLogger();
     const clock = createTestClock();
@@ -540,13 +540,13 @@ describeIfZsh("login shell env", () => {
   it("loads the user's zshrc while resolving the login shell env", async () => {
     const home = await createShellHome();
     homes.add(home);
-    await writeFile(path.join(home, ".zshrc"), "export PASEO_TEST_ZSHRC_LOADED=1\n");
+    await writeFile(path.join(home, ".zshrc"), "export ALP_TEST_ZSHRC_LOADED=1\n");
     const env = createEnv(home);
     const logger = new RecordingLoginShellLogger();
 
     inheritLoginShellEnv({ env, logger });
 
-    expect(env.PASEO_TEST_ZSHRC_LOADED).toBe("1");
+    expect(env.ALP_TEST_ZSHRC_LOADED).toBe("1");
     expect(logger.infos.map((entry) => entry.message)).toEqual([
       "[login-shell-env] start",
       "[login-shell-env] attempt applied",
@@ -687,7 +687,7 @@ describeIfZsh("login shell env", () => {
       const appDir = "/tmp/.mount_Paseo-zsh-test";
       await writeFile(
         path.join(home, ".zshrc"),
-        "export PASEO_TEST_SH_ARGV0=\"$(sh -c 'echo $0')\"\n",
+        "export ALP_TEST_SH_ARGV0=\"$(sh -c 'echo $0')\"\n",
       );
       const env: NodeJS.ProcessEnv = {
         ...createEnv(home),
@@ -701,7 +701,7 @@ describeIfZsh("login shell env", () => {
 
       inheritLoginShellEnv({ env, logger, platform: "linux" });
 
-      expect(env.PASEO_TEST_SH_ARGV0).toBe("sh");
+      expect(env.ALP_TEST_SH_ARGV0).toBe("sh");
       expect(env.APPIMAGE).toBe(appImagePath);
       expect(env.PATH).toBe(basePath);
       expect(logger.warnings).toEqual([]);

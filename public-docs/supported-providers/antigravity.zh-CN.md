@@ -86,7 +86,7 @@ Paseo 使用 daemon 的环境运行 `agy`。从 SSH 会话启动的 daemon 会�
 
 如果该行显示 `SSH session: yes`，请在非 SSH 会话的终端中执行相同步骤。第 1 步使用 `SSH_CONNECTION=1 agy models`，第 2 步使用 `SSH_CONNECTION=1 agy`。
 
-如果想保留两份登录状态，并让 Paseo 使用 SSH 终端的那一份，请在 `~/.paseo/config.json` 中为该 Provider 设置一个 SSH 变量：
+如果想保留两份登录状态，并让 Paseo 使用 SSH 终端的那一份，请在 `~/.alp/config.json` 中为该 Provider 设置一个 SSH 变量：
 
 ```json
 {

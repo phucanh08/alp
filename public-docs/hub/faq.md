@@ -18,7 +18,7 @@ Hub runs any provider configured on your connected Paseo daemon, including Claud
 
 ## Where do triggers live?
 
-You can create and edit triggers directly in the Hub dashboard under **Triggers**, or keep them as self-contained `.paseo/triggers/*.yml` files in your repository and deploy them with `paseo hub deploy`. Both paths use the same YAML schema and validation.
+You can create and edit triggers directly in the Hub dashboard under **Triggers**, or keep them as self-contained `.alp/triggers/*.yml` files in your repository and deploy them with `paseo hub deploy`. Both paths use the same YAML schema and validation.
 
 ## Can one organization connect multiple GitHub, Linear, Slack, or Discord workspaces?
 
@@ -50,7 +50,7 @@ Wait for **Activity** to show a terminal failure before sending a new event. Sch
 
 ## Does logging out disconnect my daemon?
 
-No. The CLI login is a human credential stored under `PASEO_HOME`, while an enrolled daemon holds its own relationship credential.
+No. The CLI login is a human credential stored under `ALP_HOME`, while an enrolled daemon holds its own relationship credential.
 
 Interactive `paseo hub logout` offers to disconnect a daemon connected to the same Hub before deleting the login. Non-interactive and `--json` logout never disconnect the daemon unless you pass `--disconnect-daemon`.
 

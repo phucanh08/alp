@@ -150,7 +150,7 @@ class FakeTab implements TabContents {
     if (code.includes("document.body.innerText")) {
       return this.bodyText;
     }
-    if (code.includes("__PASEO_ARIA_SNAPSHOT__")) {
+    if (code.includes("__ALP_ARIA_SNAPSHOT__")) {
       return JSON.stringify(snapshotResult(this.snapshotNodes));
     }
     if (code.includes("Timed out waiting") || code.includes("performance.now()")) {
@@ -168,7 +168,7 @@ class FakeTab implements TabContents {
     if (code.includes("element.focus({ preventScroll: true })")) {
       return { focused: this.focusAcceptsTarget, editable: this.keypressTargetEditable };
     }
-    if (code.includes("__PASEO_BROWSER_EVALUATE__")) {
+    if (code.includes("__ALP_BROWSER_EVALUATE__")) {
       if (this.evaluateScriptThrows) {
         throw new Error(this.evaluateScriptErrorMessage);
       }
@@ -485,7 +485,7 @@ function snapshotResult(nodes: FakeTab["snapshotNodes"]) {
       : [],
   );
   return {
-    marker: "__PASEO_ARIA_SNAPSHOT__",
+    marker: "__ALP_ARIA_SNAPSHOT__",
     root: {
       kind: "role",
       role: "document",
@@ -561,7 +561,7 @@ function browserEvaluatingIn(page: (script: string) => unknown) {
   const browser = new BrowserAutomationHarness();
   const fakeAnswer = browser.tab.executeJavaScript.bind(browser.tab);
   browser.tab.executeJavaScript = async (script: string) => {
-    if (!script.includes("__PASEO_BROWSER_EVALUATE__")) return fakeAnswer(script);
+    if (!script.includes("__ALP_BROWSER_EVALUATE__")) return fakeAnswer(script);
     browser.tab.scripts.push(script);
     return page(script);
   };
@@ -1699,7 +1699,7 @@ describe("executeAutomationCommand", () => {
         truncated: false,
       },
     });
-    expect(containsScript(browser.tab, "__PASEO_BROWSER_EVALUATE__", "() => 42")).toBe(true);
+    expect(containsScript(browser.tab, "__ALP_BROWSER_EVALUATE__", "() => 42")).toBe(true);
   });
 
   test("evaluate returns object JSON from the page context", async () => {
@@ -1747,9 +1747,7 @@ describe("executeAutomationCommand", () => {
         truncated: false,
       },
     });
-    expect(containsScript(browser.tab, '"@e1"', "__PASEO_BROWSER_AUTOMATION__?.resolve")).toBe(
-      true,
-    );
+    expect(containsScript(browser.tab, '"@e1"', "__ALP_BROWSER_AUTOMATION__?.resolve")).toBe(true);
   });
 
   test("evaluate returns stale ref when the target ref cannot be resolved", async () => {
@@ -1827,7 +1825,7 @@ describe("executeAutomationCommand", () => {
     });
 
     expect(
-      containsScript(browser.tab, "__PASEO_BROWSER_EVALUATE__", "resultJson.length <= 80000"),
+      containsScript(browser.tab, "__ALP_BROWSER_EVALUATE__", "resultJson.length <= 80000"),
     ).toBe(true);
     expect(containsScript(browser.tab, "resultJson.slice(0, 79000)")).toBe(true);
   });
@@ -1921,7 +1919,7 @@ describe("executeAutomationCommand", () => {
         ok: false,
         error: { code: "browser_unknown_error", message: expect.stringMatching(/^Unexpected /) },
       });
-      expect(containsScript(browser.tab, "__PASEO_BROWSER_EVALUATE__")).toBe(false);
+      expect(containsScript(browser.tab, "__ALP_BROWSER_EVALUATE__")).toBe(false);
     });
   });
 
@@ -2535,7 +2533,7 @@ describe("executeAutomationCommand", () => {
       focusScript!,
       createContext({
         window: {
-          __PASEO_BROWSER_AUTOMATION__: {
+          __ALP_BROWSER_AUTOMATION__: {
             resolve: () => ({ ok: true, element: inputElement }),
           },
         },
@@ -2580,7 +2578,7 @@ describe("executeAutomationCommand", () => {
       focusScript!,
       createContext({
         window: {
-          __PASEO_BROWSER_AUTOMATION__: {
+          __ALP_BROWSER_AUTOMATION__: {
             resolve: () => ({ ok: true, element: editableDiv }),
           },
         },
@@ -2607,7 +2605,7 @@ describe("executeAutomationCommand", () => {
       focusScript!,
       createContext({
         window: {
-          __PASEO_BROWSER_AUTOMATION__: {
+          __ALP_BROWSER_AUTOMATION__: {
             resolve: () => ({ ok: true, element: unfocusable }),
           },
         },

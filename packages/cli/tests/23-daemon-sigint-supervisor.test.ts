@@ -19,13 +19,13 @@ const eventsPath = join(paseoHome, "acp-events.jsonl");
 const resumePrompt = "Continue the interrupted test.";
 const watchDependencies = process.argv.includes("--dev-watch");
 const env = {
-  PASEO_HOME: paseoHome,
-  PASEO_NODE_INSPECT: "0",
-  PASEO_RELAY_ENABLED: "false",
-  PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
-  PASEO_DICTATION_ENABLED: "0",
-  PASEO_VOICE_MODE_ENABLED: "0",
-  PASEO_LOG_FORMAT: "json",
+  ALP_HOME: paseoHome,
+  ALP_NODE_INSPECT: "0",
+  ALP_RELAY_ENABLED: "false",
+  ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+  ALP_DICTATION_ENABLED: "0",
+  ALP_VOICE_MODE_ENABLED: "0",
+  ALP_LOG_FORMAT: "json",
 };
 
 type AcpEvent =
@@ -65,12 +65,12 @@ async function startSupervisor() {
       cwd: join(import.meta.dirname, watchDependencies ? "../../.." : ".."),
       env: {
         ...Object.fromEntries(
-          Object.entries(process.env).filter(([key]) => !key.startsWith("PASEO_")),
+          Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_")),
         ),
         HOME: paseoHome,
         USERPROFILE: paseoHome,
         ...env,
-        PASEO_LISTEN: host,
+        ALP_LISTEN: host,
         CI: "true",
       },
       stdio: ["ignore", "pipe", "pipe"],

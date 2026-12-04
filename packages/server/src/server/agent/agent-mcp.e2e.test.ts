@@ -106,7 +106,7 @@ interface OfflineDaemon {
 }
 
 async function startOfflineDaemon(logger = pino({ level: "silent" })): Promise<OfflineDaemon> {
-  const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+  const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
   const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
   const removeDirectories = async () => {
     await rm(paseoHome, { recursive: true, force: true });
@@ -306,7 +306,7 @@ async function waitForAgentFinish(options: { client: McpClient; agentId: string 
 
 describe("agent MCP end-to-end (offline)", () => {
   test("create_agent runs initial prompt and affects filesystem", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
     const port = await getAvailablePort();
@@ -396,7 +396,7 @@ describe("agent MCP end-to-end (offline)", () => {
   }, 30_000);
 
   test("password-protected daemon authorizes the agent MCP via the capability token", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
     const port = await getAvailablePort();
@@ -465,7 +465,7 @@ describe("agent MCP end-to-end (offline)", () => {
   }, 30_000);
 
   test("create_agent auto-injects paseo MCP by default and can be disabled", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
     const port = await getAvailablePort();
@@ -488,7 +488,7 @@ describe("agent MCP end-to-end (offline)", () => {
 
     const client = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
 
-    const disabledPaseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-disabled-"));
+    const disabledPaseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-disabled-"));
     const disabledStaticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-disabled-"));
     const disabledAgentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-disabled-"));
     const disabledPort = await getAvailablePort();
@@ -632,7 +632,7 @@ describe("agent MCP end-to-end (offline)", () => {
   }, 30_000);
 
   test("create_agent injects a loopback MCP URL when the daemon listens on all interfaces", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
     const port = await getAvailablePort();
@@ -812,9 +812,9 @@ describe("agent MCP end-to-end (offline)", () => {
               const fs = require("node:fs");
               const envPath = ${JSON.stringify(envPath)};
               fs.writeFileSync(envPath + ".tmp", JSON.stringify({
-                terminalId: process.env.PASEO_TERMINAL_ID,
-                token: process.env.PASEO_ACTIVITY_TOKEN,
-                url: process.env.PASEO_TERMINAL_ACTIVITY_URL,
+                terminalId: process.env.ALP_TERMINAL_ID,
+                token: process.env.ALP_ACTIVITY_TOKEN,
+                url: process.env.ALP_TERMINAL_ACTIVITY_URL,
               }));
               fs.renameSync(envPath + ".tmp", envPath);
               setInterval(() => {}, 1000);
@@ -873,7 +873,7 @@ describe("agent MCP end-to-end (offline)", () => {
   );
 
   test("create_agent with background initialPrompt reflects running state once the first turn starts", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
     const port = await getAvailablePort();
@@ -1050,7 +1050,7 @@ describe("agent MCP end-to-end (offline)", () => {
       }
     }
 
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
     const port = await getAvailablePort();
@@ -1100,7 +1100,7 @@ describe("agent MCP end-to-end (offline)", () => {
   }, 30_000);
 
   test("workspace creation owns async setup and terminal bootstrap before agent attachment", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-home-"));
+    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
     const repoRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-worktree-repo-"));
     const port = await getAvailablePort();
@@ -1133,7 +1133,7 @@ describe("agent MCP end-to-end (offline)", () => {
       execSync("git -c commit.gpgsign=false commit -m 'initial'", { cwd: repoRoot, stdio: "pipe" });
 
       const setupCommand =
-        'while [ ! -f "$PASEO_WORKTREE_PATH/allow-setup" ]; do sleep 0.05; done; echo "done" > "$PASEO_WORKTREE_PATH/setup-done.txt"';
+        'while [ ! -f "$ALP_WORKTREE_PATH/allow-setup" ]; do sleep 0.05; done; echo "done" > "$ALP_WORKTREE_PATH/setup-done.txt"';
       await writeFile(
         path.join(repoRoot, "paseo.json"),
         JSON.stringify({

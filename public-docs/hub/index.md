@@ -23,7 +23,7 @@ GitHub · Linear · Slack · Discord · Schedules · Webhooks
 Hub gives your team four things:
 
 - Event-driven agents that start from GitHub, Linear, Slack, Discord, recurring schedules, and inbound webhooks.
-- Triggers you can edit in the browser or store in `.paseo/triggers/*.yml` and deploy from the CLI.
+- Triggers you can edit in the browser or store in `.alp/triggers/*.yml` and deploy from the CLI.
 - Scoped integration tools that let any trigger read or post to Slack and Discord or act on GitHub.
 - [Activity](/docs/hub/activity) for recent runs and **Integrations → Known unrouted events** for deliveries that did not start a run.
 
@@ -34,7 +34,7 @@ Your daemons still run agents on your machines with your existing subscriptions,
 You can manage triggers in the Hub dashboard or store each trigger as one YAML file in your repository:
 
 ```text
-.paseo/
+.alp/
 └── triggers/
     └── slack-help.yml
 ```

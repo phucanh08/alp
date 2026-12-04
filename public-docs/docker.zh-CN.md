@@ -12,9 +12,9 @@ Docker 镜像跟随 Paseo 稳定版的发布节奏。`ghcr.io/getpaseo/paseo:lat
 
 ```bash
 docker run -d --name paseo \
-  -p 6767:6767 \
-  -e PASEO_PASSWORD=change-me \
-  -v "$PWD/paseo-home:/home/paseo" \
+  -p 6868:6868 \
+  -e ALP_PASSWORD=change-me \
+  -v "$PWD/alp-home:/home/paseo" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
@@ -22,10 +22,10 @@ docker run -d --name paseo \
 然后打开：
 
 ```text
-http://localhost:6767
+http://localhost:6868
 ```
 
-如果设置了 `PASEO_PASSWORD`，在网页界面、移动应用或 CLI 中添加直连 daemon 时，请使用相同的密码。
+如果设置了 `ALP_PASSWORD`，在网页界面、移动应用或 CLI 中添加直连 daemon 时，请使用相同的密码。
 
 ## 镜像包含什么 {#what-the-image-includes}
 
@@ -33,13 +33,13 @@ http://localhost:6767
 
 - 安装 Paseo daemon 和 CLI
 - 提供内置的网页界面
-- 在容器内监听 `0.0.0.0:6767`
-- 把 daemon 状态保存在 `/home/paseo/.paseo` 下
+- 在容器内监听 `0.0.0.0:6868`
+- 把 daemon 状态保存在 `/home/paseo/.alp` 下
 - 以非 root 的 `paseo` 用户运行 daemon 和启动的 Agent
 
 该镜像不包含 Claude Code、Codex、OpenCode、Copilot、Pi 或 Muse Code 等 Agent CLI。请用一个小的子镜像添加你使用的 Agent。
 
-在宿主机上运行 CLI 命令时需要显式指定容器，例如 `paseo project ls --host 127.0.0.1:6767`。如果不指定端点，CLI 会查找本地 home 的 supervisor。容器的环境变量设置属于部署层面的覆盖；重启 worker 会保留它们。完整替换 supervisor 由你的容器管理器负责。
+在宿主机上运行 CLI 命令时需要显式指定容器，例如 `paseo project ls --host 127.0.0.1:6868`。如果不指定端点，CLI 会查找本地 home 的 supervisor。容器的环境变量设置属于部署层面的覆盖；重启 worker 会保留它们。完整替换 supervisor 由你的容器管理器负责。
 
 ## Docker Compose {#docker-compose}
 
@@ -50,10 +50,10 @@ services:
     container_name: paseo
     restart: unless-stopped
     ports:
-      - "6767:6767"
+      - "6868:6868"
     environment:
-      PASEO_PASSWORD: "change-me"
-      # PASEO_HOSTNAMES: "paseo.example.com,.lan"
+      ALP_PASSWORD: "change-me"
+      # ALP_HOSTNAMES: "paseo.example.com,.lan"
     volumes:
       - ./paseo-home:/home/paseo
       - ./workspace:/workspace
@@ -114,7 +114,7 @@ Caddy：
 
 ```caddy
 paseo.example.com {
-  reverse_proxy 127.0.0.1:6767
+  reverse_proxy 127.0.0.1:6868
 }
 ```
 
@@ -126,7 +126,7 @@ server {
     server_name paseo.example.com;
 
     location / {
-        proxy_pass http://127.0.0.1:6767;
+        proxy_pass http://127.0.0.1:6868;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -140,14 +140,14 @@ server {
 
 ```yaml
 environment:
-  PASEO_HOSTNAMES: "paseo.example.com,.lan"
+  ALP_HOSTNAMES: "paseo.example.com,.lan"
 ```
 
 IP 和 `localhost` 默认是允许的。
 
 ## 安全 {#security}
 
-对于任何发布的端口或可通过网络访问的部署，请设置 `PASEO_PASSWORD`。在 localhost 之外通过浏览器访问时，请在反向代理上使用 HTTPS。
+对于任何发布的端口或可通过网络访问的部署，请设置 `ALP_PASSWORD`。在 localhost 之外通过浏览器访问时，请在反向代理上使用 HTTPS。
 
 静态网页界面在 daemon 源上是公开的。配置密码后，daemon API 和 WebSocket 受密码认证保护。
 
@@ -157,8 +157,8 @@ Agent 可以访问你挂载到 `/workspace` 的任何内容，以及你放在 `/
 
 ## 故障排查 {#troubleshooting}
 
-- **界面能加载但无法连接**：如果设置了 `PASEO_PASSWORD`，请使用相同的密码添加直连。
-- **403 Host not allowed**：把 `PASEO_HOSTNAMES` 设置为你使用的 DNS 名称。
+- **界面能加载但无法连接**：如果设置了 `ALP_PASSWORD`，请使用相同的密码添加直连。
+- **403 Host not allowed**：把 `ALP_HOSTNAMES` 设置为你使用的 DNS 名称。
 - **Provider 不可用**：在子镜像中安装该 Agent CLI，或确保二进制文件在 `PATH` 中。
 - **`/workspace` 中的权限错误**：让挂载的目录对 uid/gid `1000:1000` 可写，或以宿主机的 uid/gid 运行容器。
-- **日志**：运行 `docker logs paseo`，或在容器内查看 `/home/paseo/.paseo/daemon.log`。
+- **日志**：运行 `docker logs paseo`，或在容器内查看 `/home/paseo/.alp/daemon.log`。

@@ -45,7 +45,7 @@ const HELLO_TIMEOUT_MS = 5_000;
 // A freshly launched worker waits this long for its first controller before giving up.
 const FIRST_CONTROLLER_TIMEOUT_MS = 30_000;
 // While nobody controls it, the worker checks that its record still exists. A deleted record
-// (a removed $PASEO_HOME) means no daemon can ever find these terminals again.
+// (a removed $ALP_HOME) means no daemon can ever find these terminals again.
 const ORPHAN_CHECK_INTERVAL_MS = 10_000;
 const READY_FD = 3;
 
@@ -69,7 +69,7 @@ function readArg(argv: string[], name: string): string {
 function parseWorkerArgs(argv: string[], recordIdArg: string): WorkerArgs {
   return {
     recordId: readArg(argv, recordIdArg),
-    paseoHome: readArg(argv, "--paseo-home"),
+    paseoHome: readArg(argv, "--alp-home"),
     paseoVersion: readArg(argv, "--paseo-version"),
     runtime: argv.includes("--runtime") ? readArg(argv, "--runtime") : null,
   };
@@ -105,7 +105,7 @@ function runLauncher(argv: string[]): void {
       fileURLToPath(import.meta.url),
       TERMINAL_WORKER_MARKER_ARG,
       args.recordId,
-      "--paseo-home",
+      "--alp-home",
       args.paseoHome,
       "--paseo-version",
       args.paseoVersion,

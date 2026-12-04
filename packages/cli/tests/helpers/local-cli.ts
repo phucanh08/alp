@@ -17,9 +17,7 @@ export function runLocalPaseo(
   return $({
     cwd,
     env: {
-      ...Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !key.startsWith("PASEO_")),
-      ),
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_"))),
       ...env,
       HOME: cliHome,
       USERPROFILE: cliHome,

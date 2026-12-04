@@ -65,7 +65,7 @@ Use provider policies when different agent profiles should receive different Pas
 }
 ```
 
-Run `paseo reload` after editing `~/.paseo/config.json`, then start a new agent or reload an
+Run `paseo reload` after editing `~/.alp/config.json`, then start a new agent or reload an
 existing one. A running session keeps the catalog it received at launch.
 
 Omitting `paseoTools` enables the complete catalog. Set `enabled` to `false` to remove the catalog,

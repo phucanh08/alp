@@ -826,7 +826,7 @@ async function runCustomCodexProviderTurn(
     `
 const fs = require("node:fs");
 
-const capturePath = process.env.PASEO_FAKE_CODEX_CAPTURE;
+const capturePath = process.env.ALP_FAKE_CODEX_CAPTURE;
 if (process.argv.includes("--version")) {
   console.log("codex-cli 0.128.0");
   process.exit(0);
@@ -880,7 +880,7 @@ process.stdin.on("data", (chunk) => {
         env: {
           OPENAI_API_KEY: "sk-custom",
           OPENAI_BASE_URL: baseUrl,
-          PASEO_FAKE_CODEX_CAPTURE: capturedRequestsPath,
+          ALP_FAKE_CODEX_CAPTURE: capturedRequestsPath,
         },
       },
     },
@@ -934,7 +934,7 @@ async function withCustomCodexProviderHome<T>(
     `
 const fs = require("node:fs");
 
-const capturePath = process.env.PASEO_FAKE_CODEX_CAPTURE;
+const capturePath = process.env.ALP_FAKE_CODEX_CAPTURE;
 if (process.argv.includes("--version")) {
   console.log("codex-cli 0.128.0");
   process.exit(0);
@@ -976,7 +976,7 @@ process.stdin.on("data", (chunk) => {
         command: [process.execPath, fakeAppServerPath],
         env: {
           CODEX_HOME: providerCodexHome,
-          PASEO_FAKE_CODEX_CAPTURE: capturedRequestsPath,
+          ALP_FAKE_CODEX_CAPTURE: capturedRequestsPath,
         },
       },
     },
@@ -1832,7 +1832,7 @@ describe("Codex app-server provider", () => {
     const session = await createProviderWithFakeAppServer(appServer).createSession(
       createConfig({
         mcpServers: {
-          paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1" },
+          paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1" },
           "plugin-tool": { type: "stdio", command: "node", args: ["server.js"] },
         },
       }),
@@ -1844,7 +1844,7 @@ describe("Codex app-server provider", () => {
         ?.config;
       expect(startConfig).toEqual({
         "mcp_servers.paseo": {
-          url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+          url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
         },
         "mcp_servers.plugin-tool": {
           command: "node",
@@ -1882,7 +1882,7 @@ describe("Codex app-server provider", () => {
     const session = await createProviderWithFakeAppServer(appServer).createSession(
       createConfig({
         mcpServers: {
-          paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1" },
+          paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1" },
           "my.dotted": { type: "http", url: "http://127.0.0.1:8080/mcp" },
         },
       }),
@@ -1895,7 +1895,7 @@ describe("Codex app-server provider", () => {
       expect(startConfig).toEqual({
         mcp_servers: {
           paseo: {
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           },
           "my.dotted": {
             url: "http://127.0.0.1:8080/mcp",
@@ -1916,7 +1916,7 @@ describe("Codex app-server provider", () => {
       createConfig({
         modeId: "auto",
         mcpServers: {
-          paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1" },
+          paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1" },
         },
       }),
       { voiceToolsEnabled: true },
@@ -1928,7 +1928,7 @@ describe("Codex app-server provider", () => {
         ?.config;
       expect(startConfig).toEqual({
         "mcp_servers.paseo": {
-          url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+          url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           tools: { speak: { approval_mode: "approve" } },
         },
       });
@@ -3544,7 +3544,7 @@ describe("Codex app-server provider", () => {
           daemonAppendSystemPrompt: "Daemon instructions",
           pluginAppendSystemPrompt: ["Plugin instructions"],
           mcpServers: {
-            paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1" },
+            paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1" },
           },
         }),
         null,
@@ -3600,7 +3600,7 @@ describe("Codex app-server provider", () => {
         expect.objectContaining({
           ...customCodexConfig,
           "mcp_servers.paseo": expect.objectContaining({
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           }),
         }),
       ]);
@@ -4520,22 +4520,22 @@ describe("Codex app-server provider", () => {
   test("builds app-server env from launch-context env overrides", () => {
     const launchContext: AgentLaunchContext = {
       env: {
-        PASEO_AGENT_ID: "00000000-0000-4000-8000-000000000301",
-        PASEO_TEST_FLAG: "codex-launch-value",
+        ALP_AGENT_ID: "00000000-0000-4000-8000-000000000301",
+        ALP_TEST_FLAG: "codex-launch-value",
       },
     };
     const env = buildCodexAppServerEnv(
       {
         env: {
-          PASEO_AGENT_ID: "runtime-value",
-          PASEO_TEST_FLAG: "runtime-test-value",
+          ALP_AGENT_ID: "runtime-value",
+          ALP_TEST_FLAG: "runtime-test-value",
         },
       },
       launchContext.env,
     );
 
-    expect(env.PASEO_AGENT_ID).toBe(launchContext.env?.PASEO_AGENT_ID);
-    expect(env.PASEO_TEST_FLAG).toBe(launchContext.env?.PASEO_TEST_FLAG);
+    expect(env.ALP_AGENT_ID).toBe(launchContext.env?.ALP_AGENT_ID);
+    expect(env.ALP_TEST_FLAG).toBe(launchContext.env?.ALP_TEST_FLAG);
   });
 
   test("projects request_user_input into a question permission and running timeline tool call", () => {

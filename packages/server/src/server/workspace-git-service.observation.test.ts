@@ -212,7 +212,7 @@ function createService(
     defaultGetCheckoutShortstat;
   return new WorkspaceGitServiceImpl({
     logger,
-    paseoHome: "/tmp/paseo-home",
+    paseoHome: "/tmp/alp-home",
     fileObserver,
     deps: {
       subscribe: watcher.subscribe,

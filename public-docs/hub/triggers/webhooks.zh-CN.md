@@ -12,7 +12,7 @@ nav: Webhook
 
 ## 创建 webhook 触发器 {#create-a-webhook-trigger}
 
-在 Hub 控制台触发器编辑器中选择 **Webhook received**，或保存 `.paseo/triggers/alert-handler.yml` 并运行 `paseo hub deploy`：
+在 Hub 控制台触发器编辑器中选择 **Webhook received**，或保存 `.alp/triggers/alert-handler.yml` 并运行 `paseo hub deploy`：
 
 ```yaml
 name: alert-handler

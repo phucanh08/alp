@@ -43,7 +43,7 @@ By default, Paseo launches Muse with the sandbox disabled (`--disable-sandbox`) 
 | `sandbox.network` | `"proxy-only"` | Sandbox network policy: `"proxy-only"`, `"restricted"`, or `"enabled"`. With sandbox disabled, Muse allows full network access. |
 | `trustWorkspace`  | `true`         | Lets Muse load project rules, skills, and configuration.                                                                        |
 
-To change defaults for every Muse agent, configure `agents.providers.muse.options` in `~/.paseo/config.json` on your daemon host:
+To change defaults for every Muse agent, configure `agents.providers.muse.options` in `~/.alp/config.json` on your daemon host:
 
 ```json
 {

@@ -120,7 +120,7 @@ test.describe("Settings host page", () => {
   }) => {
     const password = "e2e host password";
     const daemon = await startIsolatedHostDaemon("srv_e2e_password_host", {
-      environment: { ...process.env, PASEO_PASSWORD: password },
+      environment: { ...process.env, ALP_PASSWORD: password },
     });
     try {
       await seedSavedSettingsHosts(page, [

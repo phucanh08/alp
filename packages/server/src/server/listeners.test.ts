@@ -85,14 +85,14 @@ test.each(["100.101.102.103", "0.0.0.0"])(
   (host) => {
     const listeners = createDaemonListeners({
       http: createServer(),
-      listen: `${host}:6767`,
+      listen: `${host}:6868`,
       overridden: false,
-      getMain: () => ({ type: "tcp", host, port: 6767 }),
+      getMain: () => ({ type: "tcp", host, port: 6868 }),
       getTailscaleNetwork: () => ({ addresses: ["100.101.102.103"], otherAddresses: new Set() }),
     });
     expect(listeners.status().tailscale).toMatchObject({
       state: "on",
-      address: "100.101.102.103:6767",
+      address: "100.101.102.103:6868",
       lockedBy: "main",
     });
   },
@@ -118,13 +118,13 @@ test.each([
 });
 
 test("shows the saved Tailscale listener waiting when the host has no Tailscale interface yet", async () => {
-  const address = "100.127.255.254:6767";
-  const listen = `127.0.0.1:6767,${address}`;
+  const address = "100.127.255.254:6868";
+  const listen = `127.0.0.1:6868,${address}`;
   const listeners = createDaemonListeners({
     http: createServer(),
     listen,
     overridden: false,
-    getMain: () => ({ type: "tcp", host: "127.0.0.1", port: 6767 }),
+    getMain: () => ({ type: "tcp", host: "127.0.0.1", port: 6868 }),
     getTailscaleNetwork: () => ({ addresses: [], otherAddresses: new Set() }),
   });
   try {
@@ -134,7 +134,7 @@ test("shows the saved Tailscale listener waiting when the host has no Tailscale 
       extraListeners: [{ address, state: "waiting" }],
     });
     const change = listeners.prepareTailscaleChange(listen, false, undefined, false);
-    expect(change).toMatchObject({ confirmationRequired: false, listen: "127.0.0.1:6767" });
+    expect(change).toMatchObject({ confirmationRequired: false, listen: "127.0.0.1:6868" });
     if (change.confirmationRequired) throw new Error("Unexpected confirmation");
     await change.apply();
     expect(listeners.status()).toMatchObject({
@@ -148,13 +148,13 @@ test("shows the saved Tailscale listener waiting when the host has no Tailscale 
 
 test("does not count an extra listener on a non-Tailscale interface in the shared range", async () => {
   const address = "100.127.255.254";
-  const endpoint = `${address}:6767`;
-  const listen = `127.0.0.1:6767,${endpoint}`;
+  const endpoint = `${address}:6868`;
+  const listen = `127.0.0.1:6868,${endpoint}`;
   const listeners = createDaemonListeners({
     http: createServer(),
     listen,
     overridden: false,
-    getMain: () => ({ type: "tcp", host: "127.0.0.1", port: 6767 }),
+    getMain: () => ({ type: "tcp", host: "127.0.0.1", port: 6868 }),
     getTailscaleNetwork: () => ({ addresses: [], otherAddresses: new Set([address]) }),
   });
   try {

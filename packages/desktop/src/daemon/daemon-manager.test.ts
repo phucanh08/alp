@@ -302,7 +302,7 @@ describe("desktop stops and terminals", () => {
       stops,
       logged,
       input: {
-        home: "/tmp/paseo-home",
+        home: "/tmp/alp-home",
         instance,
         stopInstance,
         runCliJson,

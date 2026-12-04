@@ -29,7 +29,7 @@ CLI 接受 SSH URI 作为主机：
 paseo --host ssh://user@host ls -a
 ```
 
-daemon 应位于远程主机的 `127.0.0.1:6767`。SSH URL 中的端口是 SSH 服务器的端口：
+daemon 应位于远程主机的 `127.0.0.1:6868`。SSH URL 中的端口是 SSH 服务器的端口：
 
 ```bash
 paseo --host ssh://user@host:2222 ls -a

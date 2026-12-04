@@ -543,7 +543,7 @@ function DirectFormFields({
             onChangeText={handlePortChange}
             onFocus={fieldEvents.onFocus}
             onBlur={fieldEvents.onBlur}
-            placeholder="6767"
+            placeholder="6868"
             style={styles.input}
             autoCapitalize="none"
             autoCorrect={false}
@@ -650,7 +650,7 @@ function DirectUriFields({
           onFocus={fieldEvents.onFocus}
           onBlur={fieldEvents.onBlur}
           autoFocus={fieldEvents.autoFocus}
-          placeholder="tcp://localhost:6767?ssl=true"
+          placeholder="tcp://localhost:6868?ssl=true"
           style={styles.input}
           autoCapitalize="none"
           autoCorrect={false}

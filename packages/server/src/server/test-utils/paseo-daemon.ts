@@ -188,8 +188,8 @@ async function prepareTestDaemonConfig(
   options: TestPaseoDaemonOptions,
 ): Promise<PreparedTestDaemonConfig> {
   const createdDirs: string[] = [];
-  const paseoHomeRoot = options.paseoHomeRoot ?? (await createTempDir("paseo-home-", createdDirs));
-  const paseoHome = path.join(paseoHomeRoot, ".paseo");
+  const paseoHomeRoot = options.paseoHomeRoot ?? (await createTempDir("alp-home-", createdDirs));
+  const paseoHome = path.join(paseoHomeRoot, ".alp");
   await mkdir(paseoHome, { recursive: true });
   const staticDir = options.staticDir ?? (await createTempDir("paseo-static-", createdDirs));
   const listenHost = options.listen ?? "127.0.0.1";

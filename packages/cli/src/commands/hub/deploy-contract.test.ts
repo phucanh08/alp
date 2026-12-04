@@ -57,7 +57,7 @@ describe("Hub deployment contract", () => {
           revisionId,
           version: 3,
           active: true,
-          path: ".paseo/triggers/slack-help.yml",
+          path: ".alp/triggers/slack-help.yml",
           origin: hub.origin,
         },
       ],
@@ -84,7 +84,7 @@ describe("Hub deployment contract", () => {
         {
           name: "slack-help",
           valid: true,
-          path: ".paseo/triggers/slack-help.yml",
+          path: ".alp/triggers/slack-help.yml",
           origin: hub.origin,
         },
       ],
@@ -94,7 +94,7 @@ describe("Hub deployment contract", () => {
   it("reports triggers installed before a later deployment failure", async () => {
     const cwd = await triggerProject();
     const secondTrigger = trigger.replace("slack-help", "z-help");
-    await writeFile(path.join(cwd, ".paseo", "triggers", "z-help.yml"), secondTrigger);
+    await writeFile(path.join(cwd, ".alp", "triggers", "z-help.yml"), secondTrigger);
     const hub = await captureHubRequests(4, (url, requestNumber) => {
       if (url === "/api/v1/triggers/validate") {
         return { status: 200, body: { name: "valid", valid: true } };
@@ -118,9 +118,9 @@ describe("Hub deployment contract", () => {
       runHubDeploy({ hub: hub.origin, apiKey: "operator-secret" }, { cwd, env: {} }),
     ).rejects.toMatchObject({
       code: "HUB_TRIGGER_DEPLOY_PARTIAL",
-      message: "Could not deploy .paseo/triggers/z-help.yml after 1 trigger had been installed.",
+      message: "Could not deploy .alp/triggers/z-help.yml after 1 trigger had been installed.",
       details:
-        "Hub trigger deployment failed with HTTP 500.\nInstalled before the failure:\n- .paseo/triggers/slack-help.yml",
+        "Hub trigger deployment failed with HTTP 500.\nInstalled before the failure:\n- .alp/triggers/slack-help.yml",
     });
     expect((await hub.received).map(({ url }) => url)).toEqual([
       "/api/v1/triggers/validate",
@@ -267,18 +267,18 @@ const trigger = [
 
 function canonicalFiles() {
   return [
-    { path: ".paseo/hub.yml", content: resource },
-    { path: ".paseo/workflows/answer.yml", content: workflow },
-    { path: ".paseo/workflows/partials/safety.md", content: partial },
+    { path: ".alp/hub.yml", content: resource },
+    { path: ".alp/workflows/answer.yml", content: workflow },
+    { path: ".alp/workflows/partials/safety.md", content: partial },
   ];
 }
 
 async function canonicalProject(): Promise<string> {
   const cwd = await mkdtemp(path.join(tmpdir(), "paseo-hub-deploy-"));
   temporaryDirectories.push(cwd);
-  const workflows = path.join(cwd, ".paseo", "workflows");
+  const workflows = path.join(cwd, ".alp", "workflows");
   await mkdir(path.join(workflows, "partials"), { recursive: true });
-  await writeFile(path.join(cwd, ".paseo", "hub.yml"), resource);
+  await writeFile(path.join(cwd, ".alp", "hub.yml"), resource);
   await writeFile(path.join(workflows, "answer.yml"), workflow);
   await writeFile(path.join(workflows, "partials", "safety.md"), partial);
   return cwd;
@@ -287,7 +287,7 @@ async function canonicalProject(): Promise<string> {
 async function triggerProject(): Promise<string> {
   const cwd = await mkdtemp(path.join(tmpdir(), "paseo-hub-trigger-deploy-"));
   temporaryDirectories.push(cwd);
-  const triggers = path.join(cwd, ".paseo", "triggers");
+  const triggers = path.join(cwd, ".alp", "triggers");
   await mkdir(triggers, { recursive: true });
   await writeFile(path.join(triggers, "slack-help.yml"), trigger);
   return cwd;

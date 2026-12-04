@@ -21,7 +21,7 @@ import { resolveGitProcessPolicy } from "../utils/git-process-scheduler.js";
 
 const SIBLING_COUNT = 100;
 const CREATED_AT = "2026-08-07T00:00:00.000Z";
-const originalMaxProcessesPerSecond = process.env.PASEO_GIT_MAX_PROCESSES_PER_SECOND;
+const originalMaxProcessesPerSecond = process.env.ALP_GIT_MAX_PROCESSES_PER_SECOND;
 
 let daemon: TestPaseoDaemon | null = null;
 let client: DaemonClient | null = null;
@@ -36,9 +36,9 @@ afterEach(async () => {
     rmSync(path, { recursive: true, force: true });
   }
   if (originalMaxProcessesPerSecond === undefined) {
-    delete process.env.PASEO_GIT_MAX_PROCESSES_PER_SECOND;
+    delete process.env.ALP_GIT_MAX_PROCESSES_PER_SECOND;
   } else {
-    process.env.PASEO_GIT_MAX_PROCESSES_PER_SECOND = originalMaxProcessesPerSecond;
+    process.env.ALP_GIT_MAX_PROCESSES_PER_SECOND = originalMaxProcessesPerSecond;
   }
   configureGitProcessPolicy(resolveGitProcessPolicy({ env: process.env }));
 });
@@ -66,7 +66,7 @@ function seedFixture(siblingCount = SIBLING_COUNT): {
   const repoRoot = join(fixtureRoot, "repo");
   const worktreesRoot = join(fixtureRoot, "siblings");
   const paseoHomeRoot = join(fixtureRoot, "home");
-  const projectsDir = join(paseoHomeRoot, ".paseo", "projects");
+  const projectsDir = join(paseoHomeRoot, ".alp", "projects");
   mkdirSync(repoRoot, { recursive: true });
   mkdirSync(worktreesRoot, { recursive: true });
   mkdirSync(projectsDir, { recursive: true });
@@ -655,7 +655,7 @@ test("workspace archive is admitted while 52 sibling observations hydrate", asyn
 }, 180_000);
 
 test("workspace create is admitted while 100 sibling observations hydrate", async () => {
-  process.env.PASEO_GIT_MAX_PROCESSES_PER_SECOND = "64";
+  process.env.ALP_GIT_MAX_PROCESSES_PER_SECOND = "64";
   configureGitProcessPolicy({ maxProcessConcurrency: 8, maxProcessesPerSecond: 64 });
   const fixture = seedFixture();
   daemon = await createTestPaseoDaemon({

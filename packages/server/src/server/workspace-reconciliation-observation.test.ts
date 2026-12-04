@@ -191,7 +191,7 @@ class ObservedPlacements {
     cleanupPaths.push(this.home);
     const logger = createTestLogger();
     this.gitService = realGit
-      ? new WorkspaceGitServiceImpl({ logger, paseoHome: this.absolute("paseo-home") })
+      ? new WorkspaceGitServiceImpl({ logger, paseoHome: this.absolute("alp-home") })
       : null;
     this.projects = new ObservedProjectRegistry(path.join(this.home, "projects.json"), logger);
     this.workspaces = new ObservedWorkspaceRegistry(

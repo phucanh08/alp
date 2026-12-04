@@ -72,7 +72,7 @@ function buildFeatureProviderInputs(params: {
 }): Record<keyof RequestedSpeechProviders, FeatureProviderInputs> {
   const voiceModeEnabled = resolveOptionalBooleanFlag(
     firstSpeechDefinedValue<string | boolean>([
-      params.env.PASEO_VOICE_MODE_ENABLED,
+      params.env.ALP_VOICE_MODE_ENABLED,
       params.persisted.features?.voiceMode?.enabled,
     ]),
     VOICE_MODE_ENABLED_BY_DEFAULT,
@@ -80,12 +80,12 @@ function buildFeatureProviderInputs(params: {
   return {
     dictationStt: {
       configuredValue: firstSpeechDefinedValue<string>([
-        params.env.PASEO_DICTATION_STT_PROVIDER,
+        params.env.ALP_DICTATION_STT_PROVIDER,
         params.persisted.features?.dictation?.stt?.provider,
       ]),
       enabled: resolveOptionalBooleanFlag(
         firstSpeechDefinedValue<string | boolean>([
-          params.env.PASEO_DICTATION_ENABLED,
+          params.env.ALP_DICTATION_ENABLED,
           params.persisted.features?.dictation?.enabled,
         ]),
         DICTATION_ENABLED_BY_DEFAULT,
@@ -93,21 +93,21 @@ function buildFeatureProviderInputs(params: {
     },
     voiceTurnDetection: {
       configuredValue: firstSpeechDefinedValue<string>([
-        params.env.PASEO_VOICE_TURN_DETECTION_PROVIDER,
+        params.env.ALP_VOICE_TURN_DETECTION_PROVIDER,
         params.persisted.features?.voiceMode?.turnDetection?.provider,
       ]),
       enabled: voiceModeEnabled,
     },
     voiceStt: {
       configuredValue: firstSpeechDefinedValue<string>([
-        params.env.PASEO_VOICE_STT_PROVIDER,
+        params.env.ALP_VOICE_STT_PROVIDER,
         params.persisted.features?.voiceMode?.stt?.provider,
       ]),
       enabled: voiceModeEnabled,
     },
     voiceTts: {
       configuredValue: firstSpeechDefinedValue<string>([
-        params.env.PASEO_VOICE_TTS_PROVIDER,
+        params.env.ALP_VOICE_TTS_PROVIDER,
         params.persisted.features?.voiceMode?.tts?.provider,
       ]),
       enabled: voiceModeEnabled,

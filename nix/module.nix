@@ -35,18 +35,18 @@ in
       default =
         if cfg.user == "paseo"
         then "/var/lib/paseo"
-        else "/home/${cfg.user}/.paseo";
+        else "/home/${cfg.user}/.alp";
       defaultText = lib.literalExpression ''
         if cfg.user == "paseo"
         then "/var/lib/paseo"
-        else "/home/''${cfg.user}/.paseo"
+        else "/home/''${cfg.user}/.alp"
       '';
-      description = "Directory for Paseo state (PASEO_HOME). Stores agent data, config, and logs.";
+      description = "Directory for Paseo state (ALP_HOME). Stores agent data, config, and logs.";
     };
 
     port = lib.mkOption {
       type = lib.types.port;
-      default = 6767;
+      default = 6868;
       description = "Port for the Paseo daemon to listen on.";
     };
 
@@ -97,8 +97,8 @@ in
           - `"hosted"` (default): use the upstream `app.paseo.sh` relay.
             Preserves the current behavior; no extra options needed.
           - `"remote"`: connect to a self-hosted relay at
-            `relay.host:relay.port`. Sets `PASEO_RELAY_ENDPOINT` and
-            `PASEO_RELAY_USE_TLS` for the daemon.
+            `relay.host:relay.port`. Sets `ALP_RELAY_ENDPOINT` and
+            `ALP_RELAY_USE_TLS` for the daemon.
 
           A `"local"` mode (running a relay on the same host as a systemd
           unit) is not yet implemented — the relay package currently only
@@ -159,7 +159,7 @@ in
       default = { };
       example = lib.literalExpression ''
         {
-          PASEO_RELAY_ENDPOINT = "relay.paseo.sh:443";
+          ALP_RELAY_ENDPOINT = "relay.paseo.sh:443";
         }
       '';
       description = "Extra environment variables for the Paseo daemon.";
@@ -180,7 +180,7 @@ in
         }
       '';
       description = ''
-        Declarative content for `$PASEO_HOME/config.json`. Rendered to JSON
+        Declarative content for `$ALP_HOME/config.json`. Rendered to JSON
         and installed on every service start.
 
         Runtime mutations to `config.json` (e.g. via `paseo daemon set-password`
@@ -230,8 +230,8 @@ in
       '';
 
       environment = {
-        PASEO_HOME = cfg.dataDir;
-        PASEO_LISTEN = "${cfg.listenAddress}:${toString cfg.port}";
+        ALP_HOME = cfg.dataDir;
+        ALP_LISTEN = "${cfg.listenAddress}:${toString cfg.port}";
       } // lib.optionalAttrs cfg.inheritUserEnvironment (
         let
           # Match dataDir's convention. We can't read users.users.<name>.home
@@ -257,14 +257,14 @@ in
           ));
         }
       ) // lib.optionalAttrs (cfg.hostnames == true) {
-        PASEO_HOSTNAMES = "true";
+        ALP_HOSTNAMES = "true";
       } // lib.optionalAttrs (lib.isList cfg.hostnames && cfg.hostnames != [ ]) {
-        PASEO_HOSTNAMES = lib.concatStringsSep "," cfg.hostnames;
+        ALP_HOSTNAMES = lib.concatStringsSep "," cfg.hostnames;
       } // lib.optionalAttrs (cfg.relay.enable && cfg.relay.mode == "remote") {
-        PASEO_RELAY_ENDPOINT = "${cfg.relay.host}:${toString cfg.relay.port}";
-        PASEO_RELAY_USE_TLS = if cfg.relay.useTls then "true" else "false";
+        ALP_RELAY_ENDPOINT = "${cfg.relay.host}:${toString cfg.relay.port}";
+        ALP_RELAY_USE_TLS = if cfg.relay.useTls then "true" else "false";
       } // lib.optionalAttrs (cfg.relay.enable && cfg.relay.mode == "remote" && cfg.relay.publicUseTls != null) {
-        PASEO_RELAY_PUBLIC_USE_TLS = if cfg.relay.publicUseTls then "true" else "false";
+        ALP_RELAY_PUBLIC_USE_TLS = if cfg.relay.publicUseTls then "true" else "false";
       } // cfg.environment;
 
       serviceConfig = {

@@ -67,14 +67,14 @@ paseo usage ls --quiet
 `--host` 选择要管理其已保存连接的 daemon。请用注册项的 `registrationId`，不要用标签。
 
 ```sh
-paseo --host localhost:6767 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
-paseo --host localhost:6767 host ls --json
-paseo --host localhost:6767 host inspect hst_123
-paseo --host localhost:6767 host update hst_123 --meta team=tools --remove-meta obsolete
-paseo --host localhost:6767 host update hst_123 --connection 'ssh://deploy@new-address'
-paseo --host localhost:6767 host disable hst_123
-paseo --host localhost:6767 host enable hst_123
-paseo --host localhost:6767 host rm hst_123
+paseo --host localhost:6868 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
+paseo --host localhost:6868 host ls --json
+paseo --host localhost:6868 host inspect hst_123
+paseo --host localhost:6868 host update hst_123 --meta team=tools --remove-meta obsolete
+paseo --host localhost:6868 host update hst_123 --connection 'ssh://deploy@new-address'
+paseo --host localhost:6868 host disable hst_123
+paseo --host localhost:6868 host enable hst_123
+paseo --host localhost:6868 host rm hst_123
 ```
 
 `add` 接受 TCP/主机和端口、`ws://`/`wss://`、本地 socket/管道、SSH，以及 relay/配对 URL。
@@ -93,7 +93,7 @@ JSON 输出不会包含连接凭据。
 ```bash
 paseo provider diagnostic claude
 paseo provider diagnostic codex --json
-paseo --host devbox:6767 provider diagnostic opencode
+paseo --host devbox:6868 provider diagnostic opencode
 ```
 
 诊断信息包括配置的命令、daemon 的 `PATH` 和 shell、匹配到的二进制文件、解析出的路径、版本、模型数量和 Provider 状态。对于远程 daemon，请使用全局的 `--host` 选项。这与 **设置 → 你的主机 → Providers → 对应 Provider → 诊断报告** 下显示的诊断相同。
@@ -117,7 +117,7 @@ paseo run --output-schema '{"type":"object","properties":{"summary":{"type":"str
 
 创建 worktree 时接受 `--worktree-mode branch-off|checkout-branch|checkout-pr`，以及相应的 `--new-branch`/`--base`、`--branch` 或 `--pr-number`/`--forge` 选项。使用 `--worktree-slug` 选择托管目录的 slug。
 
-当一个已有的 Paseo Agent 运行同样的命令时，Paseo 会通过 `PASEO_AGENT_ID` 识别它。如果没有显式指定位置，新的 Agent 会成为它在同一工作区中的子 Agent。`--workspace` 可以把这个子 Agent 放到其他地方，而不改变它的父 Agent。
+当一个已有的 Paseo Agent 运行同样的命令时，Paseo 会通过 `ALP_AGENT_ID` 识别它。如果没有显式指定位置，新的 Agent 会成为它在同一工作区中的子 Agent。`--workspace` 可以把这个子 Agent 放到其他地方，而不改变它的父 Agent。
 
 使用 `--output-schema` 只返回符合 schema 的 JSON 输出。你可以传入 schema 文件路径，或内联的 JSON schema 对象。此模式不能与 `--no-wait` 一起使用。
 
@@ -145,10 +145,10 @@ paseo project delete <project-id>
 
 `--reset` 恢复由项目目录推导出的名称。删除项目会归档它的活动工作区，并把项目从 Paseo 中移除。它不会删除项目目录。
 
-对于本地 daemon，`paseo project create [path]` 默认使用当前目录，并在 CLI 所在机器上解析相对路径。当你使用全局的 `--host` 选项或 `PASEO_HOST` 时，请提供目标 daemon 能访问的路径：
+对于本地 daemon，`paseo project create [path]` 默认使用当前目录，并在 CLI 所在机器上解析相对路径。当你使用全局的 `--host` 选项或 `ALP_HOST` 时，请提供目标 daemon 能访问的路径：
 
 ```bash
-paseo --host devbox:6767 project create /srv/repos/api
+paseo --host devbox:6868 project create /srv/repos/api
 ```
 
 远程 daemon 会在它自己的机器上解释这个路径。项目如何对工作目录和会话分组，见[工作区](/docs/workspaces)。
@@ -202,7 +202,7 @@ paseo workspace rename <workspace-id> --reset   # back to the branch or director
 paseo workspace archive <workspace-id>
 ```
 
-在 Agent 会话中，`PASEO_WORKSPACE_ID` 保存该 Agent 自己的工作区 ID。即使其他工作区共享同一个目录，Agent 也可以运行 `paseo workspace rename "$PASEO_WORKSPACE_ID" "Auth rework"` 或 `paseo workspace archive "$PASEO_WORKSPACE_ID"`。
+在 Agent 会话中，`ALP_WORKSPACE_ID` 保存该 Agent 自己的工作区 ID。即使其他工作区共享同一个目录，Agent 也可以运行 `paseo workspace rename "$ALP_WORKSPACE_ID" "Auth rework"` 或 `paseo workspace archive "$ALP_WORKSPACE_ID"`。
 
 当 Paseo 无法从源检出推断代码托管平台时，为 PR 检出添加 `--forge <name>`。setup 钩子和服务见 [Git worktree](/docs/worktrees)。
 
@@ -303,7 +303,7 @@ paseo send <id> --behavior interrupt "stop and do this instead"
 
 除非消息不能等待，否则不要设置 `--behavior`。默认行为取决于发送方：
 
-- 由 Agent 发送（设置了 `PASEO_AGENT_ID`）时，默认是 `queue`。消息会等到接收方正在进行的轮次结束。`--behavior steer` 把消息加入正在进行的轮次，`--behavior interrupt` 停止该轮次，并用这条消息开始新的一轮。steer 或 interrupt 也会按顺序送达你在它之前排队的消息。
+- 由 Agent 发送（设置了 `ALP_AGENT_ID`）时，默认是 `queue`。消息会等到接收方正在进行的轮次结束。`--behavior steer` 把消息加入正在进行的轮次，`--behavior interrupt` 停止该轮次，并用这条消息开始新的一轮。steer 或 interrupt 也会按顺序送达你在它之前排队的消息。
 - 由人发送时，默认是 `interrupt`。`--behavior steer` 则把消息加入正在进行的轮次。
 
 如果接收方的 Provider 无法引导，`steer` 会改为中断正在进行的轮次。使用 `--no-wait` 时，输出会说明 Agent 发送的消息发生了什么，以及如何立即送达排队中的消息。
@@ -391,12 +391,12 @@ paseo daemon stop --home ~/paseo-test
 在前台部署命令中使用环境变量覆盖：
 
 ```bash
-PASEO_LISTEN=127.0.0.1:6799 PASEO_RELAY_ENABLED=false paseo daemon run --home ~/paseo-test
+ALP_LISTEN=127.0.0.1:6799 ALP_RELAY_ENABLED=false paseo daemon run --home ~/paseo-test
 ```
 
 它会一直保持附着，直到进程管理器退出或你取消，没有就绪超时。worker 重启会保留这些启动输入。要修改它们，请停止并重新启动部署。如果主目录中已经有一个运行中的进程管理器，`run` 会返回 `already_running`，而不会接管或启动前台进程。
 
-托管的 `start` 会忽略继承来的 daemon 设置覆盖项，包括 `PORT`、`PASEO_LISTEN`、中继、语音和 Web UI 设置。它会保留 Provider 凭据以及可执行文件/运行时控制项。`start --foreground` 已被移除；请使用 `daemon run`。以前的 start/restart 配置参数，例如 `--port`、`--no-relay` 和 `--web-ui`，会在产生任何副作用之前失败，并给出相应的 `config set` 迁移方式。见[配置编辑](/docs/configuration#apply-changes)。
+托管的 `start` 会忽略继承来的 daemon 设置覆盖项，包括 `PORT`、`ALP_LISTEN`、中继、语音和 Web UI 设置。它会保留 Provider 凭据以及可执行文件/运行时控制项。`start --foreground` 已被移除；请使用 `daemon run`。以前的 start/restart 配置参数，例如 `--port`、`--no-relay` 和 `--web-ui`，会在产生任何副作用之前失败，并给出相应的 `config set` 迁移方式。见[配置编辑](/docs/configuration#apply-changes)。
 
 ### 选择一个 daemon {#select-one-daemon}
 
@@ -407,11 +407,11 @@ PASEO_LISTEN=127.0.0.1:6799 PASEO_RELAY_ENABLED=false paseo daemon run --home ~/
 | `--home`                                 | 该本地主目录，覆盖两个环境变量选择器 |
 | `--host`                                 | 该端点，覆盖两个环境变量选择器       |
 | 同时提供两个参数，或重复且相互冲突的参数 | `TARGET_AMBIGUOUS`                   |
-| 只有 `PASEO_HOME` 或只有 `PASEO_HOST`    | 对应的目标                           |
+| 只有 `ALP_HOME` 或只有 `ALP_HOST`        | 对应的目标                           |
 | 两个环境变量选择器都存在，且没有参数     | `TARGET_AMBIGUOUS`                   |
-| 都没有                                   | 默认的本地主目录 `~/.paseo`          |
+| 都没有                                   | 默认的本地主目录 `~/.alp`            |
 
-仅限本地的 `start`、`daemon run`、`config`、`onboard` 和 `set-password` 会拒绝显式的 `--host`，并忽略 `PASEO_HOST`。端点操作保留 TCP、Unix 套接字、Windows 管道、SSH 和配对信息等传输方式。在宿主机上控制容器的 CLI 需要 `--host` 或 `PASEO_HOST`。
+仅限本地的 `start`、`daemon run`、`config`、`onboard` 和 `set-password` 会拒绝显式的 `--host`，并忽略 `ALP_HOST`。端点操作保留 TCP、Unix 套接字、Windows 管道、SSH 和配对信息等传输方式。在宿主机上控制容器的 CLI 需要 `--host` 或 `ALP_HOST`。
 
 通过中继配对时，CLI 最多等待 90 秒建立连接。
 
@@ -427,26 +427,26 @@ paseo hub permissions list     # Show what this Hub may do on this daemon
 paseo hub permissions grant hub.execute    # Let Hub automations run agents here
 paseo hub permissions revoke hub.execute   # Take it back
 paseo hub disconnect           # End it
-paseo hub deploy               # Validate and install .paseo/triggers/*.yml
+paseo hub deploy               # Validate and install .alp/triggers/*.yml
 paseo hub deploy --dry-run     # Validate without installing
 paseo hub deploy -p <project>   # Deploy an existing legacy project bundle
 paseo hub run <trigger> [prompt]  # Start a manual.run trigger
 paseo hub logout               # Remove the active stored CLI login
 ```
 
-请在仓库根目录运行 `paseo hub deploy`。它默认按确定的路径顺序读取所有直接位于 `.paseo/triggers/*.yml` 下的文件，并在逐个安装前先校验全部触发器。
+请在仓库根目录运行 `paseo hub deploy`。它默认按确定的路径顺序读取所有直接位于 `.alp/triggers/*.yml` 下的文件，并在逐个安装前先校验全部触发器。
 
 如果在前面的安装成功之后某个安装失败，错误信息会列出已安装的文件。`--dry-run` 只做校验，不会创建或激活版本。对于已有的旧版项目文件包，请传入 `-p, --project <slug>`。
 
-`paseo hub login` 会打开 Hub 批准页面，并在 `PASEO_HOME` 下保存组织级 CLI 凭据。在交互式终端中，它会询问是否连接此 daemon（默认为是），并单独询问是否授予 `hub.execute`（默认为否）。
+`paseo hub login` 会打开 Hub 批准页面，并在 `ALP_HOME` 下保存组织级 CLI 凭据。在交互式终端中，它会询问是否连接此 daemon（默认为是），并单独询问是否授予 `hub.execute`（默认为否）。
 
 `--json` 和非 TTY 登录不会提示。保存的 CLI 登录与 `connect` 创建的 daemon 关系相互独立。
 
 `paseo hub init` 需要 TTY，按需登录并连接 daemon，并选择就绪的集成（若无可用集成则引导至 **Hub → Apps**）。随后它会提示你选择 daemon 上已启用、且同时提供可选模型和至少一个执行模式的 Provider。
 
-不提供执行模式的 Provider（例如 Pi）会被 `paseo hub init` 过滤掉，但仍可在 Hub 控制台或 `.paseo/triggers/*.yml` 中配置并通过 `paseo hub deploy` 部署。
+不提供执行模式的 Provider（例如 Pi）会被 `paseo hub init` 过滤掉，但仍可在 Hub 控制台或 `.alp/triggers/*.yml` 中配置并通过 `paseo hub deploy` 部署。
 
-接着设置会询问允许的发送者身份（GitHub 用户名、Slack 成员 ID 或 Discord 用户 ID），对照已连接的 daemon 校验触发器，写入 `.paseo/triggers/<provider>-help.yml` 并询问是否部署。替换已有入门文件需要确认，同时保留其他触发器文件。见[生成的入门触发器](/docs/hub/configuration#generated-starter-trigger)。
+接着设置会询问允许的发送者身份（GitHub 用户名、Slack 成员 ID 或 Discord 用户 ID），对照已连接的 daemon 校验触发器，写入 `.alp/triggers/<provider>-help.yml` 并询问是否部署。替换已有入门文件需要确认，同时保留其他触发器文件。见[生成的入门触发器](/docs/hub/configuration#generated-starter-trigger)。
 
 `paseo hub run` 启动带有 `manual.run` 事件的触发器：
 
@@ -458,14 +458,14 @@ RUN_ID=$(paseo hub run triage --prompt-file report.md --quiet)
 
 用 `-i name=value` 设置声明的输入，每个输入写一次。值不能包含空格；自由文本请放在提示词或 `--prompt-file` 中。Hub 以单个字符串接收输入和提示词，因此 `${{ paseo.prompt }}` 以这些 `name=value` 对开头；提示词或提示词文件开头的 `name=value` 对同样会设置输入。如果这段文本不可信，请用 `-i` 设置每个声明的输入；Hub 会拒绝同一输入的第二个值。在终端中省略触发器名称即可从列表中选择，缺少的必填输入会逐一询问。非 TTY、`--json` 和 `--quiet` 运行不会提示。
 
-Hub 接受运行后命令即以 `0` 退出，不会等待运行结束；请在 Hub 的 **Activity** 中查看进展。在 CI 中设置 `PASEO_HUB_URL` 和 `PASEO_HUB_API_KEY`。密钥需要 `runs:dispatch`；再加上 `configuration:validate`，即可在运行开始前检查 `-i` 名称。发送者名称为 `paseo-cli`；当触发器的 `filters.from_users` 限制发送者时，请传入 `--actor <name>`。如果不确定 Hub 是否收到了请求，请用错误信息中的 `--delivery-key` 重试，这样运行只会启动一次。Hub 保留使用某个键发送的第一个请求，因此修改任何内容时请换用新的键。
+Hub 接受运行后命令即以 `0` 退出，不会等待运行结束；请在 Hub 的 **Activity** 中查看进展。在 CI 中设置 `ALP_HUB_URL` 和 `ALP_HUB_API_KEY`。密钥需要 `runs:dispatch`；再加上 `configuration:validate`，即可在运行开始前检查 `-i` 名称。发送者名称为 `paseo-cli`；当触发器的 `filters.from_users` 限制发送者时，请传入 `--actor <name>`。如果不确定 Hub 是否收到了请求，请用错误信息中的 `--delivery-key` 重试，这样运行只会启动一次。Hub 保留使用某个键发送的第一个请求，因此修改任何内容时请换用新的键。
 
 交互式 `paseo hub logout` 会检查连接到同一 Hub 的 daemon，并在删除登录前询问是否断开。JSON 和非交互式退出不会提示或断开，除非传入 `--disconnect-daemon`（可配合 `--force`）。如果断开失败，登录凭据会保留。
 
 每个 Hub 命令都按顺序解析目标和凭据：
 
-- 地址优先级：显式 `[url]` 或 `--hub`、`PASEO_HUB_URL`、当前已保存的登录，最后是 `https://hub.paseo.sh`。
-- 凭据优先级：`--api-key <secret>`、`PASEO_HUB_API_KEY`，然后是与精确解析地址匹配的已保存登录。
+- 地址优先级：显式 `[url]` 或 `--hub`、`ALP_HUB_URL`、当前已保存的登录，最后是 `https://hub.paseo.sh`。
+- 凭据优先级：`--api-key <secret>`、`ALP_HUB_API_KEY`，然后是与精确解析地址匹配的已保存登录。
 - 通过参数或环境变量传入的 API 密钥永远不会写入磁盘，已保存的凭据也不会发送到其他地址。
 
 人类可读输出会在每个操作前打印解析出的目标，而 `--json` 会输出包含规范化 Hub 地址的机器可读结果。诊断信息仅指出文件路径，不输出文件内容或凭据。
@@ -493,7 +493,7 @@ paseo --host 'https://app.paseo.sh/#offer=eyJ2IjoyLC...' ls
 paseo --host "$OFFER_URL" run "fix the failing tests"
 ```
 
-你也可以通过 `PASEO_HOST` 设置一次，而不必在每条命令中传入 `--host`。显式的参数会覆盖环境变量。
+你也可以通过 `ALP_HOST` 设置一次，而不必在每条命令中传入 `--host`。显式的参数会覆盖环境变量。
 
 ## 多 Agent 工作流 {#multi-agent-workflows}
 

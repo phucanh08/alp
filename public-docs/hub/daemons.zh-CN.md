@@ -16,7 +16,7 @@ daemon 是你运行 Paseo daemon 的一台机器。在你的 Hub 组织中注册
 paseo hub login https://hub.example.com
 ```
 
-CLI 会输出一个 URL 和验证码，并打开浏览器。批准后，Paseo 会在 `PASEO_HOME` 下保存组织级 CLI 登录凭据。
+CLI 会输出一个 URL 和验证码，并打开浏览器。批准后，Paseo 会在 `ALP_HOME` 下保存组织级 CLI 登录凭据。
 
 在交互式终端中，`login` 会询问是否连接此 daemon，并单独询问是否允许 Hub 自动化运行 Agent。连接默认为是，执行权限默认为否。`--json` 和非 TTY 登录不会交互提示。
 
@@ -35,10 +35,10 @@ Hub 根据主机名生成使用连字符连接的小写初始 slug，例如 `bui
 无人值守环境中，可通过环境变量传入组织 API 密钥：
 
 ```sh
-PASEO_HUB_URL=https://hub.example.com PASEO_HUB_API_KEY=paseo_pk_... paseo hub connect
+ALP_HUB_URL=https://hub.example.com ALP_HUB_API_KEY=paseo_pk_... paseo hub connect
 ```
 
-地址优先级为显式 `[origin]` 或 `--hub`、然后是 `PASEO_HUB_URL`、再是当前已保存的登录、最后是 `https://hub.paseo.sh`。显式 `--api-key <secret>` 优先于环境变量和已保存的登录。
+地址优先级为显式 `[origin]` 或 `--hub`、然后是 `ALP_HUB_URL`、再是当前已保存的登录、最后是 `https://hub.paseo.sh`。显式 `--api-key <secret>` 优先于环境变量和已保存的登录。
 
 查看状态或断开连接：
 

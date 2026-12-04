@@ -613,7 +613,7 @@
 - 新增 iPhone Duo 布局，侧边栏和工作区分列折痕两侧 ([#8741](https://github.com/getpaseo/paseo/pull/8741), [#8901](https://github.com/getpaseo/paseo/pull/8901)，贡献者：[@zeyugao](https://github.com/zeyugao))
 - 新增后台 Agent，不占用标签页、不发送通知，也不出现在默认 Agent 列表中 ([#8683](https://github.com/getpaseo/paseo/pull/8683))
 - 新增 Terraform 和 HCL 文件（`.tf`、`.tfvars`、`.hcl`）的语法高亮 ([#9106](https://github.com/getpaseo/paseo/pull/9106))
-- 在每个 Agent 的环境中新增 `PASEO_WORKSPACE_ID`，Agent 可据此识别、重命名或归档自己的工作区 ([#8939](https://github.com/getpaseo/paseo/pull/8939)，贡献者：[@DTTerastar](https://github.com/DTTerastar))
+- 在每个 Agent 的环境中新增 `ALP_WORKSPACE_ID`，Agent 可据此识别、重命名或归档自己的工作区 ([#8939](https://github.com/getpaseo/paseo/pull/8939)，贡献者：[@DTTerastar](https://github.com/DTTerastar))
 - 为侧边栏工作区行新增插件徽章 ([#7645](https://github.com/getpaseo/paseo/pull/7645)，贡献者：[@jtomaszewski](https://github.com/jtomaszewski))
 - 为无法预览的文件新增“下载”按钮 ([#9640](https://github.com/getpaseo/paseo/pull/9640))
 - 在用量中新增 Copilot 高级请求用量和剩余额度 ([#8489](https://github.com/getpaseo/paseo/pull/8489)，贡献者：[@thisisryanswift](https://github.com/thisisryanswift))
@@ -982,7 +982,7 @@ worktree 初始化支持复制被忽略的文件，并在 Agent 启动前使用�
 将你的 daemon 连接到另一台机器，然后让 Agent 把工作委派过去：
 
 ```sh
-paseo host add 192.168.1.20:6767 --label studio
+paseo host add 192.168.1.20:6868 --label studio
 paseo host add 'ssh://me@build-box' --label build-box
 paseo host add 'relay://...' --label laptop
 ```
@@ -1156,7 +1156,7 @@ paseo host add 'relay://...' --label laptop
 - 修复了 Cursor Agent 的上下文详情中不显示套餐用量的问题 ([#6353](https://github.com/getpaseo/paseo/pull/6353) by [@gengjiawen](https://github.com/gengjiawen))
 - 修复了代理在响应结束时报告输入用量时，Claude 上下文计量只统计输出 token 的问题 ([#6703](https://github.com/getpaseo/paseo/pull/6703) by [@kywoo26](https://github.com/kywoo26))
 - 修复了切换回 200k 模型后 Claude 上下文计量仍显示 1M 上限的问题 ([#6814](https://github.com/getpaseo/paseo/pull/6814))
-- 修复了自定义 Claude `[1m]` 模型在第一个回合期间上下文计量一直为空的问题 ([#6767](https://github.com/getpaseo/paseo/pull/6767))
+- 修复了自定义 Claude `[1m]` 模型在第一个回合期间上下文计量一直为空的问题 ([#6868](https://github.com/getpaseo/paseo/pull/6767))
 - 修复了定时任务的某次运行无法记录后该定时任务再也不运行的问题 ([#6334](https://github.com/getpaseo/paseo/pull/6334))
 - 修复了共享同一 cron 分钟的定时任务会把一个时段运行两次并跳过下一次的问题 ([#6532](https://github.com/getpaseo/paseo/pull/6532) by [@keithpk](https://github.com/keithpk))
 - 修复了从已有分支创建的 worktree 在 Committed 中不显示更改的问题 ([#6462](https://github.com/getpaseo/paseo/pull/6462) by [@cr-2takumax](https://github.com/cr-2takumax))
@@ -1715,7 +1715,7 @@ Paseo 0.8 新增插件标题栏按钮、自定义 Provider 和更丰富的聊天
 - 桌面应用现在需要 macOS 13 或更新版本；macOS 12 将不再收到桌面端更新 ([#4322](https://github.com/getpaseo/paseo/pull/4322))
 - `--host` 改为全局 CLI 选项：`paseo --host <target> <command>` ([#4238](https://github.com/getpaseo/paseo/pull/4238))
 - 侧边栏底部的 Home 按钮改为 Import session ([#4216](https://github.com/getpaseo/paseo/pull/4216))
-- `paseo hub init` 和默认的 `paseo hub deploy` 现在使用 `.paseo/triggers/` 中的组织触发器 ([#4517](https://github.com/getpaseo/paseo/pull/4517))
+- `paseo hub init` 和默认的 `paseo hub deploy` 现在使用 `.alp/triggers/` 中的组织触发器 ([#4517](https://github.com/getpaseo/paseo/pull/4517))
 - Codex Fast 的可用性改为基于受支持的模型列表，包括 GPT-6 Astra ([#4640](https://github.com/getpaseo/paseo/pull/4640))
 - CLI 安装现在解析到打过补丁的 React 19.1.x 版本 ([#4100](https://github.com/getpaseo/paseo/pull/4100) by [@liujin0506](https://github.com/liujin0506))
 
@@ -3222,7 +3222,7 @@ _此版本只修复了一个 Android 问题，桌面端用户无需更新。_
 - 检出的简要统计现在会计入未跟踪的文件 ([#608](https://github.com/getpaseo/paseo/issues/608), [#762](https://github.com/getpaseo/paseo/pull/762) by [@somus](https://github.com/somus))
 - 端口 443 上的中继端点会自动使用 TLS ([#774](https://github.com/getpaseo/paseo/pull/774) by [@caoer](https://github.com/caoer))
 - 桌面端 CLI 透传的 TTY 处理——从桌面应用启动的交互式命令现在行为正确
-- CLI 会遵循 `PASEO_PASSWORD` 环境变量来连接受密码保护的 daemon
+- CLI 会遵循 `ALP_PASSWORD` 环境变量来连接受密码保护的 daemon
 - daemon 关闭时使用 tree-kill 干净地终止所有子进程
 - Agent 启动路径能更可靠地处理缺失的可执行文件和非常规的安装布局
 - OpenCode 现在会转发 Provider 的重试错误，而不是静默吞掉
@@ -3413,7 +3413,7 @@ _此版本只修复了一个 Android 问题，桌面端用户无需更新。_
 
 ### 新增
 
-- 每个 worktree 的脚本和服务——在 `paseo.json` 中定义命名命令，长时间运行的服务会被托管，拥有自己的端口和像 `http://web.my-app.localhost:6767` 这样友好的代理 URL。参见 [worktree 指南](https://paseo.sh/docs/worktrees)
+- 每个 worktree 的脚本和服务——在 `paseo.json` 中定义命名命令，长时间运行的服务会被托管，拥有自己的端口和像 `http://web.my-app.localhost:6868` 这样友好的代理 URL。参见 [worktree 指南](https://paseo.sh/docs/worktrees)
 - 直接从工作区标题栏为 worktree 启动脚本和服务
 - 每个工作区中新增 Setup 标签页，实时显示 setup、teardown 和脚本进度
 - 资源管理器侧边栏中显示 GitHub 检查和 PR 审查，并提供展示完整明细的悬停卡片
@@ -3861,7 +3861,7 @@ _此版本只修复了一个 Android 问题，桌面端用户无需更新。_
 ### 新增
 
 - 新增 `paseo archive`，作为 `paseo agent archive` 的顶层别名
-- 为 Claude 和 Codex Agent 新增 `PASEO_AGENT_ID` 环境变量
+- 为 Claude 和 Codex Agent 新增 `ALP_AGENT_ID` 环境变量
 - 新增重新设计的命令自动补全，带有详情卡片和下拉样式
 - 把 Android 下载入口链接到 Google Play 商店
 
@@ -3999,7 +3999,7 @@ _此版本只修复了一个 Android 问题，桌面端用户无需更新。_
 
 ### 改进
 
-- 改进了 Windows 上的桌面运行时行为：隐藏控制台窗口，并把应用数据默认放在 `~/.paseo`
+- 改进了 Windows 上的桌面运行时行为：隐藏控制台窗口，并把应用数据默认放在 `~/.alp`
 - 在网站导航中新增了 Discord 链接
 
 ### 修复

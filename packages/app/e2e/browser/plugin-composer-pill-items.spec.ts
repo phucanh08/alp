@@ -213,7 +213,7 @@ async function expectStill(subject: Locator) {
 }
 
 async function qaScreenshot(page: Page, name: string) {
-  const directory = process.env.PASEO_QA_SCREENSHOT_DIR;
+  const directory = process.env.ALP_QA_SCREENSHOT_DIR;
   if (!directory) return;
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(directory, `${name}.png`) });

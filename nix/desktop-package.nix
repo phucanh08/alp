@@ -54,7 +54,7 @@ buildNpmPackage {
       && !(lib.hasSuffix ".e2e.test.ts" baseName)
       && baseName != "node_modules"
       && baseName != ".git"
-      && baseName != ".paseo"
+      && baseName != ".alp"
       && baseName != ".DS_Store"
       && baseName != "release";
   };
@@ -109,7 +109,7 @@ buildNpmPackage {
     npm run build --workspace=@alp/expo-two-way-audio
 
     # Expo web export for the Electron renderer
-    ( cd packages/app && PASEO_WEB_PLATFORM=electron npx expo export --platform web )
+    ( cd packages/app && ALP_WEB_PLATFORM=electron npx expo export --platform web )
 
     # Desktop main process
     npm run build:main --workspace=@alp/desktop
@@ -160,7 +160,7 @@ buildNpmPackage {
       # complete monorepo used to ship every build-time dependency (including
       # Electron, Expo tooling, and cross-platform builder binaries), making the
       # desktop output larger than 2 GiB.
-      PASEO_TRACE_DESKTOP=1 node scripts/trace-daemon.mjs > desktop-files.txt
+      ALP_TRACE_DESKTOP=1 node scripts/trace-daemon.mjs > desktop-files.txt
 
       while IFS= read -r path; do
         [ -z "$path" ] && continue

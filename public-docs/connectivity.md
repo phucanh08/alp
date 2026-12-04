@@ -31,7 +31,7 @@ The CLI accepts an SSH URI as its host:
 paseo --host ssh://user@host ls -a
 ```
 
-The daemon is expected at `127.0.0.1:6767` on the remote host. The port in the SSH URL is the SSH server port:
+The daemon is expected at `127.0.0.1:6868` on the remote host. The port in the SSH URL is the SSH server port:
 
 ```bash
 paseo --host ssh://user@host:2222 ls -a

@@ -8,7 +8,7 @@ category: Hub
 
 # Hub public API
 
-The Hub public API lets scripts and CI pipelines manage triggers, webhook secrets, manual runs, and daemon enrollment for one organization. Set `PASEO_HUB_URL` to your Hub origin, such as `https://hub.example.com`.
+The Hub public API lets scripts and CI pipelines manage triggers, webhook secrets, manual runs, and daemon enrollment for one organization. Set `ALP_HUB_URL` to your Hub origin, such as `https://hub.example.com`.
 
 ## API reference
 
@@ -19,7 +19,7 @@ A self-hosted Hub serves the same `/api/reference` and `/api/openapi.json` endpo
 
 ## Authentication
 
-For interactive CLI access, run `paseo hub login [origin]`. Paseo stores a revocable organization credential under `PASEO_HOME` for that exact origin.
+For interactive CLI access, run `paseo hub login [origin]`. Paseo stores a revocable organization credential under `ALP_HOME` for that exact origin.
 
 For automation, create an organization API key in Hub under **Settings → API keys**. Send either credential as a Bearer token:
 
@@ -81,7 +81,7 @@ Both endpoints ask the target daemon to validate `run.agent`, so that daemon mus
 }
 ```
 
-Invalid YAML, unknown integrations, or rejected agent settings return `422` with field issues. `paseo hub deploy --dry-run` and `paseo hub deploy` call these endpoints for `.paseo/triggers/*.yml`.
+Invalid YAML, unknown integrations, or rejected agent settings return `422` with field issues. `paseo hub deploy --dry-run` and `paseo hub deploy` call these endpoints for `.alp/triggers/*.yml`.
 
 ## Webhook secrets
 
@@ -154,8 +154,8 @@ On success, Hub returns `200`:
 
 ```bash
 curl --fail-with-body -sS -X POST \
-  "$PASEO_HUB_URL/api/v1/daemons/enrollment-tokens" \
-  -H "Authorization: Bearer $PASEO_HUB_API_KEY"
+  "$ALP_HUB_URL/api/v1/daemons/enrollment-tokens" \
+  -H "Authorization: Bearer $ALP_HUB_API_KEY"
 ```
 
 Response (`201`):

@@ -16,7 +16,7 @@ nav: 定时任务
 
 ## 用 YAML 编写定时任务 {#author-a-schedule-in-yaml}
 
-将以下内容保存为 `.paseo/triggers/daily-ci-digest.yml`，并通过 `paseo hub deploy` 部署：
+将以下内容保存为 `.alp/triggers/daily-ci-digest.yml`，并通过 `paseo hub deploy` 部署：
 
 ```yaml
 name: daily-ci-digest

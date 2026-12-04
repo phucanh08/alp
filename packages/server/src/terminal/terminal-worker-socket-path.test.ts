@@ -21,7 +21,7 @@ function makeDir(prefix: string, root = tmpdir()): string {
 // A home path long enough that its socket cannot fit sun_path, with multi-byte segments so the
 // budget is measured in bytes, not characters.
 function longHome(root: string): string {
-  const home = path.join(root, "worktree-ñandú-".repeat(5), "paseo-home");
+  const home = path.join(root, "worktree-ñandú-".repeat(5), "alp-home");
   mkdirSync(home, { recursive: true });
   return home;
 }

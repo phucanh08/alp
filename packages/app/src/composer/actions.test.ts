@@ -222,7 +222,7 @@ function createFakeSendClient(
           fileName: input.fileName,
           mimeType: input.mimeType,
           size: input.bytes.byteLength,
-          path: `/home/user/.paseo/uploads/upload_${uploadCalls.length}/${input.fileName}`,
+          path: `/home/user/.alp/uploads/upload_${uploadCalls.length}/${input.fileName}`,
         },
         error: null,
       };
@@ -311,7 +311,7 @@ const passthroughUploadImages = async (
     fileName: image.fileName ?? `${image.id}.png`,
     mimeType: image.mimeType,
     size: image.byteSize ?? 0,
-    path: `/home/user/.paseo/uploads/upload_${image.id}/${image.fileName ?? `${image.id}.png`}`,
+    path: `/home/user/.alp/uploads/upload_${image.id}/${image.fileName ?? `${image.id}.png`}`,
     role: "image",
   }));
 
@@ -609,7 +609,7 @@ describe("dispatchComposerAgentMessage", () => {
         fileName: "img-2.png",
         mimeType: "image/png",
         size: 42,
-        path: "/home/user/.paseo/uploads/upload_img-2/img-2.png",
+        path: "/home/user/.alp/uploads/upload_img-2/img-2.png",
         role: "image",
       },
     ]);
@@ -941,7 +941,7 @@ describe("attachments restored from a queued message", () => {
     fileName: "photo.png",
     mimeType: "image/png",
     size: 42,
-    path: "/home/user/.paseo/uploads/upload_restored/photo.png",
+    path: "/home/user/.alp/uploads/upload_restored/photo.png",
     role: "image",
   };
   const restoredImage: UserComposerAttachment = {

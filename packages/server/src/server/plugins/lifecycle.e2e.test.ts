@@ -653,7 +653,7 @@ child.on("exit", (code) => process.exit(code ?? 1));
   const wrapPrefix = process.platform === "win32" ? [commandScript] : [process.execPath, launcher];
   // Node one-liners read the environment the same way under bash, PowerShell, and cmd.exe.
   const setupCommand = `node -e "require('fs').writeFileSync('setup.txt', 'setup:' + process.env.HOOK_MARK + ':' + process.env.WRAPPED)"`;
-  const teardownCommand = `node -e "require('fs').writeFileSync(require('path').join(process.env.PASEO_SOURCE_CHECKOUT_PATH, '..', 'teardown.txt'), 'teardown:' + process.env.HOOK_MARK + ':' + process.env.WRAPPED)"`;
+  const teardownCommand = `node -e "require('fs').writeFileSync(require('path').join(process.env.ALP_SOURCE_CHECKOUT_PATH, '..', 'teardown.txt'), 'teardown:' + process.env.HOOK_MARK + ':' + process.env.WRAPPED)"`;
   const scriptCommand = `node -e "console.log('script:' + process.env.HOOK_MARK + ':' + process.env.WRAPPED)"`;
   execFileSync("git", ["init", "-b", "main", repository], { stdio: "pipe" });
   await writeFile(

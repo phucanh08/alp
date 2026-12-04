@@ -16,7 +16,7 @@
  * 7. Cleanup
  *
  * CRITICAL RULES:
- * - NEVER use port 6767 (user's running daemon)
+ * - NEVER use port 6868 (user's running daemon)
  * - Always use claude provider with haiku model for fast, cheap tests
  * - Clean up resources after test completes
  */
@@ -44,7 +44,7 @@ async function setup(): Promise<void> {
   try {
     ctx = await createE2ETestContext({ timeout: 45000 });
     console.log(`Test daemon started on port ${ctx.port}`);
-    console.log(`PASEO_HOME: ${ctx.paseoHome}`);
+    console.log(`ALP_HOME: ${ctx.paseoHome}`);
     console.log(`Work directory: ${ctx.workDir}`);
   } catch (err) {
     console.error("Failed to start test daemon:", err);

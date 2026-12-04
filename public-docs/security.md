@@ -31,7 +31,7 @@ Relay is off on new installations. When you pair a device from `paseo`, `paseo d
 
 ### How it works
 
-1. On first run, the daemon generates a persistent Curve25519 keypair and saves it to `$PASEO_HOME/daemon-keypair.json` (mode `0600` on Unix).
+1. On first run, the daemon generates a persistent Curve25519 keypair and saves it to `$ALP_HOME/daemon-keypair.json` (mode `0600` on Unix).
 2. When you scan the QR code or open the pairing link (`https://app.paseo.sh/#offer=...`), your client reads the daemon's public key from the URL fragment. Browsers never send URL fragments to the server, so `app.paseo.sh` never sees the key.
 3. When a client connects through the relay, both sides generate fresh ephemeral keys and run a Noise `NK` handshake bound to the daemon's public key. The handshake uses `X25519`, `ChaCha20-Poly1305`, and `SHA-256`. The daemon ignores all commands until the handshake completes.
 4. After the handshake, every message is encrypted with `ChaCha20-Poly1305` and an incrementing counter. When either side predates Noise and the daemon allows legacy connections (`daemon.relay.requireProtectedSecurity: false`), the session falls back to NaCl `box` (`XSalsa20-Poly1305`).
@@ -57,7 +57,7 @@ If you also set a daemon password, relay clients send it inside the encrypted ch
 
 ## Direct connections
 
-By default, the daemon listens on `127.0.0.1:6767` (localhost only). This is safe for local CLI usage but not reachable from your phone or other devices.
+By default, the daemon listens on `127.0.0.1:6868` (localhost only). This is safe for local CLI usage but not reachable from your phone or other devices.
 
 For relay and Tailscale setup instructions, see [Connectivity](/docs/connectivity).
 
@@ -110,13 +110,13 @@ We still recommend the relay for mobile access, it combines authentication with 
 
 ## Docker self-hosting
 
-The official Docker image runs the daemon and bundled web UI in one container. It binds to `0.0.0.0:6767` inside the container so Docker port publishing and reverse proxies work normally.
+The official Docker image runs the daemon and bundled web UI in one container. It binds to `0.0.0.0:6868` inside the container so Docker port publishing and reverse proxies work normally.
 
 For Docker deployments:
 
-- Set `PASEO_PASSWORD` before publishing the port to a LAN, VPN, or public address.
+- Set `ALP_PASSWORD` before publishing the port to a LAN, VPN, or public address.
 - Use HTTPS at your reverse proxy for browser access outside localhost.
-- Set `PASEO_HOSTNAMES` for any DNS names you use to reach the container.
+- Set `ALP_HOSTNAMES` for any DNS names you use to reach the container.
 - Keep `/workspace` mounts scoped to repositories the agents should be able to read and write.
 - Treat `/home/paseo` as sensitive, it can contain daemon state and provider credentials.
 
@@ -144,15 +144,15 @@ Paseo never stores or transmits provider API keys. Agents run in your user conte
 
 ## Hub identities and credentials
 
-Hub CLI login and daemon enrollment are separate identities. `paseo hub login [origin]` stores a durable organization-scoped credential in a private file under `PASEO_HOME`, keyed by the normalized Hub origin.
+Hub CLI login and daemon enrollment are separate identities. `paseo hub login [origin]` stores a durable organization-scoped credential in a private file under `ALP_HOME`, keyed by the normalized Hub origin.
 
-A stored credential is never sent to another origin, so protect `PASEO_HOME` as sensitive local state. Hub CLI credentials are bearer secrets, and remote Hub origins must use HTTPS (cleartext HTTP is accepted only on `localhost`, `127.0.0.1`, and `[::1]`).
+A stored credential is never sent to another origin, so protect `ALP_HOME` as sensitive local state. Hub CLI credentials are bearer secrets, and remote Hub origins must use HTTPS (cleartext HTTP is accepted only on `localhost`, `127.0.0.1`, and `[::1]`).
 
 `paseo hub connect [origin]` uses your CLI login or an API key only to request a short-lived one-time enrollment token. The daemon exchanges that token for its own independent relationship credential.
 
 Logging out of the CLI does not silently remove daemon authority. Interactive `logout` asks whether to disconnect a same-origin daemon before deleting the login, while JSON and non-interactive logouts require `--disconnect-daemon` to remove both identities.
 
-`--api-key` and `PASEO_HUB_API_KEY` override stored login without being persisted. Prefer environment variables or secret-manager injection for automation, and avoid command-line flags when local process listings or shell history are visible to other users.
+`--api-key` and `ALP_HUB_API_KEY` override stored login without being persisted. Prefer environment variables or secret-manager injection for automation, and avoid command-line flags when local process listings or shell history are visible to other users.
 
 ## Recommendations
 
@@ -162,4 +162,4 @@ Logging out of the CLI does not silently remove daemon authority. Interactive `l
 - **Never bind to 0.0.0.0 without a password**, without one, any device on your network can connect
 - **Scope Docker mounts tightly**, agents can access mounted workspaces and provider credentials
 - **Keep your daemon updated**, security improvements are released regularly
-- **Protect Hub trigger files and organization access**, push access to `.paseo/triggers/*.yml` controls what Hub can run on your daemons, see [How Hub works](/docs/hub/concepts)
+- **Protect Hub trigger files and organization access**, push access to `.alp/triggers/*.yml` controls what Hub can run on your daemons, see [How Hub works](/docs/hub/concepts)

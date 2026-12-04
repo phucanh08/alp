@@ -358,8 +358,8 @@ run:
     }
   });
 
-  it("compiles ALL 19 real factory trigger YAML files in ~/dev/skills/hub/.paseo/triggers/ read-only when present", () => {
-    const triggersDir = path.join(homedir(), "dev", "skills", "hub", ".paseo", "triggers");
+  it("compiles ALL 19 real factory trigger YAML files in ~/dev/skills/hub/.alp/triggers/ read-only when present", () => {
+    const triggersDir = path.join(homedir(), "dev", "skills", "hub", ".alp", "triggers");
     if (!existsSync(triggersDir)) {
       return;
     }

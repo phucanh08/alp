@@ -2064,7 +2064,7 @@ export const ru: TranslationResources = {
       passwordSetSummary: "Задан",
       passwordSetHint: "Требуется для удалённых подключений",
       passwordEnvSummary: "Задан через окружение",
-      passwordEnvHint: "Управляется переменной PASEO_PASSWORD на этом хосте",
+      passwordEnvHint: "Управляется переменной ALP_PASSWORD на этом хосте",
     },
     password: {
       setTitle: "Задать пароль",
@@ -3834,7 +3834,7 @@ export const ru: TranslationResources = {
         newScript: "Новый скрипт",
         editScript: "Изменить {{name}}",
         runAsService: "Запускать как сервис",
-        serviceHint: "Paseo управляет процессом и назначает порт через переменную $PASEO_PORT.",
+        serviceHint: "Paseo управляет процессом и назначает порт через переменную $ALP_PORT.",
         actions: {
           add: "Добавить скрипт",
           edit: "Редактировать",

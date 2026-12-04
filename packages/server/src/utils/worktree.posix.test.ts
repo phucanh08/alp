@@ -102,7 +102,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       // Use realpathSync to resolve symlinks (e.g., /var -> /private/var on macOS)
       tempDir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-test-")));
       repoDir = join(tempDir, "test-repo");
-      paseoHome = join(tempDir, "paseo-home");
+      paseoHome = join(tempDir, "alp-home");
 
       // Create a git repo with an initial commit
       mkdirSync(repoDir, { recursive: true });
@@ -180,7 +180,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       const varTempDir = mkdtempSync(join(tmpdir(), "worktree-realpath-test-"));
       const privateTempDir = realpathSync(varTempDir);
       const varRepoDir = join(varTempDir, "test-repo");
-      const varPaseoHome = join(varTempDir, "paseo-home");
+      const varPaseoHome = join(varTempDir, "alp-home");
       mkdirSync(varRepoDir, { recursive: true });
       execFileSync("git", ["init", "-b", "main"], { cwd: varRepoDir });
       execFileSync("git", ["config", "user.email", "test@test.com"], { cwd: varRepoDir });
@@ -202,7 +202,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       const projectHash = await deriveWorktreeProjectHash(varRepoDir);
       const privateWorktreePath = join(
         privateTempDir,
-        "paseo-home",
+        "alp-home",
         "worktrees",
         projectHash,
         "realpath-test",
@@ -841,11 +841,11 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       const paseoConfig = {
         worktree: {
           setup: [
-            'echo "source=$PASEO_SOURCE_CHECKOUT_PATH" > setup.log',
-            'echo "root_alias=$PASEO_ROOT_PATH" >> setup.log',
-            'echo "worktree=$PASEO_WORKTREE_PATH" >> setup.log',
-            'echo "branch=$PASEO_BRANCH_NAME" >> setup.log',
-            'echo "port=$PASEO_WORKTREE_PORT" >> setup.log',
+            'echo "source=$ALP_SOURCE_CHECKOUT_PATH" > setup.log',
+            'echo "root_alias=$ALP_ROOT_PATH" >> setup.log',
+            'echo "worktree=$ALP_WORKTREE_PATH" >> setup.log',
+            'echo "branch=$ALP_BRANCH_NAME" >> setup.log',
+            'echo "port=$ALP_WORKTREE_PORT" >> setup.log',
           ],
         },
       };
@@ -906,14 +906,14 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
         worktreePath: repoDir,
         branchName: "main",
         runtimeEnv: {
-          PASEO_SOURCE_CHECKOUT_PATH: repoDir,
-          PASEO_ROOT_PATH: repoDir,
-          PASEO_WORKTREE_PATH: repoDir,
-          PASEO_BRANCH_NAME: "main",
-          PASEO_WORKTREE_PORT: "12345",
+          ALP_SOURCE_CHECKOUT_PATH: repoDir,
+          ALP_ROOT_PATH: repoDir,
+          ALP_WORKTREE_PATH: repoDir,
+          ALP_BRANCH_NAME: "main",
+          ALP_WORKTREE_PORT: "12345",
         },
         prepareCommand: async ({ command, env }) => {
-          seen.push(`${command} ${env.PASEO_BRANCH_NAME}`);
+          seen.push(`${command} ${env.ALP_BRANCH_NAME}`);
           if (command.startsWith("echo refused")) throw new Error("not in this workspace");
           return { env: { ...env, HOOK_MARK: "prepared" }, wrap: [launcher, "--profile", "a b"] };
         },
@@ -954,11 +954,11 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
         worktreePath: repoDir,
         branchName: "main",
         runtimeEnv: {
-          PASEO_SOURCE_CHECKOUT_PATH: repoDir,
-          PASEO_ROOT_PATH: repoDir,
-          PASEO_WORKTREE_PATH: repoDir,
-          PASEO_BRANCH_NAME: "main",
-          PASEO_WORKTREE_PORT: "12345",
+          ALP_SOURCE_CHECKOUT_PATH: repoDir,
+          ALP_ROOT_PATH: repoDir,
+          ALP_WORKTREE_PATH: repoDir,
+          ALP_BRANCH_NAME: "main",
+          ALP_WORKTREE_PORT: "12345",
         },
         signal: new AbortController().signal,
         onEvent: (event) => events.push(event.type),
@@ -1041,11 +1041,11 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
           worktreePath: repoDir,
           branchName: "main",
           runtimeEnv: {
-            PASEO_SOURCE_CHECKOUT_PATH: repoDir,
-            PASEO_ROOT_PATH: repoDir,
-            PASEO_WORKTREE_PATH: repoDir,
-            PASEO_BRANCH_NAME: "main",
-            PASEO_WORKTREE_PORT: "12345",
+            ALP_SOURCE_CHECKOUT_PATH: repoDir,
+            ALP_ROOT_PATH: repoDir,
+            ALP_WORKTREE_PATH: repoDir,
+            ALP_BRANCH_NAME: "main",
+            ALP_WORKTREE_PORT: "12345",
           },
         });
       } finally {
@@ -1096,10 +1096,10 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
               'echo "second" >> setup-array.log',
             ],
             teardown: [
-              'echo "first" > "$PASEO_SOURCE_CHECKOUT_PATH/teardown-array.log"',
+              'echo "first" > "$ALP_SOURCE_CHECKOUT_PATH/teardown-array.log"',
               null,
               "",
-              'echo "second" >> "$PASEO_SOURCE_CHECKOUT_PATH/teardown-array.log"',
+              'echo "second" >> "$ALP_SOURCE_CHECKOUT_PATH/teardown-array.log"',
             ],
           },
         }),
@@ -1110,8 +1110,8 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
         'echo "second" >> setup-array.log',
       ]);
       expect(await getWorktreeTeardownCommands(repoDir)).toEqual([
-        'echo "first" > "$PASEO_SOURCE_CHECKOUT_PATH/teardown-array.log"',
-        'echo "second" >> "$PASEO_SOURCE_CHECKOUT_PATH/teardown-array.log"',
+        'echo "first" > "$ALP_SOURCE_CHECKOUT_PATH/teardown-array.log"',
+        'echo "second" >> "$ALP_SOURCE_CHECKOUT_PATH/teardown-array.log"',
       ]);
     });
 
@@ -1186,7 +1186,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
         branchName: result.branchName,
       });
 
-      expect(second.PASEO_WORKTREE_PORT).toBe(first.PASEO_WORKTREE_PORT);
+      expect(second.ALP_WORKTREE_PORT).toBe(first.ALP_WORKTREE_PORT);
     });
 
     it("fails runtime env resolution when persisted port is in use", async () => {
@@ -1203,7 +1203,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
         worktreePath: result.worktreePath,
         branchName: result.branchName,
       });
-      const port = Number(env.PASEO_WORKTREE_PORT);
+      const port = Number(env.ALP_WORKTREE_PORT);
 
       const server = net.createServer();
       await new Promise<void>((resolve, reject) => {
@@ -1484,7 +1484,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
     beforeEach(() => {
       tempDir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-explicit-test-")));
       repoDir = join(tempDir, "test-repo");
-      paseoHome = join(tempDir, "paseo-home");
+      paseoHome = join(tempDir, "alp-home");
 
       mkdirSync(repoDir, { recursive: true });
       execFileSync("git", ["init", "-b", "main"], { cwd: repoDir });
@@ -1704,7 +1704,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
     beforeEach(() => {
       tempDir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-manager-test-")));
       repoDir = join(tempDir, "test-repo");
-      paseoHome = join(tempDir, "paseo-home");
+      paseoHome = join(tempDir, "alp-home");
 
       mkdirSync(repoDir, { recursive: true });
       execFileSync("git", ["init", "-b", "main"], { cwd: repoDir });
@@ -1763,7 +1763,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       expect(repoBWorktrees.map((entry) => entry.path)).toEqual([fromRepoB.worktreePath]);
     });
 
-    it("lists and deletes paseo worktrees under ~/.paseo/worktrees/{hash}", async () => {
+    it("lists and deletes paseo worktrees under ~/.alp/worktrees/{hash}", async () => {
       const first = await createLegacyWorktreeForTest({
         branchName: "main",
         cwd: repoDir,
@@ -1862,11 +1862,11 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       const paseoConfig = {
         worktree: {
           teardown: [
-            'echo "source=$PASEO_SOURCE_CHECKOUT_PATH" > "$PASEO_SOURCE_CHECKOUT_PATH/teardown.log"',
-            'echo "root_alias=$PASEO_ROOT_PATH" >> "$PASEO_SOURCE_CHECKOUT_PATH/teardown.log"',
-            'echo "worktree=$PASEO_WORKTREE_PATH" >> "$PASEO_SOURCE_CHECKOUT_PATH/teardown.log"',
-            'echo "branch=$PASEO_BRANCH_NAME" >> "$PASEO_SOURCE_CHECKOUT_PATH/teardown.log"',
-            'echo "port=$PASEO_WORKTREE_PORT" >> "$PASEO_SOURCE_CHECKOUT_PATH/teardown.log"',
+            'echo "source=$ALP_SOURCE_CHECKOUT_PATH" > "$ALP_SOURCE_CHECKOUT_PATH/teardown.log"',
+            'echo "root_alias=$ALP_ROOT_PATH" >> "$ALP_SOURCE_CHECKOUT_PATH/teardown.log"',
+            'echo "worktree=$ALP_WORKTREE_PATH" >> "$ALP_SOURCE_CHECKOUT_PATH/teardown.log"',
+            'echo "branch=$ALP_BRANCH_NAME" >> "$ALP_SOURCE_CHECKOUT_PATH/teardown.log"',
+            'echo "port=$ALP_WORKTREE_PORT" >> "$ALP_SOURCE_CHECKOUT_PATH/teardown.log"',
           ],
         },
       };
@@ -1896,14 +1896,14 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       expect(teardownLog).toContain(`root_alias=${repoDir}`);
       expect(teardownLog).toContain(`worktree=${created.worktreePath}`);
       expect(teardownLog).toContain("branch=teardown-branch");
-      expect(teardownLog).toContain(`port=${runtimeEnv.PASEO_WORKTREE_PORT}`);
+      expect(teardownLog).toContain(`port=${runtimeEnv.ALP_WORKTREE_PORT}`);
     });
 
     it("runs string teardown scripts from paseo.json as a single shell command", async () => {
       const paseoConfig = {
         worktree: {
           teardown:
-            'cleanup_message="teardown string"\necho "$cleanup_message" > "$PASEO_SOURCE_CHECKOUT_PATH/teardown.log"',
+            'cleanup_message="teardown string"\necho "$cleanup_message" > "$ALP_SOURCE_CHECKOUT_PATH/teardown.log"',
         },
       };
       writeFileSync(join(repoDir, "paseo.json"), JSON.stringify(paseoConfig));
@@ -1923,16 +1923,16 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       await deletePaseoWorktree({ cwd: repoDir, worktreePath: created.worktreePath, paseoHome });
 
       expect(await getWorktreeTeardownCommands(repoDir)).toEqual([
-        'cleanup_message="teardown string"\necho "$cleanup_message" > "$PASEO_SOURCE_CHECKOUT_PATH/teardown.log"',
+        'cleanup_message="teardown string"\necho "$cleanup_message" > "$ALP_SOURCE_CHECKOUT_PATH/teardown.log"',
       ]);
       expect(readFileSync(join(repoDir, "teardown.log"), "utf8").trim()).toBe("teardown string");
     });
 
-    it("omits PASEO_WORKTREE_PORT from teardown env when runtime metadata is missing", async () => {
+    it("omits ALP_WORKTREE_PORT from teardown env when runtime metadata is missing", async () => {
       const paseoConfig = {
         worktree: {
           teardown: [
-            'echo "port=${PASEO_WORKTREE_PORT-unset}" > "$PASEO_SOURCE_CHECKOUT_PATH/teardown-port.log"',
+            'echo "port=${ALP_WORKTREE_PORT-unset}" > "$ALP_SOURCE_CHECKOUT_PATH/teardown-port.log"',
           ],
         },
       };
@@ -1962,7 +1962,7 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       const paseoConfig = {
         worktree: {
           teardown: [
-            'echo "started" > "$PASEO_SOURCE_CHECKOUT_PATH/teardown-start.log"',
+            'echo "started" > "$ALP_SOURCE_CHECKOUT_PATH/teardown-start.log"',
             "echo boom 1>&2; exit 9",
           ],
         },

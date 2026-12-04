@@ -2943,19 +2943,19 @@ describe("plugin provider launch and status", () => {
         {
           env: {
             SESSION_TOKEN: "session",
-            PASEO_AGENT_ID: "agent",
+            ALP_AGENT_ID: "agent",
             CLAUDECODE: "parent",
-            PASEO_NODE_ENV: "development",
+            ALP_NODE_ENV: "development",
           },
         },
       );
       const input = harness.inputs.find((value) => value.type === "session.open");
       expect(input).toMatchObject({
-        config: { env: { SESSION_TOKEN: "session", PASEO_AGENT_ID: "agent" } },
+        config: { env: { SESSION_TOKEN: "session", ALP_AGENT_ID: "agent" } },
       });
       if (input?.type !== "session.open") throw new Error("Expected session.open");
       expect(input.config.env).not.toHaveProperty("CLAUDECODE");
-      expect(input.config.env).not.toHaveProperty("PASEO_NODE_ENV");
+      expect(input.config.env).not.toHaveProperty("ALP_NODE_ENV");
     } finally {
       await registry.shutdown();
     }
@@ -3122,7 +3122,7 @@ describe("plugin provider launch and status", () => {
             env: { PLUGIN_SETTING: "custom" },
           });
           expect(launch!.env).not.toHaveProperty("CLAUDECODE");
-          expect(launch!.env).not.toHaveProperty("PASEO_NODE_ENV");
+          expect(launch!.env).not.toHaveProperty("ALP_NODE_ENV");
         }
         expect(launches[0]).toEqual(launches[1]);
         expect(launches[1]).toEqual(launches[2]);

@@ -358,11 +358,7 @@ type OpenCodeAgentConfig = Omit<AgentSessionConfig, "providerOptions"> & {
   providerOptions: OpenCodeProviderOptions;
 };
 
-const OPENCODE_SESSION_ENV_KEYS = new Set([
-  "PASEO_AGENT_ID",
-  "PASEO_AGENT_CWD",
-  "PASEO_WORKSPACE_ID",
-]);
+const OPENCODE_SESSION_ENV_KEYS = new Set(["ALP_AGENT_ID", "ALP_AGENT_CWD", "ALP_WORKSPACE_ID"]);
 
 function requiresDedicatedOpenCodeServer(
   config: OpenCodeAgentConfig,

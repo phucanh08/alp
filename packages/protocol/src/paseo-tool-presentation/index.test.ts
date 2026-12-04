@@ -5,7 +5,7 @@ import {
   buildPaseoToolDisplay,
   getPaseoToolTargetAgentId,
   MAX_SUMMARY_CHARS,
-  PASEO_TOOL_NAMES,
+  ALP_TOOL_NAMES,
 } from "./index.js";
 import { buildToolCallDisplayModel } from "../tool-call-display.js";
 
@@ -110,7 +110,7 @@ describe("Paseo tool display", () => {
   });
 
   it("catalogs tool names as lowercase leaf names", () => {
-    for (const name of PASEO_TOOL_NAMES) {
+    for (const name of ALP_TOOL_NAMES) {
       expect(name).toMatch(/^[a-z_]+$/);
     }
   });

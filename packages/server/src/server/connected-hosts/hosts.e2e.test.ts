@@ -104,9 +104,9 @@ test("SDK saves unreachable hosts, rejects syntax and preserves source identity 
     code: "invalid_connection",
   });
   for (const connection of [
-    "alice:example-secret@localhost:6767",
-    "not-a-scheme://localhost:6767",
-    "localhost/path:6767",
+    "alice:example-secret@localhost:6868",
+    "not-a-scheme://localhost:6868",
+    "localhost/path:6868",
   ]) {
     const failure = await paseo.hosts.add({ connection }).catch((error: unknown) => error);
     expect(failure).toMatchObject({ code: "invalid_connection" });
@@ -615,7 +615,7 @@ test("CLI host commands manage the selected daemon and emit secret-free structur
         )
       ).stdout,
     );
-  const malformed = await cli("add", "alice:example-secret@localhost:6767").catch(
+  const malformed = await cli("add", "alice:example-secret@localhost:6868").catch(
     (error: unknown) => error,
   );
   expect(malformed).toHaveProperty("stderr");
@@ -1934,7 +1934,7 @@ test(
         "--json",
       ],
       {
-        env: { ...process.env, PASEO_AGENT_ID: parent.id },
+        env: { ...process.env, ALP_AGENT_ID: parent.id },
         timeout: 15000,
       },
     );

@@ -2048,7 +2048,7 @@ export const ja: TranslationResources = {
       passwordSetSummary: "設定済み",
       passwordSetHint: "リモート接続に必須",
       passwordEnvSummary: "環境変数で設定",
-      passwordEnvHint: "このホストの PASEO_PASSWORD で管理されています",
+      passwordEnvHint: "このホストの ALP_PASSWORD で管理されています",
     },
     password: {
       setTitle: "パスワードを設定",
@@ -3805,7 +3805,7 @@ export const ja: TranslationResources = {
         newScript: "新しいスクリプト",
         editScript: "{{name}}を編集",
         runAsService: "サービスとして実行",
-        serviceHint: "Paseoがプロセスを監督し、$PASEO_PORTを通じてポートを割り当てます",
+        serviceHint: "Paseoがプロセスを監督し、$ALP_PORTを通じてポートを割り当てます",
         actions: {
           add: "スクリプトを追加",
           edit: "編集",

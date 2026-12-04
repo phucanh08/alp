@@ -87,7 +87,7 @@ function createHarness(input?: {
   const directories = new Set(input?.directories ?? ["/repo"]);
   const unarchived: string[] = [];
   const service = createWorkspaceRecoveryService({
-    paseoHome: input?.paseoHome ?? "/paseo-home",
+    paseoHome: input?.paseoHome ?? "/alp-home",
     worktreesRoot: input?.worktreesRoot ?? "/worktrees",
     getWorkspace: async (workspaceId) =>
       workspace?.workspaceId === workspaceId ? workspace : null,
@@ -150,7 +150,7 @@ describe("workspace recovery", () => {
     execFileSync("git", ["commit", "-m", "add app"], { cwd: repoDir, stdio: "pipe" });
     execFileSync("git", ["branch", branch], { cwd: repoDir, stdio: "pipe" });
 
-    const paseoHome = join(tempDir, "paseo-home");
+    const paseoHome = join(tempDir, "alp-home");
     const worktreesRoot = join(tempDir, "worktrees");
     const created = await createWorktree({
       cwd: repoDir,
@@ -206,7 +206,7 @@ describe("workspace recovery", () => {
     const { tempDir, repoDir } = createGitRepository();
     const branch = "feature/without-subproject";
     execFileSync("git", ["branch", branch], { cwd: repoDir, stdio: "pipe" });
-    const paseoHome = join(tempDir, "paseo-home");
+    const paseoHome = join(tempDir, "alp-home");
     const worktreesRoot = join(tempDir, "worktrees");
     const created = await createWorktree({
       cwd: repoDir,
@@ -315,7 +315,7 @@ async function createBaseRecoveryFixture(
       execFileSync("git", ["--git-dir", repoDir, "config", key, value], { stdio: "pipe" });
     }
   }
-  const paseoHome = join(tempDir, "paseo-home");
+  const paseoHome = join(tempDir, "alp-home");
   const created = await createWorktree({
     cwd: repoDir,
     paseoHome,
@@ -700,7 +700,7 @@ test("restores a user-created worktree at its recorded path outside Paseo's root
   execFileSync("git", ["worktree", "remove", worktreeRoot], { cwd: repoDir, stdio: "pipe" });
   const unarchived: string[] = [];
   const service = createWorkspaceRecoveryService({
-    paseoHome: join(tempDir, "paseo-home"),
+    paseoHome: join(tempDir, "alp-home"),
     getWorkspace: async () => workspace,
     getProject: async () => createProject({ rootPath: repoDir }),
     isDirectory: async (target) => existsSync(target) && statSync(target).isDirectory(),
@@ -725,7 +725,7 @@ test("restores a user-created worktree at its recorded path outside Paseo's root
 describe("recovery approval ownership for shared archived history", () => {
   async function setupSlugReuseHistory(options: { keepLatestCheckoutOnDisk: boolean }) {
     const { tempDir, repoDir } = createGitRepository();
-    const paseoHome = join(tempDir, "paseo-home");
+    const paseoHome = join(tempDir, "alp-home");
     const workspaceRegistry = new FileBackedWorkspaceRegistry(
       join(paseoHome, "workspaces.json"),
       pino({ level: "silent" }),
@@ -885,7 +885,7 @@ describe("recovery approval ownership for shared archived history", () => {
     });
     const unarchiveWorkspace = vi.fn(async () => {});
     const service = createWorkspaceRecoveryService({
-      paseoHome: "/tmp/paseo-home",
+      paseoHome: "/tmp/alp-home",
       getWorkspace: async () => workspace,
       getProject: async () => null,
       isDirectory: async () => true,

@@ -1047,7 +1047,7 @@ process.exit(next.code);
           encoding: "utf8",
           env: {
             ...process.env,
-            PASEO_REAL_XCRUN: realXcrun,
+            ALP_REAL_XCRUN: realXcrun,
             XCRUN_STATE: statePath,
             PATH: `${directory}:${process.env.PATH}`,
           },

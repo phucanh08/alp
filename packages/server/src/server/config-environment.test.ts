@@ -15,13 +15,13 @@ describe("daemonLaunchEnvironment AppImage sanitization", () => {
       LD_LIBRARY_PATH: `${appDir}/usr/lib:/opt/lib`,
       XDG_DATA_DIRS: `${appDir}/usr/share:/usr/local/share`,
       GSETTINGS_SCHEMA_DIR: `${appDir}/usr/share/glib-2.0/schemas`,
-      PASEO_LOG_LEVEL: "debug",
+      ALP_LOG_LEVEL: "debug",
     };
 
     for (const mode of ["managed", "deployment"] as const) {
       const result = daemonLaunchEnvironment({
         env: inputEnv,
-        home: "/home/user/.paseo",
+        home: "/home/user/.alp",
         mode,
         desktopManaged: mode === "managed",
         platform: "linux",
@@ -36,13 +36,13 @@ describe("daemonLaunchEnvironment AppImage sanitization", () => {
       expect(result.LD_LIBRARY_PATH).toBe("/opt/lib");
       expect(result.XDG_DATA_DIRS).toBe("/usr/local/share");
       expect("GSETTINGS_SCHEMA_DIR" in result).toBe(false);
-      expect(result.PASEO_HOME).toBe("/home/user/.paseo");
+      expect(result.ALP_HOME).toBe("/home/user/.alp");
       if (mode === "managed") {
-        expect(result.PASEO_DESKTOP_MANAGED).toBe("1");
-        expect(result.PASEO_LOG_LEVEL).toBeUndefined();
+        expect(result.ALP_DESKTOP_MANAGED).toBe("1");
+        expect(result.ALP_LOG_LEVEL).toBeUndefined();
       } else {
-        expect(result.PASEO_DESKTOP_MANAGED).toBeUndefined();
-        expect(result.PASEO_LOG_LEVEL).toBe("debug");
+        expect(result.ALP_DESKTOP_MANAGED).toBeUndefined();
+        expect(result.ALP_LOG_LEVEL).toBe("debug");
       }
     }
   });
@@ -53,7 +53,7 @@ describe("daemonLaunchEnvironment AppImage sanitization", () => {
         ARGV0: "/usr/local/bin/custom-wrapper",
         PATH: "/usr/bin",
       },
-      home: "/home/user/.paseo",
+      home: "/home/user/.alp",
       mode: "managed",
       platform: "linux",
     });
@@ -71,7 +71,7 @@ describe("daemonLaunchEnvironment AppImage sanitization", () => {
         ARGV0: "/Applications/Paseo.AppImage",
         PATH: `${darwinAppDir}:/usr/bin`,
       },
-      home: "/Users/me/.paseo",
+      home: "/Users/me/.alp",
       mode: "managed",
       platform: "darwin",
     });

@@ -68,7 +68,7 @@ export function terminalWorkerSocketId(paseoHome: string, workerPid: number): st
 
 /**
  * Picks (and creates) the socket path a worker listens on. Windows uses a named pipe; POSIX
- * tries $PASEO_HOME/terminal-worker/sock, then <tmpdir>/paseo-<uid>, then /tmp/paseo-<uid>.
+ * tries $ALP_HOME/terminal-worker/sock, then <tmpdir>/paseo-<uid>, then /tmp/paseo-<uid>.
  * A shared root is never chmodded: an existing directory there is used only when it is a real
  * directory owned by this user with mode 0700. It does not bind; the worker listens through
  * `listenOnTerminalWorkerSocket`, which also skips directories that refuse a socket.

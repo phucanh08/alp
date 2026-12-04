@@ -251,7 +251,7 @@ export async function openOnlyTimelineTail(
   newestPrompt: string,
   pages: TimelinePage[],
 ): Promise<void> {
-  await page.addInitScript(() => Reflect.set(globalThis, "__PASEO_RENDER_PROFILE_ENABLED__", true));
+  await page.addInitScript(() => Reflect.set(globalThis, "__ALP_RENDER_PROFILE_ENABLED__", true));
   await openAgentTimeline(page, agent);
   await expectTimelinePromptVisible(page, newestPrompt.trim());
   await expect
@@ -383,7 +383,7 @@ export async function recordUpwardTraversal(
       },
     };
     Reflect.set(window, "__timelineScrollRecording", recording);
-    const reset = Reflect.get(window, "__PASEO_RESET_RENDER_PROFILE__");
+    const reset = Reflect.get(window, "__ALP_RESET_RENDER_PROFILE__");
     if (typeof reset === "function") reset();
     sample();
   });
@@ -485,7 +485,7 @@ export async function reportScrollJumps(
   pages: TimelinePage[],
 ): Promise<void> {
   const jumps = findScrollJumps(frames);
-  const react = await page.evaluate(() => Reflect.get(window, "__PASEO_RENDER_PROFILE__") ?? []);
+  const react = await page.evaluate(() => Reflect.get(window, "__ALP_RENDER_PROFILE__") ?? []);
   const gaps = frames
     .slice(1)
     .map((frame, index) => frame.at - frames[index].at)
@@ -551,7 +551,7 @@ async function traceScrollIfRequested(
   testInfo: TestInfo,
   cadence: Cadence,
 ): Promise<() => Promise<void>> {
-  if (process.env.PASEO_TIMELINE_SCROLL_TRACE !== cadence.name) return async () => {};
+  if (process.env.ALP_TIMELINE_SCROLL_TRACE !== cadence.name) return async () => {};
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Tracing.start", {
     categories:

@@ -18,7 +18,7 @@ When a trigger uses a custom RFC 5545 RRULE that does not match a preset, the fo
 
 ## Author a schedule in YAML
 
-Save this as `.paseo/triggers/daily-ci-digest.yml` and deploy with `paseo hub deploy`:
+Save this as `.alp/triggers/daily-ci-digest.yml` and deploy with `paseo hub deploy`:
 
 ```yaml
 name: daily-ci-digest

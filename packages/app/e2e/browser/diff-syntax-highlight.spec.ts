@@ -69,7 +69,7 @@ const FILE_DIFF_CONTENT = [
 ].join("\n");
 
 async function saveScreenshot(page: Page, name: string): Promise<void> {
-  const dir = process.env.PASEO_QA_SCREENSHOT_DIR;
+  const dir = process.env.ALP_QA_SCREENSHOT_DIR;
   if (!dir) return;
   await mkdir(dir, { recursive: true });
   await page.screenshot({ path: path.join(dir, name), fullPage: true });

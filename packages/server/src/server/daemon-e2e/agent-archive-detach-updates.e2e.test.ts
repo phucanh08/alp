@@ -91,7 +91,7 @@ function seedFixture() {
   mkdirSync(staticDir);
   mkdirSync(parentCwd);
   mkdirSync(childCwd);
-  const paseoHome = path.join(paseoHomeRoot, ".paseo");
+  const paseoHome = path.join(paseoHomeRoot, ".alp");
   const projectsDir = path.join(paseoHome, "projects");
   const agentsDir = path.join(paseoHome, "agents");
   mkdirSync(projectsDir, { recursive: true });

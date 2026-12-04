@@ -15,15 +15,13 @@ async function withDaemon(run: (listen: string, shutdown: () => Promise<void>) =
     execArgv: ["--import", "tsx"],
     silent: true,
     env: {
-      ...Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !key.startsWith("PASEO_")),
-      ),
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_"))),
       HOME: home,
       USERPROFILE: home,
-      PASEO_HOME: home,
-      PASEO_LISTEN: "127.0.0.1:0",
-      PASEO_RELAY_ENABLED: "false",
-      PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+      ALP_HOME: home,
+      ALP_LISTEN: "127.0.0.1:0",
+      ALP_RELAY_ENABLED: "false",
+      ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
     },
   });
   let output = "";

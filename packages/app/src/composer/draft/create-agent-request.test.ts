@@ -53,7 +53,7 @@ describe("requestWorkspaceDraftAgent", () => {
           fileName: input.fileName,
           mimeType: input.mimeType,
           size: input.bytes.byteLength,
-          path: `/home/user/.paseo/uploads/upload_${input.fileName}/${input.fileName}`,
+          path: `/home/user/.alp/uploads/upload_${input.fileName}/${input.fileName}`,
         },
         error: null,
       }),
@@ -108,7 +108,7 @@ describe("requestWorkspaceDraftAgent", () => {
         fileName: "first.jpg",
         mimeType: "image/jpeg",
         size: 4,
-        path: "/home/user/.paseo/uploads/upload_first.jpg/first.jpg",
+        path: "/home/user/.alp/uploads/upload_first.jpg/first.jpg",
         role: "image",
       },
       {
@@ -117,7 +117,7 @@ describe("requestWorkspaceDraftAgent", () => {
         fileName: "second.png",
         mimeType: "image/png",
         size: 3,
-        path: "/home/user/.paseo/uploads/upload_second.png/second.png",
+        path: "/home/user/.alp/uploads/upload_second.png/second.png",
         role: "image",
       },
     ]);

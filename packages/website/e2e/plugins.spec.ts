@@ -768,7 +768,7 @@ async function expectPluginOverviewSafe(page: Page) {
 test("renders branded sponsor buttons for single and stacked funding platforms", async ({
   page,
 }) => {
-  const captureDir = process.env.PASEO_CAPTURE_DIR;
+  const captureDir = process.env.ALP_CAPTURE_DIR;
   await page.setViewportSize({ width: 1280, height: 1000 });
 
   await page.goto("/plugins/omercnet/fresh-worktrees");

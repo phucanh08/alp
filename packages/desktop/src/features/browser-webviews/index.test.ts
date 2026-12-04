@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getBrowserPartition, PASEO_BROWSER_PROFILE_PARTITION } from "../browser-partition.js";
+import { getBrowserPartition, ALP_BROWSER_PROFILE_PARTITION } from "../browser-partition.js";
 import {
   getPaseoBrowserIdForWebContents,
   getPaseoBrowserScope,
@@ -56,7 +56,7 @@ describe("browser webview attachment", () => {
     expect(
       isPaseoBrowserWebviewAttach({
         src: "https://example.com",
-        partition: PASEO_BROWSER_PROFILE_PARTITION,
+        partition: ALP_BROWSER_PROFILE_PARTITION,
         isAllowedHostPartition,
       }),
     ).toBe(true);
@@ -218,7 +218,7 @@ describe("browser webview attachment", () => {
       workspaceId: "workspace-a",
       webContentsId: guest.id,
       sender: renderer,
-      partition: PASEO_BROWSER_PROFILE_PARTITION,
+      partition: ALP_BROWSER_PROFILE_PARTITION,
       sessionFromPartition: () => profileSession,
       findWebContents: () => guest,
     });
@@ -244,7 +244,7 @@ describe("browser webview attachment", () => {
       workspaceId: "workspace-a",
       webContentsId: guest.id,
       sender: claimant,
-      partition: PASEO_BROWSER_PROFILE_PARTITION,
+      partition: ALP_BROWSER_PROFILE_PARTITION,
       sessionFromPartition: () => profileSession,
       findWebContents: () => guest,
     });
@@ -290,7 +290,7 @@ describe("browser webview attachment", () => {
       workspaceId: "workspace-second",
       webContentsId: secondGuest.id,
       sender: secondRenderer,
-      partition: PASEO_BROWSER_PROFILE_PARTITION,
+      partition: ALP_BROWSER_PROFILE_PARTITION,
       sessionFromPartition: () => profileSession,
       findWebContents: (id) => guests.get(id) ?? null,
     });
@@ -300,7 +300,7 @@ describe("browser webview attachment", () => {
       workspaceId: "workspace-first",
       webContentsId: firstGuest.id,
       sender: firstRenderer,
-      partition: PASEO_BROWSER_PROFILE_PARTITION,
+      partition: ALP_BROWSER_PROFILE_PARTITION,
       sessionFromPartition: () => profileSession,
       findWebContents: (id) => guests.get(id) ?? null,
     });
@@ -328,7 +328,7 @@ describe("browser webview attachment", () => {
         workspaceId: "workspace-shared",
         webContentsId: guest.id,
         sender: renderer,
-        partition: PASEO_BROWSER_PROFILE_PARTITION,
+        partition: ALP_BROWSER_PROFILE_PARTITION,
         sessionFromPartition: () => profileSession,
         findWebContents: () => guest,
       });
@@ -356,7 +356,7 @@ describe("browser webview attachment", () => {
       workspaceId: "workspace-cleanup",
       webContentsId: guest.id,
       sender: renderer,
-      partition: PASEO_BROWSER_PROFILE_PARTITION,
+      partition: ALP_BROWSER_PROFILE_PARTITION,
       sessionFromPartition: () => profileSession,
       findWebContents: () => guest,
     });

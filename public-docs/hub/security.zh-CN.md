@@ -58,7 +58,7 @@ run:
 
 ## 保护触发器与部署权限 {#protect-trigger-and-deployment-authority}
 
-保护你的 Hub 组织成员权限，以及任何部署 `.paseo/triggers/*.yml` 的仓库推送权限。能够编辑或部署触发器的人可以决定目标 daemon、工作目录、Agent 配置、GitHub 权限以及 Slack 或 Discord 工具授权。
+保护你的 Hub 组织成员权限，以及任何部署 `.alp/triggers/*.yml` 的仓库推送权限。能够编辑或部署触发器的人可以决定目标 daemon、工作目录、Agent 配置、GitHub 权限以及 Slack 或 Discord 工具授权。
 
 不要在选定的 `cwd` 中存放无关仓库或主机密钥。当主机边界需要比目录权限更强的隔离时，请使用专用操作系统用户、容器或虚拟机。
 

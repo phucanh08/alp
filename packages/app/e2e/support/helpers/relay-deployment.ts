@@ -39,8 +39,8 @@ export async function connectDaemonWebAppOnlyThroughRelay(
     updatedAt: now,
   };
 
-  await page.route(/:(6767)\b/, (route) => route.abort());
-  await page.routeWebSocket(/:(6767)\b/, async (socket) => {
+  await page.route(/:(6868)\b/, (route) => route.abort());
+  await page.routeWebSocket(/:(6868)\b/, async (socket) => {
     await socket.close({ code: 1008, reason: "Blocked developer daemon during relay E2E" });
   });
   await page.route("**/*", async (route) => {
@@ -52,7 +52,7 @@ export async function connectDaemonWebAppOnlyThroughRelay(
     const html = await response.text();
     await route.fulfill({
       response,
-      body: html.replace(/<script>window\.__PASEO_INITIAL_DAEMON_CONNECTION__=.*?<\/script>/, ""),
+      body: html.replace(/<script>window\.__ALP_INITIAL_DAEMON_CONNECTION__=.*?<\/script>/, ""),
     });
   });
   await page.addInitScript(

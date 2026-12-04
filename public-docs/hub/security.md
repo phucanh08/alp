@@ -60,7 +60,7 @@ Hub never injects provider thread history or issue metadata unless your prompt e
 
 ## Protect trigger and deployment authority
 
-Protect membership in your Hub organization and push access to any repository that deploys `.paseo/triggers/*.yml`. Anyone who can edit or deploy a trigger chooses its target daemon, working directory, agent configuration, GitHub permissions, and Slack or Discord tool grants.
+Protect membership in your Hub organization and push access to any repository that deploys `.alp/triggers/*.yml`. Anyone who can edit or deploy a trigger chooses its target daemon, working directory, agent configuration, GitHub permissions, and Slack or Discord tool grants.
 
 Keep unrelated repositories and host secrets outside the selected `cwd`. Use a dedicated OS user, container, or VM when the host boundary must be stronger than directory ownership.
 

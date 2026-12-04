@@ -21,7 +21,7 @@ GitHub · Linear · Slack · Discord · Schedules · Webhooks
 Hub 为你的团队提供四项能力：
 
 - 由 GitHub、Linear、Slack、Discord、周期性定时任务和入站 webhook 自动启动的事件驱动 Agent。
-- 可以在浏览器中编辑，或保存在 `.paseo/triggers/*.yml` 中并通过 CLI 部署的触发器。
+- 可以在浏览器中编辑，或保存在 `.alp/triggers/*.yml` 中并通过 CLI 部署的触发器。
 - 受控的集成工具，让任意触发器都能读取或发送到 Slack 和 Discord，或在 GitHub 上执行操作。
 - 在 [Activity](/docs/hub/activity) 查看最近的运行记录，在 **Integrations → Known unrouted events** 查看未启动运行的投递。
 
@@ -32,7 +32,7 @@ Hub 为你的团队提供四项能力：
 你可以在 Hub 控制台中管理触发器，也可以将每个触发器保存为仓库中的一个 YAML 文件：
 
 ```text
-.paseo/
+.alp/
 └── triggers/
     └── slack-help.yml
 ```

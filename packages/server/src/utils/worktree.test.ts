@@ -81,7 +81,7 @@ describe("paseo worktree manager", () => {
   beforeEach(() => {
     tempDir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-manager-test-")));
     repoDir = join(tempDir, "test-repo");
-    paseoHome = join(tempDir, "paseo-home");
+    paseoHome = join(tempDir, "alp-home");
 
     mkdirSync(repoDir, { recursive: true });
     execFileSync("git", ["init", "-b", "main"], { cwd: repoDir });
@@ -294,7 +294,7 @@ describe("paseo worktree manager", () => {
   });
 
   it("rejects paths that are not under the paseo worktrees root", async () => {
-    const outsidePath = join(tempDir, "outside-paseo-home");
+    const outsidePath = join(tempDir, "outside-alp-home");
     mkdirSync(outsidePath, { recursive: true });
 
     const ownership = await isPaseoOwnedWorktreeCwd(outsidePath, { paseoHome });

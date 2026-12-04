@@ -44,7 +44,7 @@ GitHub / Linear / Slack / Discord / Schedule / Webhook
 You can create and edit triggers in two ways:
 
 - In the Hub dashboard under **Triggers**, using the visual form or the YAML editor.
-- As `.paseo/triggers/*.yml` files in your repository, deployed with `paseo hub deploy`.
+- As `.alp/triggers/*.yml` files in your repository, deployed with `paseo hub deploy`.
 
 Both paths use the same YAML schema. When you save or deploy, Hub validates the YAML and looks up the connections for event routing and the target daemon.
 
@@ -64,4 +64,4 @@ Agents with scoped posting tools (`run.tools.slack` or `run.tools.discord`) also
 
 Hub verifies inbound requests, enforces sender allowlists, mints scoped GitHub tokens, and authorizes every Hub MCP tool call on the server. It does not sandbox the coding agent process on your machine.
 
-Protect access to your Hub organization and any repository that deploys `.paseo/triggers/*.yml`. Read [Hub security](/docs/hub/security) before widening allowlists or granting repository write permissions.
+Protect access to your Hub organization and any repository that deploys `.alp/triggers/*.yml`. Read [Hub security](/docs/hub/security) before widening allowlists or granting repository write permissions.

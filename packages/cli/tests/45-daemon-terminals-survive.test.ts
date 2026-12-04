@@ -28,10 +28,10 @@ const workDir = join(paseoHome, "work");
 await mkdir(workDir, { recursive: true });
 const port = await getAvailablePort();
 const env = {
-  PASEO_HOME: paseoHome,
-  PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
-  PASEO_DICTATION_ENABLED: "0",
-  PASEO_VOICE_MODE_ENABLED: "0",
+  ALP_HOME: paseoHome,
+  ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+  ALP_DICTATION_ENABLED: "0",
+  ALP_VOICE_MODE_ENABLED: "0",
   // The daemon inherits this; terminals then run a plain POSIX shell with no startup files.
   SHELL: "/bin/sh",
 };

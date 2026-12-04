@@ -2012,11 +2012,11 @@ describe("DaemonConfigStore speech settings", () => {
   test("reports language env overrides for both local STT sites", async () => {
     const { store } = createSpeechStore(
       {},
-      { PASEO_DICTATION_LANGUAGE: "fr", PASEO_VOICE_LANGUAGE: "de" },
+      { ALP_DICTATION_LANGUAGE: "fr", ALP_VOICE_LANGUAGE: "de" },
     );
     expect(store.get().envOverrides).toMatchObject({
-      "features.dictation.stt.language": "PASEO_DICTATION_LANGUAGE",
-      "features.voiceMode.stt.language": "PASEO_VOICE_LANGUAGE",
+      "features.dictation.stt.language": "ALP_DICTATION_LANGUAGE",
+      "features.voiceMode.stt.language": "ALP_VOICE_LANGUAGE",
     });
   });
 
@@ -2166,13 +2166,13 @@ describe("DaemonConfigStore speech settings", () => {
     const { store } = createSpeechStore(
       { features: { voiceMode: { stt: { provider: "openai", model: "configured" } } } },
       {
-        PASEO_VOICE_STT_PROVIDER: "local",
+        ALP_VOICE_STT_PROVIDER: "local",
         OPENAI_API_KEY: "env-secret",
       },
     );
     expect(store.get().features?.voiceMode.stt.provider).toBe("local");
     expect(store.get().envOverrides).toEqual({
-      "features.voiceMode.stt.provider": "PASEO_VOICE_STT_PROVIDER",
+      "features.voiceMode.stt.provider": "ALP_VOICE_STT_PROVIDER",
     });
     const other = createSpeechStore(
       { features: { voiceMode: { stt: { provider: "openai" } } } },

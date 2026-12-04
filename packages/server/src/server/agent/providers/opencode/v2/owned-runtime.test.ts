@@ -65,7 +65,7 @@ test("reports a bridge port change that has not been applied", async () => {
     logger: createTestLogger(),
     bridge,
     selection: { kind: "explicit", server: { url: "http://127.0.0.1:1" } },
-    settings: { env: { PASEO_OPENCODE_BRIDGE_PORT: actual === 1 ? "2" : "1" } },
+    settings: { env: { ALP_OPENCODE_BRIDGE_PORT: actual === 1 ? "2" : "1" } },
   });
   try {
     await expect(runtime.acquire()).rejects.toThrow("restart Paseo to apply the bridge port");

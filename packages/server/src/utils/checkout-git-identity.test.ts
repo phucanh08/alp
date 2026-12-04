@@ -23,7 +23,7 @@ describe("getCheckoutIdentity", () => {
 
   beforeEach(() => {
     tempDir = realpathSync(mkdtempSync(join(tmpdir(), "checkout-identity-")));
-    paseoHome = join(tempDir, "paseo-home");
+    paseoHome = join(tempDir, "alp-home");
     repoDir = join(tempDir, "repo");
     linkedDir = join(tempDir, "linked");
     plainDir = join(tempDir, "plain");

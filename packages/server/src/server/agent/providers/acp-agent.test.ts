@@ -828,7 +828,7 @@ describe("ACPAgentSession terminal tools", () => {
 
     const readLaunchIdentityArgs = [
       "-e",
-      "process.stdout.write(JSON.stringify({ id: process.env.PASEO_AGENT_ID ?? null, cwd: process.env.PASEO_AGENT_CWD ?? null, extra: process.env.PASEO_TEST_EXTRA ?? null }))",
+      "process.stdout.write(JSON.stringify({ id: process.env.ALP_AGENT_ID ?? null, cwd: process.env.ALP_AGENT_CWD ?? null, extra: process.env.ALP_TEST_EXTRA ?? null }))",
     ];
 
     async function readLaunchIdentity(
@@ -855,12 +855,12 @@ describe("ACPAgentSession terminal tools", () => {
 
     test("gives the terminal the agent's identity", async () => {
       // The daemon itself does not run inside a Paseo agent.
-      vi.stubEnv("PASEO_AGENT_ID", undefined);
-      vi.stubEnv("PASEO_AGENT_CWD", undefined);
+      vi.stubEnv("ALP_AGENT_ID", undefined);
+      vi.stubEnv("ALP_AGENT_CWD", undefined);
       const session = createSession({
         launchEnv: {
-          PASEO_AGENT_ID: "agent-1",
-          PASEO_AGENT_CWD: "/repo",
+          ALP_AGENT_ID: "agent-1",
+          ALP_AGENT_CWD: "/repo",
         },
       });
 
@@ -872,12 +872,12 @@ describe("ACPAgentSession terminal tools", () => {
 
     test("prefers the agent's identity over the daemon's own environment", async () => {
       // A daemon started from inside another Paseo agent carries that agent's id.
-      vi.stubEnv("PASEO_AGENT_ID", "daemon-host-agent");
-      vi.stubEnv("PASEO_AGENT_CWD", "/elsewhere");
+      vi.stubEnv("ALP_AGENT_ID", "daemon-host-agent");
+      vi.stubEnv("ALP_AGENT_CWD", "/elsewhere");
       const session = createSession({
         launchEnv: {
-          PASEO_AGENT_ID: "agent-1",
-          PASEO_AGENT_CWD: "/repo",
+          ALP_AGENT_ID: "agent-1",
+          ALP_AGENT_CWD: "/repo",
         },
       });
 
@@ -890,14 +890,14 @@ describe("ACPAgentSession terminal tools", () => {
     test("lets the requested terminal environment win over the launch environment", async () => {
       const session = createSession({
         launchEnv: {
-          PASEO_AGENT_ID: "agent-1",
-          PASEO_TEST_EXTRA: "from-launch",
+          ALP_AGENT_ID: "agent-1",
+          ALP_TEST_EXTRA: "from-launch",
         },
       });
 
       await expect(
         readLaunchIdentity(session, {
-          env: [{ name: "PASEO_TEST_EXTRA", value: "from-request" }],
+          env: [{ name: "ALP_TEST_EXTRA", value: "from-request" }],
         }),
       ).resolves.toMatchObject({ id: "agent-1", extra: "from-request" });
     });
@@ -905,7 +905,7 @@ describe("ACPAgentSession terminal tools", () => {
     test("carries the agent's identity into single-string shell commands", async () => {
       const child = createTerminalChildStub();
       const spawn = vi.spyOn(spawnUtils, "spawnProcess").mockReturnValue(child);
-      const session = createSession({ launchEnv: { PASEO_AGENT_ID: "agent-1" } });
+      const session = createSession({ launchEnv: { ALP_AGENT_ID: "agent-1" } });
 
       await session.createTerminal({
         sessionId: "session-1",
@@ -918,7 +918,7 @@ describe("ACPAgentSession terminal tools", () => {
         expect.any(Array),
         expect.objectContaining({
           envOverlay: expect.objectContaining({
-            PASEO_AGENT_ID: "agent-1",
+            ALP_AGENT_ID: "agent-1",
             BASH_ENV: undefined,
           }),
         }),
@@ -3637,7 +3637,7 @@ describe("ACPAgentSession", () => {
         mcpServers: {
           paseo: {
             type: "http",
-            url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+            url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           },
         },
       },
@@ -3705,7 +3705,7 @@ describe("ACPAgentSession", () => {
     }
 
     const mcpServers: AgentSessionConfig["mcpServers"] = {
-      paseo: { type: "http", url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1" },
+      paseo: { type: "http", url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1" },
       local: { type: "stdio", command: "node", args: ["mcp.js"] },
     };
 
@@ -3738,7 +3738,7 @@ describe("ACPAgentSession", () => {
         {
           type: "http",
           name: "paseo",
-          url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
+          url: "http://127.0.0.1:6868/mcp/agents?callerAgentId=agent-1",
           headers: [],
         },
         { name: "local", command: "node", args: ["mcp.js"], env: [] },

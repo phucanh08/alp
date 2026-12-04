@@ -102,14 +102,14 @@ describe("shared messages stream parsing", () => {
               status: "completed",
               detail: {
                 type: "worktree_setup",
-                worktreePath: "/repo/.paseo/worktrees/feature",
+                worktreePath: "/repo/.alp/worktrees/feature",
                 branchName: "feature",
                 log: "setup complete",
                 commands: [
                   {
                     index: 1,
                     command: "npm install",
-                    cwd: "/repo/.paseo/worktrees/feature",
+                    cwd: "/repo/.alp/worktrees/feature",
                     status: "completed",
                     exitCode: 0,
                     durationMs: 100,

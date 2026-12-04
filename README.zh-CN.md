@@ -113,7 +113,7 @@ paseo attach abc123                # 实时流式查看输出
 paseo send abc123 "also add tests" # 发送后续任务
 
 # 在远程 daemon 上运行
-paseo --host workstation.local:6767 run "run the full test suite"
+paseo --host workstation.local:6868 run "run the full test suite"
 ```
 
 更多内容见[完整 CLI 参考](https://paseo.sh/zh-CN/docs/cli)。
@@ -176,9 +176,9 @@ Paseo 由一个人开发，靠使用它的人来资助。你可以通过 [GitHub
 自托管 relay 默认使用 `ws://`，除非显式启用 TLS。对于 nginx 后面、监听 443 的 relay，可以这样启动 daemon：
 
 ```bash
-PASEO_RELAY_ENDPOINT=127.0.0.1:8080 \
-PASEO_RELAY_PUBLIC_ENDPOINT=relay.example.com:443 \
-PASEO_RELAY_USE_TLS=true \
+ALP_RELAY_ENDPOINT=127.0.0.1:8080 \
+ALP_RELAY_PUBLIC_ENDPOINT=relay.example.com:443 \
+ALP_RELAY_USE_TLS=true \
 paseo daemon start
 ```
 

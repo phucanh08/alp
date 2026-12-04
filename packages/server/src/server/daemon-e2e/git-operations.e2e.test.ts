@@ -357,7 +357,7 @@ test("runs paseo.json setup asynchronously and reports workspace status", async 
   execSync("git branch -M main", { cwd: repoRoot, stdio: "pipe" });
 
   const setupCommand =
-    'while [ ! -f "$PASEO_WORKTREE_PATH/allow-setup" ]; do sleep 0.05; done; echo "done" > "$PASEO_WORKTREE_PATH/setup-done.txt"';
+    'while [ ! -f "$ALP_WORKTREE_PATH/allow-setup" ]; do sleep 0.05; done; echo "done" > "$ALP_WORKTREE_PATH/setup-done.txt"';
   writeFileSync(
     path.join(repoRoot, "paseo.json"),
     JSON.stringify({ worktree: { setup: [setupCommand] } }),
@@ -381,7 +381,7 @@ test("runs paseo.json setup asynchronously and reports workspace status", async 
     label: "createAgent should not block on setup",
   });
 
-  expect(agent.cwd).toContain(path.join(".paseo", "worktrees"));
+  expect(agent.cwd).toContain(path.join(".alp", "worktrees"));
   expect(existsSync(path.join(agent.cwd, "setup-done.txt"))).toBe(false);
 
   writeFileSync(path.join(agent.cwd, "allow-setup"), "ok\n");
@@ -418,7 +418,7 @@ test("bootstraps configured worktree terminals after setup succeeds", async () =
     execSync("git branch -M main", { cwd: repoRoot, stdio: "pipe" });
 
     const setupCommand =
-      'while [ ! -f "$PASEO_WORKTREE_PATH/allow-setup" ]; do sleep 0.05; done; echo "done" > "$PASEO_WORKTREE_PATH/setup-done.txt"; echo "$PASEO_WORKTREE_PORT" > "$PASEO_WORKTREE_PATH/setup-port.txt"';
+      'while [ ! -f "$ALP_WORKTREE_PATH/allow-setup" ]; do sleep 0.05; done; echo "done" > "$ALP_WORKTREE_PATH/setup-done.txt"; echo "$ALP_WORKTREE_PORT" > "$ALP_WORKTREE_PATH/setup-port.txt"';
     writeFileSync(
       path.join(repoRoot, "paseo.json"),
       JSON.stringify({
@@ -455,7 +455,7 @@ test("bootstraps configured worktree terminals after setup succeeds", async () =
       label: "createAgent should not block on setup",
     });
 
-    expect(agent.cwd).toContain(path.join(".paseo", "worktrees"));
+    expect(agent.cwd).toContain(path.join(".alp", "worktrees"));
     expect(existsSync(path.join(agent.cwd, "setup-done.txt"))).toBe(false);
     expect(existsSync(path.join(agent.cwd, "dev-terminal.txt"))).toBe(false);
     expect(existsSync(path.join(agent.cwd, "lint-terminal.txt"))).toBe(false);
@@ -502,7 +502,7 @@ test("bootstraps configured worktree terminals after setup succeeds", async () =
     }
     ctx.client.sendTerminalInput(manualTerminalId, {
       type: "input",
-      data: 'echo "$PASEO_WORKTREE_PORT" > "$PASEO_WORKTREE_PATH/manual-terminal-port.txt"\r',
+      data: 'echo "$ALP_WORKTREE_PORT" > "$ALP_WORKTREE_PATH/manual-terminal-port.txt"\r',
     });
     await waitForPathExists({
       targetPath: path.join(agent.cwd, "manual-terminal-port.txt"),
@@ -540,7 +540,7 @@ test("reports workspace setup failures without deleting the created worktree", a
   execSync("git branch -M main", { cwd: repoRoot, stdio: "pipe" });
 
   const setupCommand =
-    'echo "started" > "$PASEO_WORKTREE_PATH/setup-start.txt"; sleep 0.1; echo "boom" 1>&2; exit 7';
+    'echo "started" > "$ALP_WORKTREE_PATH/setup-start.txt"; sleep 0.1; echo "boom" 1>&2; exit 7';
   writeFileSync(
     path.join(repoRoot, "paseo.json"),
     JSON.stringify({
@@ -574,7 +574,7 @@ test("reports workspace setup failures without deleting the created worktree", a
     label: "createAgent should not block on failing setup",
   });
 
-  expect(agent.cwd).toContain(path.join(".paseo", "worktrees"));
+  expect(agent.cwd).toContain(path.join(".alp", "worktrees"));
   expect(existsSync(agent.cwd)).toBe(true);
 
   const failed = await waitForWorkspaceSetup(agent.workspaceId!, "failed");
@@ -593,7 +593,7 @@ test("reports workspace setup failures without deleting the created worktree", a
   rmSync(repoRoot, { recursive: true, force: true });
 }, 60000);
 
-test("creates agent in ~/.paseo/worktrees/{hash} when worktree is requested", async () => {
+test("creates agent in ~/.alp/worktrees/{hash} when worktree is requested", async () => {
   const cwd = tmpCwd();
   const projectHash = await deriveWorktreeProjectHash(cwd);
 
@@ -660,7 +660,7 @@ test("archiving a worktree shuts down terminals and removes its final workspace 
             command: 'echo "dev-server" > dev-terminal.txt; tail -f /dev/null',
           },
         ],
-        teardown: [`echo "$PASEO_WORKTREE_PATH" > "${teardownMarkerPath}"`],
+        teardown: [`echo "$ALP_WORKTREE_PATH" > "${teardownMarkerPath}"`],
       },
     }),
   );

@@ -8,16 +8,16 @@ export function isolatePaseoHome(): void {
   let home: string | undefined;
 
   beforeAll(async () => {
-    previousHome = process.env.PASEO_HOME;
+    previousHome = process.env.ALP_HOME;
     home = await mkdtemp(path.join(tmpdir(), "paseo-test-home-"));
-    process.env.PASEO_HOME = home;
+    process.env.ALP_HOME = home;
   });
 
   afterAll(async () => {
     if (previousHome === undefined) {
-      delete process.env.PASEO_HOME;
+      delete process.env.ALP_HOME;
     } else {
-      process.env.PASEO_HOME = previousHome;
+      process.env.ALP_HOME = previousHome;
     }
     if (home) {
       await rm(home, { recursive: true, force: true, maxRetries: 3 });

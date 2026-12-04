@@ -9,16 +9,16 @@ import { dirname, join } from "node:path";
 
 import { seedPaseoHome } from "./seed-dev-home.mjs";
 
-const sourceRoot = process.env.PASEO_SOURCE_CHECKOUT_PATH;
-const targetRoot = process.env.PASEO_WORKTREE_PATH || process.cwd();
+const sourceRoot = process.env.ALP_SOURCE_CHECKOUT_PATH;
+const targetRoot = process.env.ALP_WORKTREE_PATH || process.cwd();
 
 if (!sourceRoot || sourceRoot === targetRoot) {
   process.exit(0);
 }
 
 seedPaseoHome(
-  process.env.PASEO_DEV_SEED_HOME || join(sourceRoot, ".dev/paseo-home"),
-  join(targetRoot, ".dev/paseo-home"),
+  process.env.ALP_DEV_SEED_HOME || join(sourceRoot, ".dev/alp-home"),
+  join(targetRoot, ".dev/alp-home"),
 );
 copyServerEnv();
 

@@ -261,7 +261,7 @@ test("password-protected config reload preserves startup auth and session constr
   const home = await mkdtemp(path.join(tmpdir(), "paseo-protected-config-reload-"));
   roots.push(home);
   const password = "synthetic-audit-password";
-  const config = loadConfig(home, { env: { PASEO_PASSWORD: password, PASEO_RELAY_ENABLED: "0" } });
+  const config = loadConfig(home, { env: { ALP_PASSWORD: password, ALP_RELAY_ENABLED: "0" } });
   const daemon = await createPaseoDaemon(
     {
       ...config,
@@ -309,7 +309,7 @@ test("password-protected config reload preserves startup auth and session constr
 test("daemon config reload enables and disables configured plugins without restarting", async () => {
   const pluginDirectory = await mkdtemp(path.join(tmpdir(), "paseo-reload-plugin-"));
   const paseoHomeRoot = await mkdtemp(path.join(tmpdir(), "paseo-reload-home-"));
-  const paseoHome = path.join(paseoHomeRoot, ".paseo");
+  const paseoHome = path.join(paseoHomeRoot, ".alp");
   roots.push(pluginDirectory, paseoHomeRoot);
   await writeFile(
     path.join(pluginDirectory, "paseo-plugin.json"),

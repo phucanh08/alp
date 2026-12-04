@@ -2078,7 +2078,7 @@ export const fr: TranslationResources = {
       passwordSetSummary: "Défini",
       passwordSetHint: "Requis pour les connexions distantes",
       passwordEnvSummary: "Défini par l’environnement",
-      passwordEnvHint: "Contrôlé par PASEO_PASSWORD sur cet hôte",
+      passwordEnvHint: "Contrôlé par ALP_PASSWORD sur cet hôte",
     },
     password: {
       setTitle: "Définir le mot de passe",
@@ -3852,7 +3852,7 @@ export const fr: TranslationResources = {
         newScript: "Nouveau script",
         editScript: "Modifier {{name}}",
         runAsService: "Exécuter comme service",
-        serviceHint: "Paseo supervise le processus et lui attribue un port via $PASEO_PORT",
+        serviceHint: "Paseo supervise le processus et lui attribue un port via $ALP_PORT",
         actions: {
           add: "Ajouter un script",
           edit: "Modifier",

@@ -8,7 +8,7 @@ import { setTimeout } from "node:timers/promises";
 // Explorer -> Files in a workspace where the first match for the query is a file.
 // The app must already run the checkout being verified against a real daemon.
 const serial = process.env.ANDROID_SERIAL ?? "emulator-5554";
-const query = process.env.PASEO_FILES_FILTER_QUERY ?? "README";
+const query = process.env.ALP_FILES_FILTER_QUERY ?? "README";
 
 function adb(...args) {
   return execFileSync("adb", ["-s", serial, ...args], { encoding: "utf8", timeout: 60_000 });

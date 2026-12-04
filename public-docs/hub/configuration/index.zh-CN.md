@@ -9,7 +9,7 @@ nav: 配置
 每个 Hub 触发器都是一个自包含的 YAML 文件。你可以在 Hub 控制台的 **Triggers** 中编辑触发器，也可以将它们保存在仓库中并用 `paseo hub deploy` 部署：
 
 ```text
-.paseo/
+.alp/
 └── triggers/
     └── <trigger>.yml
 ```
@@ -23,7 +23,7 @@ nav: 配置
 对于名为 `my-team` 的 Slack 集成，生成的文档如下：
 
 ```yaml
-# .paseo/triggers/slack-help.yml
+# .alp/triggers/slack-help.yml
 name: slack-help
 enabled: true
 on:
@@ -95,7 +95,7 @@ paseo hub deploy --dry-run
 paseo hub deploy
 ```
 
-两个命令都会按确定的路径顺序读取直接位于 `.paseo/triggers/*.yml` 下的文件。CLI 会拒绝嵌套目录、`.yaml` 扩展名、符号链接和不可读文件，并且不会向上搜索父目录。
+两个命令都会按确定的路径顺序读取直接位于 `.alp/triggers/*.yml` 下的文件。CLI 会拒绝嵌套目录、`.yaml` 扩展名、符号链接和不可读文件，并且不会向上搜索父目录。
 
 `--dry-run` 会对照 Hub 和已连接的 daemon 校验所有文件，但不写入版本。`paseo hub deploy` 会先校验全部文件，再按 YAML 中的 `name` 逐个安装。
 
@@ -104,14 +104,14 @@ paseo hub deploy
 地址优先级：
 
 1. 显式命令地址或 `--hub`
-2. `PASEO_HUB_URL`
+2. `ALP_HUB_URL`
 3. 当前已保存的 CLI 登录
 4. `https://hub.paseo.sh`
 
 凭据优先级：
 
 1. `--api-key`
-2. `PASEO_HUB_API_KEY`
+2. `ALP_HUB_API_KEY`
 3. 与精确解析地址匹配的已保存 CLI 登录
 
 命令行标志和环境变量传入的 API 密钥永远不会写入磁盘。

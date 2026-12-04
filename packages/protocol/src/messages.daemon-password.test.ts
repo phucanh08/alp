@@ -103,7 +103,7 @@ describe("daemon password management protocol messages", () => {
       serverId: "srv-1",
       pid: 1234,
       nodePath: "/usr/bin/node",
-      listen: "127.0.0.1:6767",
+      listen: "127.0.0.1:6868",
       providers: [],
     };
     const legacy = DaemonGetStatusResponseSchema.parse({

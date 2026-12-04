@@ -144,10 +144,10 @@ function hubLaunch(input: {
       agentId: input.agentId,
       env: {
         HUB_SECRET: input.secret,
-        PASEO_AGENT_PROVIDER: "opencode",
-        PASEO_HUB_CONFIG_JSON: JSON.stringify({ execution: input.agentId }),
-        PASEO_AGENT_ID: input.agentId,
-        PASEO_AGENT_CWD: input.cwd,
+        ALP_AGENT_PROVIDER: "opencode",
+        ALP_HUB_CONFIG_JSON: JSON.stringify({ execution: input.agentId }),
+        ALP_AGENT_ID: input.agentId,
+        ALP_AGENT_CWD: input.cwd,
       },
     },
   };

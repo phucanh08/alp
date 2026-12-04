@@ -83,7 +83,7 @@ import { areEquivalentPaths } from "../../utils/path.js";
 import { createTerminalManager, type TerminalManager } from "../../terminal/terminal-manager.js";
 import { startWorkerTerminalManager } from "../../terminal/worker-terminal-manager.js";
 import { PARENT_AGENT_ID_LABEL } from "@alp/protocol/agent-labels";
-import { PASEO_TOOL_NAMES } from "@alp/protocol/paseo-tool-presentation/index";
+import { ALP_TOOL_NAMES } from "@alp/protocol/paseo-tool-presentation/index";
 import { MutableDaemonConfigSchema, type AgentProfile } from "@alp/protocol/messages";
 import type { DaemonConfigStore } from "../daemon-config-store.js";
 import type { BrowserToolsBroker, BrowserToolsExecuteInput } from "../browser-tools/broker.js";
@@ -1055,7 +1055,7 @@ describe("Paseo tool timeline presentation", () => {
 
     try {
       const { tools } = await client.listTools();
-      const cataloged = new Set<string>(PASEO_TOOL_NAMES);
+      const cataloged = new Set<string>(ALP_TOOL_NAMES);
       // speak renders as a voice message, not a tool call row.
       const uncataloged = tools
         .map((tool) => tool.name)
@@ -2213,7 +2213,7 @@ describe("create_agent MCP tool", () => {
     const broadcasts: string[] = [];
     const workspaceGitService = new WorkspaceGitServiceImpl({
       logger: createTestLogger(),
-      paseoHome: join(tempDir, ".paseo"),
+      paseoHome: join(tempDir, ".alp"),
       deps: { github: createGitHubServiceStub() },
     });
     const workspaceAutoName = new WorkspaceAutoName({
@@ -2319,7 +2319,7 @@ describe("create_agent MCP tool", () => {
     const { agentManager, agentStorage } = createTestDeps();
     const tempDir = await mkdtemp(join(tmpdir(), "paseo-mcp-create-worktree-"));
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".paseo");
+    const paseoHome = join(tempDir, ".alp");
     const broadcasts: string[] = [];
 
     try {
@@ -2527,7 +2527,7 @@ describe("create_agent MCP tool", () => {
       await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-")),
     );
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".paseo");
+    const paseoHome = join(tempDir, ".alp");
 
     try {
       execFileSync("git", ["init", repoDir], { stdio: "pipe" });
@@ -2639,7 +2639,7 @@ describe("create_agent MCP tool", () => {
       await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-multi-")),
     );
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".paseo");
+    const paseoHome = join(tempDir, ".alp");
 
     try {
       execFileSync("git", ["init", repoDir], { stdio: "pipe" });
@@ -2729,7 +2729,7 @@ describe("create_agent MCP tool", () => {
       await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-blocked-")),
     );
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".paseo");
+    const paseoHome = join(tempDir, ".alp");
     const markerName = "mcp-blocked-teardown.log";
     const markerPath = join(repoDir, markerName);
 
@@ -2749,7 +2749,7 @@ describe("create_agent MCP tool", () => {
         JSON.stringify({
           worktree: {
             teardown: [
-              `node -e "require('fs').writeFileSync(process.env.PASEO_SOURCE_CHECKOUT_PATH + '/${markerName}', 'ran')"`,
+              `node -e "require('fs').writeFileSync(process.env.ALP_SOURCE_CHECKOUT_PATH + '/${markerName}', 'ran')"`,
             ],
           },
         }),
@@ -2840,7 +2840,7 @@ describe("create_agent MCP tool", () => {
       await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-slug-")),
     );
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".paseo");
+    const paseoHome = join(tempDir, ".alp");
 
     try {
       execFileSync("git", ["init", repoDir], { stdio: "pipe" });

@@ -145,7 +145,7 @@ import {
 } from "./agent-messages/index.js";
 import { isStaleProviderSessionError } from "./stale-provider-session-error.js";
 import {
-  PASEO_MCP_SERVER_NAME,
+  ALP_MCP_SERVER_NAME,
   stripInternalPaseoMcpServer,
   withRuntimePaseoMcpServer,
 } from "./runtime-mcp-config.js";
@@ -943,8 +943,8 @@ function agentEntityData(source?: { labels?: Record<string, string>; metadata?: 
   return { labels: source?.labels ?? {}, metadata: source?.metadata ?? {} };
 }
 
-// PASEO_WORKSPACE_ID lets an agent rename or archive its own workspace; several workspaces can
-// share one cwd, so the agent can't work it out from PASEO_AGENT_CWD.
+// ALP_WORKSPACE_ID lets an agent rename or archive its own workspace; several workspaces can
+// share one cwd, so the agent can't work it out from ALP_AGENT_CWD.
 function agentIdentityEnv({
   agentId,
   cwd,
@@ -956,9 +956,9 @@ function agentIdentityEnv({
 }): Record<string, string> {
   const workspaceId = opening?.workspaceId;
   return {
-    PASEO_AGENT_ID: agentId,
-    PASEO_AGENT_CWD: cwd,
-    ...(workspaceId ? { PASEO_WORKSPACE_ID: workspaceId } : {}),
+    ALP_AGENT_ID: agentId,
+    ALP_AGENT_CWD: cwd,
+    ...(workspaceId ? { ALP_WORKSPACE_ID: workspaceId } : {}),
   };
 }
 
@@ -6438,8 +6438,7 @@ export class AgentManager {
     const supportsHttpMcp =
       session.capabilities.supportsMcpServers === true &&
       session.capabilities.supportsHttpMcpServers !== false;
-    const hasMcpSpeak =
-      Boolean(launchConfig.mcpServers?.[PASEO_MCP_SERVER_NAME]) && supportsHttpMcp;
+    const hasMcpSpeak = Boolean(launchConfig.mcpServers?.[ALP_MCP_SERVER_NAME]) && supportsHttpMcp;
     if (hasNativeSpeak || hasMcpSpeak) {
       return;
     }
@@ -8384,7 +8383,7 @@ export class AgentManager {
     );
     for (const name of Object.keys(launchContext.mcpServers ?? {})) {
       const owner = launchContext.mcpServerOwners?.[name];
-      if (name === PASEO_MCP_SERVER_NAME || savedServerNames.has(name)) {
+      if (name === ALP_MCP_SERVER_NAME || savedServerNames.has(name)) {
         const existingOwner = savedServerNames.has(name)
           ? "agent saved configuration"
           : "Paseo internal MCP server";
