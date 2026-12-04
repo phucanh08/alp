@@ -72,6 +72,9 @@ The iOS and Android apps are still Paseo. These are untouched:
 - Bundle and package ids `sh.paseo`, `sh.paseo.debug` and the native module package names.
 - Native module names (`PaseoTerminal`, `PaseoHardwareKeyboard`, ...) and the module directories
   `packages/app/modules/paseo-*`.
+- Native view IDs shared with JavaScript: `paseo-end-pin` (`packages/app/src/agent-stream/native-end-pin.tsx`)
+  and `paseo-terminal-input` (`packages/app/src/terminal/native-renderer/terminal-input.types.ts`).
+  The native side matches them by string, so the JavaScript constants keep the native value.
 - The mobile URL scheme `paseo://` in mobile e2e scripts and Maestro flows.
 - Build env read by the mobile config: `PASEO_FDROID_BUILD`, `PASEO_WATCHDOG_BUILD`,
   `PASEO_PROFILE_BUILD`, `PASEO_DIAGNOSTIC_REVISION`, `PASEO_DIAGNOSTIC_BUILD_TIME`.

@@ -5,7 +5,7 @@ export const TERMINAL_INPUT_HITBOX_SIZE = 1;
 /**
  * Matched on Android by the hardware keyboard module to claim arrow keys for this input.
  */
-export const TERMINAL_INPUT_NATIVE_ID = "alp-terminal-input";
+export const TERMINAL_INPUT_NATIVE_ID = "paseo-terminal-input";
 
 export type TerminalInputFocusRequest = "focus" | "refocus" | "none";
 

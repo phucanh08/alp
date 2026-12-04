@@ -21,7 +21,7 @@ import {
 // round trip later. The scroll view subclasses in `modules/paseo-scroll` recognise the pin by its
 // native ID and skip its correction while the user drags, so a line mounting in those frames grows
 // below the rows under the finger.
-const END_PIN_NATIVE_ID = "alp-end-pin";
+const END_PIN_NATIVE_ID = "paseo-end-pin";
 const END_ANCHOR_STYLE: ViewStyle = {
   position: "absolute",
   bottom: 0,
