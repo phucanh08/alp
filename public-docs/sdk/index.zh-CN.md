@@ -19,9 +19,7 @@ nav: 概览
 
 ## 启动 daemon {#start-a-daemon}
 
-```bash
-npx @alp/cli
-```
+参见[服务器设置](/docs#server--cli)，构建并启动 daemon。
 
 它监听 `ws://127.0.0.1:6868/ws`。
 

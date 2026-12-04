@@ -100,17 +100,18 @@ Alp also runs Cursor, Gemini CLI, and many other agents. See [Supported provider
 
 ### Desktop app (recommended)
 
-Download it from [paseo.sh/download](https://paseo.sh/download) or the [GitHub releases page](https://github.com/getpaseo/paseo/releases). Open the app and the daemon starts automatically. Nothing else to install.
+Build the Alp desktop app from this checkout with `npm ci` and `npm run build:desktop`. The packaged app starts its bundled daemon. The upstream Paseo builds are available at [paseo.sh/download](https://paseo.sh/download) · [GitHub releases page](https://github.com/getpaseo/paseo/releases)
 
 To connect from your phone, open **Settings → your host → Pair Device**.
 
 ### Server
 
-For a server, a VM, or any machine without the desktop app. Install the CLI and start the daemon:
+From the repository root, build the CLI and start the daemon.
 
 ```bash
-npm install -g @alp/cli
-alp
+npm ci
+npm run build:server
+node packages/cli/bin/alp
 ```
 
 Alp starts, then asks whether to enable the end-to-end encrypted relay for device pairing. If you decline, connect directly over TCP, Tailscale, or another VPN. The desktop, mobile, and web apps connect to this daemon like any other host.
@@ -126,12 +127,13 @@ For full setup and configuration, see:
 Run the Alp daemon and self-hosted web UI in Docker:
 
 ```bash
+docker build -f docker/base/Dockerfile -t alp:local .
 docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
   -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
-  ghcr.io/getpaseo/paseo:latest
+  alp:local
 ```
 
 Open `http://localhost:6868` after it starts. Extend the base image with the agent CLIs you use, then provide credentials through environment variables or the persistent `/home/alp` volume. See the [Docker documentation](docs/docker.md) for full setup details.

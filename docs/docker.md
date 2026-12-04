@@ -1,6 +1,6 @@
 # Running Alp in Docker
 
-Alp publishes a container image for running the daemon on a server, VM, NAS,
+Build an Alp container image for running the daemon on a server, VM, NAS,
 or homelab box. The image also serves the bundled browser web UI, so one
 container gives you both the daemon API and a self-hosted UI.
 
@@ -8,7 +8,7 @@ The image source lives in [`docker/`](../docker/).
 
 ## How it works
 
-The official image:
+The locally built image:
 
 - builds `@alp/server` and `@alp/cli` from source-built workspace tarballs
 - runs the daemon as the non-root `alp` user
@@ -27,12 +27,13 @@ Host-side CLI commands select the container explicitly, for example `alp project
 ## Quick Start
 
 ```bash
+docker build -f docker/base/Dockerfile -t alp:local .
 docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
   -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
-  ghcr.io/getpaseo/paseo:latest
+  alp:local
 ```
 
 Then open:
@@ -46,7 +47,7 @@ daemon connection in the web UI or another Alp client.
 
 ## Docker Compose
 
-Use [`docker/docker-compose.example.yml`](../docker/docker-compose.example.yml):
+Copy [`docker/docker-compose.example.yml`](../docker/docker-compose.example.yml) and set the service image to `alp:local` after building it above.
 
 ```bash
 cp docker/docker-compose.example.yml docker-compose.yml
@@ -59,7 +60,7 @@ Minimal example:
 ```yaml
 services:
   alp:
-    image: ghcr.io/getpaseo/paseo:latest
+    image: alp:local
     restart: unless-stopped
     ports:
       - "6868:6868"
@@ -79,7 +80,7 @@ releases to third-party agent release cycles.
 Create a child image for the agents you use:
 
 ```Dockerfile
-FROM ghcr.io/getpaseo/paseo:latest
+FROM alp:local
 
 USER root
 RUN npm install -g @openai/codex @anthropic-ai/claude-code opencode-ai
@@ -97,8 +98,7 @@ Leave the child image user as root. The base entrypoint uses root only for
 first-run directory setup, then drops the daemon and launched agents to the
 non-root `alp` user.
 
-An example child image is in
-[`docker/Dockerfile.agents.example`](../docker/Dockerfile.agents.example).
+If you copy the [example child Dockerfile](../docker/Dockerfile.agents.example), set its base image to `alp:local`.
 
 You can also mount credentials from the host or run agent login once inside the
 container:
@@ -205,7 +205,7 @@ docker build \
   .
 ```
 
-The Docker workflow builds the image on `main` as a non-publishing check.
+The upstream release workflow builds the image on `main` as a non-publishing check.
 Stable `vX.Y.Z` tag pushes publish `ghcr.io/getpaseo/paseo:X.Y.Z` and
 `ghcr.io/getpaseo/paseo:latest`. Beta tags publish only the exact prerelease tag, such as
 `ghcr.io/getpaseo/paseo:0.1.102-beta.1`, and do not update `latest`.

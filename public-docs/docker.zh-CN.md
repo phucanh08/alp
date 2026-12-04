@@ -1,6 +1,6 @@
 ---
 title: Docker
-description: 使用官方 Docker 镜像运行 Alp daemon 和内置网页界面。
+description: 使用从源码构建的 Docker 镜像运行 Alp daemon 和内置网页界面。
 nav: Docker
 ---
 
@@ -8,15 +8,16 @@ nav: Docker
 
 官方 Alp Docker 镜像运行 daemon，并在同一个 HTTP 源上提供内置的浏览器界面。它适用于服务器、开发机、NAS 设备、家庭实验室主机，以及其他你希望在没有桌面应用的情况下运行 Alp 的地方。
 
-Docker 镜像跟随 Alp 稳定版的发布节奏。`ghcr.io/getpaseo/paseo:latest` 指向最新的稳定版，而不是任意的 `main` 构建。
+在仓库根目录构建 Alp 镜像。`ghcr.io/getpaseo/paseo:latest` 是上游 Paseo 的镜像。
 
 ```bash
+docker build -f docker/base/Dockerfile -t alp:local .
 docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
   -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
-  ghcr.io/getpaseo/paseo:latest
+  alp:local
 ```
 
 然后打开：
@@ -46,7 +47,7 @@ http://localhost:6868
 ```yaml
 services:
   alp:
-    image: ghcr.io/getpaseo/paseo:latest
+    image: alp:local
     container_name: alp
     restart: unless-stopped
     ports:
@@ -70,7 +71,7 @@ docker compose up -d
 为你想使用的 Provider 创建一个子镜像：
 
 ```Dockerfile
-FROM ghcr.io/getpaseo/paseo:latest
+FROM alp:local
 
 USER root
 RUN npm install -g @openai/codex @anthropic-ai/claude-code opencode-ai

@@ -1,6 +1,8 @@
 # Release
 
-All workspaces share one version and release together.
+All workspaces share one version and release together. The publishing and desktop rollout
+procedures below describe the upstream release infrastructure. For local Alp builds, see
+[fork identity](fork-identity.md#updates-are-off).
 
 ## Two steps
 

@@ -1,6 +1,6 @@
 ---
 title: Docker
-description: Run the Alp daemon and bundled web UI with the official Docker image.
+description: Run the Alp daemon and bundled web UI with a Docker image built from source.
 nav: Docker
 order: 6
 category: Getting started
@@ -8,17 +8,18 @@ category: Getting started
 
 # Docker
 
-The official Alp Docker image runs the daemon and serves the bundled browser UI from the same HTTP origin. It is meant for servers, dev boxes, NAS devices, homelab hosts, and other places where you want Alp running without the desktop app.
+The Docker image built from this checkout runs the daemon and serves the bundled browser UI from the same HTTP origin. It is meant for servers, dev boxes, NAS devices, homelab hosts, and other places where you want Alp running without the desktop app.
 
-Docker images follow the stable Alp release cadence. `ghcr.io/getpaseo/paseo:latest` points at the latest stable release, not an arbitrary `main` build.
+Build the Alp image from the repository root. The existing GHCR image `ghcr.io/getpaseo/paseo:latest` belongs to upstream Paseo.
 
 ```bash
+docker build -f docker/base/Dockerfile -t alp:local .
 docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
   -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
-  ghcr.io/getpaseo/paseo:latest
+  alp:local
 ```
 
 Then open:
@@ -48,7 +49,7 @@ Host-side CLI commands select the container explicitly, for example `alp project
 ```yaml
 services:
   alp:
-    image: ghcr.io/getpaseo/paseo:latest
+    image: alp:local
     container_name: alp
     restart: unless-stopped
     ports:
@@ -72,7 +73,7 @@ docker compose up -d
 Create a child image for the providers you want available:
 
 ```Dockerfile
-FROM ghcr.io/getpaseo/paseo:latest
+FROM alp:local
 
 USER root
 RUN npm install -g @openai/codex @anthropic-ai/claude-code opencode-ai

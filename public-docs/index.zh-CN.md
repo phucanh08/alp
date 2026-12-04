@@ -10,17 +10,18 @@ Alp 是一个 Agent 开发环境，用于运行编程 Agent、编辑文件、审
 
 ## 桌面应用（推荐） {#desktop-app-recommended}
 
-从 [paseo.sh/download](https://paseo.sh/download) 或 [GitHub releases 页面](https://github.com/getpaseo/paseo/releases)下载。打开即可使用。
+在当前检出的源码中运行 `npm ci` 和 `npm run build:desktop`，即可构建 Alp 桌面应用。上游 Paseo 安装包见 [paseo.sh/download](https://paseo.sh/download) · [GitHub releases 页面](https://github.com/getpaseo/paseo/releases)
 
 桌面应用自带 daemon 并会自动启动它，无需单独安装。首次启动时你会看到一个简短的启动画面，之后在手机上通过 **设置 → 你的主机 → 配对设备** 连接。
 
 ## 服务器 / CLI {#server--cli}
 
-适用于无界面的机器、开发机，或任何你想在没有桌面界面的情况下运行 daemon 的场景：
+在仓库根目录构建 CLI 并启动 daemon。
 
 ```bash
-npm install -g @alp/cli
-alp
+npm ci
+npm run build:server
+node packages/cli/bin/alp
 ```
 
 Alp 会在本地启动 daemon，然后询问是否启用端到端加密中继并打印配对二维码。如果你拒绝，可以通过 TCP、Tailscale 或其他 VPN 手动输入 daemon 地址。
@@ -31,15 +32,16 @@ daemon 还可以自己提供浏览器网页应用，这样你无需托管版应�
 
 ## Docker {#docker}
 
-在服务器、开发机、NAS 设备或家庭实验室主机上，运行官方镜像：
+在服务器、开发机、NAS 设备或家庭实验室主机上，在当前检出的源码中构建并运行镜像。
 
 ```bash
+docker build -f docker/base/Dockerfile -t alp:local .
 docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
   -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
-  ghcr.io/getpaseo/paseo:latest
+  alp:local
 ```
 
 然后打开 `http://localhost:6868`。

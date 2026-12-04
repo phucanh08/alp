@@ -8,9 +8,7 @@ category: TypeScript SDK
 
 # SDK quickstart
 
-```bash
-npm install @alp/client
-```
+From the repository root, run `npm ci` and `npm run build:client`. Run your example from this checkout to resolve the local `@alp/client` workspace.
 
 Requires Node.js 22 or newer.
 

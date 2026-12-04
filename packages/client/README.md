@@ -2,9 +2,7 @@
 
 TypeScript SDK for building integrations on top of a Alp daemon.
 
-```bash
-npm install @alp/client
-```
+From the repository root, run `npm ci` and `npm run build:client` before running the SDK examples from this checkout.
 
 ```ts
 import { createAlpClient } from "@alp/client";

@@ -1,9 +1,7 @@
 # Fork identity
 
-Alp is a personal fork of Paseo. Everything that names the product, the packages, the CLI, the
-desktop app, env vars and on-disk paths says `alp`. A fixed set of `paseo` strings stays, because
-something outside this repo depends on the exact bytes. This doc lists them. `git grep -i paseo`
-must only hit these.
+Alp is a personal fork of Paseo. Use Alp for the fork’s packages, CLI, desktop app and daemon
+configuration. Keep Paseo identifiers for the compatibility and upstream boundaries below.
 
 ## Side by side with Paseo
 
@@ -42,8 +40,8 @@ relay or the LAN. Every machine-read string the daemon sends or accepts stays by
 - Timeline tool call ids: `paseo-agent-message:`, `paseo-change-request:`, `paseo-system:`.
 - Provider snapshot hash seeds: `paseo.providers-snapshot/1`, `paseo.provider-result/1`.
 - The daemon's MCP server name `paseo`, so tool names stay `mcp__paseo__*`, `paseo_*`,
-  `paseo.<tool>`, and the app recognizes them. All `paseo_<snake>` tokens are kept for the same
-  reason, including a few internal ones (`paseo_frame`, `paseo_capture_entries`).
+  `paseo.<tool>`, and the app recognizes them. Keep the protocol tokens, including the plugin transport’s `paseo_frame`.
+  Local shell helpers such as `configure_dev_alp_home` use Alp names.
 - Plugin requirement key `requirements.paseo` (manifests and the plugin registry).
 - Pairing links: `https://app.paseo.sh/#offer=...`, so the Paseo app can scan an alp QR code.
 
@@ -58,8 +56,8 @@ The relay server is Paseo's. Nothing sent to it changes: host `relay.paseo.sh`, 
 
 ### Paseo services and upstream
 
-- URLs on `paseo.sh` and its subdomains (`app.`, `relay.`, `hub.`, `plugins.`), the hub and
-  plugin registry headers `x-paseo-daemon-id`, `x-paseo-session-protocol`, `X-Paseo-Install`.
+- URLs on `paseo.sh` and its subdomains (`app.`, `relay.`, `hub.`, `plugins.`), the upstream Hub package `@getpaseo/hub` and its server-side `PASEO_HUB_*`
+  settings, and the Hub and plugin registry headers `x-paseo-daemon-id`, `x-paseo-session-protocol`, `X-Paseo-Install`.
 - GitHub `getpaseo/paseo` (URLs, issue links, fixtures that split it into owner `getpaseo` and
   repo `paseo`), `getpaseo.github.io`, `ghcr.io/getpaseo`, `npmjs.com/package/@getpaseo/*`.
 - `LICENSE` files: copyright and attribution stay.
@@ -83,5 +81,5 @@ The iOS and Android apps are still Paseo. These are untouched:
 
 - Desktop: `electron-builder.yml` has `publish: null`, so builds carry no update feed and never
   install a Paseo release. An update check reports an error and does nothing.
-- Daemon: the default self-update runtime refuses `npm install -g <cli>@latest`. The fork is not
-  published to npm and the public name is not ours.
+- Daemon: the default self-update runtime refuses `npm install -g <cli>@latest`. Rebuild from source
+  to update the fork.

@@ -80,17 +80,18 @@ Alp 会运行一个名为 daemon 的本地服务，用来管理你的 coding age
 
 ### 桌面 app（推荐）
 
-从 [paseo.sh/download](https://paseo.sh/zh-CN/download) 或 [GitHub releases 页面](https://github.com/getpaseo/paseo/releases)下载。打开 app 后 daemon 会自动启动，不需要再安装其他东西。
+在当前检出的源码中运行 `npm ci` 和 `npm run build:desktop`，即可构建 Alp 桌面应用。打包后的应用会启动内置 daemon。上游 Paseo 安装包见 [paseo.sh/download](https://paseo.sh/zh-CN/download) · [GitHub releases 页面](https://github.com/getpaseo/paseo/releases)
 
 如果要从手机连接，在 Settings 中扫描显示的二维码。
 
 ### CLI / 无头模式
 
-安装 CLI 并启动 Alp：
+在仓库根目录构建 CLI 并启动 Alp。
 
 ```bash
-npm install -g @alp/cli
-alp
+npm ci
+npm run build:server
+node packages/cli/bin/alp
 ```
 
 Alp 启动后会询问是否启用端到端加密中继以进行设备配对。如果拒绝，可以通过 TCP、Tailscale 或其他 VPN 直接连接。这个方式适合服务器和远程机器。

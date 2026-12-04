@@ -77,7 +77,7 @@ Each create carries the controlling daemon's environment and Alp CLI path (`base
 
 Desktop app updates and version-mismatch restarts stop the daemon with "keep terminals" on macOS and Linux, through `daemon stop --keep-terminals` (the shutdown RPC; SIGTERM always means "stop and close"). A daemon that predates the feature cannot keep terminals: the CLI refuses before sending anything, and desktop logs that and stops it with its terminals closed.
 
-On Windows every desktop stop closes terminals. In the desktop app the worker runs as `Alp.exe` with `ELECTRON_RUN_AS_NODE`, and a surviving one would lock the install folder the NSIS update replaces. Restarts, crashes and npm self-updates keep terminals on Windows too.
+On Windows every desktop stop closes terminals. In the desktop app the worker runs as `Alp.exe` with `ELECTRON_RUN_AS_NODE`, and a surviving one would lock the install folder the NSIS update replaces. Daemon restarts and crashes keep terminals on Windows too.
 
 ## Known limits
 

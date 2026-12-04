@@ -100,7 +100,7 @@ Built-in plugins ship from `plugins/<id>/`, with `alp-plugin.json`, `index.serve
 checks cover that registry. Unlisted directories do not load.
 
 The `worktree-include` built-in copies gitignored files selected by
-[`.worktreeinclude`](../public-docs/worktrees.md#copy-local-files-with-worktreeinclude)
+[`.worktreeinclude`](../public-docs/worktrees/index.md#copy-local-files-with-worktreeinclude)
 before setup and agents, through `worktree.create.after`.
 
 The `cloudflared-tunnel` and `tailscale-funnel` built-ins register tunnel providers through
@@ -314,7 +314,7 @@ The scaffold omits `"DOM"` from `tsconfig.json` and does not use `/// <reference
 browser globals are not available across the plugin. Put sanctioned web-only APIs in
 `client/web.ts`, declare only the globals that module uses, gate each export with
 `Platform.OS === "web"`, and provide a native implementation or no-op. See the
-[public plugin reference](../public-docs/plugins/reference.md#works-on-mobile) for the complete
+[public plugin reference](../public-docs/plugins/reference.md#cross-platform-rules) for the complete
 pattern.
 
 ```ts

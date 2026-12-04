@@ -17,7 +17,7 @@ You need [Alp installed and running](/docs), Node.js, and a Slack workspace wher
 Run Hub locally:
 
 ```sh
-npx @alp/hub
+npx @getpaseo/hub
 ```
 
 Open the printed address, normally <http://localhost:3000>, and create the operator account. The first run needs no external database, Docker, or environment variables. Hub creates an embedded database and your organization automatically.
@@ -99,4 +99,4 @@ If nothing runs, check [Activity](/docs/hub/activity) to tell a filtered mention
 - [Generated starter trigger](/docs/hub/configuration#generated-starter-trigger) walks through `.alp/triggers/slack-help.yml`.
 - [Hub security](/docs/hub/security) explains host boundaries and safe allowlists before you add more users or permissions.
 
-Hub stores local data under `~/.local/share/alp-hub` by default. See [Self-hosting](/docs/hub/self-hosting) when you are ready for PostgreSQL or a public HTTPS deployment.
+Hub stores local data under `~/.local/share/paseo-hub` by default. See [Self-hosting](/docs/hub/self-hosting) when you are ready for PostgreSQL or a public HTTPS deployment.

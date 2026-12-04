@@ -74,7 +74,7 @@ Alp는 코딩 에이전트를 관리하는 로컬 서버인 데몬을 실행합�
 
 ### 데스크톱 앱(권장)
 
-[paseo.sh/download](https://paseo.sh/download) 또는 [GitHub 릴리스 페이지](https://github.com/getpaseo/paseo/releases)에서 다운로드하세요. 앱을 열면 데몬이 자동으로 시작됩니다. 별도로 설치할 것은 없습니다.
+Alp 데스크톱 앱은 이 체크아웃에서 `npm ci`와 `npm run build:desktop`으로 빌드하세요. 패키지 앱은 내장 데몬을 자동으로 시작합니다. Paseo 배포본은 다음 링크를 참고하세요. [paseo.sh/download](https://paseo.sh/download) · [GitHub 릴리스 페이지](https://github.com/getpaseo/paseo/releases)
 
 휴대폰에서 연결하려면 **설정 → 호스트 → 기기 페어링**을 여세요.
 
@@ -83,8 +83,9 @@ Alp는 코딩 에이전트를 관리하는 로컬 서버인 데몬을 실행합�
 CLI를 설치하고 Alp를 시작하세요.
 
 ```bash
-npm install -g @alp/cli
-alp
+npm ci
+npm run build:server
+node packages/cli/bin/alp
 ```
 
 Alp가 로컬에서 시작된 뒤 기기 페어링을 위한 종단 간 암호화 릴레이를 켤지 묻습니다. 거절하면 TCP, Tailscale 또는 다른 VPN으로 직접 연결할 수 있습니다. 이 방식은 서버나 원격 머신에서 유용합니다.
@@ -100,12 +101,13 @@ Alp가 로컬에서 시작된 뒤 기기 페어링을 위한 종단 간 암호�
 Docker에서 Alp 데몬과 셀프 호스팅 웹 UI를 실행하세요:
 
 ```bash
+docker build -f docker/base/Dockerfile -t alp:local .
 docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
   -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
-  ghcr.io/getpaseo/paseo:latest
+  alp:local
 ```
 
 컨테이너가 시작되면 `http://localhost:6868`을 여세요. 사용하는 에이전트 CLI를 기본 이미지에 추가한 뒤, 환경 변수나 영구 `/home/alp` 볼륨으로 인증 정보를 설정하세요. 자세한 내용은 [Docker 문서](docs/docker.md)를 참고하세요.

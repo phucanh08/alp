@@ -46,10 +46,10 @@ Choose **Webhooks** when Slack sends events to a public Hub. Open Hub at its [pu
 
 Slack calls these Hub URLs:
 
-| Provider setting | Hub URL                                             |
-| ---------------- | --------------------------------------------------- |
-| Redirect URL     | `<ALP_HUB_APP_URL>/api/integrations/slack/callback` |
-| Request URL      | `<ALP_HUB_APP_URL>/api/integrations/slack/events`   |
+| Provider setting | Hub URL                                               |
+| ---------------- | ----------------------------------------------------- |
+| Redirect URL     | `<PASEO_HUB_APP_URL>/api/integrations/slack/callback` |
+| Request URL      | `<PASEO_HUB_APP_URL>/api/integrations/slack/events`   |
 
 ## Configure from environment
 

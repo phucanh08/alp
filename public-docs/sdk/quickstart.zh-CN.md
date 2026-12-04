@@ -6,9 +6,7 @@ nav: 快速开始
 
 # SDK 快速开始 {#sdk-quickstart}
 
-```bash
-npm install @alp/client
-```
+在仓库根目录运行 `npm ci` 和 `npm run build:client`。在当前检出的仓库中运行示例，以解析本地的 `@alp/client` 工作区。
 
 需要 Node.js 22 或更高版本。
 

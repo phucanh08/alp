@@ -15,7 +15,7 @@ nav: 快速开始
 在本地运行 Hub：
 
 ```sh
-npx @alp/hub
+npx @getpaseo/hub
 ```
 
 打开输出的地址（通常为 <http://localhost:3000>）并创建管理员账号。首次运行不需要外部数据库、Docker 或环境变量。Hub 会自动创建内嵌数据库和你的组织。
@@ -97,4 +97,4 @@ Hub 会在你的 daemon 上启动 Agent，并在 Slack 讨论串中发布回复�
 - [生成的入门触发器](/docs/hub/configuration#generated-starter-trigger)逐字段说明 `.alp/triggers/slack-help.yml`。
 - [Hub 安全](/docs/hub/security)在你扩大白名单或授予更多权限前介绍主机边界和安全配置。
 
-Hub 默认将本地数据保存在 `~/.local/share/alp-hub`。准备使用 PostgreSQL 或公开 HTTPS 部署时，请参阅[自托管](/docs/hub/self-hosting)。
+Hub 默认将本地数据保存在 `~/.local/share/paseo-hub`。准备使用 PostgreSQL 或公开 HTTPS 部署时，请参阅[自托管](/docs/hub/self-hosting)。

@@ -11,7 +11,7 @@ category: Hub
 The shortest path to a local Hub is one command:
 
 ```sh
-npx @alp/hub
+npx @getpaseo/hub
 ```
 
 Open <http://localhost:3000>. A fresh Hub creates its embedded database and authentication secret, then guides you through creating the operator account and setting up the GitHub, Linear, Slack, or Discord apps you need.
@@ -20,12 +20,12 @@ Follow the [quickstart](/docs/hub/quickstart) to connect Slack over Socket Mode 
 
 ## Local data
 
-Without `DATABASE_URL`, Hub stores an embedded PGlite database and its generated authentication secret under `$XDG_DATA_HOME/alp-hub`. If `XDG_DATA_HOME` is not set to an absolute path, Hub uses `~/.local/share/alp-hub`. Both survive restarts.
+Without `DATABASE_URL`, Hub stores an embedded PGlite database and its generated authentication secret under `$XDG_DATA_HOME/paseo-hub`. If `XDG_DATA_HOME` is not set to an absolute path, Hub uses `~/.local/share/paseo-hub`. Both survive restarts.
 
-Set a custom directory with `ALP_HUB_DATA_DIR`:
+Set a custom directory with `PASEO_HUB_DATA_DIR`:
 
 ```sh
-ALP_HUB_DATA_DIR=/path/to/alp-hub-data npx @alp/hub
+PASEO_HUB_DATA_DIR=/path/to/paseo-hub-data npx @getpaseo/hub
 ```
 
 Embedded mode supports one Hub process per data directory and fits a personal or single-process Hub. Back up the whole data directory before upgrading or moving it.
@@ -45,7 +45,7 @@ A public HTTPS address is required for:
 Set your public HTTPS origin before starting Hub:
 
 ```sh
-ALP_HUB_APP_URL=https://hub.example.com npx @alp/hub
+PASEO_HUB_APP_URL=https://hub.example.com npx @getpaseo/hub
 ```
 
 If you change the public origin later, update callback and webhook URLs in your provider apps. The **Apps** page generates URLs for the origin Hub is currently using.
@@ -56,12 +56,12 @@ Set `DATABASE_URL` to use PostgreSQL instead of the embedded database:
 
 ```sh
 DATABASE_URL=postgres://alp:password@localhost:5432/paseo_hub \
-  npx @alp/hub
+  npx @getpaseo/hub
 ```
 
 Use PostgreSQL for a durable server deployment, multiple Hub processes, or standard database backups. Migrations run automatically at startup, and Hub refuses to listen if a migration fails.
 
-The database also stores Hub's generated authentication secret. Set `ALP_HUB_AUTH_SECRET` only when your platform injects that secret from an external secret store.
+The database also stores Hub's generated authentication secret. Set `PASEO_HUB_AUTH_SECRET` only when your platform injects that secret from an external secret store.
 
 While set, Hub uses the override without replacing the stored secret. Changing the active secret signs dashboard users out, while running executions keep their existing credentials until they end.
 
@@ -133,7 +133,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Open <http://localhost:3000> and complete browser setup. For a public deployment, set `ALP_HUB_APP_URL` and any reverse-proxy settings in `.env` before starting the stack.
+Open <http://localhost:3000> and complete browser setup. For a public deployment, set `PASEO_HUB_APP_URL` and any reverse-proxy settings in `.env` before starting the stack.
 
 The stack publishes Hub on port `3000` and stores PostgreSQL data in a named volume. The published container image is `ghcr.io/getpaseo/hub:latest`.
 
@@ -152,8 +152,8 @@ Point `hub.example.com` at the host and open ports `80` and `443`. Caddy [obtain
 Set these values in `.env`:
 
 ```dotenv
-ALP_HUB_APP_URL=https://hub.example.com
-ALP_HUB_TRUSTED_CLIENT_IP_HEADER=x-forwarded-for
+PASEO_HUB_APP_URL=https://hub.example.com
+PASEO_HUB_TRUSTED_CLIENT_IP_HEADER=x-forwarded-for
 ```
 
 To keep port `3000` off the public interface, change the `hub` port in `compose.yml` to `"127.0.0.1:3000:3000"`.
@@ -174,7 +174,7 @@ Deploy the Dockerfile and give Hub its public origin:
 
 ```sh
 fly deploy -a your-hub \
-  -e ALP_HUB_APP_URL=https://your-hub.fly.dev
+  -e PASEO_HUB_APP_URL=https://your-hub.fly.dev
 ```
 
 Open the Fly URL and complete browser setup, or set the [bootstrap environment](#bootstrap-from-environment) before deploying.

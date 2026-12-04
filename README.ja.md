@@ -80,7 +80,7 @@ Alp はコーディングエージェントを管理するローカルサーバ�
 
 ### デスクトップアプリ（推奨）
 
-[paseo.sh/download](https://paseo.sh/download) または [GitHub のリリースページ](https://github.com/getpaseo/paseo/releases)からダウンロードしてください。アプリを開くとデーモンが自動的に起動します。追加のインストールは不要です。
+Alp のデスクトップアプリは、このチェックアウトで `npm ci` と `npm run build:desktop` を実行してビルドします。パッケージ版は同梱のデーモンを起動します。Paseo の配布版はこちらです。 [paseo.sh/download](https://paseo.sh/download) · [GitHub のリリースページ](https://github.com/getpaseo/paseo/releases)
 
 スマートフォンから接続するには、Settings 画面に表示される QR コードをスキャンしてください。
 
@@ -89,8 +89,9 @@ Alp はコーディングエージェントを管理するローカルサーバ�
 CLI をインストールして Alp を起動します。
 
 ```bash
-npm install -g @alp/cli
-alp
+npm ci
+npm run build:server
+node packages/cli/bin/alp
 ```
 
 ターミナルに QR コードが表示されます。どのクライアントからでも接続できます。サーバーやリモートマシンでの利用に適しています。

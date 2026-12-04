@@ -44,10 +44,10 @@ Socket Mode 在 Hub 进程内维持一条实时连接。请仅运行一个 Hub �
 
 Slack 会调用这些 Hub URL：
 
-| Provider 设置 | Hub URL                                             |
-| ------------- | --------------------------------------------------- |
-| Redirect URL  | `<ALP_HUB_APP_URL>/api/integrations/slack/callback` |
-| Request URL   | `<ALP_HUB_APP_URL>/api/integrations/slack/events`   |
+| Provider 设置 | Hub URL                                               |
+| ------------- | ----------------------------------------------------- |
+| Redirect URL  | `<PASEO_HUB_APP_URL>/api/integrations/slack/callback` |
+| Request URL   | `<PASEO_HUB_APP_URL>/api/integrations/slack/events`   |
 
 ## 通过环境变量配置 {#configure-from-environment}
 

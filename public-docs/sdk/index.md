@@ -21,9 +21,7 @@ Use it to:
 
 ## Start a daemon
 
-```bash
-npx @alp/cli
-```
+Follow the [server setup](/docs#server--cli) to build and start the daemon.
 
 It listens on `ws://127.0.0.1:6868/ws`.
 

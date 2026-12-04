@@ -12,17 +12,18 @@ Alp is an agentic development environment for running coding agents, editing fil
 
 ## Desktop app (recommended)
 
-Download from [paseo.sh/download](https://paseo.sh/download) or the [GitHub releases page](https://github.com/getpaseo/paseo/releases). Open it and you're done.
+Build the Alp desktop app from this checkout with `npm ci` and `npm run build:desktop`. The upstream Paseo builds are available at [paseo.sh/download](https://paseo.sh/download) · [GitHub releases page](https://github.com/getpaseo/paseo/releases)
 
 The desktop app bundles its own daemon and starts it automatically, no separate install required. On first launch you'll see a brief startup screen, then connect from your phone using **Settings → your host → Pair Device**.
 
 ## Server / CLI
 
-For headless machines, dev boxes, or any setup where you want the daemon running without the desktop UI:
+From the repository root, build the CLI and start the daemon.
 
 ```bash
-npm install -g @alp/cli
-alp
+npm ci
+npm run build:server
+node packages/cli/bin/alp
 ```
 
 Alp starts the daemon locally, then asks whether to enable the end-to-end encrypted relay and print a pairing QR code. If you decline, enter the daemon address manually over TCP, Tailscale, or another VPN.
@@ -33,15 +34,16 @@ Configuration and local state live under `ALP_HOME` (defaults to `~/.alp`).
 
 ## Docker
 
-For servers, dev boxes, NAS devices, or homelab hosts, run the official image:
+For servers, dev boxes, NAS devices, or homelab hosts, build and run the image from this checkout.
 
 ```bash
+docker build -f docker/base/Dockerfile -t alp:local .
 docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
   -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
-  ghcr.io/getpaseo/paseo:latest
+  alp:local
 ```
 
 Then open `http://localhost:6868`.

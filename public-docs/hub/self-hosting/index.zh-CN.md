@@ -9,7 +9,7 @@ nav: 自托管
 本地运行 Hub 最快只需一条命令：
 
 ```sh
-npx @alp/hub
+npx @getpaseo/hub
 ```
 
 打开 <http://localhost:3000>。全新的 Hub 会创建内嵌数据库和认证密钥，然后引导你创建管理员账号，并配置所需的 GitHub、Linear、Slack 或 Discord 应用。
@@ -18,12 +18,12 @@ npx @alp/hub
 
 ## 本地数据 {#local-data}
 
-如果没有设置 `DATABASE_URL`，Hub 会将内嵌的 PGlite 数据库及其生成的认证密钥保存在 `$XDG_DATA_HOME/alp-hub` 下。如果 `XDG_DATA_HOME` 未设为绝对路径，Hub 会使用 `~/.local/share/alp-hub`。两者在重启后均会保留。
+如果没有设置 `DATABASE_URL`，Hub 会将内嵌的 PGlite 数据库及其生成的认证密钥保存在 `$XDG_DATA_HOME/paseo-hub` 下。如果 `XDG_DATA_HOME` 未设为绝对路径，Hub 会使用 `~/.local/share/paseo-hub`。两者在重启后均会保留。
 
-通过 `ALP_HUB_DATA_DIR` 指定自定义目录：
+通过 `PASEO_HUB_DATA_DIR` 指定自定义目录：
 
 ```sh
-ALP_HUB_DATA_DIR=/path/to/alp-hub-data npx @alp/hub
+PASEO_HUB_DATA_DIR=/path/to/paseo-hub-data npx @getpaseo/hub
 ```
 
 内嵌模式每个数据目录只支持一个 Hub 进程，适合个人或单进程 Hub。升级或迁移前，请备份整个数据目录。
@@ -43,7 +43,7 @@ Hub 默认监听 `http://localhost:3000`。对于控制台、daemon、Slack Sock
 在启动 Hub 前设置你的公开 HTTPS 地址：
 
 ```sh
-ALP_HUB_APP_URL=https://hub.example.com npx @alp/hub
+PASEO_HUB_APP_URL=https://hub.example.com npx @getpaseo/hub
 ```
 
 之后如果修改了公开地址，请同步更新各 Provider 应用中的回调和 webhook URL。**Apps** 页面会为 Hub 当前使用的地址生成这些 URL。
@@ -54,12 +54,12 @@ ALP_HUB_APP_URL=https://hub.example.com npx @alp/hub
 
 ```sh
 DATABASE_URL=postgres://alp:password@localhost:5432/paseo_hub \
-  npx @alp/hub
+  npx @getpaseo/hub
 ```
 
 对于持久的服务器部署、多个 Hub 进程或标准数据库备份，请使用 PostgreSQL。数据库迁移会在启动时自动运行，迁移失败时 Hub 不会开始监听。
 
-数据库同时保存 Hub 生成的认证密钥。仅当平台必须从外部密钥存储注入该密钥时，才设置 `ALP_HUB_AUTH_SECRET`。
+数据库同时保存 Hub 生成的认证密钥。仅当平台必须从外部密钥存储注入该密钥时，才设置 `PASEO_HUB_AUTH_SECRET`。
 
 设置该覆盖项期间，Hub 会使用它而不替换已存储的密钥。修改生效密钥会让控制台用户退出登录，正在进行的执行会保留原有凭据直到结束。
 
@@ -131,7 +131,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-打开 <http://localhost:3000> 并完成浏览器设置。公开部署请在启动前在 `.env` 中设置 `ALP_HUB_APP_URL` 及反向代理设置。
+打开 <http://localhost:3000> 并完成浏览器设置。公开部署请在启动前在 `.env` 中设置 `PASEO_HUB_APP_URL` 及反向代理设置。
 
 该栈在端口 `3000` 上暴露 Hub，并将 PostgreSQL 数据保存在命名卷中。已发布的容器镜像为 `ghcr.io/getpaseo/hub:latest`。
 
@@ -150,8 +150,8 @@ hub.example.com {
 在 `.env` 中设置以下值：
 
 ```dotenv
-ALP_HUB_APP_URL=https://hub.example.com
-ALP_HUB_TRUSTED_CLIENT_IP_HEADER=x-forwarded-for
+PASEO_HUB_APP_URL=https://hub.example.com
+PASEO_HUB_TRUSTED_CLIENT_IP_HEADER=x-forwarded-for
 ```
 
 如果不想将端口 `3000` 暴露在公网接口上，将 `compose.yml` 中 `hub` 的端口改为 `"127.0.0.1:3000:3000"`。
@@ -172,7 +172,7 @@ fly postgres attach your-hub-db -a your-hub
 
 ```sh
 fly deploy -a your-hub \
-  -e ALP_HUB_APP_URL=https://your-hub.fly.dev
+  -e PASEO_HUB_APP_URL=https://your-hub.fly.dev
 ```
 
 打开 Fly 地址并完成浏览器设置，或在部署前配置[初始化环境变量](#bootstrap-from-environment)。
