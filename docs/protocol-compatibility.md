@@ -4,6 +4,8 @@ The app and the daemon are separate products that ship separately. A user update
 
 Development can have the same version drift: an app reload picks up new code while a long-running daemon keeps its loaded version. Check the connected daemon version when diagnosing behavior that crosses this boundary.
 
+The Paseo store app is one of those clients: it connects to an alp daemon, so the `paseo` strings on the wire stay. See [fork-identity.md](fork-identity.md).
+
 Two contracts follow from it.
 
 ## The protocol contract: always compatible

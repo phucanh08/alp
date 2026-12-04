@@ -12,12 +12,12 @@ This is a demonstration plugin: installing it enables all these behaviors on its
 alongside `lifecycle-logger` on a test daemon with plugins enabled:
 
 ```bash
-paseo plugin install /absolute/path/to/plugin-examples/lifecycle-actions
-paseo plugin install /absolute/path/to/plugin-examples/lifecycle-logger
-paseo plugin logs lifecycle-logger
+alp plugin install /absolute/path/to/plugin-examples/lifecycle-actions
+alp plugin install /absolute/path/to/plugin-examples/lifecycle-logger
+alp plugin logs lifecycle-logger
 ```
 
-Outside the Paseo repository, `server/inspect.ts` needs `@alp/protocol` installed for its
+Outside the Alp repository, `server/inspect.ts` needs `@alp/protocol` installed for its
 type imports. Add it to your plugin development dependencies at the same version as
 `@alp/plugin` before installing this example.
 

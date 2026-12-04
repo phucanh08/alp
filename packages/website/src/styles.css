@@ -732,7 +732,7 @@
   --color-secondary-foreground: #fafafa;
 
   /* Mockup palette. Every value below is copied from the app's default dark
-     theme — `paseoDarkColors` in packages/app/src/styles/theme.ts. Do not
+     theme — `alpDarkColors` in packages/app/src/styles/theme.ts. Do not
      eyeball these from a screenshot; re-read theme.ts and copy. */
 
   /* Surfaces */

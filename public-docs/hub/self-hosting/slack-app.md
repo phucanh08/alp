@@ -31,7 +31,7 @@ Hub verifies the installation, saves it under **Integrations**, and opens the ou
 Invite the bot to each channel it watches or posts to:
 
 ```text
-/invite @Paseo
+/invite @Alp
 ```
 
 Socket Mode holds one live connection in the Hub process. Run one Hub process for Socket Mode and keep it running because events that arrive while Hub is stopped are missed.

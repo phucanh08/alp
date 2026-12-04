@@ -236,9 +236,7 @@ function SidebarDetailsCard({ plugin, now }: { plugin: PluginDetail; now: string
             <dt className="text-extra-muted-foreground">
               {t("plugins.detail.details.compatibility")}
             </dt>
-            <dd className="truncate font-mono text-foreground">
-              Paseo {plugin.requirements.paseo}
-            </dd>
+            <dd className="truncate font-mono text-foreground">Alp {plugin.requirements.paseo}</dd>
           </div>
         ) : null}
         {platforms ? (

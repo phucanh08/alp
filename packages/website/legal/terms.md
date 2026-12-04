@@ -1,6 +1,6 @@
 ---
 title: "Terms of Service"
-description: "Terms for the official Paseo Relay and hosted Paseo Hub services."
+description: "Terms for the official Alp Relay and hosted Alp Hub services."
 lastUpdated: "2026-08-29"
 ---
 
@@ -8,25 +8,25 @@ These Terms govern the official services operated at paseo.sh, relay.paseo.sh, a
 
 ## Who provides the services
 
-**Mohamed Boudra Ziani**, operating as Paseo\
+**Mohamed Boudra Ziani**, operating as Alp\
 NIF/VAT ID: ES26617095T\
 Roc Boronat 48, Bajos 2\
 08005 Barcelona, Spain\
 Email: [hello@moboudra.com](mailto:hello@moboudra.com)
 
-## Paseo's open-source software
+## Alp's open-source software
 
-Paseo is open-source software licensed under the Apache License 2.0. You can install, modify, and self-host it under that license without purchasing Paseo Hub or using the official relay.
+Alp is open-source software licensed under the Apache License 2.0. You can install, modify, and self-host it under that license without purchasing Alp Hub or using the official relay.
 
-These Terms do not replace or restrict the open-source license. They apply only to services operated by Paseo. A self-hosted Hub or relay is operated by whoever hosts it.
+These Terms do not replace or restrict the open-source license. They apply only to services operated by Alp. A self-hosted Hub or relay is operated by whoever hosts it.
 
 ## The official relay
 
-The relay is an optional service that connects Paseo clients to your daemon without requiring you to expose the daemon directly. Traffic is encrypted end-to-end between your client and daemon. The relay carries encrypted data but cannot read its contents.
+The relay is an optional service that connects Alp clients to your daemon without requiring you to expose the daemon directly. Traffic is encrypted end-to-end between your client and daemon. The relay carries encrypted data but cannot read its contents.
 
 The relay is subject to reasonable and fair use. We may limit bandwidth, connection volume, or abusive traffic when necessary to keep it reliable and secure.
 
-## Paseo Hub
+## Alp Hub
 
 Hub lets you connect daemons, configure workflows, receive events from connected services, and instruct agents running on your infrastructure. Hub does not provide AI inference.
 
@@ -40,7 +40,7 @@ You are responsible for:
 
 ## Your content
 
-You keep ownership of your prompts, workflow configuration, code, messages, and outputs. You give Paseo only the permission needed to receive, transmit, store, and process that content to operate the services you request.
+You keep ownership of your prompts, workflow configuration, code, messages, and outputs. You give Alp only the permission needed to receive, transmit, store, and process that content to operate the services you request.
 
 We do not sell your content, use it for advertising, or use it to train AI models.
 
@@ -64,11 +64,11 @@ Current prices, taxes, billing periods, and seat calculations are shown before p
 
 Paid subscriptions renew automatically for the billing period shown at checkout until canceled. You can manage payment methods, invoices, and cancellation through the billing portal. Cancellation normally takes effect at the end of the current paid period. Payments are non-refundable except where the law requires otherwise.
 
-Stripe processes payments. Paseo does not store complete payment-card details. Nothing in these Terms removes cancellation, refund, withdrawal, or other rights given to you by applicable consumer law.
+Stripe processes payments. Alp does not store complete payment-card details. Nothing in these Terms removes cancellation, refund, withdrawal, or other rights given to you by applicable consumer law.
 
 ## Third-party services
 
-Paseo can connect to services such as GitHub, Slack, Discord, Linear, Anthropic, and OpenAI. Those services have their own terms and privacy policies. Paseo is not responsible for their availability, output, or handling of data.
+Alp can connect to services such as GitHub, Slack, Discord, Linear, Anthropic, and OpenAI. Those services have their own terms and privacy policies. Alp is not responsible for their availability, output, or handling of data.
 
 ## Availability and changes
 
@@ -84,7 +84,7 @@ You may stop using the services or cancel your subscription at any time. We may 
 
 Software and automated agents can make mistakes. Review important actions and maintain appropriate backups.
 
-To the extent permitted by law, the official services are provided as available and without implied warranties. Paseo is not liable for indirect or consequential losses caused by agent output, third-party services, or your workflow configuration. Our total liability relating to a paid service will not exceed the amount you paid for it during the preceding 12 months.
+To the extent permitted by law, the official services are provided as available and without implied warranties. Alp is not liable for indirect or consequential losses caused by agent output, third-party services, or your workflow configuration. Our total liability relating to a paid service will not exceed the amount you paid for it during the preceding 12 months.
 
 Nothing here limits liability or statutory rights that cannot legally be limited.
 

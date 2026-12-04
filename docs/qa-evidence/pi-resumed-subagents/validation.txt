@@ -108,7 +108,7 @@ $ cd packages/server && npx vitest run src/server/agent/providers/pi/extensions/
 === Final typecheck, exit 0 ===
 $ npm run typecheck
 
-> paseo@0.15.4 typecheck
+> alp@0.15.4 typecheck
 > npm run typecheck --workspaces --if-present
 
 
@@ -178,7 +178,7 @@ generated src/generated/validation/ws-outbound.aot.ts: envelope + 250 session me
 === Final lint, exit 0 ===
 $ npm run lint
 
-> paseo@0.15.4 lint
+> alp@0.15.4 lint
 > oxlint
 
 Found 0 warnings and 0 errors.
@@ -187,7 +187,7 @@ Finished in 2.3s on 5442 files with 177 rules using 12 threads.
 === Final full formatter, exit 0; no unrelated changes ===
 $ npm run format
 
-> paseo@0.15.4 format
+> alp@0.15.4 format
 > oxfmt .
 
 Finished in 2684ms on 5928 files using 12 threads.

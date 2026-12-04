@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: Install Paseo and start running coding agents from anywhere.
+description: Install Alp and start running coding agents from anywhere.
 nav: Getting started
 order: 1
 category: Getting started
@@ -8,7 +8,7 @@ category: Getting started
 
 # Getting started
 
-Paseo is an agentic development environment for running coding agents, editing files, reviewing changes, and testing your work. Agents run on your machines; desktop, mobile, web, and CLI clients let you work from anywhere. Choose how to install it below.
+Alp is an agentic development environment for running coding agents, editing files, reviewing changes, and testing your work. Agents run on your machines; desktop, mobile, web, and CLI clients let you work from anywhere. Choose how to install it below.
 
 ## Desktop app (recommended)
 
@@ -22,10 +22,10 @@ For headless machines, dev boxes, or any setup where you want the daemon running
 
 ```bash
 npm install -g @alp/cli
-paseo
+alp
 ```
 
-Paseo starts the daemon locally, then asks whether to enable the end-to-end encrypted relay and print a pairing QR code. If you decline, enter the daemon address manually over TCP, Tailscale, or another VPN.
+Alp starts the daemon locally, then asks whether to enable the end-to-end encrypted relay and print a pairing QR code. If you decline, enter the daemon address manually over TCP, Tailscale, or another VPN.
 
 The daemon can also serve the browser web app itself, so you can use the full UI without the hosted app. See [Self-hosting the web UI](/docs/web-ui).
 
@@ -36,10 +36,10 @@ Configuration and local state live under `ALP_HOME` (defaults to `~/.alp`).
 For servers, dev boxes, NAS devices, or homelab hosts, run the official image:
 
 ```bash
-docker run -d --name paseo \
+docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
-  -v "$PWD/alp-home:/home/paseo" \
+  -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
@@ -53,8 +53,8 @@ The image runs the daemon and serves the bundled web UI. It does not bundle agen
 - [Run parallel tasks](/docs/parallel-development), use separate worktrees, review diffs, and test changes in the desktop app.
 - [Connectivity](/docs/connectivity), connect through the relay or Tailscale.
 - [Docker](/docs/docker), run the daemon and bundled web UI in a container.
-- [Workspaces](/docs/workspaces), the project, workspace, and session model Paseo is built around.
-- [Providers](/docs/providers), what a provider is and how Paseo wraps existing CLIs.
+- [Workspaces](/docs/workspaces), the project, workspace, and session model Alp is built around.
+- [Providers](/docs/providers), what a provider is and how Alp wraps existing CLIs.
 - [Orchestration](/docs/orchestration), let one agent delegate work to other providers and models.
 - [Plugins](/docs/plugins), add trusted local surfaces, sidebar actions, daemon behavior, and composer attachments.
 - [CLI reference](/docs/cli), every command.
@@ -64,6 +64,6 @@ The image runs the daemon and serves the bundled web UI. It does not bundle agen
 
 ## Prerequisites
 
-Paseo manages other agents, it doesn't ship one. Before it's useful, install at least one provider CLI yourself and make sure it works with your credentials. See [Supported providers](/docs/supported-providers) for the full list.
+Alp manages other agents, it doesn't ship one. Before it's useful, install at least one provider CLI yourself and make sure it works with your credentials. See [Supported providers](/docs/supported-providers) for the full list.
 
-You'll also want the [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated, Paseo uses it for PR-aware worktrees and a few orchestration features.
+You'll also want the [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated, Alp uses it for PR-aware worktrees and a few orchestration features.

@@ -10,9 +10,9 @@ category: Workspaces
 
 Git worktrees are one kind of workspace.
 
-A [workspace](/docs/workspaces) is the place where a task happens. When that workspace is backed by a git worktree, Paseo creates a separate directory on a separate branch so parallel agents never step on each other.
+A [workspace](/docs/workspaces) is the place where a task happens. When that workspace is backed by a git worktree, Alp creates a separate directory on a separate branch so parallel agents never step on each other.
 
-This page covers the git-specific details: where worktrees live, how branches are chosen, and how to configure setup hooks, scripts, terminals, and long-running services through `paseo.json`.
+This page covers the git-specific details: where worktrees live, how branches are chosen, and how to configure setup hooks, scripts, terminals, and long-running services through `alp.json`.
 
 ## Layout and workflow
 
@@ -25,22 +25,22 @@ Worktrees live under `$ALP_HOME/worktrees/` by default, grouped by a hash of the
     └── bold-owl/
 ```
 
-With a custom root, Paseo keeps the same hashed layout under that directory:
+With a custom root, Alp keeps the same hashed layout under that directory:
 
 ```json
 {
   "worktrees": {
-    "root": "/mnt/fast/paseo-worktrees"
+    "root": "/mnt/fast/alp-worktrees"
   }
 }
 ```
 
-Plugins can choose a location anywhere on disk with [`worktree.create.before`](/docs/plugins/hooks#worktreecreatebefore). The [worktree-placement example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktree-placement) places worktrees next to the source checkout. Paseo validates the path, refuses an existing destination, and manages listing, archive, and deletion there. Recovery uses the recorded path without running creation hooks.
+Plugins can choose a location anywhere on disk with [`worktree.create.before`](/docs/plugins/hooks#worktreecreatebefore). The [worktree-placement example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktree-placement) places worktrees next to the source checkout. Alp validates the path, refuses an existing destination, and manages listing, archive, and deletion there. Recovery uses the recorded path without running creation hooks.
 
-1. Create a workspace with worktree isolation, Paseo creates the worktree and runs your setup hooks
+1. Create a workspace with worktree isolation, Alp creates the worktree and runs your setup hooks
 2. Launch one or more agents in that workspace
 3. Review the diff against the base branch
-4. Merge or archive the workspace; after the last workspace using it is archived, Paseo runs teardown and removes the worktree
+4. Merge or archive the workspace; after the last workspace using it is archived, Alp runs teardown and removes the worktree
 
 Scheduled runs archive their workspaces when they finish by default. Turn off **Archive on finish** to [keep run workspaces](/docs/schedules#keep-run-workspaces) and their worktrees until you archive them.
 
@@ -53,14 +53,14 @@ In the app, set **Isolation** to **New worktree**, then pick a branch or a pull 
 
 When you branch off a pull request, the new branch starts at the pull request's latest commit and has no upstream. A push does not go to the pull request's branch. The workspace's base branch is the pull request's branch. For a pull request from a fork, it is the branch that the pull request merges into.
 
-Git keeps a branch in one worktree at a time. If you check out a branch that a worktree already has, Paseo selects that worktree under **Existing worktree** instead of making a copy.
+Git keeps a branch in one worktree at a time. If you check out a branch that a worktree already has, Alp selects that worktree under **Existing worktree** instead of making a copy.
 
 The examples below use the current directory as the source checkout. Pass `--path ~/dev/my-app` to create the workspace from another checkout.
 
 Branch off from a base branch:
 
 ```bash
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --mode branch-off \
   --new-branch feature/auth \
@@ -68,12 +68,12 @@ paseo workspace create \
   --base origin/main
 ```
 
-Use `origin/main` rather than `main`. Paseo fetches remote refs in the background, so the remote-tracking branch is current, while your local `main` is whatever you last pulled. An unqualified `main` resolves to that local branch first, and the worktree starts from stale history. Prefixing the remote names the fetched ref explicitly.
+Use `origin/main` rather than `main`. Alp fetches remote refs in the background, so the remote-tracking branch is current, while your local `main` is whatever you last pulled. An unqualified `main` resolves to that local branch first, and the worktree starts from stale history. Prefixing the remote names the fetched ref explicitly.
 
 Check out an existing branch:
 
 ```bash
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --mode checkout-branch \
   --branch feature/existing \
@@ -83,31 +83,31 @@ paseo workspace create \
 Or open a pull request in its own workspace:
 
 ```bash
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --mode checkout-pr \
   --pr-number 2186
 ```
 
-Add `--forge <name>` when Paseo cannot infer the forge from the source checkout.
+Add `--forge <name>` when Alp cannot infer the forge from the source checkout.
 
 ## Work in an existing worktree
 
-To continue in a worktree that is already on disk, set **Isolation** to **Existing worktree** and pick it. The list shows every git worktree of the repository, including worktrees that you made with `git worktree add`. The workspace works on the branch that the worktree has checked out. Paseo does not create a branch or run setup.
+To continue in a worktree that is already on disk, set **Isolation** to **Existing worktree** and pick it. The list shows every git worktree of the repository, including worktrees that you made with `git worktree add`. The workspace works on the branch that the worktree has checked out. Alp does not create a branch or run setup.
 
 From the CLI, create a local workspace at the worktree's directory:
 
 ```bash
-paseo workspace create --isolation local --path ~/dev/my-app-feature
+alp workspace create --isolation local --path ~/dev/my-app-feature
 ```
 
 ## Copy local files with .worktreeinclude
 
 Use [`.worktreeinclude`](/docs/worktrees/worktreeinclude) to copy selected gitignored files, such as `.env`, from your source checkout before setup runs.
 
-## paseo.json
+## alp.json
 
-Drop a `paseo.json` in your repo root. Paseo reads it from the committed version of the base branch you picked, so uncommitted changes in other branches don't apply.
+Drop a `alp.json` in your repo root. Alp reads it from the committed version of the base branch you picked, so uncommitted changes in other branches don't apply.
 
 ```json
 {
@@ -152,13 +152,13 @@ Teardown commands share a one minute limit. Set `teardownTimeoutMs` to change it
 }
 ```
 
-At the limit, Paseo tries to stop the command and its child processes and stops waiting for output. If teardown fails or reaches the limit, the workspace still archives and the worktree stays on disk. `teardownTimeoutMs` accepts whole numbers from 1 to 2147483647. Other values use the default.
+At the limit, Alp tries to stop the command and its child processes and stops waiting for output. If teardown fails or reaches the limit, the workspace still archives and the worktree stays on disk. `teardownTimeoutMs` accepts whole numbers from 1 to 2147483647. Other values use the default.
 
 ## Scripts and services
 
-`scripts` are named commands you can run inside a worktree on demand. Mark one as a _service_ and Paseo supervises it as a long-running process, assigns it a port, and routes HTTP traffic to it through the daemon's reverse proxy.
+`scripts` are named commands you can run inside a worktree on demand. Mark one as a _service_ and Alp supervises it as a long-running process, assigns it a port, and routes HTTP traffic to it through the daemon's reverse proxy.
 
-Run them from the app, or manage them from automation with [`paseo script`](/docs/cli#workspace-scripts) and the [workspace-script MCP tools](/docs/mcp#workspace-scripts).
+Run them from the app, or manage them from automation with [`alp script`](/docs/cli#workspace-scripts) and the [workspace-script MCP tools](/docs/mcp#workspace-scripts).
 
 ### Plain scripts
 
@@ -190,12 +190,12 @@ Run them from the app, or manage them from automation with [`paseo script`](/doc
 }
 ```
 
-Omit `port` to let Paseo auto-assign one. Bind your process to `$ALP_PORT` rather than hard-coding, each worktree gets a distinct port so multiple copies of the same service coexist.
+Omit `port` to let Alp auto-assign one. Bind your process to `$ALP_PORT` rather than hard-coding, each worktree gets a distinct port so multiple copies of the same service coexist.
 
 ### Dynamic port allocation
 
-By default, Paseo asks the OS for an available ephemeral port. Configure a range globally in
-`~/.alp/config.json` or per project in `paseo.json`:
+By default, Alp asks the OS for an available ephemeral port. Configure a range globally in
+`~/.alp/config.json` or per project in `alp.json`:
 
 ```json
 // ~/.alp/config.json
@@ -207,7 +207,7 @@ By default, Paseo asks the OS for an available ephemeral port. Configure a range
 ```
 
 ```json
-// paseo.json
+// alp.json
 {
   "worktree": {
     "servicePorts": { "range": "3000-4000" }
@@ -228,16 +228,16 @@ For an external allocator, configure `portScript` instead:
 }
 ```
 
-Paseo runs the executable in the workspace directory with four arguments: service name, workspace
+Alp runs the executable in the workspace directory with four arguments: service name, workspace
 ID, branch name, and worktree path. Since the script is executed directly without a shell, `portScript` must point to a real executable (such as a compiled binary or a script with a proper shebang line like `#!/bin/bash`) rather than an inline shell command or pipeline. If you need shell evaluation or pipelines, wrap them in a small executable script. A missing branch is passed as an empty string. The same values
 are available as `ALP_SCRIPTNAME`, `ALP_WORKSPACE_ID`, `ALP_BRANCH_NAME`, and
 `ALP_WORKTREE_PATH`. It must print one valid TCP port to stdout. `portScript` wins over `range` in
-the same block. Paseo trusts the external allocator, so the returned port may already be in use, for
-example by a service Paseo will attach to.
+the same block. Alp trusts the external allocator, so the returned port may already be in use, for
+example by a service Alp will attach to.
 
 ### Public tunnels
 
-Every running service listens on its allocated `http://localhost:<port>`. To share a running service over HTTPS, open the workspace **Scripts** menu, select **Tunnel**, and pick a registered tunnel provider such as Cloudflare Tunnel or Tailscale Funnel. Paseo tears down the tunnel when you stop or restart the service, when the process exits, or when you archive the workspace.
+Every running service listens on its allocated `http://localhost:<port>`. To share a running service over HTTPS, open the workspace **Scripts** menu, select **Tunnel**, and pick a registered tunnel provider such as Cloudflare Tunnel or Tailscale Funnel. Alp tears down the tunnel when you stop or restart the service, when the process exits, or when you archive the workspace.
 
 ### Service-to-service
 
@@ -288,10 +288,10 @@ Services additionally get:
 ## Manage the workspace
 
 ```bash
-paseo workspace ls
-paseo run --workspace <workspace-id> "implement auth"
-paseo workspace rename <workspace-id> "Auth rework"
-paseo workspace archive <workspace-id>
+alp workspace ls
+alp run --workspace <workspace-id> "implement auth"
+alp workspace rename <workspace-id> "Auth rework"
+alp workspace archive <workspace-id>
 ```
 
-For the common case, `paseo run --new-workspace worktree --worktree-mode branch-off --new-branch feature/auth --base origin/main "implement auth"` creates both the workspace and its first agent.
+For the common case, `alp run --new-workspace worktree --worktree-mode branch-off --new-branch feature/auth --base origin/main "implement auth"` creates both the workspace and its first agent.

@@ -27,7 +27,7 @@ function ShellPrompt() {
   return (
     <>
       <span className="text-mock-term-green">mo@devbox</span>:
-      <span className="text-mock-term-blue">~/dev/paseo</span>${" "}
+      <span className="text-mock-term-blue">~/dev/alp</span>${" "}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { PLUGINS_LINKED } from "~/plugins/launch";
 import "~/styles.css";
 import { DiscordIcon, GitHubIcon } from "~/components/brand-icons";
 import { LanguageSelector } from "~/components/language-selector";
-import { PaseoLockup } from "~/components/paseo-brand";
+import { AlpLockup } from "~/components/alp-brand";
 import { useLocalizePath } from "~/i18n";
 import { useStars } from "~/routes/__root";
 
@@ -15,12 +15,8 @@ export function SiteHeader() {
   const { stars } = useStars();
   return (
     <header className="flex flex-col items-center gap-4 md:flex-row md:justify-between">
-      <a
-        href={localize("/")}
-        aria-label="Paseo"
-        className="inline-flex items-center text-foreground"
-      >
-        <PaseoLockup className="h-[22px] w-auto" />
+      <a href={localize("/")} aria-label="Alp" className="inline-flex items-center text-foreground">
+        <AlpLockup className="h-[22px] w-auto" />
       </a>
       <nav className="flex flex-wrap items-center justify-center gap-4">
         {PLUGINS_LINKED && (

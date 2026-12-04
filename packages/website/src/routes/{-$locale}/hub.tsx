@@ -16,7 +16,7 @@ import { FAQItem } from "~/components/faq-item";
 import { HubAutomationsShowcase } from "~/components/hub-automations";
 import { HUB_AGENT_HARNESSES, HubArchitectureDiagram } from "~/components/hub-flow";
 import { ChapterBand, HairlineGrid, PageHeaderBand, SectionOpener } from "~/components/page-frame";
-import { PaseoHubLockup } from "~/components/paseo-brand";
+import { AlpHubLockup } from "~/components/alp-brand";
 import { SiteFooter } from "~/components/site-footer";
 import {
   billingUnitLabel,
@@ -110,7 +110,7 @@ function HubHero() {
   return (
     <header className="space-y-6">
       <h1>
-        <PaseoHubLockup size="display" className="h-10 w-auto text-foreground md:h-12" />
+        <AlpHubLockup size="display" className="h-10 w-auto text-foreground md:h-12" />
         <span className="sr-only">{t("hub.title")}</span>
       </h1>
       <p className="max-w-2xl text-lg leading-relaxed text-white/70">{t("hub.intro")}</p>
@@ -231,7 +231,7 @@ function AuthoringYamlCard() {
           {"    Answer with hub.reply, then call hub.finish_execution."}
         </span>
         <span className="block text-emerald-300/80">{"    <user-prompt>"}</span>
-        <span className="block text-emerald-300/80">{"    ${{ paseo.prompt }}"}</span>
+        <span className="block text-emerald-300/80">{"    ${{ alp.prompt }}"}</span>
         <span className="block text-emerald-300/80">{"    </user-prompt>"}</span>
         <YamlKey k="outputs" indent={2} />
         <YamlKey k="slack.reply" indent={4} />
@@ -241,12 +241,12 @@ function AuthoringYamlCard() {
       <div className="space-y-1 border-t border-white/[0.08] bg-white/[0.02] px-5 py-3.5 font-mono text-xs text-white/65">
         <div>
           <span className="select-none text-white/30">$ </span>
-          <span className="text-white/90">paseo hub deploy</span>{" "}
+          <span className="text-white/90">alp hub deploy</span>{" "}
           <span className="text-sky-300/80">--dry-run</span>
         </div>
         <div>
           <span className="select-none text-white/30">$ </span>
-          <span className="text-white/90">paseo hub deploy</span>
+          <span className="text-white/90">alp hub deploy</span>
         </div>
       </div>
     </div>

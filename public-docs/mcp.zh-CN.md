@@ -1,18 +1,18 @@
 ---
 title: MCP 参考
-description: Agent 用来管理 Agent、工作区、脚本、终端和定时任务的 Paseo 工具参考。
+description: Agent 用来管理 Agent、工作区、脚本、终端和定时任务的 Alp 工具参考。
 nav: MCP 参考
 ---
 
 # MCP 参考 {#mcp-reference}
 
-[启用 Paseo 工具](/docs/orchestration#get-started)，让 Agent 获得这套工具目录。用自然语言说明想要的结果，或者使用下面的工具接口。
+[启用 Alp 工具](/docs/orchestration#get-started)，让 Agent 获得这套工具目录。用自然语言说明想要的结果，或者使用下面的工具接口。
 
 ## 配置 {#configuration}
 
 | 设置                                 | 默认值  | 用途                                        |
 | ------------------------------------ | ------- | ------------------------------------------- |
-| `daemon.tools.enabled`               | `true`  | 让 Paseo 启动的 Agent 可以使用它的工具。    |
+| `daemon.tools.enabled`               | `true`  | 让 Alp 启动的 Agent 可以使用它的工具。      |
 | `daemon.tools.groups.orchestration`  | `true`  | 主机、工作区、Agent、Provider、脚本和终端。 |
 | `daemon.tools.groups.schedules`      | `true`  | 计划任务和心跳。                            |
 | `daemon.tools.groups.changeRequests` | `true`  | 监控 Pull Request 和 Merge Request。        |
@@ -20,13 +20,13 @@ nav: MCP 参考
 
 在应用中，打开 **设置 → 主机 → 工具与提示词**。开启 **启用工具**，然后展开它来开关各个工具组。插件提供的工具同样受 **启用工具** 控制。
 
-根据 Provider 的不同，Paseo 通过其原生工具接口或 MCP 提供工具，能力是相同的。修改工具设置后，请启动新的 Agent 或重新加载已有的 Agent。
+根据 Provider 的不同，Alp 通过其原生工具接口或 MCP 提供工具，能力是相同的。修改工具设置后，请启动新的 Agent 或重新加载已有的 Agent。
 
-如果没有 `daemon.tools`，Paseo 会读取旧的 `daemon.mcp.injectIntoAgents` 和 `daemon.browserTools.enabled` 设置。
+如果没有 `daemon.tools`，Alp 会读取旧的 `daemon.mcp.injectIntoAgents` 和 `daemon.browserTools.enabled` 设置。
 
-## 按 Provider 限制 Paseo 工具 {#limit-paseo-tools-by-provider}
+## 按 Provider 限制 Alp 工具 {#limit-alp-tools-by-provider}
 
-当不同的 Agent 配置应获得不同的 Paseo 工具时，请使用 Provider 策略。保持 `daemon.tools.enabled` 开启，然后在你启动所用的确切 Provider ID 上添加 `paseoTools`：
+当不同的 Agent 配置应获得不同的 Alp 工具时，请使用 Provider 策略。保持 `daemon.tools.enabled` 开启，然后在你启动所用的确切 Provider ID 上添加 `paseoTools`：
 
 ```json
 {
@@ -62,7 +62,7 @@ nav: MCP 参考
 }
 ```
 
-编辑 `~/.alp/config.json` 后运行 `paseo reload`，然后启动新的 Agent 或重新加载已有的 Agent。正在运行的会话保留它启动时得到的工具目录。
+编辑 `~/.alp/config.json` 后运行 `alp reload`，然后启动新的 Agent 或重新加载已有的 Agent。正在运行的会话保留它启动时得到的工具目录。
 
 省略 `paseoTools` 会启用完整的工具目录。把 `enabled` 设为 `false` 会移除整个目录，在 `disabledTools` 中列出确切的工具 ID 则只移除所选的工具。自定义配置不会从 `extends` 继承这一策略；请为每个自定义 Provider ID 分别配置。
 
@@ -98,7 +98,7 @@ MCP 不提供解除 Agent 父子关系的工具。解除关系是用户在应用
 | `get_agent_activity` | 以整理后的摘要返回 Agent 最近的时间线条目。                                                                                                                                                                                      |
 | `set_agent_mode`     | 切换 Agent 的会话模式。                                                                                                                                                                                                          |
 
-Paseo Agent 默认会收到完成、错误和权限通知；设置 `notifyOnFinish: false` 可以关闭它们。外部 MCP 客户端使用 `get_agent_status` 和 `get_agent_activity` 查看结果。
+Alp Agent 默认会收到完成、错误和权限通知；设置 `notifyOnFinish: false` 可以关闭它们。外部 MCP 客户端使用 `get_agent_status` 和 `get_agent_activity` 查看结果。
 
 ### 工作区 {#workspaces}
 
@@ -116,15 +116,15 @@ Paseo Agent 默认会收到完成、错误和权限通知；设置 `notifyOnFini
 
 ### 工作区脚本 {#workspace-scripts}
 
-这些工具管理在工作区的 `paseo.json` 中配置的脚本。每个工具都需要显式的 `workspaceId`；启动和停止还需要已配置的 `scriptName`。
+这些工具管理在工作区的 `alp.json` 中配置的脚本。每个工具都需要显式的 `workspaceId`；启动和停止还需要已配置的 `scriptName`。
 
 | 工具                     | 功能                                                                  |
 | ------------------------ | --------------------------------------------------------------------- |
 | `list_workspace_scripts` | 列出已配置的脚本及其生命周期、终端、端口、代理 URL 和健康状态元数据。 |
-| `start_workspace_script` | 通过 Paseo 的托管启动器启动已配置的脚本。                             |
+| `start_workspace_script` | 通过 Alp 的托管启动器启动已配置的脚本。                               |
 | `stop_workspace_script`  | 通过受监管的终端停止正在运行的脚本。                                  |
 
-`paseo.json` 的配置见 [Git worktree](/docs/worktrees#scripts-and-services)。
+`alp.json` 的配置见 [Git worktree](/docs/worktrees#scripts-and-services)。
 
 ### 终端 {#terminals}
 

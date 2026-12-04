@@ -19,7 +19,7 @@ A self-hosted Hub serves the same `/api/reference` and `/api/openapi.json` endpo
 
 ## Authentication
 
-For interactive CLI access, run `paseo hub login [origin]`. Paseo stores a revocable organization credential under `ALP_HOME` for that exact origin.
+For interactive CLI access, run `alp hub login [origin]`. Alp stores a revocable organization credential under `ALP_HOME` for that exact origin.
 
 For automation, create an organization API key in Hub under **Settings → API keys**. Send either credential as a Bearer token:
 
@@ -47,7 +47,7 @@ API errors return RFC 9457 `application/problem+json` with an `X-Request-ID` hea
   "type": "https://paseo.sh/problems/unauthorized",
   "title": "Authentication required",
   "status": 401,
-  "detail": "Provide an active Paseo organization credential in the Authorization: Bearer header.",
+  "detail": "Provide an active Alp organization credential in the Authorization: Bearer header.",
   "code": "unauthorized",
   "requestId": "5e967c44-fc22-4f6d-8fc5-1bbff33121af"
 }
@@ -65,7 +65,7 @@ A valid credential missing the required scope returns `403` in the same format.
 
 ```json
 {
-  "yaml": "name: manual-task\nenabled: true\non:\n  manual.run: {}\nrun:\n  target: { daemon: my-macbook, cwd: /workspace }\n  agent: { provider: codex, mode: full-access }\n  prompt: |\n    Complete the task and call finish_execution.\n    ${{ paseo.prompt }}\n  max_runtime: 1h\n  idle_timeout: 5m\n"
+  "yaml": "name: manual-task\nenabled: true\non:\n  manual.run: {}\nrun:\n  target: { daemon: my-macbook, cwd: /workspace }\n  agent: { provider: codex, mode: full-access }\n  prompt: |\n    Complete the task and call finish_execution.\n    ${{ alp.prompt }}\n  max_runtime: 1h\n  idle_timeout: 5m\n"
 }
 ```
 
@@ -81,7 +81,7 @@ Both endpoints ask the target daemon to validate `run.agent`, so that daemon mus
 }
 ```
 
-Invalid YAML, unknown integrations, or rejected agent settings return `422` with field issues. `paseo hub deploy --dry-run` and `paseo hub deploy` call these endpoints for `.alp/triggers/*.yml`.
+Invalid YAML, unknown integrations, or rejected agent settings return `422` with field issues. `alp hub deploy --dry-run` and `alp hub deploy` call these endpoints for `.alp/triggers/*.yml`.
 
 ## Webhook secrets
 
@@ -110,11 +110,11 @@ Each call replaces any previous secret immediately and shows the new secret only
 
 `POST /api/v1/manual-runs` (`runs:dispatch`) starts a configured `manual.run` trigger. `actor` must match that trigger's `filters.from_users` allowlist (or `*` when omitted).
 
-From a terminal or CI, use [`paseo hub run`](/docs/cli#hub) instead of calling the endpoint yourself:
+From a terminal or CI, use [`alp hub run`](/docs/cli#hub) instead of calling the endpoint yourself:
 
 ```bash
-paseo hub run manual-task "investigate the failed sync"
-paseo hub run deploy -i environment=staging "ship the hotfix"
+alp hub run manual-task "investigate the failed sync"
+alp hub run deploy -i environment=staging "ship the hotfix"
 ```
 
 The endpoint accepts this body:
@@ -167,7 +167,7 @@ Response (`201`):
 }
 ```
 
-`paseo hub connect [origin]` calls this endpoint automatically and exchanges the token for the daemon's own long-lived relationship credential. Revoking the API key immediately blocks new API calls and expires any unconsumed enrollment tokens it issued.
+`alp hub connect [origin]` calls this endpoint automatically and exchanges the token for the daemon's own long-lived relationship credential. Revoking the API key immediately blocks new API calls and expires any unconsumed enrollment tokens it issued.
 
 ## Keys and audit trails
 

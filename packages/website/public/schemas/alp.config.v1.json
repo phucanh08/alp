@@ -926,5 +926,5 @@
     }
   },
   "additionalProperties": false,
-  "title": "PaseoConfigV1"
+  "title": "AlpConfigV1"
 }

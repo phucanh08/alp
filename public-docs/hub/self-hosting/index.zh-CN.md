@@ -18,12 +18,12 @@ npx @alp/hub
 
 ## 本地数据 {#local-data}
 
-如果没有设置 `DATABASE_URL`，Hub 会将内嵌的 PGlite 数据库及其生成的认证密钥保存在 `$XDG_DATA_HOME/paseo-hub` 下。如果 `XDG_DATA_HOME` 未设为绝对路径，Hub 会使用 `~/.local/share/paseo-hub`。两者在重启后均会保留。
+如果没有设置 `DATABASE_URL`，Hub 会将内嵌的 PGlite 数据库及其生成的认证密钥保存在 `$XDG_DATA_HOME/alp-hub` 下。如果 `XDG_DATA_HOME` 未设为绝对路径，Hub 会使用 `~/.local/share/alp-hub`。两者在重启后均会保留。
 
 通过 `ALP_HUB_DATA_DIR` 指定自定义目录：
 
 ```sh
-ALP_HUB_DATA_DIR=/path/to/paseo-hub-data npx @alp/hub
+ALP_HUB_DATA_DIR=/path/to/alp-hub-data npx @alp/hub
 ```
 
 内嵌模式每个数据目录只支持一个 Hub 进程，适合个人或单进程 Hub。升级或迁移前，请备份整个数据目录。
@@ -38,7 +38,7 @@ Hub 默认监听 `http://localhost:3000`。对于控制台、daemon、Slack Sock
 - Linear OAuth 回调和 webhook
 - Slack Webhooks 传输方式（Socket Mode 不需要 HTTPS）
 - 入站 webhook 触发器（`/webhooks/wh_...`）
-- 附带在对话回复中的 **Open in Paseo** 链接
+- 附带在对话回复中的 **Open in Alp** 链接
 
 在启动 Hub 前设置你的公开 HTTPS 地址：
 
@@ -53,7 +53,7 @@ ALP_HUB_APP_URL=https://hub.example.com npx @alp/hub
 设置 `DATABASE_URL` 即可改用 PostgreSQL 代替内嵌数据库：
 
 ```sh
-DATABASE_URL=postgres://paseo:password@localhost:5432/paseo_hub \
+DATABASE_URL=postgres://alp:password@localhost:5432/paseo_hub \
   npx @alp/hub
 ```
 

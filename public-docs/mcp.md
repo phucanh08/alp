@@ -1,6 +1,6 @@
 ---
 title: MCP reference
-description: Reference for the Paseo tools agents use to manage agents, workspaces, scripts, terminals, and schedules.
+description: Reference for the Alp tools agents use to manage agents, workspaces, scripts, terminals, and schedules.
 nav: MCP reference
 order: 34
 category: Orchestration
@@ -8,13 +8,13 @@ category: Orchestration
 
 # MCP reference
 
-[Enable Paseo tools](/docs/orchestration#get-started) to give agents this catalog. Ask for an outcome in natural language, or use the tool interfaces below.
+[Enable Alp tools](/docs/orchestration#get-started) to give agents this catalog. Ask for an outcome in natural language, or use the tool interfaces below.
 
 ## Configuration
 
 | Setting                              | Default | Purpose                                                       |
 | ------------------------------------ | ------- | ------------------------------------------------------------- |
-| `daemon.tools.enabled`               | `true`  | Give agents launched by Paseo access to its tools.            |
+| `daemon.tools.enabled`               | `true`  | Give agents launched by Alp access to its tools.              |
 | `daemon.tools.groups.orchestration`  | `true`  | Hosts, workspaces, agents, providers, scripts, and terminals. |
 | `daemon.tools.groups.schedules`      | `true`  | Schedules and heartbeats.                                     |
 | `daemon.tools.groups.changeRequests` | `true`  | Watching pull requests and merge requests.                    |
@@ -22,13 +22,13 @@ category: Orchestration
 
 In the app, open **Settings → Host → Tools & prompts**. Turn on **Enable tools**, then expand it to turn each group on or off. Tools added by plugins follow **Enable tools**.
 
-Depending on the provider, Paseo delivers tools through its native tool interface or MCP. The capabilities are the same. Start a new agent or reload an existing one after changing tool settings.
+Depending on the provider, Alp delivers tools through its native tool interface or MCP. The capabilities are the same. Start a new agent or reload an existing one after changing tool settings.
 
-If `daemon.tools` is absent, Paseo reads the older `daemon.mcp.injectIntoAgents` and `daemon.browserTools.enabled` settings.
+If `daemon.tools` is absent, Alp reads the older `daemon.mcp.injectIntoAgents` and `daemon.browserTools.enabled` settings.
 
-## Limit Paseo tools by provider
+## Limit Alp tools by provider
 
-Use provider policies when different agent profiles should receive different Paseo tools. Keep
+Use provider policies when different agent profiles should receive different Alp tools. Keep
 `daemon.tools.enabled` on, then add `paseoTools` to the exact provider IDs you launch:
 
 ```json
@@ -65,7 +65,7 @@ Use provider policies when different agent profiles should receive different Pas
 }
 ```
 
-Run `paseo reload` after editing `~/.alp/config.json`, then start a new agent or reload an
+Run `alp reload` after editing `~/.alp/config.json`, then start a new agent or reload an
 existing one. A running session keeps the catalog it received at launch.
 
 Omitting `paseoTools` enables the complete catalog. Set `enabled` to `false` to remove the catalog,
@@ -106,7 +106,7 @@ MCP does not expose an agent-detach tool. Detaching is a manual user action in t
 | `get_agent_activity` | Return recent agent timeline entries as a curated summary.                                                                                                                                                                                                                                                                           |
 | `set_agent_mode`     | Switch an agent's session mode.                                                                                                                                                                                                                                                                                                      |
 
-Paseo agents receive finish, error, and permission notifications by default; set `notifyOnFinish: false` to disable them. External MCP clients use `get_agent_status` and `get_agent_activity` to check results.
+Alp agents receive finish, error, and permission notifications by default; set `notifyOnFinish: false` to disable them. External MCP clients use `get_agent_status` and `get_agent_activity` to check results.
 
 ### Workspaces
 
@@ -124,15 +124,15 @@ Workspace `metadata` stores arbitrary JSON values under string keys and persists
 
 ### Workspace scripts
 
-These tools manage scripts configured in a workspace's `paseo.json`. Each requires an explicit `workspaceId`; start and stop also require the configured `scriptName`.
+These tools manage scripts configured in a workspace's `alp.json`. Each requires an explicit `workspaceId`; start and stop also require the configured `scriptName`.
 
 | Tool                     | Function                                                                                |
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | `list_workspace_scripts` | List configured scripts with lifecycle, terminal, port, proxy URL, and health metadata. |
-| `start_workspace_script` | Start a configured script through Paseo's managed launcher.                             |
+| `start_workspace_script` | Start a configured script through Alp's managed launcher.                               |
 | `stop_workspace_script`  | Stop a running script through its supervised terminal.                                  |
 
-See [Git worktrees](/docs/worktrees#scripts-and-services) for `paseo.json` configuration.
+See [Git worktrees](/docs/worktrees#scripts-and-services) for `alp.json` configuration.
 
 ### Terminals
 

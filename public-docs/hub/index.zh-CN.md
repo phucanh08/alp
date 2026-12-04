@@ -1,12 +1,12 @@
 ---
 title: Hub
-description: 通过 GitHub、Linear、Slack、Discord、定时任务和 webhook，在你的 Paseo daemon 上自动化运行编程 Agent。
+description: 通过 GitHub、Linear、Slack、Discord、定时任务和 webhook，在你的 Alp daemon 上自动化运行编程 Agent。
 nav: 概览
 ---
 
 # Hub {#hub}
 
-Paseo daemon 在一台机器上运行编程 Agent。Paseo Hub 位于你的 daemon 之上，让外部事件、定时任务和 webhook 可以在这些机器上启动 Agent，并与团队共享运行历史。
+Alp daemon 在一台机器上运行编程 Agent。Alp Hub 位于你的 daemon 之上，让外部事件、定时任务和 webhook 可以在这些机器上启动 Agent，并与团队共享运行历史。
 
 ```text
 GitHub · Linear · Slack · Discord · Schedules · Webhooks
@@ -37,7 +37,7 @@ Hub 为你的团队提供四项能力：
     └── slack-help.yml
 ```
 
-每个文件都是自包含的。它指定事件、允许的发送者、目标 daemon、工作目录、Agent 配置、提示词，以及所需的工具或回复限制。运行 `paseo hub init` 生成入门文件，或运行 `paseo hub deploy` 校验并安装触发器。
+每个文件都是自包含的。它指定事件、允许的发送者、目标 daemon、工作目录、Agent 配置、提示词，以及所需的工具或回复限制。运行 `alp hub init` 生成入门文件，或运行 `alp hub deploy` 校验并安装触发器。
 
 ## 阅读顺序 {#reading-order}
 

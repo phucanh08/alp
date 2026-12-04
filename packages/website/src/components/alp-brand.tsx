@@ -1,12 +1,12 @@
-// Canonical Paseo and Paseo Hub brand marks and lockups, sourced directly from
+// Canonical Alp and Alp Hub brand marks and lockups, sourced directly from
 // `assets/brand/` (see `assets/brand/README.md`).
 
 import type * as React from "react";
 import hubLockupSvg from "../../../../assets/brand/lockups/hub-white.svg?raw";
-import paseoHubLockupSvg from "../../../../assets/brand/lockups/paseo-hub-white.svg?raw";
-import paseoLockupSvg from "../../../../assets/brand/lockups/paseo-white.svg?raw";
-import paseoHubMarkSvg from "../../../../assets/brand/marks/paseo-hub-white.svg?raw";
-import paseoMarkSvg from "../../../../assets/brand/marks/paseo-white.svg?raw";
+import alpHubLockupSvg from "../../../../assets/brand/lockups/paseo-hub-white.svg?raw";
+import alpLockupSvg from "../../../../assets/brand/lockups/paseo-white.svg?raw";
+import alpHubMarkSvg from "../../../../assets/brand/marks/paseo-hub-white.svg?raw";
+import alpMarkSvg from "../../../../assets/brand/marks/paseo-white.svg?raw";
 
 interface ParsedMark {
   width: number;
@@ -71,10 +71,10 @@ function parseLockup(svg: string, source: string): ParsedLockup {
   };
 }
 
-const ALP_MARK = parseMark(paseoMarkSvg, "marks/paseo-white.svg");
-const ALP_HUB_MARK = parseMark(paseoHubMarkSvg, "marks/paseo-hub-white.svg");
-const ALP_LOCKUP = parseLockup(paseoLockupSvg, "lockups/paseo-white.svg");
-const ALP_HUB_LOCKUP = parseLockup(paseoHubLockupSvg, "lockups/paseo-hub-white.svg");
+const ALP_MARK = parseMark(alpMarkSvg, "marks/paseo-white.svg");
+const ALP_HUB_MARK = parseMark(alpHubMarkSvg, "marks/paseo-hub-white.svg");
+const ALP_LOCKUP = parseLockup(alpLockupSvg, "lockups/paseo-white.svg");
+const ALP_HUB_LOCKUP = parseLockup(alpHubLockupSvg, "lockups/paseo-hub-white.svg");
 const HUB_LOCKUP = parseLockup(hubLockupSvg, "lockups/hub-white.svg");
 
 function BrandMark({ asset, props }: { asset: ParsedMark; props: React.SVGProps<SVGSVGElement> }) {
@@ -144,27 +144,27 @@ function BrandLockup({ asset, props }: { asset: ParsedLockup; props: BrandLockup
   );
 }
 
-/** Canonical Paseo butterfly mark (700x700 viewBox, stroked with currentColor). */
-export function PaseoMark(props: React.SVGProps<SVGSVGElement>) {
+/** Canonical Alp butterfly mark (700x700 viewBox, stroked with currentColor). */
+export function AlpMark(props: React.SVGProps<SVGSVGElement>) {
   return <BrandMark asset={ALP_MARK} props={props} />;
 }
 
-/** Canonical Paseo Hub five-petal flower mark (700x700 viewBox, stroked with currentColor). */
-export function PaseoHubMark(props: React.SVGProps<SVGSVGElement>) {
+/** Canonical Alp Hub five-petal flower mark (700x700 viewBox, stroked with currentColor). */
+export function AlpHubMark(props: React.SVGProps<SVGSVGElement>) {
   return <BrandMark asset={ALP_HUB_MARK} props={props} />;
 }
 
-/** Canonical Paseo lockup (butterfly mark at 94% optical scale + Plus Jakarta Sans SemiBold). */
-export function PaseoLockup(props: BrandLockupProps) {
+/** Canonical Alp lockup (butterfly mark at 94% optical scale + Plus Jakarta Sans SemiBold). */
+export function AlpLockup(props: BrandLockupProps) {
   return <BrandLockup asset={ALP_LOCKUP} props={props} />;
 }
 
-/** Canonical Paseo Hub lockup (flower mark + Plus Jakarta Sans SemiBold). */
-export function PaseoHubLockup(props: BrandLockupProps) {
+/** Canonical Alp Hub lockup (flower mark + Plus Jakarta Sans SemiBold). */
+export function AlpHubLockup(props: BrandLockupProps) {
   return <BrandLockup asset={ALP_HUB_LOCKUP} props={props} />;
 }
 
-/** Canonical Hub lockup (flower mark + "Hub"), used where Paseo is already on screen. */
+/** Canonical Hub lockup (flower mark + "Hub"), used where Alp is already on screen. */
 export function HubLockup(props: BrandLockupProps) {
   return <BrandLockup asset={HUB_LOCKUP} props={props} />;
 }

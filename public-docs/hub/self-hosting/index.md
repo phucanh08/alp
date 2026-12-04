@@ -20,12 +20,12 @@ Follow the [quickstart](/docs/hub/quickstart) to connect Slack over Socket Mode 
 
 ## Local data
 
-Without `DATABASE_URL`, Hub stores an embedded PGlite database and its generated authentication secret under `$XDG_DATA_HOME/paseo-hub`. If `XDG_DATA_HOME` is not set to an absolute path, Hub uses `~/.local/share/paseo-hub`. Both survive restarts.
+Without `DATABASE_URL`, Hub stores an embedded PGlite database and its generated authentication secret under `$XDG_DATA_HOME/alp-hub`. If `XDG_DATA_HOME` is not set to an absolute path, Hub uses `~/.local/share/alp-hub`. Both survive restarts.
 
 Set a custom directory with `ALP_HUB_DATA_DIR`:
 
 ```sh
-ALP_HUB_DATA_DIR=/path/to/paseo-hub-data npx @alp/hub
+ALP_HUB_DATA_DIR=/path/to/alp-hub-data npx @alp/hub
 ```
 
 Embedded mode supports one Hub process per data directory and fits a personal or single-process Hub. Back up the whole data directory before upgrading or moving it.
@@ -40,7 +40,7 @@ A public HTTPS address is required for:
 - Linear OAuth callbacks and webhooks
 - Slack Webhooks transport (Socket Mode does not need HTTPS)
 - Inbound webhook triggers (`/webhooks/wh_...`)
-- **Open in Paseo** links appended to conversation replies
+- **Open in Alp** links appended to conversation replies
 
 Set your public HTTPS origin before starting Hub:
 
@@ -55,7 +55,7 @@ If you change the public origin later, update callback and webhook URLs in your 
 Set `DATABASE_URL` to use PostgreSQL instead of the embedded database:
 
 ```sh
-DATABASE_URL=postgres://paseo:password@localhost:5432/paseo_hub \
+DATABASE_URL=postgres://alp:password@localhost:5432/paseo_hub \
   npx @alp/hub
 ```
 

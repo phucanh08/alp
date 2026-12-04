@@ -8,7 +8,7 @@ category: Plugins
 
 # Plugin hooks
 
-Use `server.addHook(name, handler)` in `index.server.ts`. Hooks run while the plugin is enabled, even with no app connected. `addHook` is available from Paseo 0.14; set `requirements.paseo` to the release you build against.
+Use `server.addHook(name, handler)` in `index.server.ts`. Hooks run while the plugin is enabled, even with no app connected. `addHook` is available from Alp 0.14; set `requirements.paseo` to the release you build against.
 
 ```ts
 import type { PluginServerContext } from "@alp/plugin/server";
@@ -24,10 +24,10 @@ export default function contribute(server: PluginServerContext) {
 
 ## Naming and timing
 
-Names follow `subject.operation.position`: the subject, the operation, then `before` or `after`. The name identifies a lifecycle position. Whether Paseo waits is a per-hook property shown in the table below. `workspace` covers every workspace; `worktree` covers only git worktrees. `terminal` covers every terminal Paseo starts in a workspace; `command` covers worktree setup and teardown commands.
+Names follow `subject.operation.position`: the subject, the operation, then `before` or `after`. The name identifies a lifecycle position. Whether Alp waits is a per-hook property shown in the table below. `workspace` covers every workspace; `worktree` covers only git worktrees. `terminal` covers every terminal Alp starts in a workspace; `command` covers worktree setup and teardown commands.
 
-- Waiting hooks finish before Paseo continues. Throwing, returning invalid data, or exceeding 30 seconds fails the operation with `Plugin <id> <hook> failed: …`. Request-changing hooks receive `{ request }` and may return a complete replacement request or `undefined`.
-- Notifications receive the event object and return `Promise<void>`. Paseo does not wait; errors are logged against the plugin and the operation continues. `agent.turn.before` and `agent.permission.before` are notifications fired when a turn starts or a permission becomes pending.
+- Waiting hooks finish before Alp continues. Throwing, returning invalid data, or exceeding 30 seconds fails the operation with `Plugin <id> <hook> failed: …`. Request-changing hooks receive `{ request }` and may return a complete replacement request or `undefined`.
+- Notifications receive the event object and return `Promise<void>`. Alp does not wait; errors are logged against the plugin and the operation continues. `agent.turn.before` and `agent.permission.before` are notifications fired when a turn starts or a permission becomes pending.
 
 All handlers must be async. Turn completion includes success, failure, and cancellation; inspect `outcome`. Permission completion includes every resolution; inspect `resolution`.
 
@@ -45,7 +45,7 @@ server.addHook("worktree.create.after", async ({ worktree }) => {
 });
 ```
 
-Paseo only sees the returned promise, so detached work gets no error reporting and no cancellation `signal`.
+Alp only sees the returned promise, so detached work gets no error reporting and no cancellation `signal`.
 
 ## Hooks
 
@@ -110,12 +110,12 @@ type PluginTurnOutcome =
 
 ## Metadata
 
-Agents and workspaces carry a `metadata` record for plugin data. Keys are strings, values are any JSON value, and Paseo stores the record without reading a key. Prefix keys with your plugin id so plugins do not collide. Labels stay strings for filtering and tagging; use metadata for structured data.
+Agents and workspaces carry a `metadata` record for plugin data. Keys are strings, values are any JSON value, and Alp stores the record without reading a key. Prefix keys with your plugin id so plugins do not collide. Labels stay strings for filtering and tagging; use metadata for structured data.
 
 Set metadata when you create the agent or workspace, or change it later. `null` removes a key, and any other value replaces the key's whole value:
 
 ```ts
-const agent = await paseo.agents.create({
+const agent = await alp.agents.create({
   config: { provider: "codex/gpt-5.5" },
   cwd: "/projects/shop",
   metadata: { "linear.issue": { id: "ENG-123" } },
@@ -123,14 +123,14 @@ const agent = await paseo.agents.create({
 
 agent.metadata; // { "linear.issue": { id: "ENG-123" } }
 await agent.setMetadata({ "linear.issue": null });
-await paseo.workspaces.ref(workspaceId).setMetadata({ "linear.issue": { id: "ENG-123" } });
+await alp.workspaces.ref(workspaceId).setMetadata({ "linear.issue": { id: "ENG-123" } });
 ```
 
 Metadata survives a daemon restart. Every hook payload carries it: `workspace.create.before` and `agent.create.before` receive the metadata the caller sent, and the `after` hooks and `agent.open.before` receive what is stored. Against a host that predates metadata, these calls throw "Update the host to use metadata."
 
 ## Launch wraps {#launch-wraps}
 
-`agent.open.before`, `terminal.create.before`, and `command.run.before` can return `wrap: [executable, ...args]`, a `PluginLaunchWrap`. Paseo then starts the process as `[...wrap, command, ...args]`, for example under a sandbox:
+`agent.open.before`, `terminal.create.before`, and `command.run.before` can return `wrap: [executable, ...args]`, a `PluginLaunchWrap`. Alp then starts the process as `[...wrap, command, ...args]`, for example under a sandbox:
 
 ```ts
 import type { PluginLaunchWrap } from "@alp/plugin/server";
@@ -138,7 +138,7 @@ import type { PluginLaunchWrap } from "@alp/plugin/server";
 const sandbox: PluginLaunchWrap = ["/usr/local/bin/sandbox-run", "--profile", "agent"];
 ```
 
-- The executable must be an absolute path on the daemon host. Paseo runs it without a shell, except Windows `.cmd` and `.bat` launchers, which go through cmd.exe. Each element stays one argument.
+- The executable must be an absolute path on the daemon host. Alp runs it without a shell, except Windows `.cmd` and `.bat` launchers, which go through cmd.exe. Each element stays one argument.
 - The first hook that returns a wrap selects it. A later hook, in the same plugin or a later one, may omit `wrap` or return the same value. A different value fails the operation.
 - A wrap is never saved. Every launch asks the hooks again.
 - A host that predates `wrap` rejects the field, so the operation fails instead of running unwrapped.
@@ -193,7 +193,7 @@ server.addHook("workspace.archive.after", async ({ workspace }) => {
 
 ## worktree.create.before {#worktreecreatebefore}
 
-Choose the location and creation options for a new worktree. Paseo awaits this hook before `git worktree add`, on creation from the app, CLI, MCP, and agent creation. Receives `{ request }`; return a complete replacement request or `undefined` to keep it. Throwing, invalid returned data, or a 30-second timeout aborts creation with the plugin and hook named in the error.
+Choose the location and creation options for a new worktree. Alp awaits this hook before `git worktree add`, on creation from the app, CLI, MCP, and agent creation. Receives `{ request }`; return a complete replacement request or `undefined` to keep it. Throwing, invalid returned data, or a 30-second timeout aborts creation with the plugin and hook named in the error.
 
 ```ts
 import { basename, dirname, join } from "node:path";
@@ -207,7 +207,7 @@ server.addHook("worktree.create.before", async ({ request }) => ({
 }));
 ```
 
-For source `/home/me/src/paseo` and branch `feature/x`, this creates `/home/me/src/paseo.feature-x`. See the complete [worktree-placement example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktree-placement).
+For source `/home/me/src/alp` and branch `feature/x`, this creates `/home/me/src/alp.feature-x`. See the complete [worktree-placement example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktree-placement).
 
 | Request field                             | Meaning                                                                                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -225,15 +225,15 @@ For source `/home/me/src/paseo` and branch `feature/x`, this creates `/home/me/s
 
 Once `path` is returned, `slug` only feeds branch-off naming; the CLI looks up worktrees by the basename of their path.
 
-Every field except `repoRoot` and `sourceCheckout` is transformable. Return all required facts for the chosen `kind`. Paseo resolves the Git source plan after this hook, so handlers can change the branch and base before fetching refs, while Git can still choose a unique final branch name afterward.
+Every field except `repoRoot` and `sourceCheckout` is transformable. Return all required facts for the chosen `kind`. Alp resolves the Git source plan after this hook, so handlers can change the branch and base before fetching refs, while Git can still choose a unique final branch name afterward.
 
-Paseo resolves symlinked parents and validates the returned path. It must be absolute, must not exist, and must not be the filesystem root, your home directory, the repository root, inside a `.git` directory, or an ancestor of the repository. An existing destination fails creation; Paseo never adds a suffix to a plugin-chosen path. The plugin must leave directory creation to Paseo.
+Alp resolves symlinked parents and validates the returned path. It must be absolute, must not exist, and must not be the filesystem root, your home directory, the repository root, inside a `.git` directory, or an ancestor of the repository. An existing destination fails creation; Alp never adds a suffix to a plugin-chosen path. The plugin must leave directory creation to Alp.
 
 Ordering: `worktree.create.before` → worktree manager `create` (or `git worktree add`) → `worktree.create.after` → workspace registration. To delegate `git worktree add`, removal, and restoration to an external tool such as Worktrunk, register a [worktree manager](/docs/plugins/reference#worktree-managers) with `server.registerWorktreeManager()` instead of creating directories inside `worktree.create.before`. Restoring a missing worktree recreates it at its recorded path without running creation hooks, delegating to the owning manager's optional `restore` handler when present.
 
 ## worktree.create.after
 
-Paseo waits for this hook after a new git worktree exists and before workspace registration, setup, terminals, or agents. Receives `{ worktree: { path, branch, sourceCheckout, untrusted } }`: the absolute worktree path, branch name, source checkout directory, and whether the worktree comes from an untrusted source such as a fork change request. There is no workspace id yet. Return nothing; write files directly into the worktree. Skip copying secrets or running repository-defined automation when `worktree.untrusted` is `true`. Throwing or exceeding 30 seconds aborts creation and removes the new worktree.
+Alp waits for this hook after a new git worktree exists and before workspace registration, setup, terminals, or agents. Receives `{ worktree: { path, branch, sourceCheckout, untrusted } }`: the absolute worktree path, branch name, source checkout directory, and whether the worktree comes from an untrusted source such as a fork change request. There is no workspace id yet. Return nothing; write files directly into the worktree. Skip copying secrets or running repository-defined automation when `worktree.untrusted` is `true`. Throwing or exceeding 30 seconds aborts creation and removes the new worktree.
 
 This covers branch-off, branch checkout, and PR checkout creation. Restoring a missing archived worktree uses a separate recovery path and does not fire this hook.
 
@@ -248,11 +248,11 @@ server.addHook("worktree.create.after", async ({ worktree }) => {
 
 ## terminal.create.before {#terminalcreatebefore}
 
-Paseo waits for this hook before it starts a terminal in a workspace:
+Alp waits for this hook before it starts a terminal in a workspace:
 
 - **New terminal** and terminal profiles in the app, and terminals created through the CLI, SDK, and plugins
-- terminals agents open with Paseo tools
-- the terminals `paseo.json` scripts, services, and worktree terminals run in
+- terminals agents open with Alp tools
+- the terminals `alp.json` scripts, services, and worktree terminals run in
 
 Receives `{ request }`; return a replacement request or `undefined`. Only `env` and `wrap` may change. Throwing refuses the terminal, and whoever asked for it gets `Plugin <id> terminal.create.before failed: …`.
 
@@ -263,22 +263,22 @@ server.addHook("terminal.create.before", async ({ request }) => {
 });
 ```
 
-| Request field     | Meaning                                                                                                                                                                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId`     | Read-only; the terminal's workspace                                                                                                                                           |
-| `cwd`             | Read-only; where the terminal starts                                                                                                                                          |
-| `source`          | Read-only. `agent`: an agent's Paseo tool. `script`: a `paseo.json` script or service. `worktree`: a `paseo.json` worktree terminal. `client`: the app, CLI, SDK, or a plugin |
-| `name`            | Read-only; the tab name, or null                                                                                                                                              |
-| `input`           | Read-only. For `script` and `worktree`, the command Paseo types into the shell once it starts; otherwise null                                                                 |
-| `command`, `args` | Read-only; the program and its arguments. `command` is null for the default shell                                                                                             |
-| `env`             | Variables Paseo adds to the terminal's environment                                                                                                                            |
-| `wrap`            | Optional [launch wrap](#launch-wraps). Paseo starts `[...wrap, command, ...args]`; with no `command`, it puts the default shell after the wrap                                |
+| Request field     | Meaning                                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId`     | Read-only; the terminal's workspace                                                                                                                                     |
+| `cwd`             | Read-only; where the terminal starts                                                                                                                                    |
+| `source`          | Read-only. `agent`: an agent's Alp tool. `script`: a `alp.json` script or service. `worktree`: a `alp.json` worktree terminal. `client`: the app, CLI, SDK, or a plugin |
+| `name`            | Read-only; the tab name, or null                                                                                                                                        |
+| `input`           | Read-only. For `script` and `worktree`, the command Alp types into the shell once it starts; otherwise null                                                             |
+| `command`, `args` | Read-only; the program and its arguments. `command` is null for the default shell                                                                                       |
+| `env`             | Variables Alp adds to the terminal's environment                                                                                                                        |
+| `wrap`            | Optional [launch wrap](#launch-wraps). Alp starts `[...wrap, command, ...args]`; with no `command`, it puts the default shell after the wrap                            |
 
-Scripts, services, and worktree terminals start the default shell and then type their command into it, so a wrap on the shell also covers what they run. A wrapped shell starts without Paseo's shell integration, so a wrapped `paseo.json` script does not report when its command finishes. A terminal that survives a daemon restart is adopted, not created again, and doesn't run the hook again. A plugin that creates a terminal from inside this hook runs the hook for that terminal too.
+Scripts, services, and worktree terminals start the default shell and then type their command into it, so a wrap on the shell also covers what they run. A wrapped shell starts without Alp's shell integration, so a wrapped `alp.json` script does not report when its command finishes. A terminal that survives a daemon restart is adopted, not created again, and doesn't run the hook again. A plugin that creates a terminal from inside this hook runs the hook for that terminal too.
 
 ## command.run.before {#commandrunbefore}
 
-Paseo waits for this hook before each `paseo.json` worktree `setup` and `teardown` command. Receives `{ request }`; return a replacement request or `undefined`. Only `env` and `wrap` may change. Throwing refuses the command: setup stops and reports the plugin's error, and teardown stops and keeps the worktree directory, as a failing command does.
+Alp waits for this hook before each `alp.json` worktree `setup` and `teardown` command. Receives `{ request }`; return a replacement request or `undefined`. Only `env` and `wrap` may change. Throwing refuses the command: setup stops and reports the plugin's error, and teardown stops and keeps the worktree directory, as a failing command does.
 
 ```ts
 server.addHook("command.run.before", async ({ request }) => ({
@@ -287,16 +287,16 @@ server.addHook("command.run.before", async ({ request }) => ({
 }));
 ```
 
-| Request field | Meaning                                                                                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId` | Read-only; the workspace, or null when a worktree is archived by path and no workspace record remains                                           |
-| `cwd`         | Read-only; where the command runs                                                                                                               |
-| `purpose`     | Read-only; `setup` or `teardown`                                                                                                                |
-| `command`     | Read-only; the command as written in `paseo.json`. Paseo runs it with `bash -c` on macOS and Linux, and with PowerShell or `cmd.exe` on Windows |
-| `env`         | Variables Paseo adds to the daemon's environment: `ALP_SOURCE_CHECKOUT_PATH`, `ALP_WORKTREE_PATH`, `ALP_BRANCH_NAME`, and the rest              |
-| `wrap`        | Optional [launch wrap](#launch-wraps). Paseo starts the shell behind it: `[...wrap, "bash", "-c", command]` on macOS and Linux                  |
+| Request field | Meaning                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId` | Read-only; the workspace, or null when a worktree is archived by path and no workspace record remains                                       |
+| `cwd`         | Read-only; where the command runs                                                                                                           |
+| `purpose`     | Read-only; `setup` or `teardown`                                                                                                            |
+| `command`     | Read-only; the command as written in `alp.json`. Alp runs it with `bash -c` on macOS and Linux, and with PowerShell or `cmd.exe` on Windows |
+| `env`         | Variables Alp adds to the daemon's environment: `ALP_SOURCE_CHECKOUT_PATH`, `ALP_WORKTREE_PATH`, `ALP_BRANCH_NAME`, and the rest            |
+| `wrap`        | Optional [launch wrap](#launch-wraps). Alp starts the shell behind it: `[...wrap, "bash", "-c", command]` on macOS and Linux                |
 
-Setup starts after the workspace is registered and `workspace.create.after` is emitted, and runs alongside the first agent. When setup runs again, such as from **Run setup** on a worktree whose setup was blocked, each command runs the hook again. Teardown runs when the last workspace on a worktree is archived, before Paseo removes the directory.
+Setup starts after the workspace is registered and `workspace.create.after` is emitted, and runs alongside the first agent. When setup runs again, such as from **Run setup** on a worktree whose setup was blocked, each command runs the hook again. Teardown runs when the last workspace on a worktree is archived, before Alp removes the directory.
 
 ## agent.create.before
 
@@ -364,8 +364,8 @@ Receives `{ request }`; only `env`, `appendSystemPrompt`, `tools`, `mcpServers`,
 Do not await a write to the agent being opened: `setMetadata`, `setLabels`, or an option, model, thinking or mode change. The write waits for the open to finish, the open waits for your hook, so the hook times out and the open fails. Start the write without awaiting it; it runs right after the open:
 
 ```ts
-server.addHook("agent.open.before", async ({ request }, { paseo }) => {
-  void paseo.agents
+server.addHook("agent.open.before", async ({ request }, { alp }) => {
+  void alp.agents
     .ref(request.agentId)
     .setMetadata({ "my.plugin": { openedBy: "hook" } })
     .catch((error) => console.error(error));
@@ -417,12 +417,12 @@ server.addHook("agent.open.before", async ({ request }) => ({
 }));
 ```
 
-- A provider applies a wrap when its provider snapshot entry has `launchWrap: true`. Every built-in provider and every custom ACP provider does. A plugin provider does when it declares support, as Muse Code and the ACP plugin providers such as Antigravity do. Read the field with `paseo.providers.snapshot()` in `agent.create.before` and choose a provider there. A wrap for any other provider fails the open; it is never dropped.
+- A provider applies a wrap when its provider snapshot entry has `launchWrap: true`. Every built-in provider and every custom ACP provider does. A plugin provider does when it declares support, as Muse Code and the ACP plugin providers such as Antigravity do. Read the field with `alp.providers.snapshot()` in `agent.create.before` and choose a provider there. A wrap for any other provider fails the open; it is never dropped.
 - History opens keep the wrap.
 - A wrapped OpenCode session gets its own OpenCode server, which starts behind the wrap. An OpenCode provider configured to use an existing server cannot start one, so a wrapped open fails.
-- The harness does not always start in the agent's directory. Codex starts it in the daemon's directory, and OpenCode starts its server in the `opencode-home` directory under the Paseo home. Both send the session directory over their protocol. If your launcher needs the directory, put `request.cwd` in the wrap's arguments.
-- Keep the system temp directory visible inside the wrap. Paseo writes the Pi extension there before it starts Pi, and Claude Code writes its tool output there. A launcher that hides it behind an empty private directory breaks those sessions.
-- The wrap covers the processes that Paseo starts for the session: the harness, the stdio MCP servers that Paseo hosts for the agent, and the terminals that an ACP agent asks Paseo to run. Paseo's host terminal tools, provider availability and catalog probes, and draft discovery run outside it.
+- The harness does not always start in the agent's directory. Codex starts it in the daemon's directory, and OpenCode starts its server in the `opencode-home` directory under the Alp home. Both send the session directory over their protocol. If your launcher needs the directory, put `request.cwd` in the wrap's arguments.
+- Keep the system temp directory visible inside the wrap. Alp writes the Pi extension there before it starts Pi, and Claude Code writes its tool output there. A launcher that hides it behind an empty private directory breaks those sessions.
+- The wrap covers the processes that Alp starts for the session: the harness, the stdio MCP servers that Alp hosts for the agent, and the terminals that an ACP agent asks Alp to run. Alp's host terminal tools, provider availability and catalog probes, and draft discovery run outside it.
 
 ### Append instructions on every session opening
 
@@ -435,7 +435,7 @@ server.addHook("agent.open.before", async ({ request }) => ({
 
 Instructions follow the saved agent prompt and daemon instructions, in plugin order. They are not saved in the agent configuration and are ignored for history opens. Reload the plugin after changing its data to apply new instructions on the next reopen. Running turns continue; removing an instruction does not remove conversation history. Internal agents also receive these instructions. The ACP adapter does not send system instructions to its providers. Plugin providers receive the composed prompt, but must apply it themselves.
 
-Codex instruction updates require Codex 0.121.0 or newer with a recognizable version reported by the app server. Source builds reporting `0.0.0` must use a versioned build. Paseo adds a current instruction snapshot to existing threads; earlier snapshots remain in the conversation. A crash during an update or rewinding a thread can repeat a snapshot.
+Codex instruction updates require Codex 0.121.0 or newer with a recognizable version reported by the app server. Source builds reporting `0.0.0` must use a versioned build. Alp adds a current instruction snapshot to existing threads; earlier snapshots remain in the conversation. A crash during an update or rewinding a thread can repeat a snapshot.
 
 ### Inject environment variables on every session opening
 
@@ -477,10 +477,10 @@ server.addHook("agent.open.before", async ({ request }) => {
 `request.mcpServers` uses the same server configurations as `AgentSessionConfig.mcpServers`.
 The map starts empty for each plugin and accumulates across that plugin's own callbacks. It never
 contains the agent's saved servers or another plugin's servers. Replace the map to add, replace,
-or remove this plugin's entries; returning `undefined` preserves it. Paseo merges the plugins'
+or remove this plugin's entries; returning `undefined` preserves it. Alp merges the plugins'
 final maps in plugin-ID order.
 
-A name colliding with a saved server, Paseo's internal `paseo` server, or another plugin's server
+A name colliding with a saved server, Alp's internal `alp` server, or another plugin's server
 fails the session open and names the server and both sources. A provider without MCP support fails
 with `does not support MCP servers`, naming the plugin. Opens with `purpose: "history"` ignore
 these servers. Install, disable, and reload changes reach existing agents through the
@@ -523,7 +523,7 @@ export default function contribute(server: PluginServerContext) {
 Set the label when creating an agent with the SDK:
 
 ```ts
-const agent = await paseo.agents.create({
+const agent = await alp.agents.create({
   config: { provider: "codex/gpt-5.4" },
   cwd: "/projects/shop",
   labels: { "notes/enabled": "true" },
@@ -569,36 +569,36 @@ interface AgentToolResult {
 | Execution context | Value                                                                                               |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `agent`           | Calling agent as a `PluginHookAgent`, including `id`, `workspaceId`, `provider`, `cwd`, and `title` |
-| `paseo`           | SDK connected to this daemon                                                                        |
+| `alp`             | SDK connected to this daemon                                                                        |
 | `signal`          | Abort signal for this tool call; pass it to file operations or external requests                    |
 
 `execute` runs in the plugin process. Closures and the original Zod schema stay there; only tool
-metadata and call inputs/results cross the process boundary. Paseo validates input before calling
+metadata and call inputs/results cross the process boundary. Alp validates input before calling
 `execute`. Invalid input returns schema issues to the agent. A thrown error becomes
 `{ isError: true, text: message }` and the plugin keeps running. Canceling the call or closing its
 transport aborts `signal` and discards the result. Tool calls have a 10 minute ceiling, separate
 from the 30 second hook timeout. Closing or reopening an agent session drops its old definitions.
 
 Return model-visible text in `text`. `structuredContent` must be JSON-serializable; when `text` is
-omitted, Paseo formats that value as text for the model. Set `isError: true` to report a tool error.
+omitted, Alp formats that value as text for the model. Set `isError: true` to report a tool error.
 
-Paseo delivers attached tools through its agent tool transport, using MCP or native registration
+Alp delivers attached tools through its agent tool transport, using MCP or native registration
 as the provider supports. The same definition and callback work with either. Attached tools obey
-the [same gates as Paseo tools](/docs/mcp#limit-paseo-tools-by-provider). Only that agent sees them.
+the [same gates as Alp tools](/docs/mcp#limit-alp-tools-by-provider). Only that agent sees them.
 
-Names must match `/^[a-z][a-z0-9_]*$/` and be at most 64 characters. A name colliding with a Paseo
+Names must match `/^[a-z][a-z0-9_]*$/` and be at most 64 characters. A name colliding with a Alp
 tool or another plugin's tool on the same agent fails the session open and names both owners.
 A duplicate name within one plugin also fails the session open. Agents the callback does not
 target are unaffected.
 
-| Change                                                        | When the agent receives it                                                                                                                                                                                 |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Start, stop, or reload a plugin declaring `agent.open.before` | Before the session's next agent tool call or prompt, as described below.                                                                                                                                   |
-| Change which agents the callback targets                      | Run `paseo plugin reload agent-tools` after editing this example, then send the agent a prompt when it is idle.                                                                                            |
-| Apply immediately                                             | Call `await paseo.agents.ref(id).reload({ requestId: "reload-notes" })`. `requestId` is optional. This reopens the provider session, reruns hooks with `reason: "refresh"`, and interrupts a running turn. |
-| Read the current snapshot                                     | Call `await paseo.agents.ref(id).refresh()`. This reads state without reopening the session.                                                                                                               |
+| Change                                                        | When the agent receives it                                                                                                                                                                               |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start, stop, or reload a plugin declaring `agent.open.before` | Before the session's next agent tool call or prompt, as described below.                                                                                                                                 |
+| Change which agents the callback targets                      | Run `alp plugin reload agent-tools` after editing this example, then send the agent a prompt when it is idle.                                                                                            |
+| Apply immediately                                             | Call `await alp.agents.ref(id).reload({ requestId: "reload-notes" })`. `requestId` is optional. This reopens the provider session, reruns hooks with `reason: "refresh"`, and interrupts a running turn. |
+| Read the current snapshot                                     | Call `await alp.agents.ref(id).refresh()`. This reads state without reopening the session.                                                                                                               |
 
-When a plugin declaring `agent.open.before` starts, stops, or reloads, Paseo reruns that plugin's
+When a plugin declaring `agent.open.before` starts, stops, or reloads, Alp reruns that plugin's
 callback for each open session, before the session's next agent tool call or prompt. The callback
 gets the request it saw at the session's last open, with `reason: "refresh"` and the agent's current
 title, workspace, labels, and metadata. A later plugin in the chain also reruns when the env or
@@ -622,13 +622,13 @@ the session continues as if the plugin stopped.
 - If nothing differs, the session keeps running with its background work and subagents. A plugin
   that does not target the agent leaves it as it is.
 - If the callback throws or times out, its tools stay off, and the session reopens before its next
-  idle prompt. Paseo does not rerun it for the same plugin instance.
-- If a returned tool collides with a Paseo tool or another plugin's tool, that plugin's tools stay
+  idle prompt. Alp does not rerun it for the same plugin instance.
+- If a returned tool collides with a Alp tool or another plugin's tool, that plugin's tools stay
   off, and the session reopens before its next idle prompt.
 - If two plugins return the same MCP server name, both plugins keep their agent tools, but the reopen
   before the next idle prompt fails with the collision error.
 
-Agents that receive Paseo tools natively (OpenCode with the bridge, OMP) keep the tool list they
+Agents that receive Alp tools natively (OpenCode with the bridge, OMP) keep the tool list they
 launched with until the reopen. Their calls to a listed tool reach the new instance of the plugin
 that attached it, and fail if that plugin no longer attaches it.
 
@@ -687,7 +687,7 @@ export default function contribute(server: PluginServerContext) {
       return;
     }
 
-    const agent = context.paseo.agents.ref(event.agent.id);
+    const agent = context.alp.agents.ref(event.agent.id);
     const page = await agent.timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
     const turn = page.entries.filter((entry) => entry.turnId === event.turnId);
     const text = latestOutputText(turn.map(({ item }) => item));
@@ -728,7 +728,7 @@ export default function contribute(server: PluginServerContext) {
       return;
     }
 
-    const agent = context.paseo.agents.ref(event.agent.id);
+    const agent = context.alp.agents.ref(event.agent.id);
     if (/\brm\s+-rf\b/.test(command)) {
       await agent.respondToPermission({
         requestId: event.request.id,
@@ -790,7 +790,7 @@ server.addHook("agent.turn.after", async ({ agent }) => {
 Creation request
   → agent.create.before hooks (plugin-ID order; registration order within each plugin)
   → resolve defaults and validate provider configuration
-  → derive launch configuration with Paseo runtime tools and daemon prompt
+  → derive launch configuration with Alp runtime tools and daemon prompt
   → agent.open.before hooks (same ordering; env and plugin-local tools and MCP servers)
   → set ALP_AGENT_ID, ALP_AGENT_CWD, and ALP_WORKSPACE_ID when the agent has a workspace
   → open provider session and save agent configuration
@@ -811,7 +811,7 @@ replaces that scope's prior value.
 
 | Contract                           | Behavior                                                                                                         |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `context.paseo`                    | Existing SDK connected to this daemon                                                                            |
+| `context.alp`                      | Existing SDK connected to this daemon                                                                            |
 | `context.signal`                   | Aborted on invocation timeout or plugin stop; pass to external requests                                          |
 | Input data                         | Detached snapshot; change state through returned requests or SDK commands                                        |
 | Registration result                | Idempotent remover, e.g. `const remove = server.addHook(...); remove();`                                         |
@@ -832,7 +832,7 @@ replaces that scope's prior value.
 | [agent-tools](https://github.com/getpaseo/paseo/tree/main/plugin-examples/agent-tools)                 | Label-targeted tools and file operations in the plugin process                                      |
 | [worktrunk](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktrunk)                     | Worktree manager (`create`, `remove`, `restore`) and agent activity markers                         |
 
-Read logger output with `paseo plugin logs lifecycle-logger` or the host's `daemon.log`.
+Read logger output with `alp plugin logs lifecycle-logger` or the host's `daemon.log`.
 
 ## Renamed hooks
 

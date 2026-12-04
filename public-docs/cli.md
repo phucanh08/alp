@@ -1,6 +1,6 @@
 ---
 title: CLI reference
-description: "Paseo CLI reference: manage projects, workspaces, agents, plugins, scripts, schedules, daemons, and permissions from your terminal."
+description: "Alp CLI reference: manage projects, workspaces, agents, plugins, scripts, schedules, daemons, and permissions from your terminal."
 nav: CLI reference
 order: 35
 category: Orchestration
@@ -8,20 +8,20 @@ category: Orchestration
 
 # CLI reference
 
-The Paseo CLI lets you manage agents from your terminal. It's the same interface exposed by the daemon's API, so anything you can do in the app you can do from the command line.
+The Alp CLI lets you manage agents from your terminal. It's the same interface exposed by the daemon's API, so anything you can do in the app you can do from the command line.
 
-> **Agent orchestration:** You can tell coding agents to use the Paseo CLI to spawn and manage other agents. Paseo recognizes the calling agent, so CLI-created workers get the same workspace and parent defaults as MCP-created workers.
+> **Agent orchestration:** You can tell coding agents to use the Alp CLI to spawn and manage other agents. Alp recognizes the calling agent, so CLI-created workers get the same workspace and parent defaults as MCP-created workers.
 
 ## Quick reference
 
 ```bash
-paseo run "fix the tests"            # Start an agent
-paseo ls                             # List running agents
-paseo attach <id>                    # Stream agent output
-paseo send <id> "also fix linting"   # Send follow-up task
-paseo logs <id>                      # View agent timeline
-paseo stop <id>                      # Stop an agent
-paseo usage                          # Show account quotas and balances
+alp run "fix the tests"            # Start an agent
+alp ls                             # List running agents
+alp attach <id>                    # Stream agent output
+alp send <id> "also fix linting"   # Send follow-up task
+alp logs <id>                      # View agent timeline
+alp stop <id>                      # Stop an agent
+alp usage                          # Show account quotas and balances
 ```
 
 ## Account usage
@@ -29,14 +29,14 @@ paseo usage                          # Show account quotas and balances
 Show account quotas and balances from the host's usage sources:
 
 ```bash
-paseo usage
-paseo usage ls --refresh
-paseo usage ls --agent <agent-id>
-paseo usage inspect <report-id>
-paseo usage inspect <report-id> --refresh
+alp usage
+alp usage ls --refresh
+alp usage ls --agent <agent-id>
+alp usage inspect <report-id>
+alp usage inspect <report-id> --refresh
 ```
 
-`paseo usage` is equivalent to `paseo usage ls`. The summary groups windows and balances by account, with report IDs, source and account labels, status, and fetch timestamps. Missing values appear as `-`; unavailable and failed reports include their reasons.
+`alp usage` is equivalent to `alp usage ls`. The summary groups windows and balances by account, with report IDs, source and account labels, status, and fetch timestamps. Missing values appear as `-`; unavailable and failed reports include their reasons.
 
 Copy the full report ID from the list into `inspect` to see reset times, balances and units, plan details, supplied forecasts, and login failures with recovery instructions. Report IDs require exact matches.
 
@@ -44,14 +44,14 @@ Copy the full report ID from the list into `inspect` to see reset times, balance
 
 Queries use the host's five-minute cache when available. Add `--refresh` to bypass it. Use `--host` or `--home` to [select a daemon](#select-one-daemon). Hosts without usage-source support return an update message.
 
-For OpenRouter, set `OPENROUTER_API_KEY` in the daemon’s environment to show what the key spent today, this week, and this month in UTC. Set `OPENROUTER_MANAGEMENT_KEY` to show the remaining account credits. Each variable adds its own report to the host’s Usage panel and `paseo usage`.
+For OpenRouter, set `OPENROUTER_API_KEY` in the daemon’s environment to show what the key spent today, this week, and this month in UTC. Set `OPENROUTER_MANAGEMENT_KEY` to show the remaining account credits. Each variable adds its own report to the host’s Usage panel and `alp usage`.
 
 ### Usage in scripts
 
 ```bash
-paseo usage ls --json
-paseo usage inspect <report-id> --json
-paseo usage ls --quiet
+alp usage ls --json
+alp usage inspect <report-id> --json
+alp usage ls --quiet
 ```
 
 List JSON is always an array, including `[]` when no reports are returned. Inspect JSON is one report entry. Each entry includes `id`, `sourceId`, `sourceLabel`, `account`, `fetchedAt`, and a nested `report`. Read `report.status` before accessing its data:
@@ -72,14 +72,14 @@ A completed query exits with status `0`, including when individual reports are u
 `registrationId`, not their label.
 
 ```sh
-paseo --host localhost:6868 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
-paseo --host localhost:6868 host ls --json
-paseo --host localhost:6868 host inspect hst_123
-paseo --host localhost:6868 host update hst_123 --meta team=tools --remove-meta obsolete
-paseo --host localhost:6868 host update hst_123 --connection 'ssh://deploy@new-address'
-paseo --host localhost:6868 host disable hst_123
-paseo --host localhost:6868 host enable hst_123
-paseo --host localhost:6868 host rm hst_123
+alp --host localhost:6868 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
+alp --host localhost:6868 host ls --json
+alp --host localhost:6868 host inspect hst_123
+alp --host localhost:6868 host update hst_123 --meta team=tools --remove-meta obsolete
+alp --host localhost:6868 host update hst_123 --connection 'ssh://deploy@new-address'
+alp --host localhost:6868 host disable hst_123
+alp --host localhost:6868 host enable hst_123
+alp --host localhost:6868 host rm hst_123
 ```
 
 Add accepts TCP/host-and-port, `ws://`/`wss://`, local socket/pipe, SSH, and relay/pairing URLs.
@@ -96,37 +96,37 @@ destination. `rm` removes the saved connection; agents and workspaces on that ho
 Ask the daemon to inspect the provider environment it actually uses:
 
 ```bash
-paseo provider diagnostic claude
-paseo provider diagnostic codex --json
-paseo --host devbox:6868 provider diagnostic opencode
+alp provider diagnostic claude
+alp provider diagnostic codex --json
+alp --host devbox:6868 provider diagnostic opencode
 ```
 
 The diagnostic includes the configured command, daemon `PATH` and shell, matching binaries, resolved path, version, model count, and provider status. Use the global `--host` option for a remote daemon. This is the same diagnostic shown under **Settings → your host → Providers → provider → Diagnostic report**.
 
 ## Running agents
 
-Use `paseo run` to start a new agent with a task:
+Use `alp run` to start a new agent with a task:
 
 ```bash
-paseo run "implement user authentication"
-paseo run --provider codex "refactor the API layer"
-paseo run --no-wait "run the focused test suite"
-paseo run --output-schema schema.json "name this branch"
-paseo run --new-workspace worktree --worktree-mode branch-off --new-branch feature/x --base origin/main "implement feature X"
-paseo run --workspace <workspace-id> "review the current diff"
-paseo run --output-schema schema.json "extract release notes"
-paseo run --output-schema '{"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"]}' "summarize release notes"
+alp run "implement user authentication"
+alp run --provider codex "refactor the API layer"
+alp run --no-wait "run the focused test suite"
+alp run --output-schema schema.json "name this branch"
+alp run --new-workspace worktree --worktree-mode branch-off --new-branch feature/x --base origin/main "implement feature X"
+alp run --workspace <workspace-id> "review the current diff"
+alp run --output-schema schema.json "extract release notes"
+alp run --output-schema '{"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"]}' "summarize release notes"
 ```
 
-From a human shell, a bare `paseo run` creates a new local workspace for the current directory. Use `--workspace <id>` to add the agent to an existing workspace, or `--new-workspace local|worktree` to explicitly create a separate workspace for the run.
+From a human shell, a bare `alp run` creates a new local workspace for the current directory. Use `--workspace <id>` to add the agent to an existing workspace, or `--new-workspace local|worktree` to explicitly create a separate workspace for the run.
 
 Worktree creation accepts `--worktree-mode branch-off|checkout-branch|checkout-pr` plus the matching `--new-branch`/`--base`, `--branch`, or `--pr-number`/`--forge` options. Use `--worktree-slug` to choose the managed directory slug.
 
-When an existing Paseo agent runs the same command, Paseo recognizes it through `ALP_AGENT_ID`. Without explicit placement, the new agent becomes its subagent in the same workspace. `--workspace` can place that subagent elsewhere without changing its parent.
+When an existing Alp agent runs the same command, Alp recognizes it through `ALP_AGENT_ID`. Without explicit placement, the new agent becomes its subagent in the same workspace. `--workspace` can place that subagent elsewhere without changing its parent.
 
 Use `--output-schema` to return only matching JSON output. You can pass a schema file path or an inline JSON schema object. This mode cannot be used with `--no-wait`.
 
-By default, `paseo run` waits for completion. Use `--no-wait` to return immediately while the agent keeps running, the same flag `paseo send` takes.
+By default, `alp run` waits for completion. Use `--no-wait` to return immediately while the agent keeps running, the same flag `alp send` takes.
 
 The old `run --background` and `-d` aliases still mean `--no-wait`. They are deprecated, hidden
 from help, and print a warning to stderr. Use `--no-wait` in scripts. Workspace visibility is
@@ -139,24 +139,24 @@ Register the current directory as a project, then list the projects known to the
 
 ```bash
 cd ~/dev/my-app
-paseo project create
-paseo project ls
+alp project create
+alp project ls
 ```
 
-Use the project ID from `paseo project ls` to rename, reset, or delete a project:
+Use the project ID from `alp project ls` to rename, reset, or delete a project:
 
 ```bash
-paseo project rename <project-id> "My app"
-paseo project rename <project-id> --reset
-paseo project delete <project-id>
+alp project rename <project-id> "My app"
+alp project rename <project-id> --reset
+alp project delete <project-id>
 ```
 
-`--reset` restores the name derived from the project directory. Deleting a project archives its active workspaces and removes the project from Paseo. It does not delete the project directory.
+`--reset` restores the name derived from the project directory. Deleting a project archives its active workspaces and removes the project from Alp. It does not delete the project directory.
 
-For a local daemon, `paseo project create [path]` defaults to the current directory and resolves relative paths on the CLI machine. When you use the global `--host` option or `ALP_HOST`, provide a path that the target daemon can access:
+For a local daemon, `alp project create [path]` defaults to the current directory and resolves relative paths on the CLI machine. When you use the global `--host` option or `ALP_HOST`, provide a path that the target daemon can access:
 
 ```bash
-paseo --host devbox:6868 project create /srv/repos/api
+alp --host devbox:6868 project create /srv/repos/api
 ```
 
 The remote daemon interprets that path on its own machine. See [Workspaces](/docs/workspaces) for how projects group working directories and sessions.
@@ -166,9 +166,9 @@ The remote daemon interprets that path on its own machine. See [Workspaces](/doc
 Create a workspace independently when you want to prepare its files before starting an agent:
 
 ```bash
-paseo workspace create --isolation local --path ~/dev/my-app --title main
+alp workspace create --isolation local --path ~/dev/my-app --title main
 
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --path ~/dev/my-app \
   --mode branch-off \
@@ -176,14 +176,14 @@ paseo workspace create \
   --worktree-slug feature-auth \
   --base origin/main
 
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --path ~/dev/my-app \
   --mode checkout-branch \
   --branch feature/existing \
   --worktree-slug existing-copy
 
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --path ~/dev/my-app \
   --mode checkout-pr \
@@ -192,12 +192,12 @@ paseo workspace create \
 
 Add `--background` to hide a workspace from default discovery. Its agents and terminals keep
 ordinary history, persistence, hooks, and restart recovery. `--no-background` explicitly overrides
-caller-workspace inheritance; omission inherits when run by a Paseo agent and defaults to false
+caller-workspace inheritance; omission inherits when run by a Alp agent and defaults to false
 from a human shell. Visibility is creation-only.
 
 ```bash
-paseo workspace create --isolation local --background --path /path/to/repo
-paseo run --workspace <workspace-id> --no-wait "review the checkout flow"
+alp workspace create --isolation local --background --path /path/to/repo
+alp run --workspace <workspace-id> --no-wait "review the checkout flow"
 ```
 
 Exact workspace and agent IDs remain accessible regardless of listing visibility.
@@ -205,29 +205,29 @@ Exact workspace and agent IDs remain accessible regardless of listing visibility
 Then list, use, rename, or archive it:
 
 ```bash
-paseo workspace ls
-paseo workspace ls --background               # Also include background workspaces
-paseo run --workspace <workspace-id> "implement authentication"
-paseo workspace rename <workspace-id> "Auth rework"
-paseo workspace rename <workspace-id> --reset   # back to the branch or directory name
-paseo workspace archive <workspace-id>
+alp workspace ls
+alp workspace ls --background               # Also include background workspaces
+alp run --workspace <workspace-id> "implement authentication"
+alp workspace rename <workspace-id> "Auth rework"
+alp workspace rename <workspace-id> --reset   # back to the branch or directory name
+alp workspace archive <workspace-id>
 ```
 
-Inside an agent session, `ALP_WORKSPACE_ID` holds the agent's own workspace ID, so an agent can run `paseo workspace rename "$ALP_WORKSPACE_ID" "Auth rework"` or `paseo workspace archive "$ALP_WORKSPACE_ID"` even when other workspaces share its directory.
+Inside an agent session, `ALP_WORKSPACE_ID` holds the agent's own workspace ID, so an agent can run `alp workspace rename "$ALP_WORKSPACE_ID" "Auth rework"` or `alp workspace archive "$ALP_WORKSPACE_ID"` even when other workspaces share its directory.
 
-Add `--forge <name>` to PR checkout when Paseo cannot infer the forge from the source checkout. See [Git worktrees](/docs/worktrees) for setup hooks and services.
+Add `--forge <name>` to PR checkout when Alp cannot infer the forge from the source checkout. See [Git worktrees](/docs/worktrees) for setup hooks and services.
 
 ## Terminals
 
 Use the workspace ID when multiple workspaces share a directory:
 
 ```bash
-paseo terminal create --workspace <workspace-id> --name Development
-paseo terminal ls --workspace <workspace-id> --json
-paseo terminal send-keys <terminal-id> -l "echo ready"
-paseo terminal send-keys <terminal-id> Enter
-paseo terminal capture <terminal-id>
-paseo terminal kill <terminal-id>
+alp terminal create --workspace <workspace-id> --name Development
+alp terminal ls --workspace <workspace-id> --json
+alp terminal send-keys <terminal-id> -l "echo ready"
+alp terminal send-keys <terminal-id> Enter
+alp terminal capture <terminal-id>
+alp terminal kill <terminal-id>
 ```
 
 Creation defaults to the workspace directory. Add `--cwd <absolute-path>` to change the process directory while keeping that workspace as the owner. Unknown and archived workspace IDs fail.
@@ -238,42 +238,42 @@ Create and list results include `id`, `name`, `cwd`, and `workspaceId`. Use `--j
 
 ## Workspace scripts
 
-List, start, and stop the scripts configured in a workspace's `paseo.json`:
+List, start, and stop the scripts configured in a workspace's `alp.json`:
 
 ```bash
-paseo script ls
-paseo script start web
-paseo script stop web
+alp script ls
+alp script start web
+alp script stop web
 ```
 
-By default, Paseo selects the workspace whose directory is the current directory. Pass `--cwd <path>` to select a different directory, or `--workspace <workspace-id>` when a directory has multiple workspaces. Use the global `--host` option to target another daemon. These commands also accept standard output options such as `--json`.
+By default, Alp selects the workspace whose directory is the current directory. Pass `--cwd <path>` to select a different directory, or `--workspace <workspace-id>` when a directory has multiple workspaces. Use the global `--host` option to target another daemon. These commands also accept standard output options such as `--json`.
 
-The output includes each script's lifecycle and supervised terminal ID. Services also include their assigned port, proxy URL, and health. See [Git worktrees](/docs/worktrees#scripts-and-services) for `paseo.json` configuration.
+The output includes each script's lifecycle and supervised terminal ID. Services also include their assigned port, proxy URL, and health. See [Git worktrees](/docs/worktrees#scripts-and-services) for `alp.json` configuration.
 
 ## Plugins
 
-> **Trust every plugin you add.** `paseo plugin add` and `paseo plugin install` mean “I trust this codebase.” Plugin server code and Git preparation commands run unsandboxed with the daemon user's access on the daemon host; client contributions run inside Paseo. Dependencies and future updates are part of that decision. With the global `--host` option, commands run on the remote daemon host.
+> **Trust every plugin you add.** `alp plugin add` and `alp plugin install` mean “I trust this codebase.” Plugin server code and Git preparation commands run unsandboxed with the daemon user's access on the daemon host; client contributions run inside Alp. Dependencies and future updates are part of that decision. With the global `--host` option, commands run on the remote daemon host.
 
 Create and manage trusted plugins on a daemon:
 
 ```bash
-paseo plugin init ./plugin
-paseo plugin install ./plugin
-paseo plugin add owner/slug
-paseo plugin add git:owner/repository
-paseo plugin add https://gitlab.com/group/repository.git --ref main
-paseo plugin add git:owner/monorepo:plugins/review
-paseo plugin ls [id]
-paseo plugin update my-plugin
-paseo plugin update --all
-paseo plugin reload my-plugin
-paseo plugin logs my-plugin
-paseo plugin disable my-plugin
-paseo plugin enable my-plugin
-paseo plugin remove my-plugin
+alp plugin init ./plugin
+alp plugin install ./plugin
+alp plugin add owner/slug
+alp plugin add git:owner/repository
+alp plugin add https://gitlab.com/group/repository.git --ref main
+alp plugin add git:owner/monorepo:plugins/review
+alp plugin ls [id]
+alp plugin update my-plugin
+alp plugin update --all
+alp plugin reload my-plugin
+alp plugin logs my-plugin
+alp plugin disable my-plugin
+alp plugin enable my-plugin
+alp plugin remove my-plugin
 ```
 
-`paseo plugin reload <id>` reports the result of the reload itself: it waits while the daemon stops
+`alp plugin reload <id>` reports the result of the reload itself: it waits while the daemon stops
 and starts the plugin, however long that takes, and it queues behind the daemon's other plugin work.
 Cancelling the command or losing the connection does not stop the daemon's work, and no listing or
 log entry settles what a cancelled reload did — the [Plugin reference](/docs/plugins/reference)
@@ -283,28 +283,28 @@ outstanding one, then stops and starts the plugin once more.
 Bare `owner/slug` installs a reviewed registry listing. Use `git:owner/repository` for GitHub
 source, or `./plugin` for a local directory. Append `:<directory>` for a plugin in a monorepo.
 
-`paseo plugin ls [id]` does not contact the remote. `paseo plugin logs <id>` returns the
+`alp plugin ls [id]` does not contact the remote. `alp plugin logs <id>` returns the
 plugin's recent daemon-side stdout and stderr. Add `--json` for structured entries, or run
-`paseo --host <target> plugin logs <id>` for another daemon. See the
+`alp --host <target> plugin logs <id>` for another daemon. See the
 [Plugin reference](/docs/plugins/reference) for installation, trust, lifecycle, and log-retention
 behavior.
 
 ## Listing agents
 
 ```bash
-paseo ls                    # Non-archived agents in active workspaces
-paseo ls -a                 # Also include archived and background agents, with a BACKGROUND column
-paseo ls -g                 # Non-archived agents across all workspaces
-paseo ls -a -g --json       # All agents, including archived, as JSON
-paseo ls --background       # Also include background agents and agents in background workspaces
+alp ls                    # Non-archived agents in active workspaces
+alp ls -a                 # Also include archived and background agents, with a BACKGROUND column
+alp ls -g                 # Non-archived agents across all workspaces
+alp ls -a -g --json       # All agents, including archived, as JSON
+alp ls --background       # Also include background agents and agents in background workspaces
 ```
 
 ## Streaming output
 
-Use `paseo attach` to stream an agent's output in real-time:
+Use `alp attach` to stream an agent's output in real-time:
 
 ```bash
-paseo attach abc123   # Attach to agent (Ctrl+C to detach)
+alp attach abc123   # Attach to agent (Ctrl+C to detach)
 ```
 
 Agent IDs can be shortened, `abc` works if it's unambiguous.
@@ -313,13 +313,13 @@ Agent IDs can be shortened, `abc` works if it's unambiguous.
 
 Send follow-up tasks to a running or idle agent:
 
-Use the recipient's agent ID from `paseo ls`, or [copy it from the agent's tab](/docs/orchestration-workflows#send-a-prompt-to-another-agent).
+Use the recipient's agent ID from `alp ls`, or [copy it from the agent's tab](/docs/orchestration-workflows#send-a-prompt-to-another-agent).
 
 ```bash
-paseo send <id> "now run the tests"
-paseo send <id> --image screenshot.png "what's wrong here?"
-paseo send <id> --no-wait "run this task"
-paseo send <id> --behavior interrupt "stop and do this instead"
+alp send <id> "now run the tests"
+alp send <id> --image screenshot.png "what's wrong here?"
+alp send <id> --no-wait "run this task"
+alp send <id> --behavior interrupt "stop and do this instead"
 ```
 
 Leave `--behavior` out unless the message cannot wait. The defaults depend on who sends:
@@ -332,10 +332,10 @@ If the recipient's provider cannot steer, `steer` interrupts the running turn in
 ## Viewing logs
 
 ```bash
-paseo logs <id>                  # Full timeline
-paseo logs <id> -f               # Follow (streaming)
-paseo logs <id> --tail 10        # Last 10 entries
-paseo logs <id> --filter tools   # Only tool calls
+alp logs <id>                  # Full timeline
+alp logs <id> -f               # Follow (streaming)
+alp logs <id> --tail 10        # Last 10 entries
+alp logs <id> --filter tools   # Only tool calls
 ```
 
 ## Waiting for agents
@@ -343,8 +343,8 @@ paseo logs <id> --filter tools   # Only tool calls
 Block until an agent finishes its current task:
 
 ```bash
-paseo wait <id>
-paseo wait <id> --timeout 60   # 60 second timeout
+alp wait <id>
+alp wait <id> --timeout 60   # 60 second timeout
 ```
 
 Useful in scripts or when one agent needs to wait for another.
@@ -354,9 +354,9 @@ Useful in scripts or when one agent needs to wait for another.
 Run an agent on a cron schedule. The CLI also accepts simple cadence presets and compiles them to cron. See [Schedules from the CLI](/docs/schedules-cli) for the full reference.
 
 ```bash
-paseo schedule create --every 30m --cwd ~/dev/my-app "Continue the refactor and leave a note."
-paseo schedule ls
-paseo schedule pause <id>
+alp schedule create --every 30m --cwd ~/dev/my-app "Continue the refactor and leave a note."
+alp schedule ls
+alp schedule pause <id>
 ```
 
 ## Permissions
@@ -364,9 +364,9 @@ paseo schedule pause <id>
 Agents may request permission for certain actions. Manage these from the CLI:
 
 ```bash
-paseo permit ls                # List pending requests
-paseo permit allow <id>        # Allow all pending for agent
-paseo permit deny <id> --all   # Deny all pending
+alp permit ls                # List pending requests
+alp permit allow <id>        # Allow all pending for agent
+alp permit deny <id> --all   # Deny all pending
 ```
 
 ## Agent modes
@@ -374,10 +374,10 @@ paseo permit deny <id> --all   # Deny all pending
 Change an agent's operational mode (provider-specific):
 
 ```bash
-paseo agent mode <id> --list   # Show available modes
-paseo agent mode <id> bypass   # Set bypass mode
-paseo agent mode <id> plan     # Set plan mode
-paseo agent detach <id>        # Make a subagent top-level
+alp agent mode <id> --list   # Show available modes
+alp agent mode <id> bypass   # Set bypass mode
+alp agent mode <id> plan     # Set plan mode
+alp agent detach <id>        # Make a subagent top-level
 ```
 
 Detaching is an explicit lifecycle action, not a creation flag. The agent keeps running; only its relationship to its parent changes.
@@ -387,12 +387,12 @@ Detaching is an explicit lifecycle action, not a creation flag. The agent keeps 
 Define an instance once, then start its saved configuration:
 
 ```bash
-paseo daemon config set daemon.listen 127.0.0.1:6799 --home ~/paseo-test
-paseo daemon config set daemon.relay.enabled false --home ~/paseo-test
-paseo daemon start --home ~/paseo-test
-paseo project ls --home ~/paseo-test
-paseo daemon restart --home ~/paseo-test
-paseo daemon stop --home ~/paseo-test
+alp daemon config set daemon.listen 127.0.0.1:6799 --home ~/alp-test
+alp daemon config set daemon.relay.enabled false --home ~/alp-test
+alp daemon start --home ~/alp-test
+alp project ls --home ~/alp-test
+alp daemon restart --home ~/alp-test
+alp daemon stop --home ~/alp-test
 ```
 
 `start` runs in the background and reports the actual listening address and supervisor PID. It accepts only home selection and `--timeout <seconds>` (default 600). If waiting times out, the supervisor remains running: use the printed status, log, and stop instructions. A worker that exits before becoming ready makes startup fail.
@@ -412,7 +412,7 @@ The root aliases `start`, `status`, `restart`, `reload`, and `pair` use the same
 Use environment overrides with the foreground deployment command:
 
 ```bash
-ALP_LISTEN=127.0.0.1:6799 ALP_RELAY_ENABLED=false paseo daemon run --home ~/paseo-test
+ALP_LISTEN=127.0.0.1:6799 ALP_RELAY_ENABLED=false alp daemon run --home ~/alp-test
 ```
 
 It stays attached until the supervisor exits or you cancel, without a readiness timeout. Worker restart retains these launch inputs. Stop and relaunch the deployment to change them. If the home already has a live supervisor, `run` returns `already_running` without owning or launching a foreground process.
@@ -439,49 +439,49 @@ Relay pairing connections allow up to 90 seconds for the initial handshake.
 ## Hub
 
 ```bash
-paseo hub login [url]          # Approve and store organization-scoped CLI access
-paseo hub init                 # Create and optionally deploy a starter trigger here
-paseo hub connect [url]        # Enroll this daemon using CLI access
-paseo hub projects             # List legacy projects in the authenticated organization
-paseo hub status               # Show the current Hub relationship
-paseo hub permissions list     # Show what this Hub may do on this daemon
-paseo hub permissions grant hub.execute    # Let Hub automations run agents here
-paseo hub permissions revoke hub.execute   # Take it back
-paseo hub disconnect           # End it
-paseo hub deploy               # Validate and install .alp/triggers/*.yml
-paseo hub deploy --dry-run     # Validate without installing
-paseo hub deploy -p <project>   # Deploy an existing legacy project bundle
-paseo hub run <trigger> [prompt]  # Start a manual.run trigger
-paseo hub logout               # Remove the active stored CLI login
+alp hub login [url]          # Approve and store organization-scoped CLI access
+alp hub init                 # Create and optionally deploy a starter trigger here
+alp hub connect [url]        # Enroll this daemon using CLI access
+alp hub projects             # List legacy projects in the authenticated organization
+alp hub status               # Show the current Hub relationship
+alp hub permissions list     # Show what this Hub may do on this daemon
+alp hub permissions grant hub.execute    # Let Hub automations run agents here
+alp hub permissions revoke hub.execute   # Take it back
+alp hub disconnect           # End it
+alp hub deploy               # Validate and install .alp/triggers/*.yml
+alp hub deploy --dry-run     # Validate without installing
+alp hub deploy -p <project>   # Deploy an existing legacy project bundle
+alp hub run <trigger> [prompt]  # Start a manual.run trigger
+alp hub logout               # Remove the active stored CLI login
 ```
 
-Run `paseo hub deploy` from the repository root. By default, it reads every direct `.alp/triggers/*.yml` file in deterministic path order and validates all triggers before installing them one at a time.
+Run `alp hub deploy` from the repository root. By default, it reads every direct `.alp/triggers/*.yml` file in deterministic path order and validates all triggers before installing them one at a time.
 
 If an installation fails after earlier ones succeeded, the error lists the installed files. `--dry-run` validates without creating or activating revisions. Pass `-p, --project <slug>` for an existing legacy project bundle.
 
-`paseo hub login` opens the Hub approval page and stores an organization-scoped CLI credential under `ALP_HOME`. In an interactive terminal, it offers to connect this daemon (default yes) and separately asks whether to grant `hub.execute` (default no).
+`alp hub login` opens the Hub approval page and stores an organization-scoped CLI credential under `ALP_HOME`. In an interactive terminal, it offers to connect this daemon (default yes) and separately asks whether to grant `hub.execute` (default no).
 
 `--json` and non-TTY logins never prompt. The stored CLI login stays separate from the daemon relationship created by `connect`.
 
-`paseo hub init` requires a TTY, signs in and connects the daemon as needed, and selects a ready integration (or sends you to **Hub → Apps** if none is ready). It then prompts for an enabled provider on your daemon that exposes both a selectable model and at least one execution mode.
+`alp hub init` requires a TTY, signs in and connects the daemon as needed, and selects a ready integration (or sends you to **Hub → Apps** if none is ready). It then prompts for an enabled provider on your daemon that exposes both a selectable model and at least one execution mode.
 
-Providers that report zero execution modes (such as Pi) are filtered out by `paseo hub init`, but can still be configured in the Hub dashboard or in `.alp/triggers/*.yml` and deployed with `paseo hub deploy`.
+Providers that report zero execution modes (such as Pi) are filtered out by `alp hub init`, but can still be configured in the Hub dashboard or in `.alp/triggers/*.yml` and deployed with `alp hub deploy`.
 
 Setup next asks for the allowed sender identity (GitHub username, Slack member ID, or Discord user ID), validates the trigger against the connected daemon, writes `.alp/triggers/<provider>-help.yml`, and asks whether to deploy. Replacing an existing starter file requires confirmation while preserving other trigger files. See the [generated starter trigger](/docs/hub/configuration#generated-starter-trigger).
 
-`paseo hub run` starts a trigger that has a `manual.run` event:
+`alp hub run` starts a trigger that has a `manual.run` event:
 
 ```bash
-paseo hub run triage
-paseo hub run deploy -i environment=staging "ship the hotfix"
-RUN_ID=$(paseo hub run triage --prompt-file report.md --quiet)
+alp hub run triage
+alp hub run deploy -i environment=staging "ship the hotfix"
+RUN_ID=$(alp hub run triage --prompt-file report.md --quiet)
 ```
 
-Set declared inputs with `-i name=value`, once per input. A value cannot contain spaces; put free text in the prompt or in `--prompt-file`. Hub receives inputs and prompt as one string, so `${{ paseo.prompt }}` starts with the `name=value` pairs, and pairs at the start of the prompt or prompt file set inputs too. If that text is untrusted, set every declared input with `-i`; Hub rejects a second value. In a terminal, omit the trigger to pick one, and answer for any required input you left out. Non-TTY, `--json`, and `--quiet` runs never prompt.
+Set declared inputs with `-i name=value`, once per input. A value cannot contain spaces; put free text in the prompt or in `--prompt-file`. Hub receives inputs and prompt as one string, so `${{ alp.prompt }}` starts with the `name=value` pairs, and pairs at the start of the prompt or prompt file set inputs too. If that text is untrusted, set every declared input with `-i`; Hub rejects a second value. In a terminal, omit the trigger to pick one, and answer for any required input you left out. Non-TTY, `--json`, and `--quiet` runs never prompt.
 
-The command exits `0` when Hub accepts the run. It does not wait for the run to finish; follow it under **Activity** in Hub. In CI, set `ALP_HUB_URL` and `ALP_HUB_API_KEY`. The key needs `runs:dispatch`; add `configuration:validate` so `-i` names are checked before the run starts. The sender name is `paseo-cli`; pass `--actor <name>` when the trigger's `filters.from_users` restricts senders. If you don't know whether Hub received a request, retry with the `--delivery-key` from the error so the run starts once. Hub keeps the first request sent with a key, so use a new key when you change anything.
+The command exits `0` when Hub accepts the run. It does not wait for the run to finish; follow it under **Activity** in Hub. In CI, set `ALP_HUB_URL` and `ALP_HUB_API_KEY`. The key needs `runs:dispatch`; add `configuration:validate` so `-i` names are checked before the run starts. The sender name is `alp-cli`; pass `--actor <name>` when the trigger's `filters.from_users` restricts senders. If you don't know whether Hub received a request, retry with the `--delivery-key` from the error so the run starts once. Hub keeps the first request sent with a key, so use a new key when you change anything.
 
-Interactive `paseo hub logout` checks for a daemon connected to the same Hub and asks whether to disconnect it before deleting the login. JSON and non-interactive logouts never prompt or disconnect unless you pass `--disconnect-daemon` (with optional `--force`). If disconnection fails, the login stays intact.
+Interactive `alp hub logout` checks for a daemon connected to the same Hub and asks whether to disconnect it before deleting the login. JSON and non-interactive logouts never prompt or disconnect unless you pass `--disconnect-daemon` (with optional `--force`). If disconnection fails, the login stays intact.
 
 Every Hub command resolves its destination and credentials in order:
 
@@ -495,14 +495,14 @@ See [Daemons in Hub](/docs/hub/daemons), [Hub configuration](/docs/hub/configura
 
 ## Connecting to a remote daemon
 
-The global `--host` option accepts either a local target (`host:port`, a unix socket, or a Windows pipe) or a pairing offer URL, the same `https://app.paseo.sh/#offer=...` link the mobile app uses for QR pairing. With an offer URL the CLI connects through the Paseo relay with end-to-end encryption, so you can drive a daemon on another machine without exposing it to the network.
+The global `--host` option accepts either a local target (`host:port`, a unix socket, or a Windows pipe) or a pairing offer URL, the same `https://app.paseo.sh/#offer=...` link the mobile app uses for QR pairing. With an offer URL the CLI connects through the Alp relay with end-to-end encryption, so you can drive a daemon on another machine without exposing it to the network.
 
 Get an offer URL from the daemon you want to control:
 
 ```bash
-paseo daemon pair          # prints the QR and link when relay is enabled
-paseo daemon pair --relay  # enables relay without prompting
-paseo daemon pair --json   # structured output; never prompts
+alp daemon pair          # prints the QR and link when relay is enabled
+alp daemon pair --relay  # enables relay without prompting
+alp daemon pair --json   # structured output; never prompts
 ```
 
 Relay is off for new installations. A disabled relay returns a `RELAY_DISABLED` error; pass `--relay` to provide explicit consent. For a stopped home, pairing is labelled offline; `--relay` saves relay enablement and the offer includes a start instruction. A live but unreachable home never falls back to an offline identity. Relay pairing is end-to-end encrypted. See [Security](/docs/security).
@@ -510,8 +510,8 @@ Relay is off for new installations. A disabled relay returns a `RELAY_DISABLED` 
 Use it from anywhere:
 
 ```bash
-paseo --host 'https://app.paseo.sh/#offer=eyJ2IjoyLC...' ls
-paseo --host "$OFFER_URL" run "fix the failing tests"
+alp --host 'https://app.paseo.sh/#offer=eyJ2IjoyLC...' ls
+alp --host "$OFFER_URL" run "fix the failing tests"
 ```
 
 You can also set it once via `ALP_HOST` instead of passing `--host` on every command. An explicit flag overrides the environment variable.
@@ -522,9 +522,9 @@ The CLI is designed to be used by agents themselves. You can instruct an agent t
 
 ```bash
 # Agent A spawns Agent B and waits for it
-agent_id=$(paseo run --no-wait --quiet --title api-agent "implement the API")
-paseo wait "$agent_id"
-paseo logs "$agent_id" --tail 5
+agent_id=$(alp run --no-wait --quiet --title api-agent "implement the API")
+alp wait "$agent_id"
+alp logs "$agent_id" --tail 5
 ```
 
 Because Agent A's ID is present in the environment, Agent B is created as its subagent in the same workspace unless `--workspace` is specified.
@@ -534,9 +534,9 @@ Simple implement + verify loop:
 ```bash
 # Requires jq
 while true; do
-  paseo run --provider codex "make the tests pass" >/dev/null
+  alp run --provider codex "make the tests pass" >/dev/null
 
-  verdict=$(paseo run --provider claude --output-schema '{"type":"object","properties":{"criteria_met":{"type":"boolean"}},"required":["criteria_met"],"additionalProperties":false}' "ensure tests all pass")
+  verdict=$(alp run --provider claude --output-schema '{"type":"object","properties":{"criteria_met":{"type":"boolean"}},"required":["criteria_met"],"additionalProperties":false}' "ensure tests all pass")
   if echo "$verdict" | jq -e '.criteria_met == true' >/dev/null; then
     echo "criteria met"
     break
@@ -551,9 +551,9 @@ This pattern enables hierarchical task decomposition, a lead agent can break dow
 Most commands support multiple output formats for scripting:
 
 ```bash
-paseo ls --json                # JSON output
-paseo ls --format yaml         # YAML output
-paseo ls -q                    # IDs only (quiet)
+alp ls --json                # JSON output
+alp ls --format yaml         # YAML output
+alp ls -q                    # IDs only (quiet)
 ```
 
 ## Global options

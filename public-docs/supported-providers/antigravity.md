@@ -1,6 +1,6 @@
 ---
 title: Antigravity
-description: Run Antigravity in Paseo through the official agy CLI over ACP.
+description: Run Antigravity in Alp through the official agy CLI over ACP.
 nav: Antigravity
 order: 23
 category: Providers
@@ -8,48 +8,48 @@ category: Providers
 
 # Antigravity
 
-Paseo runs Antigravity through the official Agent Client Protocol (`agy acp`) on your installed `agy` CLI. Paseo drives your local CLI with your existing sign-in instead of calling Google endpoints directly.
+Alp runs Antigravity through the official Agent Client Protocol (`agy acp`) on your installed `agy` CLI. Alp drives your local CLI with your existing sign-in instead of calling Google endpoints directly.
 
 ## Getting started
 
-Antigravity is built into Paseo and enabled by default. You do not need a plugin or extra configuration.
+Antigravity is built into Alp and enabled by default. You do not need a plugin or extra configuration.
 
 1. Install the [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) (`agy`) version 1.5.1 or later on your daemon host.
 2. Run `agy` in a terminal and sign in.
-3. In Paseo, choose **Antigravity** when you start an agent.
+3. In Alp, choose **Antigravity** when you start an agent.
 
 If `agy` is outside your daemon PATH, use a [command override](/docs/custom-providers#custom-binary) and keep `acp` in the arguments.
 
 ## Permissions
 
-Paseo connects to `agy acp` and shows the permission modes that the CLI provides. **Full access** is the default mode.
+Alp connects to `agy acp` and shows the permission modes that the CLI provides. **Full access** is the default mode.
 
-| Mode         | Effect                                                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Full access  | Paseo approves tool requests that offer a single **Allow once** action. Antigravity still enforces its own tool policy. |
-| Default      | Paseo shows approval requests for edits and commands that Antigravity policy requires you to approve.                   |
-| Accept edits | Antigravity approves workspace edits automatically and still asks about commands that require approval.                 |
-| Plan         | Antigravity plans before it acts.                                                                                       |
+| Mode         | Effect                                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Full access  | Alp approves tool requests that offer a single **Allow once** action. Antigravity still enforces its own tool policy. |
+| Default      | Alp shows approval requests for edits and commands that Antigravity policy requires you to approve.                   |
+| Accept edits | Antigravity approves workspace edits automatically and still asks about commands that require approval.               |
+| Plan         | Antigravity plans before it acts.                                                                                     |
 
 Finish or stop the current turn before you switch to or from **Full access**.
 
 ## Sign-in and terms
 
-The Antigravity [Terms](https://antigravity.google/terms/) and [FAQ](https://antigravity.google/docs/faq/) permit running the unmodified harness through its supported interfaces. This includes the `agy acp` connection that Paseo uses, and Antigravity agents that another agent starts as subagents.
+The Antigravity [Terms](https://antigravity.google/terms/) and [FAQ](https://antigravity.google/docs/faq/) permit running the unmodified harness through its supported interfaces. This includes the `agy acp` connection that Alp uses, and Antigravity agents that another agent starts as subagents.
 
 Personal Google sign-in (`oauth-personal`) uses the quota of your Antigravity plan. Configure API-key authentication (`GEMINI_API_KEY` or `agent-platform`) if you want pay-as-you-go billing, or if your agents reach the limits of your plan.
 
 ## Usage
 
-Paseo shows the quota of your Antigravity plan in **Usage**. To read it, Paseo runs `agy -p "/usage" --output-format json`. This command starts no model turn and uses no model quota, but each run refreshes your quota on Google's backend.
+Alp shows the quota of your Antigravity plan in **Usage**. To read it, Alp runs `agy -p "/usage" --output-format json`. This command starts no model turn and uses no model quota, but each run refreshes your quota on Google's backend.
 
-Paseo runs the command only when you select **Refresh** on the Antigravity card or **Refresh all**. It never runs the command when the daemon starts, when you open Usage, or on a schedule. Until your first refresh after the daemon starts, the card says that usage is not checked yet. After a refresh, the card keeps the result until you refresh again.
+Alp runs the command only when you select **Refresh** on the Antigravity card or **Refresh all**. It never runs the command when the daemon starts, when you open Usage, or on a schedule. Until your first refresh after the daemon starts, the card says that usage is not checked yet. After a refresh, the card keeps the result until you refresh again.
 
 API-key authentication has no subscription quota, so with an API key the Antigravity card shows a message instead of quota.
 
 ## Sessions and tools
 
-- Paseo can import CLI sessions and restore conversation history when it reopens a chat.
+- Alp can import CLI sessions and restore conversation history when it reopens a chat.
 - Antigravity publishes slash commands and skills, accepts image attachments, and receives the MCP servers configured for the agent.
 - Send a follow-up after the current turn finishes, or interrupt the turn to change direction.
 
@@ -57,21 +57,21 @@ After an upgrade, an older Hub trigger can report that its Antigravity model is 
 
 ## Troubleshooting
 
-In Paseo, open **Settings → Providers → Antigravity** and select **Diagnostic report**. The report shows the command that Paseo runs, where the daemon found `agy`, the `agy` version, the number of models, and whether `agy` runs in an SSH session.
+In Alp, open **Settings → Providers → Antigravity** and select **Diagnostic report**. The report shows the command that Alp runs, where the daemon found `agy`, the `agy` version, the number of models, and whether `agy` runs in an SSH session.
 
 ### New models are missing
 
-Paseo discovers Antigravity models and thinking levels once on first startup (or after you update the `agy` CLI) and caches the catalog on disk across daemon restarts without background polling. When your account gains new models, open **Settings → Providers → Antigravity** and select **Refresh**.
+Alp discovers Antigravity models and thinking levels once on first startup (or after you update the `agy` CLI) and caches the catalog on disk across daemon restarts without background polling. When your account gains new models, open **Settings → Providers → Antigravity** and select **Refresh**.
 
-### Paseo shows different models than `agy models`
+### Alp shows different models than `agy models`
 
-`agy` keeps two sign-ins on one machine. In an SSH session, `agy` reads its sign-in from a token file. Outside an SSH session, `agy` reads its sign-in from the keyring of the operating system. If the two sign-ins use different Google accounts, your terminal and Paseo show different models. [Antigravity CLI issue 1336](https://github.com/google-antigravity/antigravity-cli/issues/1336) tracks this behavior.
+`agy` keeps two sign-ins on one machine. In an SSH session, `agy` reads its sign-in from a token file. Outside an SSH session, `agy` reads its sign-in from the keyring of the operating system. If the two sign-ins use different Google accounts, your terminal and Alp show different models. [Antigravity CLI issue 1336](https://github.com/google-antigravity/antigravity-cli/issues/1336) tracks this behavior.
 
-Paseo runs `agy` with the environment of the daemon. A daemon that you started from an SSH session runs `agy` in an SSH session. A daemon that a desktop session or a service manager started runs `agy` outside one. The `SSH session` row of the diagnostic report shows which one applies.
+Alp runs `agy` with the environment of the daemon. A daemon that you started from an SSH session runs `agy` in an SSH session. A daemon that a desktop session or a service manager started runs `agy` outside one. The `SSH session` row of the diagnostic report shows which one applies.
 
 If the row shows `SSH session: no`, do these steps in a terminal on the daemon host:
 
-1. List the models of the sign-in that Paseo uses:
+1. List the models of the sign-in that Alp uses:
 
    ```bash
    env -u SSH_CONNECTION -u SSH_CLIENT -u SSH_TTY agy models
@@ -84,22 +84,22 @@ If the row shows `SSH session: no`, do these steps in a terminal on the daemon h
    ```
 
 3. Run `/logout`, then sign in with the account that has your plan.
-4. In Paseo, open **Settings → Providers → Antigravity** and select **Refresh**.
+4. In Alp, open **Settings → Providers → Antigravity** and select **Refresh**.
 
 If the row shows `SSH session: yes`, do the same steps in a terminal that is not an SSH session. Use `SSH_CONNECTION=1 agy models` in step 1 and `SSH_CONNECTION=1 agy` in step 2.
 
-To keep both sign-ins and make Paseo use the one from your SSH terminal, set an SSH variable for the provider in `~/.alp/config.json`:
+To keep both sign-ins and make Alp use the one from your SSH terminal, set an SSH variable for the provider in `~/.alp/config.json`:
 
 ```json
 {
   "agents": {
     "providers": {
       "antigravity": {
-        "env": { "SSH_CONNECTION": "paseo" }
+        "env": { "SSH_CONNECTION": "alp" }
       }
     }
   }
 }
 ```
 
-Run `paseo reload`, then select **Refresh**. The row then shows `SSH session: yes (SSH_CONNECTION)`.
+Run `alp reload`, then select **Refresh**. The row then shows `SSH session: yes (SSH_CONNECTION)`.

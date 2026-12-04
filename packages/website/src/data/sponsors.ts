@@ -64,7 +64,7 @@ export type SponsorPlacement = "website" | "readme" | "discord" | "x";
 
 export function sponsorHref(sponsor: Sponsor, placement: SponsorPlacement): string {
   const url = new URL(sponsor.url);
-  url.searchParams.set("utm_source", "paseo");
+  url.searchParams.set("utm_source", "alp");
   url.searchParams.set("utm_medium", placement);
   url.searchParams.set("utm_campaign", "sponsor");
   return url.toString();
@@ -80,8 +80,8 @@ export const SPONSOR_CONTACT_EMAIL = "hello@paseo.sh";
 
 export const GITHUB_SPONSORS_URL = "https://github.com/sponsors/boudra";
 export const OPEN_COLLECTIVE_URL =
-  "https://opencollective.com/paseo-ai/donate?interval=month&amount=10&contributeAs=me";
-export const BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/paseo";
+  "https://opencollective.com/alp-ai/donate?interval=month&amount=10&contributeAs=me";
+export const BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/alp";
 
 export function openSpotCount(): number {
   return Math.max(0, SPONSOR_SPOT_COUNT - SPONSORS.length);

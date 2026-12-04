@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseReleaseAssetUrl } from "./downloads";
 
 describe("parseReleaseAssetUrl", () => {
-  it("accepts a Paseo release file", () => {
+  it("accepts a Alp release file", () => {
     const url =
       "https://github.com/getpaseo/paseo/releases/download/v0.10.3/Paseo-0.10.3-arm64.dmg";
     expect(parseReleaseAssetUrl(url)).toBe(url);

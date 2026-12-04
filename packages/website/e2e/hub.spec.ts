@@ -3,7 +3,7 @@ import { expect, test, waitForHydration, type Page } from "./fixtures";
 async function openHub(page: Page, width = 1024) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/hub");
-  await expect(page.getByRole("heading", { name: "Paseo Hub", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Alp Hub", level: 1 })).toBeVisible();
 }
 
 async function tabIntoNextPreview(page: Page) {
@@ -54,7 +54,7 @@ for (const width of [320, 768, 1024]) {
 test("the Slack starter forwards the mention and declares a thread reply", async ({ page }) => {
   await openHub(page);
   const starter = page.locator("pre").filter({ hasText: "name: slack-help" });
-  await expect(starter).toContainText("${{ paseo.prompt }}");
+  await expect(starter).toContainText("${{ alp.prompt }}");
   await expect(starter).toContainText("hub.reply");
   await expect(starter).toContainText("slack.reply:");
 });

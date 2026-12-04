@@ -2,9 +2,9 @@
 
 Local plugins contribute daemon RPCs, native app surfaces, workspace panels, Command Center items,
 client slash commands, timeline items, notifications, header buttons, composer pills, app themes, composer attachment sources, and settings screens.
-Paseo executes `index.server.ts` in a subprocess and `index.client.tsx` in every connected app.
+Alp executes `index.server.ts` in a subprocess and `index.client.tsx` in every connected app.
 
-> **Trust every plugin you add.** `paseo plugin add` and `paseo plugin install` mean “I trust this codebase.” Plugins are unsandboxed: server code and preparation commands run with the daemon user's access on the daemon host, and client contributions run inside Paseo. The repository's dependencies and future updates are part of that trust decision. With `--host`, preparation runs on that remote daemon host.
+> **Trust every plugin you add.** `alp plugin add` and `alp plugin install` mean “I trust this codebase.” Plugins are unsandboxed: server code and preparation commands run with the daemon user's access on the daemon host, and client contributions run inside Alp. The repository's dependencies and future updates are part of that trust decision. With `--host`, preparation runs on that remote daemon host.
 
 ## Install a directory source
 
@@ -12,13 +12,13 @@ Create a typecheckable plugin project, install its development dependencies, the
 the daemon. `init` only writes the project files; it does not run the package manager.
 
 ```bash
-paseo plugin init /absolute/path/to/my-plugin
+alp plugin init /absolute/path/to/my-plugin
 cd /absolute/path/to/my-plugin
 npm install
 npm run typecheck
-paseo plugin install /absolute/path/to/my-plugin
-paseo plugin install /absolute/path/to/my-plugin --id another-runtime-id
-paseo plugin ls
+alp plugin install /absolute/path/to/my-plugin
+alp plugin install /absolute/path/to/my-plugin --id another-runtime-id
+alp plugin ls
 ```
 
 The daemon stores directory sources under the root `plugins` object:
@@ -38,16 +38,16 @@ The daemon stores directory sources under the root `plugins` object:
 
 Installed plugins are disabled unless `pluginsEnabled` is `true`. Built-in plugins remain active.
 Changing that root field is
-runtime-safe: run `paseo reload` after editing `config.json`. Enabling starts every configured,
+runtime-safe: run `alp reload` after editing `config.json`. Enabling starts every configured,
 enabled plugin; disabling tears them all down without restarting the daemon. Plugin source entries
 remain lifecycle-owned and do not reload from manual config edits.
 
-The directory contains a manifest declaring identity and Paseo requirements, one optional entry per runtime, runtime-owned
+The directory contains a manifest declaring identity and Alp requirements, one optional entry per runtime, runtime-owned
 directories, and local typechecking support. At least one entry is required.
 
 ```text
 my-plugin/
-  paseo-plugin.json
+  alp-plugin.json
   package.json
   tsconfig.json
   index.client.tsx
@@ -58,7 +58,7 @@ my-plugin/
 ```
 
 The generated `package.json` installs `@alp/plugin` and the other host modules as development
-dependencies for local typechecking and tests. Paseo compiles TypeScript and TSX and supplies the
+dependencies for local typechecking and tests. Alp compiles TypeScript and TSX and supplies the
 runtime modules, so consumers do not install these packages when adding the plugin.
 
 ```json
@@ -68,7 +68,7 @@ runtime modules, so consumers do not install these packages when adding the plug
 }
 ```
 
-Declare the supported Paseo range and keep it current when adopting newer APIs. See the
+Declare the supported Alp range and keep it current when adopting newer APIs. See the
 [requirements contract](../public-docs/plugins/reference.md#requirements), including legacy
 manifests and prerelease matching.
 
@@ -79,10 +79,10 @@ keys.
 
 Never enable plugins on a user's behalf without explicit permission. Before asking, check the
 target daemon's current `pluginsEnabled` value. State that plugins are trusted, unsandboxed code:
-backend code can access the daemon machine, while client contributions run inside the Paseo app.
+backend code can access the daemon machine, while client contributions run inside the Alp app.
 
-Source changes are explicit. Run `paseo plugin reload <id>` to stop and fully tear down the old
-plugin before compiling and starting from disk. A failed reload stays failed; Paseo does not restore
+Source changes are explicit. Run `alp plugin reload <id>` to stop and fully tear down the old
+plugin before compiling and starting from disk. A failed reload stays failed; Alp does not restore
 the old code. Use `enable`, `disable`, and `remove` to manage one plugin. Removing a directory source
 never deletes it. The global `pluginsEnabled` switch remains available.
 
@@ -94,7 +94,7 @@ The author contract is in [runtime translations](../public-docs/plugins/referenc
 
 ## Built-in plugins
 
-Built-in plugins ship from `plugins/<id>/`, with `paseo-plugin.json`, `index.server.ts`,
+Built-in plugins ship from `plugins/<id>/`, with `alp-plugin.json`, `index.server.ts`,
 `server/`, and optional client entry and icon. Add the plugin ID to `builtinPlugins` in
 `packages/server/src/server/plugins/builtin/index.ts`; the workspace, build copy, and CI
 checks cover that registry. Unlisted directories do not load.
@@ -140,7 +140,7 @@ the bundled integration; an entry with `extends` shadows it with a custom provid
 
 ## Install from a registry
 
-`paseo plugin add owner/slug` installs the registry's reviewed artifact by default.
+`alp plugin add owner/slug` installs the registry's reviewed artifact by default.
 Browse published plugins at [paseo.sh/plugins](https://paseo.sh/plugins).
 Use `git:owner/repository` or a full Git URL for a Git source. Registry installs
 keep the registry URL and ID, so update checks use its approved pin. Explicit version/ref
@@ -169,10 +169,10 @@ GitHub repositories use `git:owner/repository` or `github:owner/repository`. Oth
 URL.
 
 ```bash
-paseo plugin install git:owner/repository
-paseo plugin install https://gitlab.com/group/repository.git
-paseo plugin install git:owner/monorepo:plugins/review
-paseo plugin install github:owner/repository --ref main
+alp plugin install git:owner/repository
+alp plugin install https://gitlab.com/group/repository.git
+alp plugin install git:owner/monorepo:plugins/review
+alp plugin install github:owner/repository --ref main
 ```
 
 Append `:relative/path` for a plugin below the repository root. `--ref` chooses the initial
@@ -209,7 +209,7 @@ session is stored in the daemon. PluginService owns activation/recovery and inde
 ### Declare Git preparation
 
 Most plugins should omit `build`. Use it only when the staged checkout must install a dependency
-that Paseo does not provide, generate source or assets, or perform another required preparation
+that Alp does not provide, generate source or assets, or perform another required preparation
 step:
 
 ```json
@@ -224,19 +224,19 @@ step:
 ```
 
 `build` is an optional list of argv arrays. Each array must contain at least one non-empty string;
-shell command strings are rejected. Paseo starts the executable directly, without a shell, from the
+shell command strings are rejected. Alp starts the executable directly, without a shell, from the
 plugin directory in the staged checkout. It never detects lockfiles or chooses a package manager.
 
-On install and every update, Paseo resolves the exact Git revision and manifest, runs the declared
+On install and every update, Alp resolves the exact Git revision and manifest, runs the declared
 commands, then validates, compiles, and activates the candidate. It logs each argv command and its
-output in the daemon log. If a command fails, the error includes its output, Paseo discards the
+output in the daemon log. If a command fails, the error includes its output, Alp discards the
 candidate, and the existing installed and running version stays untouched. On a remote daemon, all
 of this happens on the remote daemon host.
 
-Server contributions can write to stdout and stderr with normal Node logging. Paseo adds `[paseo]`
+Server contributions can write to stdout and stderr with normal Node logging. Alp adds `[alp]`
 entries for loading, ready, stopping, and stopped transitions. Compilation and load failures are
 recorded as stderr entries before a subprocess exists. Inspect the recent in-memory
-tail from the host plugin settings or with `paseo plugin logs <id>`. Git preparation commands are
+tail from the host plugin settings or with `alp plugin logs <id>`. Git preparation commands are
 recorded in `$ALP_HOME/daemon.log` before a plugin exists, rather than the plugin log tail. Reload, disable, and process
 failure retain the tail; removing the plugin clears it. Daemon restarts do not retain the tail, but
 structured copies remain in `$ALP_HOME/daemon.log`. Plugin output can contain secrets, so do not
@@ -256,7 +256,7 @@ wiring. Runtime code lives behind directory boundaries:
 Do not put any other code modules in the plugin root.
 
 Shared files import contract helpers and types from `@alp/plugin`. Server handler files import
-`PluginHandlerContext` from `@alp/plugin/server`. Client files import Paseo UI from
+`PluginHandlerContext` from `@alp/plugin/server`. Client files import Alp UI from
 `@alp/plugin/client/ui`. The module provides host-rendered `Icon` and `ProviderIcon`
 components. `Icon` draws a Lucide name from the client's installed icon set, or any `PluginIcon`
 through its `icon` prop; an unknown name or unsafe SVG renders nothing so it cannot break the
@@ -353,11 +353,11 @@ export default function contribute(client: PluginClientContext) {
 ```
 
 The contribution function must return cleanup for resources created by plugin code. Server cleanup
-may be async; Paseo waits for it when stopping the server plugin. Cleanup errors are logged and do
+may be async; Alp waits for it when stopping the server plugin. Cleanup errors are logged and do
 not interrupt host teardown. Client installation retention and disposal follow the public
 [hosts and lifecycle contract](../public-docs/plugins/reference.md#hosts-and-lifecycle).
 
-Paseo owns the route, screen header, icon validation, close action, theme DTO, layout facts,
+Alp owns the route, screen header, icon validation, close action, theme DTO, layout facts,
 and render error boundary. The contributed component owns the complete body below the header.
 The plugin owns the header's text through the screen's `title` (`resolvePluginScreenTitle` in
 `plugins/surface-contribution.ts`). A legacy `addSidebarItem` route (`/sidebar/<id>`) shows the
@@ -374,7 +374,7 @@ params.
 
 RPC and subscription contracts validate inputs, outputs, and events in both the app and plugin
 subprocess. `useRpc` returns a typed async function. Use the host-provided `@tanstack/react-query`
-for request state and caching; Paseo gives each plugin installation its own query client.
+for request state and caching; Alp gives each plugin installation its own query client.
 
 A subscription is a session-owned observation (`plugin-rpc` delivery family): the session that
 subscribed owns its lifetime, so release, disconnect, plugin stop, and reload need no plugin code.
@@ -394,18 +394,18 @@ frame (`0x22`) becomes a synthetic `plugin.rpc.invoke.request` and runs through 
 path, so it is authorized like any other invoke. The author contract, including the native upload
 limit, is in [stream events from the daemon](../public-docs/plugins/reference.md#subscriptions).
 
-`usePaseo()` and the handler's `{ paseo }` context expose the same `PaseoApi`: projects,
+`useAlp()` and the handler's `{ alp }` context expose the same `AlpApi`: projects,
 workspaces, agents, terminals, providers, and daemon config. They do not expose connection lifecycle.
 
-`usePaseo()` is the plugin's one client: `InstalledPlugin.paseo`, created with the installation in
+`useAlp()` is the plugin's one client: `InstalledPlugin.alp`, created with the installation in
 `packages/app/src/plugins/registry.ts` over the host's existing connection and passed to setup as
-`client.paseo`. Authors release their subscriptions in their own cleanup, and teardown (disable,
+`client.alp`. Authors release their subscriptions in their own cleanup, and teardown (disable,
 reload, removal, host removal) disposes the client, which ends the rest; nothing is created or
 disposed per mounted surface. See the
-[public example](../public-docs/plugins/reference.md#use-the-paseo-sdk). Switching the screen's host
-changes both `usePaseo()` and `useRpc()` to that host's installation. An offline selected host fails there and never falls through to another
+[public example](../public-docs/plugins/reference.md#use-the-alp-sdk). Switching the screen's host
+changes both `useAlp()` and `useRpc()` to that host's installation. An offline selected host fails there and never falls through to another
 installation. A server handler owns an IPC-backed daemon session for the life of its subprocess.
-Use plugin RPC for plugin-specific backend behavior that is not a normal Paseo operation.
+Use plugin RPC for plugin-specific backend behavior that is not a normal Alp operation.
 
 Host-targeted clients and discovery are owned by `packages/app/src/plugins/hosts`, with per-installation
 bindings supplied by the bundle loader. Bind the imperative getter to that installation; do not
@@ -427,7 +427,7 @@ Persistence runs after catalog reconstruction without delaying installation. One
 time; while storage is busy, only the newest pending catalog is kept. A failed write leaves the
 in-memory bundles usable, and a later catalog retries persistence.
 
-When the same plugin contribution exists on multiple hosts, Paseo shows it once in the sidebar and
+When the same plugin contribution exists on multiple hosts, Alp shows it once in the sidebar and
 adds a host picker to the screen header. The selected host supplies the bundle, RPC transport, and
 query cache. Explicit SDK targets follow the [host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
 
@@ -457,7 +457,7 @@ workspace sheet uses, so the tab and every embed of one agent share the sync's s
 follows the pane rule: the embed the user last pressed owns Escape and send, while its pane or
 screen is in front.
 
-Command Center callbacks use the selected host's existing `PaseoApi` for normal Paseo operations.
+Command Center callbacks use the selected host's existing `AlpApi` for normal Alp operations.
 They use typed plugin RPC only for plugin-specific backend work. Surface and panel navigation
 belongs to the app; plugins do not receive Expo Router or workspace-layout store access.
 See the public [navigation fields](../public-docs/plugins/reference.md#screens-and-sidebar-items)
@@ -509,7 +509,7 @@ The wrap is never saved on the agent; every open asks the hooks again, and a plu
 reuses the wrap it opened with.
 
 - **Support is a provider property.** The provider snapshot entry carries `launchWrap: true` when the
-  provider can apply a wrap. Read it in `agent.create.before` with `paseo.providers.snapshot()`; an
+  provider can apply a wrap. Read it in `agent.create.before` with `alp.providers.snapshot()`; an
   absent field means unsupported, which is also what a host without this feature reports. Core
   providers declare it in the provider contract table in `provider-registry.ts`; every core provider
   that starts a local harness declares it, and custom ACP providers and providers that extend a core
@@ -527,13 +527,13 @@ reuses the wrap it opened with.
 Once an open selects a wrap, a supported provider runs that session's harness through it or fails
 before starting the harness. Every provider starts through `spawnProcess({ wrap })`, which owns the
 argv and Windows launcher handling; `applyLaunchWrap` covers the launches that do not go through it
-(pty terminals, MCP stdio transports, worktree commands). The wrap also covers what Paseo starts for
-the session: stdio MCP servers Paseo hosts for the agent (OMP, OpenCode v2), Pi's MCP probe, and ACP
+(pty terminals, MCP stdio transports, worktree commands). The wrap also covers what Alp starts for
+the session: stdio MCP servers Alp hosts for the agent (OMP, OpenCode v2), Pi's MCP probe, and ACP
 client terminals. OpenCode shares one server between sessions, so a wrapped session gets a dedicated
 server instead; an explicitly configured external OpenCode server cannot be wrapped and the open
 fails. The guarantee does not cover:
 
-1. Paseo's host terminal tools (`create_terminal`, `send_terminal_keys`) run outside the wrap.
+1. Alp's host terminal tools (`create_terminal`, `send_terminal_keys`) run outside the wrap.
 2. Work before the open hook runs unwrapped: draft command and control discovery, and the catalog
    lookup during create when no model is set.
 3. Host-side operations run unwrapped: availability and capability probes (the ACP connection's
@@ -550,10 +550,10 @@ path shape: a plugin can place a worktree several directories below the default 
 A plugin can also take over worktree creation, removal, and restoration with
 `server.registerWorktreeManager({ create, remove?, restore? })`. It runs after
 `worktree.create.before` and before `worktree.create.after`, with a 120-second timeout matching Git
-worktree commands. Paseo snapshots existing worktree paths before calling `create` so a manager
-cannot adopt a pre-existing directory as Paseo-owned, verifies Git worktree postconditions, records
-`worktreeManagerPluginId` in `paseo/worktree.json` and on the workspace record,
-and skips first-agent branch auto-rename. Removal saves `refs/paseo/kept-commits/<sha>` before
+worktree commands. Alp snapshots existing worktree paths before calling `create` so a manager
+cannot adopt a pre-existing directory as Alp-owned, verifies Git worktree postconditions, records
+`worktreeManagerPluginId` in `alp/worktree.json` and on the workspace record,
+and skips first-agent branch auto-rename. Removal saves `refs/alp/kept-commits/<sha>` before
 calling the owning plugin's `remove`, and `create`, `remove`, and `restore` carry `untrusted` for fork
 change requests; `remove` and `restore` fall back to built-in Git when the plugin declines or is disabled. See the
 [worktree managers reference](../public-docs/plugins/reference.md#worktree-managers) and
@@ -566,7 +566,7 @@ module applies the one-wrap rule to all three wrap hooks. The terminal wrap beco
 `command` and `args` in `withTerminalCreateHook`, so the terminal worker protocol does not change and
 no previous-version adapter is needed. A default-shell terminal resolves the shell there through
 `default-terminal-shell.ts`, which stays apart from `terminal.ts` so the daemon does not load node-pty.
-The wrapped shell starts without Paseo's shell integration, which is why a wrapped script does not
+The wrapped shell starts without Alp's shell integration, which is why a wrapped script does not
 report command completion. A setup or teardown wrap goes in front of the
 `buildStringCommandShellInvocation` argv.
 
@@ -664,7 +664,7 @@ need no change. See [catalogue ownership](providers.md#provider-snapshot-refresh
 Both sides of the provider protocol ignore fields they do not know. A list element of an unknown
 kind, such as a prompt content block, a command kind, or a timeline item, is dropped and the rest of
 the input or event is kept. The daemon drops an event of a kind it does not know and keeps the
-connection open. Paseo supplies the SDK at runtime, so both sides read with the daemon's parser. An
+connection open. Alp supplies the SDK at runtime, so both sides read with the daemon's parser. An
 input the provider must act on still needs a connection capability, as `session.launch_wrap` does.
 
 `send()` resolves after acceptance. Publish operation completion, prompt disposition, turn state,
@@ -718,7 +718,7 @@ owns author workflow, lifecycle, testing, and distribution guidance.
 
 `ProviderRegistration.icon` is a file path relative to the plugin directory, such as `icon.svg`.
 It must resolve inside that directory to a regular file that passes the shared SVG icon rules
-(see [Plugin icons](#plugin-icons)). Paseo reads and validates the file when the plugin starts; the
+(see [Plugin icons](#plugin-icons)). Alp reads and validates the file when the plugin starts; the
 string is never inline SVG or a URL.
 
 ## Usage sources
@@ -791,7 +791,7 @@ panel, and mounts it with a `PluginFile` handle; the panel reads, shows its own 
 and resolves conflicts. The host has no bar and no notion of a panel's views: the Markdown and HTML
 panels own their Preview and Source views, toolbar and editor buffer, and the tab only shows the
 dot a panel sets through `tab.setModified`. Source is the floor for text files no other built-in
-claims, never a candidate beside one. Built-in panels (Markdown, HTML, Image, and Source, Paseo's
+claims, never a candidate beside one. Built-in panels (Markdown, HTML, Image, and Source, Alp's
 editor) take exactly `PluginFilePanelProps`, including params and persisted tab state, so a fix to reading, watching, or writing lands in one place:
 `packages/app/src/file-panels/file/`. Do not add a host-side read or loading gate for one panel;
 make that panel faster instead. Source highlights a large file on native in idle-time slices,
@@ -818,7 +818,7 @@ query, and toast providers inside the surface content. A host menu can hold butt
 installations, so each of its rows and pages resolves its own installation's runtime. Providers
 only around the trigger do not reach those bodies.
 
-Request observation with `client.paseo.agents.list({ subscribe: {} })` and consume the returned
+Request observation with `client.alp.agents.list({ subscribe: {} })` and consume the returned
 `subscription` handle. Plain `list()` and agent/workspace directory `.subscribe(handler)` listeners create no daemon
 demand. Provider and project `subscribe()` calls establish their own demand. On capable daemons, each
 list-and-subscribe call has its own server ID, even for the same query. Older daemons retain
@@ -989,12 +989,12 @@ built-in projection stay unchanged. The app transforms each source item while bu
 model, for both fetched history and live events, before native Markdown splitting and Overview
 tool grouping. Assistant callbacks receive the accumulated source text, never display fragments.
 Live assistant messages use `phase: "streaming"`; committing to history makes them `"complete"`.
-Paseo memoizes by source-item reference and phase and derives replacement IDs from source identity, so
+Alp memoizes by source-item reference and phase and derives replacement IDs from source identity, so
 streaming updates preserve mounted component identity.
 
 `query.itemType` selects one public `AgentTimelineItem.type`. The callback owns any detailed
 recognition and returns plain plugin item objects. `undefined` keeps the source item, `items`
-replaces it, and an empty array removes it. Output `data` must be JSON-compatible. Paseo adds the
+replaces it, and an empty array removes it. Output `data` must be JSON-compatible. Alp adds the
 runtime plugin ID, preserves the source timeline cursor and identity, validates renderer data with
 its Zod schema, and mounts the component inside the normal plugin runtime and error boundary. An
 optional output `id` distinguishes several stable replacements from the same source item; its output
@@ -1018,7 +1018,7 @@ See `plugin-examples/timeline-items` for the complete contract.
 A plugin subprocess can also append a canonical plugin row from a server handler:
 
 ```ts
-await paseo.agents.ref(agentId).timeline.append({
+await alp.agents.ref(agentId).timeline.append({
   type: "plugin",
   id: "review",
   kind: "review-result",
@@ -1040,7 +1040,7 @@ payload that cannot be rendered intact. The daemon advertises this RPC through
 
 `addSlashCommand` registers an agent- or workspace-context command in the composer. The
 callback runs in the app, receives the trimmed text after the command name as `args`, and receives
-the same `paseo`, `rpc`, `openScreen`, workspace, agent, and `workspaceLayout` capabilities as the
+the same `alp`, `rpc`, `openScreen`, workspace, agent, and `workspaceLayout` capabilities as the
 matching Command Center callback.
 
 ```ts
@@ -1055,14 +1055,14 @@ client.addSlashCommand({
 });
 ```
 
-Paseo owns the autocomplete row, input clearing, and error toast. It never sends the command text to
+Alp owns the autocomplete row, input clearing, and error toast. It never sends the command text to
 the agent. Built-in client commands win name and alias collisions, plugin commands win
 provider-command collisions, and the first plugin in stable catalog order wins collisions between
 plugins. Plugin slash commands do not run when the composer has attachments.
 
 ## Contribute composer attachments
 
-Register a declarative attachment source backed by a plugin RPC. Paseo owns the attachment menu,
+Register a declarative attachment source backed by a plugin RPC. Alp owns the attachment menu,
 search picker, drafts, selected pill, and submission. The plugin returns complete text snapshots;
 credentials and vendor API calls stay in the daemon handler.
 
@@ -1112,7 +1112,7 @@ subscription cleanup belongs in the plugin's contribution cleanup when it outliv
 
 ## Contribute a theme
 
-`addTheme` takes a small light or dark palette and a display name. Paseo expands it through the
+`addTheme` takes a small light or dark palette and a display name. Alp expands it through the
 same semantic builders as the built-in themes, so plugins do not depend on the complete app token
 contract. Unistyles needs every theme name at `StyleSheet.configure` time, so
 `packages/app/src/styles/theme.ts` reserves one light and one dark plugin slot. The appearance

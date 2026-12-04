@@ -12,7 +12,7 @@ Managed instances load their configuration from the home’s `config.json` and d
 
 ## Where config lives
 
-By default, Paseo uses `~/.alp` as its home directory. The configuration file is:
+By default, Alp uses `~/.alp` as its home directory. The configuration file is:
 
 ```bash
 ~/.alp/config.json
@@ -24,7 +24,7 @@ You can change the home directory by setting `ALP_HOME` or selecting `--home` on
 
 Managed `start` and Desktop use defaults, then `config.json`. Inherited daemon-setting environment variables are removed from their launches.
 
-Foreground `paseo daemon run`, Docker, and direct supervisor launches apply environment variables after the file. Existing legacy supervisor flags retain their precedence across worker restart. Changing deployment overrides requires stopping and relaunching that deployment. Lists append across sources, including hostnames and CORS origins.
+Foreground `alp daemon run`, Docker, and direct supervisor launches apply environment variables after the file. Existing legacy supervisor flags retain their precedence across worker restart. Changing deployment overrides requires stopping and relaunching that deployment. Lists append across sources, including hostnames and CORS origins.
 
 ## Example
 
@@ -49,9 +49,9 @@ Minimal example that configures listening address, hostnames, and MCP:
 Edit the selected file through the CLI:
 
 ```bash
-paseo daemon config get daemon.listen --home ~/paseo-test
-paseo daemon config set daemon.listen 127.0.0.1:6800 --home ~/paseo-test
-paseo daemon config unset features.webUi.enabled --home ~/paseo-test
+alp daemon config get daemon.listen --home ~/alp-test
+alp daemon config set daemon.listen 127.0.0.1:6800 --home ~/alp-test
+alp daemon config unset features.webUi.enabled --home ~/alp-test
 ```
 
 `get [path]` reports configured values and labels missing fields unset. It does not create a home. `set` parses JSON, otherwise treats the input as a string; `--string` forces a literal string. `--json` selects output format. Use whole-object JSON for dynamic keys containing dots. Unknown paths, invalid values, and invalid existing files are rejected without writing. Passwords use `set-password`.
@@ -61,13 +61,13 @@ A successful edit saves the validated file, then reloads once if the instance is
 After editing `config.json` directly, reload it:
 
 ```bash
-paseo reload
+alp reload
 ```
 
 The daemon validates the complete file before applying anything. It applies runtime-safe changes and lists any settings that still need a restart. If it reports restart-required paths, run:
 
 ```bash
-paseo daemon restart
+alp daemon restart
 ```
 
 Runtime-safe settings include relay enablement, MCP settings, browser tools, hostnames, CORS origins, trusted proxies, Git process limits, agent and terminal profiles, provider definitions, metadata generation, the app base URL, provider catalog timeout, and the global plugin switch. Removing one of these settings applies its omitted-field behavior; removing a provider removes it from future launches.
@@ -84,22 +84,22 @@ Set `daemon.listen` to one TCP address or a comma-separated list of TCP addresse
 `127.0.0.1:6868,100.101.102.103:6868`. A Unix socket or named pipe path is always one address, even
 if it contains a comma. `ALP_LISTEN` and `--listen` accept the same forms.
 
-The first address is the main listener. Restart after changing it. Run `paseo reload` to
+The first address is the main listener. Restart after changing it. Run `alp reload` to
 apply changes to extra TCP listeners while the daemon is running. The daemon retries
-extra addresses that are unavailable and reports their state in `paseo daemon status`.
+extra addresses that are unavailable and reports their state in `alp daemon status`.
 Removing an extra address disconnects clients using it.
 
 Use a single address before downgrading to a daemon version that predates listen lists.
 
 ## Agent providers
 
-Agent providers, both the first-class ones Paseo ships with and custom entries you add under `agents.providers`, are documented on their own page.
+Agent providers, both the first-class ones Alp ships with and custom entries you add under `agents.providers`, are documented on their own page.
 
-See [Providers](/docs/providers) for the mental model and [Supported providers](/docs/supported-providers) for the full list of agents Paseo can launch. For pointing Claude at Anthropic-compatible endpoints (Z.AI, Alibaba/Qwen), multiple profiles, custom binaries, ACP agents, and the `additionalModels` merge behavior, see [Custom providers](/docs/custom-providers). The full field reference lives on GitHub at [docs/custom-providers.md](https://github.com/getpaseo/paseo/blob/main/docs/custom-providers.md).
+See [Providers](/docs/providers) for the mental model and [Supported providers](/docs/supported-providers) for the full list of agents Alp can launch. For pointing Claude at Anthropic-compatible endpoints (Z.AI, Alibaba/Qwen), multiple profiles, custom binaries, ACP agents, and the `additionalModels` merge behavior, see [Custom providers](/docs/custom-providers). The full field reference lives on GitHub at [docs/custom-providers.md](https://github.com/getpaseo/paseo/blob/main/docs/custom-providers.md).
 
 ## Idle runtimes
 
-Paseo releases resumable idle agent processes after one hour when its daemon baseline allows
+Alp releases resumable idle agent processes after one hour when its daemon baseline allows
 cleanup and any implemented provider check agrees. Your next prompt resumes the same conversation. Disable this
 for the entire host by turning off **Release idle agents** in **Settings → Host → Daemon**, or with:
 
@@ -120,12 +120,12 @@ New worktrees are created under `$ALP_HOME/worktrees` by default. To place new w
 ```json
 {
   "worktrees": {
-    "root": "/mnt/fast/paseo-worktrees"
+    "root": "/mnt/fast/alp-worktrees"
   }
 }
 ```
 
-Relative paths are resolved against `ALP_HOME`. Existing worktrees remain where they are; changing this setting only changes where Paseo creates and discovers Paseo-managed worktrees going forward.
+Relative paths are resolved against `ALP_HOME`. Existing worktrees remain where they are; changing this setting only changes where Alp creates and discovers Alp-managed worktrees going forward.
 
 ## Voice
 
@@ -140,14 +140,14 @@ The daemon can serve the browser web client from the same HTTP server. This is e
 Enable it from the CLI:
 
 ```bash
-paseo daemon config set features.webUi.enabled true
-paseo daemon start
+alp daemon config set features.webUi.enabled true
+alp daemon start
 ```
 
 Or set the environment variable:
 
 ```bash
-ALP_WEB_UI_ENABLED=true paseo daemon run
+ALP_WEB_UI_ENABLED=true alp daemon run
 ```
 
 Or persist it in `config.json`:
@@ -200,15 +200,15 @@ You can require a password to connect to the daemon. When set, all HTTP and WebS
 The easiest way to set a password is with the CLI:
 
 ```bash
-paseo daemon set-password
+alp daemon set-password
 ```
 
-This prompts for a password, writes the bcrypt hash to `config.json`, and tells you to restart the daemon. Authentication is a startup setting, so `paseo reload` will also report it as restart-required.
+This prompts for a password, writes the bcrypt hash to `config.json`, and tells you to restart the daemon. Authentication is a startup setting, so `alp reload` will also report it as restart-required.
 
 Alternatively, set the `ALP_PASSWORD` environment variable (plaintext, hashed automatically at startup):
 
 ```bash
-ALP_PASSWORD=my-secret paseo daemon start
+ALP_PASSWORD=my-secret alp daemon start
 ```
 
 Or write the hash directly in `config.json`:
@@ -232,14 +232,14 @@ The CLI picks up a password from, in order:
 1. The `password` query parameter on a `tcp://` host URI:
 
    ```bash
-   paseo --host "tcp://192.168.1.10:6868?password=my-secret" ls
+   alp --host "tcp://192.168.1.10:6868?password=my-secret" ls
    ```
 
 2. The `ALP_PASSWORD` environment variable, used as a fallback when the host carries no embedded password (works for `localhost:6868`, bare `host:port`, or `tcp://` hosts without a `password=` query):
 
    ```bash
-   ALP_PASSWORD=my-secret paseo ls
-   ALP_PASSWORD=my-secret paseo --host 192.168.1.10:6868 ls
+   ALP_PASSWORD=my-secret alp ls
+   ALP_PASSWORD=my-secret alp --host 192.168.1.10:6868 ls
    ```
 
 A `password=` in the URI always wins over the env var, so you can keep `ALP_PASSWORD` set globally and still target a different daemon by spelling its password into the URI.
@@ -248,7 +248,7 @@ In the mobile app, enter the password in the direct connection setup screen.
 
 ## Relay
 
-New homes write `daemon.relay.enabled: false`. Paseo asks before enabling relay when you pair a device; existing homes keep their saved value. See [Connectivity](/docs/connectivity) to choose and configure a connection method, and [Security](/docs/security) for the relay encryption model.
+New homes write `daemon.relay.enabled: false`. Alp asks before enabling relay when you pair a device; existing homes keep their saved value. See [Connectivity](/docs/connectivity) to choose and configure a connection method, and [Security](/docs/security) for the relay encryption model.
 
 Set the persisted value in `config.json`:
 
@@ -262,11 +262,11 @@ Set the persisted value in `config.json`:
 }
 ```
 
-`ALP_RELAY_ENABLED=true|false` overrides the file for a foreground deployment. Managed `start` uses the file. End and relaunch a deployment to remove its override before changing relay from the app or `paseo daemon pair --relay`.
+`ALP_RELAY_ENABLED=true|false` overrides the file for a foreground deployment. Managed `start` uses the file. End and relaunch a deployment to remove its override before changing relay from the app or `alp daemon pair --relay`.
 
 ## Common env vars
 
-- `ALP_HOME`, set Paseo home directory
+- `ALP_HOME`, set Alp home directory
 - `ALP_HOST`, set the daemon target for CLI commands
 - `ALP_PASSWORD`, on the daemon, the password to require (plaintext, hashed at startup); on the CLI, the password used to connect when the host URI doesn't include one
 - `ALP_LISTEN`, override `daemon.listen`

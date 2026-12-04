@@ -57,7 +57,7 @@ Callout crops are in native capture pixels. To find them, overlay a 100 px grid 
 
 ## Recapture
 
-1. Stage the demo host. It runs an in-process daemon on port 7791 with scripted Claude Code and Codex clients, a local clone of this repository as the `paseo` project, real worktrees, and a terminal in the hero worktree:
+1. Stage the demo host. It runs an in-process daemon on port 7791 with scripted Claude Code and Codex clients, a local clone of this repository as the `alp` project, real worktrees, and a terminal in the hero worktree:
 
    ```sh
    npx tsx assets/store-screenshots/demo/stage.mts

@@ -119,7 +119,7 @@ function Download() {
 
           {!onBeta && (
             <PlatformRow icon={TerminalIcon} label="Homebrew">
-              <CodeBlock size="sm">brew install --cask paseo</CodeBlock>
+              <CodeBlock size="sm">brew install --cask alp</CodeBlock>
             </PlatformRow>
           )}
 
@@ -206,9 +206,7 @@ function Download() {
         <div className="divide-y divide-border">
           <PlatformRow icon={TerminalIcon} label="npm">
             <CodeBlock size="sm">
-              {onBeta
-                ? "npm install -g @alp/cli@beta && paseo"
-                : "npm install -g @alp/cli && paseo"}
+              {onBeta ? "npm install -g @alp/cli@beta && alp" : "npm install -g @alp/cli && alp"}
             </CodeBlock>
           </PlatformRow>
 

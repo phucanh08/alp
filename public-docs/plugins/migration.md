@@ -8,7 +8,7 @@ category: Plugins
 
 # Migrate a plugin to runtime entries
 
-Use this guide to update plugins written for Paseo 0.7 or earlier to the current client/server entry format, introduced in 0.8.
+Use this guide to update plugins written for Alp 0.7 or earlier to the current client/server entry format, introduced in 0.8.
 
 Give this page to a coding agent with the plugin directory as its working directory. Execute the
 steps in order. Do not keep a compatibility entry.
@@ -19,7 +19,7 @@ Start from the old shape:
 
 ```text
 my-plugin/
-  paseo-plugin.json
+  alp-plugin.json
   package.json
   tsconfig.json
   index.ts
@@ -32,7 +32,7 @@ The finished shape is:
 
 ```text
 my-plugin/
-  paseo-plugin.json
+  alp-plugin.json
   package.json
   tsconfig.json
   index.client.tsx
@@ -55,8 +55,8 @@ Apply these rules exactly:
 4. Move every `name.shared.ts` or `name.shared.tsx` to `shared/name.ts` or `shared/name.tsx`.
 5. Preserve nested feature directories under the matching runtime directory.
 6. Update relative imports after every move.
-7. Keep `paseo-plugin.json`, `package.json`, and `tsconfig.json` at the root.
-8. Delete the old root entry. Paseo does not load it.
+7. Keep `alp-plugin.json`, `package.json`, and `tsconfig.json` at the root.
+8. Delete the old root entry. Alp does not load it.
 
 The directories are the compiler boundaries. A file beneath `client/` compiles only into the app
 bundle, a file beneath `server/` only into the daemon bundle, and `shared/` into both. Filename
@@ -99,7 +99,7 @@ working. A `/plugin/<plugin>/sidebar/<id>` link, and the older `/plugin/<plugin>
 `addSidebarItem` with that `id`, or else the screen with that `id`.
 
 Import `PluginClientContext` from `@alp/plugin/client` and `PluginServerContext` from
-`@alp/plugin/server`. Remove imports of the old context type. Client registrations return idempotent removal functions, except header buttons and composer pills, which return `{ update, remove }` handles. Preserve any remover the plugin calls before teardown; Paseo removes outstanding
+`@alp/plugin/server`. Remove imports of the old context type. Client registrations return idempotent removal functions, except header buttons and composer pills, which return `{ update, remove }` handles. Preserve any remover the plugin calls before teardown; Alp removes outstanding
 registrations after the entry cleanup runs.
 
 ### Panel props in 0.13
@@ -154,7 +154,7 @@ popovers add a chevron. See [buttons](./reference.md#button-descriptor) for menu
 
 ## 4. Separate imports
 
-Move hooks (`usePaseo`, `useRpc`, `useSettings`, `useAgent`, `useWorkspace`) and client contribution
+Move hooks (`useAlp`, `useRpc`, `useSettings`, `useAgent`, `useWorkspace`) and client contribution
 types from `@alp/plugin` to `@alp/plugin/client`. Move `Icon` to
 `@alp/plugin/client/ui`. Import server contexts and lifecycle contracts from
 `@alp/plugin/server`. Shared helpers (`defineRpc`, `defineSettings`, `defineAttachmentSource`),
@@ -171,8 +171,8 @@ Move the remaining SDK subpaths under their runtime owner:
 | `@alp/plugin/provider`            | `@alp/plugin/server/provider` |
 | `@alp/plugin/acp`                 | `@alp/plugin/server/acp`      |
 
-The pre-0.8 entries and the old `@paseo/plugin` scope are removed. `/client/host` is private to
-Paseo's app integration and is never a plugin-author import.
+The pre-0.8 entries and the old `@alp/plugin` scope are removed. `/client/host` is private to
+Alp's app integration and is never a plugin-author import.
 
 The client entry imports only `client/`, `shared/`, and client-safe packages. The server entry imports
 only `server/`, `shared/`, and server-safe packages. A `node:` import in the client entry or anything
@@ -181,7 +181,7 @@ its registration; that registration belongs in the client entry.
 
 ### UI imports in v0.13
 
-Use `/client/ui` for all Paseo UI components and UI hooks. The deprecated
+Use `/client/ui` for all Alp UI components and UI hooks. The deprecated
 `/client/react-native` entry retains `useRevealedText(text, phase): string` for 0.12 plugins
 until removal after 2027-04-20. The hook is deprecated and is not exported from `/client/ui`.
 
@@ -192,7 +192,7 @@ Use `SettingsSection` for plugin settings headings; `SettingsGroup` is deprecate
 ### Provider options in v0.15
 
 A provider plugin has one configuration record, `providerOptions`, and describes which keys get a
-composer control. A provider that still reports `settings` keeps working through v0.15: Paseo reads each
+composer control. A provider that still reports `settings` keeps working through v0.15: Alp reads each
 setting `id` as an option key and each `value` as that option, and sends changes in both
 `changes.providerOptions` and `changes.settings`. Remove `settings` before the shim is deleted after
 2027-05-01.
@@ -215,7 +215,7 @@ setting `id` as an option key and each `value` as that option, and sends changes
 A plugin that reads `event.timeline` now fails typecheck. Read the turn from the agent instead:
 
 ```ts
-const turn = await context.paseo.agents
+const turn = await context.alp.agents
   .ref(event.agent.id)
   .timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
 const items = turn.entries.filter((entry) => entry.turnId === event.turnId).map(({ item }) => item);
@@ -246,7 +246,7 @@ outside the workspace, call `navigation.openWorkspace` after `open`.
 | Compiler or load error                                                                                                     | Meaning and fix                                                                                                           |
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `This plugin has no requirements.paseo`                                                                                    | Complete the migration and declare the range in step 7.                                                                   |
-| `This plugin was made for an older version of Paseo`                                                                       | The directory still has only the old root entry. Create a runtime entry, move registrations, then delete the old file.    |
+| `This plugin was made for an older version of Alp`                                                                         | The directory still has only the old root entry. Create a runtime entry, move registrations, then delete the old file.    |
 | `Plugin entry points are missing: expected index.client.ts or index.client.tsx and/or index.server.ts or index.server.tsx` | No supported entry exists. Add at least one exact filename.                                                               |
 | `server-only module cannot be imported into the plugin client bundle: <file>`                                              | A client import reaches `server/`. Move the call behind an RPC and import its contract from `shared/`.                    |
 | `client-only module cannot be imported into the plugin server bundle: <file>`                                              | A server import reaches `client/`. Move that registration and import to the client entry.                                 |
@@ -365,9 +365,9 @@ Import path changes inside the moved files:
 calls it directly and returns its cleanup. A plugin whose `addClientSide` callback also registered
 pills or subscriptions keeps that code; only the wrapper goes away.
 
-## 7. Declare the Paseo requirement
+## 7. Declare the Alp requirement
 
-After migrating the entries and imports, add the minimum runtime version to `paseo-plugin.json`:
+After migrating the entries and imports, add the minimum runtime version to `alp-plugin.json`:
 
 ```json
 {
@@ -376,7 +376,7 @@ After migrating the entries and imports, add the minimum runtime version to `pas
 }
 ```
 
-Keep your existing ID and build commands. Missing `requirements.paseo` means `<0.8.0`, so Paseo 0.8 and later
+Keep your existing ID and build commands. Missing `requirements.paseo` means `<0.8.0`, so Alp 0.8 and later
 reject the plugin even if its files have been moved. Adding the field alone does not migrate the
 code. Update the local `@alp/plugin` development dependency to the version you target and
 reinstall dependencies before typechecking.
@@ -389,8 +389,8 @@ Run:
 
 ```bash
 npm run typecheck
-paseo plugin reload <plugin-id>
-paseo plugin ls
+alp plugin reload <plugin-id>
+alp plugin ls
 ```
 
 Require `running` with no error. Exercise every contribution. For plugins with RPCs, call the client

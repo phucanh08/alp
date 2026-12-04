@@ -6,7 +6,7 @@ nav: 迁移
 
 # 把插件迁移到运行时入口 {#migrate-a-plugin-to-runtime-entries}
 
-本指南用于把为 Paseo 0.7 或更早版本编写的插件，更新为 0.8 引入的当前客户端/服务端入口格式。
+本指南用于把为 Alp 0.7 或更早版本编写的插件，更新为 0.8 引入的当前客户端/服务端入口格式。
 
 把本页交给一个编程 Agent，并以插件目录作为它的工作目录。按顺序执行各个步骤。不要保留兼容入口。
 
@@ -16,7 +16,7 @@ nav: 迁移
 
 ```text
 my-plugin/
-  paseo-plugin.json
+  alp-plugin.json
   package.json
   tsconfig.json
   index.ts
@@ -29,7 +29,7 @@ my-plugin/
 
 ```text
 my-plugin/
-  paseo-plugin.json
+  alp-plugin.json
   package.json
   tsconfig.json
   index.client.tsx
@@ -51,8 +51,8 @@ my-plugin/
 4. 把每个 `name.shared.ts` 或 `name.shared.tsx` 移动到 `shared/name.ts` 或 `shared/name.tsx`。
 5. 在对应的运行时目录下保留嵌套的功能目录。
 6. 每次移动后更新相对导入路径。
-7. 把 `paseo-plugin.json`、`package.json` 和 `tsconfig.json` 保留在根目录。
-8. 删除旧的根入口。Paseo 不会加载它。
+7. 把 `alp-plugin.json`、`package.json` 和 `tsconfig.json` 保留在根目录。
+8. 删除旧的根入口。Alp 不会加载它。
 
 这些目录就是编译器的边界。`client/` 下的文件只编译进应用的包，`server/` 下的文件只编译进 daemon 的包，`shared/` 则编译进两者。`*.client.tsx` 之类的文件名后缀不再有任何含义，留在插件根目录的代码模块会导致编译错误。
 
@@ -88,7 +88,7 @@ my-plugin/
 
 用原 `addSidebarItem` 项的 `id` 注册替代它的界面，这样已保存的链接仍然有效。`/plugin/<plugin>/sidebar/<id>` 链接以及更早的 `/plugin/<plugin>/<id>` 链接，会打开具有该 `id` 的 `addSidebarItem`，否则打开具有该 `id` 的界面。
 
-从 `@alp/plugin/client` 导入 `PluginClientContext`，从 `@alp/plugin/server` 导入 `PluginServerContext`。删除对旧 context 类型的导入。客户端注册返回幂等的移除函数，但标题栏按钮和 Composer 标签除外，它们返回 `{ update, remove }` 句柄。保留插件在销毁之前调用的所有移除函数；入口的清理函数运行后，Paseo 会移除尚未移除的注册。
+从 `@alp/plugin/client` 导入 `PluginClientContext`，从 `@alp/plugin/server` 导入 `PluginServerContext`。删除对旧 context 类型的导入。客户端注册返回幂等的移除函数，但标题栏按钮和 Composer 标签除外，它们返回 `{ update, remove }` 句柄。保留插件在销毁之前调用的所有移除函数；入口的清理函数运行后，Alp 会移除尚未移除的注册。
 
 ### 0.13 的面板属性 {#panel-props-in-013}
 
@@ -134,7 +134,7 @@ pill.remove();
 
 ## 4. 拆分导入 {#4-separate-imports}
 
-把 hook（`usePaseo`、`useRpc`、`useSettings`、`useAgent`、`useWorkspace`）和客户端贡献类型从 `@alp/plugin` 移到 `@alp/plugin/client`。把 `Icon` 移到 `@alp/plugin/client/ui`。从 `@alp/plugin/server` 导入服务端 context 和生命周期契约。共享的辅助函数（`defineRpc`、`defineSettings`、`defineAttachmentSource`）、schema 和普通数据类型保留在根入口。这些规则同样适用于类型导入。完整的契约见[运行时模块](reference#runtime-modules)。
+把 hook（`useAlp`、`useRpc`、`useSettings`、`useAgent`、`useWorkspace`）和客户端贡献类型从 `@alp/plugin` 移到 `@alp/plugin/client`。把 `Icon` 移到 `@alp/plugin/client/ui`。从 `@alp/plugin/server` 导入服务端 context 和生命周期契约。共享的辅助函数（`defineRpc`、`defineSettings`、`defineAttachmentSource`）、schema 和普通数据类型保留在根入口。这些规则同样适用于类型导入。完整的契约见[运行时模块](reference#runtime-modules)。
 
 把其余的 SDK 子路径移到它们所属的运行时下：
 
@@ -146,19 +146,19 @@ pill.remove();
 | `@alp/plugin/provider`            | `@alp/plugin/server/provider` |
 | `@alp/plugin/acp`                 | `@alp/plugin/server/acp`      |
 
-0.8 之前的入口和旧的 `@paseo/plugin` scope 已被移除。`/client/host` 是 Paseo 应用集成的私有模块，插件作者从不导入它。
+0.8 之前的入口和旧的 `@alp/plugin` scope 已被移除。`/client/host` 是 Alp 应用集成的私有模块，插件作者从不导入它。
 
 客户端入口只导入 `client/`、`shared/` 和可在客户端安全使用的包。服务端入口只导入 `server/`、`shared/` 和可在服务端安全使用的包。在客户端入口或从它可达的任何代码中导入 `node:` 模块都会导致编译错误。不要仅仅为了接线注册而把组件导入服务端入口；那项注册属于客户端入口。
 
 ### v0.13 中的 UI 导入 {#ui-imports-in-v013}
 
-所有 Paseo UI 组件和 UI hook 都从 `/client/ui` 导入。之前的入口作为未写入文档的兼容别名保留到 2027-04-20。
+所有 Alp UI 组件和 UI hook 都从 `/client/ui` 导入。之前的入口作为未写入文档的兼容别名保留到 2027-04-20。
 
 对于逐步显示的时间线文本，把 `useRevealedText(text, phase)` 及其外层的 `Text` 换成 `/client/ui` 中的 `<StreamedText text={text} phase={phase} style={style} />`。插件设置的标题使用 `SettingsSection`；`SettingsGroup` 已弃用。
 
 ### v0.15 中的 Provider 选项 {#provider-options-in-v015}
 
-Provider 插件只有一个配置记录 `providerOptions`，并用控件描述哪些键显示在 Composer 中。仍然报告 `settings` 的 Provider 在 v0.15 中继续可用：Paseo 把每个 setting 的 `id` 当作选项键，把 `value` 当作该选项的值，并同时在 `changes.providerOptions` 和 `changes.settings` 中发送修改。请在 2027-05-01 之后兼容层被删除之前移除 `settings`。
+Provider 插件只有一个配置记录 `providerOptions`，并用控件描述哪些键显示在 Composer 中。仍然报告 `settings` 的 Provider 在 v0.15 中继续可用：Alp 把每个 setting 的 `id` 当作选项键，把 `value` 当作该选项的值，并同时在 `changes.providerOptions` 和 `changes.settings` 中发送修改。请在 2027-05-01 之后兼容层被删除之前移除 `settings`。
 
 | 之前的 API                                        | 替代方式                                                        |
 | ------------------------------------------------- | --------------------------------------------------------------- |
@@ -177,7 +177,7 @@ Provider 插件只有一个配置记录 `providerOptions`，并用控件描述�
 自 v0.13 起，`agent.turn.after` 发送的 `timeline` 始终为空，SDK 类型也不再声明它。读取 `event.timeline` 的插件现在无法通过类型检查。请改为从 Agent 读取本轮：
 
 ```ts
-const turn = await context.paseo.agents
+const turn = await context.alp.agents
   .ref(event.agent.id)
   .timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
 const items = turn.entries.filter((entry) => entry.turnId === event.turnId).map(({ item }) => item);
@@ -206,7 +206,7 @@ const items = turn.entries.filter((entry) => entry.turnId === event.turnId).map(
 | 编译器或加载错误                                                                                                           | 含义与修复方法                                                                                     |
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `This plugin has no requirements.paseo`                                                                                    | 完成迁移，并按第 7 步声明版本范围。                                                                |
-| `This plugin was made for an older version of Paseo`                                                                       | 目录中仍然只有旧的根入口。创建一个运行时入口，迁移注册，然后删除旧文件。                           |
+| `This plugin was made for an older version of Alp`                                                                         | 目录中仍然只有旧的根入口。创建一个运行时入口，迁移注册，然后删除旧文件。                           |
 | `Plugin entry points are missing: expected index.client.ts or index.client.tsx and/or index.server.ts or index.server.tsx` | 不存在受支持的入口。至少添加一个文件名完全匹配的入口。                                             |
 | `server-only module cannot be imported into the plugin client bundle: <file>`                                              | 某个客户端导入触及了 `server/`。把这个调用移到 RPC 之后，并从 `shared/` 导入它的契约。             |
 | `client-only module cannot be imported into the plugin server bundle: <file>`                                              | 某个服务端导入触及了 `client/`。把那项注册及其导入移到客户端入口。                                 |
@@ -323,9 +323,9 @@ export default function contribute(server: PluginServerContext) {
 
 `contributeClient` 原本就接收 `PluginClientContext` 并返回清理函数，因此客户端入口直接调用它并返回它的清理函数。如果插件的 `addClientSide` 回调还注册了标签或订阅，请保留那些代码；只去掉外层包装。
 
-## 7. 声明 Paseo 版本要求 {#7-declare-the-paseo-requirement}
+## 7. 声明 Alp 版本要求 {#7-declare-the-alp-requirement}
 
-迁移完入口和导入后，在 `paseo-plugin.json` 中添加最低运行时版本：
+迁移完入口和导入后，在 `alp-plugin.json` 中添加最低运行时版本：
 
 ```json
 {
@@ -334,7 +334,7 @@ export default function contribute(server: PluginServerContext) {
 }
 ```
 
-保留你现有的 ID 和构建命令。缺少 `requirements.paseo` 表示 `<0.8.0`，因此即使文件已经移动，Paseo 0.8 及更高版本也会拒绝该插件。仅仅添加这个字段并不会迁移代码。请把本地的 `@alp/plugin` 开发依赖更新到你的目标版本，并在类型检查之前重新安装依赖。
+保留你现有的 ID 和构建命令。缺少 `requirements.paseo` 表示 `<0.8.0`，因此即使文件已经移动，Alp 0.8 及更高版本也会拒绝该插件。仅仅添加这个字段并不会迁移代码。请把本地的 `@alp/plugin` 开发依赖更新到你的目标版本，并在类型检查之前重新安装依赖。
 
 版本范围和预发布版本的语义见[版本要求](reference#requirements)。
 
@@ -344,8 +344,8 @@ export default function contribute(server: PluginServerContext) {
 
 ```bash
 npm run typecheck
-paseo plugin reload <plugin-id>
-paseo plugin ls
+alp plugin reload <plugin-id>
+alp plugin ls
 ```
 
 确认状态为 `running` 且没有错误。试用每一项贡献。对于带 RPC 的插件，调用客户端操作并验证服务端结果。对于只有客户端的插件，确认贡献在没有服务端进程的情况下也能加载。对任何保存下来的注册移除函数调用两次，验证第二次调用不产生任何效果。

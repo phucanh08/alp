@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
-import { LetterTile, PaseoTile } from "./atoms";
+import { LetterTile, AlpTile } from "./atoms";
 
 // Icons passed as props are hoisted so they are not rebuilt on every render.
 const NEW_WORKSPACE_ICON = <Plus size={19} strokeWidth={2} />;
@@ -63,11 +63,11 @@ interface RowData {
 }
 
 /** The workspace project icon — the same filled tile as the pinned rows, with
- * an optional running dot. Uses PaseoTile so pinned and workspace icons match. */
+ * an optional running dot. Uses AlpTile so pinned and workspace icons match. */
 function WorkspaceGlyph({ running, white }: { running?: boolean; white?: boolean }) {
   return (
     <span className="relative flex size-[18px] items-center justify-center">
-      {white ? <span className="size-[18px] rounded-[5px] bg-mock-fg" /> : <PaseoTile />}
+      {white ? <span className="size-[18px] rounded-[5px] bg-mock-fg" /> : <AlpTile />}
       {running ? (
         <span className="absolute -right-[1px] -bottom-[1px] size-[7px] rounded-full border-[1.5px] border-mock-surface0 bg-mock-dot-running" />
       ) : null}
@@ -145,7 +145,7 @@ const READY: RowData[] = [
   {
     key: "alp-homepage",
     icon: <WorkspaceGlyph />,
-    title: "Paseo homepage",
+    title: "Alp homepage",
     time: "now",
     pr: "3981",
     passed: true,

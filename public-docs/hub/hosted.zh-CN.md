@@ -1,12 +1,12 @@
 ---
 title: 托管 Hub
-description: 使用托管版 Paseo Hub 服务，或自托管同一套开源软件。
+description: 使用托管版 Alp Hub 服务，或自托管同一套开源软件。
 nav: 托管
 ---
 
 # 托管 Hub {#hosted-hub}
 
-[Paseo Hub](https://hub.paseo.sh) 是托管服务。创建账号后，你的组织默认使用 Free 方案，包含 1 个席位和每月 Agent 运行额度，无需绑卡且不会过期。需要无限运行次数、更多席位或团队邀请时，可在 **Settings → Billing** 中升级到 Pro。
+[Alp Hub](https://hub.paseo.sh) 是托管服务。创建账号后，你的组织默认使用 Free 方案，包含 1 个席位和每月 Agent 运行额度，无需绑卡且不会过期。需要无限运行次数、更多席位或团队邀请时，可在 **Settings → Billing** 中升级到 Pro。
 
 Free 和 Pro 方案均包含托管的 GitHub、Linear、Slack、Discord、定时任务和入站 webhook。最新价格和方案额度见 [Hub 页面](/hub)。
 

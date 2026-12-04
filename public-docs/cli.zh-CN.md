@@ -1,25 +1,25 @@
 ---
 title: CLI 参考
-description: "Paseo CLI 参考：在终端中管理项目、工作区、Agent、插件、脚本、定时任务、daemon 和权限。"
+description: "Alp CLI 参考：在终端中管理项目、工作区、Agent、插件、脚本、定时任务、daemon 和权限。"
 nav: CLI 参考
 ---
 
 # CLI 参考 {#cli-reference}
 
-Paseo CLI 让你在终端中管理 Agent。它与 daemon 的 API 提供的接口相同，因此能在应用中做的事，都可以在命令行中完成。
+Alp CLI 让你在终端中管理 Agent。它与 daemon 的 API 提供的接口相同，因此能在应用中做的事，都可以在命令行中完成。
 
-> **Agent 编排**：你可以让编程 Agent 使用 Paseo CLI 启动和管理其他 Agent。Paseo 会识别发起调用的 Agent，因此通过 CLI 创建的执行者与通过 MCP 创建的执行者获得相同的工作区和父级默认值。
+> **Agent 编排**：你可以让编程 Agent 使用 Alp CLI 启动和管理其他 Agent。Alp 会识别发起调用的 Agent，因此通过 CLI 创建的执行者与通过 MCP 创建的执行者获得相同的工作区和父级默认值。
 
 ## 速查 {#quick-reference}
 
 ```bash
-paseo run "fix the tests"            # Start an agent
-paseo ls                             # List running agents
-paseo attach <id>                    # Stream agent output
-paseo send <id> "also fix linting"   # Send follow-up task
-paseo logs <id>                      # View agent timeline
-paseo stop <id>                      # Stop an agent
-paseo usage                          # Show account quotas and balances
+alp run "fix the tests"            # Start an agent
+alp ls                             # List running agents
+alp attach <id>                    # Stream agent output
+alp send <id> "also fix linting"   # Send follow-up task
+alp logs <id>                      # View agent timeline
+alp stop <id>                      # Stop an agent
+alp usage                          # Show account quotas and balances
 ```
 
 ## 账号用量 {#account-usage}
@@ -27,14 +27,14 @@ paseo usage                          # Show account quotas and balances
 显示主机用量来源中的账号配额和余额：
 
 ```bash
-paseo usage
-paseo usage ls --refresh
-paseo usage ls --agent <agent-id>
-paseo usage inspect <report-id>
-paseo usage inspect <report-id> --refresh
+alp usage
+alp usage ls --refresh
+alp usage ls --agent <agent-id>
+alp usage inspect <report-id>
+alp usage inspect <report-id> --refresh
 ```
 
-`paseo usage` 等同于 `paseo usage ls`。摘要按账号对时间窗口和余额分组，并显示报告 ID、来源和账号标签、状态以及获取时间戳。缺失的值显示为 `-`；不可用和失败的报告会附带原因。
+`alp usage` 等同于 `alp usage ls`。摘要按账号对时间窗口和余额分组，并显示报告 ID、来源和账号标签、状态以及获取时间戳。缺失的值显示为 `-`；不可用和失败的报告会附带原因。
 
 把列表中的完整报告 ID 复制到 `inspect` 中，可以查看重置时间、余额和单位、套餐详情、提供的预测，以及附带恢复说明的登录失败信息。报告 ID 需要完全匹配。
 
@@ -45,9 +45,9 @@ paseo usage inspect <report-id> --refresh
 ### 在脚本中使用用量 {#usage-in-scripts}
 
 ```bash
-paseo usage ls --json
-paseo usage inspect <report-id> --json
-paseo usage ls --quiet
+alp usage ls --json
+alp usage inspect <report-id> --json
+alp usage ls --quiet
 ```
 
 列表的 JSON 始终是一个数组，没有返回报告时为 `[]`。inspect 的 JSON 是一个报告条目。每个条目包含 `id`、`sourceId`、`sourceLabel`、`account`、`fetchedAt` 和一个嵌套的 `report`。访问其数据之前，请先读取 `report.status`：
@@ -67,14 +67,14 @@ paseo usage ls --quiet
 `--host` 选择要管理其已保存连接的 daemon。请用注册项的 `registrationId`，不要用标签。
 
 ```sh
-paseo --host localhost:6868 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
-paseo --host localhost:6868 host ls --json
-paseo --host localhost:6868 host inspect hst_123
-paseo --host localhost:6868 host update hst_123 --meta team=tools --remove-meta obsolete
-paseo --host localhost:6868 host update hst_123 --connection 'ssh://deploy@new-address'
-paseo --host localhost:6868 host disable hst_123
-paseo --host localhost:6868 host enable hst_123
-paseo --host localhost:6868 host rm hst_123
+alp --host localhost:6868 host add 'ssh://deploy@build-box' --label build-box --meta team=infra
+alp --host localhost:6868 host ls --json
+alp --host localhost:6868 host inspect hst_123
+alp --host localhost:6868 host update hst_123 --meta team=tools --remove-meta obsolete
+alp --host localhost:6868 host update hst_123 --connection 'ssh://deploy@new-address'
+alp --host localhost:6868 host disable hst_123
+alp --host localhost:6868 host enable hst_123
+alp --host localhost:6868 host rm hst_123
 ```
 
 `add` 接受 TCP/主机和端口、`ws://`/`wss://`、本地 socket/管道、SSH，以及 relay/配对 URL。
@@ -91,37 +91,37 @@ JSON 输出不会包含连接凭据。
 让 daemon 检查它实际使用的 Provider 环境：
 
 ```bash
-paseo provider diagnostic claude
-paseo provider diagnostic codex --json
-paseo --host devbox:6868 provider diagnostic opencode
+alp provider diagnostic claude
+alp provider diagnostic codex --json
+alp --host devbox:6868 provider diagnostic opencode
 ```
 
 诊断信息包括配置的命令、daemon 的 `PATH` 和 shell、匹配到的二进制文件、解析出的路径、版本、模型数量和 Provider 状态。对于远程 daemon，请使用全局的 `--host` 选项。这与 **设置 → 你的主机 → Providers → 对应 Provider → 诊断报告** 下显示的诊断相同。
 
 ## 运行 Agent {#running-agents}
 
-使用 `paseo run` 启动一个带任务的新 Agent：
+使用 `alp run` 启动一个带任务的新 Agent：
 
 ```bash
-paseo run "implement user authentication"
-paseo run --provider codex "refactor the API layer"
-paseo run --no-wait "run the focused test suite"
-paseo run --output-schema schema.json "name this branch"
-paseo run --new-workspace worktree --worktree-mode branch-off --new-branch feature/x --base origin/main "implement feature X"
-paseo run --workspace <workspace-id> "review the current diff"
-paseo run --output-schema schema.json "extract release notes"
-paseo run --output-schema '{"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"]}' "summarize release notes"
+alp run "implement user authentication"
+alp run --provider codex "refactor the API layer"
+alp run --no-wait "run the focused test suite"
+alp run --output-schema schema.json "name this branch"
+alp run --new-workspace worktree --worktree-mode branch-off --new-branch feature/x --base origin/main "implement feature X"
+alp run --workspace <workspace-id> "review the current diff"
+alp run --output-schema schema.json "extract release notes"
+alp run --output-schema '{"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"]}' "summarize release notes"
 ```
 
-在人工操作的 shell 中，不带参数的 `paseo run` 会为当前目录创建一个新的本地工作区。使用 `--workspace <id>` 把 Agent 加入一个已有的工作区，或者使用 `--new-workspace local|worktree` 为这次运行显式创建一个单独的工作区。
+在人工操作的 shell 中，不带参数的 `alp run` 会为当前目录创建一个新的本地工作区。使用 `--workspace <id>` 把 Agent 加入一个已有的工作区，或者使用 `--new-workspace local|worktree` 为这次运行显式创建一个单独的工作区。
 
 创建 worktree 时接受 `--worktree-mode branch-off|checkout-branch|checkout-pr`，以及相应的 `--new-branch`/`--base`、`--branch` 或 `--pr-number`/`--forge` 选项。使用 `--worktree-slug` 选择托管目录的 slug。
 
-当一个已有的 Paseo Agent 运行同样的命令时，Paseo 会通过 `ALP_AGENT_ID` 识别它。如果没有显式指定位置，新的 Agent 会成为它在同一工作区中的子 Agent。`--workspace` 可以把这个子 Agent 放到其他地方，而不改变它的父 Agent。
+当一个已有的 Alp Agent 运行同样的命令时，Alp 会通过 `ALP_AGENT_ID` 识别它。如果没有显式指定位置，新的 Agent 会成为它在同一工作区中的子 Agent。`--workspace` 可以把这个子 Agent 放到其他地方，而不改变它的父 Agent。
 
 使用 `--output-schema` 只返回符合 schema 的 JSON 输出。你可以传入 schema 文件路径，或内联的 JSON schema 对象。此模式不能与 `--no-wait` 一起使用。
 
-`paseo run` 默认等待完成。使用 `--no-wait` 可以立即返回，同时让 Agent 继续运行，`paseo send` 也使用同一个参数。
+`alp run` 默认等待完成。使用 `--no-wait` 可以立即返回，同时让 Agent 继续运行，`alp send` 也使用同一个参数。
 
 旧的 `run --background` 和 `-d` 别名仍然表示 `--no-wait`。它们已被弃用，不会出现在帮助中，并会向 stderr 输出警告。请在脚本中使用 `--no-wait`。工作区的可见性通过 `workspace create --background` 单独选择；本版本不会改变 `run --background` 的含义。
 
@@ -131,24 +131,24 @@ paseo run --output-schema '{"type":"object","properties":{"summary":{"type":"str
 
 ```bash
 cd ~/dev/my-app
-paseo project create
-paseo project ls
+alp project create
+alp project ls
 ```
 
-使用 `paseo project ls` 中的项目 ID 重命名、重置或删除项目：
+使用 `alp project ls` 中的项目 ID 重命名、重置或删除项目：
 
 ```bash
-paseo project rename <project-id> "My app"
-paseo project rename <project-id> --reset
-paseo project delete <project-id>
+alp project rename <project-id> "My app"
+alp project rename <project-id> --reset
+alp project delete <project-id>
 ```
 
-`--reset` 恢复由项目目录推导出的名称。删除项目会归档它的活动工作区，并把项目从 Paseo 中移除。它不会删除项目目录。
+`--reset` 恢复由项目目录推导出的名称。删除项目会归档它的活动工作区，并把项目从 Alp 中移除。它不会删除项目目录。
 
-对于本地 daemon，`paseo project create [path]` 默认使用当前目录，并在 CLI 所在机器上解析相对路径。当你使用全局的 `--host` 选项或 `ALP_HOST` 时，请提供目标 daemon 能访问的路径：
+对于本地 daemon，`alp project create [path]` 默认使用当前目录，并在 CLI 所在机器上解析相对路径。当你使用全局的 `--host` 选项或 `ALP_HOST` 时，请提供目标 daemon 能访问的路径：
 
 ```bash
-paseo --host devbox:6868 project create /srv/repos/api
+alp --host devbox:6868 project create /srv/repos/api
 ```
 
 远程 daemon 会在它自己的机器上解释这个路径。项目如何对工作目录和会话分组，见[工作区](/docs/workspaces)。
@@ -158,9 +158,9 @@ paseo --host devbox:6868 project create /srv/repos/api
 如果你想在启动 Agent 之前先准备好文件，可以单独创建工作区：
 
 ```bash
-paseo workspace create --isolation local --path ~/dev/my-app --title main
+alp workspace create --isolation local --path ~/dev/my-app --title main
 
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --path ~/dev/my-app \
   --mode branch-off \
@@ -168,25 +168,25 @@ paseo workspace create \
   --worktree-slug feature-auth \
   --base origin/main
 
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --path ~/dev/my-app \
   --mode checkout-branch \
   --branch feature/existing \
   --worktree-slug existing-copy
 
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --path ~/dev/my-app \
   --mode checkout-pr \
   --pr-number 2186
 ```
 
-添加 `--background` 可以把工作区从默认的发现结果中隐藏。它的 Agent 和终端保留普通的历史记录、持久化、钩子和重启恢复。`--no-background` 显式覆盖从调用方工作区继承的设置；省略时，由 Paseo Agent 运行则继承，在人工操作的 shell 中默认为 false。可见性只能在创建时设置。
+添加 `--background` 可以把工作区从默认的发现结果中隐藏。它的 Agent 和终端保留普通的历史记录、持久化、钩子和重启恢复。`--no-background` 显式覆盖从调用方工作区继承的设置；省略时，由 Alp Agent 运行则继承，在人工操作的 shell 中默认为 false。可见性只能在创建时设置。
 
 ```bash
-paseo workspace create --isolation local --background --path /path/to/repo
-paseo run --workspace <workspace-id> --no-wait "review the checkout flow"
+alp workspace create --isolation local --background --path /path/to/repo
+alp run --workspace <workspace-id> --no-wait "review the checkout flow"
 ```
 
 无论在列表中是否可见，都可以通过确切的工作区 ID 和 Agent ID 访问它们。
@@ -194,29 +194,29 @@ paseo run --workspace <workspace-id> --no-wait "review the checkout flow"
 然后列出、使用、重命名或归档它：
 
 ```bash
-paseo workspace ls
-paseo workspace ls --background               # Also include background workspaces
-paseo run --workspace <workspace-id> "implement authentication"
-paseo workspace rename <workspace-id> "Auth rework"
-paseo workspace rename <workspace-id> --reset   # back to the branch or directory name
-paseo workspace archive <workspace-id>
+alp workspace ls
+alp workspace ls --background               # Also include background workspaces
+alp run --workspace <workspace-id> "implement authentication"
+alp workspace rename <workspace-id> "Auth rework"
+alp workspace rename <workspace-id> --reset   # back to the branch or directory name
+alp workspace archive <workspace-id>
 ```
 
-在 Agent 会话中，`ALP_WORKSPACE_ID` 保存该 Agent 自己的工作区 ID。即使其他工作区共享同一个目录，Agent 也可以运行 `paseo workspace rename "$ALP_WORKSPACE_ID" "Auth rework"` 或 `paseo workspace archive "$ALP_WORKSPACE_ID"`。
+在 Agent 会话中，`ALP_WORKSPACE_ID` 保存该 Agent 自己的工作区 ID。即使其他工作区共享同一个目录，Agent 也可以运行 `alp workspace rename "$ALP_WORKSPACE_ID" "Auth rework"` 或 `alp workspace archive "$ALP_WORKSPACE_ID"`。
 
-当 Paseo 无法从源检出推断代码托管平台时，为 PR 检出添加 `--forge <name>`。setup 钩子和服务见 [Git worktree](/docs/worktrees)。
+当 Alp 无法从源检出推断代码托管平台时，为 PR 检出添加 `--forge <name>`。setup 钩子和服务见 [Git worktree](/docs/worktrees)。
 
 ## 终端 {#terminals}
 
 当多个工作区共享同一个目录时，请使用工作区 ID：
 
 ```bash
-paseo terminal create --workspace <workspace-id> --name Development
-paseo terminal ls --workspace <workspace-id> --json
-paseo terminal send-keys <terminal-id> -l "echo ready"
-paseo terminal send-keys <terminal-id> Enter
-paseo terminal capture <terminal-id>
-paseo terminal kill <terminal-id>
+alp terminal create --workspace <workspace-id> --name Development
+alp terminal ls --workspace <workspace-id> --json
+alp terminal send-keys <terminal-id> -l "echo ready"
+alp terminal send-keys <terminal-id> Enter
+alp terminal capture <terminal-id>
+alp terminal kill <terminal-id>
 ```
 
 创建时默认使用工作区目录。添加 `--cwd <absolute-path>` 可以修改进程目录，同时仍由该工作区拥有。未知或已归档的工作区 ID 会失败。
@@ -227,63 +227,63 @@ paseo terminal kill <terminal-id>
 
 ## 工作区脚本 {#workspace-scripts}
 
-列出、启动和停止在工作区的 `paseo.json` 中配置的脚本：
+列出、启动和停止在工作区的 `alp.json` 中配置的脚本：
 
 ```bash
-paseo script ls
-paseo script start web
-paseo script stop web
+alp script ls
+alp script start web
+alp script stop web
 ```
 
-Paseo 默认选择目录为当前目录的工作区。传入 `--cwd <path>` 选择另一个目录，当一个目录有多个工作区时传入 `--workspace <workspace-id>`。使用全局的 `--host` 选项指定另一个 daemon。这些命令也接受 `--json` 等标准输出选项。
+Alp 默认选择目录为当前目录的工作区。传入 `--cwd <path>` 选择另一个目录，当一个目录有多个工作区时传入 `--workspace <workspace-id>`。使用全局的 `--host` 选项指定另一个 daemon。这些命令也接受 `--json` 等标准输出选项。
 
-输出包含每个脚本的生命周期和受监管的终端 ID。服务还包含它们分配到的端口、代理 URL 和健康状态。`paseo.json` 的配置见 [Git worktree](/docs/worktrees#scripts-and-services)。
+输出包含每个脚本的生命周期和受监管的终端 ID。服务还包含它们分配到的端口、代理 URL 和健康状态。`alp.json` 的配置见 [Git worktree](/docs/worktrees#scripts-and-services)。
 
 ## 插件 {#plugins}
 
-> **信任你添加的每一个插件**。`paseo plugin add` 和 `paseo plugin install` 的含义是“我信任这个代码库”。插件的服务端代码和 Git 准备命令在 daemon 主机上以 daemon 用户的权限运行，没有沙盒；客户端贡献在 Paseo 内部运行。依赖和将来的更新也是这个决定的一部分。使用全局的 `--host` 选项时，命令在远程 daemon 主机上运行。
+> **信任你添加的每一个插件**。`alp plugin add` 和 `alp plugin install` 的含义是“我信任这个代码库”。插件的服务端代码和 Git 准备命令在 daemon 主机上以 daemon 用户的权限运行，没有沙盒；客户端贡献在 Alp 内部运行。依赖和将来的更新也是这个决定的一部分。使用全局的 `--host` 选项时，命令在远程 daemon 主机上运行。
 
 在 daemon 上创建和管理受信任的插件：
 
 ```bash
-paseo plugin init ./plugin
-paseo plugin install ./plugin
-paseo plugin add owner/slug
-paseo plugin add git:owner/repository
-paseo plugin add https://gitlab.com/group/repository.git --ref main
-paseo plugin add git:owner/monorepo:plugins/review
-paseo plugin ls [id]
-paseo plugin update my-plugin
-paseo plugin update --all
-paseo plugin reload my-plugin
-paseo plugin logs my-plugin
-paseo plugin disable my-plugin
-paseo plugin enable my-plugin
-paseo plugin remove my-plugin
+alp plugin init ./plugin
+alp plugin install ./plugin
+alp plugin add owner/slug
+alp plugin add git:owner/repository
+alp plugin add https://gitlab.com/group/repository.git --ref main
+alp plugin add git:owner/monorepo:plugins/review
+alp plugin ls [id]
+alp plugin update my-plugin
+alp plugin update --all
+alp plugin reload my-plugin
+alp plugin logs my-plugin
+alp plugin disable my-plugin
+alp plugin enable my-plugin
+alp plugin remove my-plugin
 ```
 
-`paseo plugin reload <id>` 报告重新加载本身的结果：在 daemon 停止并启动插件期间，无论耗时多久，它都会等待，并且会排在 daemon 的其他插件工作之后。取消命令或丢失连接不会停止 daemon 的工作，也没有任何列表或日志条目能确定被取消的重新加载做了什么——这些中间状态见[插件参考](/docs/plugins/reference)。再次运行重新加载才能得到结果：它会等待尚未完成的那一次，然后再停止并启动插件一次。
+`alp plugin reload <id>` 报告重新加载本身的结果：在 daemon 停止并启动插件期间，无论耗时多久，它都会等待，并且会排在 daemon 的其他插件工作之后。取消命令或丢失连接不会停止 daemon 的工作，也没有任何列表或日志条目能确定被取消的重新加载做了什么——这些中间状态见[插件参考](/docs/plugins/reference)。再次运行重新加载才能得到结果：它会等待尚未完成的那一次，然后再停止并启动插件一次。
 
 不带前缀的 `owner/slug` 会安装经过审查的注册表展示项。GitHub 源码使用 `git:owner/repository`，本地目录使用 `./plugin`。对于 monorepo 中的插件，追加 `:<directory>`。
 
-`paseo plugin ls [id]` 不会联系远程。`paseo plugin logs <id>` 返回插件最近的 daemon 端 stdout 和 stderr。添加 `--json` 获得结构化条目，或运行 `paseo --host <target> plugin logs <id>` 查看另一个 daemon。安装、信任、生命周期和日志保留行为见[插件参考](/docs/plugins/reference)。
+`alp plugin ls [id]` 不会联系远程。`alp plugin logs <id>` 返回插件最近的 daemon 端 stdout 和 stderr。添加 `--json` 获得结构化条目，或运行 `alp --host <target> plugin logs <id>` 查看另一个 daemon。安装、信任、生命周期和日志保留行为见[插件参考](/docs/plugins/reference)。
 
 ## 列出 Agent {#listing-agents}
 
 ```bash
-paseo ls                    # Non-archived agents in active workspaces
-paseo ls -a                 # Also include archived and background agents, with a BACKGROUND column
-paseo ls -g                 # Non-archived agents across all workspaces
-paseo ls -a -g --json       # All agents, including archived, as JSON
-paseo ls --background       # Also include background agents and agents in background workspaces
+alp ls                    # Non-archived agents in active workspaces
+alp ls -a                 # Also include archived and background agents, with a BACKGROUND column
+alp ls -g                 # Non-archived agents across all workspaces
+alp ls -a -g --json       # All agents, including archived, as JSON
+alp ls --background       # Also include background agents and agents in background workspaces
 ```
 
 ## 流式输出 {#streaming-output}
 
-使用 `paseo attach` 实时查看 Agent 的输出流：
+使用 `alp attach` 实时查看 Agent 的输出流：
 
 ```bash
-paseo attach abc123   # Attach to agent (Ctrl+C to detach)
+alp attach abc123   # Attach to agent (Ctrl+C to detach)
 ```
 
 Agent ID 可以缩写，只要 `abc` 没有歧义就可以使用。
@@ -292,13 +292,13 @@ Agent ID 可以缩写，只要 `abc` 没有歧义就可以使用。
 
 向正在运行或空闲的 Agent 发送后续任务：
 
-使用 `paseo ls` 中接收方的 Agent ID，或者[从 Agent 的标签页复制](/docs/orchestration-workflows#send-a-prompt-to-another-agent)。
+使用 `alp ls` 中接收方的 Agent ID，或者[从 Agent 的标签页复制](/docs/orchestration-workflows#send-a-prompt-to-another-agent)。
 
 ```bash
-paseo send <id> "now run the tests"
-paseo send <id> --image screenshot.png "what's wrong here?"
-paseo send <id> --no-wait "run this task"
-paseo send <id> --behavior interrupt "stop and do this instead"
+alp send <id> "now run the tests"
+alp send <id> --image screenshot.png "what's wrong here?"
+alp send <id> --no-wait "run this task"
+alp send <id> --behavior interrupt "stop and do this instead"
 ```
 
 除非消息不能等待，否则不要设置 `--behavior`。默认行为取决于发送方：
@@ -311,10 +311,10 @@ paseo send <id> --behavior interrupt "stop and do this instead"
 ## 查看日志 {#viewing-logs}
 
 ```bash
-paseo logs <id>                  # Full timeline
-paseo logs <id> -f               # Follow (streaming)
-paseo logs <id> --tail 10        # Last 10 entries
-paseo logs <id> --filter tools   # Only tool calls
+alp logs <id>                  # Full timeline
+alp logs <id> -f               # Follow (streaming)
+alp logs <id> --tail 10        # Last 10 entries
+alp logs <id> --filter tools   # Only tool calls
 ```
 
 ## 等待 Agent {#waiting-for-agents}
@@ -322,8 +322,8 @@ paseo logs <id> --filter tools   # Only tool calls
 阻塞直到 Agent 完成当前任务：
 
 ```bash
-paseo wait <id>
-paseo wait <id> --timeout 60   # 60 second timeout
+alp wait <id>
+alp wait <id> --timeout 60   # 60 second timeout
 ```
 
 适用于脚本中，或一个 Agent 需要等待另一个 Agent 的情况。
@@ -333,9 +333,9 @@ paseo wait <id> --timeout 60   # 60 second timeout
 按 cron 定时任务运行 Agent。CLI 也接受简单的节奏预设，并把它们编译为 cron。完整参考见[在 CLI 中使用定时任务](/docs/schedules-cli)。
 
 ```bash
-paseo schedule create --every 30m --cwd ~/dev/my-app "Continue the refactor and leave a note."
-paseo schedule ls
-paseo schedule pause <id>
+alp schedule create --every 30m --cwd ~/dev/my-app "Continue the refactor and leave a note."
+alp schedule ls
+alp schedule pause <id>
 ```
 
 ## 权限 {#permissions}
@@ -343,9 +343,9 @@ paseo schedule pause <id>
 Agent 在执行某些操作时可能会请求权限。在 CLI 中管理这些请求：
 
 ```bash
-paseo permit ls                # List pending requests
-paseo permit allow <id>        # Allow all pending for agent
-paseo permit deny <id> --all   # Deny all pending
+alp permit ls                # List pending requests
+alp permit allow <id>        # Allow all pending for agent
+alp permit deny <id> --all   # Deny all pending
 ```
 
 ## Agent 模式 {#agent-modes}
@@ -353,10 +353,10 @@ paseo permit deny <id> --all   # Deny all pending
 修改 Agent 的运行模式（因 Provider 而异）：
 
 ```bash
-paseo agent mode <id> --list   # Show available modes
-paseo agent mode <id> bypass   # Set bypass mode
-paseo agent mode <id> plan     # Set plan mode
-paseo agent detach <id>        # Make a subagent top-level
+alp agent mode <id> --list   # Show available modes
+alp agent mode <id> bypass   # Set bypass mode
+alp agent mode <id> plan     # Set plan mode
+alp agent detach <id>        # Make a subagent top-level
 ```
 
 解除父子关系是一个显式的生命周期操作，而不是创建时的参数。Agent 会继续运行；只有它与父 Agent 的关系发生变化。
@@ -366,12 +366,12 @@ paseo agent detach <id>        # Make a subagent top-level
 定义一次实例，然后启动它保存的配置：
 
 ```bash
-paseo daemon config set daemon.listen 127.0.0.1:6799 --home ~/paseo-test
-paseo daemon config set daemon.relay.enabled false --home ~/paseo-test
-paseo daemon start --home ~/paseo-test
-paseo project ls --home ~/paseo-test
-paseo daemon restart --home ~/paseo-test
-paseo daemon stop --home ~/paseo-test
+alp daemon config set daemon.listen 127.0.0.1:6799 --home ~/alp-test
+alp daemon config set daemon.relay.enabled false --home ~/alp-test
+alp daemon start --home ~/alp-test
+alp project ls --home ~/alp-test
+alp daemon restart --home ~/alp-test
+alp daemon stop --home ~/alp-test
 ```
 
 `start` 在后台运行，并报告实际的监听地址和进程管理器的 PID。它只接受主目录选择和 `--timeout <seconds>`（默认 600）。如果等待超时，进程管理器仍会继续运行：请使用输出的状态、日志和停止说明。worker 在就绪之前退出会导致启动失败。
@@ -391,7 +391,7 @@ paseo daemon stop --home ~/paseo-test
 在前台部署命令中使用环境变量覆盖：
 
 ```bash
-ALP_LISTEN=127.0.0.1:6799 ALP_RELAY_ENABLED=false paseo daemon run --home ~/paseo-test
+ALP_LISTEN=127.0.0.1:6799 ALP_RELAY_ENABLED=false alp daemon run --home ~/alp-test
 ```
 
 它会一直保持附着，直到进程管理器退出或你取消，没有就绪超时。worker 重启会保留这些启动输入。要修改它们，请停止并重新启动部署。如果主目录中已经有一个运行中的进程管理器，`run` 会返回 `already_running`，而不会接管或启动前台进程。
@@ -418,49 +418,49 @@ ALP_LISTEN=127.0.0.1:6799 ALP_RELAY_ENABLED=false paseo daemon run --home ~/pase
 ## Hub {#hub}
 
 ```bash
-paseo hub login [url]          # Approve and store organization-scoped CLI access
-paseo hub init                 # Create and optionally deploy a starter trigger here
-paseo hub connect [url]        # Enroll this daemon using CLI access
-paseo hub projects             # List legacy projects in the authenticated organization
-paseo hub status               # Show the current Hub relationship
-paseo hub permissions list     # Show what this Hub may do on this daemon
-paseo hub permissions grant hub.execute    # Let Hub automations run agents here
-paseo hub permissions revoke hub.execute   # Take it back
-paseo hub disconnect           # End it
-paseo hub deploy               # Validate and install .alp/triggers/*.yml
-paseo hub deploy --dry-run     # Validate without installing
-paseo hub deploy -p <project>   # Deploy an existing legacy project bundle
-paseo hub run <trigger> [prompt]  # Start a manual.run trigger
-paseo hub logout               # Remove the active stored CLI login
+alp hub login [url]          # Approve and store organization-scoped CLI access
+alp hub init                 # Create and optionally deploy a starter trigger here
+alp hub connect [url]        # Enroll this daemon using CLI access
+alp hub projects             # List legacy projects in the authenticated organization
+alp hub status               # Show the current Hub relationship
+alp hub permissions list     # Show what this Hub may do on this daemon
+alp hub permissions grant hub.execute    # Let Hub automations run agents here
+alp hub permissions revoke hub.execute   # Take it back
+alp hub disconnect           # End it
+alp hub deploy               # Validate and install .alp/triggers/*.yml
+alp hub deploy --dry-run     # Validate without installing
+alp hub deploy -p <project>   # Deploy an existing legacy project bundle
+alp hub run <trigger> [prompt]  # Start a manual.run trigger
+alp hub logout               # Remove the active stored CLI login
 ```
 
-请在仓库根目录运行 `paseo hub deploy`。它默认按确定的路径顺序读取所有直接位于 `.alp/triggers/*.yml` 下的文件，并在逐个安装前先校验全部触发器。
+请在仓库根目录运行 `alp hub deploy`。它默认按确定的路径顺序读取所有直接位于 `.alp/triggers/*.yml` 下的文件，并在逐个安装前先校验全部触发器。
 
 如果在前面的安装成功之后某个安装失败，错误信息会列出已安装的文件。`--dry-run` 只做校验，不会创建或激活版本。对于已有的旧版项目文件包，请传入 `-p, --project <slug>`。
 
-`paseo hub login` 会打开 Hub 批准页面，并在 `ALP_HOME` 下保存组织级 CLI 凭据。在交互式终端中，它会询问是否连接此 daemon（默认为是），并单独询问是否授予 `hub.execute`（默认为否）。
+`alp hub login` 会打开 Hub 批准页面，并在 `ALP_HOME` 下保存组织级 CLI 凭据。在交互式终端中，它会询问是否连接此 daemon（默认为是），并单独询问是否授予 `hub.execute`（默认为否）。
 
 `--json` 和非 TTY 登录不会提示。保存的 CLI 登录与 `connect` 创建的 daemon 关系相互独立。
 
-`paseo hub init` 需要 TTY，按需登录并连接 daemon，并选择就绪的集成（若无可用集成则引导至 **Hub → Apps**）。随后它会提示你选择 daemon 上已启用、且同时提供可选模型和至少一个执行模式的 Provider。
+`alp hub init` 需要 TTY，按需登录并连接 daemon，并选择就绪的集成（若无可用集成则引导至 **Hub → Apps**）。随后它会提示你选择 daemon 上已启用、且同时提供可选模型和至少一个执行模式的 Provider。
 
-不提供执行模式的 Provider（例如 Pi）会被 `paseo hub init` 过滤掉，但仍可在 Hub 控制台或 `.alp/triggers/*.yml` 中配置并通过 `paseo hub deploy` 部署。
+不提供执行模式的 Provider（例如 Pi）会被 `alp hub init` 过滤掉，但仍可在 Hub 控制台或 `.alp/triggers/*.yml` 中配置并通过 `alp hub deploy` 部署。
 
 接着设置会询问允许的发送者身份（GitHub 用户名、Slack 成员 ID 或 Discord 用户 ID），对照已连接的 daemon 校验触发器，写入 `.alp/triggers/<provider>-help.yml` 并询问是否部署。替换已有入门文件需要确认，同时保留其他触发器文件。见[生成的入门触发器](/docs/hub/configuration#generated-starter-trigger)。
 
-`paseo hub run` 启动带有 `manual.run` 事件的触发器：
+`alp hub run` 启动带有 `manual.run` 事件的触发器：
 
 ```bash
-paseo hub run triage
-paseo hub run deploy -i environment=staging "ship the hotfix"
-RUN_ID=$(paseo hub run triage --prompt-file report.md --quiet)
+alp hub run triage
+alp hub run deploy -i environment=staging "ship the hotfix"
+RUN_ID=$(alp hub run triage --prompt-file report.md --quiet)
 ```
 
-用 `-i name=value` 设置声明的输入，每个输入写一次。值不能包含空格；自由文本请放在提示词或 `--prompt-file` 中。Hub 以单个字符串接收输入和提示词，因此 `${{ paseo.prompt }}` 以这些 `name=value` 对开头；提示词或提示词文件开头的 `name=value` 对同样会设置输入。如果这段文本不可信，请用 `-i` 设置每个声明的输入；Hub 会拒绝同一输入的第二个值。在终端中省略触发器名称即可从列表中选择，缺少的必填输入会逐一询问。非 TTY、`--json` 和 `--quiet` 运行不会提示。
+用 `-i name=value` 设置声明的输入，每个输入写一次。值不能包含空格；自由文本请放在提示词或 `--prompt-file` 中。Hub 以单个字符串接收输入和提示词，因此 `${{ alp.prompt }}` 以这些 `name=value` 对开头；提示词或提示词文件开头的 `name=value` 对同样会设置输入。如果这段文本不可信，请用 `-i` 设置每个声明的输入；Hub 会拒绝同一输入的第二个值。在终端中省略触发器名称即可从列表中选择，缺少的必填输入会逐一询问。非 TTY、`--json` 和 `--quiet` 运行不会提示。
 
-Hub 接受运行后命令即以 `0` 退出，不会等待运行结束；请在 Hub 的 **Activity** 中查看进展。在 CI 中设置 `ALP_HUB_URL` 和 `ALP_HUB_API_KEY`。密钥需要 `runs:dispatch`；再加上 `configuration:validate`，即可在运行开始前检查 `-i` 名称。发送者名称为 `paseo-cli`；当触发器的 `filters.from_users` 限制发送者时，请传入 `--actor <name>`。如果不确定 Hub 是否收到了请求，请用错误信息中的 `--delivery-key` 重试，这样运行只会启动一次。Hub 保留使用某个键发送的第一个请求，因此修改任何内容时请换用新的键。
+Hub 接受运行后命令即以 `0` 退出，不会等待运行结束；请在 Hub 的 **Activity** 中查看进展。在 CI 中设置 `ALP_HUB_URL` 和 `ALP_HUB_API_KEY`。密钥需要 `runs:dispatch`；再加上 `configuration:validate`，即可在运行开始前检查 `-i` 名称。发送者名称为 `alp-cli`；当触发器的 `filters.from_users` 限制发送者时，请传入 `--actor <name>`。如果不确定 Hub 是否收到了请求，请用错误信息中的 `--delivery-key` 重试，这样运行只会启动一次。Hub 保留使用某个键发送的第一个请求，因此修改任何内容时请换用新的键。
 
-交互式 `paseo hub logout` 会检查连接到同一 Hub 的 daemon，并在删除登录前询问是否断开。JSON 和非交互式退出不会提示或断开，除非传入 `--disconnect-daemon`（可配合 `--force`）。如果断开失败，登录凭据会保留。
+交互式 `alp hub logout` 会检查连接到同一 Hub 的 daemon，并在删除登录前询问是否断开。JSON 和非交互式退出不会提示或断开，除非传入 `--disconnect-daemon`（可配合 `--force`）。如果断开失败，登录凭据会保留。
 
 每个 Hub 命令都按顺序解析目标和凭据：
 
@@ -474,14 +474,14 @@ Hub 接受运行后命令即以 `0` 退出，不会等待运行结束；请在 H
 
 ## 连接远程 daemon {#connecting-to-a-remote-daemon}
 
-全局的 `--host` 选项接受本地目标（`host:port`、Unix 套接字或 Windows 管道），也接受配对信息 URL，即移动应用在扫码配对时使用的同一个 `https://app.paseo.sh/#offer=...` 链接。使用配对信息 URL 时，CLI 会通过 Paseo 中继以端到端加密的方式连接，因此你可以驱动另一台机器上的 daemon，而不必把它暴露在网络上。
+全局的 `--host` 选项接受本地目标（`host:port`、Unix 套接字或 Windows 管道），也接受配对信息 URL，即移动应用在扫码配对时使用的同一个 `https://app.paseo.sh/#offer=...` 链接。使用配对信息 URL 时，CLI 会通过 Alp 中继以端到端加密的方式连接，因此你可以驱动另一台机器上的 daemon，而不必把它暴露在网络上。
 
 从你要控制的 daemon 获取配对信息 URL：
 
 ```bash
-paseo daemon pair          # prints the QR and link when relay is enabled
-paseo daemon pair --relay  # enables relay without prompting
-paseo daemon pair --json   # structured output; never prompts
+alp daemon pair          # prints the QR and link when relay is enabled
+alp daemon pair --relay  # enables relay without prompting
+alp daemon pair --json   # structured output; never prompts
 ```
 
 新安装默认关闭中继。中继被禁用时会返回 `RELAY_DISABLED` 错误；传入 `--relay` 表示明确同意。对于已停止的主目录，配对会被标记为离线；`--relay` 会保存中继启用设置，配对信息中会包含一条启动说明。运行中但不可达的主目录从不会退回到离线身份。中继配对是端到端加密的。见[安全](/docs/security)。
@@ -489,8 +489,8 @@ paseo daemon pair --json   # structured output; never prompts
 在任何地方使用它：
 
 ```bash
-paseo --host 'https://app.paseo.sh/#offer=eyJ2IjoyLC...' ls
-paseo --host "$OFFER_URL" run "fix the failing tests"
+alp --host 'https://app.paseo.sh/#offer=eyJ2IjoyLC...' ls
+alp --host "$OFFER_URL" run "fix the failing tests"
 ```
 
 你也可以通过 `ALP_HOST` 设置一次，而不必在每条命令中传入 `--host`。显式的参数会覆盖环境变量。
@@ -501,9 +501,9 @@ CLI 的设计初衷之一就是供 Agent 自己使用。你可以让一个 Agent
 
 ```bash
 # Agent A spawns Agent B and waits for it
-agent_id=$(paseo run --no-wait --quiet --title api-agent "implement the API")
-paseo wait "$agent_id"
-paseo logs "$agent_id" --tail 5
+agent_id=$(alp run --no-wait --quiet --title api-agent "implement the API")
+alp wait "$agent_id"
+alp logs "$agent_id" --tail 5
 ```
 
 由于 Agent A 的 ID 存在于环境变量中，除非指定了 `--workspace`，Agent B 会作为它的子 Agent 创建在同一个工作区中。
@@ -513,9 +513,9 @@ paseo logs "$agent_id" --tail 5
 ```bash
 # Requires jq
 while true; do
-  paseo run --provider codex "make the tests pass" >/dev/null
+  alp run --provider codex "make the tests pass" >/dev/null
 
-  verdict=$(paseo run --provider claude --output-schema '{"type":"object","properties":{"criteria_met":{"type":"boolean"}},"required":["criteria_met"],"additionalProperties":false}' "ensure tests all pass")
+  verdict=$(alp run --provider claude --output-schema '{"type":"object","properties":{"criteria_met":{"type":"boolean"}},"required":["criteria_met"],"additionalProperties":false}' "ensure tests all pass")
   if echo "$verdict" | jq -e '.criteria_met == true' >/dev/null; then
     echo "criteria met"
     break
@@ -530,9 +530,9 @@ done
 大多数命令都支持多种输出格式，便于编写脚本：
 
 ```bash
-paseo ls --json                # JSON output
-paseo ls --format yaml         # YAML output
-paseo ls -q                    # IDs only (quiet)
+alp ls --json                # JSON output
+alp ls --format yaml         # YAML output
+alp ls -q                    # IDs only (quiet)
 ```
 
 ## 全局选项 {#global-options}

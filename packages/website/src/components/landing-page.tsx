@@ -98,7 +98,7 @@ import {
   PageHeaderBand,
   SectionOpener,
 } from "~/components/page-frame";
-import { PaseoHubLockup, PaseoHubMark, PaseoMark } from "~/components/paseo-brand";
+import { AlpHubLockup, AlpHubMark, AlpMark } from "~/components/alp-brand";
 import {
   MobileChat,
   MobileDiff,
@@ -178,7 +178,7 @@ export function LandingPage({
             </div>
           </ChapterBand>
 
-          {/* Chapter 3: Paseo Hub */}
+          {/* Chapter 3: Alp Hub */}
           <ChapterBand spacing="chapter" tint="subtle">
             <HubSection />
           </ChapterBand>
@@ -242,7 +242,7 @@ function HubHeroEyebrow() {
         href={localize("/hub")}
         className="group inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/75 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
       >
-        <PaseoHubMark className="h-3.5 w-3.5 shrink-0 text-white/90" />
+        <AlpHubMark className="h-3.5 w-3.5 shrink-0 text-white/90" />
         <span className="font-medium text-white/90">{t("landing.hubEyebrow.product")}</span>
         <span aria-hidden="true" className="h-3 w-px shrink-0 bg-white/15" />
         <span className="truncate text-white/65">{t("landing.hubEyebrow.label")}</span>
@@ -331,7 +331,7 @@ const SOCIAL_PROOF_TWEETS = [
     date: "May 28, 2026",
     avatar: "/social-proof/arnoldgamboa.jpg",
     url: "https://x.com/arnoldgamboa/status/2059832028099436921",
-    text: "Paseo is a really good interface for Pi. It’s not the only thing it does, but that’s my current use case for now.",
+    text: "Alp is a really good interface for Pi. It’s not the only thing it does, but that’s my current use case for now.",
   },
   {
     name: "Dong",
@@ -339,7 +339,7 @@ const SOCIAL_PROOF_TWEETS = [
     date: "Apr 12, 2026",
     avatar: "/social-proof/dongnaebi.jpg",
     url: "https://x.com/dongnaebi/status/2043162391941398735",
-    text: "Paseo is the best software I've used this year. Absolutely amazing!",
+    text: "Alp is the best software I've used this year. Absolutely amazing!",
   },
 ] as const;
 
@@ -575,7 +575,7 @@ function TurnkeySection() {
   );
 }
 
-const ALP_HUB_CTA_ICON = <PaseoHubMark className="h-4 w-4 shrink-0" />;
+const ALP_HUB_CTA_ICON = <AlpHubMark className="h-4 w-4 shrink-0" />;
 
 function TurnkeyExtensionCard({
   icon: Icon,
@@ -766,8 +766,8 @@ function AutomationDetail({ kind }: { kind: AutomationKind }) {
 }
 
 const MCP_AGENT_CALLS: ToolCall[] = [
-  { kind: "paseo", label: "Create agent", detail: "Fix #412: relay handshake race" },
-  { kind: "paseo", label: "Create agent", detail: "Fix #417: menu bar icon on macOS" },
+  { kind: "alp", label: "Create agent", detail: "Fix #412: relay handshake race" },
+  { kind: "alp", label: "Create agent", detail: "Fix #417: menu bar icon on macOS" },
 ];
 
 function McpAutomationTranscript() {
@@ -820,7 +820,7 @@ function CliAutomationExample() {
       <div className="space-y-6">
         <div>
           <ShellPrompt>
-            <span className="text-white">paseo run</span> <span className="text-white/35">\</span>
+            <span className="text-white">alp run</span> <span className="text-white/35">\</span>
           </ShellPrompt>
           <div className="pl-5">
             <span className="text-sky-300/75">--provider</span>{" "}
@@ -833,7 +833,7 @@ function CliAutomationExample() {
 
         <div className="space-y-1">
           <ShellPrompt>
-            <span className="text-white">paseo ls</span>
+            <span className="text-white">alp ls</span>
           </ShellPrompt>
           <AgentListOutput />
         </div>
@@ -841,7 +841,7 @@ function CliAutomationExample() {
         <div>
           <div className="text-white/30">{t("landing.automation.otherHostComment")}</div>
           <ShellPrompt>
-            <span className="text-white">paseo ls</span>{" "}
+            <span className="text-white">alp ls</span>{" "}
             <span className="text-sky-300/75">--host</span>{" "}
             <span className="text-white/75">devbox:6868</span>
           </ShellPrompt>
@@ -878,11 +878,11 @@ function AgentListOutput() {
 function SdkAutomationExample() {
   return (
     <pre className="overflow-x-auto font-mono text-[11px] leading-5 text-white/60">
-      <span className="text-purple-300">import</span> {"{"} createPaseoClient {"}"}{" "}
+      <span className="text-purple-300">import</span> {"{"} createAlpClient {"}"}{" "}
       <span className="text-purple-300">from</span>{" "}
       <span className="text-emerald-300/80">{'"@alp/client"'}</span>;{"\n\n"}
       <span className="text-purple-300">const</span> client ={" "}
-      <span className="text-sky-300">createPaseoClient</span>({"{"}
+      <span className="text-sky-300">createAlpClient</span>({"{"}
       {"\n"} url: <span className="text-emerald-300/80">{'"ws://127.0.0.1:6868/ws"'}</span>,{"\n"}
       {"}"});
       {"\n"}
@@ -894,7 +894,7 @@ function SdkAutomationExample() {
       <span className="text-sky-300">create</span>({"{"}
       {"\n"} config: {"{"} provider:{" "}
       <span className="text-emerald-300/80">{'"codex/gpt-5.6-sol"'}</span> {"}"},{"\n"} cwd:{" "}
-      <span className="text-emerald-300/80">{'"/Users/me/dev/paseo"'}</span>,{"\n"} prompt:{" "}
+      <span className="text-emerald-300/80">{'"/Users/me/dev/alp"'}</span>,{"\n"} prompt:{" "}
       <span className="text-emerald-300/80">{'"Fix issue #412 and add tests."'}</span>,{"\n"}
       {"}"});
       {"\n\n"}
@@ -918,7 +918,7 @@ function HubSection() {
     >
       <div className="mb-10 space-y-3 md:mb-12">
         <h2 id="hub-section-heading">
-          <PaseoHubLockup size="display" className="h-9 w-auto text-foreground md:h-11" />
+          <AlpHubLockup size="display" className="h-9 w-auto text-foreground md:h-11" />
           <span className="sr-only">{t("hub.title")}</span>
         </h2>
         <p className="max-w-xl text-base text-pretty text-muted-foreground">
@@ -1035,11 +1035,11 @@ function ExtensibleSection({ pluginCount }: { pluginCount: Promise<number | null
 }
 
 const PLUGIN_BUILD_CALLS: ToolCall[] = [
-  { kind: "read", detail: "paseo-plugin/SKILL.md" },
-  { kind: "shell", detail: "paseo plugin init review-queue" },
+  { kind: "read", detail: "alp-plugin/SKILL.md" },
+  { kind: "shell", detail: "alp plugin init review-queue" },
   { kind: "write", detail: "review-queue/index.ts" },
   { kind: "write", detail: "review-queue/review-queue.client.tsx" },
-  { kind: "shell", detail: "paseo plugin install ./review-queue" },
+  { kind: "shell", detail: "alp plugin install ./review-queue" },
 ];
 
 // The demo plays once when it scrolls into view: the prompt, then each timeline
@@ -1186,7 +1186,7 @@ function PluginCategoryLinks() {
 
 const PLUGINS_BROWSE = PLUGINS_LINKED
   ? { href: "/plugins", external: false }
-  : { href: "https://paseo.cafe", external: true };
+  : { href: "https://alp.cafe", external: true };
 
 function PluginActions() {
   const { t } = useTranslation();
@@ -1292,7 +1292,7 @@ function ClosingCtaSection() {
     <section aria-labelledby="closing-cta-heading" className="text-center">
       <div className="mb-6 flex justify-center">
         <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-brand-green/40 bg-brand-green/15 text-accent-text">
-          <PaseoMark className="h-6 w-6" />
+          <AlpMark className="h-6 w-6" />
         </span>
       </div>
       <SectionOpener
@@ -1406,7 +1406,7 @@ function ServerInstallButton() {
       trigger={trigger}
       title={t("landing.getStarted.serverInstallTitle")}
       description={t("landing.getStarted.serverInstallDescription")}
-      command="npm install -g @alp/cli && paseo"
+      command="npm install -g @alp/cli && alp"
       footnote={footnote}
     />
   );

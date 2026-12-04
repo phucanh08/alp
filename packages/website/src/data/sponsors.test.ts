@@ -24,10 +24,10 @@ describe("sponsorHref", () => {
     };
 
     expect(sponsorHref(sponsor, "website")).toBe(
-      "https://acme.dev/?utm_source=paseo&utm_medium=website&utm_campaign=sponsor",
+      "https://acme.dev/?utm_source=alp&utm_medium=website&utm_campaign=sponsor",
     );
     expect(sponsorHref(sponsor, "x")).toBe(
-      "https://acme.dev/?utm_source=paseo&utm_medium=x&utm_campaign=sponsor",
+      "https://acme.dev/?utm_source=alp&utm_medium=x&utm_campaign=sponsor",
     );
   });
 });

@@ -70,7 +70,7 @@ async function fetchGitHubReleases(): Promise<GitHubRelease[]> {
   const response = await fetch(GITHUB_RELEASES_URL, {
     headers: {
       Accept: "application/vnd.github+json",
-      "User-Agent": "paseo-website",
+      "User-Agent": "alp-website",
     },
     cf: {
       cacheEverything: true,
@@ -142,9 +142,7 @@ export function getLatestAndroidVersionFromReleases(releases: GitHubRelease[]): 
     if (candidate.prerelease || candidate.draft) return false;
     const version = versionFromTag(candidate.tag_name);
     if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
-    return candidate.assets.some(
-      (asset) => asset.name === `paseo-${candidate.tag_name}-android.apk`,
-    );
+    return candidate.assets.some((asset) => asset.name === `alp-${candidate.tag_name}-android.apk`);
   });
   if (!release) throw new Error("no stable GitHub release with an Android APK found");
   return versionFromTag(release.tag_name);

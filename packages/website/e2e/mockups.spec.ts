@@ -1,7 +1,7 @@
 import { expect, test, waitForHydration, type Page } from "./fixtures";
 
 const desktopName =
-  "Paseo desktop app with coding agents, a conversation, and a code diff open side by side";
+  "Alp desktop app with coding agents, a conversation, and a code diff open side by side";
 
 /** Each hero pill and one thing only its finished scene draws. */
 const HERO_SCENES = [

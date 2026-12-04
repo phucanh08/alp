@@ -1,29 +1,29 @@
 ---
 title: Hub 中的 daemon
-description: 将 Paseo daemon 注册到 Hub，授予执行权限，并在触发器中指定目标 daemon。
+description: 将 Alp daemon 注册到 Hub，授予执行权限，并在触发器中指定目标 daemon。
 nav: Daemon
 ---
 
 # Hub 中的 daemon {#daemons-in-hub}
 
-daemon 是你运行 Paseo daemon 的一台机器。在你的 Hub 组织中注册一次，授予执行权限，然后在触发器中引用它的 slug。
+daemon 是你运行 Alp daemon 的一台机器。在你的 Hub 组织中注册一次，授予执行权限，然后在触发器中引用它的 slug。
 
 ## 连接 daemon {#connect-a-daemon}
 
 先在该机器上登录：
 
 ```sh
-paseo hub login https://hub.example.com
+alp hub login https://hub.example.com
 ```
 
-CLI 会输出一个 URL 和验证码，并打开浏览器。批准后，Paseo 会在 `ALP_HOME` 下保存组织级 CLI 登录凭据。
+CLI 会输出一个 URL 和验证码，并打开浏览器。批准后，Alp 会在 `ALP_HOME` 下保存组织级 CLI 登录凭据。
 
 在交互式终端中，`login` 会询问是否连接此 daemon，并单独询问是否允许 Hub 自动化运行 Agent。连接默认为是，执行权限默认为否。`--json` 和非 TTY 登录不会交互提示。
 
 如果你在登录时跳过了连接，可以单独注册 daemon：
 
 ```sh
-paseo hub connect
+alp hub connect
 ```
 
 `connect` 使用当前登录凭据申请一个一次性注册令牌。daemon 用该令牌换取自己的关系凭据，因此你的 CLI 登录凭据永远不会作为 daemon 权限保存。
@@ -35,7 +35,7 @@ Hub 根据主机名生成使用连字符连接的小写初始 slug，例如 `bui
 无人值守环境中，可通过环境变量传入组织 API 密钥：
 
 ```sh
-ALP_HUB_URL=https://hub.example.com ALP_HUB_API_KEY=paseo_pk_... paseo hub connect
+ALP_HUB_URL=https://hub.example.com ALP_HUB_API_KEY=paseo_pk_... alp hub connect
 ```
 
 地址优先级为显式 `[origin]` 或 `--hub`、然后是 `ALP_HUB_URL`、再是当前已保存的登录、最后是 `https://hub.paseo.sh`。显式 `--api-key <secret>` 优先于环境变量和已保存的登录。
@@ -43,18 +43,18 @@ ALP_HUB_URL=https://hub.example.com ALP_HUB_API_KEY=paseo_pk_... paseo hub conne
 查看状态或断开连接：
 
 ```sh
-paseo hub status
-paseo hub disconnect
-paseo hub disconnect --force   # 当 Hub 不可达时清除本地凭据
+alp hub status
+alp hub disconnect
+alp hub disconnect --force   # 当 Hub 不可达时清除本地凭据
 ```
 
 一台 daemon 同一时间只能连接一个 Hub 组织。试图连接已绑定其他 Hub 的 daemon 会被拒绝。
 
-`paseo hub logout` 会移除已保存的 CLI 登录。在交互式终端中，它会先询问是否断开连接到同一 Hub 的 daemon。在 `--json` 或非交互模式下，除非传入 `--disconnect-daemon`，否则 `logout` 不会断开 daemon：
+`alp hub logout` 会移除已保存的 CLI 登录。在交互式终端中，它会先询问是否断开连接到同一 Hub 的 daemon。在 `--json` 或非交互模式下，除非传入 `--disconnect-daemon`，否则 `logout` 不会断开 daemon：
 
 ```sh
-paseo hub logout --disconnect-daemon
-paseo hub logout --disconnect-daemon --force
+alp hub logout --disconnect-daemon
+alp hub logout --disconnect-daemon --force
 ```
 
 ## 授予执行权限 {#grant-execution-permission}
@@ -62,9 +62,9 @@ paseo hub logout --disconnect-daemon --force
 注册 daemon 不会自动允许 Hub 在其上启动 Agent。需要从该机器显式授予 `hub.execute` 权限：
 
 ```sh
-paseo hub permissions list
-paseo hub permissions grant hub.execute
-paseo hub permissions revoke hub.execute
+alp hub permissions list
+alp hub permissions grant hub.execute
+alp hub permissions revoke hub.execute
 ```
 
 在授予 `hub.execute` 之前，Hub 仅追踪该 daemon 的身份和在线状态。**Daemons** 会显示为 **Connected only**，**Home** 会提示它无法运行 Agent。`hub.execute` 的权限范围见[选择 daemon 权限](/docs/hub/security#choose-daemon-authority)。
@@ -101,7 +101,7 @@ run:
     cwd: /workspace/project
     worktree:
       mode: branch-off
-      newBranch: trigger-${{ paseo.execution.id }}
+      newBranch: trigger-${{ alp.execution.id }}
       base: origin/main
   agent:
     provider: codex
@@ -109,13 +109,13 @@ run:
   prompt: Run tests and call hub.finish_execution.
 ```
 
-`${{ paseo.execution.id }}` 会渲染为本次执行的 UUID，为每次运行基于 `origin/main` 创建唯一分支，并在重试和恢复时保持一致。参见[触发器 YAML 参考](/docs/hub/configuration/reference#target-and-worktree)和 [Git worktree](/docs/worktrees)。
+`${{ alp.execution.id }}` 会渲染为本次执行的 UUID，为每次运行基于 `origin/main` 创建唯一分支，并在重试和恢复时保持一致。参见[触发器 YAML 参考](/docs/hub/configuration/reference#target-and-worktree)和 [Git worktree](/docs/worktrees)。
 
 ## Provider 发现 {#provider-discovery}
 
 在 Hub 触发器编辑器中选择 daemon 和工作目录后，Hub 会向该 daemon 查询已配置的 Provider、模型、执行模式和思考选项。
 
-Hub 支持你在 Paseo daemon 上配置的任意 Provider，包括 Claude Code、Codex、OpenCode、Pi，以及自定义或插件 Provider。
+Hub 支持你在 Alp daemon 上配置的任意 Provider，包括 Claude Code、Codex、OpenCode、Pi，以及自定义或插件 Provider。
 
 ## 恢复与归属 {#recovery-and-ownership}
 

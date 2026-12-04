@@ -21,7 +21,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { SIDEBAR_W, TITLEBAR_H } from "./geometry";
 import { HostBadge, type RemoteHostId } from "./hosts";
-import { PaseoMark } from "./icons";
+import { AlpMark } from "./icons";
 import { FADE_IN, FADE_OUT } from "./motion";
 import { DELEGATED_TASKS, tasksDelegated } from "./orchestration";
 import { useSceneClock } from "./player";
@@ -36,7 +36,7 @@ const NAV_EXTENDED_LAYOUT = { height: 127 };
 // --- data -------------------------------------------------------------------
 
 type Avatar =
-  | { kind: "paseo" }
+  | { kind: "alp" }
   | { kind: "blank-page" }
   | { kind: "tile"; letter: string; tile: string };
 
@@ -52,7 +52,7 @@ interface WorkspaceRow {
   selected?: boolean;
 }
 
-const ALP: Avatar = { kind: "paseo" };
+const ALP: Avatar = { kind: "alp" };
 const BLANK_PAGE: Avatar = { kind: "blank-page" };
 
 const PINNED_ROWS: WorkspaceRow[] = [
@@ -85,7 +85,7 @@ const WORKING_ROWS: WorkspaceRow[] = [
 const READY_TO_REVIEW_ROWS: WorkspaceRow[] = [
   {
     id: "lineage",
-    title: "Paseo homepage",
+    title: "Alp homepage",
     avatar: ALP,
     host: "devbox",
     pr: "3981",
@@ -184,10 +184,10 @@ function NavItem({
 
 /** The rounded-square agent avatar, with a blue running dot on the corner. */
 function AvatarIcon({ avatar }: { avatar: Avatar }) {
-  if (avatar.kind === "paseo") {
+  if (avatar.kind === "alp") {
     return (
       <span className="flex size-[16px] items-center justify-center rounded-[5px] bg-black text-white">
-        <PaseoMark size={14} />
+        <AlpMark size={14} />
       </span>
     );
   }

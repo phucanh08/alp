@@ -8,9 +8,9 @@ nav: Git worktree
 
 Git worktree 是工作区的一种。
 
-[工作区](/docs/workspaces)是任务发生的地方。当工作区由 Git worktree 支撑时，Paseo 会在单独的分支上创建一个单独的目录，让并行的 Agent 互不干扰。
+[工作区](/docs/workspaces)是任务发生的地方。当工作区由 Git worktree 支撑时，Alp 会在单独的分支上创建一个单独的目录，让并行的 Agent 互不干扰。
 
-本页介绍 Git 相关的细节：worktree 存放在哪里、分支如何选择，以及如何通过 `paseo.json` 配置 setup 钩子、脚本、终端和长时间运行的服务。
+本页介绍 Git 相关的细节：worktree 存放在哪里、分支如何选择，以及如何通过 `alp.json` 配置 setup 钩子、脚本、终端和长时间运行的服务。
 
 ## 目录结构与工作流程 {#layout-and-workflow}
 
@@ -23,22 +23,22 @@ worktree 默认存放在 `$ALP_HOME/worktrees/` 下，按源检出路径的哈�
     └── bold-owl/
 ```
 
-使用自定义根目录时，Paseo 会在该目录下保持相同的哈希结构：
+使用自定义根目录时，Alp 会在该目录下保持相同的哈希结构：
 
 ```json
 {
   "worktrees": {
-    "root": "/mnt/fast/paseo-worktrees"
+    "root": "/mnt/fast/alp-worktrees"
   }
 }
 ```
 
-插件可以通过 [`worktree.create.before`](/docs/plugins/hooks#worktreecreatebefore) 将 worktree 放到磁盘上的自选位置。[worktree-placement 示例](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktree-placement) 将其放在源检出目录旁边。Paseo 验证路径并拒绝已存在的目标，同时支持在该位置列出、归档和删除 worktree。恢复时使用记录的原路径，不运行创建钩子。
+插件可以通过 [`worktree.create.before`](/docs/plugins/hooks#worktreecreatebefore) 将 worktree 放到磁盘上的自选位置。[worktree-placement 示例](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktree-placement) 将其放在源检出目录旁边。Alp 验证路径并拒绝已存在的目标，同时支持在该位置列出、归档和删除 worktree。恢复时使用记录的原路径，不运行创建钩子。
 
-1. 创建一个使用 worktree 隔离的工作区，Paseo 会创建 worktree 并运行你的 setup 钩子
+1. 创建一个使用 worktree 隔离的工作区，Alp 会创建 worktree 并运行你的 setup 钩子
 2. 在该工作区中启动一个或多个 Agent
 3. 对照基础分支审查 diff
-4. 合并或归档该工作区；使用该 worktree 的最后一个工作区被归档后，Paseo 会运行 teardown 并删除 worktree
+4. 合并或归档该工作区；使用该 worktree 的最后一个工作区被归档后，Alp 会运行 teardown 并删除 worktree
 
 定时任务的运行默认会在结束时归档其工作区。关闭 **Archive on finish**，即可[保留运行工作区](/docs/schedules#keep-run-workspaces)及其 worktree，直到你手动归档。
 
@@ -51,14 +51,14 @@ worktree 默认存放在 `$ALP_HOME/worktrees/` 下，按源检出路径的哈�
 
 从 Pull Request 新建分支时，新分支从 Pull Request 的最新提交开始，并且没有上游分支。推送不会进入 Pull Request 的分支。工作区的基础分支是 Pull Request 的分支。对于来自 fork 的 Pull Request，基础分支是该 Pull Request 要合并进的分支。
 
-Git 同一时间只允许一个 worktree 检出某个分支。如果你检出的分支已经在某个 worktree 中，Paseo 会在 **已有 worktree** 下选中那个 worktree，而不是再复制一份。
+Git 同一时间只允许一个 worktree 检出某个分支。如果你检出的分支已经在某个 worktree 中，Alp 会在 **已有 worktree** 下选中那个 worktree，而不是再复制一份。
 
 下面的示例以当前目录作为源检出。传入 `--path ~/dev/my-app` 可以从另一个检出创建工作区。
 
 从基础分支分出新分支：
 
 ```bash
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --mode branch-off \
   --new-branch feature/auth \
@@ -66,12 +66,12 @@ paseo workspace create \
   --base origin/main
 ```
 
-请使用 `origin/main` 而不是 `main`。Paseo 会在后台获取远程引用，因此远程跟踪分支是最新的，而你本地的 `main` 停留在你上次 pull 时的状态。不带前缀的 `main` 会优先解析到这个本地分支，worktree 就会从过时的历史开始。加上远程前缀可以明确指定已获取的引用。
+请使用 `origin/main` 而不是 `main`。Alp 会在后台获取远程引用，因此远程跟踪分支是最新的，而你本地的 `main` 停留在你上次 pull 时的状态。不带前缀的 `main` 会优先解析到这个本地分支，worktree 就会从过时的历史开始。加上远程前缀可以明确指定已获取的引用。
 
 检出一个已有分支：
 
 ```bash
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --mode checkout-branch \
   --branch feature/existing \
@@ -81,31 +81,31 @@ paseo workspace create \
 或者在独立的工作区中打开一个 Pull Request：
 
 ```bash
-paseo workspace create \
+alp workspace create \
   --isolation worktree \
   --mode checkout-pr \
   --pr-number 2186
 ```
 
-当 Paseo 无法从源检出推断代码托管平台时，添加 `--forge <name>`。
+当 Alp 无法从源检出推断代码托管平台时，添加 `--forge <name>`。
 
 ## 在已有 worktree 中工作 {#work-in-an-existing-worktree}
 
-要在磁盘上已有的 worktree 中继续工作，将 **隔离** 设为 **已有 worktree** 并选择它。列表显示仓库的所有 git worktree，包括你用 `git worktree add` 创建的。工作区沿用该 worktree 当前检出的分支。Paseo 不会创建分支，也不会运行 setup。
+要在磁盘上已有的 worktree 中继续工作，将 **隔离** 设为 **已有 worktree** 并选择它。列表显示仓库的所有 git worktree，包括你用 `git worktree add` 创建的。工作区沿用该 worktree 当前检出的分支。Alp 不会创建分支，也不会运行 setup。
 
 在 CLI 中，在该 worktree 的目录上创建一个本地工作区：
 
 ```bash
-paseo workspace create --isolation local --path ~/dev/my-app-feature
+alp workspace create --isolation local --path ~/dev/my-app-feature
 ```
 
 ## 使用 .worktreeinclude 复制本地文件 {#copy-local-files-with-worktreeinclude}
 
 使用 [`.worktreeinclude`](/docs/worktrees/worktreeinclude)，在 setup 运行前将 `.env` 等选定的 Git 忽略文件从源检出复制到新 worktree。
 
-## paseo.json {#paseojson}
+## alp.json {#alpjson}
 
-在仓库根目录放一个 `paseo.json`。Paseo 从你所选基础分支的已提交版本中读取它，因此其他分支中未提交的改动不会生效。
+在仓库根目录放一个 `alp.json`。Alp 从你所选基础分支的已提交版本中读取它，因此其他分支中未提交的改动不会生效。
 
 ```json
 {
@@ -150,13 +150,13 @@ teardown 的所有命令共用一分钟的时限。用 `teardownTimeoutMs` 修�
 }
 ```
 
-达到时限后，Paseo 会尝试停止命令及其子进程，并停止等待输出。如果 teardown 失败或达到时限，工作区仍会归档，worktree 会保留在磁盘上。`teardownTimeoutMs` 接受 1 到 2147483647 之间的整数。其他值使用默认时限。
+达到时限后，Alp 会尝试停止命令及其子进程，并停止等待输出。如果 teardown 失败或达到时限，工作区仍会归档，worktree 会保留在磁盘上。`teardownTimeoutMs` 接受 1 到 2147483647 之间的整数。其他值使用默认时限。
 
 ## 脚本与服务 {#scripts-and-services}
 
-`scripts` 是可以在 worktree 中按需运行的具名命令。把其中一个标记为 _service_，Paseo 就会把它作为长时间运行的进程进行监管，为它分配端口，并通过 daemon 的反向代理把 HTTP 流量路由给它。
+`scripts` 是可以在 worktree 中按需运行的具名命令。把其中一个标记为 _service_，Alp 就会把它作为长时间运行的进程进行监管，为它分配端口，并通过 daemon 的反向代理把 HTTP 流量路由给它。
 
-可以在应用中运行它们，也可以在自动化中用 [`paseo script`](/docs/cli#workspace-scripts) 和[工作区脚本 MCP 工具](/docs/mcp#workspace-scripts)管理它们。
+可以在应用中运行它们，也可以在自动化中用 [`alp script`](/docs/cli#workspace-scripts) 和[工作区脚本 MCP 工具](/docs/mcp#workspace-scripts)管理它们。
 
 ### 普通脚本 {#plain-scripts}
 
@@ -188,11 +188,11 @@ teardown 的所有命令共用一分钟的时限。用 `teardownTimeoutMs` 修�
 }
 ```
 
-省略 `port` 可以让 Paseo 自动分配端口。让你的进程绑定 `$ALP_PORT`，而不是写死端口；每个 worktree 获得不同的端口，因此同一服务的多个副本可以共存。
+省略 `port` 可以让 Alp 自动分配端口。让你的进程绑定 `$ALP_PORT`，而不是写死端口；每个 worktree 获得不同的端口，因此同一服务的多个副本可以共存。
 
 ### 动态端口分配 {#dynamic-port-allocation}
 
-默认情况下，Paseo 向操作系统请求一个可用的临时端口。可以在 `~/.alp/config.json` 中全局配置端口范围，也可以在 `paseo.json` 中按项目配置：
+默认情况下，Alp 向操作系统请求一个可用的临时端口。可以在 `~/.alp/config.json` 中全局配置端口范围，也可以在 `alp.json` 中按项目配置：
 
 ```json
 // ~/.alp/config.json
@@ -204,7 +204,7 @@ teardown 的所有命令共用一分钟的时限。用 `teardownTimeoutMs` 修�
 ```
 
 ```json
-// paseo.json
+// alp.json
 {
   "worktree": {
     "servicePorts": { "range": "3000-4000" }
@@ -224,11 +224,11 @@ teardown 的所有命令共用一分钟的时限。用 `teardownTimeoutMs` 修�
 }
 ```
 
-Paseo 在工作区目录中运行该可执行文件，并传入四个参数：服务名、工作区 ID、分支名和 worktree 路径。由于脚本是直接执行的、不经过 shell，`portScript` 必须指向一个真正的可执行文件（例如编译后的二进制文件，或带有正确 shebang 行如 `#!/bin/bash` 的脚本），而不是内联的 shell 命令或管道。如果需要 shell 求值或管道，请把它们包装在一个小的可执行脚本中。没有分支时会传入空字符串。相同的值也可以通过 `ALP_SCRIPTNAME`、`ALP_WORKSPACE_ID`、`ALP_BRANCH_NAME` 和 `ALP_WORKTREE_PATH` 获取。它必须向 stdout 输出一个有效的 TCP 端口。同一块中 `portScript` 优先于 `range`。Paseo 信任外部分配器，因此返回的端口可能已经被占用，例如被 Paseo 将要连接的某个服务占用。
+Alp 在工作区目录中运行该可执行文件，并传入四个参数：服务名、工作区 ID、分支名和 worktree 路径。由于脚本是直接执行的、不经过 shell，`portScript` 必须指向一个真正的可执行文件（例如编译后的二进制文件，或带有正确 shebang 行如 `#!/bin/bash` 的脚本），而不是内联的 shell 命令或管道。如果需要 shell 求值或管道，请把它们包装在一个小的可执行脚本中。没有分支时会传入空字符串。相同的值也可以通过 `ALP_SCRIPTNAME`、`ALP_WORKSPACE_ID`、`ALP_BRANCH_NAME` 和 `ALP_WORKTREE_PATH` 获取。它必须向 stdout 输出一个有效的 TCP 端口。同一块中 `portScript` 优先于 `range`。Alp 信任外部分配器，因此返回的端口可能已经被占用，例如被 Alp 将要连接的某个服务占用。
 
 ### 公共隧道 {#public-tunnels}
 
-每个运行中的服务都监听在分配给它的 `http://localhost:<port>` 上。要通过 HTTPS 分享运行中的服务，请打开工作区的 **Scripts** 菜单，选择 **隧道**，然后选择一个已注册的隧道提供程序（例如 Cloudflare Tunnel 或 Tailscale Funnel）。当你停止或重启服务、进程退出，或归档工作区时，Paseo 会自动关闭该隧道。
+每个运行中的服务都监听在分配给它的 `http://localhost:<port>` 上。要通过 HTTPS 分享运行中的服务，请打开工作区的 **Scripts** 菜单，选择 **隧道**，然后选择一个已注册的隧道提供程序（例如 Cloudflare Tunnel 或 Tailscale Funnel）。当你停止或重启服务、进程退出，或归档工作区时，Alp 会自动关闭该隧道。
 
 ### 服务之间的访问 {#service-to-service}
 
@@ -279,10 +279,10 @@ Setup、teardown、脚本和服务都能看到：
 ## 管理工作区 {#manage-the-workspace}
 
 ```bash
-paseo workspace ls
-paseo run --workspace <workspace-id> "implement auth"
-paseo workspace rename <workspace-id> "Auth rework"
-paseo workspace archive <workspace-id>
+alp workspace ls
+alp run --workspace <workspace-id> "implement auth"
+alp workspace rename <workspace-id> "Auth rework"
+alp workspace archive <workspace-id>
 ```
 
-对于常见情况，`paseo run --new-workspace worktree --worktree-mode branch-off --new-branch feature/auth --base origin/main "implement auth"` 会同时创建工作区和它的第一个 Agent。
+对于常见情况，`alp run --new-workspace worktree --worktree-mode branch-off --new-branch feature/auth --base origin/main "implement auth"` 会同时创建工作区和它的第一个 Agent。

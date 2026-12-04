@@ -2,10 +2,10 @@
 // palette — packages/app/src/styles/identity-colors.ts — surfaced as
 // `--color-mock-tile-*` tokens in styles.css.
 
-import { PaseoMark as CanonicalPaseoMark } from "../../paseo-brand";
+import { AlpMark as CanonicalAlpMark } from "../../alp-brand";
 
-export function PaseoMark({ size = 20, className }: { size?: number; className?: string }) {
-  return <CanonicalPaseoMark width={size} height={size} className={className} />;
+export function AlpMark({ size = 20, className }: { size?: number; className?: string }) {
+  return <CanonicalAlpMark width={size} height={size} className={className} />;
 }
 
 /** A hashed identity tile — one letter on a muted identity fill. */
@@ -32,11 +32,11 @@ const TILE_TONE = {
   teal: "bg-mock-tile-teal",
 } as const;
 
-/** The Paseo project tile — white butterfly on the black app plate. */
-export function PaseoTile() {
+/** The Alp project tile — white butterfly on the black app plate. */
+export function AlpTile() {
   return (
     <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] bg-black text-white">
-      <PaseoMark size={14} />
+      <AlpMark size={14} />
     </span>
   );
 }

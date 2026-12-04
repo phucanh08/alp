@@ -1,6 +1,6 @@
-# Running Paseo in Docker
+# Running Alp in Docker
 
-Paseo publishes a container image for running the daemon on a server, VM, NAS,
+Alp publishes a container image for running the daemon on a server, VM, NAS,
 or homelab box. The image also serves the bundled browser web UI, so one
 container gives you both the daemon API and a self-hosted UI.
 
@@ -11,10 +11,10 @@ The image source lives in [`docker/`](../docker/).
 The official image:
 
 - builds `@alp/server` and `@alp/cli` from source-built workspace tarballs
-- runs the daemon as the non-root `paseo` user
+- runs the daemon as the non-root `alp` user
 - listens on `0.0.0.0:6868` inside the container
 - enables the bundled daemon web UI with `ALP_WEB_UI_ENABLED=true`
-- stores daemon state and agent credentials under `/home/paseo`
+- stores daemon state and agent credentials under `/home/alp`
 - leaves agent CLIs out of the base image
 
 Open the container's HTTP origin, for example `http://localhost:6868`, to load
@@ -22,15 +22,15 @@ the web UI. The served app receives a same-origin connection hint and connects
 back to that daemon. Static UI files load without daemon auth; API and
 WebSocket requests still require `ALP_PASSWORD` when one is configured.
 
-Host-side CLI commands select the container explicitly, for example `paseo project ls --host 127.0.0.1:6868`. Without an endpoint selector the CLI looks for a local home’s supervisor. Container environment settings are deployment overrides; worker restart preserves them. Your container manager owns full supervisor replacement.
+Host-side CLI commands select the container explicitly, for example `alp project ls --host 127.0.0.1:6868`. Without an endpoint selector the CLI looks for a local home’s supervisor. Container environment settings are deployment overrides; worker restart preserves them. Your container manager owns full supervisor replacement.
 
 ## Quick Start
 
 ```bash
-docker run -d --name paseo \
+docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
-  -v "$PWD/alp-home:/home/paseo" \
+  -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
@@ -42,7 +42,7 @@ http://localhost:6868
 ```
 
 If you set `ALP_PASSWORD`, enter the same password when adding the direct
-daemon connection in the web UI or another Paseo client.
+daemon connection in the web UI or another Alp client.
 
 ## Docker Compose
 
@@ -58,7 +58,7 @@ Minimal example:
 
 ```yaml
 services:
-  paseo:
+  alp:
     image: ghcr.io/getpaseo/paseo:latest
     restart: unless-stopped
     ports:
@@ -66,14 +66,14 @@ services:
     environment:
       ALP_PASSWORD: "change-me"
     volumes:
-      - ./paseo-home:/home/paseo
+      - ./alp-home:/home/alp
       - ./workspace:/workspace
 ```
 
 ## Installing Agents
 
 The base image does not preinstall Claude Code, Codex, OpenCode, Copilot, Pi, or
-other agent CLIs. That keeps the default image small and avoids coupling Paseo
+other agent CLIs. That keeps the default image small and avoids coupling Alp
 releases to third-party agent release cycles.
 
 Create a child image for the agents you use:
@@ -88,14 +88,14 @@ RUN npm install -g @openai/codex @anthropic-ai/claude-code opencode-ai
 Build it:
 
 ```bash
-docker build -f Dockerfile -t paseo-with-agents .
+docker build -f Dockerfile -t alp-with-agents .
 ```
 
-Then use `image: paseo-with-agents` in Compose.
+Then use `image: alp-with-agents` in Compose.
 
 Leave the child image user as root. The base entrypoint uses root only for
 first-run directory setup, then drops the daemon and launched agents to the
-non-root `paseo` user.
+non-root `alp` user.
 
 An example child image is in
 [`docker/Dockerfile.agents.example`](../docker/Dockerfile.agents.example).
@@ -104,44 +104,44 @@ You can also mount credentials from the host or run agent login once inside the
 container:
 
 ```bash
-docker exec -it --user paseo paseo codex
-docker exec -it --user paseo paseo claude
+docker exec -it --user alp alp codex
+docker exec -it --user alp alp claude
 ```
 
-Agent credentials and config persist in `/home/paseo`, alongside daemon state.
+Agent credentials and config persist in `/home/alp`, alongside daemon state.
 Provider environment variables such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
 `OPENAI_BASE_URL`, or `ANTHROPIC_BASE_URL` can be passed through `docker run -e`
-or `compose.environment`; Paseo passes them to launched agents.
+or `compose.environment`; Alp passes them to launched agents.
 
 ## Volumes
 
-| Mount         | Purpose                                                                |
-| ------------- | ---------------------------------------------------------------------- |
-| `/home/paseo` | Paseo state under `.alp` plus agent config such as `.codex`, `.claude` |
-| `/workspace`  | Code that Paseo and launched agents can read and write                 |
+| Mount        | Purpose                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| `/home/alp`  | Alp state under `.alp` plus agent config such as `.codex`, `.claude` |
+| `/workspace` | Code that Alp and launched agents can read and write                 |
 
 The image defaults:
 
-| Variable     | Default            |
-| ------------ | ------------------ |
-| `HOME`       | `/home/paseo`      |
-| `ALP_HOME`   | `/home/paseo/.alp` |
-| `ALP_LISTEN` | `0.0.0.0:6868`     |
+| Variable     | Default          |
+| ------------ | ---------------- |
+| `HOME`       | `/home/alp`      |
+| `ALP_HOME`   | `/home/alp/.alp` |
+| `ALP_LISTEN` | `0.0.0.0:6868`   |
 
 If you bind-mount host directories on Linux, make sure the container user can
-write them. The built-in `paseo` user has uid/gid `1000:1000`. For a different
+write them. The built-in `alp` user has uid/gid `1000:1000`. For a different
 host uid/gid, either adjust ownership on the mounted directories or run the
 container with Docker's `--user` / Compose `user:` option.
 
 ## Reverse Proxies
 
-When serving Paseo behind a reverse proxy, forward normal HTTP requests and
+When serving Alp behind a reverse proxy, forward normal HTTP requests and
 WebSocket upgrades to the same daemon port.
 
 Caddy example:
 
 ```caddy
-paseo.example.com {
+alp.example.com {
   reverse_proxy 127.0.0.1:6868
 }
 ```
@@ -151,7 +151,7 @@ Nginx example:
 ```nginx
 server {
     listen 443 ssl;
-    server_name paseo.example.com;
+    server_name alp.example.com;
 
     location / {
         proxy_pass http://127.0.0.1:6868;
@@ -169,7 +169,7 @@ validation allows that name:
 
 ```yaml
 environment:
-  ALP_HOSTNAMES: "paseo.example.com,.lan"
+  ALP_HOSTNAMES: "alp.example.com,.lan"
 ```
 
 IPs and `localhost` are allowed by default.
@@ -178,12 +178,12 @@ IPs and `localhost` are allowed by default.
 
 - Set `ALP_PASSWORD` for any published port or network-reachable deployment.
 - Prefer HTTPS at the reverse proxy for direct browser access.
-- Use the [official Paseo relay](https://github.com/getpaseo/paseo-relay) for
+- Use the [official Alp relay](https://github.com/getpaseo/paseo-relay) for
   untrusted networks or mobile access when you do not want to expose the daemon
   port directly.
 - The container is the isolation boundary for agents. Agents can read and write
   whatever you mount into `/workspace` and whatever credentials you place in
-  `/home/paseo`.
+  `/home/alp`.
 - The bundled web UI static files are public on the daemon origin. The daemon
   API and WebSocket remain protected by password auth when configured.
 
@@ -192,7 +192,7 @@ See [SECURITY.md](../SECURITY.md) for the daemon trust model.
 ## Building Locally
 
 ```bash
-docker build -f docker/base/Dockerfile -t paseo:local .
+docker build -f docker/base/Dockerfile -t alp:local .
 ```
 
 To assert the source tree version while building:
@@ -200,7 +200,7 @@ To assert the source tree version while building:
 ```bash
 docker build \
   --build-arg ALP_VERSION=0.1.102 \
-  -t paseo:0.1.102 \
+  -t alp:0.1.102 \
   -f docker/base/Dockerfile \
   .
 ```
@@ -236,5 +236,5 @@ The published image is multi-arch for `linux/amd64` and `linux/arm64`.
   runtime where the binary is on `PATH`.
 - **Permission errors in `/workspace`**: make the mounted directory writable by
   uid/gid `1000:1000`, or run the container as the host uid/gid.
-- **Logs**: inspect `docker logs paseo` or
-  `/home/paseo/.alp/daemon.log` inside the container.
+- **Logs**: inspect `docker logs alp` or
+  `/home/alp/.alp/daemon.log` inside the container.

@@ -44,7 +44,7 @@ deleting the agent, or a provider removing one of its own children, deletes hist
   same prompt IDs and text in order. They then append whole new turns, starting at the next
   prompt. Existing replies, including partial replies, stay as recorded. If the prompts differ,
   for example because the provider stored expanded attachment text, the chat stays unchanged and
-  Paseo reports a mismatch. A provider child Paseo already holds, listed or retired, is never imported again.
+  Alp reports a mismatch. A provider child Alp already holds, listed or retired, is never imported again.
 - **Archive and reload** keep the history and the provider children. An archived chat reads them
   without its provider. Opening a stored agent that has no provider session to resume starts its
   first session on the same history.
@@ -141,7 +141,7 @@ is exhausted.
 
 ## Durable item anchors
 
-Provider message IDs are not guaranteed for every displayed item. Paseo-generated system errors are one example. Rendered item indices are not durable either because pagination and projection can merge source rows.
+Provider message IDs are not guaranteed for every displayed item. Alp-generated system errors are one example. Rendered item indices are not durable either because pagination and projection can merge source rows.
 
 Actions that address a point in chat history, such as Fork, use the daemon timeline `epoch` plus the projected item's `seqEnd`. The app carries that position on the rendered assistant item for both live and fetched history. When adjacent projected chunks merge, the merged item retains the newer chunk's position.
 
@@ -393,13 +393,13 @@ also the projected call ID, so a provider echo cannot create a second row. Sende
 do not imply local ownership or authorization. Capture the sender title at delivery: archived or
 removed senders must remain understandable without a live directory lookup.
 
-Each delivered message keeps its text first and ends with a `<paseo-message … length="N"/>` marker.
+Each delivered message keeps its text first and ends with a `<alp-message … length="N"/>` marker.
 Text at character 0 stays the sender's, so a provider still reads a slash command there, and bodies
 are never escaped. `length` bounds the text before the marker, so marker syntax inside a body cannot
 split it, and a batch splits back into rows by reading markers from the end. A person's prompt gets a
-marker only when it shares a provider turn with other deliveries or contains `<paseo-message` or
-`<paseo-system`. Transcripts written before markers open with a `<paseo-system>` envelope; the
-projection still reads those (`COMPAT(leadingPaseoSystemEnvelope)`).
+marker only when it shares a provider turn with other deliveries or contains `<alp-message` or
+`<alp-system`. Transcripts written before markers open with a `<alp-system>` envelope; the
+projection still reads those (`COMPAT(leadingAlpSystemEnvelope)`).
 
 The daemon decides whether a delivery is a message or a tool call, and clients render what it sends:
 

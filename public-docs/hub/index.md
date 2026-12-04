@@ -1,6 +1,6 @@
 ---
 title: Hub
-description: Automate coding agents on your Paseo daemons from GitHub, Linear, Slack, Discord, schedules, and webhooks.
+description: Automate coding agents on your Alp daemons from GitHub, Linear, Slack, Discord, schedules, and webhooks.
 nav: Overview
 order: 60
 category: Hub
@@ -8,7 +8,7 @@ category: Hub
 
 # Hub
 
-A Paseo daemon runs coding agents on one machine. Paseo Hub sits above your daemons so external events, schedules, and webhooks can start agents on those machines and share the history with your team.
+A Alp daemon runs coding agents on one machine. Alp Hub sits above your daemons so external events, schedules, and webhooks can start agents on those machines and share the history with your team.
 
 ```text
 GitHub · Linear · Slack · Discord · Schedules · Webhooks
@@ -39,7 +39,7 @@ You can manage triggers in the Hub dashboard or store each trigger as one YAML f
     └── slack-help.yml
 ```
 
-Each file is self-contained. It names the event, allowed senders, target daemon, working directory, agent configuration, prompt, and any tools or reply bounds. Run `paseo hub init` to generate a starter file, or run `paseo hub deploy` to validate and install your triggers.
+Each file is self-contained. It names the event, allowed senders, target daemon, working directory, agent configuration, prompt, and any tools or reply bounds. Run `alp hub init` to generate a starter file, or run `alp hub deploy` to validate and install your triggers.
 
 ## Reading order
 

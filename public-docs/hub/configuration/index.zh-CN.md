@@ -1,12 +1,12 @@
 ---
 title: Hub 配置
-description: 使用 Paseo CLI 从仓库编写、校验和部署自包含触发器。
+description: 使用 Alp CLI 从仓库编写、校验和部署自包含触发器。
 nav: 配置
 ---
 
 # Hub 配置 {#hub-configuration}
 
-每个 Hub 触发器都是一个自包含的 YAML 文件。你可以在 Hub 控制台的 **Triggers** 中编辑触发器，也可以将它们保存在仓库中并用 `paseo hub deploy` 部署：
+每个 Hub 触发器都是一个自包含的 YAML 文件。你可以在 Hub 控制台的 **Triggers** 中编辑触发器，也可以将它们保存在仓库中并用 `alp hub deploy` 部署：
 
 ```text
 .alp/
@@ -18,7 +18,7 @@ nav: 配置
 
 ## 生成的入门触发器 {#generated-starter-trigger}
 
-在 Agent 要工作的仓库中运行 `paseo hub init`。设置流程会按需连接 daemon，让你选择就绪的集成和该 daemon 上可用的 Agent 运行时，询问允许触发机器人的用户，校验结果并写入一个入门文件，然后询问是否立即部署。
+在 Agent 要工作的仓库中运行 `alp hub init`。设置流程会按需连接 daemon，让你选择就绪的集成和该 daemon 上可用的 Agent 运行时，询问允许触发机器人的用户，校验结果并写入一个入门文件，然后询问是否立即部署。
 
 对于名为 `my-team` 的 Slack 集成，生成的文档如下：
 
@@ -48,7 +48,7 @@ run:
     Answer with hub.reply, then complete this request and call hub.finish_execution when done.
 
     <user-prompt>
-    ${{ paseo.prompt }}
+    ${{ alp.prompt }}
     </user-prompt>
   outputs:
     slack.reply:
@@ -60,7 +60,7 @@ run:
 
 `continuation.mode: conversation` 会将同一讨论串中的后续提及保留在同一个 Agent 上。提示词要求 Agent 回复并调用 `finish_execution`，因为仅回复不会结束运行。
 
-Discord 入门触发器使用 `discord.mention`、你的 Discord 用户 ID 和 `discord.reply`。GitHub 入门触发器使用 `github.issue_comment`，将 `repo` 限定为当前 GitHub 远程仓库，并同时要求 `@paseo` 和你的 GitHub 用户名。
+Discord 入门触发器使用 `discord.mention`、你的 Discord 用户 ID 和 `discord.reply`。GitHub 入门触发器使用 `github.issue_comment`，将 `repo` 限定为当前 GitHub 远程仓库，并同时要求 `@alp` 和你的 GitHub 用户名。
 
 如果入门文件已存在，设置流程会在替换前询问，并保留其他触发器文件。扩大 `from_users` 或 Agent 权限前，请先阅读 [Hub 安全](/docs/hub/security)。
 
@@ -90,14 +90,14 @@ run:
 在仓库根目录运行：
 
 ```sh
-paseo hub login https://hub.example.com
-paseo hub deploy --dry-run
-paseo hub deploy
+alp hub login https://hub.example.com
+alp hub deploy --dry-run
+alp hub deploy
 ```
 
 两个命令都会按确定的路径顺序读取直接位于 `.alp/triggers/*.yml` 下的文件。CLI 会拒绝嵌套目录、`.yaml` 扩展名、符号链接和不可读文件，并且不会向上搜索父目录。
 
-`--dry-run` 会对照 Hub 和已连接的 daemon 校验所有文件，但不写入版本。`paseo hub deploy` 会先校验全部文件，再按 YAML 中的 `name` 逐个安装。
+`--dry-run` 会对照 Hub 和已连接的 daemon 校验所有文件，但不写入版本。`alp hub deploy` 会先校验全部文件，再按 YAML 中的 `name` 逐个安装。
 
 如果后面的触发器安装失败，错误信息会列出已成功安装的文件。重新部署同名的 webhook 触发器会保留它的 webhook URL 和密钥。
 

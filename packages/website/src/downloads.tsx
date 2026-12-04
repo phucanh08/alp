@@ -24,7 +24,7 @@ export function downloadUrls(release: ReleaseAssetInfo) {
     linuxRpm: `${base}/Paseo-${version}-x86_64.rpm`,
     windowsExeX64: `${base}/${windowsX64Asset ?? `Paseo-Setup-${version}.exe`}`,
     windowsExeArm64: windowsArm64Asset ? `${base}/${windowsArm64Asset}` : null,
-    androidApk: `${base}/paseo-v${version}-android.apk`,
+    androidApk: `${base}/alp-v${version}-android.apk`,
   };
 }
 
@@ -49,7 +49,7 @@ export function thanksPageHref(fileUrl: string, locale: Locale): string {
   return localizePath(`/download/thanks?${new URLSearchParams({ file: fileUrl })}`, locale);
 }
 
-export const appStoreUrl = "https://apps.apple.com/app/paseo-pocket-engineer/id6758887924";
+export const appStoreUrl = "https://apps.apple.com/app/alp-pocket-engineer/id6758887924";
 export const testFlightBetaUrl = "https://testflight.apple.com/join/Y5HpSQjJ";
 export const playStoreUrl = "https://play.google.com/store/apps/details?id=sh.paseo";
 export const webAppUrl = "https://app.paseo.sh";

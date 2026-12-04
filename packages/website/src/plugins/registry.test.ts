@@ -34,7 +34,7 @@ const plugin: Plugin = {
   repository: { url: "https://github.com/acme/example" },
   artifact: {
     kind: "npm",
-    package: "paseo-example",
+    package: "alp-example",
     version: "1.2.3",
     resolved: "https://registry.npmjs.org/example.tgz",
     integrity: "sha512-YWJj",
@@ -279,7 +279,7 @@ describe("plugin registry", () => {
       named("acme/kit", "PromptKit", "Rewrite prompts"),
       named("omp/tools", "Tools", "Helpers", "omp"),
       named("acme/history", "History", "Inspect raw composer records"),
-      named("acme/omp", "OMP", "Paseo integration for OMP"),
+      named("acme/omp", "OMP", "Alp integration for OMP"),
     ];
     expect(searchPlugins(plugins, "omp", "en").map((p) => p.id)).toEqual([
       "acme/omp",
@@ -360,7 +360,7 @@ describe("plugin registry", () => {
     );
   });
   it("offers a registry install command", () => {
-    expect(installCommand(plugin)).toBe("paseo plugin add acme/example");
+    expect(installCommand(plugin)).toBe("alp plugin add acme/example");
     expect(formatInstalls(1250)).toBe("1.3k");
   });
   it("reports bugs on the source repository's GitHub issue tracker", () => {

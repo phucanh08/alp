@@ -216,7 +216,7 @@ export function SponsorSpotSection() {
 }
 
 /** The /sponsor page's first section: the note and the ways to back the work. */
-export function SponsorPaseoSection() {
+export function SponsorAlpSection() {
   const { t } = useTranslation();
   return (
     <section>
@@ -252,7 +252,7 @@ export function SponsorSection() {
 }
 
 /**
- * Consolidated homepage Sponsors + Sponsor Paseo section.
+ * Consolidated homepage Sponsors + Sponsor Alp section.
  * Keeps `aria-labelledby="sponsors-heading"` with heading text "Sponsors" so the Sponsors region
  * contract stays intact while unifying the logo row, founder note, and backing options into one
  * coherent chapter.
@@ -341,7 +341,7 @@ interface SponsorsSectionProps {
 }
 
 /**
- * The companies sponsoring Paseo: one monochrome logo per sponsor and, while
+ * The companies sponsoring Alp: one monochrome logo per sponsor and, while
  * spots are open, a quiet invitation. Every page shows it once.
  */
 export function SponsorsSection({ placement }: SponsorsSectionProps) {

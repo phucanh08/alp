@@ -3,7 +3,7 @@
     "breadcrumb": "Breadcrumb",
     "untranslated": "This page has not been translated into your language yet, so it is shown in English.",
     "notFound": "Page not found.",
-    "notFoundTitle": "Not Found - Paseo",
+    "notFoundTitle": "Not Found - Alp",
     "more": "+{{count}} more",
     "copy": "Copy",
     "copied": "Copied",
@@ -59,8 +59,8 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "notFound": "Doc not found.",
-    "notFoundTitle": "Not Found - Paseo Docs",
-    "pageTitle": "{{title}} - Paseo Docs",
+    "notFoundTitle": "Not Found - Alp Docs",
+    "pageTitle": "{{title}} - Alp Docs",
     "categories": {
       "Getting started": "Getting started",
       "Workspaces": "Workspaces",
@@ -122,7 +122,7 @@
       "title": "Open source app for Antigravity",
       "subtitle": "Run your installed Antigravity CLI on your machine and drive it from your phone or desktop.",
       "metaTitle": "Antigravity Mobile and Desktop App, Open Source",
-      "metaDescription": "Run your installed Antigravity CLI through Paseo. Watch agents work and review changes from your phone or desktop. Self-hosted, your code stays on your machine."
+      "metaDescription": "Run your installed Antigravity CLI through Alp. Watch agents work and review changes from your phone or desktop. Self-hosted, your code stays on your machine."
     },
     "fx": {
       "title": "Open source app for fx",
@@ -336,20 +336,20 @@
     }
   },
   "home": {
-    "metaTitle": "Paseo – Run Claude Code, Codex, Copilot, OpenCode from anywhere",
+    "metaTitle": "Alp – Run Claude Code, Codex, Copilot, OpenCode from anywhere",
     "metaDescription": "Open source app for Claude Code, Codex, OpenCode, Pi, and 30+ more coding agents. Run many agents in parallel on your machines. Editor, terminals, diffs, pull requests, and a browser in one window. One download on desktop. The full app on iOS and Android.",
     "title": "The agentic development<br/>environment",
     "subtitle": "Run many coding agents at once,<mobileBreak/><wideSpace/>on any machine.<br/>From your desk and from your phone."
   },
   "agents": {
-    "metaTitle": "Supported agents – Every coding agent Paseo runs",
+    "metaTitle": "Supported agents – Every coding agent Alp runs",
     "metaDescription": "Run Claude Code, Codex, OpenCode, Pi, OMP, Cursor, Muse Code, Antigravity, and dozens more coding agents from your phone. Self-hosted, your code stays on your machine.",
     "title": "Supported agents",
-    "intro": "Paseo supports many agents natively. It also runs any <acp>ACP agent</acp>, and you can add new providers with <plugins>plugins</plugins>."
+    "intro": "Alp supports many agents natively. It also runs any <acp>ACP agent</acp>, and you can add new providers with <plugins>plugins</plugins>."
   },
   "landing": {
     "hubEyebrow": {
-      "product": "Paseo Hub",
+      "product": "Alp Hub",
       "label": "Automations on your machines"
     },
     "eyebrows": {
@@ -364,7 +364,7 @@
     },
     "socialProof": {
       "title": "Loved by developers",
-      "description": "See what developers are saying about Paseo",
+      "description": "See what developers are saying about Alp",
       "readPost": "Read {{name}}'s original post"
     },
     "providers": {
@@ -373,30 +373,30 @@
     },
     "runAnywhere": {
       "title": "Run it anywhere",
-      "description": "Use Paseo locally, from another machine, or with a team",
+      "description": "Use Alp locally, from another machine, or with a team",
       "desktopTitle": "Desktop app",
       "desktopDescription": "The one click experience, download the app and it just works, no server required",
       "mobileTitle": "Mobile",
       "mobileDescription": "Full client and native, not a WebView",
       "mobileCta": "Download",
       "remoteTitle": "Remote machines",
-      "remoteDescription": "Run Paseo on a home lab, or a cloud machine",
+      "remoteDescription": "Run Alp on a home lab, or a cloud machine",
       "remoteCta": "Docs",
       "teamsTitle": "Teams and triggers",
-      "teamsDescription": "Share daemons with your team and automate runs with Paseo Hub",
-      "teamsCta": "Paseo Hub"
+      "teamsDescription": "Share daemons with your team and automate runs with Alp Hub",
+      "teamsCta": "Alp Hub"
     },
     "hubSection": {
       "description": "Run agents on your machines from GitHub, Linear, Slack, Discord, schedules, or webhooks.",
       "flowTriggers": "Trigger sources",
       "flowDaemons": "Your connected daemons",
-      "flowOpenSession": "Open live session in Paseo",
-      "exploreCta": "Explore Paseo Hub",
+      "flowOpenSession": "Open live session in Alp",
+      "exploreCta": "Explore Alp Hub",
       "docsCta": "Self-host docs"
     },
     "automation": {
       "title": "Built for automation",
-      "description": "Use MCP, the CLI, or the TypeScript SDK to automate Paseo",
+      "description": "Use MCP, the CLI, or the TypeScript SDK to automate Alp",
       "mcpCaption": "From another agent",
       "cliCaption": "From the terminal",
       "sdkCaption": "From code",
@@ -409,7 +409,7 @@
       "otherHostComment": "# Target another host"
     },
     "plugins": {
-      "title": "Ask Paseo to change Paseo",
+      "title": "Ask Alp to change Alp",
       "description": "Build or install a plugin once on your server, and it works across <desktop>desktop</desktop>, <web>web</web>, and <mobile>native mobile</mobile> with no restart.",
       "request": "Add a sidebar panel with the PRs waiting on my review.",
       "plan": "I'll build it as a local plugin and install it.",
@@ -421,16 +421,16 @@
       "libraryDescription": "Built by developers on the same plugin API your agents use",
       "browse": "Browse plugins",
       "docs": "Plugin docs",
-      "license": "Paseo is Apache 2.0.",
+      "license": "Alp is Apache 2.0.",
       "fork": "Fork the repo"
     },
     "philosophy": {
       "title": "Philosophy",
-      "description": "What Paseo stands for, and what every feature is built on",
+      "description": "What Alp stands for, and what every feature is built on",
       "privateTitle": "Private",
       "privateDescription": "No telemetry, tracking, or forced login. Code stays on your machine.",
       "independentTitle": "Independent",
-      "independentDescription": "Paseo doesn't answer to investors. Its users guide what gets built.",
+      "independentDescription": "Alp doesn't answer to investors. Its users guide what gets built.",
       "polishedTitle": "Polished",
       "polishedDescription": "Install the app and start working. No need to know what a daemon is.",
       "unifiedTitle": "Unified",
@@ -438,7 +438,7 @@
       "composableTitle": "Composable",
       "composableDescription": "Run agents on a laptop or a server, and connect from any device.",
       "extensibleTitle": "Extensible",
-      "extensibleDescription": "If Paseo doesn't fit how you work, change it with a plugin or fork."
+      "extensibleDescription": "If Alp doesn't fit how you work, change it with a plugin or fork."
     },
     "getStarted": {
       "supports": "Supports",
@@ -447,15 +447,15 @@
       "desktopApp": "Desktop app",
       "serverInstallLabel": "Install the daemon on a remote machine",
       "serverInstallTitle": "Run agents on a remote machine",
-      "serverInstallDescription": "For headless machines you want to connect to from the Paseo apps. The desktop app already includes a built-in daemon",
-      "serverInstallFootnote": "Requires Node.js 18+. Run <code>paseo</code> to start the daemon."
+      "serverInstallDescription": "For headless machines you want to connect to from the Alp apps. The desktop app already includes a built-in daemon",
+      "serverInstallFootnote": "Requires Node.js 18+. Run <code>alp</code> to start the daemon."
     },
     "showcase": {
       "heading": "When you want to step away from your desk, you can.",
       "subheading": "The native mobile app has full feature parity with desktop.",
-      "sidebarLabel": "Paseo workspace drawer",
-      "chatLabel": "Paseo agent chat",
-      "diffLabel": "Paseo diff view"
+      "sidebarLabel": "Alp workspace drawer",
+      "chatLabel": "Alp agent chat",
+      "diffLabel": "Alp diff view"
     },
     "trustStrip": {
       "noTelemetry": "No telemetry",
@@ -466,28 +466,28 @@
     "faq": {
       "title": "FAQ",
       "freeQuestion": "Is this free?",
-      "freeAnswer": "Yes. Paseo is free and open source. You need agent providers installed with your own credentials. Voice is local-first by default and can optionally use cloud speech providers if you configure them.",
+      "freeAnswer": "Yes. Alp is free and open source. You need agent providers installed with your own credentials. Voice is local-first by default and can optionally use cloud speech providers if you configure them.",
       "codeQuestion": "Does my code leave my machine?",
-      "codeAnswer": "Paseo doesn't send your code anywhere. Agents run locally and talk to their own APIs as they normally would. For remote access, you can use the optional <relay>end-to-end encrypted relay</relay>, connect directly over your local network, or use your own tunnel.",
+      "codeAnswer": "Alp doesn't send your code anywhere. Agents run locally and talk to their own APIs as they normally would. For remote access, you can use the optional <relay>end-to-end encrypted relay</relay>, connect directly over your local network, or use your own tunnel.",
       "agentsQuestion": "What agents does it support?",
-      "agentsAnswer": "Paseo supports many providers. It has custom implementations for Claude, Codex, OpenCode, Pi, OMP, Antigravity, and Muse Code, and supports many more via ACP. See the full list here: <agents>all supported providers</agents>. See <muse>Muse Code setup and limitations</muse>.",
-      "providersQuestion": "How does Paseo run providers?",
-      "providersAnswer": "Paseo runs the providers installed on your machine as you'd normally run them. Paseo doesn't modify or change their behavior.",
+      "agentsAnswer": "Alp supports many providers. It has custom implementations for Claude, Codex, OpenCode, Pi, OMP, Antigravity, and Muse Code, and supports many more via ACP. See the full list here: <agents>all supported providers</agents>. See <muse>Muse Code setup and limitations</muse>.",
+      "providersQuestion": "How does Alp run providers?",
+      "providersAnswer": "Alp runs the providers installed on your machine as you'd normally run them. Alp doesn't modify or change their behavior.",
       "desktopQuestion": "Do I need the desktop app?",
       "desktopAnswer": "No. You can run the daemon headless and use any client to connect. The desktop app just bundles the daemon with a UI.",
       "voiceQuestion": "How does voice work?",
       "voiceAnswer": "Voice runs locally on your device by default. You talk, the app transcribes and sends it to your agent as text. Optionally, you can configure OpenAI speech providers for higher-quality transcription and text-to-speech. See the <voice>voice docs</voice>.",
       "networkQuestion": "Can I connect from outside my network?",
-      "networkAnswer": "Yes. You can use the hosted relay (end-to-end encrypted, Paseo can't read your traffic), set up your own tunnel (Tailscale, Cloudflare Tunnel, etc.), or expose the daemon port directly. See <connectivity>connectivity</connectivity>.",
+      "networkAnswer": "Yes. You can use the hosted relay (end-to-end encrypted, Alp can't read your traffic), set up your own tunnel (Tailscale, Cloudflare Tunnel, etc.), or expose the daemon port directly. See <connectivity>connectivity</connectivity>.",
       "gitQuestion": "Do I need git or GitHub?",
-      "gitAnswer": "No. Paseo works in any directory. Worktrees are optional and only relevant if you use git. You can run agents anywhere you'd normally work.",
-      "banQuestion": "Can I get banned for using Paseo?",
-      "banAnswer": "Paseo is designed to use each provider's officially supported integration and does not attempt to bypass its terms of service. It doesn't extract tokens or call inference APIs directly.",
+      "gitAnswer": "No. Alp works in any directory. Worktrees are optional and only relevant if you use git. You can run agents anywhere you'd normally work.",
+      "banQuestion": "Can I get banned for using Alp?",
+      "banAnswer": "Alp is designed to use each provider's officially supported integration and does not attempt to bypass its terms of service. It doesn't extract tokens or call inference APIs directly.",
       "worktreesQuestion": "How do worktrees work?",
-      "worktreesAnswer": "When you launch an agent with the worktree option (from the app, desktop, or CLI), Paseo creates a git worktree and runs the agent inside it. The agent works on an isolated branch without touching your main working directory. See the <worktrees>worktrees docs</worktrees>."
+      "worktreesAnswer": "When you launch an agent with the worktree option (from the app, desktop, or CLI), Alp creates a git worktree and runs the agent inside it. The agent works on an isolated branch without touching your main working directory. See the <worktrees>worktrees docs</worktrees>."
     },
     "mockup": {
-      "alt": "Paseo desktop app with coding agents, a conversation, and a code diff open side by side",
+      "alt": "Alp desktop app with coding agents, a conversation, and a code diff open side by side",
       "orchestrate": "Orchestration",
       "remote": "Remote",
       "review": "Code review",
@@ -545,26 +545,26 @@
     }
   },
   "sponsor": {
-    "metaTitle": "Sponsor Paseo",
-    "metaDescription": "Paseo is an independent project used by tens of thousands of developers daily, maintained by one person, shaped by the community, with no investors. Sponsor the work on GitHub Sponsors, Open Collective or Buy Me a Coffee, or sponsor it as a company.",
-    "title": "Sponsor Paseo",
+    "metaTitle": "Sponsor Alp",
+    "metaDescription": "Alp is an independent project used by tens of thousands of developers daily, maintained by one person, shaped by the community, with no investors. Sponsor the work on GitHub Sponsors, Open Collective or Buy Me a Coffee, or sponsor it as a company.",
+    "title": "Sponsor Alp",
     "sponsors": "Sponsors",
     "becomeSponsor": "Become a sponsor",
     "maintainer": "<maintainer>Mo</maintainer>, maintainer",
     "note": {
-      "independent": "Paseo is an independent project used by tens of thousands of developers daily.",
+      "independent": "Alp is an independent project used by tens of thousands of developers daily.",
       "maintained": "It is maintained by one person, full time, and shaped by the community. There are no investors, no board and no company behind it. I have turned down funding offers to keep it that way.",
-      "community": "The community helps Paseo grow through feedback, testing, bug reports, code contributions and plugins. Your sponsorship helps me keep improving and maintaining it.",
+      "community": "The community helps Alp grow through feedback, testing, bug reports, code contributions and plugins. Your sponsorship helps me keep improving and maintaining it.",
       "neutral": "A tool that sits between you and your code, your keys and your machines has to stay neutral, and that gets hard once someone else owns a return on it. Funding creates pressure to monetize, and that pressure changes what gets built.",
-      "selfFunded": "Paseo is self-funded: the work is paid for by sponsorship and by <hub>Paseo Hub</hub>, an optional hosted service. Your support is what lets me keep working on it."
+      "selfFunded": "Alp is self-funded: the work is paid for by sponsorship and by <hub>Alp Hub</hub>, an optional hosted service. Your support is what lets me keep working on it."
     },
     "shortNote": {
       "maintained": "It is maintained by one person, full time, and shaped by the community. There are no investors and no company behind it. I have turned down funding to keep it that way. A tool that sits between you and your code, your keys and your machines has to stay neutral, and funding creates pressure to monetize.",
-      "selfFunded": "Paseo is self-funded through sponsorship and <hub>Paseo Hub</hub>. Your support is what lets me keep working on it."
+      "selfFunded": "Alp is self-funded through sponsorship and <hub>Alp Hub</hub>. Your support is what lets me keep working on it."
     },
     "company": {
       "title": "Sponsor as a company",
-      "description": "Support Paseo financially and get visibility for your company",
+      "description": "Support Alp financially and get visibility for your company",
       "perMonth": "a month",
       "homepage": "Your logo on the paseo.sh homepage and docs, around 100,000 visitors a month",
       "readme": "Your logo in the GitHub README, around 30,000 visitors a month",
@@ -575,8 +575,8 @@
     }
   },
   "download": {
-    "metaTitle": "Download Paseo for macOS, Windows, Linux, iOS, and Android",
-    "metaDescription": "Install Paseo on every platform. Native desktop apps for macOS, Windows, and Linux. Mobile apps for iOS and Android. Self-hosted, open source, free to download.",
+    "metaTitle": "Download Alp for macOS, Windows, Linux, iOS, and Android",
+    "metaDescription": "Install Alp on every platform. Native desktop apps for macOS, Windows, and Linux. Mobile apps for iOS and Android. Self-hosted, open source, free to download.",
     "title": "Download",
     "whatsNew": "What's new",
     "desktop": "Desktop",
@@ -589,7 +589,7 @@
     "webApp": "Web App",
     "open": "Open",
     "server": "Server",
-    "serverDescription": "Run the Paseo server anywhere, connect from any client",
+    "serverDescription": "Run the Alp server anywhere, connect from any client",
     "allReleases": "All releases are available on <github>GitHub</github>.",
     "releaseChannel": "Release channel",
     "stable": "Stable",
@@ -598,9 +598,9 @@
     "betaSettings": "Already running the desktop app? Set <setting>Settings → Release channel → Beta</setting> and it updates itself from here on."
   },
   "thanks": {
-    "metaTitle": "Thanks for downloading Paseo",
-    "metaDescription": "Your Paseo download is starting. Join the community on Discord, GitHub, and Reddit, or sponsor Paseo.",
-    "title": "Thanks for downloading Paseo",
+    "metaTitle": "Thanks for downloading Alp",
+    "metaDescription": "Your Alp download is starting. Join the community on Discord, GitHub, and Reddit, or sponsor Alp.",
+    "title": "Thanks for downloading Alp",
     "intro": "Get help, share feedback, and follow along.",
     "didNotStart": "Download didn't start?",
     "tryAgain": "Try again",
@@ -609,9 +609,9 @@
     "reddit": "Workflows and questions."
   },
   "hub": {
-    "metaTitle": "Paseo Hub - Agent automations on your machines",
-    "metaDescription": "Automate the agents on your Paseo daemons from GitHub, Linear, Slack, Discord, schedules, and webhooks. Self-host Hub or use the hosted service.",
-    "title": "Paseo Hub",
+    "metaTitle": "Alp Hub - Agent automations on your machines",
+    "metaDescription": "Automate the agents on your Alp daemons from GitHub, Linear, Slack, Discord, schedules, and webhooks. Self-host Hub or use the hosted service.",
+    "title": "Alp Hub",
     "intro": "Automate coding agents and share daemons across your team. Every run executes on your own machines.",
     "runIt": "Run it yourself under Apache 2.0 or use the hosted service.",
     "hero": {
@@ -655,29 +655,29 @@
     "demo": {
       "shared": {
         "tablistLabel": "Automation source previews",
-        "openInPaseo": "Open in Paseo",
+        "openInAlp": "Open in Alp",
         "testsPassed": "tests passed",
         "appBadge": "APP",
         "docsLink": "Read {{source}} docs"
       },
       "slack": {
-        "alt": "Slack thread in #engineering showing mo mentioning @paseo-bot to list P0 issues and open a pull request",
-        "searchPlaceholder": "Search Paseo",
+        "alt": "Slack thread in #engineering showing mo mentioning @alp-bot to list P0 issues and open a pull request",
+        "searchPlaceholder": "Search Alp",
         "channels": "Channels",
         "apps": "Apps",
         "channelTopic": "Core daemon, mobile & Hub",
         "threadReplies": "3 replies",
-        "typing": "paseo-bot is typing...",
+        "typing": "alp-bot is typing...",
         "composerPlaceholder": "Reply...",
         "showIssues": "<mention/> show me the latest P0 issues",
         "issuesOpen": "Three P0 issues are open:",
         "createPr": "<mention/> create a pull request for the first one",
         "ranOn": "Continued on <host>macbook-pro</host>. Opened <pr>getpaseo/paseo#1234</pr> with a fix for the terminal writes.",
         "filesChanged": "3 files changed",
-        "caption": "Reply in the same thread to steer the running agent, or open the session in Paseo."
+        "caption": "Reply in the same thread to steer the running agent, or open the session in Alp."
       },
       "github": {
-        "alt": "GitHub issue #2811 showing mo labeling an issue and paseo-bot opening pull request #2819 with passing checks",
+        "alt": "GitHub issue #2811 showing mo labeling an issue and alp-bot opening pull request #2819 with passing checks",
         "issueTitle": "Terminal output drops under sustained load",
         "issueMeta": "opened this issue 14 minutes ago · 2 comments",
         "authorBadge": "Owner",
@@ -686,7 +686,7 @@
         "repliedAgo": "9 minutes ago",
         "issueBody": "Fast output bursts drop frames when the PTY buffer fills up. <mention/> reproduce this and open a fix.",
         "addedLabel": "added the",
-        "startedOn": "paseo-bot started on macbook-pro",
+        "startedOn": "alp-bot started on macbook-pro",
         "botReply": "Reproduced with a 64 KB burst test on <host>macbook-pro</host> and opened <pr>#2819</pr> to bound and drain the write queue.",
         "checksPassed": "All 4 checks passed",
         "assignees": "Assignees",
@@ -696,7 +696,7 @@
         "caption": "Label an issue or comment to start an agent on your daemon and open a pull request."
       },
       "linear": {
-        "alt": "Linear issue PAS-418 assigned to paseo-bot, running on devbox and linking pull request #2822",
+        "alt": "Linear issue PAS-418 assigned to alp-bot, running on devbox and linking pull request #2822",
         "issueTitle": "Relay reconnect loop on Android after sleep",
         "issueDescription": "After the phone wakes from Doze mode, the relay socket retries every 200ms without backoff.",
         "activity": "Activity",
@@ -714,7 +714,7 @@
         "caption": "Assign an issue to start an agent on your daemon and link the pull request back."
       },
       "discord": {
-        "alt": "Discord channel #engineering showing mo mentioning @paseo-bot and receiving a thread reply with pull request #2825",
+        "alt": "Discord channel #engineering showing mo mentioning @alp-bot and receiving a thread reply with pull request #2825",
         "textChannels": "Text channels",
         "channelTopic": "Daemon & CLI engineering",
         "threadTitle": "Fix stale worktrees",
@@ -728,7 +728,7 @@
         "fieldDiff": "Changes",
         "fieldChecks": "Checks",
         "composerPlaceholder": "Message #engineering",
-        "caption": "Mention @paseo-bot in a channel to run an agent in a thread and report back."
+        "caption": "Mention @alp-bot in a channel to run an agent in a thread and report back."
       },
       "schedules": {
         "alt": "Daily CI optimizer schedule running at 7:00 AM on devbox, opening pull request #2831 and posting a summary to Slack",
@@ -781,7 +781,7 @@
       "sameRpcs": "the same RPCs the app and CLI use",
       "daemonsRow": "Your connected daemons",
       "directOrRelay": "direct connection or encrypted relay",
-      "appsRow": "Paseo clients",
+      "appsRow": "Alp clients",
       "desktop": "Desktop",
       "web": "Web",
       "mobile": "Mobile",
@@ -797,7 +797,7 @@
     },
     "agents": {
       "title": "Runs the agents you already have",
-      "description": "Hub discovers the providers on each connected Paseo daemon. You can run Claude Code, Codex, OpenCode, Pi, and custom providers, including those from plugins."
+      "description": "Hub discovers the providers on each connected Alp daemon. You can run Claude Code, Codex, OpenCode, Pi, and custom providers, including those from plugins."
     },
     "pricing": {
       "title": "Self-host or hosted",
@@ -826,23 +826,23 @@
     },
     "faq": {
       "title": "FAQ",
-      "whatQuestion": "What is Paseo Hub?",
-      "whatAnswer": "Paseo Hub is a separate service that sits above your Paseo daemons. Connect one or more daemons to automate agent runs from GitHub, Linear, Slack, Discord, schedules, and webhooks, and share them with your team. Paseo works on its own without Hub.",
+      "whatQuestion": "What is Alp Hub?",
+      "whatAnswer": "Alp Hub is a separate service that sits above your Alp daemons. Connect one or more daemons to automate agent runs from GitHub, Linear, Slack, Discord, schedules, and webhooks, and share them with your team. Alp works on its own without Hub.",
       "separateQuestion": "Why is Hub a separate service instead of part of the daemon?",
-      "separateAnswer1": "The daemon stays a single process on one machine. Hub talks to daemons over the same RPCs that the app and CLI use, so anyone can build another service on top of Paseo.",
+      "separateAnswer1": "The daemon stays a single process on one machine. Hub talks to daemons over the same RPCs that the app and CLI use, so anyone can build another service on top of Alp.",
       "separateAnswer2": "Hub also has a different job. It receives public webhooks, handles team access, and runs multi-tenant. None of that belongs inside a single-machine daemon.",
       "selfHostQuestion": "Can I run it myself?",
       "selfHostAnswer": "Yes. Run <code>npx @alp/hub</code> or start it with Docker Compose and finish setup in your browser. The Apache 2.0 source is on <github>GitHub</github>, and the <guide>self-hosting guide</guide> covers production deployments.",
       "needQuestion": "What do I need to run it?",
-      "needAnswer": "You need Node.js or Docker and a running Paseo daemon. Hub walks you through connecting your daemons and provider apps.",
+      "needAnswer": "You need Node.js or Docker and a running Alp daemon. Hub walks you through connecting your daemons and provider apps.",
       "hostedQuestion": "Is there a hosted version?",
       "hostedAnswer": "Yes. The <hosted>hosted service</hosted> runs the same open-source Hub software that you can self-host. Hub dashboard members and pending invitations count as seats.",
       "codeQuestion": "Can Hub run code on my machines?",
       "codeAnswer": "Only on daemons where you grant the <code>hub.execute</code> permission. Enrolling a daemon does not enable execution by default, and you can revoke the permission from the machine at any time.",
       "moveQuestion": "Do I have to move my team to a new tool?",
-      "moveAnswer": "No. Hub runs from GitHub, Linear, Slack, Discord, schedules, and webhooks on the daemons you already use. When you want to inspect or steer a run directly, open the live session in Paseo on desktop or mobile.",
+      "moveAnswer": "No. Hub runs from GitHub, Linear, Slack, Discord, schedules, and webhooks on the daemons you already use. When you want to inspect or steer a run directly, open the live session in Alp on desktop or mobile.",
       "agentsQuestion": "Which agents does it run?",
-      "agentsAnswer": "Hub runs the providers configured on your connected Paseo daemons, including custom providers from plugins. Agents use the subscriptions, models, and skills on those machines.",
+      "agentsAnswer": "Hub runs the providers configured on your connected Alp daemons, including custom providers from plugins. Agents use the subscriptions, models, and skills on those machines.",
       "plannedQuestion": "What else is planned?",
       "plannedIntro": "These capabilities are not built yet, and are listed so you know where Hub is heading.",
       "plannedProvisioning": "Provisioning remote daemons for your team",
@@ -853,19 +853,19 @@
     }
   },
   "changelog": {
-    "metaTitle": "Changelog - Paseo",
-    "metaDescription": "Product updates, bug fixes, and improvements shipped in each Paseo release. Track new agent providers, mobile features, and daemon changes over time.",
+    "metaTitle": "Changelog - Alp",
+    "metaDescription": "Product updates, bug fixes, and improvements shipped in each Alp release. Track new agent providers, mobile features, and daemon changes over time.",
     "title": "Changelog",
-    "linkTo": "Link to Paseo {{version}}",
+    "linkTo": "Link to Alp {{version}}",
     "showAllChanges": "Show all changes",
     "hideAllChanges": "Hide all changes",
     "untranslatedRelease": "These release notes have not been translated yet, so they are shown in English."
   },
   "blog": {
-    "metaTitle": "Blog – Updates and announcements from the Paseo team",
-    "metaDescription": "Product updates, technical posts, and announcements from the Paseo team. Notes on building a self-hosted, multi-agent dev environment for your phone.",
-    "postTitle": "{{title}} - Paseo",
-    "notFoundTitle": "Not Found - Paseo",
+    "metaTitle": "Blog – Updates and announcements from the Alp team",
+    "metaDescription": "Product updates, technical posts, and announcements from the Alp team. Notes on building a self-hosted, multi-agent dev environment for your phone.",
+    "postTitle": "{{title}} - Alp",
+    "notFoundTitle": "Not Found - Alp",
     "notFound": "Post not found.",
     "draft": "DRAFT",
     "showingDrafts": "Showing draft posts",
@@ -876,19 +876,19 @@
   },
   "plugins": {
     "meta": {
-      "indexTitle": "Plugins – Extend Paseo with community plugins",
-      "indexDescription": "Themes, providers, panels, and automations built by the Paseo community. Install any of them with one command.",
-      "allTitle": "All plugins – Paseo plugins",
-      "allDescription": "Every community plugin for Paseo, by installs or newest first.",
-      "categoryTitle": "{{category}} – Paseo plugins",
-      "authorTitle": "{{author}} – Paseo plugins",
-      "authorDescription": "Paseo plugins published by {{author}}.",
-      "pluginTitle": "{{name}} – Paseo plugin",
-      "authorNotFoundTitle": "Author not found – Paseo",
+      "indexTitle": "Plugins – Extend Alp with community plugins",
+      "indexDescription": "Themes, providers, panels, and automations built by the Alp community. Install any of them with one command.",
+      "allTitle": "All plugins – Alp plugins",
+      "allDescription": "Every community plugin for Alp, by installs or newest first.",
+      "categoryTitle": "{{category}} – Alp plugins",
+      "authorTitle": "{{author}} – Alp plugins",
+      "authorDescription": "Alp plugins published by {{author}}.",
+      "pluginTitle": "{{name}} – Alp plugin",
+      "authorNotFoundTitle": "Author not found – Alp",
       "authorNotFoundDescription": "Author not found.",
-      "pluginNotFoundTitle": "Plugin not found – Paseo",
+      "pluginNotFoundTitle": "Plugin not found – Alp",
       "pluginNotFoundDescription": "Plugin not found.",
-      "categoryNotFoundTitle": "Category not found – Paseo",
+      "categoryNotFoundTitle": "Category not found – Alp",
       "categoryNotFoundDescription": "Category not found."
     },
     "title": "Plugins",
@@ -897,11 +897,11 @@
     "authorCount_one": "{{count}} author",
     "authorCount_other": "{{count}} authors",
     "counts": "{{plugins}} by {{authors}}",
-    "lead": "Browse community plugins that extend Paseo with new functionality.",
+    "lead": "Browse community plugins that extend Alp with new functionality.",
     "readDocs": "Read the docs",
     "submit": "Submit a plugin",
     "buildTitle": "Build your own plugin",
-    "buildDescription": "Plugins add themes, workspace panels, slash commands, and agent hooks to Paseo. Write one with the plugin docs, then submit it to get it listed here.",
+    "buildDescription": "Plugins add themes, workspace panels, slash commands, and agent hooks to Alp. Write one with the plugin docs, then submit it to get it listed here.",
     "featured": "Featured",
     "featuredDescription": "A selection of hand picked plugins",
     "seeAll": "See all",

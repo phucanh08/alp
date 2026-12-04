@@ -1,6 +1,6 @@
 ---
 title: Metadata generation
-description: How Paseo uses providers to generate branch names, commit messages, and pull request text, and how to configure them.
+description: How Alp uses providers to generate branch names, commit messages, and pull request text, and how to configure them.
 nav: Metadata generation
 order: 42
 category: Configuration
@@ -8,9 +8,9 @@ category: Configuration
 
 # Metadata generation
 
-Paseo asks a language model to write short pieces of text for you so you don't have to. This is separate from the agent you're talking to: it's a small, one-shot call made in the background.
+Alp asks a language model to write short pieces of text for you so you don't have to. This is separate from the agent you're talking to: it's a small, one-shot call made in the background.
 
-Paseo generates these kinds of metadata:
+Alp generates these kinds of metadata:
 
 - **Workspace titles** — a short, task-shaped label for a workspace, shown in the sidebar.
 - **Worktree branch names** — a slug for a new worktree-isolated workspace's branch.
@@ -21,9 +21,9 @@ A workspace title and its branch name are produced together from the same prompt
 
 ## How a model is chosen
 
-Paseo has two modes. **Automatic** is the default and needs no configuration. **Manual** uses only the models you choose.
+Alp has two modes. **Automatic** is the default and needs no configuration. **Manual** uses only the models you choose.
 
-In Automatic mode, Paseo builds an ordered list of candidates and tries each one until a generation succeeds, so a slow or unavailable model falls through to the next:
+In Automatic mode, Alp builds an ordered list of candidates and tries each one until a generation succeeds, so a slow or unavailable model falls through to the next:
 
 1. **Built-in defaults**, matched against the models of the providers you have enabled:
    1. a `haiku` model
@@ -34,17 +34,17 @@ In Automatic mode, Paseo builds an ordered list of candidates and tries each one
 
 Each default is a match on the model id or name, so the first enabled provider that ships a matching model wins. Defaults with no match are skipped. Duplicates are removed, then generation tries the list top to bottom. The default order prefers small, fast, cheap models for these short tasks before falling back to whatever you have selected.
 
-In Manual mode, Paseo tries only your configured models, in your order. It never adds the built-in defaults or the selected model, so your prompts and diffs only go to providers you chose. If every configured model fails, generation fails: workspace titles and branch names are not generated, and commits and pull requests get placeholder text. Pick a model that works for these tasks.
+In Manual mode, Alp tries only your configured models, in your order. It never adds the built-in defaults or the selected model, so your prompts and diffs only go to providers you chose. If every configured model fails, generation fails: workspace titles and branch names are not generated, and commits and pull requests get placeholder text. Pick a model that works for these tasks.
 
 Every failure is written to `$ALP_HOME/daemon.log` (`~/.alp/daemon.log` by default) with the provider, the model and the error. Look there when a manual model doesn't produce titles, branch names, commit messages or pull request text.
 
 ## Choose a model
 
-Open **Settings → Host → Workspaces** and select **Automatic** or **Manual**. In Manual mode, pick the model Paseo uses. Choosing a model replaces the first entry in `agents.metadataGeneration.providers` and preserves the rest of the list. Switching back to Automatic clears the list.
+Open **Settings → Host → Workspaces** and select **Automatic** or **Manual**. In Manual mode, pick the model Alp uses. Choosing a model replaces the first entry in `agents.metadataGeneration.providers` and preserves the rest of the list. Switching back to Automatic clears the list.
 
 ## Configure a custom fallback order
 
-To use more than one model in Manual mode, list them in `agents.metadataGeneration.providers` in `~/.alp/config.json`. Paseo tries your entries in order and nothing else. An empty list means Automatic.
+To use more than one model in Manual mode, list them in `agents.metadataGeneration.providers` in `~/.alp/config.json`. Alp tries your entries in order and nothing else. An empty list means Automatic.
 
 ```json
 {
@@ -81,11 +81,11 @@ To guide all metadata generated on a host, open **Settings → Host → Workspac
 }
 ```
 
-Host instructions apply to workspace titles, branch names, commit messages, and pull request drafts alongside Paseo's default styles. Leave the field empty to use the defaults only. If a project sets its own `paseo.json` style instructions, both apply and the project style takes precedence when they conflict. Functional requirements (valid git branch names and JSON output format) always apply.
+Host instructions apply to workspace titles, branch names, commit messages, and pull request drafts alongside Alp's default styles. Leave the field empty to use the defaults only. If a project sets its own `alp.json` style instructions, both apply and the project style takes precedence when they conflict. Functional requirements (valid git branch names and JSON output format) always apply.
 
 ## Per-project instructions
 
-You can steer the wording of each kind of metadata per repository with a `paseo.json` file at your repo root. Paseo reads it from the committed version of the base branch, the same way it reads worktree config.
+You can steer the wording of each kind of metadata per repository with a `alp.json` file at your repo root. Alp reads it from the committed version of the base branch, the same way it reads worktree config.
 
 ```json
 {
@@ -98,4 +98,4 @@ You can steer the wording of each kind of metadata per repository with a `paseo.
 }
 ```
 
-Each key is optional; only the ones you set are affected. Your instructions **replace** the default style for that metadata type — they are not appended to it — so your wording never competes with Paseo's defaults. The functional requirements (what to produce and the output format) always apply and cannot be overridden.
+Each key is optional; only the ones you set are affected. Your instructions **replace** the default style for that metadata type — they are not appended to it — so your wording never competes with Alp's defaults. The functional requirements (what to produce and the output format) always apply and cannot be overridden.

@@ -1,22 +1,22 @@
 ---
 title: Hub 常见问题
-description: 关于 Paseo Hub 中触发器、Provider、集成、daemon 和回复的常见问题。
+description: 关于 Alp Hub 中触发器、Provider、集成、daemon 和回复的常见问题。
 nav: 常见问题
 ---
 
 # Hub 常见问题 {#hub-faq}
 
-## 使用 Paseo 必须搭配 Hub 吗？ {#do-i-need-hub-to-use-paseo}
+## 使用 Alp 必须搭配 Hub 吗？ {#do-i-need-hub-to-use-alp}
 
-不需要。没有 Hub，Paseo 也可以在你的机器上运行 Agent。Hub 在你的 daemon 之上增加了事件触发器、周期性定时任务、入站 webhook、共享运行历史和团队访问能力。
+不需要。没有 Hub，Alp 也可以在你的机器上运行 Agent。Hub 在你的 daemon 之上增加了事件触发器、周期性定时任务、入站 webhook、共享运行历史和团队访问能力。
 
 ## Hub 可以运行哪些 Agent Provider？ {#which-agent-providers-can-hub-run}
 
-Hub 可以运行你已连接的 Paseo daemon 上配置的任意 Provider，包括 Claude Code、Codex、OpenCode、Pi，以及自定义或插件 Provider。创建或编辑触发器时，Hub 会向该 daemon 查询可用的 Provider、模型、执行模式和思考选项。
+Hub 可以运行你已连接的 Alp daemon 上配置的任意 Provider，包括 Claude Code、Codex、OpenCode、Pi，以及自定义或插件 Provider。创建或编辑触发器时，Hub 会向该 daemon 查询可用的 Provider、模型、执行模式和思考选项。
 
 ## 触发器保存在哪里？ {#where-do-triggers-live}
 
-你可以直接在 Hub 控制台的 **Triggers** 中创建和编辑触发器，也可以将它们作为自包含的 `.alp/triggers/*.yml` 文件保存在仓库中，并通过 `paseo hub deploy` 部署。两种方式使用相同的 YAML 结构和校验。
+你可以直接在 Hub 控制台的 **Triggers** 中创建和编辑触发器，也可以将它们作为自包含的 `.alp/triggers/*.yml` 文件保存在仓库中，并通过 `alp hub deploy` 部署。两种方式使用相同的 YAML 结构和校验。
 
 ## 一个组织可以连接多个 GitHub、Linear、Slack 或 Discord 工作区吗？ {#can-one-organization-connect-multiple-github-linear-slack-or-discord-workspaces}
 
@@ -34,7 +34,7 @@ GitHub、Slack 和 Discord 触发器支持 `from_users: ["*"]`，这是控制台
 
 当事件有关联的 issue、Pull Request 或讨论串可供回复时，Hub 会授予 `reply` 工具。`github.push` 事件没有回复目标。
 
-添加 `run.outputs` 可设置 `max` 或 `required: true`，并在 `run.prompt` 中指示 Agent 调用 `reply` 和 `finish_execution`。当 Hub 运行在 HTTPS 下时，回复会为已登录的组织成员附带 **Open in Paseo** 链接。
+添加 `run.outputs` 可设置 `max` 或 `required: true`，并在 `run.prompt` 中指示 Agent 调用 `reply` 和 `finish_execution`。当 Hub 运行在 HTTPS 下时，回复会为已登录的组织成员附带 **Open in Alp** 链接。
 
 ## 定时任务或 webhook 可以发送到 Slack 或 Discord 吗？ {#can-a-schedule-or-webhook-post-to-slack-or-discord}
 
@@ -50,7 +50,7 @@ GitHub、Slack 和 Discord 触发器支持 `from_users: ["*"]`，这是控制台
 
 不会。CLI 登录是保存在 `ALP_HOME` 下的个人凭据，而已注册的 daemon 持有自己的关系凭据。
 
-交互式 `paseo hub logout` 会在删除登录前询问是否断开连接到同一 Hub 的 daemon。非交互式和 `--json` 退出登录除非传入 `--disconnect-daemon`，否则不会断开 daemon。
+交互式 `alp hub logout` 会在删除登录前询问是否断开连接到同一 Hub 的 daemon。非交互式和 `--json` 退出登录除非传入 `--disconnect-daemon`，否则不会断开 daemon。
 
 ## 不使用 GitHub 也能用 Hub 吗？ {#can-i-use-hub-without-github}
 

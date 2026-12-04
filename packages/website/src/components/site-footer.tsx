@@ -84,7 +84,7 @@ export function SiteFooter({ width = "default", sponsors = true }: SiteFooterPro
         <p className={COLUMN_HEADING_CLASS}>{t("footer.community")}</p>
         <div className="space-y-2">
           <ExternalLink href="https://discord.gg/jz8T2uahpH">Discord</ExternalLink>
-          <ExternalLink href="https://www.reddit.com/r/PaseoAI/">Reddit</ExternalLink>
+          <ExternalLink href="https://www.reddit.com/r/AlpAI/">Reddit</ExternalLink>
           <ExternalLink href="https://github.com/getpaseo/paseo">GitHub</ExternalLink>
         </div>
       </div>

@@ -8,7 +8,7 @@ nav: 快速开始
 
 在你的机器上运行 Hub，通过 Socket Mode 连接 Slack 而无需公开服务器，并用你仓库中的 Agent 回复提及。
 
-你需要已安装并运行的 [Paseo](/docs)、Node.js，以及一个可以创建应用的 Slack 工作区。
+你需要已安装并运行的 [Alp](/docs)、Node.js，以及一个可以创建应用的 Slack 工作区。
 
 ## 1. 启动 Hub {#1-start-hub}
 
@@ -31,7 +31,7 @@ Hub 会打开 **Home**，提供四步引导流程：连接一个集成、连接�
 将机器人邀请到你要提及它的 Slack 频道：
 
 ```text
-/invite @Paseo
+/invite @Alp
 ```
 
 之后可以在 **Apps** 下随时配置 GitHub、Linear 和 Discord。
@@ -41,25 +41,25 @@ Hub 会打开 **Home**，提供四步引导流程：连接一个集成、连接�
 进入 Agent 要工作的仓库目录，然后登录本地 Hub：
 
 ```sh
-paseo hub login http://localhost:3000
+alp hub login http://localhost:3000
 ```
 
-在浏览器中批准登录。在终端中，对是否将此 daemon 连接到 Paseo Hub 以及是否允许 Hub 自动化在此 daemon 上运行 Agent 都选择 **Yes**。
+在浏览器中批准登录。在终端中，对是否将此 daemon 连接到 Alp Hub 以及是否允许 Hub 自动化在此 daemon 上运行 Agent 都选择 **Yes**。
 
 执行权限默认为关闭。如果你选择了否，之后可以在该机器上授予权限：
 
 ```sh
-paseo hub permissions grant hub.execute
+alp hub permissions grant hub.execute
 ```
 
 ## 4. 创建入门触发器 {#4-create-the-starter-trigger}
 
-请使用绝对路径以 `/` 开头的仓库目录。`paseo hub init` 校验触发器时，Hub 会拒绝 `C:\work\project` 这类 Windows 盘符路径。请参阅[目标与 worktree](/docs/hub/configuration/reference#target-and-worktree)。
+请使用绝对路径以 `/` 开头的仓库目录。`alp hub init` 校验触发器时，Hub 会拒绝 `C:\work\project` 这类 Windows 盘符路径。请参阅[目标与 worktree](/docs/hub/configuration/reference#target-and-worktree)。
 
 在该仓库目录中生成并部署入门触发器。
 
 ```sh
-paseo hub init
+alp hub init
 ```
 
 选择本地 Hub 地址（`http://localhost:3000`），如果出现提示则选择你的 Slack 连接。设置过程会询问三个问题：
@@ -70,11 +70,11 @@ paseo hub init
 | 你的 Slack 成员 ID              | 你的 Slack ID，例如 `U01234567`。只有列出的用户才能触发机器人。                                    |
 | 是否立即部署？                  | 选择是，在 Hub 中校验并安装该触发器。                                                              |
 
-不提供执行模式的 Provider（例如 Pi）会被 `paseo hub init` 跳过，但仍可在 Hub 控制台或 `.alp/triggers/*.yml` 中配置并通过 `paseo hub deploy` 部署。
+不提供执行模式的 Provider（例如 Pi）会被 `alp hub init` 跳过，但仍可在 Hub 控制台或 `.alp/triggers/*.yml` 中配置并通过 `alp hub deploy` 部署。
 
 查看[查找 Slack ID](/docs/hub/triggers/slack#find-your-slack-ids)了解如何复制成员 ID。
 
-设置流程会对照已连接的 daemon 校验 Agent 配置，写入 `.alp/triggers/slack-help.yml`，并完成部署。如果你在设置时跳过了部署，准备好后在仓库根目录运行 `paseo hub deploy` 即可。
+设置流程会对照已连接的 daemon 校验 Agent 配置，写入 `.alp/triggers/slack-help.yml`，并完成部署。如果你在设置时跳过了部署，准备好后在仓库根目录运行 `alp hub deploy` 即可。
 
 你也可以直接在 Hub 控制台的 **Triggers** 页面创建和编辑触发器。
 
@@ -83,10 +83,10 @@ paseo hub init
 在邀请了机器人的 Slack 频道中发送提及：
 
 ```text
-@Paseo summarize this repository
+@Alp summarize this repository
 ```
 
-Hub 会在你的 daemon 上启动 Agent，并在 Slack 讨论串中发布回复。在 Hub 中打开 **Activity** 查看运行状态。当 Hub 运行在 HTTPS 下时，回复还会附带 **Open in Paseo** 链接，方便组织成员直接打开实时会话。
+Hub 会在你的 daemon 上启动 Agent，并在 Slack 讨论串中发布回复。在 Hub 中打开 **Activity** 查看运行状态。当 Hub 运行在 HTTPS 下时，回复还会附带 **Open in Alp** 链接，方便组织成员直接打开实时会话。
 
 如果没有运行，请检查 [Activity](/docs/hub/activity) 区分被过滤的提及和未路由的事件。
 
@@ -97,4 +97,4 @@ Hub 会在你的 daemon 上启动 Agent，并在 Slack 讨论串中发布回复�
 - [生成的入门触发器](/docs/hub/configuration#generated-starter-trigger)逐字段说明 `.alp/triggers/slack-help.yml`。
 - [Hub 安全](/docs/hub/security)在你扩大白名单或授予更多权限前介绍主机边界和安全配置。
 
-Hub 默认将本地数据保存在 `~/.local/share/paseo-hub`。准备使用 PostgreSQL 或公开 HTTPS 部署时，请参阅[自托管](/docs/hub/self-hosting)。
+Hub 默认将本地数据保存在 `~/.local/share/alp-hub`。准备使用 PostgreSQL 或公开 HTTPS 部署时，请参阅[自托管](/docs/hub/self-hosting)。

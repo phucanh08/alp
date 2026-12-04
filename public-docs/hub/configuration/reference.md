@@ -28,7 +28,7 @@ Each key under `on` is an event name:
 - Provider events (`github.*`, `linear.*`, `slack.mention`, `discord.mention`) accept optional `connection` (integration slug) and `filters`. See [Triggers](/docs/hub/triggers#events) for the full event and filter tables.
 - `schedule.tick` requires `recurrence` (`start`, `rule`, `timezone`) and rejects `connection` and `filters`. See [Scheduled triggers](/docs/hub/triggers/schedules).
 - `webhook.received` accepts an empty object `{}` and rejects `connection` and `filters`. See [Inbound webhooks](/docs/hub/triggers/webhooks).
-- `manual.run` accepts `{}` or `filters.from_users` for runs started with `paseo hub run` or the API. See [Hub public API](/docs/hub/api#manual-run-dispatch).
+- `manual.run` accepts `{}` or `filters.from_users` for runs started with `alp hub run` or the API. See [Hub public API](/docs/hub/api#manual-run-dispatch).
 
 One trigger document can list more than one event under `on`. The dashboard visual form edits single-event triggers, and multi-event triggers stay editable in YAML view.
 
@@ -46,7 +46,7 @@ For example, `/home/me/project` uses the required path format. Hub rejects Windo
 
 Worktree modes:
 
-- `branch-off`: requires `newBranch` and optional `base`. Embed `${{ paseo.execution.id }}` in `newBranch` (for example `trigger-${{ paseo.execution.id }}`) so each execution gets a unique branch that survives retries. `${{ paseo.execution.id }}` is the only expression accepted in `newBranch`.
+- `branch-off`: requires `newBranch` and optional `base`. Embed `${{ alp.execution.id }}` in `newBranch` (for example `trigger-${{ alp.execution.id }}`) so each execution gets a unique branch that survives retries. `${{ alp.execution.id }}` is the only expression accepted in `newBranch`.
 - `checkout-branch`: requires literal `branch`.
 - `checkout-pr`: requires positive integer `prNumber`.
 
@@ -80,7 +80,7 @@ run:
     daemon: devbox
     cwd: /workspace/project
   agent:
-    select: ${{ paseo.inputs.agent }}
+    select: ${{ alp.inputs.agent }}
     choices:
       codex-read:
         provider: codex
@@ -97,11 +97,11 @@ Dynamic fields inside an inline agent object are rejected. Every possible `selec
 
 `run.continuation` controls whether new arrivals reuse an existing agent or start a new one:
 
-| Value                                                     | Behavior                                                                                                                                             |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ mode: conversation }`                                  | Default. Reuses the agent for the same Slack or Discord thread, GitHub issue or PR, or Linear issue. Starts a new agent when no conversation exists. |
-| `{ mode: key, key: "ticket-${{ paseo.inputs.ticket }}" }` | Reuses the agent for the evaluated key (non-empty string up to 512 characters).                                                                      |
-| `{ mode: new }`                                           | Starts a new agent for every arrival.                                                                                                                |
+| Value                                                   | Behavior                                                                                                                                             |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ mode: conversation }`                                | Default. Reuses the agent for the same Slack or Discord thread, GitHub issue or PR, or Linear issue. Starts a new agent when no conversation exists. |
+| `{ mode: key, key: "ticket-${{ alp.inputs.ticket }}" }` | Reuses the agent for the evaluated key (non-empty string up to 512 characters).                                                                      |
+| `{ mode: new }`                                         | Starts a new agent for every arrival.                                                                                                                |
 
 A continuing agent keeps its original daemon, working directory, worktree branch, agent configuration, `background` flag, and tool grants. Changing any of those settings for the same continuation key fails until you switch to `{ mode: new }` or pick a new key.
 
@@ -109,21 +109,21 @@ When a follow-up arrives while the agent is busy, Hub steers the running agent w
 
 ## Prompt, context, and title
 
-| Field             | Required | Default | Notes                                                                                              |
-| ----------------- | -------- | ------- | -------------------------------------------------------------------------------------------------- |
-| `prompt`          | yes      | none    | Instruction text sent to the agent.                                                                |
-| `title`           | no       | none    | Optional Paseo workspace title template (literal text plus `${{ paseo.execution.id }}`).           |
-| `max_runtime`     | no       | `2h`    | Hard runtime limit, up to `24h`.                                                                   |
-| `idle_timeout`    | no       | `10m`   | Idle timeout, no longer than `max_runtime`.                                                        |
-| `startup_timeout` | no       | `2m`    | Waiting budget for worktree creation and provider startup, up to `24h`.                            |
-| `auto_archive`    | no       | `true`  | Archives the workspace after execution finishes.                                                   |
-| `background`      | no       | `false` | Creates a background Paseo workspace hidden from default workspace lists. Older daemons ignore it. |
+| Field             | Required | Default | Notes                                                                                            |
+| ----------------- | -------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `prompt`          | yes      | none    | Instruction text sent to the agent.                                                              |
+| `title`           | no       | none    | Optional Alp workspace title template (literal text plus `${{ alp.execution.id }}`).             |
+| `max_runtime`     | no       | `2h`    | Hard runtime limit, up to `24h`.                                                                 |
+| `idle_timeout`    | no       | `10m`   | Idle timeout, no longer than `max_runtime`.                                                      |
+| `startup_timeout` | no       | `2m`    | Waiting budget for worktree creation and provider startup, up to `24h`.                          |
+| `auto_archive`    | no       | `true`  | Archives the workspace after execution finishes.                                                 |
+| `background`      | no       | `false` | Creates a background Alp workspace hidden from default workspace lists. Older daemons ignore it. |
 
 Prompt expressions:
 
-- `${{ paseo.prompt }}` inserts the complete received message text for provider events, or the framed webhook body for `webhook.received`. For `webhook.received`, omitting `${{ paseo.prompt }}` appends the framed body automatically.
-- `${{ paseo.context }}` opts the run into provider context materialization (thread history, issue metadata, schedule metadata, or attachment descriptors) rendered as JSON. Hub does not inject ambient context unless you author `${{ paseo.context }}`.
-- `${{ paseo.inputs.<name> }}` inserts a declared input value.
+- `${{ alp.prompt }}` inserts the complete received message text for provider events, or the framed webhook body for `webhook.received`. For `webhook.received`, omitting `${{ alp.prompt }}` appends the framed body automatically.
+- `${{ alp.context }}` opts the run into provider context materialization (thread history, issue metadata, schedule metadata, or attachment descriptors) rendered as JSON. Hub does not inject ambient context unless you author `${{ alp.context }}`.
+- `${{ alp.inputs.<name> }}` inserts a declared input value.
 
 Wrap untrusted external text in a clear delimiter such as `<user-prompt>...</user-prompt>`.
 
@@ -153,4 +153,4 @@ To require structured JSON output on `finish_execution`, set `run.output.schema`
 
 - `run.tools` grants scoped Slack and Discord MCP tools (`read` and `post` on explicit channel IDs). See [Integration tools](/docs/hub/tools).
 - `run.github` mints a scoped `GH_TOKEN` and isolated git configuration. See [GitHub access](/docs/hub/github).
-- `run.env` injects environment variables, including `${{ paseo.connections.<slug>.token }}`.
+- `run.env` injects environment variables, including `${{ alp.connections.<slug>.token }}`.

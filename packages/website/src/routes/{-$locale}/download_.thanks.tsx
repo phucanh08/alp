@@ -48,7 +48,7 @@ const COMMUNITY = [
     name: "Reddit",
     icon: <RedditIcon className="h-6 w-6" />,
     body: "reddit",
-    href: "https://www.reddit.com/r/PaseoAI/",
+    href: "https://www.reddit.com/r/AlpAI/",
   },
 ] as const;
 

@@ -11,5 +11,5 @@ Registers a tunnel provider with `server.registerTunnelProvider()`.
 ## Install
 
 ```bash
-paseo plugin install /absolute/path/to/plugin-examples/tunnel-provider
+alp plugin install /absolute/path/to/plugin-examples/tunnel-provider
 ```

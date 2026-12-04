@@ -1,6 +1,6 @@
 ---
 title: Browser automation
-description: Give agents a real browser inside Paseo to open pages, click, type, and verify their work.
+description: Give agents a real browser inside Alp to open pages, click, type, and verify their work.
 nav: Overview
 order: 35
 category: Browser
@@ -8,7 +8,7 @@ category: Browser
 
 # Browser automation
 
-Agents in Paseo can drive real browser tabs — the same tabs you see in the Paseo desktop app. An agent can open your dev server, read the page, click through a flow, fill a form, and take a screenshot, all without leaving your machine.
+Agents in Alp can drive real browser tabs — the same tabs you see in the Alp desktop app. An agent can open your dev server, read the page, click through a flow, fill a form, and take a screenshot, all without leaving your machine.
 
 This closes the loop on frontend work: instead of telling you "the change should work," an agent opens the page and checks.
 
@@ -41,13 +41,13 @@ Browser tools are off by default. Turn them on per host:
 }
 ```
 
-The tools are part of the [Paseo toolset](/docs/mcp). Start a new agent or reload an existing one to pick up new tools.
+The tools are part of the [Alp toolset](/docs/mcp). Start a new agent or reload an existing one to pick up new tools.
 
-> Browser tools let agents access and control Paseo browser tabs, including logged-in browser state. Only enable this for agents you trust.
+> Browser tools let agents access and control Alp browser tabs, including logged-in browser state. Only enable this for agents you trust.
 
 ## Desktop only, for now
 
-Browser tabs are hosted by the Paseo desktop app. The daemon itself doesn't run a browser — it routes tool calls to a connected desktop app, and returns an error when none is connected. The wire contract is host-neutral, so other hosts can carry the same tools later.
+Browser tabs are hosted by the Alp desktop app. The daemon itself doesn't run a browser — it routes tool calls to a connected desktop app, and returns an error when none is connected. The wire contract is host-neutral, so other hosts can carry the same tools later.
 
 ## How an agent sees a page
 
@@ -80,6 +80,6 @@ agent ──MCP──▶ daemon (broker) ──▶ browser host (desktop app) �
 
 - Navigation is restricted to `http(s)` URLs.
 - File uploads can only reference files inside the agent's workspace.
-- Tabs share the browser profile you use in Paseo, including cookies and logins — that's what makes logged-in testing work, and why the feature is opt-in per host.
+- Tabs share the browser profile you use in Alp, including cookies and logins — that's what makes logged-in testing work, and why the feature is opt-in per host.
 
 See the [tools reference](/docs/browser-tools) for the full tool list.

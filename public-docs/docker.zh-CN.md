@@ -1,20 +1,20 @@
 ---
 title: Docker
-description: 使用官方 Docker 镜像运行 Paseo daemon 和内置网页界面。
+description: 使用官方 Docker 镜像运行 Alp daemon 和内置网页界面。
 nav: Docker
 ---
 
 # Docker {#docker}
 
-官方 Paseo Docker 镜像运行 daemon，并在同一个 HTTP 源上提供内置的浏览器界面。它适用于服务器、开发机、NAS 设备、家庭实验室主机，以及其他你希望在没有桌面应用的情况下运行 Paseo 的地方。
+官方 Alp Docker 镜像运行 daemon，并在同一个 HTTP 源上提供内置的浏览器界面。它适用于服务器、开发机、NAS 设备、家庭实验室主机，以及其他你希望在没有桌面应用的情况下运行 Alp 的地方。
 
-Docker 镜像跟随 Paseo 稳定版的发布节奏。`ghcr.io/getpaseo/paseo:latest` 指向最新的稳定版，而不是任意的 `main` 构建。
+Docker 镜像跟随 Alp 稳定版的发布节奏。`ghcr.io/getpaseo/paseo:latest` 指向最新的稳定版，而不是任意的 `main` 构建。
 
 ```bash
-docker run -d --name paseo \
+docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
-  -v "$PWD/alp-home:/home/paseo" \
+  -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
@@ -31,31 +31,31 @@ http://localhost:6868
 
 该镜像：
 
-- 安装 Paseo daemon 和 CLI
+- 安装 Alp daemon 和 CLI
 - 提供内置的网页界面
 - 在容器内监听 `0.0.0.0:6868`
-- 把 daemon 状态保存在 `/home/paseo/.alp` 下
-- 以非 root 的 `paseo` 用户运行 daemon 和启动的 Agent
+- 把 daemon 状态保存在 `/home/alp/.alp` 下
+- 以非 root 的 `alp` 用户运行 daemon 和启动的 Agent
 
 该镜像不包含 Claude Code、Codex、OpenCode、Copilot、Pi 或 Muse Code 等 Agent CLI。请用一个小的子镜像添加你使用的 Agent。
 
-在宿主机上运行 CLI 命令时需要显式指定容器，例如 `paseo project ls --host 127.0.0.1:6868`。如果不指定端点，CLI 会查找本地 home 的 supervisor。容器的环境变量设置属于部署层面的覆盖；重启 worker 会保留它们。完整替换 supervisor 由你的容器管理器负责。
+在宿主机上运行 CLI 命令时需要显式指定容器，例如 `alp project ls --host 127.0.0.1:6868`。如果不指定端点，CLI 会查找本地 home 的 supervisor。容器的环境变量设置属于部署层面的覆盖；重启 worker 会保留它们。完整替换 supervisor 由你的容器管理器负责。
 
 ## Docker Compose {#docker-compose}
 
 ```yaml
 services:
-  paseo:
+  alp:
     image: ghcr.io/getpaseo/paseo:latest
-    container_name: paseo
+    container_name: alp
     restart: unless-stopped
     ports:
       - "6868:6868"
     environment:
       ALP_PASSWORD: "change-me"
-      # ALP_HOSTNAMES: "paseo.example.com,.lan"
+      # ALP_HOSTNAMES: "alp.example.com,.lan"
     volumes:
-      - ./paseo-home:/home/paseo
+      - ./alp-home:/home/alp
       - ./workspace:/workspace
 ```
 
@@ -79,32 +79,32 @@ RUN npm install -g @openai/codex @anthropic-ai/claude-code opencode-ai
 构建：
 
 ```bash
-docker build -t paseo-with-agents .
+docker build -t alp-with-agents .
 ```
 
-然后在 Compose 中使用 `image: paseo-with-agents`。
+然后在 Compose 中使用 `image: alp-with-agents`。
 
-保持子镜像的用户为 root。基础镜像的入口点只在首次运行配置挂载卷时使用 root，之后会以非 root 的 `paseo` 用户运行 daemon 和启动的 Agent。
+保持子镜像的用户为 root。基础镜像的入口点只在首次运行配置挂载卷时使用 root，之后会以非 root 的 `alp` 用户运行 daemon 和启动的 Agent。
 
 你可以通过传入 Provider 环境变量来认证 Agent，也可以在容器内运行 Provider 的登录流程：
 
 ```bash
-docker exec -it --user paseo paseo codex
-docker exec -it --user paseo paseo claude
+docker exec -it --user alp alp codex
+docker exec -it --user alp alp claude
 ```
 
-Agent 凭据会持久保存在 `/home/paseo` 中。
+Agent 凭据会持久保存在 `/home/alp` 中。
 
 ## 挂载卷 {#volumes}
 
 大多数部署需要挂载两个路径：
 
-| 挂载点        | 用途                                                     |
-| ------------- | -------------------------------------------------------- |
-| `/home/paseo` | Paseo 状态，以及 `.codex`、`.claude` 等 Agent 配置和凭据 |
-| `/workspace`  | Paseo 和启动的 Agent 可以读写的代码                      |
+| 挂载点       | 用途                                                   |
+| ------------ | ------------------------------------------------------ |
+| `/home/alp`  | Alp 状态，以及 `.codex`、`.claude` 等 Agent 配置和凭据 |
+| `/workspace` | Alp 和启动的 Agent 可以读写的代码                      |
 
-在 Linux 上，内置的 `paseo` 用户的 uid/gid 是 `1000:1000`。请让挂载的目录对该用户可写，或者使用 Docker 的 `--user` / Compose 的 `user:` 选项运行容器。
+在 Linux 上，内置的 `alp` 用户的 uid/gid 是 `1000:1000`。请让挂载的目录对该用户可写，或者使用 Docker 的 `--user` / Compose 的 `user:` 选项运行容器。
 
 ## 反向代理 {#reverse-proxy}
 
@@ -113,7 +113,7 @@ Agent 凭据会持久保存在 `/home/paseo` 中。
 Caddy：
 
 ```caddy
-paseo.example.com {
+alp.example.com {
   reverse_proxy 127.0.0.1:6868
 }
 ```
@@ -123,7 +123,7 @@ Nginx：
 ```nginx
 server {
     listen 443 ssl;
-    server_name paseo.example.com;
+    server_name alp.example.com;
 
     location / {
         proxy_pass http://127.0.0.1:6868;
@@ -136,11 +136,11 @@ server {
 }
 ```
 
-如果你通过 DNS 名称访问 Paseo，请允许该主机名：
+如果你通过 DNS 名称访问 Alp，请允许该主机名：
 
 ```yaml
 environment:
-  ALP_HOSTNAMES: "paseo.example.com,.lan"
+  ALP_HOSTNAMES: "alp.example.com,.lan"
 ```
 
 IP 和 `localhost` 默认是允许的。
@@ -151,7 +151,7 @@ IP 和 `localhost` 默认是允许的。
 
 静态网页界面在 daemon 源上是公开的。配置密码后，daemon API 和 WebSocket 受密码认证保护。
 
-Agent 可以访问你挂载到 `/workspace` 的任何内容，以及你放在 `/home/paseo` 中的任何凭据。请把这些挂载限制在 Agent 应该能使用的范围内。
+Agent 可以访问你挂载到 `/workspace` 的任何内容，以及你放在 `/home/alp` 中的任何凭据。请把这些挂载限制在 Agent 应该能使用的范围内。
 
 完整的 daemon 信任模型见[安全](/docs/security)。
 
@@ -161,4 +161,4 @@ Agent 可以访问你挂载到 `/workspace` 的任何内容，以及你放在 `/
 - **403 Host not allowed**：把 `ALP_HOSTNAMES` 设置为你使用的 DNS 名称。
 - **Provider 不可用**：在子镜像中安装该 Agent CLI，或确保二进制文件在 `PATH` 中。
 - **`/workspace` 中的权限错误**：让挂载的目录对 uid/gid `1000:1000` 可写，或以宿主机的 uid/gid 运行容器。
-- **日志**：运行 `docker logs paseo`，或在容器内查看 `/home/paseo/.alp/daemon.log`。
+- **日志**：运行 `docker logs alp`，或在容器内查看 `/home/alp/.alp/daemon.log`。

@@ -212,7 +212,7 @@ subclass keeps the offset. Android keeps a removed view's last frame, so it keep
 React Native 0.88 skips the adjustment for a removed anchor
 ([PR #57294](https://github.com/react/react-native/pull/57294)).
 
-**End pin during a drag.** Both subclasses recognize the pin by its native ID, `paseo-end-pin`,
+**End pin during a drag.** Both subclasses recognize the pin by its native ID, `alp-end-pin`,
 and skip its correction while the user drags ([user scroll](#user-scroll)). This one has no React
 Native counterpart; it stays while the timeline uses the pin.
 

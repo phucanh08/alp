@@ -1,15 +1,15 @@
 # @alp/client
 
-TypeScript SDK for building integrations on top of a Paseo daemon.
+TypeScript SDK for building integrations on top of a Alp daemon.
 
 ```bash
 npm install @alp/client
 ```
 
 ```ts
-import { createPaseoClient } from "@alp/client";
+import { createAlpClient } from "@alp/client";
 
-const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
+const client = createAlpClient({ url: "ws://127.0.0.1:6868/ws" });
 await client.connect();
 
 const agent = await client.agents.create({
@@ -24,7 +24,7 @@ console.log(result.lastMessage);
 await client.close();
 ```
 
-The public API is the package root. Imports under `@alp/client/internal/*` are unsupported implementation details used by Paseo's own packages.
+The public API is the package root. Imports under `@alp/client/internal/*` are unsupported implementation details used by Alp's own packages.
 
 Read the [SDK documentation](https://paseo.sh/docs/sdk) for agents, workspaces, terminals, provider discovery, events, recipes, and the API reference. Runnable TypeScript patterns also live in [`examples/`](./examples/README.md).
 

@@ -51,7 +51,7 @@ describe("Hub public documentation examples", () => {
     expect(markdown).not.toMatch(/^steps:/mu);
     expect(markdown).not.toMatch(/^\s+allow_outputs:/mu);
     expect(markdown).not.toMatch(/^\s+uses:/mu);
-    expect(markdown).not.toContain("paseo hub deploy [file]");
+    expect(markdown).not.toContain("alp hub deploy [file]");
   });
 
   it.each(["en", "zh-CN"] as const)(

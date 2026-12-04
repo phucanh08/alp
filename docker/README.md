@@ -1,15 +1,15 @@
-# Paseo Docker Image
+# Alp Docker Image
 
-This directory contains the official Paseo daemon image.
+This directory contains the official Alp daemon image.
 
 The image runs the daemon headless and serves the bundled web UI from the same
 HTTP origin. Start it, then open the daemon URL in a browser.
 
 ```bash
-docker run -d --name paseo \
+docker run -d --name alp \
   -p 6868:6868 \
   -e ALP_PASSWORD=change-me \
-  -v "$PWD/alp-home:/home/paseo" \
+  -v "$PWD/alp-home:/home/alp" \
   -v "$PWD:/workspace" \
   ghcr.io/getpaseo/paseo:latest
 ```
