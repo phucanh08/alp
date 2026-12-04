@@ -48,7 +48,7 @@ export interface ProviderRegistration {
   /** Activate only while agents.providers contains this provider ID, independently of enabled. */
   requiresConfiguration?: boolean;
   /**
-   * How Paseo refreshes this provider's model/mode catalog:
+   * How Alp refreshes this provider's model/mode catalog:
    * - `"background"`: refreshes passively on open and on the background timer (default for direct providers).
    * - `"on_demand"`: discovers once when uncached or when the binary changes, caches on disk across restarts, and skips the background timer (default for ACP providers).
    */
@@ -59,7 +59,7 @@ export interface ProviderRegistration {
   command?: readonly [string, ...string[]];
   /**
    * Sessions can run behind an `agent.open.before` wrap: the connection offers `session.launch_wrap`
-   * and spawns each session as `[...config.wrap, command, ...args]`. Paseo publishes it on the
+   * and spawns each session as `[...config.wrap, command, ...args]`. Alp publishes it on the
    * provider snapshot before the first connection.
    */
   launchWrap?: boolean;
@@ -69,7 +69,7 @@ export interface ProviderRegistration {
   description?: string;
   /** Plugin-directory-relative path to a self-contained SVG file. */
   icon?: string;
-  /** http(s) page that helps users set up and troubleshoot the provider. Paseo opens it. */
+  /** http(s) page that helps users set up and troubleshoot the provider. Alp opens it. */
   docsUrl?: string;
   /** How users install the provider's CLI and which version they run. Every member is optional. */
   installation?: ProviderInstallation;
@@ -77,7 +77,7 @@ export interface ProviderRegistration {
 }
 
 export interface ProviderInstallation {
-  /** http(s) page that explains how to install the provider. Paseo opens it; it never installs. */
+  /** http(s) page that explains how to install the provider. Alp opens it; it never installs. */
   installUrl?: string;
   /** http(s) page that explains how to update the provider. */
   updateUrl?: string;
@@ -85,16 +85,16 @@ export interface ProviderInstallation {
   inspect?(context: ProviderInstallationContext): Promise<ProviderInspection>;
   /**
    * Report whether a newer version than `installedVersion` is available. The provider decides how
-   * to find out and what counts as newer; Paseo shows the result as written. Return `unknown` when
+   * to find out and what counts as newer; Alp shows the result as written. Return `unknown` when
    * it cannot tell. Runs only when a user asks, never before a session, and only after `inspect`
-   * reports the provider installed. Paseo reuses the answer while `inspect` reports the same
+   * reports the provider installed. Alp reuses the answer while `inspect` reports the same
    * version.
    */
   checkForUpdates?(context: ProviderUpdateCheckContext): Promise<ProviderUpdateCheck>;
   /**
-   * Update the provider, usually by running its CLI's own updater. Paseo shows everything passed
+   * Update the provider, usually by running its CLI's own updater. Alp shows everything passed
    * to `report` while it runs, then the returned message. A throw is a failure with its message.
-   * Runs only when a user asks. Paseo sets no deadline; `signal` aborts when the daemon stops.
+   * Runs only when a user asks. Alp sets no deadline; `signal` aborts when the daemon stops.
    */
   update?(context: ProviderUpdateContext): Promise<ProviderUpdateResult>;
 }
@@ -129,7 +129,7 @@ export type ProviderUpdateResult = z.infer<typeof ProviderUpdateResultSchema>;
 export interface ProviderInstallationContext {
   /** The launch a session would use. Absent when the provider declares no `command`. */
   launch?: ProviderInstallationLaunch;
-  /** Aborted when Paseo stops waiting for the result. */
+  /** Aborted when Alp stops waiting for the result. */
   signal: AbortSignal;
 }
 
@@ -139,7 +139,7 @@ export interface ProviderInstallationLaunch extends ProviderLaunch {
 }
 
 export const ProviderInspectionSchema = z.discriminatedUnion("status", [
-  /** `version` is shown as written and passed to `checkForUpdates`; Paseo does not parse it. */
+  /** `version` is shown as written and passed to `checkForUpdates`; Alp does not parse it. */
   z.object({ status: z.literal("installed"), version: z.string().optional() }).strip(),
   z.object({ status: z.literal("not_installed") }).strip(),
 ]);
@@ -148,7 +148,7 @@ export type ProviderInspection = z.infer<typeof ProviderInspectionSchema>;
 
 export const ProviderUpdateCheckSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("current") }).strip(),
-  /** `versions` and `message` are shown as written; Paseo does not parse, sort or compare them. */
+  /** `versions` and `message` are shown as written; Alp does not parse, sort or compare them. */
   z
     .object({
       status: z.literal("available"),
@@ -417,8 +417,8 @@ export type ProviderInput =
   | { type: "session.can_stop_runtime"; requestId: string; sessionId: string }
   | { type: "session.close"; requestId: string; sessionId: string }
   /**
-   * Paseo stopped waiting for the request with this `requestId`, such as a catalogue refresh that
-   * passed its deadline. Stop its work and release what it started; Paseo ignores later events for
+   * Alp stopped waiting for the request with this `requestId`, such as a catalogue refresh that
+   * passed its deadline. Stop its work and release what it started; Alp ignores later events for
    * it. Sent only when the connection offers `request.cancel`.
    */
   | { type: "request.cancel"; requestId: string };
@@ -454,7 +454,7 @@ export interface ProviderMode {
 }
 
 /**
- * Draws one top-level option key in the composer. The control holds no value: Paseo reads it
+ * Draws one top-level option key in the composer. The control holds no value: Alp reads it
  * from the agent's options.
  */
 export type ProviderOptionControl =
@@ -597,7 +597,7 @@ export interface ProviderUsage {
 
 /**
  * One row of provider-owned detail about a session or a turn. Format `value` for
- * reading: Paseo shows it as given.
+ * reading: Alp shows it as given.
  */
 export interface ProviderMetric {
   label: string;
@@ -790,7 +790,7 @@ export type ProviderEvent =
       sessionId: string;
       /**
        * Replaces the metrics shown for the session. An empty list clears them. Publish only when
-       * `session.metrics` was negotiated: a Paseo that does not offer it rejects this event.
+       * `session.metrics` was negotiated: a Alp that does not offer it rejects this event.
        */
       metrics: readonly ProviderMetric[];
     }
@@ -1689,7 +1689,7 @@ export const ProviderEventSchema: z.ZodType<ProviderEvent> = z.discriminatedUnio
 // ignore keys they do not know and skip list elements of a kind they do not know. New behavior a
 // reader must not ignore is negotiated through provider capabilities.
 
-/** Reads input from Paseo. Throws when it is not valid input this plugin understands. */
+/** Reads input from Alp. Throws when it is not valid input this plugin understands. */
 export function parseProviderInput(input: unknown): ProviderInput {
   const result = safeParseSkippingUnknownVariants(ProviderInputSchema, input);
   if (!result.success) throw result.error;
@@ -1697,7 +1697,7 @@ export function parseProviderInput(input: unknown): ProviderInput {
 }
 
 /**
- * Reads an event from a provider. Returns `null` for an event of a kind this Paseo does not know,
+ * Reads an event from a provider. Returns `null` for an event of a kind this Alp does not know,
  * which the caller drops; throws when the event is malformed.
  */
 export function parseProviderEvent(event: unknown): ProviderEvent | null {

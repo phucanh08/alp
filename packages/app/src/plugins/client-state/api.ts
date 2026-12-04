@@ -10,7 +10,7 @@ import type { InstalledPlugin } from "../types";
 import { createPluginClientStateSource } from "./source";
 
 interface InstallationApi {
-  paseo: ReturnType<typeof createPluginReferenceApi>;
+  alp: ReturnType<typeof createPluginReferenceApi>;
   hosts: ReturnType<typeof createPluginHosts>;
 }
 // Registry presentation clones share the installation lifetime and its client pool.
@@ -21,9 +21,9 @@ export function getPluginClientApi(plugin: InstalledPlugin): InstallationApi {
   if (cached) return cached;
   const state = createPluginClientStateSource();
   const hosts = createPluginHosts(getHostRuntimeStore(), plugin.lifetime.signal);
-  const paseo = createPluginReferenceApi({
-    paseo: plugin.paseo,
-    resolveHost: hosts.getPaseoClient,
+  const alp = createPluginReferenceApi({
+    alp: plugin.alp,
+    resolveHost: hosts.getAlpClient,
     readProject: state.getProject,
     navigation: {
       openWorkspace(ref) {
@@ -62,7 +62,7 @@ export function getPluginClientApi(plugin: InstalledPlugin): InstallationApi {
       },
     },
   });
-  const api = { paseo, hosts };
+  const api = { alp, hosts };
   apis.set(plugin.lifetime.signal, api);
   return api;
 }

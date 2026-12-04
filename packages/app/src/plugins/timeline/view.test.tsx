@@ -23,7 +23,7 @@ vi.mock("../navigation", () => ({
 }));
 vi.mock("../client-runtime", () => ({
   createPluginClientRuntime: () => ({
-    paseo: {},
+    alp: {},
     dispose: () => {},
     rpc: async () => undefined,
     openSurface: () => undefined,
@@ -292,14 +292,14 @@ it("a renderer releases its observation on the plugin's client when it crashes, 
   selectedHost.client = client;
   const liveBundle = `(function(require) {
     const React = require("react");
-    const { usePaseo } = require("@alp/plugin/client");
+    const { useAlp } = require("@alp/plugin/client");
     return { default(plugin) {
       function Card(props) {
-        const paseo = usePaseo();
+        const alp = useAlp();
         React.useEffect(() => {
-          const owner = paseo.observeEvents(["project.update"]);
+          const owner = alp.observeEvents(["project.update"]);
           return () => { void owner.release(); };
-        }, [paseo]);
+        }, [alp]);
         if (props.item.data.label === "explode") throw new Error("owned renderer failed");
         return React.createElement("span", null, props.item.data.label);
       }

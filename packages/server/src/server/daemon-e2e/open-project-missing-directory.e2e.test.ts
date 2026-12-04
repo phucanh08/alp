@@ -4,10 +4,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { DaemonClient, type DaemonEvent } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 const cleanupPaths = new Set<string>();
-const cleanupDaemons = new Set<TestPaseoDaemon>();
+const cleanupDaemons = new Set<TestAlpDaemon>();
 const cleanupClients = new Set<DaemonClient>();
 let previousSupervised: string | undefined;
 
@@ -42,7 +42,7 @@ function restoreSupervisedEnv(): void {
 // receive a path that does not exist on the daemon's disk. The daemon must not
 // answer with a success + workspace upsert that it immediately retracts.
 test("openProject on a nonexistent directory does not broadcast an upsert that is immediately removed", async () => {
-  const daemon = await createTestPaseoDaemon();
+  const daemon = await createTestAlpDaemon();
   cleanupDaemons.add(daemon);
 
   const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
@@ -59,7 +59,7 @@ test("openProject on a nonexistent directory does not broadcast an upsert that i
   });
   await client.fetchWorkspaces({ subscribe: {} });
 
-  const tempParent = await mkdtemp(path.join(os.tmpdir(), "paseo-open-project-"));
+  const tempParent = await mkdtemp(path.join(os.tmpdir(), "alp-open-project-"));
   cleanupPaths.add(tempParent);
   const missingPath = path.join(tempParent, "this-directory-does-not-exist");
   const response = await client.openProject(missingPath);
@@ -71,7 +71,7 @@ test("openProject on a nonexistent directory does not broadcast an upsert that i
 }, 30000);
 
 test("openProject expands tilde before creating the workspace", async () => {
-  const daemon = await createTestPaseoDaemon();
+  const daemon = await createTestAlpDaemon();
   cleanupDaemons.add(daemon);
 
   const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });

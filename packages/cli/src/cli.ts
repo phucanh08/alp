@@ -52,7 +52,7 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
   {
     name: "import",
     args: ["<id>"],
-    description: "Import an existing provider session as a Paseo agent",
+    description: "Import an existing provider session as a Alp agent",
     load: async () => {
       const { addImportOptions, runImportCommand } = await import("./commands/agent/import.js");
       return addJsonAndDaemonHostOptions(addImportOptions(new Command("import"))).action(
@@ -63,12 +63,12 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
   {
     name: "clone",
     args: ["<repo>"],
-    description: "Clone a GitHub repo and register it as a Paseo workspace",
+    description: "Clone a GitHub repo and register it as a Alp workspace",
     load: async () => {
       const { runCloneCommand } = await import("./commands/clone.js");
       return addJsonAndDaemonHostOptions(
         new Command("clone")
-          .description("Clone a GitHub repo and register it as a Paseo workspace")
+          .description("Clone a GitHub repo and register it as a Alp workspace")
           .argument("<repo>", "GitHub repo in owner/repo format or a full git remote URL")
           .requiredOption(
             "--dir <path>",
@@ -223,13 +223,13 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
   {
     name: "daemon",
     args: [],
-    description: "Manage the Paseo daemon",
+    description: "Manage the Alp daemon",
     load: async () => (await import("./commands/daemon/index.js")).createDaemonCommand(),
   },
   {
     name: "hub",
     args: [],
-    description: "Manage Paseo Hub",
+    description: "Manage Alp Hub",
     load: async () => (await import("./commands/hub/index.js")).createHubCommand(),
   },
   {
@@ -303,7 +303,7 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
   {
     name: "worktree",
     args: [],
-    description: "Manage Paseo-managed git worktrees",
+    description: "Manage Alp-managed git worktrees",
     hidden: true,
     load: async () => (await import("./commands/worktree/index.js")).createWorktreeCommand(),
   },
@@ -317,8 +317,8 @@ function createRootProgram(): Command {
   const program = new Command();
 
   program
-    .name("paseo")
-    .description("Paseo CLI - control your AI coding agents from the command line")
+    .name("alp")
+    .description("Alp CLI - control your AI coding agents from the command line")
     .version(VERSION, "-v, --version", "output the version number")
     // Global output options
     .option("-o, --format <format>", "output format: table, json, yaml", "table")

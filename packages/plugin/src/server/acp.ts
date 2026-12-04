@@ -150,7 +150,7 @@ export interface AcpToolCallSnapshot {
   /** The call's ACP `content` blocks. An update that sends `content` replaces them. */
   content?: JsonValue;
   locations: readonly string[];
-  /** The row Paseo shows. Without it, Paseo builds the standard row for the call's ACP `kind`. */
+  /** The row Alp shows. Without it, Alp builds the standard row for the call's ACP `kind`. */
   detail?: ProviderToolCallDetail;
 }
 
@@ -173,9 +173,9 @@ export interface AcpTransformer {
     context: AcpDiscoveryContext,
   ): Promise<ProviderCatalog> | ProviderCatalog;
   configure?(change: AcpConfigChange, context: AcpConfigureContext): Promise<"handled" | "pass">;
-  /** Rewrites every session config snapshot before Paseo sees it. */
+  /** Rewrites every session config snapshot before Alp sees it. */
   config?(state: ProviderConfigState, context: AcpContext): ProviderConfigState;
-  /** Rewrites each advertised ACP slash command before Paseo sees it. */
+  /** Rewrites each advertised ACP slash command before Alp sees it. */
   command?(command: ProviderCommand, context: AcpContext): ProviderCommand;
   notification?(
     notification: { method: string; params: JsonValue },
@@ -186,12 +186,12 @@ export interface AcpTransformer {
     toolCall: AcpToolCallSnapshot,
     context: AcpContext & {
       mcpServerNames?: readonly string[];
-      /** The call as Paseo last presented it, after every transformer. Absent on its first update. */
+      /** The call as Alp last presented it, after every transformer. Absent on its first update. */
       previous?: AcpToolCallSnapshot;
     },
   ): AcpToolCallSnapshot;
   /**
-   * Inspects an agent reply that resolved without being canceled, before Paseo accepts it.
+   * Inspects an agent reply that resolved without being canceled, before Alp accepts it.
    * Return `{ state: "failed", error }` to report it as a failure. It can run more than once
    * in a turn, so keep it free of side effects.
    */

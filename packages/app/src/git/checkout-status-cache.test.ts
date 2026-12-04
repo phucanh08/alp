@@ -200,7 +200,7 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
     const queryClient = createQueryClient();
     queryClient.setQueryData(
       checkoutStatusQueryKey(serverId, cwd),
-      checkoutStatus({ currentBranch: "chore/build-paseo" }),
+      checkoutStatus({ currentBranch: "chore/build-alp" }),
     );
     const thisCheckout = draftAgentCommandsQueryKey({
       serverId,
@@ -210,8 +210,8 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
       serverId,
       draftConfig: { provider: "claude", cwd: "/repo2", model: "haiku" },
     });
-    queryClient.setQueryData(thisCheckout, [{ name: "build-paseo" }]);
-    queryClient.setQueryData(otherCheckout, [{ name: "build-paseo" }]);
+    queryClient.setQueryData(thisCheckout, [{ name: "build-alp" }]);
+    queryClient.setQueryData(otherCheckout, [{ name: "build-alp" }]);
 
     applyCheckoutStatusUpdateFromEvent({
       queryClient,
@@ -219,10 +219,10 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
       message: checkoutStatusUpdate(checkoutStatus({ currentBranch: "main" })),
     });
 
-    expect(queryClient.getQueryData(thisCheckout)).toEqual([{ name: "build-paseo" }]);
+    expect(queryClient.getQueryData(thisCheckout)).toEqual([{ name: "build-alp" }]);
     expect(queryClient.getQueryState(thisCheckout)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(otherCheckout)?.isInvalidated).toBe(false);
-    expect(queryClient.getQueryData(otherCheckout)).toEqual([{ name: "build-paseo" }]);
+    expect(queryClient.getQueryData(otherCheckout)).toEqual([{ name: "build-alp" }]);
   });
 
   it("keeps the checkout's draft slash commands when a push leaves its branch unchanged", () => {
@@ -232,7 +232,7 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
       serverId,
       draftConfig: { provider: "claude", cwd, model: "haiku" },
     });
-    queryClient.setQueryData(thisCheckout, [{ name: "build-paseo" }]);
+    queryClient.setQueryData(thisCheckout, [{ name: "build-alp" }]);
 
     applyCheckoutStatusUpdateFromEvent({
       queryClient,
@@ -240,7 +240,7 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
       message: checkoutStatusUpdate(checkoutStatus({ isDirty: true })),
     });
 
-    expect(queryClient.getQueryData(thisCheckout)).toEqual([{ name: "build-paseo" }]);
+    expect(queryClient.getQueryData(thisCheckout)).toEqual([{ name: "build-alp" }]);
   });
 
   it("writes the PR status cache when prStatus is present, and skips it otherwise", () => {

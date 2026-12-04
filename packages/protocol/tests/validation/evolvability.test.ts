@@ -5,7 +5,7 @@ import {
   WSInboundMessageSchema,
   WSOutboundMessageSchema,
 } from "../../src/messages.js";
-import { PaseoConfigRawSchema } from "../../src/paseo-config-schema.js";
+import { AlpConfigRawSchema } from "../../src/alp-config-schema.js";
 import { findStrictObjectPaths } from "../../src/validation/wire-schema-audit.js";
 import { safeParseSkippingUnknownVariants } from "../../src/validation/unknown-variants.js";
 import { validateWSOutboundMessage } from "../../src/validation/ws-outbound.js";
@@ -88,7 +88,7 @@ describe("wire schemas never reject unknown keys", () => {
     const outbound = findStrictObjectPaths(WSOutboundMessageSchema);
     expect(outbound.filter((path) => !path.startsWith(BROWSER_AUTOMATION_REQUEST))).toEqual([]);
     expect(findStrictObjectPaths(WSInboundMessageSchema)).toEqual([]);
-    expect(findStrictObjectPaths(PaseoConfigRawSchema)).toEqual([]);
+    expect(findStrictObjectPaths(AlpConfigRawSchema)).toEqual([]);
   });
 
   it("accepts a field added by a newer daemon in the generated client validator and in Zod", () => {

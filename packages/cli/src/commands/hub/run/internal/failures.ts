@@ -48,10 +48,7 @@ export async function explainRunFailure(error: unknown, attempt: RunAttempt): Pr
 
 export function explainSignIn(error: unknown, origin: string): unknown {
   if (!(error instanceof HubCommandError) || error.hubProblem?.status !== 401) return error;
-  return advise(
-    error,
-    `Run \`paseo hub login ${origin}\`, or check --api-key and ALP_HUB_API_KEY.`,
-  );
+  return advise(error, `Run \`alp hub login ${origin}\`, or check --api-key and ALP_HUB_API_KEY.`);
 }
 
 // Hub stores a request before rejecting it, and replays the stored one for the same key.

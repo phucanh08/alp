@@ -10,18 +10,18 @@ import { withProjectOwnership } from "./project-ownership";
 
 type NewWorkspaceDaemonClient = Pick<
   InternalDaemonClient,
-  | "archivePaseoWorktree"
+  | "archiveAlpWorktree"
   | "archiveWorkspace"
   | "checkoutRefresh"
   | "close"
   | "connect"
-  | "createPaseoWorktree"
+  | "createAlpWorktree"
   | "createWorkspace"
   | "createTerminal"
   | "killTerminal"
   | "fetchAgents"
   | "fetchWorkspaces"
-  | "getPaseoWorktreeList"
+  | "getAlpWorktreeList"
   | "getDaemonConfig"
   | "installDirectoryPlugin"
   | "installPluginSource"
@@ -145,7 +145,7 @@ export async function archiveWorkspaceFromDaemon(
   workspaceDirectory: string,
   options?: { scope?: "workspace" | "worktree" },
 ): Promise<void> {
-  const payload = await client.archivePaseoWorktree({
+  const payload = await client.archiveAlpWorktree({
     worktreePath: workspaceDirectory,
     ...(options?.scope !== undefined ? { scope: options.scope } : {}),
   });
@@ -174,7 +174,7 @@ export async function createWorktreeViaDaemon(
   client: NewWorkspaceDaemonClient,
   input: { cwd: string; slug: string },
 ): Promise<OpenedProject> {
-  const payload = await client.createPaseoWorktree({
+  const payload = await client.createAlpWorktree({
     cwd: input.cwd,
     worktreeSlug: input.slug,
   });

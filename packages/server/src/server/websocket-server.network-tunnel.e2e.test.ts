@@ -27,7 +27,7 @@ import {
   type WSOutboundMessage,
   type WSTunnelHandshakeResponse,
 } from "./messages.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "./test-utils/index.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "./test-utils/index.js";
 
 const TEST_TIMEOUT_MS = 30_000;
 
@@ -42,7 +42,7 @@ interface TunnelClientHandle {
   close: () => void;
 }
 
-let daemon: TestPaseoDaemon | undefined;
+let daemon: TestAlpDaemon | undefined;
 const httpServers: HttpServer[] = [];
 const tcpServers: TcpServer[] = [];
 const wsServers: WebSocketServer[] = [];
@@ -478,7 +478,7 @@ describe("WebSocketServer network tunnel E2E", () => {
     async () => {
       const httpTarget = await startLocalHttpTarget();
       const tcpTarget = await startLocalHalfCloseTcpTarget();
-      daemon = await createTestPaseoDaemon();
+      daemon = await createTestAlpDaemon();
 
       const control = await connectDirectDaemonClient(daemon.port, "tunnel-control-client");
       expect(control.getLastServerInfoMessage()?.features?.networkTunnel).toBe(true);
@@ -660,7 +660,7 @@ describe("WebSocketServer network tunnel E2E", () => {
       const tcpTarget = await startLocalHalfCloseTcpTarget();
       const relay = await startLocalRelayBridge();
 
-      daemon = await createTestPaseoDaemon({
+      daemon = await createTestAlpDaemon({
         relayEnabled: true,
         relayEndpoint: `127.0.0.1:${relay.port}`,
         relayUseTls: false,
@@ -668,7 +668,7 @@ describe("WebSocketServer network tunnel E2E", () => {
       });
       await relay.waitForServerControl();
 
-      const keyPair = await loadOrCreateDaemonKeyPair(daemon.paseoHome);
+      const keyPair = await loadOrCreateDaemonKeyPair(daemon.alpHome);
       const control = await connectDirectDaemonClient(daemon.port, "relay-tunnel-control");
       const { ticket } = await control.createNetworkTunnelTicket();
 
@@ -724,7 +724,7 @@ describe("WebSocketServer network tunnel E2E", () => {
   test(
     "denies network.tunnel.create_ticket.request when principal lacks workspace.write permission",
     async () => {
-      daemon = await createTestPaseoDaemon();
+      daemon = await createTestAlpDaemon();
 
       const ws = new WebSocket(`ws://127.0.0.1:${daemon.port}/ws`);
       openWebSockets.push(ws);

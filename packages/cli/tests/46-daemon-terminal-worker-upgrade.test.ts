@@ -44,11 +44,11 @@ if (process.platform === "win32") {
 console.log("=== Terminal worker survives an upgrade ===\n");
 
 const repoRoot = join(import.meta.dirname, "..", "..", "..");
-const root = await mkdtemp(join(tmpdir(), "paseo-worker-upgrade-"));
-const paseoHome = join(root, "home");
+const root = await mkdtemp(join(tmpdir(), "alp-worker-upgrade-"));
+const alpHome = join(root, "home");
 const cliHome = join(root, "os-home");
 const workDir = join(root, "work");
-for (const dir of [paseoHome, cliHome, workDir]) mkdirSync(dir, { recursive: true });
+for (const dir of [alpHome, cliHome, workDir]) mkdirSync(dir, { recursive: true });
 const currentProtocolVersion = 7;
 const zsh = ["/bin/zsh", "/usr/bin/zsh"].find((candidate) => existsSync(candidate)) ?? null;
 
@@ -122,7 +122,7 @@ function createInstallation(name: string, version: string): Installation {
     linkEntries(join(repoRoot, source), modules, taken);
   }
 
-  const shim = join(dir, "bin", "paseo");
+  const shim = join(dir, "bin", "alp");
   mkdirSync(join(dir, "bin"));
   writeFileSync(
     shim,
@@ -189,7 +189,7 @@ function run(
     ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_"))),
     HOME: cliHome,
     USERPROFILE: cliHome,
-    ALP_HOME: paseoHome,
+    ALP_HOME: alpHome,
     ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
     ALP_DICTATION_ENABLED: "0",
     ALP_VOICE_MODE_ENABLED: "0",
@@ -208,7 +208,7 @@ function run(
   });
 }
 
-async function paseo(
+async function alp(
   installation: Installation,
   args: string[],
   extraEnv: Record<string, string> = {},
@@ -217,13 +217,13 @@ async function paseo(
   assert.equal(
     result.exitCode,
     0,
-    `paseo ${args.join(" ")} (${installation.name}) failed:\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    `alp ${args.join(" ")} (${installation.name}) failed:\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
   );
   return result;
 }
 
 async function json<T>(installation: Installation, args: string[]): Promise<T> {
-  return JSON.parse((await paseo(installation, [...args, "--json"])).stdout) as T;
+  return JSON.parse((await alp(installation, [...args, "--json"])).stdout) as T;
 }
 
 async function capture(installation: Installation, terminalId: string): Promise<string> {
@@ -236,8 +236,8 @@ async function capture(installation: Installation, terminalId: string): Promise<
 }
 
 async function type(installation: Installation, terminalId: string, line: string) {
-  await paseo(installation, ["terminal", "send-keys", terminalId, "-l", line]);
-  await paseo(installation, ["terminal", "send-keys", terminalId, "Enter"]);
+  await alp(installation, ["terminal", "send-keys", terminalId, "-l", line]);
+  await alp(installation, ["terminal", "send-keys", terminalId, "Enter"]);
 }
 
 async function waitForScreen(installation: Installation, terminalId: string, text: string) {
@@ -305,7 +305,7 @@ interface WorkerRecordFile {
 }
 
 function workerRecords(): WorkerRecordFile[] {
-  const dir = join(paseoHome, "terminal-worker");
+  const dir = join(alpHome, "terminal-worker");
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((name) => /^\d+\.json$/.test(name))
@@ -313,10 +313,10 @@ function workerRecords(): WorkerRecordFile[] {
 }
 
 function runtimeCopies(): string[] {
-  const dir = join(paseoHome, "terminal-worker");
+  const dir = join(alpHome, "terminal-worker");
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((name) =>
-    existsSync(join(dir, name, "paseo-terminal-worker-runtime.json")),
+    existsSync(join(dir, name, "alp-terminal-worker-runtime.json")),
   );
 }
 
@@ -335,7 +335,7 @@ async function terminalIds(installation: Installation): Promise<string[]> {
 }
 
 async function startDaemon(installation: Installation, extraEnv: Record<string, string> = {}) {
-  const result = await paseo(installation, ["daemon", "start", "--json"], extraEnv);
+  const result = await alp(installation, ["daemon", "start", "--json"], extraEnv);
   lastListen = (JSON.parse(result.stdout) as { listen: string }).listen;
   assert.match(lastListen, /^127\.0\.0\.1:[1-9]\d*$/, "start publishes the actual bound port");
   if (competingListener.listening) {
@@ -350,11 +350,11 @@ async function startDaemon(installation: Installation, extraEnv: Record<string, 
 }
 
 async function stopDaemon(installation: Installation, keepTerminals = false) {
-  await paseo(installation, [
+  await alp(installation, [
     "daemon",
     "stop",
     "--home",
-    paseoHome,
+    alpHome,
     ...(keepTerminals ? ["--keep-terminals"] : []),
   ]);
 }
@@ -393,7 +393,7 @@ try {
     ["features.dictation.enabled", "false"],
     ["features.voiceMode.enabled", "false"],
   ] as const) {
-    await paseo(a, ["daemon", "config", "set", field, value]);
+    await alp(a, ["daemon", "config", "set", field, value]);
   }
 
   console.log("Test 1: a daemon from A runs its worker from a copy in the home");
@@ -403,7 +403,7 @@ try {
   assert(firstWorker, "one worker runs");
   assert.equal(firstWorker.protocolVersion, currentProtocolVersion, "the current wire is adopted");
   assert.match(firstWorker.runtime ?? "", /^0\.98\.0-[0-9a-f]{12}$/);
-  const copyA = join(paseoHome, "terminal-worker", firstWorker.runtime!);
+  const copyA = join(alpHome, "terminal-worker", firstWorker.runtime!);
   assert(
     (await commandLineOf(firstWorker.pid)).includes(join(copyA, "terminal-worker.mjs")),
     "the worker runs the copy's bundle",
@@ -425,10 +425,10 @@ try {
   assert.equal(await echoVariable(b, t2.id, "INSTALL2", "ALP_TEST_INSTALL"), "B");
   assert.equal(await echoVariable(b, t2.id, "CLI2", "ALP_CLI"), b.shim, "T2 has B's CLI");
   if (zsh) {
-    // Creating a zsh terminal reads Paseo's integration from the worker's copy (A's is gone);
+    // Creating a zsh terminal reads Alp's integration from the worker's copy (A's is gone);
     // a missing file would have failed the create.
     const zshVersion = await echoVariable(b, t2.id, "ZSH", "ZSH_VERSION");
-    assert(zshVersion.length > 0, "T2 runs zsh with Paseo's shell integration");
+    assert(zshVersion.length > 0, "T2 runs zsh with Alp's shell integration");
   } else {
     console.log("  (zsh is not installed: the shell-integration check is skipped)");
   }
@@ -501,17 +501,17 @@ try {
     console.log("✓ obsolete closed, current usable, copies cleaned up\n");
   }
 
-  console.log("Test 5: a worker from a newer Paseo is left running and reported");
+  console.log("Test 5: a worker from a newer Alp is left running and reported");
   const newer = await leaveWorkerWithProtocol(a, currentProtocolVersion + 1, "newer");
   await startDaemon(b);
   const listed = await run(b, ["terminal", "ls", "--all", "--json"]);
   assert.notEqual(listed.exitCode, 0, "terminal ls fails");
-  assert.match(listed.stdout + listed.stderr, /held by a newer Paseo \(v0\.98\.0/);
+  assert.match(listed.stdout + listed.stderr, /held by a newer Alp \(v0\.98\.0/);
   const created = await run(b, ["terminal", "create", "--cwd", workDir, "--json"]);
   assert.notEqual(created.exitCode, 0, "terminal create fails");
-  assert.match(created.stdout + created.stderr, /held by a newer Paseo/);
-  const status = await paseo(b, ["daemon", "status", "--home", paseoHome]);
-  assert.match(status.stdout, /terminals: Terminals are held by a newer Paseo/);
+  assert.match(created.stdout + created.stderr, /held by a newer Alp/);
+  const status = await alp(b, ["daemon", "status", "--home", alpHome]);
+  assert.match(status.stdout, /terminals: Terminals are held by a newer Alp/);
   assert(isAlive(newer.terminal.pid), "its program keeps running");
   assert.deepEqual(
     workerRecords().map((record) => record.pid),
@@ -530,7 +530,7 @@ try {
 } finally {
   if (!passed) {
     for (const log of ["daemon.log", "terminal-worker.log"]) {
-      const logPath = join(paseoHome, log);
+      const logPath = join(alpHome, log);
       if (existsSync(logPath)) {
         console.error(`--- ${log} (last 60 lines) ---`);
         console.error(readFileSync(logPath, "utf8").split("\n").slice(-60).join("\n"));
@@ -550,7 +550,7 @@ try {
   }
   restoreA?.();
   for (const installation of [b, a]) {
-    await run(installation, ["daemon", "stop", "--home", paseoHome, "--force"]);
+    await run(installation, ["daemon", "stop", "--home", alpHome, "--force"]);
   }
   for (const pid of trackedPids) {
     if (isAlive(pid)) process.kill(pid, "SIGKILL");

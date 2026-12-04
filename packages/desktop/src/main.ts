@@ -66,30 +66,30 @@ import {
   BROWSER_NEW_TAB_REQUEST_EVENT,
   buildBrowserPopupWebPreferences,
   decideBrowserWindowOpenRequest,
-  getPaseoBrowserIdForWebContents,
-  getPaseoBrowserWebContentsForHostWindow,
-  getPaseoBrowserWebviewRegistry,
-  listRegisteredPaseoBrowserIds,
-  isPaseoBrowserWebviewAttach,
-  preparePaseoBrowserWebContents,
+  getAlpBrowserIdForWebContents,
+  getAlpBrowserWebContentsForHostWindow,
+  getAlpBrowserWebviewRegistry,
+  listRegisteredAlpBrowserIds,
+  isAlpBrowserWebviewAttach,
+  prepareAlpBrowserWebContents,
   PendingBrowserWindowOpenRequests,
   registerBrowserWebviewNavigationGuards,
-  unregisterPaseoBrowserFromHost,
-  registerAttachedPaseoBrowser,
-  setWorkspaceActivePaseoBrowserId,
-  unregisterPaseoBrowserHost,
+  unregisterAlpBrowserFromHost,
+  registerAttachedAlpBrowser,
+  setWorkspaceActiveAlpBrowserId,
+  unregisterAlpBrowserHost,
 } from "./features/browser-webviews/index.js";
 import { isNamedBrowserProfileSlug, parseBrowserPartition } from "./features/browser-partition.js";
 import {
-  clearPaseoBrowserProfile,
+  clearAlpBrowserProfile,
   deleteBrowserProfilePartitionDirectories,
-  getLegacyPaseoBrowserProfileSession,
-  getPaseoBrowserProfileSessions,
+  getLegacyAlpBrowserProfileSession,
+  getAlpBrowserProfileSessions,
   listBrowserPartitionDirectories,
-  listPaseoBrowserProfileGuests,
+  listAlpBrowserProfileGuests,
   pruneOrphanedBrowserProfilePartitions,
   readHostBrowserProxyPartitions,
-  readLegacyPaseoBrowserIds,
+  readLegacyAlpBrowserIds,
 } from "./features/browser-profile.js";
 import {
   installAppSessionPermissions,
@@ -130,7 +130,7 @@ import {
 import { AgentNavigationInbox, parseAgentDeepLinkFromArgv } from "./agent-navigation.js";
 
 const DEV_SERVER_URL = process.env.EXPO_DEV_URL ?? "http://localhost:8081";
-const APP_SCHEME = "paseo";
+const APP_SCHEME = "alp";
 const ALP_DEBUG = process.env.ALP_DEBUG === "1";
 const DISABLE_SINGLE_INSTANCE_LOCK = process.env.ALP_DISABLE_SINGLE_INSTANCE_LOCK === "1";
 const APP_NAME = process.env.ALP_TEST_APP_NAME?.trim() || "Alp";
@@ -223,7 +223,7 @@ function readActiveBrowserInput(
   };
 }
 
-const browserKeyboard = new BrowserKeyboard(getPaseoBrowserWebviewRegistry());
+const browserKeyboard = new BrowserKeyboard(getAlpBrowserWebviewRegistry());
 browserKeyboard.registerIpc();
 const browserProxy = createElectronBrowserProxyController({
   readLocalCredential: readDesktopManagedLocalCredential,
@@ -245,7 +245,7 @@ function showBrowserWebviewContextMenu(
             click: () => {
               log.info("[browser-devtools] inspect-element.request", {
                 webContentsId: contents.id,
-                browserId: getPaseoBrowserIdForWebContents(contents),
+                browserId: getAlpBrowserIdForWebContents(contents),
                 x: params.x,
                 y: params.y,
                 isDevToolsOpened: contents.isDevToolsOpened(),
@@ -300,7 +300,7 @@ function installBrowserWindowOpenHandler(input: {
       };
     }
 
-    const sourceBrowserId = getPaseoBrowserIdForWebContents(sourceContents);
+    const sourceBrowserId = getAlpBrowserIdForWebContents(sourceContents);
     if (sourceBrowserId) {
       mainWindow.webContents.send(BROWSER_NEW_TAB_REQUEST_EVENT, {
         sourceBrowserId,
@@ -342,7 +342,7 @@ if (forcedUserDataDir) {
       windowsHide: true,
     }).trim();
     devWorktreeName = path.basename(topLevel);
-    // Main checkout (e.g. "paseo") gets default userData — only worktrees diverge.
+    // Main checkout (e.g. "alp") gets default userData — only worktrees diverge.
     const commonDir = path.resolve(
       topLevel,
       execFileSync("git", ["rev-parse", "--git-common-dir"], {
@@ -378,7 +378,7 @@ if (electronFlags) {
 
 if (process.platform === "linux") {
   // Keep the desktop/dock identity independent of the wrapped Electron filename.
-  app.setDesktopName("Paseo.desktop");
+  app.setDesktopName("Alp.desktop");
   if (!app.commandLine.hasSwitch("class")) app.commandLine.appendSwitch("class", "Alp");
   log.info("[linux-sandbox]", {
     enabled: !app.commandLine.hasSwitch("no-sandbox"),
@@ -408,7 +408,7 @@ if (ALP_DEBUG) {
 
 // The renderer pulls the pending path on mount via IPC — this avoids
 // a race where the push event arrives before React registers its listener.
-ipcMain.handle("paseo:get-pending-open-project", (event) => {
+ipcMain.handle("alp:get-pending-open-project", (event) => {
   const webContentsId = event.sender.id;
   const result = desktopWindowOwner.takePendingProject(webContentsId);
   log.info("[open-project] renderer requested pending path:", {
@@ -418,19 +418,19 @@ ipcMain.handle("paseo:get-pending-open-project", (event) => {
   return result;
 });
 
-ipcMain.handle("paseo:agent-navigation:ready", (event) => {
+ipcMain.handle("alp:agent-navigation:ready", (event) => {
   return agentNavigationInbox.windowReady(event.sender.id);
 });
 
 const profileCatalog = createBrowserProfileCatalog(app.getPath("userData"));
-ipcMain.handle("paseo:browser:list-profiles", () => profileCatalog.list());
-ipcMain.handle("paseo:browser:create-profile", (_event, input: unknown) =>
+ipcMain.handle("alp:browser:list-profiles", () => profileCatalog.list());
+ipcMain.handle("alp:browser:create-profile", (_event, input: unknown) =>
   profileCatalog.create(input),
 );
-ipcMain.handle("paseo:browser:rename-profile", (_event, input: unknown) =>
+ipcMain.handle("alp:browser:rename-profile", (_event, input: unknown) =>
   profileCatalog.rename(input),
 );
-ipcMain.handle("paseo:browser:remove-profile", async (_event, input: unknown) => {
+ipcMain.handle("alp:browser:remove-profile", async (_event, input: unknown) => {
   const slug =
     typeof input === "object" && input !== null && !Array.isArray(input)
       ? (input as { slug?: unknown }).slug
@@ -450,18 +450,18 @@ ipcMain.handle("paseo:browser:remove-profile", async (_event, input: unknown) =>
   }
   const userData = app.getPath("userData");
   // The profile's sessions on the local route and on every host route.
-  const profileSessions = getPaseoBrowserProfileSessions(
+  const profileSessions = getAlpBrowserProfileSessions(
     session,
     await listBrowserPartitionDirectories(userData),
     { slug, hostPartitions: browserProxy.manager.listKnownPartitions() },
   );
   browserProxy.manager.releaseProfile(slug);
-  const openGuests = listPaseoBrowserProfileGuests({
+  const openGuests = listAlpBrowserProfileGuests({
     profileSessions,
     webContents: webContents.getAllWebContents(),
   });
   for (const guest of openGuests) {
-    getPaseoBrowserWebviewRegistry().unregisterWebContents(guest.id);
+    getAlpBrowserWebviewRegistry().unregisterWebContents(guest.id);
     try {
       guest.close({ waitForBeforeUnload: false });
     } catch (error) {
@@ -473,7 +473,7 @@ ipcMain.handle("paseo:browser:remove-profile", async (_event, input: unknown) =>
     }
   }
   try {
-    await clearPaseoBrowserProfile({
+    await clearAlpBrowserProfile({
       profileSessions,
       listGuests: () => [],
       logReloadError: () => {},
@@ -498,12 +498,12 @@ ipcMain.handle("paseo:browser:remove-profile", async (_event, input: unknown) =>
   return { ok: true } as const;
 });
 
-ipcMain.handle("paseo:browser:register-attached", (event, rawInput: unknown) => {
+ipcMain.handle("alp:browser:register-attached", (event, rawInput: unknown) => {
   const input = readAttachedBrowserInput(rawInput);
   if (!input) {
     throw new Error("Invalid attached browser registration");
   }
-  const registered = registerAttachedPaseoBrowser({
+  const registered = registerAttachedAlpBrowser({
     ...input,
     sender: event.sender,
     sessionFromPartition: (partition) => session.fromPartition(partition),
@@ -521,7 +521,7 @@ ipcMain.handle("paseo:browser:register-attached", (event, rawInput: unknown) => 
   log.info("[browser-webview] registered", {
     browserId: input.browserId,
     webContentsId: input.webContentsId,
-    registeredBrowserIds: listRegisteredPaseoBrowserIds(),
+    registeredBrowserIds: listRegisteredAlpBrowserIds(),
   });
   for (const url of pendingBrowserWindowOpenRequests.take(input.webContentsId)) {
     event.sender.send(BROWSER_NEW_TAB_REQUEST_EVENT, {
@@ -531,25 +531,25 @@ ipcMain.handle("paseo:browser:register-attached", (event, rawInput: unknown) => 
   }
 });
 
-ipcMain.handle("paseo:browser:unregister-workspace-browser", async (event, browserId: unknown) => {
+ipcMain.handle("alp:browser:unregister-workspace-browser", async (event, browserId: unknown) => {
   if (typeof browserId === "string" && browserId.trim().length > 0) {
     const normalizedBrowserId = browserId.trim();
-    const hasOtherHost = getPaseoBrowserWebviewRegistry().hasBrowserInOtherHostWindow(
+    const hasOtherHost = getAlpBrowserWebviewRegistry().hasBrowserInOtherHostWindow(
       event.sender.id,
       normalizedBrowserId,
     );
-    unregisterPaseoBrowserFromHost(event.sender.id, normalizedBrowserId);
+    unregisterAlpBrowserFromHost(event.sender.id, normalizedBrowserId);
     // COMPAT(browserProfile): added in v0.1.108; remove after 2027-01-15.
     const legacyProfile = hasOtherHost
       ? null
-      : getLegacyPaseoBrowserProfileSession(
+      : getLegacyAlpBrowserProfileSession(
           session,
           normalizedBrowserId,
           await listBrowserPartitionDirectories(app.getPath("userData")),
         );
     if (legacyProfile) {
       try {
-        await clearPaseoBrowserProfile({
+        await clearAlpBrowserProfile({
           profileSessions: [legacyProfile],
           listGuests: () => [],
           logReloadError: () => {},
@@ -564,18 +564,18 @@ ipcMain.handle("paseo:browser:unregister-workspace-browser", async (event, brows
   }
 });
 
-ipcMain.handle("paseo:browser:set-workspace-active-browser", (event, rawInput: unknown) => {
+ipcMain.handle("alp:browser:set-workspace-active-browser", (event, rawInput: unknown) => {
   const input = readActiveBrowserInput(rawInput);
   if (input) {
-    setWorkspaceActivePaseoBrowserId({ ...input, hostWebContentsId: event.sender.id });
+    setWorkspaceActiveAlpBrowserId({ ...input, hostWebContentsId: event.sender.id });
   }
 });
 
-ipcMain.handle("paseo:browser:focus", (event, browserId: unknown): boolean => {
+ipcMain.handle("alp:browser:focus", (event, browserId: unknown): boolean => {
   if (typeof browserId !== "string" || browserId.trim().length === 0) {
     return false;
   }
-  const contents = getPaseoBrowserWebContentsForHostWindow(browserId, event.sender.id);
+  const contents = getAlpBrowserWebContentsForHostWindow(browserId, event.sender.id);
   if (!contents) {
     return false;
   }
@@ -583,24 +583,24 @@ ipcMain.handle("paseo:browser:focus", (event, browserId: unknown): boolean => {
   return true;
 });
 
-ipcMain.handle("paseo:browser:open-devtools", (event, browserId: unknown) => {
+ipcMain.handle("alp:browser:open-devtools", (event, browserId: unknown) => {
   if (typeof browserId !== "string" || browserId.trim().length === 0) {
     const result = {
       ok: false,
       reason: "invalid-browser-id",
       browserId,
-      registeredBrowserIds: listRegisteredPaseoBrowserIds(),
+      registeredBrowserIds: listRegisteredAlpBrowserIds(),
     };
     log.warn("[browser-devtools] open-devtools.invalid", result);
     return result;
   }
-  const contents = getPaseoBrowserWebContentsForHostWindow(browserId, event.sender.id);
+  const contents = getAlpBrowserWebContentsForHostWindow(browserId, event.sender.id);
   if (!contents) {
     const result = {
       ok: false,
       reason: "browser-webcontents-not-found",
       browserId,
-      registeredBrowserIds: listRegisteredPaseoBrowserIds(),
+      registeredBrowserIds: listRegisteredAlpBrowserIds(),
     };
     log.warn("[browser-devtools] open-devtools.not-found", result);
     return result;
@@ -610,7 +610,7 @@ ipcMain.handle("paseo:browser:open-devtools", (event, browserId: unknown) => {
     webContentsId: contents.id,
     isDestroyed: contents.isDestroyed(),
     isDevToolsOpened: contents.isDevToolsOpened(),
-    registeredBrowserIds: listRegisteredPaseoBrowserIds(),
+    registeredBrowserIds: listRegisteredAlpBrowserIds(),
   });
   contents.openDevTools({ mode: "detach" });
   const result = {
@@ -624,15 +624,15 @@ ipcMain.handle("paseo:browser:open-devtools", (event, browserId: unknown) => {
   return result;
 });
 
-ipcMain.handle("paseo:browser:clear-profile", async (_event, rawInput?: unknown) => {
+ipcMain.handle("alp:browser:clear-profile", async (_event, rawInput?: unknown) => {
   const options =
     typeof rawInput === "object" && rawInput !== null && !Array.isArray(rawInput)
       ? (rawInput as { slug?: unknown; legacyBrowserIds?: unknown; hostServerIds?: unknown })
       : undefined;
   const slug = typeof options?.slug === "string" ? options.slug : undefined;
   const directories = await listBrowserPartitionDirectories(app.getPath("userData"));
-  const legacyDirectories = readLegacyPaseoBrowserIds(options?.legacyBrowserIds).map(
-    (browserId) => `paseo-browser-${browserId}`,
+  const legacyDirectories = readLegacyAlpBrowserIds(options?.legacyBrowserIds).map(
+    (browserId) => `alp-browser-${browserId}`,
   );
   const allDirectories = [...new Set([...directories, ...legacyDirectories])];
   // Host partitions on disk arrive through `directories`.
@@ -642,17 +642,17 @@ ipcMain.handle("paseo:browser:clear-profile", async (_event, rawInput?: unknown)
   ];
   const liveSessions = webContents
     .getAllWebContents()
-    .filter((contents) => getPaseoBrowserIdForWebContents(contents) !== null)
+    .filter((contents) => getAlpBrowserIdForWebContents(contents) !== null)
     .map((contents) => contents.session);
-  const profileSessions = getPaseoBrowserProfileSessions(session, allDirectories, {
+  const profileSessions = getAlpBrowserProfileSessions(session, allDirectories, {
     hostPartitions,
     liveSessions,
     slug,
   });
-  await clearPaseoBrowserProfile({
+  await clearAlpBrowserProfile({
     profileSessions,
     listGuests: () =>
-      listPaseoBrowserProfileGuests({
+      listAlpBrowserProfileGuests({
         profileSessions,
         webContents: webContents.getAllWebContents(),
       }),
@@ -663,7 +663,7 @@ ipcMain.handle("paseo:browser:clear-profile", async (_event, rawInput?: unknown)
 });
 
 const browserCapture = createBrowserCaptureService<Electron.NativeImage>({
-  findGuest: getPaseoBrowserWebContentsForHostWindow,
+  findGuest: getAlpBrowserWebContentsForHostWindow,
   decodeImage: (dataUrl) => nativeImage.createFromDataURL(dataUrl),
   clipboard: {
     write: async ({ text, image }) => {
@@ -681,11 +681,11 @@ const browserCapture = createBrowserCaptureService<Electron.NativeImage>({
   warn: (event, details) => log.warn(`[browser-capture] ${event}`, details),
 });
 
-ipcMain.handle("paseo:browser:capture-element", (event, browserId: unknown, rect: unknown) =>
+ipcMain.handle("alp:browser:capture-element", (event, browserId: unknown, rect: unknown) =>
   browserCapture.capture({ browserId, hostWebContentsId: event.sender.id, rect }),
 );
 
-ipcMain.handle("paseo:browser:copy-element", (_event, payload: unknown) =>
+ipcMain.handle("alp:browser:copy-element", (_event, payload: unknown) =>
   browserCapture.copy(payload),
 );
 
@@ -865,10 +865,10 @@ async function createWindow(
       preload: getPreloadPath(),
       additionalArguments: [
         windowChromeModeArgument(DESKTOP_WINDOW_CHROME_MODE),
-        `--paseo-device-name=${browserHostComputerName}`,
-        ...(desktopOsVersion ? [`--paseo-os-version=${desktopOsVersion}`] : []),
-        `--paseo-browser-host-label=${browserHostLabel}`,
-        `--paseo-browser-host-instance-id=${randomUUID()}`,
+        `--alp-device-name=${browserHostComputerName}`,
+        ...(desktopOsVersion ? [`--alp-os-version=${desktopOsVersion}`] : []),
+        `--alp-browser-host-label=${browserHostLabel}`,
+        `--alp-browser-host-instance-id=${randomUUID()}`,
       ],
       contextIsolation: true,
       nodeIntegration: false,
@@ -887,7 +887,7 @@ async function createWindow(
   mainWindow.on("closed", () => {
     options.onClosed?.(webContentsId);
     agentNavigationInbox.removeWindow(webContentsId);
-    unregisterPaseoBrowserHost(webContentsId);
+    unregisterAlpBrowserHost(webContentsId);
     browserKeyboard.detachHost(webContentsId);
   });
 
@@ -914,7 +914,7 @@ async function createWindow(
   );
   mainWindow.webContents.on("will-attach-webview", (event, webPreferences, params) => {
     if (
-      !isPaseoBrowserWebviewAttach({
+      !isAlpBrowserWebviewAttach({
         src: params.src,
         partition: params.partition,
         isAllowedHostPartition: (partition) =>
@@ -945,7 +945,7 @@ async function createWindow(
   });
   mainWindow.webContents.on("did-attach-webview", (_event, contents) => {
     applyProxiedWebContentsPolicy(contents, browserProxy.manager);
-    preparePaseoBrowserWebContents(contents);
+    prepareAlpBrowserWebContents(contents);
     contents.once("destroyed", () => {
       pendingBrowserWindowOpenRequests.delete(contents.id);
     });
@@ -987,7 +987,7 @@ function ownedDesktopWindow(win: BrowserWindow): OwnedDesktopWindow<AgentDeepLin
     restore: () => win.restore(),
     show: () => win.show(),
     focus: () => win.focus(),
-    sendAgent: (target) => win.webContents.send("paseo:event:open-agent", target),
+    sendAgent: (target) => win.webContents.send("alp:event:open-agent", target),
   };
 }
 
@@ -1074,7 +1074,7 @@ function setupSingleInstanceLock(): boolean {
       isDefaultApp: false,
     });
     log.info("[open-project] second-instance openProjectPath:", openProjectPath);
-    // Relaunching the app (CLI `paseo [path]`, double-click, etc.) opens a new
+    // Relaunching the app (CLI `alp [path]`, double-click, etc.) opens a new
     // window rather than focusing the existing one. Wait for bootstrap (not just
     // app.whenReady) so the protocol + IPC handlers exist before the window loads.
     void bootstrapComplete
@@ -1169,14 +1169,14 @@ async function bootstrap(): Promise<void> {
   registerWindowManager({ mode: DESKTOP_WINDOW_CHROME_MODE });
   registerDialogHandlers();
   registerNotificationHandlers();
-  ipcMain.handle("paseo:opener:openUrl", (_event, value: unknown) => externalUrlOpener.open(value));
+  ipcMain.handle("alp:opener:openUrl", (_event, value: unknown) => externalUrlOpener.open(value));
   registerEditorTargetHandlers();
   registerBrowserAutomationIpc();
   browserProxy.registerIpc();
 
   // In-app "Open in new window": opens a window that lands on the given project
   // via the same open-project flow as a CLI launch (no move, no ownership).
-  ipcMain.handle("paseo:window:openNew", async (_event, options?: unknown) => {
+  ipcMain.handle("alp:window:openNew", async (_event, options?: unknown) => {
     const pendingPath =
       options && typeof options === "object" && "pendingOpenProjectPath" in options
         ? (options as { pendingOpenProjectPath?: unknown }).pendingOpenProjectPath
@@ -1226,7 +1226,7 @@ void runDesktopStartup({
 
 function showDaemonShutdownDialog(): void {
   for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send("paseo:event:quitting", {});
+    win.webContents.send("alp:event:quitting", {});
   }
 }
 

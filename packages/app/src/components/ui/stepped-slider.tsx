@@ -38,7 +38,7 @@ function triggerSelectionHaptic() {
 }
 
 /**
- * A thick capsule slider with discrete stop dots, matching Paseo's Switch proportions. Tapping any
+ * A thick capsule slider with discrete stop dots, matching Alp's Switch proportions. Tapping any
  * stop picks it immediately; dragging horizontally scrubs across stops without blocking vertical
  * sheet scrolling.
  */

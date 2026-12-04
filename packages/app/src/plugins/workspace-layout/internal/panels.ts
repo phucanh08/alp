@@ -20,7 +20,7 @@ import { normalizeWorkspaceTabTarget } from "@/workspace-tabs/identity";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { pluginRegistry } from "../../registry";
 
-const ALP_NAMESPACE = "paseo";
+const ALP_NAMESPACE = "alp";
 
 export interface ResolvedPanel extends PanelOpenRequest {
   /** Always qualified. */
@@ -40,7 +40,7 @@ export function resolvePanel(
   const params = input.params ?? {};
   const request =
     namespace === ALP_NAMESPACE
-      ? resolvePaseoPanel(panelId, params)
+      ? resolveAlpPanel(panelId, params)
       : resolvePluginPanel(
           { serverId: caller.serverId, pluginId: namespace, panelId: panelId.slice(separator + 1) },
           params,
@@ -97,7 +97,7 @@ export function panelLocations(
   return locations;
 }
 
-function resolvePaseoPanel(panelId: string, params: PluginPanelTargetParams): PanelOpenRequest {
+function resolveAlpPanel(panelId: string, params: PluginPanelTargetParams): PanelOpenRequest {
   const identity = findPublicPanel(panelId);
   if (!identity) throw notRegistered(panelId);
   const request = identity.fromParams(params);

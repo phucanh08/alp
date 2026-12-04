@@ -16,7 +16,7 @@ function installation(): InstalledPlugin {
     serverId: "host-a",
     clientBundle: "bundle",
     queryClient: new QueryClient(),
-    paseo: {} as InstalledPlugin["paseo"],
+    alp: {} as InstalledPlugin["alp"],
     invoke: async () => undefined,
     subscribe: () => {
       throw new Error("Subscriptions are not used here");

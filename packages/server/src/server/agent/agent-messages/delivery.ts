@@ -171,7 +171,7 @@ interface Dependencies {
   /** Holds every admitted message until the provider takes it. */
   store: AgentMessageQueueStore;
   /** Where uploaded image attachments are read from at dispatch. */
-  paseoHome?: string;
+  alpHome?: string;
   /** What startup recovery may do with a recipient's saved messages. Absent: active. */
   recipientStatus?: (recipientId: string) => Promise<"active" | "archived" | "deleted">;
   /** The recipient's history, to tell which interrupted dispatches already reached it. */
@@ -674,7 +674,7 @@ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMes
     for (const message of batch.filter(isQueued)) {
       try {
         const resolved = await resolveAgentPrompt({
-          paseoHome: dependencies.paseoHome,
+          alpHome: dependencies.alpHome,
           text: message.text,
           attachments: message.attachments,
         });

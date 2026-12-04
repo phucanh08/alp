@@ -22,7 +22,7 @@ const labels = {
     title: "workspace-with-a-very-long-release-and-investigation-name",
     project: "project-with-a-very-long-customer-integration-name",
   },
-  short: { title: "main", project: "Paseo" },
+  short: { title: "main", project: "Alp" },
 };
 
 async function openNamedWorkspace(page: Page, names: typeof labels.long) {
@@ -116,7 +116,7 @@ async function openWorkspaceWithScripts(page: Page) {
   const workspace = await seedWorkspace({
     repoPrefix: "compact-scripts-",
     repo: {
-      paseoConfig: {
+      alpConfig: {
         scripts: {
           lint: { type: "script", command: KEEP_ALIVE },
           web: { type: "service", command: WEB_SERVER },

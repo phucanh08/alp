@@ -45,7 +45,7 @@ function makeSubsystem(
   options: {
     hasBinaryChannel?: boolean;
     emitBinary?: (frame: Uint8Array) => Promise<void> | void;
-    paseoHome?: string;
+    alpHome?: string;
     worktreesRoot?: string;
     canAccessDaemonState?: () => boolean;
   } = {},
@@ -61,13 +61,13 @@ function makeSubsystem(
     },
     hasBinaryChannel: () => hasBinary,
   };
-  const paseoHome = options.paseoHome ?? makeDir("workspace-files-home-");
+  const alpHome = options.alpHome ?? makeDir("workspace-files-home-");
   const subsystem = new WorkspaceFilesSession({
     host,
     downloadTokenStore: new DownloadTokenStore({ ttlMs: 60_000 }),
-    paseoHome,
+    alpHome,
     daemonState: new DaemonStateGuard({
-      paseoHome,
+      alpHome,
       worktreesRoot: options.worktreesRoot,
       canAccessDaemonState: options.canAccessDaemonState,
     }),
@@ -77,7 +77,7 @@ function makeSubsystem(
     subsystem,
     emitted,
     binary,
-    paseoHome,
+    alpHome,
     setHasBinary: (value: boolean) => {
       hasBinary = value;
     },
@@ -565,7 +565,7 @@ describe("WorkspaceFilesSession", () => {
   });
 
   test("round-trips an upload through transfer frames", async () => {
-    const { subsystem, emitted, paseoHome } = makeSubsystem();
+    const { subsystem, emitted, alpHome } = makeSubsystem();
 
     const source = {};
     const ownership = new SessionDelivery((_source, message) => {
@@ -618,14 +618,14 @@ describe("WorkspaceFilesSession", () => {
     expect(message.payload.file?.fileName).toBe("notes.txt");
     const file = message.payload.file;
     if (!file) throw new Error("Expected uploaded file");
-    expect(file.path.startsWith(join(paseoHome, "uploads"))).toBe(true);
+    expect(file.path.startsWith(join(alpHome, "uploads"))).toBe(true);
     expect(readFileSync(file.path, "utf8")).toBe("hello world");
     await ownership.close();
   });
 });
 
 describe("WorkspaceFilesSession daemon state", () => {
-  const DENIED = "Access to Paseo daemon state is not allowed";
+  const DENIED = "Access to Alp daemon state is not allowed";
 
   /**
    * A machine root holding the daemon home (with its secrets and a managed
@@ -693,7 +693,7 @@ describe("WorkspaceFilesSession daemon state", () => {
     ],
     [
       "a `..` traversal",
-      (m: ReturnType<typeof makeMachine>) => [m.root, "project/../paseo-home/local-credential"],
+      (m: ReturnType<typeof makeMachine>) => [m.root, "project/../alp-home/local-credential"],
     ],
     [
       "a symlinked file",
@@ -712,7 +712,7 @@ describe("WorkspaceFilesSession daemon state", () => {
     ],
   ])("refuses to read daemon secrets through %s", async (_name, target) => {
     const machine = makeMachine();
-    const { subsystem, emitted } = makeSubsystem({ paseoHome: machine.home });
+    const { subsystem, emitted } = makeSubsystem({ alpHome: machine.home });
     const [cwd, path] = target(machine);
 
     const payload = await readFile(subsystem, emitted, cwd, path);
@@ -724,7 +724,7 @@ describe("WorkspaceFilesSession daemon state", () => {
   test("refuses to stream daemon secrets as binary frames", async () => {
     const machine = makeMachine();
     const { subsystem, emitted, binary } = makeSubsystem({
-      paseoHome: machine.home,
+      alpHome: machine.home,
       hasBinaryChannel: true,
     });
 
@@ -745,7 +745,7 @@ describe("WorkspaceFilesSession daemon state", () => {
 
   test("refuses to list the daemon home", async () => {
     const machine = makeMachine();
-    const { subsystem, emitted } = makeSubsystem({ paseoHome: machine.home });
+    const { subsystem, emitted } = makeSubsystem({ alpHome: machine.home });
 
     for (const [cwd, path] of [
       [machine.home, "."],
@@ -768,7 +768,7 @@ describe("WorkspaceFilesSession daemon state", () => {
 
   test("refuses a download token for daemon secrets", async () => {
     const machine = makeMachine();
-    const { subsystem, emitted } = makeSubsystem({ paseoHome: machine.home });
+    const { subsystem, emitted } = makeSubsystem({ alpHome: machine.home });
 
     await subsystem.handleFileDownloadTokenRequest({
       type: "file_download_token_request",
@@ -784,7 +784,7 @@ describe("WorkspaceFilesSession daemon state", () => {
 
   test("refuses to watch daemon secrets", async () => {
     const machine = makeMachine();
-    const { subsystem, emitted } = makeSubsystem({ paseoHome: machine.home });
+    const { subsystem, emitted } = makeSubsystem({ alpHome: machine.home });
     const source = {};
     const ownership = new SessionDelivery((_source, message) => {
       emitted.push(message);
@@ -812,7 +812,7 @@ describe("WorkspaceFilesSession daemon state", () => {
 
   test("refuses to change daemon state", async () => {
     const machine = makeMachine();
-    const { subsystem, emitted } = makeSubsystem({ paseoHome: machine.home });
+    const { subsystem, emitted } = makeSubsystem({ alpHome: machine.home });
 
     await subsystem.handleFileWriteRequest({
       type: "fs.file.write.request",
@@ -864,7 +864,7 @@ describe("WorkspaceFilesSession daemon state", () => {
 
   test("keeps files in managed worktrees, uploads, plans, and ordinary projects readable", async () => {
     const machine = makeMachine();
-    const { subsystem, emitted } = makeSubsystem({ paseoHome: machine.home });
+    const { subsystem, emitted } = makeSubsystem({ alpHome: machine.home });
 
     for (const [cwd, path, content] of [
       [machine.worktree, "README.md", "worktree file"],
@@ -896,7 +896,7 @@ describe("WorkspaceFilesSession daemon state", () => {
     mkdirSync(custom, { recursive: true });
     writeFileSync(join(custom, "README.md"), "custom worktree file");
     const { subsystem, emitted } = makeSubsystem({
-      paseoHome: machine.home,
+      alpHome: machine.home,
       worktreesRoot: "custom-worktrees",
     });
 
@@ -910,7 +910,7 @@ describe("WorkspaceFilesSession daemon state", () => {
     const machine = makeMachine();
     let isOwner = true;
     const { subsystem, emitted } = makeSubsystem({
-      paseoHome: machine.home,
+      alpHome: machine.home,
       canAccessDaemonState: () => isOwner,
     });
 

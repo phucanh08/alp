@@ -23,8 +23,8 @@ import { AgentStorage } from "./agent-storage.js";
 import { createHostResolver } from "./host-operations/index.js";
 import { ProviderSnapshotManager } from "./provider-snapshot-manager.js";
 import { OpenCodeAgentClient } from "./providers/opencode-agent.js";
-import { createPaseoToolCatalog } from "./tools/paseo-tools.js";
-import { PaseoToolInputError } from "./tools/types.js";
+import { createAlpToolCatalog } from "./tools/alp-tools.js";
+import { AlpToolInputError } from "./tools/types.js";
 
 const CAPS: AgentCapabilityFlags = {
   supportsStreaming: false,
@@ -195,7 +195,7 @@ async function createHarness(options: { openCodeDefaults?: ProviderOptions } = {
       [
         { id: "plan", label: "Plan" },
         { id: "build", label: "Build" },
-        { id: "paseo-custom", label: "Custom", colorTier: "#ff6b6b" },
+        { id: "alp-custom", label: "Custom", colorTier: "#ff6b6b" },
       ],
       {
         defaultOptions: options.openCodeDefaults,
@@ -280,7 +280,7 @@ async function createHarness(options: { openCodeDefaults?: ProviderOptions } = {
     callerAgentId?: string,
     extra?: { scheduleService?: ScheduleService; serverId?: string },
   ) =>
-    createPaseoToolCatalog({
+    createAlpToolCatalog({
       agentManager,
       agentStorage,
       providerSnapshotManager: providerStub.manager,
@@ -389,7 +389,7 @@ describe("agent MCP caller authorization policy", () => {
       [acpCatalog, "set_agent_mode", { agentId: reviewAcp.id, modeId: "yolo" }],
       [acpCatalog, "set_agent_mode", { agentId: reviewAcp.id, modeId: "other-unclassified" }],
     ] as const) {
-      await expect(catalog.executeTool(tool, args)).rejects.toThrow(PaseoToolInputError);
+      await expect(catalog.executeTool(tool, args)).rejects.toThrow(AlpToolInputError);
     }
 
     // Downgrading and staying at the exact same mode (including unclassified) remain allowed
@@ -431,7 +431,7 @@ describe("agent MCP caller authorization policy", () => {
         title: "Mode-less pi",
         initialPrompt: "Run",
       }),
-    ).rejects.toThrow(PaseoToolInputError);
+    ).rejects.toThrow(AlpToolInputError);
 
     // Same-provider omitted modeId inherits plan; unattended caller can spawn pi
     await expect(
@@ -484,7 +484,7 @@ describe("agent MCP caller authorization policy", () => {
           {},
         ),
       ),
-    ).rejects.toThrow(PaseoToolInputError);
+    ).rejects.toThrow(AlpToolInputError);
     expect(remoteCreate).not.toHaveBeenCalled();
   });
 
@@ -552,7 +552,7 @@ describe("agent MCP caller authorization policy", () => {
       ],
       [parentCatalog, "set_agent_mode", { agentId: foreignParentChild.id, modeId: "plan" }],
     ] as const) {
-      await expect(catalog.executeTool(tool, args)).rejects.toThrow(PaseoToolInputError);
+      await expect(catalog.executeTool(tool, args)).rejects.toThrow(AlpToolInputError);
     }
 
     // Parent CAN answer child and grandchild permissions
@@ -683,7 +683,7 @@ describe("agent MCP caller authorization policy", () => {
     ]) {
       await expect(
         planRemote.resolver.use("srv_remote", (host) => host.sendPrompt(args, {})),
-      ).rejects.toThrow(PaseoToolInputError);
+      ).rejects.toThrow(AlpToolInputError);
     }
     expect(planRemote.sendMessage).not.toHaveBeenCalled();
 
@@ -714,7 +714,7 @@ describe("agent MCP caller authorization policy", () => {
           {},
         ),
       ),
-    ).rejects.toThrow(PaseoToolInputError);
+    ).rejects.toThrow(AlpToolInputError);
 
     const unattendedRemote = makeRemote(unattendedCaller.id);
     await expect(
@@ -729,7 +729,7 @@ describe("agent MCP caller authorization policy", () => {
       unattendedRemote.resolver.use("srv_remote", (host) =>
         host.sendPrompt({ agentId: "remote-unrelated", prompt: "tamper", sessionMode: "plan" }, {}),
       ),
-    ).rejects.toThrow(PaseoToolInputError);
+    ).rejects.toThrow(AlpToolInputError);
   });
 
   it("blocks reserved paseo.* labels on create_agent and update_agent while allowing custom labels", async () => {
@@ -743,7 +743,7 @@ describe("agent MCP caller authorization policy", () => {
       PARENT_SERVER_ID_LABEL,
       "paseo.open-agent-tab.client-1",
       "paseo.schedule-id",
-      "ALP.parent-agent-id",
+      "PASEO.parent-agent-id",
     ]) {
       await expect(
         parentCatalog.executeTool("create_agent", {
@@ -752,13 +752,13 @@ describe("agent MCP caller authorization policy", () => {
           initialPrompt: "Hi",
           labels: { [key]: "spoof" },
         }),
-      ).rejects.toThrow(PaseoToolInputError);
+      ).rejects.toThrow(AlpToolInputError);
       await expect(
         parentCatalog.executeTool("update_agent", {
           agentId: child.id,
           labels: { [key]: "spoof" },
         }),
-      ).rejects.toThrow(PaseoToolInputError);
+      ).rejects.toThrow(AlpToolInputError);
     }
 
     await expect(
@@ -825,7 +825,7 @@ describe("agent MCP caller authorization policy", () => {
       [planCatalog, "update_schedule", { id: baseSchedule.id, mode: null }],
       [planCatalog, "update_schedule", { id: unattendedSchedule.id, prompt: "Hijack" }],
     ] as const) {
-      await expect(catalog.executeTool(tool, args)).rejects.toThrow(PaseoToolInputError);
+      await expect(catalog.executeTool(tool, args)).rejects.toThrow(AlpToolInputError);
     }
 
     await expect(
@@ -970,7 +970,7 @@ describe("agent MCP caller authorization policy", () => {
         agentId: openCodeCaller.id,
         settings: { features: { auto_accept: null } },
       }),
-    ).rejects.toThrow(PaseoToolInputError);
+    ).rejects.toThrow(AlpToolInputError);
 
     // Same-provider create inherits caller's auto_accept: false safely, while resetting it to null fails
     const inheritedChild = await openCodeCatalog.executeTool("create_agent", {
@@ -988,7 +988,7 @@ describe("agent MCP caller authorization policy", () => {
         initialPrompt: "Hi",
         settings: { features: { auto_accept: null } },
       }),
-    ).rejects.toThrow(PaseoToolInputError);
+    ).rejects.toThrow(AlpToolInputError);
 
     // Cross-provider create that omits auto_accept inherits the unattended provider default
     await expect(
@@ -998,7 +998,7 @@ describe("agent MCP caller authorization policy", () => {
         initialPrompt: "Hi",
         settings: { modeId: "plan" },
       }),
-    ).rejects.toThrow(PaseoToolInputError);
+    ).rejects.toThrow(AlpToolInputError);
 
     // Explicitly opting out of the unattended default stays within ceiling
     await expect(

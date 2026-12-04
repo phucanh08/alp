@@ -1412,7 +1412,7 @@ describe("Gitea-family ChangeRequestSource polling", () => {
       });
       const watches = createChangeRequestWatches({
         router: createChangeRequestRouter({ forgeResolver }),
-        paseoHome: home,
+        alpHome: home,
         logger: pino({ enabled: false }),
         isActive: async () => true,
         messages: () => messages,

@@ -8,8 +8,8 @@ import {
 import { IDENTITY_COLOR_NAMES } from "@/styles/identity-colors";
 
 export const DEFAULT_BROWSER_PROFILE_SLUG = "default";
-export const ALP_BROWSER_DEFAULT_PARTITION = "persist:paseo-browser";
-export const ALP_BROWSER_NAMED_PROFILE_PREFIX = "paseo-profile-";
+export const ALP_BROWSER_DEFAULT_PARTITION = "persist:alp-browser";
+export const ALP_BROWSER_NAMED_PROFILE_PREFIX = "alp-profile-";
 export const BROWSER_PROFILES_QUERY_KEY = ["browser-profiles"] as const;
 
 export const BROWSER_PROFILE_COLORS = IDENTITY_COLOR_NAMES;

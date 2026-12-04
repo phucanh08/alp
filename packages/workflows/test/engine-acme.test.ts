@@ -224,7 +224,7 @@ describe("fake acme integration end-to-end engine contract", () => {
         },
         run: {
           auth: { acme: { connection: "acme-main" } },
-          prompt: tpl`Handle comment on #${ref("event.item.number")}: ${ref("paseo.prompt")}`,
+          prompt: tpl`Handle comment on #${ref("event.item.number")}: ${ref("alp.prompt")}`,
         },
       }),
     );

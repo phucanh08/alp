@@ -233,7 +233,7 @@ test("traces WebSocket frames, message types, and JSON parse duration", async ()
   expect(spans).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        name: "paseo.ws.frame.inbound",
+        name: "alp.ws.frame.inbound",
         args: {
           kind: "text",
           size: expect.any(String),
@@ -241,10 +241,10 @@ test("traces WebSocket frames, message types, and JSON parse duration", async ()
           connectionAttempt: "1",
         },
       }),
-      expect.objectContaining({ name: "paseo.ws.json.parse" }),
-      expect.objectContaining({ name: "paseo.ws.validate" }),
+      expect.objectContaining({ name: "alp.ws.json.parse" }),
+      expect.objectContaining({ name: "alp.ws.validate" }),
       expect.objectContaining({
-        name: "paseo.ws.message.outbound",
+        name: "alp.ws.message.outbound",
         args: {
           envelopeType: "session",
           messageType: "fetch_agents_request",
@@ -253,7 +253,7 @@ test("traces WebSocket frames, message types, and JSON parse duration", async ()
         },
       }),
       expect.objectContaining({
-        name: "paseo.ws.message.inbound",
+        name: "alp.ws.message.inbound",
         args: {
           envelopeType: "session",
           messageType: "fetch_agents_response",
@@ -262,7 +262,7 @@ test("traces WebSocket frames, message types, and JSON parse duration", async ()
         },
       }),
       expect.objectContaining({
-        name: "paseo.ws.dispatch",
+        name: "alp.ws.dispatch",
         args: {
           messageType: "fetch_agents_response",
           requestId: "diagnostic-request",
@@ -283,15 +283,15 @@ test("traces WebSocket frames, message types, and JSON parse duration", async ()
     }
   }
   expect(stack).toEqual([]);
-  expect(parentage).toContainEqual(["paseo.ws.frame.outbound", "paseo.ws.message.outbound"]);
-  expect(parentage).toContainEqual(["paseo.ws.dispatch", "paseo.ws.frame.inbound"]);
+  expect(parentage).toContainEqual(["alp.ws.frame.outbound", "alp.ws.message.outbound"]);
+  expect(parentage).toContainEqual(["alp.ws.dispatch", "alp.ws.frame.inbound"]);
   expect(JSON.stringify(recorder.records)).not.toContain("trace_unit_test");
 });
 
 test("does not infer browser automation capabilities from Electron runtime", async () => {
   vi.stubGlobal("navigator", {
     userAgent:
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Paseo/0.1.89 Chrome/146 Electron/41.2.0 Safari/537.36",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Alp/0.1.89 Chrome/146 Electron/41.2.0 Safari/537.36",
   });
   const mock = createMockTransport();
   const client = new DaemonClient({
@@ -1873,7 +1873,7 @@ test.each([
   ],
   [
     "paseo_worktree_archive_request",
-    (client: DaemonClient) => client.archivePaseoWorktree({ worktreePath: "/repo/worktree" }),
+    (client: DaemonClient) => client.archiveAlpWorktree({ worktreePath: "/repo/worktree" }),
     (requestId: string) => ({
       type: "paseo_worktree_archive_response" as const,
       payload: { requestId, success: true, removedAgents: [], error: null },
@@ -1905,7 +1905,7 @@ test.each([
   ],
   [
     "create_paseo_worktree_request",
-    (client: DaemonClient) => client.createPaseoWorktree({ cwd: "/repo", worktreeSlug: "topic" }),
+    (client: DaemonClient) => client.createAlpWorktree({ cwd: "/repo", worktreeSlug: "topic" }),
     (requestId: string) => ({
       type: "create_paseo_worktree_response" as const,
       payload: { requestId, workspace: null, error: null, setupTerminalId: null },
@@ -4702,7 +4702,7 @@ test("uploadFile sends metadata request and file bytes as binary chunks", async 
           fileName: "notes.txt",
           mimeType: "text/plain",
           size: 11,
-          path: "/tmp/paseo-uploads/upload_req-upload/notes.txt",
+          path: "/tmp/alp-uploads/upload_req-upload/notes.txt",
         },
         error: null,
       },
@@ -4717,7 +4717,7 @@ test("uploadFile sends metadata request and file bytes as binary chunks", async 
       fileName: "notes.txt",
       mimeType: "text/plain",
       size: 11,
-      path: "/tmp/paseo-uploads/upload_req-upload/notes.txt",
+      path: "/tmp/alp-uploads/upload_req-upload/notes.txt",
     },
     error: null,
   });
@@ -5115,7 +5115,7 @@ test("sends structured first-agent context attachments with create_paseo_worktre
   mock.triggerOpen();
   await connectPromise;
 
-  const createPromise = client.createPaseoWorktree({
+  const createPromise = client.createAlpWorktree({
     cwd: "/tmp/project",
     worktreeSlug: "review-pr-123",
     firstAgentContext: {
@@ -5278,12 +5278,12 @@ test("searches GitHub repositories through the dotted RPC", async () => {
   await connectPromise;
 
   const searchPromise = client.searchGithubRepositories(
-    { query: "paseo", limit: 10 },
+    { query: "alp", limit: 10 },
     "req-repositories",
   );
   expect(parseSentFrame(mock.sent[0])).toEqual({
     type: "workspace.github.search_repositories.request",
-    query: "paseo",
+    query: "alp",
     limit: 10,
     requestId: "req-repositories",
   });
@@ -5296,8 +5296,8 @@ test("searches GitHub repositories through the dotted RPC", async () => {
         requestId: "req-repositories",
         repositories: [
           {
-            id: "R_paseo",
-            name: "paseo",
+            id: "R_alp",
+            name: "alp",
             nameWithOwner: "getpaseo/paseo",
             description: "Development environment in your pocket",
             visibility: "public",
@@ -5316,8 +5316,8 @@ test("searches GitHub repositories through the dotted RPC", async () => {
     requestId: "req-repositories",
     repositories: [
       {
-        id: "R_paseo",
-        name: "paseo",
+        id: "R_alp",
+        name: "alp",
         nameWithOwner: "getpaseo/paseo",
         description: "Development environment in your pocket",
         visibility: "public",
@@ -5516,7 +5516,7 @@ test("sends worktree base-ref fields in create_paseo_worktree_request", async ()
   mock.triggerOpen();
   await connectPromise;
 
-  const createPromise = client.createPaseoWorktree(
+  const createPromise = client.createAlpWorktree(
     {
       cwd: "/tmp/project",
       projectId: "remote:github.com/acme/project",
@@ -5578,7 +5578,7 @@ test("omitting create_paseo_worktree_request worktree base-ref fields preserves 
   mock.triggerOpen();
   await connectPromise;
 
-  const createPromise = client.createPaseoWorktree(
+  const createPromise = client.createAlpWorktree(
     {
       cwd: "/tmp/project",
       worktreeSlug: "feature-a",
@@ -6245,7 +6245,7 @@ test("requests directory suggestions via RPC", async () => {
       message: {
         type: "directory_suggestions_response",
         payload: {
-          directories: ["/Users/test/projects/paseo"],
+          directories: ["/Users/test/projects/alp"],
           entries: [{ path: "README.md", kind: "file" }],
           error: null,
           requestId: "req-directories",
@@ -6255,7 +6255,7 @@ test("requests directory suggestions via RPC", async () => {
   );
 
   await expect(promise).resolves.toEqual({
-    directories: ["/Users/test/projects/paseo"],
+    directories: ["/Users/test/projects/alp"],
     entries: [{ path: "README.md", kind: "file" }],
     error: null,
     requestId: "req-directories",
@@ -9153,7 +9153,7 @@ test("uploadFile started while connecting waits for the connection and uploads",
     fileName: "notes.txt",
     mimeType: "text/plain",
     size: 11,
-    path: "/tmp/paseo-uploads/upload_req-upload-connecting/notes.txt",
+    path: "/tmp/alp-uploads/upload_req-upload-connecting/notes.txt",
   };
   mock.triggerMessage(
     wrapSessionMessage({
@@ -9256,7 +9256,7 @@ test("uploadFile outlives the 60s RPC deadline while chunks are still streaming"
       fileName: "large.jpg",
       mimeType: "image/jpeg",
       size: 10,
-      path: "/tmp/paseo/uploads/upload_req-slow-uplink/large.jpg",
+      path: "/tmp/alp/uploads/upload_req-slow-uplink/large.jpg",
     };
     mock.triggerMessage(
       wrapSessionMessage({
@@ -9403,7 +9403,7 @@ test("uploadFile flushes unpaced transports (supportsDrain=false) via session pi
     fileName: "photo.png",
     mimeType: "image/png",
     size: totalBytes,
-    path: "/tmp/paseo/uploads/upload_req-unpaced/photo.png",
+    path: "/tmp/alp/uploads/upload_req-unpaced/photo.png",
   };
   mock.triggerMessage(
     wrapSessionMessage({
@@ -9435,7 +9435,7 @@ test("sendAgentMessage and createAgent forward uploaded image attachments with r
     fileName: "photo.jpg",
     mimeType: "image/jpeg",
     size: 2048,
-    path: "/tmp/paseo/uploads/upload_1/photo.jpg",
+    path: "/tmp/alp/uploads/upload_1/photo.jpg",
     role: "image" as const,
   };
 
@@ -9891,7 +9891,7 @@ test.each([false, true])(
     if (!supported) {
       await expect(
         client.sendAgentMessage("recipient", "review", { sourceAgentId: "server::sender" }),
-      ).rejects.toThrow("Update the Paseo host");
+      ).rejects.toThrow("Update the Alp host");
       expect(transport.sent).toHaveLength(0);
     }
     const send = client.sendAgentMessage("recipient", "review", {
@@ -9998,7 +9998,7 @@ describe("agent sender active-turn behaviors", () => {
         sourceAgentId: "sender",
         activeTurnBehavior: "steer",
       }),
-    ).rejects.toThrow("Update the Paseo host to steer a running turn from an agent");
+    ).rejects.toThrow("Update the Alp host to steer a running turn from an agent");
     expect(transport.sent).toHaveLength(sentBefore);
   });
 
@@ -10026,7 +10026,7 @@ describe("agent sender active-turn behaviors", () => {
     await expect(
       client.sendAgentMessage("recipient", "review", { activeTurnBehavior: "queue" }),
     ).rejects.toThrow(
-      "Update the Paseo host to queue a message behind a running turn without an agent sender.",
+      "Update the Alp host to queue a message behind a running turn without an agent sender.",
     );
     expect(transport.sent).toHaveLength(0);
   });

@@ -15,7 +15,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chromium } from "playwright";
 import { expect } from "@playwright/test";
 import { WebSocket, WebSocketServer } from "ws";
-import { createPaseoApi } from "@alp/client";
+import { createAlpApi } from "@alp/client";
 import { createHostClient } from "@alp/client/node";
 import { exportPublicKey, generateKeyPair, openDaemonSecureChannel } from "@alp/relay/e2ee";
 import { hideDeveloperToasts } from "../../app/e2e/support/developer-ui.mjs";
@@ -83,8 +83,8 @@ function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function seedPaseoHome({
-  paseoHome,
+function seedAlpHome({
+  alpHome,
   listen,
   workspaceRoot,
   workspaceId,
@@ -127,7 +127,7 @@ function seedPaseoHome({
     });
   }
 
-  writeJson(path.join(paseoHome, "config.json"), {
+  writeJson(path.join(alpHome, "config.json"), {
     version: 1,
     daemon: {
       listen,
@@ -137,8 +137,8 @@ function seedPaseoHome({
       cors: { allowedOrigins: ["*"] },
     },
   });
-  writeJson(path.join(paseoHome, "projects", "projects.json"), projects);
-  writeJson(path.join(paseoHome, "projects", "workspaces.json"), workspaces);
+  writeJson(path.join(alpHome, "projects", "projects.json"), projects);
+  writeJson(path.join(alpHome, "projects", "workspaces.json"), workspaces);
 }
 
 function spawnLogged(name, command, args, options, logDir) {
@@ -474,7 +474,7 @@ async function bridgeLegacyDaemonConnection({
 
 /**
  * Connects to the local relay as `serverId` using Noise NK E2EE, forwarding to a
- * real local Paseo daemon while stripping `features.networkTunnel` from `server_info`
+ * real local Alp daemon while stripping `features.networkTunnel` from `server_info`
  * to simulate an older daemon that lacks network tunnel support.
  */
 async function startLegacyDaemonRelayAdapter({ relayPort, serverId, upstreamDaemonPort }) {
@@ -532,7 +532,7 @@ async function startLegacyDaemonRelayAdapter({ relayPort, serverId, upstreamDaem
 
 function hostBrowserProxyPartition(serverId) {
   const digest = createHash("sha256").update(serverId, "utf8").digest("hex").slice(0, 16);
-  return `persist:paseo-browser-host-${digest}`;
+  return `persist:alp-browser-host-${digest}`;
 }
 
 /**
@@ -561,20 +561,20 @@ async function connectWhenReady({ daemonPort, password }) {
 
 async function registerRoutedHost({ daemonPort, password, connection, label }) {
   const origin = await connectWhenReady({ daemonPort, password });
-  const paseo = createPaseoApi(origin);
+  const alp = createAlpApi(origin);
   try {
-    const registration = await paseo.hosts.add({ connection, label });
+    const registration = await alp.hosts.add({ connection, label });
     await expect
       .poll(
         async () =>
-          (await paseo.hosts.list()).hosts.find(
+          (await alp.hosts.list()).hosts.find(
             (host) => host.registrationId === registration.registrationId,
           )?.status,
         { timeout: 30_000, intervals: [250, 500, 1000] },
       )
       .toBe("online");
   } finally {
-    await paseo.dispose();
+    await alp.dispose();
     await origin.close();
   }
 }
@@ -717,7 +717,7 @@ async function verifyHostProxiedProfiles({
 
   // 2. Work still goes through the host: same SOCKS5 port, same tunnel, host daemon egress.
   const status = await page.evaluate(
-    async () => await window.paseoDesktop.browser.getHostProxyStatus("e2e-remote-host"),
+    async () => await window.alpDesktop.browser.getHostProxyStatus("e2e-remote-host"),
   );
   assert(
     status?.status === "ready" &&
@@ -774,7 +774,7 @@ async function verifyHostProxiedProfiles({
     "Switch browser routing from Local to Remote Proxy Host",
     { timeout: 15_000 },
   );
-  await poll(() => guestAt("persist:paseo-profile-work")).toMatchObject({
+  await poll(() => guestAt("persist:alp-profile-work")).toMatchObject({
     ...loadedPage,
     marker: null,
   });
@@ -819,7 +819,7 @@ async function verifyHostProxiedProfiles({
   await expect(page.getByTestId("settings-browser-profile-row-work")).toHaveCount(0);
   await poll(() => fs.existsSync(hostWorkDir)).toBe(false);
   const statusAfterRemove = await page.evaluate(
-    async () => await window.paseoDesktop.browser.getHostProxyStatus("e2e-remote-host"),
+    async () => await window.alpDesktop.browser.getHostProxyStatus("e2e-remote-host"),
   );
   assert(
     statusAfterRemove?.status === "ready" &&
@@ -840,7 +840,7 @@ async function verifyHostProxiedProfiles({
   await expect(picker()).toHaveAttribute("aria-label", "Browser profile: Work");
   await poll(() => guestAt(hostWork2Partition)).toMatchObject({ ...loadedPage, marker: null });
   const statusAfterRebind = await page.evaluate(
-    async () => await window.paseoDesktop.browser.getHostProxyStatus("e2e-remote-host"),
+    async () => await window.alpDesktop.browser.getHostProxyStatus("e2e-remote-host"),
   );
   assert(
     statusAfterRebind?.status === "ready" &&
@@ -888,8 +888,8 @@ async function waitForDesktopStatus(page) {
   while (Date.now() < deadline) {
     try {
       const status = await page.evaluate(async () => {
-        if (typeof window.paseoDesktop?.invoke !== "function") return null;
-        return await window.paseoDesktop.invoke("desktop_daemon_status");
+        if (typeof window.alpDesktop?.invoke !== "function") return null;
+        return await window.alpDesktop.invoke("desktop_daemon_status");
       });
       if (typeof status?.serverId === "string") return status;
     } catch {
@@ -984,7 +984,7 @@ async function openNewBrowserTabAndNavigate(page, url) {
  */
 async function verifyRoutedHostBrowsing({ page, targetServer, targetUrl }) {
   const routedProfile = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("@paseo:daemon-registry") ?? "[]").find(
+    JSON.parse(localStorage.getItem("@alp:daemon-registry") ?? "[]").find(
       (host) => host.serverId === "e2e-routed-host",
     ),
   );
@@ -1031,7 +1031,7 @@ async function verifyRoutedHostBrowsing({ page, targetServer, targetUrl }) {
     });
 
   const routedProxyStatus = await page.evaluate(
-    async () => await window.paseoDesktop.browser.getHostProxyStatus("e2e-routed-host"),
+    async () => await window.alpDesktop.browser.getHostProxyStatus("e2e-routed-host"),
   );
   assert(
     routedProxyStatus?.status === "ready" &&
@@ -1252,8 +1252,8 @@ async function verifyCrossHostAutomationAndUploadBoundary({
 async function main() {
   const artifactDir =
     process.env.ALP_DESKTOP_BROWSER_PROXY_E2E_ARTIFACT_DIR ??
-    fs.mkdtempSync(path.join(os.tmpdir(), "paseo-browser-proxy-e2e-artifacts-"));
-  const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), "paseo-browser-proxy-e2e-"));
+    fs.mkdtempSync(path.join(os.tmpdir(), "alp-browser-proxy-e2e-artifacts-"));
+  const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), "alp-browser-proxy-e2e-"));
   fs.mkdirSync(artifactDir, { recursive: true });
 
   const localHome = path.join(runtimeDir, "local-home");
@@ -1293,8 +1293,8 @@ async function main() {
 
   try {
     const sharedWorkspaceId = "wks-shared-scope";
-    seedPaseoHome({
-      paseoHome: localHome,
+    seedAlpHome({
+      alpHome: localHome,
       listen: `127.0.0.1:${localDaemonPort}`,
       workspaceRoot,
       workspaceId: "wks-local-proxy",
@@ -1308,8 +1308,8 @@ async function main() {
         },
       ],
     });
-    seedPaseoHome({
-      paseoHome: remoteHome,
+    seedAlpHome({
+      alpHome: remoteHome,
       listen: `127.0.0.1:${remoteDaemonPort}`,
       workspaceRoot,
       workspaceId: "wks-remote-proxy",
@@ -1328,15 +1328,15 @@ async function main() {
         useTls: false,
       },
     });
-    seedPaseoHome({
-      paseoHome: oldHome,
+    seedAlpHome({
+      alpHome: oldHome,
       listen: `127.0.0.1:${oldDaemonPort}`,
       workspaceRoot,
       workspaceId: "wks-old-proxy",
       workspaceTitle: "Old Legacy Workspace",
     });
-    seedPaseoHome({
-      paseoHome: routedHome,
+    seedAlpHome({
+      alpHome: routedHome,
       listen: `127.0.0.1:${routedDaemonPort}`,
       workspaceRoot,
       workspaceId: "wks-routed-proxy",
@@ -1502,7 +1502,7 @@ async function main() {
     // Register both remote hosts (connected via our local relay bridge)
     await page.evaluate(
       ({ relayPort, remotePubKey, oldPubKey }) => {
-        const key = "@paseo:daemon-registry";
+        const key = "@alp:daemon-registry";
         const registry = JSON.parse(localStorage.getItem(key) ?? "[]");
         const now = new Date().toISOString();
         const remoteConn = {
@@ -1577,7 +1577,7 @@ async function main() {
 
     await expect
       .poll(
-        async () => await readGuestState(page, { partitionPrefix: "persist:paseo-browser-host-" }),
+        async () => await readGuestState(page, { partitionPrefix: "persist:alp-browser-host-" }),
         { timeout: 30_000, intervals: [250, 500, 1000] },
       )
       .toMatchObject({
@@ -1587,10 +1587,10 @@ async function main() {
       });
 
     const hostGuest = await readGuestState(page, {
-      partitionPrefix: "persist:paseo-browser-host-",
+      partitionPrefix: "persist:alp-browser-host-",
     });
     assert(
-      /^persist:paseo-browser-host-[0-9a-f]{16}$/.test(hostGuest.partition),
+      /^persist:alp-browser-host-[0-9a-f]{16}$/.test(hostGuest.partition),
       `Expected deterministic host proxy partition, got ${hostGuest.partition}`,
     );
 
@@ -1613,7 +1613,7 @@ async function main() {
     // Write storage marker in host proxy partition to verify isolation on toggle
     await page.evaluate(async () => {
       const wv = [...document.querySelectorAll("webview")].find((el) =>
-        (el.getAttribute("partition") ?? "").startsWith("persist:paseo-browser-host-"),
+        (el.getAttribute("partition") ?? "").startsWith("persist:alp-browser-host-"),
       );
       await wv.executeJavaScript('localStorage.setItem("partition_marker", "from-host-partition")');
     });
@@ -1631,13 +1631,13 @@ async function main() {
     );
 
     await expect
-      .poll(async () => await readGuestState(page, { exactPartition: "persist:paseo-browser" }), {
+      .poll(async () => await readGuestState(page, { exactPartition: "persist:alp-browser" }), {
         timeout: 30_000,
         intervals: [250, 500, 1000],
       })
       .toMatchObject({
         found: true,
-        partition: "persist:paseo-browser",
+        partition: "persist:alp-browser",
         heading: "Proxied HTTP OK",
         wsResult: "WS_OK:ack:hello-tunnel",
         marker: null,
@@ -1707,7 +1707,7 @@ async function main() {
       const clip = statusEl?.closest('[data-testid^="browser-webview-clip-"]');
       const browserId = clip?.getAttribute("data-testid")?.replace("browser-webview-clip-", "");
       if (!browserId) return -1;
-      return document.querySelectorAll(`webview[data-paseo-browser-id="${browserId}"]`).length;
+      return document.querySelectorAll(`webview[data-alp-browser-id="${browserId}"]`).length;
     });
     assert(
       oldTabWebviewCount === 0,
@@ -1733,13 +1733,13 @@ async function main() {
       { timeout: 15_000 },
     );
     await expect
-      .poll(async () => await readGuestState(page, { exactPartition: "persist:paseo-browser" }), {
+      .poll(async () => await readGuestState(page, { exactPartition: "persist:alp-browser" }), {
         timeout: 30_000,
         intervals: [250, 500, 1000],
       })
       .toMatchObject({
         found: true,
-        partition: "persist:paseo-browser",
+        partition: "persist:alp-browser",
         heading: "Proxied HTTP OK",
       });
 

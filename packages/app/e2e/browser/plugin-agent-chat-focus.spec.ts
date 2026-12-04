@@ -113,7 +113,7 @@ async function withEmbeds(
   const agents: MockAgentWorkspace[] = [];
   const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
   const previous = await client.getDaemonConfig();
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-agent-chat-focus-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-agent-chat-focus-"));
   try {
     for (const agent of input.agents) {
       agents.push(
@@ -126,7 +126,7 @@ async function withEmbeds(
       );
     }
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
     );
     await writeFile(

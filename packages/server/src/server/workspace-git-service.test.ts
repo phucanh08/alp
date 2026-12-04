@@ -166,7 +166,7 @@ function createCheckoutSnapshotFacts(cwd: string): CheckoutSnapshotFacts {
     remoteUrl: "https://github.com/acme/repo.git",
     absoluteGitDir: join(cwd, ".git"),
     gitCommonDir: join(cwd, ".git"),
-    paseoWorktree: { isPaseoOwnedWorktree: false },
+    alpWorktree: { isPaseoOwnedWorktree: false },
     storedBaseRef: null,
     resolvedBaseRef: "main",
     mainRepoRoot: null,
@@ -338,7 +338,7 @@ function createService(options?: CreateServiceTestOptions) {
     });
   return new WorkspaceGitServiceImpl({
     logger: (options?.logger ?? createLogger()) as unknown as pino.Logger,
-    paseoHome: "/tmp/paseo-test",
+    alpHome: "/tmp/alp-test",
     deps,
   });
 }
@@ -714,7 +714,7 @@ describe("WorkspaceGitServiceImpl", () => {
     let mode: "initial" | "stale" | "newer" | "forced" = "initial";
     const service = new WorkspaceGitServiceImpl({
       logger: createLogger() as unknown as pino.Logger,
-      paseoHome: "/tmp/paseo-test",
+      alpHome: "/tmp/alp-test",
       releaseGraceMs: 0,
       deps: {
         ...buildDefaultTestServiceDeps(),
@@ -801,7 +801,7 @@ describe("WorkspaceGitServiceImpl", () => {
     let reads = 0;
     const service = new WorkspaceGitServiceImpl({
       logger: createLogger() as unknown as pino.Logger,
-      paseoHome: "/tmp/paseo-test",
+      alpHome: "/tmp/alp-test",
       releaseGraceMs: 0,
       deps: {
         ...buildDefaultTestServiceDeps(),
@@ -913,7 +913,7 @@ describe("WorkspaceGitServiceImpl", () => {
   test("getSnapshot keeps plain git classification when shortstat lookup fails", async () => {
     const getCheckoutShortstat = vi.fn(async () => {
       throw new Error(
-        "Missing Paseo worktree base metadata: /tmp/repo/.git/worktrees/feature/paseo/worktree.json",
+        "Missing Alp worktree base metadata: /tmp/repo/.git/worktrees/feature/alp/worktree.json",
       );
     });
     const service = createService({
@@ -2337,7 +2337,7 @@ describe("WorkspaceGitServiceImpl", () => {
 
     expect(getCheckoutWorktreeState).toHaveBeenCalledWith(
       REPO_CWD,
-      expect.objectContaining({ paseoHome: "/tmp/paseo-test" }),
+      expect.objectContaining({ alpHome: "/tmp/alp-test" }),
     );
     expect(workspaceListener).toHaveBeenCalledWith(
       createSnapshot(REPO_CWD, {
@@ -2381,7 +2381,7 @@ describe("WorkspaceGitServiceImpl with workspace folders that no longer exist", 
   const temporaryFolders: string[] = [];
 
   async function createTemporaryFolder(): Promise<string> {
-    const folder = await mkdtemp(join(os.tmpdir(), "paseo-workspace-git-"));
+    const folder = await mkdtemp(join(os.tmpdir(), "alp-workspace-git-"));
     temporaryFolders.push(folder);
     return folder;
   }
@@ -2918,7 +2918,7 @@ describe("WorkspaceGitServiceImpl background fetch backoff", () => {
   const temporaryFolders: string[] = [];
 
   async function createTemporaryFolder(): Promise<string> {
-    const folder = await mkdtemp(join(os.tmpdir(), "paseo-git-fetch-backoff-"));
+    const folder = await mkdtemp(join(os.tmpdir(), "alp-git-fetch-backoff-"));
     temporaryFolders.push(folder);
     return folder;
   }

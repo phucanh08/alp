@@ -1426,7 +1426,7 @@ export class OpenCodeAgentClient implements AgentClient {
     this.bridge = deps.bridge;
     this.capabilities = {
       ...OPENCODE_CAPABILITIES,
-      ...(this.bridge ? { supportsNativePaseoTools: true } : {}),
+      ...(this.bridge ? { supportsNativeAlpTools: true } : {}),
     };
     this.runtimeSettings = runtimeSettings;
     this.createOpenCodeClient = deps.createClient ?? createSdkOpenCodeClient;
@@ -3549,7 +3549,7 @@ class OpenCodeAgentSession implements AgentSession {
   }
 
   /**
-   * The OpenCode session outlives the server process that served it, and Paseo starts the
+   * The OpenCode session outlives the server process that served it, and Alp starts the
    * next server on a new port. Move to the current server before talking to OpenCode again,
    * so the session does not keep calling a port nothing listens on.
    */

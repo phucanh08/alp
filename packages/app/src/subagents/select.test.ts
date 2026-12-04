@@ -372,7 +372,7 @@ describe("selectSubagentsForParent", () => {
 
     expect(rows).toEqual([
       {
-        kind: "paseo",
+        kind: "alp",
         address: { serverId: SERVER_ID, agentId: "child" },
         id: "child",
         provider: "claude",

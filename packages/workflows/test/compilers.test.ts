@@ -26,7 +26,7 @@ run:
     worktree:
       mode: branch-off
       base: origin/main
-      newBranch: priority-review-\${{ paseo.execution.id }}
+      newBranch: priority-review-\${{ alp.execution.id }}
   agent:
     provider: claude
     model: claude-opus-5-5
@@ -44,7 +44,7 @@ run:
     permissions:
       contents: read
       pull_requests: write
-  prompt: "Review priority PR #\${{ paseo.context.acme.item.number }}."
+  prompt: "Review priority PR #\${{ alp.context.acme.item.number }}."
   outputs:
     acme.reply:
       max: 3
@@ -344,7 +344,7 @@ run:
     duration: 1h
   prompt: |
     Run sweep.
-    \${{ paseo.prompt }}
+    \${{ alp.prompt }}
 `;
     const ir = compileWorkflowYaml(scheduledYaml);
     expect(ir.id).toBe("acme-scheduled-sweep");

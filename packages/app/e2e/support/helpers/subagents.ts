@@ -65,7 +65,7 @@ export async function seedParentWithSubagent(
   };
 }
 
-/** Seeds an idle Paseo subagent of an existing agent in the same workspace. */
+/** Seeds an idle Alp subagent of an existing agent in the same workspace. */
 export async function seedSubagent(
   workspace: Pick<SeededWorkspace, "client" | "repoPath" | "workspaceId">,
   input: { parentId: string; title: string },

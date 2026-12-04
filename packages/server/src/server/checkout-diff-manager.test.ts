@@ -21,7 +21,7 @@ async function withCheckout(
   const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   const manager = new CheckoutDiffManager({
     logger: pino({ level: "silent" }),
-    paseoHome: cwd,
+    alpHome: cwd,
     workspaceRuntimeStore: createWorkspaceRuntimeStore(),
     workspaceGitService: {
       async requestWorkingTreeWatch(root, onChange) {
@@ -186,7 +186,7 @@ test("legacy All subscribers are not re-sent the snapshot when a commit only mov
       {
         cwd,
         base: { kind: "rev", rev: "main" },
-        checkoutBase: { compare: { mode: "all", baseRef: "main" }, paseoHome: cwd },
+        checkoutBase: { compare: { mode: "all", baseRef: "main" }, alpHome: cwd },
         head: { kind: "worktree" },
         mergeBase: true,
       },

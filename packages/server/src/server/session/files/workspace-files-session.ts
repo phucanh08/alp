@@ -54,7 +54,7 @@ export interface WorkspaceFilesSessionHost {
 export interface WorkspaceFilesSessionOptions {
   host: WorkspaceFilesSessionHost;
   downloadTokenStore: DownloadTokenStore;
-  paseoHome: string;
+  alpHome: string;
   daemonState: DaemonStateGuard;
   logger: pino.Logger;
   fileObserver?: FileObserver;
@@ -80,7 +80,7 @@ export class WorkspaceFilesSession {
     this.host = options.host;
     this.downloadTokenStore = options.downloadTokenStore;
     this.logger = options.logger;
-    this.fileUploads = new FileUploadStore({ paseoHome: options.paseoHome });
+    this.fileUploads = new FileUploadStore({ alpHome: options.alpHome });
     this.fileObserver = options.fileObserver ?? workspaceFileObserver;
     this.daemonState = options.daemonState;
   }

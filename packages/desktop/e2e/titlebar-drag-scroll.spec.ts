@@ -14,7 +14,7 @@ async function installDesktopChromeHost(
 ): Promise<void> {
   await page.addInitScript((windowChromeMode) => {
     Object.assign(window, {
-      paseoDesktop: {
+      alpDesktop: {
         platform: windowChromeMode === "native-mac" ? "darwin" : "win32",
         windowChromeMode,
         invoke: async (command: string) => {
@@ -78,18 +78,18 @@ async function expectHasDragRegionOver(page: Page, anchor: Locator): Promise<voi
 
 function measureParkedBrowserAppRegions(): string[] {
   const host = document.createElement("div");
-  host.id = "paseo-browser-resident-webviews-test";
+  host.id = "alp-browser-resident-webviews-test";
   host.style.cssText =
     "position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:0";
   const surface = document.createElement("div");
-  surface.setAttribute("data-paseo-browser-surface", "test-browser");
+  surface.setAttribute("data-alp-browser-surface", "test-browser");
   surface.setAttribute("aria-hidden", "true");
   surface.setAttribute("inert", "");
   surface.setAttribute("tabindex", "-1");
   surface.style.cssText =
     "position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none";
   const guest = document.createElement("div");
-  guest.setAttribute("data-paseo-browser-id", "test-browser");
+  guest.setAttribute("data-alp-browser-id", "test-browser");
   guest.style.cssText = "position:absolute;left:0;top:0;width:1280px;height:800px";
   surface.appendChild(guest);
   host.appendChild(surface);

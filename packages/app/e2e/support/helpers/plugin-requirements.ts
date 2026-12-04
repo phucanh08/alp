@@ -25,7 +25,7 @@ export const test = base.extend<{
 }>({
   requirementHost: async ({ e2eWorker }, provide) => {
     void e2eWorker;
-    const directory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-requirement-ui-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-requirement-ui-"));
     await writeRequirements(directory, "^99.0.0");
     await writeFile(
       path.join(directory, "index.client.ts"),
@@ -89,7 +89,7 @@ export const test = base.extend<{
 
 async function writeRequirements(directory: string, paseo: string) {
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({ id: PLUGIN_ID, requirements: { paseo } }),
   );
 }
@@ -105,7 +105,7 @@ export async function openRequirementHost(page: Page, host: { serverId: string; 
 export async function expectAppMismatch(page: Page) {
   await expectPluginFailed(page, PLUGIN_ID);
   await expect(
-    page.getByText(/Plugin "requirements-example" requires Paseo \^99.0.0. Your app is/),
+    page.getByText(/Plugin "requirements-example" requires Alp \^99.0.0. Your app is/),
   ).toBeVisible();
 }
 

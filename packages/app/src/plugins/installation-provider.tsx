@@ -1,7 +1,7 @@
 import { getPluginClientApi } from "./client-state/api";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
-  PaseoApiProvider,
+  AlpApiProvider,
   PluginClientStateProvider,
   PluginComposersProvider,
   PluginRpcProvider,
@@ -53,7 +53,7 @@ function PluginHandleSources({
 }
 
 /**
- * Every plugin surface renders under its installation: one query cache, one Paseo client, RPCs,
+ * Every plugin surface renders under its installation: one query cache, one Alp client, RPCs,
  * and the state the plugin state hooks read. That state is scoped to the installation's host
  * unless the surface passes its own, as a sidebar view does to span every connected host.
  */
@@ -73,7 +73,7 @@ export function PluginInstallationProvider({
   return (
     <PluginInstallationServerIdContext.Provider value={plugin.serverId}>
       <QueryClientProvider client={plugin.queryClient}>
-        <PaseoApiProvider paseo={getPluginClientApi(plugin).paseo}>
+        <AlpApiProvider alp={getPluginClientApi(plugin).alp}>
           <PluginRpcProvider invoke={plugin.invoke} subscribe={plugin.subscribe}>
             <PluginTranslationProvider runtime={plugin.i18n}>
               <PluginHandleSources plugin={plugin}>
@@ -81,7 +81,7 @@ export function PluginInstallationProvider({
               </PluginHandleSources>
             </PluginTranslationProvider>
           </PluginRpcProvider>
-        </PaseoApiProvider>
+        </AlpApiProvider>
       </QueryClientProvider>
     </PluginInstallationServerIdContext.Provider>
   );

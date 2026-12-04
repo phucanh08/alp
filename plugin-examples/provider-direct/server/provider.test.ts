@@ -184,7 +184,7 @@ describe("direct provider example", () => {
     await connection.close();
   });
 
-  it("keeps session metrics from a Paseo that does not offer them", async () => {
+  it("keeps session metrics from a Alp that does not offer them", async () => {
     const connection = await createDirectExampleProvider().connect({
       versions: [1],
       capabilities: ["prompt.message"],

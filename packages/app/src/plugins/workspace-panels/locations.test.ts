@@ -12,7 +12,7 @@ vi.mock("../navigation", () => ({
 }));
 vi.mock("../client-runtime", () => ({
   createPluginClientRuntime: () => ({
-    paseo: {},
+    alp: {},
     rpc: async () => undefined,
     openSurface: () => undefined,
     openPanel: () => undefined,

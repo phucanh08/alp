@@ -1873,14 +1873,14 @@ describe("executeAutomationCommand", () => {
         value: "page value",
         resultJson: "page json",
         userFunction: "page function",
-        __paseoEvaluate: "page wrapper",
+        __alpEvaluate: "page wrapper",
         readFunction: "page reader",
       };
       const browser = browserEvaluatingIn(pageRunningInjectedScripts({ allowEval, globals }));
 
       const result = await evaluate(
         browser,
-        "() => [element, args, value, resultJson, userFunction, __paseoEvaluate, readFunction]",
+        "() => [element, args, value, resultJson, userFunction, __alpEvaluate, readFunction]",
       );
 
       expect(result).toMatchObject({
@@ -2263,7 +2263,7 @@ describe("executeAutomationCommand", () => {
   });
 
   test("upload resolves regular workspace files inside uploadRoot, including subdirectory cwd", async () => {
-    const tempRoot = mkdtempSync(joinPath(tmpdir(), "paseo-upload-test-"));
+    const tempRoot = mkdtempSync(joinPath(tmpdir(), "alp-upload-test-"));
     try {
       const workspaceRoot = joinPath(tempRoot, "workspace");
       const subDir = joinPath(workspaceRoot, "packages", "web");
@@ -2306,7 +2306,7 @@ describe("executeAutomationCommand", () => {
           command: "Runtime.evaluate",
           params: {
             expression: expect.stringContaining('"@e1"'),
-            objectGroup: "paseo-browser-automation",
+            objectGroup: "alp-browser-automation",
             returnByValue: false,
           },
         },
@@ -2322,7 +2322,7 @@ describe("executeAutomationCommand", () => {
   });
 
   test("upload rejects symlinks escaping uploadRoot, outside cwd, directories, and missing files", async () => {
-    const tempRoot = mkdtempSync(joinPath(tmpdir(), "paseo-upload-containment-"));
+    const tempRoot = mkdtempSync(joinPath(tmpdir(), "alp-upload-containment-"));
     try {
       const workspaceRoot = joinPath(tempRoot, "workspace");
       const outsideDir = joinPath(tempRoot, "outside");
@@ -2389,7 +2389,7 @@ describe("executeAutomationCommand", () => {
   });
 
   test("upload fails closed when uploadRoot is null without calling DOM.setFileInputFiles", async () => {
-    const tempRoot = mkdtempSync(joinPath(tmpdir(), "paseo-upload-null-root-"));
+    const tempRoot = mkdtempSync(joinPath(tmpdir(), "alp-upload-null-root-"));
     try {
       const localFile = joinPath(tempRoot, "local.txt");
       writeFileSync(localFile, "local");

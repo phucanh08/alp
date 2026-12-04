@@ -32,7 +32,7 @@ describe("daemon set-password command", () => {
   });
 
   test("sets and removes password offline when daemon is stopped without telling user to restart", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "paseo-cli-pw-"));
+    const home = await mkdtemp(path.join(tmpdir(), "alp-cli-pw-"));
     homes.push(home);
 
     const setRes = await runSetPasswordCommand(
@@ -65,7 +65,7 @@ describe("daemon set-password command", () => {
   });
 
   test("rejects passwords over 72 UTF-8 bytes", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "paseo-cli-pw-len-"));
+    const home = await mkdtemp(path.join(tmpdir(), "alp-cli-pw-len-"));
     homes.push(home);
 
     const tooLong = "🔐".repeat(19);
@@ -82,7 +82,7 @@ describe("daemon set-password command", () => {
   });
 
   test("applies live via RPC when a daemon client is reachable", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "paseo-cli-pw-live-"));
+    const home = await mkdtemp(path.join(tmpdir(), "alp-cli-pw-live-"));
     homes.push(home);
     const calls: Array<{ password: string | null }> = [];
     let closed = false;
@@ -134,7 +134,7 @@ describe("daemon set-password command", () => {
   });
 
   test("persistDaemonPasswordHash removes empty auth object cleanly", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "paseo-cli-pw-persist-"));
+    const home = await mkdtemp(path.join(tmpdir(), "alp-cli-pw-persist-"));
     homes.push(home);
 
     const validHash = "$2b$12$OLxyuuP9uLK30Uzc4wQX0O6liuU/Q1t5P2b0Ebf36mULvpVK3DRZW";
@@ -146,12 +146,12 @@ describe("daemon set-password command", () => {
   });
 
   test("does not silently write offline config when a daemon process is running but unreachable", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "paseo-cli-pw-running-fail-"));
+    const home = await mkdtemp(path.join(tmpdir(), "alp-cli-pw-running-fail-"));
     homes.push(home);
 
     // Write a valid live PID lock (current process PID) pointing to an unreachable loopback port.
     await writeFile(
-      path.join(home, "paseo.pid"),
+      path.join(home, "alp.pid"),
       JSON.stringify({
         pid: process.pid,
         startedAt: new Date().toISOString(),

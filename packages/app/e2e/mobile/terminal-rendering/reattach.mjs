@@ -48,7 +48,7 @@ function ad(...args) {
   });
 }
 
-function paseo(...args) {
+function alp(...args) {
   return execFileSync("npm", ["run", "-s", "cli", "--", ...args, "--host", host], {
     cwd: resolve(import.meta.dirname, "../../../../.."),
     encoding: "utf8",
@@ -123,7 +123,7 @@ function mismatches(client, server) {
 
 const results = [];
 for (let trial = 1; trial <= trials; trial += 1) {
-  paseo("terminal", "send-keys", terminalId, "clear", "Enter");
+  alp("terminal", "send-keys", terminalId, "clear", "Enter");
   await setTimeout(1_500);
   await resizePty();
   ad("open", appId, ...(appUrl ? [appUrl] : []), "--relaunch");
@@ -134,7 +134,7 @@ for (let trial = 1; trial <= trials; trial += 1) {
     console.log(`${label} trial ${trial}: no terminal rows appeared`);
     continue;
   }
-  const server = paseo("terminal", "capture", terminalId).split("\n");
+  const server = alp("terminal", "capture", terminalId).split("\n");
   const rows = mismatches(client, server);
   results.push({ trial, attached: true, mismatchedRows: rows });
   console.log(`${label} trial ${trial}: ${rows.length} mismatched rows`);

@@ -5,8 +5,8 @@ test.each([
   ["127.0.0.1:6868", "tcp://127.0.0.1:6868"],
   ["4321", "tcp://127.0.0.1:4321"],
   ["[::1]:4321", "tcp://[::1]:4321"],
-  ["unix:///tmp/paseo.sock", "unix:///tmp/paseo.sock"],
-  ["pipe://\\\\.\\pipe\\paseo", "pipe://\\\\.\\pipe\\paseo"],
+  ["unix:///tmp/alp.sock", "unix:///tmp/alp.sock"],
+  ["pipe://\\\\.\\pipe\\alp", "pipe://\\\\.\\pipe\\alp"],
   ["wss://example.com/custom?token=secret", "wss://example.com"],
   ["tcp://example.com:6868?password=secret", "tcp://example.com:6868"],
 ])(
@@ -82,11 +82,11 @@ test.each([
   ["tcp://example.com:6868?ssl=true", "example.com:6868"],
   ["ws://localhost:6868/ws", "localhost:6868"],
   ["wss://example.com/ws", "example.com:443"],
-  ["unix:///tmp/paseo.sock", "unix:///tmp/paseo.sock"],
-  ["/tmp/paseo.sock", "unix:///tmp/paseo.sock"],
-  ["~/paseo.sock", "unix://~/paseo.sock"],
-  ["pipe://\\\\.\\pipe\\paseo", "pipe://\\\\.\\pipe\\paseo"],
-  ["\\\\.\\pipe\\paseo", "pipe://\\\\.\\pipe\\paseo"],
+  ["unix:///tmp/alp.sock", "unix:///tmp/alp.sock"],
+  ["/tmp/alp.sock", "unix:///tmp/alp.sock"],
+  ["~/alp.sock", "unix://~/alp.sock"],
+  ["pipe://\\\\.\\pipe\\alp", "pipe://\\\\.\\pipe\\alp"],
+  ["\\\\.\\pipe\\alp", "pipe://\\\\.\\pipe\\alp"],
 ])("a daemon on this machine serving %s records listen address %s", (connection, listen) => {
   expect(localListenOfHostTarget(parseHostTarget(connection))).toBe(listen);
 });

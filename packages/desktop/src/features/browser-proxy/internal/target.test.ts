@@ -4,7 +4,7 @@ import { parseBrowserProxyTarget, targetsEqual } from "./target.js";
 
 const relay =
   "relay://relay.example.test:443/srv-relay?key=cHVibGljLWtleQ&ssl=true&security=protected";
-const routedViaLocal = { via: "unix:///tmp/paseo.sock", serverId: "srv-dev" } as const;
+const routedViaLocal = { via: "unix:///tmp/alp.sock", serverId: "srv-dev" } as const;
 
 describe("parseBrowserProxyTarget", () => {
   test.each<[string, unknown, HostTransportSpec | null]>([
@@ -21,8 +21,8 @@ describe("parseBrowserProxyTarget", () => {
     ],
     [
       "routed via a named pipe origin",
-      { via: "pipe://\\\\.\\pipe\\paseo", serverId: "srv-b" },
-      { via: "pipe://\\\\.\\pipe\\paseo", serverId: "srv-b" },
+      { via: "pipe://\\\\.\\pipe\\alp", serverId: "srv-b" },
+      { via: "pipe://\\\\.\\pipe\\alp", serverId: "srv-b" },
     ],
     ["routed without an origin", { serverId: "srv-b" }, null],
     ["routed without a destination", { via: "tcp://a.example.test:6868", serverId: " " }, null],

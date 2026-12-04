@@ -1,6 +1,6 @@
 import React, { type ReactNode } from "react";
 import { PluginTranslationRuntime } from "@alp/plugin/client/host";
-import { createPaseoApi } from "@alp/client";
+import { createAlpApi } from "@alp/client";
 import { DaemonClient, type FileReadResult } from "@alp/client/internal/daemon-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
@@ -133,7 +133,7 @@ function createInstalledPlugin(serverId: string): InstalledPlugin {
     lifetime: new AbortController(),
     locale: "en",
     i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
-    paseo: createPaseoApi(
+    alp: createAlpApi(
       new DaemonClient({
         url: "ws://127.0.0.1:1",
         clientId: "plugin-markdown-test",
@@ -209,7 +209,7 @@ afterEach(async () => {
   }
   for (const plugin of createdPlugins.splice(0)) {
     plugin.lifetime.abort();
-    await plugin.paseo.dispose();
+    await plugin.alp.dispose();
   }
   __setAttachmentStoreForTests(null);
 });

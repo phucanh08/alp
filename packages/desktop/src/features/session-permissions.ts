@@ -27,7 +27,7 @@ const configuredSessionPolicies = new WeakMap<object, SessionPermissionPolicyKin
 
 /**
  * Extracts `scheme://host[:port]` from a URL or origin string, including custom
- * privileged schemes such as `paseo://app/` whose WHATWG `URL.origin` is `"null"`.
+ * privileged schemes such as `alp://app/` whose WHATWG `URL.origin` is `"null"`.
  */
 function extractOrigin(raw: string | undefined): string | null {
   if (!raw) {
@@ -79,7 +79,7 @@ function isAudioOnlyMediaRequest(mediaTypes: unknown): boolean {
 }
 
 /**
- * Resolves the expected origin of Paseo's own desktop UI window, returning `null`
+ * Resolves the expected origin of Alp's own desktop UI window, returning `null`
  * if the dev server URL cannot be parsed so callers fail closed.
  */
 export function resolveAppTrustedOrigin(input: {
@@ -117,7 +117,7 @@ export function installBrowserWebviewSessionPermissions(
 
 /**
  * Installs a fail-closed permission policy on the desktop app's own session so
- * only the trusted top-level Paseo UI frame can use microphone audio,
+ * only the trusted top-level Alp UI frame can use microphone audio,
  * notifications, clipboard, and fullscreen while embedded subframes and device
  * APIs stay denied. Safe to call repeatedly on the same session.
  */

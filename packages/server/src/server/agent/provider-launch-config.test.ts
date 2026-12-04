@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "paseo-provider-launch-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "alp-provider-launch-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -177,11 +177,11 @@ describe("resolveProviderLaunch", () => {
     process.env.PATH = makeTempDir();
 
     const launch = await resolveProviderLaunch({
-      defaultBinary: "paseo-provider-missing",
+      defaultBinary: "alp-provider-missing",
     });
 
     expect(launch).toEqual({
-      command: "paseo-provider-missing",
+      command: "alp-provider-missing",
       args: [],
       source: "default",
     });
@@ -207,7 +207,7 @@ describe("checkProviderLaunchAvailable", () => {
   test("reports missing override commands as unavailable", async () => {
     process.env.PATH = makeTempDir();
     const launch = await resolveProviderLaunch({
-      commandConfig: { mode: "replace", argv: ["paseo-provider-missing"] },
+      commandConfig: { mode: "replace", argv: ["alp-provider-missing"] },
       defaultBinary: "provider",
     });
 

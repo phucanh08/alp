@@ -19,7 +19,7 @@ import { seedWorkspace } from "../support/helpers/seed-client";
 import { openSettingsSection } from "../support/helpers/settings";
 
 const ASK_EVERY_TIME = "Ask every time";
-const SOURCE_OPTION = "Source — Paseo";
+const SOURCE_OPTION = "Source — Alp";
 
 function markdownRow(page: Page) {
   return page.getByTestId("file-panel-settings-row-ext:md");
@@ -135,7 +135,7 @@ test("Settings > Chat & panes offers Source in place of a panel no host has, and
 }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
-      "@paseo:app-settings",
+      "@alp:app-settings",
       JSON.stringify({ filePanelAssociations: { "ext:pdf": "plugin:none/none" } }),
     );
   });

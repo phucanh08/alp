@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import type pino from "pino";
-import { ALP_CONFIG_FILE_NAME } from "../../../utils/paseo-config-file.js";
+import { ALP_CONFIG_FILE_NAME } from "../../../utils/alp-config-file.js";
 import { workspaceFileObserver, type FileObserver } from "../../file-explorer/observer.js";
 import type { WorkspaceDescriptorPayload } from "../../messages.js";
 import type {
@@ -35,8 +35,8 @@ export interface WorkspaceGitObserverMetrics {
  * on-disk snapshot listener (handleBranchSnapshot) and the workspace-emit loop's Git runtime
  * projection (recordDescriptorState). Both stay inside this module so the shared state is coherent.
  *
- * Every workspace, Git or not, also watches its paseo.json and refreshes its workspace cards on
- * change, so the Scripts menu follows edits made outside Paseo.
+ * Every workspace, Git or not, also watches its alp.json and refreshes its workspace cards on
+ * change, so the Scripts menu follows edits made outside Alp.
  */
 export interface WorkspaceGitObserverService {
   syncObservers(workspaces: Iterable<WorkspaceDescriptorPayload>): void;
@@ -101,7 +101,7 @@ export function createWorkspaceGitObserverService(deps: {
     });
     const refresh = () => {
       void emitWorkspaceUpdateForCwd(cwd).catch((error) => {
-        logger.warn({ err: error, cwd }, "Failed to emit workspace update after paseo.json change");
+        logger.warn({ err: error, cwd }, "Failed to emit workspace update after alp.json change");
       });
     };
     void (async () => {
@@ -119,7 +119,7 @@ export function createWorkspaceGitObserverService(deps: {
         // shortcut: a removal in that window stays stale until the next edit; drop the check if that matters.
         if (subscription.initial.status !== "missing") refresh();
       } catch (error) {
-        logger.warn({ err: error, cwd }, "Failed to observe paseo.json");
+        logger.warn({ err: error, cwd }, "Failed to observe alp.json");
       }
     })();
   }

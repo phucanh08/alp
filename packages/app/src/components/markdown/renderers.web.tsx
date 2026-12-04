@@ -83,7 +83,7 @@ function InteractiveWebLink({ link, anchorProps, children }: LinkRendererProps) 
     }),
     [anchorProps.style, hovered],
   );
-  // Selection copy pastes a link Paseo recognized as the text the reply showed.
+  // Selection copy pastes a link Alp recognized as the text the reply showed.
   const recognized = isRecognizedLink(link);
   const copyAnchorProps = useMemo(
     () =>

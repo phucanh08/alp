@@ -166,7 +166,7 @@ describe.each([
       let writes = 0;
       const storage = createStorage((key) => {
         // The boundaries are the stored snapshots, not the cache's own index of them.
-        if (!key.startsWith("@paseo/provider-snapshot/")) return;
+        if (!key.startsWith("@alp/provider-snapshot/")) return;
         writes += 1;
         if (writes === abortOnWrite) controller.abort();
       });

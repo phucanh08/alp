@@ -43,7 +43,7 @@ describe("Hub commands", () => {
       },
     });
     connect?.outputHelp();
-    assert.match(help, /active stored login.*https:\/\/hub\.alp\.sh/u);
+    assert.match(help, /active stored login.*https:\/\/hub\.paseo\.sh/u);
   });
 
   it("login stores the durable credential and marks its normalized origin active", async () => {
@@ -339,7 +339,7 @@ describe("Hub commands", () => {
       {
         code: "HUB_API_KEY_REQUIRED",
         message:
-          "No stored Hub login matches https://hub.paseo.sh. Run `paseo hub login https://hub.paseo.sh`, pass --api-key <secret>, or set ALP_HUB_API_KEY.",
+          "No stored Hub login matches https://hub.paseo.sh. Run `alp hub login https://hub.paseo.sh`, pass --api-key <secret>, or set ALP_HUB_API_KEY.",
       },
     );
 
@@ -365,8 +365,8 @@ describe("Hub commands", () => {
             return [
               {
                 id: "a50e05af-4f20-4c8f-8dcc-58e5ea360663",
-                slug: "paseo",
-                name: "Paseo",
+                slug: "alp",
+                name: "Alp",
               },
             ];
           },
@@ -383,8 +383,8 @@ describe("Hub commands", () => {
       projects: [
         {
           id: "a50e05af-4f20-4c8f-8dcc-58e5ea360663",
-          slug: "paseo",
-          name: "Paseo",
+          slug: "alp",
+          name: "Alp",
         },
       ],
     });

@@ -2,7 +2,7 @@ import type { PluginText } from "../text.js";
 import { PluginAttachmentSearchPayloadSchema } from "../attachments.js";
 export {
   PluginClientStateProvider,
-  usePaseoSelector,
+  useAlpSelector,
   type PluginClientStateSource,
   type PluginClientSnapshot,
 } from "./client-state.js";
@@ -22,7 +22,7 @@ export {
 } from "./runtime-context-bridge.js";
 import type { PluginAttachmentSourceContribution } from "../contracts.js";
 import { PluginRpcProvider } from "./rpc-context.js";
-import { PaseoApiProvider } from "./paseo-context.js";
+import { AlpApiProvider } from "./alp-context.js";
 import { callPluginRpc, subscribePluginRpc, type PluginSubscriptionObserver } from "../rpc.js";
 
 export async function searchPluginAttachments(
@@ -34,7 +34,7 @@ export async function searchPluginAttachments(
   return PluginAttachmentSearchPayloadSchema.parseAsync(output);
 }
 
-export { callPluginRpc, subscribePluginRpc, PaseoApiProvider, PluginRpcProvider };
+export { callPluginRpc, subscribePluginRpc, AlpApiProvider, PluginRpcProvider };
 export type { PluginSubscriptionObserver };
 export type { PluginSubscribe } from "./rpc-context.js";
 

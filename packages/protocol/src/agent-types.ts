@@ -230,7 +230,7 @@ export interface AgentUsage {
 export type AgentMetricTone = "default" | "ok" | "warning" | "danger";
 
 /**
- * One provider-owned label/value row. The provider formats `value`; Paseo renders
+ * One provider-owned label/value row. The provider formats `value`; Alp renders
  * it as given and never interprets it.
  */
 export interface AgentMetric {

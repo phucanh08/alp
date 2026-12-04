@@ -45,19 +45,19 @@ import { parseGitRevParsePath, resolveGitRevParsePath } from "./git-rev-parse-pa
 import { runGitCommand, type RunGitCommand } from "./run-git-command.js";
 import { readGitFileContents, readGitFileContentAtRef } from "./git-file-contents.js";
 import {
-  isPaseoOwnedWorktreeCwd,
+  isAlpOwnedWorktreeCwd,
   readWorktreeRegistration,
-  resolvePaseoWorktreesBaseRoot,
+  resolveAlpWorktreesBaseRoot,
 } from "./worktree.js";
 import {
   branchNameFromRef,
-  findPaseoWorktreeRootForCwd,
-  hasPaseoWorktreeMetadata,
-  getPaseoWorktreeChangeRequestHintForBranch,
-  type PaseoWorktreeMetadata,
-  readPaseoWorktreeMetadata,
-  rebindPaseoWorktreeChangeRequestHint,
-  setPaseoWorktreeBaseRef,
+  findAlpWorktreeRootForCwd,
+  hasAlpWorktreeMetadata,
+  getAlpWorktreeChangeRequestHintForBranch,
+  type AlpWorktreeMetadata,
+  readAlpWorktreeMetadata,
+  rebindAlpWorktreeChangeRequestHint,
+  setAlpWorktreeBaseRef,
 } from "./worktree-metadata.js";
 const READ_ONLY_GIT_ENV = {
   GIT_OPTIONAL_LOCKS: "0",
@@ -870,7 +870,7 @@ export interface CheckoutStatus {
   isGit: false;
 }
 
-export interface CheckoutStatusGitNonPaseo {
+export interface CheckoutStatusGitNonAlp {
   isGit: true;
   repoRoot: string;
   mainRepoRoot: string | null;
@@ -900,7 +900,7 @@ export interface CheckoutStatusGitNonPaseo {
   isPaseoOwnedWorktree: false;
 }
 
-export interface CheckoutStatusGitPaseo {
+export interface CheckoutStatusGitAlp {
   isGit: true;
   repoRoot: string;
   mainRepoRoot: string;
@@ -922,7 +922,7 @@ export interface CheckoutStatusGitPaseo {
   isPaseoOwnedWorktree: true;
 }
 
-export type CheckoutStatusGit = CheckoutStatusGitNonPaseo | CheckoutStatusGitPaseo;
+export type CheckoutStatusGit = CheckoutStatusGitNonAlp | CheckoutStatusGitAlp;
 
 export type CheckoutStatusResult = CheckoutStatus | CheckoutStatusGit;
 
@@ -949,7 +949,7 @@ export interface MergeFromBaseOptions {
 }
 
 export interface CheckoutContext {
-  paseoHome?: string;
+  alpHome?: string;
   worktreesRoot?: string;
   logger?: Pick<Logger, "trace" | "warn">;
   facts?: CheckoutSnapshotFacts | null;
@@ -971,7 +971,7 @@ export type CheckoutSnapshotFacts =
       remoteUrl: string | null;
       absoluteGitDir: string | null;
       gitCommonDir: string | null;
-      paseoWorktree: PaseoWorktreeForCwd;
+      alpWorktree: AlpWorktreeForCwd;
       storedBaseRef: string | null;
       resolvedBaseRef: string | null;
       mainRepoRoot: string | null;
@@ -1167,25 +1167,25 @@ async function selectMainCheckout(
   normalized: string,
   context?: CheckoutContext,
 ): Promise<string> {
-  const paseoPaths = new Set(
+  const alpPaths = new Set(
     (
       await Promise.all(
-        worktrees.map(async (wt) => ((await hasPaseoWorktreeMetadata(wt.path)) ? wt.path : null)),
+        worktrees.map(async (wt) => ((await hasAlpWorktreeMetadata(wt.path)) ? wt.path : null)),
       )
     ).filter((p) => p !== null),
   );
-  const nonBareNonPaseo = worktrees.filter(
+  const nonBareNonAlp = worktrees.filter(
     (wt) =>
       !wt.isBare &&
-      !paseoPaths.has(wt.path) &&
-      !isPaseoWorktreePath(wt.path, {
-        paseoHome: context?.paseoHome,
+      !alpPaths.has(wt.path) &&
+      !isAlpWorktreePath(wt.path, {
+        alpHome: context?.alpHome,
         worktreesRoot: context?.worktreesRoot,
       }),
   );
-  const childrenOfBareRepo = nonBareNonPaseo.filter((wt) => isDescendantPath(wt.path, normalized));
+  const childrenOfBareRepo = nonBareNonAlp.filter((wt) => isDescendantPath(wt.path, normalized));
   const mainChild = childrenOfBareRepo.find((wt) => basename(wt.path) === "main");
-  return mainChild?.path ?? childrenOfBareRepo[0]?.path ?? nonBareNonPaseo[0]?.path ?? normalized;
+  return mainChild?.path ?? childrenOfBareRepo[0]?.path ?? nonBareNonAlp[0]?.path ?? normalized;
 }
 
 export interface GitWorktreeEntry {
@@ -1194,13 +1194,13 @@ export interface GitWorktreeEntry {
   isBare?: boolean;
 }
 
-/** Check whether a path is under Paseo's worktree root. */
-export function isPaseoWorktreePath(
+/** Check whether a path is under Alp's worktree root. */
+export function isAlpWorktreePath(
   p: string,
-  options?: { paseoHome?: string; worktreesRoot?: string },
+  options?: { alpHome?: string; worktreesRoot?: string },
 ): boolean {
-  if (options?.worktreesRoot || options?.paseoHome) {
-    return isDescendantPath(p, resolvePaseoWorktreesBaseRoot(options));
+  if (options?.worktreesRoot || options?.alpHome) {
+    return isDescendantPath(p, resolveAlpWorktreesBaseRoot(options));
   }
   return /[/\\]\.alp[/\\]worktrees[/\\]/.test(p);
 }
@@ -1286,32 +1286,32 @@ export async function renameCurrentBranch(
 
   const currentBranch = await getCurrentBranch(cwd);
   if (currentBranch) {
-    await rebindPaseoWorktreeChangeRequestHint(worktreeRoot, previousBranch, currentBranch);
+    await rebindAlpWorktreeChangeRequestHint(worktreeRoot, previousBranch, currentBranch);
   }
   return { previousBranch, currentBranch };
 }
 
-type PaseoWorktreeForCwd =
+type AlpWorktreeForCwd =
   | { isPaseoOwnedWorktree: false }
   | { isPaseoOwnedWorktree: true; worktreeRoot: string };
 
-interface PaseoWorktreeLookupOptions {
+interface AlpWorktreeLookupOptions {
   context?: CheckoutContext;
   knownWorktreeRoot?: string | null;
   knownGitCommonDir?: string | null;
 }
 
-async function getPaseoWorktreeForCwd(
+async function getAlpWorktreeForCwd(
   cwd: string,
-  options: PaseoWorktreeLookupOptions = {},
-): Promise<PaseoWorktreeForCwd> {
+  options: AlpWorktreeLookupOptions = {},
+): Promise<AlpWorktreeForCwd> {
   // Fast-path reject: non-worktree paths do not need expensive ownership checks.
-  if (!/[\\/]worktrees[\\/]/.test(cwd) && (await findPaseoWorktreeRootForCwd(cwd)) === null) {
+  if (!/[\\/]worktrees[\\/]/.test(cwd) && (await findAlpWorktreeRootForCwd(cwd)) === null) {
     return { isPaseoOwnedWorktree: false };
   }
 
-  const ownership = await isPaseoOwnedWorktreeCwd(cwd, {
-    paseoHome: options.context?.paseoHome,
+  const ownership = await isAlpOwnedWorktreeCwd(cwd, {
+    alpHome: options.context?.alpHome,
     worktreesRoot: options.context?.worktreesRoot,
     knownGitCommonDir: options.knownGitCommonDir,
     readSession: options.context?.readSession,
@@ -1329,12 +1329,12 @@ async function getPaseoWorktreeForCwd(
 
 // Worktrees created before baseRef existed only stored the stripped name; it resolves
 // local-first, which is the base they were actually cut from.
-function storedBaseRefFromMetadata(metadata: PaseoWorktreeMetadata | null): string | null {
+function storedBaseRefFromMetadata(metadata: AlpWorktreeMetadata | null): string | null {
   return metadata?.baseRef ?? metadata?.baseRefName ?? null;
 }
 
-async function readPaseoWorktreeBaseRef(worktreeRoot: string): Promise<string | null> {
-  return storedBaseRefFromMetadata(await readPaseoWorktreeMetadata(worktreeRoot));
+async function readAlpWorktreeBaseRef(worktreeRoot: string): Promise<string | null> {
+  return storedBaseRefFromMetadata(await readAlpWorktreeMetadata(worktreeRoot));
 }
 
 async function getStoredBaseRefForCwd(
@@ -1344,8 +1344,8 @@ async function getStoredBaseRefForCwd(
   if (context?.facts?.isGit) {
     return context.facts.storedBaseRef;
   }
-  const ownership = await getPaseoWorktreeForCwd(cwd, { context });
-  return ownership.isPaseoOwnedWorktree ? readPaseoWorktreeBaseRef(ownership.worktreeRoot) : null;
+  const ownership = await getAlpWorktreeForCwd(cwd, { context });
+  return ownership.isPaseoOwnedWorktree ? readAlpWorktreeBaseRef(ownership.worktreeRoot) : null;
 }
 
 export async function setCheckoutBaseBranch(input: {
@@ -1354,8 +1354,8 @@ export async function setCheckoutBaseBranch(input: {
   context?: CheckoutContext;
 }): Promise<string> {
   await requireGitRepo(input.cwd);
-  const ownership = await getPaseoWorktreeForCwd(input.cwd, { context: input.context });
-  if (!ownership.isPaseoOwnedWorktree) throw new Error("Workspace is not a Paseo worktree");
+  const ownership = await getAlpWorktreeForCwd(input.cwd, { context: input.context });
+  if (!ownership.isPaseoOwnedWorktree) throw new Error("Workspace is not a Alp worktree");
   const requested = input.baseRef.trim();
   const qualified = requested.startsWith("refs/");
   const candidates = qualified
@@ -1370,7 +1370,7 @@ export async function setCheckoutBaseBranch(input: {
     if (valid.exitCode !== 0 || !(await doesGitRefExist(input.cwd, candidate))) continue;
     const worktreeRoot = await getWorktreeRoot(input.cwd);
     if (!worktreeRoot) throw new NotGitRepoError(input.cwd);
-    await setPaseoWorktreeBaseRef({ worktreeRoot, baseRef: candidate });
+    await setAlpWorktreeBaseRef({ worktreeRoot, baseRef: candidate });
     return candidate;
   }
   throw new Error(`Base branch not found: ${requested}`);
@@ -2060,7 +2060,7 @@ interface CheckoutInspectionContext {
   remoteUrl: string | null;
   absoluteGitDir: string | null;
   gitCommonDir: string | null;
-  paseoWorktree: PaseoWorktreeForCwd;
+  alpWorktree: AlpWorktreeForCwd;
 }
 
 async function inspectCheckoutContext(
@@ -2079,7 +2079,7 @@ async function inspectCheckoutContext(
     options.includeAbsoluteGitDir ? resolveAbsoluteGitDir(cwd, context) : null,
     resolveGitCommonDir(cwd, context),
   ]);
-  const paseoWorktree = await getPaseoWorktreeForCwd(cwd, {
+  const alpWorktree = await getAlpWorktreeForCwd(cwd, {
     context,
     knownWorktreeRoot: root,
     knownGitCommonDir: gitCommonDir,
@@ -2091,7 +2091,7 @@ async function inspectCheckoutContext(
     remoteUrl,
     absoluteGitDir,
     gitCommonDir,
-    paseoWorktree,
+    alpWorktree,
   };
 }
 
@@ -2253,7 +2253,7 @@ async function resolvePullRequestLookupTargetFromPushConfig(
 async function resolveFactsPullRequestLookupTarget(input: {
   cwd: string;
   inspected: CheckoutInspectionContext;
-  metadata: PaseoWorktreeMetadata | null;
+  metadata: AlpWorktreeMetadata | null;
   branchRemoteName: string | null;
   branchMergeRef: string | null;
   branchRemoteUrl: string | null;
@@ -2262,7 +2262,7 @@ async function resolveFactsPullRequestLookupTarget(input: {
 }): Promise<PullRequestStatusLookupTarget | null> {
   const { cwd, inspected, metadata, context } = input;
   const hint = inspected.currentBranch
-    ? getPaseoWorktreeChangeRequestHintForBranch(metadata, inspected.currentBranch)
+    ? getAlpWorktreeChangeRequestHintForBranch(metadata, inspected.currentBranch)
     : null;
 
   let target = buildInitialPullRequestLookupTarget({
@@ -2319,10 +2319,10 @@ async function collectCheckoutSnapshotFacts(
     return { isGit: false };
   }
 
-  const paseoWorktreeMetadata = inspected.paseoWorktree.isPaseoOwnedWorktree
-    ? await readPaseoWorktreeMetadata(inspected.paseoWorktree.worktreeRoot)
+  const alpWorktreeMetadata = inspected.alpWorktree.isPaseoOwnedWorktree
+    ? await readAlpWorktreeMetadata(inspected.alpWorktree.worktreeRoot)
     : null;
-  const storedBaseRef = storedBaseRefFromMetadata(paseoWorktreeMetadata);
+  const storedBaseRef = storedBaseRefFromMetadata(alpWorktreeMetadata);
   const resolvedBaseRef = storedBaseRef ?? (await resolveBaseRef(cwd, context));
   const mainRepoRoot = await getMainRepoRootFromCommonDir(
     cwd,
@@ -2363,14 +2363,14 @@ async function collectCheckoutSnapshotFacts(
     ? resolvePushTarget({
         cwd,
         storedBranchName,
-        paseoWorktree: inspected.paseoWorktree,
+        alpWorktree: inspected.alpWorktree,
         context,
       })
     : null;
   let pullRequestLookupTarget = await resolveFactsPullRequestLookupTarget({
     cwd,
     inspected,
-    metadata: paseoWorktreeMetadata,
+    metadata: alpWorktreeMetadata,
     branchRemoteName,
     branchMergeRef,
     branchRemoteUrl,
@@ -2394,7 +2394,7 @@ async function collectCheckoutSnapshotFacts(
     remoteUrl: inspected.remoteUrl,
     absoluteGitDir: inspected.absoluteGitDir,
     gitCommonDir: inspected.gitCommonDir,
-    paseoWorktree: inspected.paseoWorktree,
+    alpWorktree: inspected.alpWorktree,
     storedBaseRef,
     resolvedBaseRef,
     mainRepoRoot,
@@ -2410,7 +2410,7 @@ async function collectCheckoutSnapshotFacts(
 export const PER_FILE_DIFF_MAX_BYTES = 1024 * 1024; // 1MB
 export const TOTAL_DIFF_MAX_BYTES = 2 * 1024 * 1024; // 2MB
 const CHECKOUT_DIFF_FRAME_HEADROOM_BYTES = 1024 * 1024;
-// Temporary until diffs load lazily per file. The Paseo relay's 32 MiB frame limit is
+// Temporary until diffs load lazily per file. The Alp relay's 32 MiB frame limit is
 // binding: string frames are encrypted and base64-encoded. Reserve 1 MiB plaintext for
 // the surrounding WebSocket JSON envelope after inverting that exact wire expansion.
 export const CHECKOUT_DIFF_MAX_STRUCTURED_BYTES =
@@ -2573,17 +2573,17 @@ export async function getCheckoutIdentity(
   if (!inspected) {
     return { isGit: false };
   }
-  const { worktreeRoot, currentBranch, remoteUrl, paseoWorktree } = inspected;
+  const { worktreeRoot, currentBranch, remoteUrl, alpWorktree } = inspected;
   const mainRepoRoot = await getMainRepoRootFromCommonDir(
     cwd,
     inspected.gitCommonDir,
     context,
   ).catch(() => null);
-  // `getCheckoutStatus` reports a worktree as Paseo-owned only when it also resolves a base.
+  // `getCheckoutStatus` reports a worktree as Alp-owned only when it also resolves a base.
   const isPaseoOwnedWorktree =
-    paseoWorktree.isPaseoOwnedWorktree &&
+    alpWorktree.isPaseoOwnedWorktree &&
     Boolean(
-      storedBaseRefFromMetadata(await readPaseoWorktreeMetadata(worktreeRoot)) ??
+      storedBaseRefFromMetadata(await readAlpWorktreeMetadata(worktreeRoot)) ??
       (await resolveBaseRef(cwd, context)),
     );
   const isLinkedCheckout = mainRepoRoot !== null && !areEquivalentPaths(mainRepoRoot, worktreeRoot);
@@ -2615,7 +2615,7 @@ export async function getCheckoutStatus(
   const worktreeRoot = facts.worktreeRoot;
   const currentBranch = facts.currentBranch;
   const remoteUrl = facts.remoteUrl;
-  const paseoWorktree = facts.paseoWorktree;
+  const alpWorktree = facts.alpWorktree;
   const isDirty = await isWorkingTreeDirty(cwd, context);
   const hasRemote = remoteUrl !== null;
   const baseRef = facts.resolvedBaseRef;
@@ -2645,7 +2645,7 @@ export async function getCheckoutStatus(
     firstPushRemote: pushRemote === PUBLISH_REMOTE ? pushRemote : null,
   };
 
-  if (paseoWorktree.isPaseoOwnedWorktree && baseRef) {
+  if (alpWorktree.isPaseoOwnedWorktree && baseRef) {
     return {
       isGit: true,
       repoRoot: worktreeRoot,
@@ -3826,7 +3826,7 @@ export async function prepareAllChangesIndex(cwd: string, baseRef: string) {
 // read as unchanged. The copy takes the source's mtime, read before copying and
 // rounded down to the second, so it is never later than the source.
 export async function snapshotComparisonIndex(cwd: string) {
-  const directory = await mkdtemp(resolve(tmpdir(), "paseo-comparison-index-"));
+  const directory = await mkdtemp(resolve(tmpdir(), "alp-comparison-index-"));
   const indexFile = resolve(directory, "index");
   try {
     const index = await runGitCommand(["rev-parse", "--git-path", "index"], {
@@ -4415,7 +4415,7 @@ interface ResolvePushTargetInput {
   cwd: string;
   storedBranchName: string;
   // Known by the caller. Looked up when absent.
-  paseoWorktree?: PaseoWorktreeForCwd;
+  alpWorktree?: AlpWorktreeForCwd;
   context?: CheckoutContext;
 }
 
@@ -4446,9 +4446,9 @@ async function resolvePushWithoutOrigin(
   input: ResolvePushTargetInput,
 ): Promise<PushTarget | PushRefusal> {
   const { cwd, storedBranchName, context } = input;
-  const paseoWorktree = input.paseoWorktree ?? (await getPaseoWorktreeForCwd(cwd, { context }));
-  if (paseoWorktree.isPaseoOwnedWorktree) {
-    // Paseo writes this configuration for a PR checkout, so its push reaches the PR's branch.
+  const alpWorktree = input.alpWorktree ?? (await getAlpWorktreeForCwd(cwd, { context }));
+  if (alpWorktree.isPaseoOwnedWorktree) {
+    // Alp writes this configuration for a PR checkout, so its push reaches the PR's branch.
     const configured = await getCurrentBranchConfiguredPushTarget(cwd, storedBranchName, context);
     if (configured) {
       return { kind: "configured", ...configured };
@@ -4513,7 +4513,7 @@ async function doesGitPushUpdateUpstream(input: {
 }
 
 // Publishing sends the branch to origin. A regular checkout needs git to push the branch there
-// too, so that a fork setup is not published to origin. Paseo worktrees always publish to origin.
+// too, so that a fork setup is not published to origin. Alp worktrees always publish to origin.
 async function resolvePublish(input: ResolvePushTargetInput): Promise<PushTarget | PushRefusal> {
   const { cwd, storedBranchName, context } = input;
   const publish: PushTarget = { kind: "publish", remoteName: PUBLISH_REMOTE };
@@ -4526,8 +4526,8 @@ async function resolvePublish(input: ResolvePushTargetInput): Promise<PushTarget
   if (branchRemoteName !== null && branchMergeRef !== null) {
     return publish;
   }
-  const paseoWorktree = input.paseoWorktree ?? (await getPaseoWorktreeForCwd(cwd, { context }));
-  if (paseoWorktree.isPaseoOwnedWorktree) {
+  const alpWorktree = input.alpWorktree ?? (await getAlpWorktreeForCwd(cwd, { context }));
+  if (alpWorktree.isPaseoOwnedWorktree) {
     return publish;
   }
   const gitPushRemote = await readGitPushRemote({
@@ -4862,7 +4862,7 @@ function getUnavailablePullRequestStatus(
   }
   if (
     facts?.isGit === true &&
-    facts.paseoWorktree.isPaseoOwnedWorktree &&
+    facts.alpWorktree.isPaseoOwnedWorktree &&
     facts.pullRequestLookupTarget === null
   ) {
     return buildPullRequestStatusResult(null, "authenticated");

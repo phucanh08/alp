@@ -22,8 +22,8 @@ export {
 };
 
 const TICKET_REQUEST_TIMEOUT_MS = 10_000;
-export const BROWSER_PROXY_STATUS_EVENT = "paseo:event:browser-proxy-status";
-export const BROWSER_PROXY_TICKET_REQUEST_EVENT = "paseo:event:browser-proxy-ticket-request";
+export const BROWSER_PROXY_STATUS_EVENT = "alp:event:browser-proxy-status";
+export const BROWSER_PROXY_TICKET_REQUEST_EVENT = "alp:event:browser-proxy-ticket-request";
 
 interface PendingTicketRequest {
   readonly serverId: string;
@@ -109,7 +109,7 @@ export function createElectronBrowserProxyController(deps: {
   });
 
   const registerIpc = (): void => {
-    ipcMain.handle("paseo:browser-proxy:ensure-host", async (_event, rawInput: unknown) => {
+    ipcMain.handle("alp:browser-proxy:ensure-host", async (_event, rawInput: unknown) => {
       if (!isRecord(rawInput) || typeof rawInput.serverId !== "string") {
         throw new Error("Invalid browser proxy ensure input");
       }
@@ -128,7 +128,7 @@ export function createElectronBrowserProxyController(deps: {
       });
     });
 
-    ipcMain.handle("paseo:browser-proxy:update-target", (_event, rawInput: unknown) => {
+    ipcMain.handle("alp:browser-proxy:update-target", (_event, rawInput: unknown) => {
       if (!isRecord(rawInput) || typeof rawInput.serverId !== "string") {
         return;
       }
@@ -139,21 +139,21 @@ export function createElectronBrowserProxyController(deps: {
       manager.updateHostProxyTarget({ serverId: rawInput.serverId, target });
     });
 
-    ipcMain.handle("paseo:browser-proxy:get-status", (_event, serverId: unknown) => {
+    ipcMain.handle("alp:browser-proxy:get-status", (_event, serverId: unknown) => {
       if (typeof serverId !== "string" || serverId.trim().length === 0) {
         return null;
       }
       return manager.getHostProxyStatus(serverId);
     });
 
-    ipcMain.handle("paseo:browser-proxy:release-host", async (_event, serverId: unknown) => {
+    ipcMain.handle("alp:browser-proxy:release-host", async (_event, serverId: unknown) => {
       if (typeof serverId !== "string" || serverId.trim().length === 0) {
         return;
       }
       await manager.releaseHostProxy(serverId);
     });
 
-    ipcMain.handle("paseo:browser-proxy:deliver-ticket", (_event, rawInput: unknown) => {
+    ipcMain.handle("alp:browser-proxy:deliver-ticket", (_event, rawInput: unknown) => {
       if (!isRecord(rawInput) || typeof rawInput.requestId !== "string") {
         return;
       }

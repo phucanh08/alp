@@ -16,7 +16,7 @@ import {
   MockLoadTestAgentSession,
 } from "../agent/providers/mock-load-test-agent.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 function sanitizeClaudeProjectPath(cwd: string): string {
   return cwd.replace(/[\\/._:]/g, "-");
@@ -69,7 +69,7 @@ describe("daemon E2E - Reload agent brings in what the on-disk session added", (
   let prevClaudeConfigDir: string | undefined;
   let cwd: string;
   let sessionFile: string;
-  let daemon: TestPaseoDaemon | undefined;
+  let daemon: TestAlpDaemon | undefined;
   let client: DaemonClient | undefined;
 
   const sessionId = "external-edits-session";
@@ -111,7 +111,7 @@ describe("daemon E2E - Reload agent brings in what the on-disk session added", (
 
   test("Reload agent appends entries added externally and keeps the history", async () => {
     const logger = pino({ level: "silent" });
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: {
         claude: new ClaudeAgentClient({
           logger,
@@ -178,7 +178,7 @@ describe("daemon E2E - Reload agent brings in what the on-disk session added", (
 
   test("Reload agent reports an external edit to an earlier prompt and keeps the history", async () => {
     const logger = pino({ level: "silent" });
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: {
         claude: new ClaudeAgentClient({
           logger,
@@ -252,7 +252,7 @@ class ChildReportingProvider extends MockLoadTestAgentClient {
 }
 
 describe("daemon E2E - an archived agent's history reads without its provider", () => {
-  let daemon: TestPaseoDaemon | undefined;
+  let daemon: TestAlpDaemon | undefined;
   let client: DaemonClient | undefined;
   let cwd: string;
 
@@ -270,7 +270,7 @@ describe("daemon E2E - an archived agent's history reads without its provider", 
 
   test("the provider children of an archived agent open without resuming the provider", async () => {
     const provider = new ChildReportingProvider();
-    daemon = await createTestPaseoDaemon({ isDev: true, agentClients: { mock: provider } });
+    daemon = await createTestAlpDaemon({ isDev: true, agentClients: { mock: provider } });
     client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
     await client.connect();
     await client.fetchAgents({ subscribe: {} });

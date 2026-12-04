@@ -1,5 +1,5 @@
 import type { PluginText } from "@alp/plugin/client";
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 import type { QueryClient } from "@tanstack/react-query";
 import type { PluginRequirements } from "@alp/protocol/messages";
 import type {
@@ -105,8 +105,8 @@ export interface InstalledPlugin extends EvaluatedPlugin {
   /** Immutable presentation locale, refreshed without replacing the installation lifetime. */
   locale: string;
   i18n: import("@alp/plugin/client/host").PluginTranslationRuntime;
-  /** The plugin's one Paseo client, `usePaseo()` in every surface; disposed at teardown. */
-  paseo: PaseoApi;
+  /** The plugin's one Alp client, `useAlp()` in every surface; disposed at teardown. */
+  alp: AlpApi;
   /** Calls one of the plugin's server RPC methods on its host. */
   invoke(method: string, input: unknown): Promise<unknown>;
   /** Subscribes to one of the plugin's server subscriptions; released with the lifetime. */

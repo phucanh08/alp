@@ -1,4 +1,4 @@
-import { createPaseoApi, type PaseoApi } from "@alp/client";
+import { createAlpApi, type AlpApi } from "@alp/client";
 import { createHostClient } from "@alp/client/node";
 import { hashSync } from "bcryptjs";
 import { once } from "node:events";
@@ -27,7 +27,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 
 import { generateLocalPairingOffer } from "../pairing-offer.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { FILE_EXPLORER_STREAM_CHUNK_BYTES } from "../file-explorer/service.js";
 import {
   createClientChannel,
@@ -63,7 +63,7 @@ function createCapturingLogger() {
 }
 
 async function getPairingOfferUrl(args: {
-  paseoHome: string;
+  alpHome: string;
   relayEnabled?: boolean;
   relayEndpoint?: string;
   relayPublicEndpoint?: string;
@@ -71,7 +71,7 @@ async function getPairingOfferUrl(args: {
   appBaseUrl?: string;
 }): Promise<string> {
   const pairing = await generateLocalPairingOffer({
-    paseoHome: args.paseoHome,
+    alpHome: args.alpHome,
     relayEnabled: args.relayEnabled,
     relayEndpoint: args.relayEndpoint,
     relayPublicEndpoint: args.relayPublicEndpoint,
@@ -400,30 +400,30 @@ async function waitForCapturedLog(
   test.skipIf(usesExternalRelay)(
     "connected hosts route RPC and binary traffic through local E2EE relay and recover scopes",
     async () => {
-      let a: Awaited<ReturnType<typeof createTestPaseoDaemon>> | undefined;
-      let b: Awaited<ReturnType<typeof createTestPaseoDaemon>> | undefined;
+      let a: Awaited<ReturnType<typeof createTestAlpDaemon>> | undefined;
+      let b: Awaited<ReturnType<typeof createTestAlpDaemon>> | undefined;
       let origin: ReturnType<typeof createHostClient> | undefined;
-      let api: PaseoApi | undefined;
-      let remote: PaseoApi | undefined;
-      let sibling: PaseoApi | undefined;
+      let api: AlpApi | undefined;
+      let remote: AlpApi | undefined;
+      let sibling: AlpApi | undefined;
       let terminalRoute: Awaited<ReturnType<typeof openConnectedHostTerminal>> | undefined;
       let wire: Awaited<ReturnType<typeof relayWire>> | undefined;
       try {
         await startRelay({ useLocalRelay: true });
         const port = relayPort;
-        b = await createTestPaseoDaemon({
+        b = await createTestAlpDaemon({
           relayEnabled: true,
           relayEndpoint: `127.0.0.1:${port}`,
           relayUseTls: false,
           relayPublicUseTls: false,
           auth: { password: hashSync("relay-password", 4) },
         });
-        a = await createTestPaseoDaemon();
+        a = await createTestAlpDaemon();
         origin = createHostClient(`127.0.0.1:${a.port}`, { clientId: crypto.randomUUID() });
         await origin.connect();
-        api = createPaseoApi(origin);
+        api = createAlpApi(origin);
         const offerUrl = await getPairingOfferUrl({
-          paseoHome: b.paseoHome,
+          alpHome: b.alpHome,
           relayEnabled: true,
           relayEndpoint: b.config.relayEndpoint,
         });
@@ -519,7 +519,7 @@ async function waitForCapturedLog(
         });
         try {
           await direct.connect();
-          const directApi = createPaseoApi(direct);
+          const directApi = createAlpApi(direct);
           expect((await directApi.workspaces.list()).entries).toHaveLength(1);
           await directApi.dispose();
         } finally {
@@ -541,11 +541,11 @@ async function waitForCapturedLog(
   );
 
   test("password-protected daemon refuses a relay client without the password", async () => {
-    let daemon: Awaited<ReturnType<typeof createTestPaseoDaemon>> | undefined;
+    let daemon: Awaited<ReturnType<typeof createTestAlpDaemon>> | undefined;
     const clients: HostClient[] = [];
     try {
       await startRelay({ useLocalRelay: true });
-      daemon = await createTestPaseoDaemon({
+      daemon = await createTestAlpDaemon({
         relayEnabled: true,
         relayEndpoint: `127.0.0.1:${relayPort}`,
         relayUseTls: false,
@@ -553,7 +553,7 @@ async function waitForCapturedLog(
         auth: { password: hashSync("relay-password", 4) },
       });
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: true,
         relayEndpoint: daemon.config.relayEndpoint,
       });
@@ -579,7 +579,7 @@ async function waitForCapturedLog(
       await expect(connectOverRelay("wrong-password")).rejects.toThrow("Incorrect password");
 
       await connectOverRelay("relay-password");
-      expect((await createPaseoApi(clients.at(-1)!).workspaces.list()).entries).toEqual([]);
+      expect((await createAlpApi(clients.at(-1)!).workspaces.list()).entries).toEqual([]);
     } finally {
       try {
         await Promise.all(clients.map((client) => client.close()));
@@ -594,7 +594,7 @@ async function waitForCapturedLog(
     "large messages cross the relay with unpaced upload admission preserved (supportsDrain=%s)",
     async (supportsDrain) => {
       await startRelay({ useLocalRelay: true });
-      const daemon = await createTestPaseoDaemon({
+      const daemon = await createTestAlpDaemon({
         relayEnabled: true,
         relayEndpoint: `127.0.0.1:${relayPort}`,
         relayUseTls: false,
@@ -603,7 +603,7 @@ async function waitForCapturedLog(
       let client: HostClient | null = null;
       try {
         const offerUrl = await getPairingOfferUrl({
-          paseoHome: daemon.paseoHome,
+          alpHome: daemon.alpHome,
           relayEnabled: true,
           relayEndpoint: daemon.config.relayEndpoint,
         });
@@ -699,7 +699,7 @@ async function waitForCapturedLog(
 
   test("multi-photo >24 MiB batch crosses encrypted relay via file.upload.request with supportsDrain=false", async () => {
     await startRelay({ useLocalRelay: true });
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       relayEnabled: true,
       relayEndpoint: `127.0.0.1:${relayPort}`,
       relayUseTls: false,
@@ -709,7 +709,7 @@ async function waitForCapturedLog(
     let maxOutboundFrameBytes = 0;
     try {
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: true,
         relayEndpoint: daemon.config.relayEndpoint,
       });
@@ -809,7 +809,7 @@ async function waitForCapturedLog(
     const { logger, lines } = createCapturingLogger();
     await startRelay();
 
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       listen: "127.0.0.1",
       logger,
       relayEnabled: true,
@@ -819,7 +819,7 @@ async function waitForCapturedLog(
 
     try {
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: daemon.config.relayEnabled,
         relayEndpoint: daemon.config.relayEndpoint,
         relayPublicEndpoint: daemon.config.relayPublicEndpoint,
@@ -961,7 +961,7 @@ async function waitForCapturedLog(
     const { logger, lines } = createCapturingLogger();
     await startRelay();
 
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       listen: "127.0.0.1",
       logger,
       relayEnabled: true,
@@ -970,7 +970,7 @@ async function waitForCapturedLog(
 
     try {
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: daemon.config.relayEnabled,
         relayEndpoint: daemon.config.relayEndpoint,
         relayPublicEndpoint: daemon.config.relayPublicEndpoint,
@@ -1016,7 +1016,7 @@ async function waitForCapturedLog(
     const { logger, lines } = createCapturingLogger();
     await startRelay();
 
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       listen: "127.0.0.1",
       logger,
       relayEnabled: true,
@@ -1025,7 +1025,7 @@ async function waitForCapturedLog(
 
     try {
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: daemon.config.relayEnabled,
         relayEndpoint: daemon.config.relayEndpoint,
         relayPublicEndpoint: daemon.config.relayPublicEndpoint,
@@ -1122,7 +1122,7 @@ async function waitForCapturedLog(
       const { logger, lines } = createCapturingLogger();
       await startRelay({ useLocalRelay: true });
 
-      const daemon = await createTestPaseoDaemon({
+      const daemon = await createTestAlpDaemon({
         listen: "127.0.0.1",
         logger,
         relayEnabled: true,
@@ -1132,7 +1132,7 @@ async function waitForCapturedLog(
 
       try {
         const offerUrl = await getPairingOfferUrl({
-          paseoHome: daemon.paseoHome,
+          alpHome: daemon.alpHome,
           relayEnabled: daemon.config.relayEnabled,
           relayEndpoint: daemon.config.relayEndpoint,
           relayPublicEndpoint: daemon.config.relayPublicEndpoint,
@@ -1241,7 +1241,7 @@ async function waitForCapturedLog(
     const { logger, lines } = createCapturingLogger();
     await startRelay();
 
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       listen: "127.0.0.1",
       logger,
       relayEnabled: true,
@@ -1251,7 +1251,7 @@ async function waitForCapturedLog(
 
     try {
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: daemon.config.relayEnabled,
         relayEndpoint: daemon.config.relayEndpoint,
         relayPublicEndpoint: daemon.config.relayPublicEndpoint,
@@ -1389,7 +1389,7 @@ async function waitForCapturedLog(
     const { logger, lines } = createCapturingLogger();
     await startRelay();
 
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       listen: "127.0.0.1",
       logger,
       relayEnabled: true,
@@ -1399,7 +1399,7 @@ async function waitForCapturedLog(
 
     try {
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: daemon.config.relayEnabled,
         relayEndpoint: daemon.config.relayEndpoint,
         relayPublicEndpoint: daemon.config.relayPublicEndpoint,
@@ -1529,7 +1529,7 @@ async function waitForCapturedLog(
     process.env.ALP_PRIMARY_LAN_IP = "192.168.1.12";
 
     const { logger, lines } = createCapturingLogger();
-    let daemon: Awaited<ReturnType<typeof createTestPaseoDaemon>> | null = null;
+    let daemon: Awaited<ReturnType<typeof createTestAlpDaemon>> | null = null;
     let workspaceDir: string | null = null;
     const fileName = "rapport données.bin";
     const source = randomBytes(4 * FILE_EXPLORER_STREAM_CHUNK_BYTES + 123);
@@ -1537,16 +1537,16 @@ async function waitForCapturedLog(
 
     try {
       await startRelay({ useLocalRelay: true });
-      daemon = await createTestPaseoDaemon({
+      daemon = await createTestAlpDaemon({
         listen: "127.0.0.1",
         logger,
         relayEnabled: true,
         relayEndpoint: `127.0.0.1:${relayPort}`,
       });
-      workspaceDir = await mkdtemp(path.join(os.tmpdir(), "paseo-relay-download-"));
+      workspaceDir = await mkdtemp(path.join(os.tmpdir(), "alp-relay-download-"));
       await writeFile(path.join(workspaceDir, fileName), source);
       const offerUrl = await getPairingOfferUrl({
-        paseoHome: daemon.paseoHome,
+        alpHome: daemon.alpHome,
         relayEnabled: daemon.config.relayEnabled,
         relayEndpoint: daemon.config.relayEndpoint,
         relayPublicEndpoint: daemon.config.relayPublicEndpoint,

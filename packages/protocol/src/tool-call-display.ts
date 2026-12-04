@@ -1,5 +1,5 @@
 import type { ToolCallTimelineItem } from "./agent-types.js";
-import { buildPaseoToolDisplay } from "./paseo-tool-presentation/index.js";
+import { buildAlpToolDisplay } from "./alp-tool-presentation/index.js";
 import { stripCwdPrefix } from "./path-utils.js";
 
 export type ToolCallDisplayInput = Pick<
@@ -7,7 +7,7 @@ export type ToolCallDisplayInput = Pick<
   "name" | "status" | "error" | "metadata" | "detail"
 > & {
   cwd?: string;
-  /** Title of the agent a Paseo call targets, when the caller knows it. */
+  /** Title of the agent a Alp call targets, when the caller knows it. */
   targetAgentTitle?: string;
 };
 
@@ -148,15 +148,15 @@ function buildUnknownDetailOverride(input: ToolCallDisplayInput): DetailDisplay 
 
 export function buildToolCallDisplayModel(input: ToolCallDisplayInput): ToolCallDisplayModel {
   const errorText = input.status === "failed" ? formatErrorText(input.error) : undefined;
-  const paseoDisplay = buildPaseoToolDisplay({
+  const alpDisplay = buildAlpToolDisplay({
     toolName: input.name,
     detail: input.detail,
     targetAgentTitle: input.targetAgentTitle,
   });
-  if (paseoDisplay) {
+  if (alpDisplay) {
     return {
-      displayName: paseoDisplay.displayName,
-      ...(paseoDisplay.summary ? { summary: paseoDisplay.summary } : {}),
+      displayName: alpDisplay.displayName,
+      ...(alpDisplay.summary ? { summary: alpDisplay.summary } : {}),
       ...(errorText ? { errorText } : {}),
     };
   }

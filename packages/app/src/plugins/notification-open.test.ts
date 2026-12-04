@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { PluginTranslationRuntime } from "@alp/plugin/client/host";
-import { createPaseoApi } from "@alp/client";
+import { createAlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import type { PluginNotificationOpenHandler } from "@alp/plugin/client";
 import { describe, expect, it } from "vitest";
@@ -63,7 +63,7 @@ function makeInstalledPlugin(input: {
       getLocale: () => "en",
       subscribe: () => () => {},
     }),
-    paseo: createPaseoApi(
+    alp: createAlpApi(
       new DaemonClient({
         url: "ws://127.0.0.1:1",
         clientId: `plugin-notification-test-${input.pluginId}`,

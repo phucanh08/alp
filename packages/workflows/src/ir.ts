@@ -244,7 +244,7 @@ const ExprPathSchema: z.ZodType<ExprPath> = z.union([
     })
     .strict(),
   z.object({ namespace: z.literal("execution"), field: z.literal("id") }).strict(),
-  z.object({ namespace: z.literal("paseo"), field: z.literal("prompt") }).strict(),
+  z.object({ namespace: z.literal("alp"), field: z.literal("prompt") }).strict(),
   z.object({ namespace: z.literal("values"), name: z.string().min(1) }).strict(),
 ]);
 

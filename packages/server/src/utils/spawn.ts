@@ -8,7 +8,7 @@ import {
   createExternalCommandProcessEnv,
   stripAppImageRuntimeEnv,
   type ProcessEnvRecord,
-} from "../server/paseo-env.js";
+} from "../server/alp-env.js";
 
 export { stripAppImageRuntimeEnv };
 

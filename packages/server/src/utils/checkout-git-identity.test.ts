@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getCheckoutIdentity, getCheckoutStatus } from "./checkout-git.js";
 import { CheckoutReadSession } from "./checkout-read-session.js";
-import { writePaseoWorktreeMetadata } from "./worktree-metadata.js";
+import { writeAlpWorktreeMetadata } from "./worktree-metadata.js";
 import { createWorktree } from "./worktree.js";
 import { startGitCommandMetrics, stopGitCommandMetrics } from "./run-git-command.js";
 
@@ -16,18 +16,18 @@ function git(cwd: string, ...args: string[]): void {
 
 describe("getCheckoutIdentity", () => {
   let tempDir: string;
-  let paseoHome: string;
+  let alpHome: string;
   let repoDir: string;
   let linkedDir: string;
   let plainDir: string;
 
   beforeEach(() => {
     tempDir = realpathSync(mkdtempSync(join(tmpdir(), "checkout-identity-")));
-    paseoHome = join(tempDir, "alp-home");
+    alpHome = join(tempDir, "alp-home");
     repoDir = join(tempDir, "repo");
     linkedDir = join(tempDir, "linked");
     plainDir = join(tempDir, "plain");
-    mkdirSync(paseoHome);
+    mkdirSync(alpHome);
     mkdirSync(repoDir);
     mkdirSync(plainDir);
     git(repoDir, "init", "-b", "main");
@@ -44,16 +44,16 @@ describe("getCheckoutIdentity", () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it("reports the same identity as the full status for a checkout, linked and Paseo worktrees and a plain folder", async () => {
-    const paseoWorktree = await createWorktree({
+  it("reports the same identity as the full status for a checkout, linked and Alp worktrees and a plain folder", async () => {
+    const alpWorktree = await createWorktree({
       cwd: repoDir,
       worktreeSlug: "alpha",
       source: { kind: "branch-off", baseBranch: "main", branchName: "alpha" },
-      paseoHome,
+      alpHome,
     });
-    for (const cwd of [repoDir, linkedDir, paseoWorktree.worktreePath]) {
-      const status = await getCheckoutStatus(cwd, { paseoHome });
-      const identity = await getCheckoutIdentity(cwd, { paseoHome });
+    for (const cwd of [repoDir, linkedDir, alpWorktree.worktreePath]) {
+      const status = await getCheckoutStatus(cwd, { alpHome });
+      const identity = await getCheckoutIdentity(cwd, { alpHome });
       if (!status.isGit) throw new Error(`${cwd} should be a git checkout`);
       expect(identity).toEqual({
         isGit: true,
@@ -65,29 +65,29 @@ describe("getCheckoutIdentity", () => {
       });
     }
     const mainRepoRoot = await realpath(repoDir);
-    expect(await getCheckoutIdentity(linkedDir, { paseoHome })).toMatchObject({
+    expect(await getCheckoutIdentity(linkedDir, { alpHome })).toMatchObject({
       currentBranch: "feature",
       mainRepoRoot,
     });
-    expect(await getCheckoutIdentity(paseoWorktree.worktreePath, { paseoHome })).toMatchObject({
+    expect(await getCheckoutIdentity(alpWorktree.worktreePath, { alpHome })).toMatchObject({
       isPaseoOwnedWorktree: true,
       mainRepoRoot,
     });
-    expect(await getCheckoutIdentity(plainDir, { paseoHome })).toEqual({ isGit: false });
+    expect(await getCheckoutIdentity(plainDir, { alpHome })).toEqual({ isGit: false });
   });
 
   it("reads Git worktree registration once for all marked worktrees in a batch", async () => {
     const second = join(tempDir, "second");
     git(repoDir, "worktree", "add", "-b", "second", second);
-    await writePaseoWorktreeMetadata(linkedDir, { baseRefName: "main" });
-    await writePaseoWorktreeMetadata(second, { baseRefName: "main" });
+    await writeAlpWorktreeMetadata(linkedDir, { baseRefName: "main" });
+    await writeAlpWorktreeMetadata(second, { baseRefName: "main" });
 
     const readSession = new CheckoutReadSession();
     startGitCommandMetrics();
     try {
       const checkouts = await Promise.all([
-        getCheckoutIdentity(linkedDir, { paseoHome, readSession }),
-        getCheckoutIdentity(second, { paseoHome, readSession }),
+        getCheckoutIdentity(linkedDir, { alpHome, readSession }),
+        getCheckoutIdentity(second, { alpHome, readSession }),
       ]);
       expect(checkouts).toMatchObject([
         { isGit: true, currentBranch: "feature", isPaseoOwnedWorktree: true },
@@ -111,14 +111,14 @@ describe("getCheckoutIdentity", () => {
     git(bare, "worktree", "add", main, "main");
     git(bare, "worktree", "add", "-b", "first", first);
     git(bare, "worktree", "add", "-b", "second", second);
-    await writePaseoWorktreeMetadata(first, { baseRefName: "main" });
-    await writePaseoWorktreeMetadata(second, { baseRefName: "main" });
+    await writeAlpWorktreeMetadata(first, { baseRefName: "main" });
+    await writeAlpWorktreeMetadata(second, { baseRefName: "main" });
 
     const readSession = new CheckoutReadSession();
     startGitCommandMetrics();
     try {
       const checkouts = await Promise.all(
-        [main, first, second].map((cwd) => getCheckoutIdentity(cwd, { paseoHome, readSession })),
+        [main, first, second].map((cwd) => getCheckoutIdentity(cwd, { alpHome, readSession })),
       );
       const mainRepoRoot = await realpath(main);
       expect(checkouts).toMatchObject([
@@ -143,8 +143,8 @@ describe("getCheckoutIdentity", () => {
 
   it("never scans the working tree or compares commits", async () => {
     startGitCommandMetrics();
-    await getCheckoutIdentity(repoDir, { paseoHome });
-    await getCheckoutIdentity(linkedDir, { paseoHome });
+    await getCheckoutIdentity(repoDir, { alpHome });
+    await getCheckoutIdentity(linkedDir, { alpHome });
     const verbs = stopGitCommandMetrics().commands.map((command) => command.args[0]);
 
     expect(verbs.length).toBeGreaterThan(0);

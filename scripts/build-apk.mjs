@@ -46,7 +46,7 @@ run(
   ],
   path.join(app, "android"),
 );
-const destination = path.join(root, `artifacts/paseo-dogfood-${target}.apk`);
+const destination = path.join(root, `artifacts/alp-dogfood-${target}.apk`);
 mkdirSync(path.dirname(destination), { recursive: true });
 copyFileSync(path.join(app, "android/app/build/outputs/apk/release/app-release.apk"), destination);
-console.log(`\nDiagnostic release APK: ${destination}\nLogs: Downloads/Paseo diagnostics\n`);
+console.log(`\nDiagnostic release APK: ${destination}\nLogs: Downloads/Alp diagnostics\n`);

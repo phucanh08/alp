@@ -108,18 +108,18 @@ describe("Provider metrics", () => {
     expect(ProviderEventSchema.parse(event)).toEqual(event);
   });
 
-  it("tells a provider whether this Paseo shows session metrics", () => {
+  it("tells a provider whether this Alp shows session metrics", () => {
     const supported = ["prompt.message", "session.metrics"] as const;
     expect(
       negotiateProviderCapabilities(["prompt.message", "session.metrics"], supported),
     ).toContain("session.metrics");
-    // A Paseo from before session metrics never offers them.
+    // A Alp from before session metrics never offers them.
     expect(negotiateProviderCapabilities(["prompt.message"], supported)).toEqual([
       "prompt.message",
     ]);
   });
 
-  it("refuses a metric whose value is not text Paseo can show as given", () => {
+  it("refuses a metric whose value is not text Alp can show as given", () => {
     expect(
       ProviderEventSchema.safeParse({
         type: "session.metrics",
@@ -173,7 +173,7 @@ describe("Provider protocol evolvability", () => {
     expect(findStrictObjectPaths(ProviderEventSchema)).toEqual([]);
   });
 
-  it("accepts fields a newer Paseo adds to a session open and a prompt", () => {
+  it("accepts fields a newer Alp adds to a session open and a prompt", () => {
     const open = parseProviderInput({
       type: "session.open",
       requestId: "open",
@@ -257,7 +257,7 @@ describe("Provider protocol evolvability", () => {
     });
   });
 
-  it("drops an event this Paseo does not know instead of failing the connection", () => {
+  it("drops an event this Alp does not know instead of failing the connection", () => {
     expect(parseProviderEvent({ type: "session.hologram", sessionId: "session-1" })).toBeNull();
     expect(
       parseProviderEvent({

@@ -18,7 +18,7 @@ function focusedFilePath(state: PluginWorkspaceLayoutState): string | null {
   const focused: PluginLayoutTab | undefined = state.tabs.find(
     (tab) => tab.id === state.focusedTabId,
   );
-  return focused?.panelId === "paseo/file" ? String(focused.params.path) : null;
+  return focused?.panelId === "alp/file" ? String(focused.params.path) : null;
 }
 
 export function OutlinePanel({ workspaceId, theme, layout }: PluginWorkspacePanelProps) {
@@ -37,7 +37,7 @@ export function OutlinePanel({ workspaceId, theme, layout }: PluginWorkspacePane
   const openHeading = useCallback(
     (heading: Heading) => {
       if (!path) return;
-      workspaceLayout.open({ panelId: "paseo/file", params: { path, lineStart: heading.line } });
+      workspaceLayout.open({ panelId: "alp/file", params: { path, lineStart: heading.line } });
     },
     [workspaceLayout, path],
   );

@@ -73,7 +73,7 @@ describe("workspace message schemas", () => {
             kind: "change_request",
             forge: "github",
             number: 42,
-            headRepository: "contributor/paseo",
+            headRepository: "contributor/alp",
           },
         },
       }),
@@ -604,9 +604,9 @@ describe("workspace message schemas", () => {
           scripts: [
             {
               scriptName: "web",
-              hostname: "web.paseo.localhost",
+              hostname: "web.alp.localhost",
               port: 3000,
-              proxyUrl: "http://web.paseo.localhost:6868",
+              proxyUrl: "http://web.alp.localhost:6868",
               lifecycle: "running",
               health: "healthy",
             },
@@ -623,9 +623,9 @@ describe("workspace message schemas", () => {
       {
         scriptName: "web",
         type: "service",
-        hostname: "web.paseo.localhost",
+        hostname: "web.alp.localhost",
         port: 3000,
-        proxyUrl: "http://web.paseo.localhost:6868",
+        proxyUrl: "http://web.alp.localhost:6868",
         lifecycle: "running",
         health: "healthy",
         exitCode: null,
@@ -682,13 +682,13 @@ describe("workspace message schemas", () => {
     expect(parsed.payload.workspace.worktreeSlug).toBeUndefined();
   });
 
-  test("preserves a Paseo-owned worktree slug", () => {
+  test("preserves a Alp-owned worktree slug", () => {
     const parsed = WorkspaceDescriptorPayloadSchema.parse({
       id: "owned-worktree",
       projectId: "project",
       projectDisplayName: "repo",
       projectRootPath: "/repo",
-      workspaceDirectory: "/paseo/worktrees/project/feature/packages/app",
+      workspaceDirectory: "/alp/worktrees/project/feature/packages/app",
       worktreeSlug: "feature",
       projectKind: "git",
       workspaceKind: "worktree",
@@ -866,7 +866,7 @@ describe("workspace message schemas", () => {
         scripts: [
           {
             scriptName: "web",
-            hostname: "web.paseo.localhost",
+            hostname: "web.alp.localhost",
             port: null,
             proxyUrl: null,
             lifecycle: "stopped",

@@ -842,7 +842,7 @@ describe("a child that ends its turn with work pending", () => {
     await until(() => state.delivery.prompts.length === 2);
     expect(state.delivery.prompts[1]).toContain("Agent child (Child) finished.");
     expect(state.delivery.prompts[1]).toContain("Waiting for the build");
-    expect(state.delivery.prompts[1]).toContain("Paseo stopped following it");
+    expect(state.delivery.prompts[1]).toContain("Alp stopped following it");
     expect(state.delivery.prompts[1]).not.toContain(STILL_WORKING);
     state.delivery.acknowledgments[1]!.resolve("steered");
     await expect.poll(async () => (await state.store.list()).length).toBe(0);
@@ -1256,7 +1256,7 @@ describe("reciprocal finish subscriptions and finish-notice origin tracking", ()
   ) {
     const logger = createTestLogger();
     const database = openDaemonDatabase({
-      path: join(home, "paseo.db"),
+      path: join(home, "alp.db"),
       modules: [agentMessageQueueSchema],
       logger,
     });
@@ -1319,7 +1319,7 @@ describe("reciprocal finish subscriptions and finish-notice origin tracking", ()
 
     const delivery = createAgentMessageDelivery({
       store: createSqliteAgentMessageQueueStore(database),
-      paseoHome: home,
+      alpHome: home,
       schedule,
       isRunning: (agentId) => manager.hasInFlightRun(agentId),
       canSteer: (agentId) => manager.canSteer(agentId),

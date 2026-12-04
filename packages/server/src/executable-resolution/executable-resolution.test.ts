@@ -22,7 +22,7 @@ const originalEnv = {
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "paseo-executable-test-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "alp-executable-test-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -195,7 +195,7 @@ describe("findExecutable", () => {
     const dir = makeTempDir();
     prependPath(dir);
 
-    await expect(findExecutable("paseo-definitely-missing-command")).resolves.toBeNull();
+    await expect(findExecutable("alp-definitely-missing-command")).resolves.toBeNull();
   });
 
   test("Windows resolution skips literal path candidates that do not exist", async () => {
@@ -215,7 +215,7 @@ describe("findExecutable", () => {
   test("probe: false resolves executables without spawning them and preserves Windows WinGet fallback", async () => {
     const dir = makeTempDir();
     const marker = path.join(dir, "spawned.txt");
-    const cmdName = "paseo-no-probe-test";
+    const cmdName = "alp-no-probe-test";
     const binPath =
       process.platform === "win32" ? path.join(dir, `${cmdName}.cmd`) : path.join(dir, cmdName);
     if (process.platform === "win32") {

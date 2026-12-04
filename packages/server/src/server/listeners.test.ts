@@ -11,10 +11,10 @@ import {
 } from "./listeners.js";
 
 test.each([
-  "/tmp/paseo,qa.sock",
-  "unix:///tmp/paseo,127.0.0.1:12345",
-  String.raw`\\.\pipe\paseo,qa`,
-  String.raw`pipe://\\.\pipe\paseo,qa`,
+  "/tmp/alp,qa.sock",
+  "unix:///tmp/alp,127.0.0.1:12345",
+  String.raw`\\.\pipe\alp,qa`,
+  String.raw`pipe://\\.\pipe\alp,qa`,
 ])("preserves the legacy socket or pipe path %s", (listen) => {
   expect(splitListen(listen)).toEqual([listen]);
 });
@@ -99,8 +99,8 @@ test.each(["100.101.102.103", "0.0.0.0"])(
 );
 
 test.each([
-  { type: "socket", path: "/tmp/paseo.sock" },
-  { type: "pipe", path: String.raw`\\.\pipe\paseo` },
+  { type: "socket", path: "/tmp/alp.sock" },
+  { type: "pipe", path: String.raw`\\.\pipe\alp` },
 ] as const)("reports a $type main listener separately from TCP", (main) => {
   const listeners = createDaemonListeners({
     http: createServer(),

@@ -1,4 +1,4 @@
-import { getPaseoToolLeafName, normalizeToolName } from "@alp/protocol/tool-name-normalization";
+import { getAlpToolLeafName, normalizeToolName } from "@alp/protocol/tool-name-normalization";
 import type { ToolCallTimelineItem } from "../../agent-sdk-types.js";
 
 export type FinishActivityEvent =
@@ -23,7 +23,7 @@ export interface ReportTracker {
 export function isSendAgentPromptTool(name: string): boolean {
   const normalized = normalizeToolName(name);
   if (normalized === "send_agent_prompt") return true;
-  if (getPaseoToolLeafName(normalized) === "send_agent_prompt") return true;
+  if (getAlpToolLeafName(normalized) === "send_agent_prompt") return true;
   return (
     normalized === "paseo_send_agent_prompt" ||
     normalized === "mcp_paseo_send_agent_prompt" ||

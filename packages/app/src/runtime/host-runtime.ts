@@ -1919,11 +1919,11 @@ export class HostRuntimeController {
   }
 }
 
-const REGISTRY_STORAGE_KEY = "@paseo:daemon-registry";
+const REGISTRY_STORAGE_KEY = "@alp:daemon-registry";
 const LOCALHOST_FALLBACK_ENDPOINT = "localhost:6868";
 const DEFAULT_LOCALHOST_BOOTSTRAP_TIMEOUT_MS = 2500;
 const DEFAULT_PASSWORD_SUBMIT_TIMEOUT_MS = 10_000;
-const E2E_STORAGE_KEY = "@paseo:e2e";
+const E2E_STORAGE_KEY = "@alp:e2e";
 const INITIAL_DAEMON_CONNECTION_HINT_GLOBAL_KEY = "__ALP_INITIAL_DAEMON_CONNECTION__";
 
 export interface InitialDaemonConnectionHint {
@@ -2450,7 +2450,7 @@ export class HostRuntimeStore {
   }): Promise<{ profile: HostProfile; serverId: string; hostname: string | null }> {
     return this.probeAndUpsertConnection({
       label: input.label,
-      // The daemon hashes and compares the password verbatim (`paseo daemon
+      // The daemon hashes and compares the password verbatim (`alp daemon
       // set-password` keeps what it reads), so whitespace is significant here.
       password: input.password ? input.password : undefined,
       connection: createRemoteSshHostConnection(input),
@@ -3306,7 +3306,7 @@ export class HostRuntimeStore {
 }
 
 let singletonHostRuntimeStore: HostRuntimeStore | null = null;
-const HOST_RUNTIME_STORE_GLOBAL_KEY = "__paseoHostRuntimeStore";
+const HOST_RUNTIME_STORE_GLOBAL_KEY = "__alpHostRuntimeStore";
 
 export function getHostRuntimeStore(): HostRuntimeStore {
   if (singletonHostRuntimeStore) {

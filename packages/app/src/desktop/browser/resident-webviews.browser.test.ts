@@ -18,7 +18,7 @@ import {
   takeCommandCenterFocusRestoreElement,
 } from "../../utils/command-center-focus-restore";
 
-const RESIDENT_HOST_ID = "paseo-browser-resident-webviews";
+const RESIDENT_HOST_ID = "alp-browser-resident-webviews";
 const attachedBrowsers: Array<{
   browserId: string;
   serverId: string;
@@ -39,7 +39,7 @@ function ensureTestBrowser(input: {
   url: string;
 }): HTMLElement | null {
   return ensureResidentBrowserWebview({
-    partition: "persist:paseo-browser",
+    partition: "persist:alp-browser",
     serverId: "server-a",
     ...input,
     profileHost,
@@ -51,7 +51,7 @@ function prepareTestBrowser(
   input: { browserId: string; serverId?: string; workspaceId: string; initialUrl?: string | null },
 ): void {
   prepareBrowserWebview(webview, {
-    partition: "persist:paseo-browser",
+    partition: "persist:alp-browser",
     serverId: "server-a",
     ...input,
     profileHost,
@@ -229,8 +229,8 @@ describe("resident browser webviews", () => {
 
     expect(webview).not.toBeNull();
     expect(webview?.isConnected).toBe(true);
-    expect(webview?.getAttribute("data-paseo-browser-id")).toBe("browser-agent");
-    expect(webview?.getAttribute("partition")).toBe("persist:paseo-browser");
+    expect(webview?.getAttribute("data-alp-browser-id")).toBe("browser-agent");
+    expect(webview?.getAttribute("partition")).toBe("persist:alp-browser");
     expect((webview as HTMLUnknownElement & { src?: string })?.src).toContain(
       "https://example.com",
     );
@@ -247,10 +247,10 @@ describe("resident browser webviews", () => {
       profileHost,
     };
     const first = ensureTestBrowser(input);
-    expect(ensureResidentBrowserWebview({ ...input, partition: "persist:paseo-browser" })).toBe(
+    expect(ensureResidentBrowserWebview({ ...input, partition: "persist:alp-browser" })).toBe(
       first,
     );
-    const partition = "persist:paseo-profile-work";
+    const partition = "persist:alp-profile-work";
     const replaced = ensureResidentBrowserWebview({ ...input, partition });
     expect(replaced).not.toBe(first);
     expect(first?.isConnected).toBe(false);
@@ -285,21 +285,21 @@ describe("resident browser webviews", () => {
     expect(attachedBrowsers).toHaveLength(1);
     await vi.waitFor(() => expect(attachedBrowsers).toHaveLength(2));
 
-    expect(firstWebview.getAttribute("partition")).toBe("persist:paseo-browser");
-    expect(secondWebview.getAttribute("partition")).toBe("persist:paseo-browser");
+    expect(firstWebview.getAttribute("partition")).toBe("persist:alp-browser");
+    expect(secondWebview.getAttribute("partition")).toBe("persist:alp-browser");
     expect(attachedBrowsers).toEqual([
       {
         browserId: "browser-first",
         serverId: "server-a",
         workspaceId: "workspace-a",
-        partition: "persist:paseo-browser",
+        partition: "persist:alp-browser",
         webContentsId: 101,
       },
       {
         browserId: "browser-second",
         serverId: "server-a",
         workspaceId: "workspace-b",
-        partition: "persist:paseo-browser",
+        partition: "persist:alp-browser",
         webContentsId: 202,
       },
     ]);

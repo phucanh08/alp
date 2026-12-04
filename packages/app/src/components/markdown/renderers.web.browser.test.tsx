@@ -54,12 +54,12 @@ function renderAnchor(link: { url: string; sourceType?: "markdown" | "text" | "i
 it("marks a link it recognized from a path for selection copy", () => {
   const anchor = renderAnchor({ url: LINK_TEXT, sourceType: "text" });
   expect(anchor.getAttribute("href")).toBe(LINK_TEXT);
-  expect(anchor.getAttribute("data-paseo-markdown-recognized-link")).toBe("true");
+  expect(anchor.getAttribute("data-alp-markdown-recognized-link")).toBe("true");
 });
 
 it("leaves an authored link wrapped", () => {
   const anchor = renderAnchor({ url: "https://example.test/doc", sourceType: "markdown" });
-  expect(anchor.hasAttribute("data-paseo-markdown-recognized-link")).toBe(false);
+  expect(anchor.hasAttribute("data-alp-markdown-recognized-link")).toBe(false);
 });
 
 const PENDING_LINK = { url: PENDING_MARKDOWN_LINK, sourceType: "markdown" as const };
@@ -78,7 +78,7 @@ it("renders a pending streaming link as a non-interactive link-styled span", () 
       <QueryClientProvider client={client}>
         <MarkdownStreamingContext.Provider value={true}>
           <Link link={PENDING_LINK} anchorProps={PENDING_ANCHOR_PROPS}>
-            Paseo docs
+            Alp docs
           </Link>
         </MarkdownStreamingContext.Provider>
       </QueryClientProvider>,
@@ -86,7 +86,7 @@ it("renders a pending streaming link as a non-interactive link-styled span", () 
   );
   expect(container.querySelector("a")).toBeNull();
   const span = container.querySelector("span");
-  expect(span?.textContent).toBe("Paseo docs");
+  expect(span?.textContent).toBe("Alp docs");
   expect(span?.style.color).toBe("rgb(56, 189, 248)");
   expect(span?.style.overflowWrap).toBe("anywhere");
 });

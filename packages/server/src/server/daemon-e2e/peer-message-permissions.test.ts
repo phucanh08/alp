@@ -8,7 +8,7 @@ import { OpenCodeBridge } from "../agent/providers/opencode/bridge.js";
 import { OpenCodeV2AgentClient } from "../agent/providers/opencode/v2/agent.js";
 import { V2Harness } from "../agent/providers/opencode/test-utils/v2-harness.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 
 async function createQuestionHarness() {
@@ -39,9 +39,9 @@ async function createQuestionHarness() {
     runtime.prompts.push(input.text);
     if (runtime.prompts.length === 1) runtime.startExecution();
   };
-  // The daemon always runs the bridge, which gives OpenCode agents their Paseo tools.
+  // The daemon always runs the bridge, which gives OpenCode agents their Alp tools.
   const bridge = new OpenCodeBridge({
-    paseoHome: path.join(root, "bridge"),
+    alpHome: path.join(root, "bridge"),
     logger: createTestLogger(),
   });
   await bridge.start();
@@ -50,9 +50,9 @@ async function createQuestionHarness() {
     runtime: runtime.runtime,
     bridge,
   });
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     agentClients: { ...createTestAgentClients(), opencode: provider },
-    paseoHomeRoot: path.join(root, "daemon"),
+    alpHomeRoot: path.join(root, "daemon"),
     staticDir: path.join(root, "static"),
     cleanup: false,
   });

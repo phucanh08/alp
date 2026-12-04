@@ -40,7 +40,7 @@ export interface PanelOpenRequest {
 export interface PanelPublicIdentity<
   K extends WorkspaceTabTarget["kind"] = WorkspaceTabTarget["kind"],
 > {
-  publicId: `paseo/${string}`;
+  publicId: `alp/${string}`;
   toParams(target: Extract<WorkspaceTabTarget, { kind: K }>): PluginPanelTargetParams;
   /** Null for params this panel does not accept. */
   fromParams(params: PluginPanelTargetParams): PanelOpenRequest | null;
@@ -69,7 +69,7 @@ type PanelManifestByKind = {
 };
 
 function publicPanel<K extends WorkspaceTabTarget["kind"], Params>(input: {
-  publicId: `paseo/${string}`;
+  publicId: `alp/${string}`;
   params: z.ZodType<Params>;
   toRequest(params: Params): PanelOpenRequest;
   toParams(target: Extract<WorkspaceTabTarget, { kind: K }>): PluginPanelTargetParams;
@@ -141,7 +141,7 @@ const manifests = {
       facts.isWorkspaceRootAgent(target.agentId) ? null : { openAsTab: true },
     resourceKey: (target) => target.agentId,
     public: publicPanel<"agent", { agentId: string }>({
-      publicId: "paseo/agent",
+      publicId: "alp/agent",
       params: z.strictObject({ agentId: z.string() }),
       toRequest: ({ agentId }) => ({ target: { kind: "agent", agentId } }),
       toParams: ({ agentId }) => ({ agentId }),
@@ -156,7 +156,7 @@ const manifests = {
     compactSheet: { openAsTab: false },
     resourceKey: (target) => `${target.parentAgentId}:${target.subagentId}`,
     public: publicPanel<"provider_subagent", { parentAgentId: string; subagentId: string }>({
-      publicId: "paseo/subagent",
+      publicId: "alp/subagent",
       params: z.strictObject({ parentAgentId: z.string(), subagentId: z.string() }),
       toRequest: (params) => ({ target: { kind: "provider_subagent", ...params } }),
       toParams: ({ parentAgentId, subagentId }) => ({ parentAgentId, subagentId }),
@@ -171,7 +171,7 @@ const manifests = {
     compactSheet: null,
     resourceKey: (target) => target.terminalId,
     public: publicPanel<"terminal", { terminalId: string }>({
-      publicId: "paseo/terminal",
+      publicId: "alp/terminal",
       params: z.strictObject({ terminalId: z.string() }),
       toRequest: ({ terminalId }) => ({ target: { kind: "terminal", terminalId } }),
       toParams: ({ terminalId }) => ({ terminalId }),
@@ -186,7 +186,7 @@ const manifests = {
     compactSheet: null,
     resourceKey: (target) => target.browserId,
     public: publicPanel<"browser", { browserId: string }>({
-      publicId: "paseo/browser",
+      publicId: "alp/browser",
       params: z.strictObject({ browserId: z.string() }),
       toRequest: ({ browserId }) => ({ target: { kind: "browser", browserId } }),
       toParams: ({ browserId }) => ({ browserId }),
@@ -201,7 +201,7 @@ const manifests = {
     compactSheet: null,
     resourceKey: () => "changes_tree",
     public: publicPanel<"changes_tree", Record<string, never>>({
-      publicId: "paseo/changes",
+      publicId: "alp/changes",
       params: noParams,
       toRequest: () => ({ target: { kind: "changes_tree" } }),
       toParams: () => ({}),
@@ -216,7 +216,7 @@ const manifests = {
     compactSheet: null,
     resourceKey: () => "files",
     public: publicPanel<"files", { reveal?: string }>({
-      publicId: "paseo/files",
+      publicId: "alp/files",
       params: filesParams,
       toRequest: ({ reveal }) => ({ target: { kind: "files" }, revealPath: reveal }),
       // A reveal is something to do once, not part of which tab this is.
@@ -232,7 +232,7 @@ const manifests = {
     compactSheet: null,
     resourceKey: () => "pull_request",
     public: publicPanel<"pull_request", Record<string, never>>({
-      publicId: "paseo/pull-request",
+      publicId: "alp/pull-request",
       params: noParams,
       toRequest: () => ({ target: { kind: "pull_request" } }),
       toParams: () => ({}),
@@ -247,7 +247,7 @@ const manifests = {
     compactSheet: { openAsTab: false },
     resourceKey: (target) => target.path,
     public: publicPanel<"file", z.infer<typeof fileParams>>({
-      publicId: "paseo/file",
+      publicId: "alp/file",
       params: fileParams,
       toRequest: (params) => ({ target: { kind: "file", ...params } }),
       toParams: ({ path, lineStart, lineEnd }) => ({
@@ -266,7 +266,7 @@ const manifests = {
     compactSheet: null,
     resourceKey: () => "working_diff",
     public: publicPanel<"working_diff", Record<string, never>>({
-      publicId: "paseo/diff",
+      publicId: "alp/diff",
       params: noParams,
       toRequest: () => ({ target: { kind: "working_diff" } }),
       toParams: () => ({}),
@@ -310,7 +310,7 @@ const manifests = {
     compactSheet: null,
     resourceKey: (target) => target.sha,
     public: publicPanel<"commit_diff", { sha: string }>({
-      publicId: "paseo/commit-diff",
+      publicId: "alp/commit-diff",
       params: z.strictObject({ sha: z.string() }),
       toRequest: ({ sha }) => ({ target: { kind: "commit_diff", sha } }),
       toParams: ({ sha }) => ({ sha }),
@@ -354,7 +354,7 @@ export function panelPublicReference(target: Exclude<WorkspaceTabTarget, { kind:
   params: PluginPanelTargetParams;
 } {
   const identity = getPanelManifest(target.kind).public;
-  if (!identity) return { panelId: `paseo/${target.kind}`, params: {} };
+  if (!identity) return { panelId: `alp/${target.kind}`, params: {} };
   return { panelId: identity.publicId, params: identity.toParams(target as never) };
 }
 

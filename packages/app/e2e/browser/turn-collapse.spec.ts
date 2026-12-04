@@ -19,7 +19,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 test.use({
-  e2eInjectPaseoTools: true,
+  e2eInjectAlpTools: true,
   e2eDaemonConfig: {
     version: 1,
     agents: {
@@ -37,7 +37,7 @@ type ChatDisplay = "full" | "collapseToolCalls" | "collapseTurns";
 
 async function useChatDisplay(page: Page, chatDisplay: ChatDisplay): Promise<void> {
   await page.addInitScript((value) => {
-    localStorage.setItem("@paseo:app-settings", JSON.stringify({ chatDisplay: value }));
+    localStorage.setItem("@alp:app-settings", JSON.stringify({ chatDisplay: value }));
   }, chatDisplay);
 }
 
@@ -255,7 +255,7 @@ export default function contribute(client) {
 
 test("received messages show their sender and open that agent", async ({ page }) => {
   await page.addInitScript(() =>
-    localStorage.setItem("@paseo:app-settings", JSON.stringify({ theme: "dark" })),
+    localStorage.setItem("@alp:app-settings", JSON.stringify({ theme: "dark" })),
   );
   const recipient = await seedMockAgentWorkspace({
     repoPrefix: "sender-attribution-",
@@ -296,8 +296,8 @@ test("received messages show their sender and open that agent", async ({ page })
   }
 });
 
-/** Calls a Paseo MCP tool as `callerAgentId`, the way that agent's provider would. */
-async function callPaseoToolAs(
+/** Calls a Alp MCP tool as `callerAgentId`, the way that agent's provider would. */
+async function callAlpToolAs(
   callerAgentId: string,
   name: string,
   args: Record<string, unknown>,
@@ -331,7 +331,7 @@ test("a delegated child reports each turn end as a compact tool call until its o
   try {
     await openAgentRoute(page, parent);
     await expectComposerVisible(page);
-    const child = await callPaseoToolAs(parent.agentId, "create_agent", {
+    const child = await callAlpToolAs(parent.agentId, "create_agent", {
       workspaceId: parent.workspaceId,
       title: "Child",
       provider: "mock/e2e-fast-stream",
@@ -340,7 +340,7 @@ test("a delegated child reports each turn end as a compact tool call until its o
     });
     const childId = String(child.agentId);
     // The child's own delegate outlives the child's first turn.
-    const grandchild = await callPaseoToolAs(childId, "create_agent", {
+    const grandchild = await callAlpToolAs(childId, "create_agent", {
       workspaceId: parent.workspaceId,
       title: "Grandchild",
       provider: "mock/ten-second-stream",
@@ -382,7 +382,7 @@ test("a delegated child reports each turn end as a compact tool call until its o
 test("long sender attribution stays on one line in compact chat", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() =>
-    localStorage.setItem("@paseo:app-settings", JSON.stringify({ theme: "dark" })),
+    localStorage.setItem("@alp:app-settings", JSON.stringify({ theme: "dark" })),
   );
   const recipient = await seedMockAgentWorkspace({
     repoPrefix: "compact-attribution-",
@@ -429,7 +429,7 @@ interface MessagePreviewWatch {
 
 declare global {
   interface Window {
-    __paseoMessagePreviewWatch?: { stop(): MessagePreviewWatch };
+    __alpMessagePreviewWatch?: { stop(): MessagePreviewWatch };
   }
 }
 
@@ -480,7 +480,7 @@ async function watchReceivedMessagePreview(page: Page, senderLabel: string): Pro
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
-    window.__paseoMessagePreviewWatch = {
+    window.__alpMessagePreviewWatch = {
       stop() {
         running = false;
         return { framesWithoutClip, framesRemounted };
@@ -494,7 +494,7 @@ async function expectReceivedMessagePreviewUndisturbed(page: Page): Promise<void
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  const watch = await page.evaluate(() => window.__paseoMessagePreviewWatch!.stop());
+  const watch = await page.evaluate(() => window.__alpMessagePreviewWatch!.stop());
   expect(
     watch.framesWithoutClip,
     "the preview fade and Show more control stay on every frame",
@@ -711,7 +711,7 @@ async function useThinkingDisplay(
   await page.addInitScript(
     (settings) => {
       localStorage.setItem(
-        "@paseo:app-settings",
+        "@alp:app-settings",
         JSON.stringify({
           ...settings,
           chatDisplay: sessionStorage.getItem("e2e-chat-display") ?? settings.chatDisplay,

@@ -687,7 +687,7 @@ function requireWebSocketServices(params: {
  */
 function initPushNotifications(
   logger: pino.Logger,
-  paseoHome: string,
+  alpHome: string,
   pushNotifications?: PushNotifications,
   pushNotificationSender?: PushNotificationSender,
 ): { pushNotifications: PushNotifications; pushNotificationSender: PushNotificationSender } {
@@ -695,7 +695,7 @@ function initPushNotifications(
     pushNotifications ??
     createPushNotifications({
       logger: logger.child({ module: "push" }),
-      filePath: join(paseoHome, "push-tokens.json"),
+      filePath: join(alpHome, "push-tokens.json"),
     });
   return {
     pushNotifications: notifications,
@@ -737,7 +737,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly workspaceGitService: WorkspaceGitService;
   private readonly workspaceAutoName: WorkspaceAutoName;
   private readonly downloadTokenStore: DownloadTokenStore;
-  private readonly paseoHome: string;
+  private readonly alpHome: string;
   private readonly connectedHosts: ConnectedHosts;
   private readonly connectedClientsNotifier = createConnectedClientsNotifier();
 
@@ -823,7 +823,7 @@ export class VoiceAssistantWebSocketServer {
     agentManager: AgentManager,
     agentStorage: AgentStorage,
     downloadTokenStore: DownloadTokenStore,
-    paseoHome: string,
+    alpHome: string,
     daemonConfigStore: DaemonConfigStore,
     mcpBaseUrl: string | null,
     wsConfig: WebSocketServerConfig,
@@ -888,7 +888,7 @@ export class VoiceAssistantWebSocketServer {
     this.agentStorage = agentStorage;
     this.agentMessages = createAgentMessageDelivery({
       store: resolveAgentMessageQueueStore(agentMessageQueueStore),
-      paseoHome,
+      alpHome,
       recipientStatus: async (agentId) => {
         const record = await agentStorage.get(agentId);
         if (!record) return "deleted";
@@ -979,12 +979,12 @@ export class VoiceAssistantWebSocketServer {
       onError: (err, { agentId }) =>
         this.logger.error({ err, agentId }, "Failed to emit agent queue update"),
     });
-    this.messageReceipts = new MessageReceipts(join(paseoHome, "agent-requests"));
+    this.messageReceipts = new MessageReceipts(join(alpHome, "agent-requests"));
     this.creationService = new CreationService(
-      join(paseoHome, "creations"),
+      join(alpHome, "creations"),
       this.logger.child({ module: "creation" }),
       (snapshot) => this.validateCompletedCreation(snapshot),
-      join(paseoHome, "agent-requests"),
+      join(alpHome, "agent-requests"),
     );
     this.projectRegistry = projectRegistry ?? createNoopProjectRegistry();
     this.workspaceRegistry = workspaceRegistry ?? createNoopWorkspaceRegistry();
@@ -999,15 +999,15 @@ export class VoiceAssistantWebSocketServer {
     this.workspaceGitService = workspaceGitService ?? createFallbackWorkspaceGitService();
     this.worktreesRoot = daemonRuntimeConfig?.worktreesRoot;
     this.workspaceBaseBranch = createWorkspaceBaseBranchService({
-      paseoHome,
+      alpHome,
       worktreesRoot: this.worktreesRoot,
       workspaceRegistry: this.workspaceRegistry,
       workspaceGitService: this.workspaceGitService,
     });
     this.workspaceAutoName = workspaceAutoName;
     this.downloadTokenStore = downloadTokenStore;
-    this.paseoHome = paseoHome;
-    this.connectedHosts = new ConnectedHosts(paseoHome, {
+    this.alpHome = alpHome;
+    this.connectedHosts = new ConnectedHosts(alpHome, {
       serverId,
       label: getHostName(),
       version: this.daemonVersion,
@@ -1053,7 +1053,7 @@ export class VoiceAssistantWebSocketServer {
 
     const push = initPushNotifications(
       this.logger,
-      paseoHome,
+      alpHome,
       pushNotifications,
       pushNotificationSender,
     );
@@ -1999,7 +1999,7 @@ export class VoiceAssistantWebSocketServer {
           sessionId: options.getSessionIdForTunnel?.(),
         }),
       pushNotifications: this.pushNotifications,
-      paseoHome: this.paseoHome,
+      alpHome: this.alpHome,
       worktreesRoot: this.worktreesRoot,
       agentManager: this.agentManager,
       agentStorage: this.agentStorage,

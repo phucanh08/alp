@@ -582,7 +582,7 @@ describe("OpenCodeAgentClient adapter smoke tests", () => {
       }),
     ]);
     // No modeId configured → no agent field: OpenCode must fall back to its
-    // own default agent instead of Paseo assuming any particular agent exists.
+    // own default agent instead of Alp assuming any particular agent exists.
     expect(openCodeClient.calls.sessionPromptAsync[0]).not.toHaveProperty("agent");
 
     await session.close();
@@ -851,8 +851,8 @@ describe("OpenCodeAgentClient adapter smoke tests", () => {
       ],
     };
     runtime.enqueueClient(openCodeClient);
-    const paseoHome = tmpCwd();
-    const opencodeHome = path.join(paseoHome, "opencode-home");
+    const alpHome = tmpCwd();
+    const opencodeHome = path.join(alpHome, "opencode-home");
     const client = new OpenCodeAgentClient(logger, undefined, {
       serverManager: runtime,
       createClient: runtime.createClient,
@@ -893,13 +893,13 @@ describe("OpenCodeAgentClient adapter smoke tests", () => {
       },
     });
     expect(openCodeClient.calls.providerList).toEqual([{ directory: opencodeHome }]);
-    rmSync(paseoHome, { recursive: true, force: true });
+    rmSync(alpHome, { recursive: true, force: true });
   }, 60_000);
 
   test("fetchCatalog releases the acquired server when opencode-home cannot be created", async () => {
     const runtime = new TestOpenCodeHarness();
-    const paseoHome = tmpCwd();
-    const opencodeHome = path.join(paseoHome, "opencode-home");
+    const alpHome = tmpCwd();
+    const opencodeHome = path.join(alpHome, "opencode-home");
     writeFileSync(opencodeHome, "not a directory");
     const client = new OpenCodeAgentClient(logger, undefined, {
       serverManager: runtime,
@@ -911,7 +911,7 @@ describe("OpenCodeAgentClient adapter smoke tests", () => {
 
     expect(runtime.acquisitions).toEqual([{ kind: "current", releaseCount: 1 }]);
     expect(runtime.clientCreations).toEqual([]);
-    rmSync(paseoHome, { recursive: true, force: true });
+    rmSync(alpHome, { recursive: true, force: true });
   });
 
   test("fetchCatalog releases the acquired server when opencode-home cannot be resolved", async () => {
@@ -1037,8 +1037,8 @@ describe("OpenCodeAgentClient adapter smoke tests", () => {
     openCodeClient.appAgentsResponse = {
       data: [
         {
-          name: "paseo-test-custom",
-          description: "Custom agent defined for Paseo integration test",
+          name: "alp-test-custom",
+          description: "Custom agent defined for Alp integration test",
           mode: "primary",
         },
         { name: "compaction", mode: "subagent" },
@@ -1056,12 +1056,12 @@ describe("OpenCodeAgentClient adapter smoke tests", () => {
 
     const modes = await session.getAvailableModes();
 
-    expect(modes.map((mode) => mode.id)).toEqual(["paseo-test-custom"]);
+    expect(modes.map((mode) => mode.id)).toEqual(["alp-test-custom"]);
 
-    const custom = modes.find((mode) => mode.id === "paseo-test-custom");
+    const custom = modes.find((mode) => mode.id === "alp-test-custom");
     expect(custom).toBeDefined();
-    expect(custom!.label).toBe("Paseo-test-custom");
-    expect(custom!.description).toBe("Custom agent defined for Paseo integration test");
+    expect(custom!.label).toBe("Alp-test-custom");
+    expect(custom!.description).toBe("Custom agent defined for Alp integration test");
 
     // System agents should not appear as selectable modes
     expect(modes.some((mode) => mode.id === "compaction")).toBe(false);
@@ -2460,7 +2460,7 @@ describe("OpenCode adapter startTurn error handling", () => {
     ]);
   });
 
-  test("leaves agent unregistered with no paseo.db row when session.messages fails, then imports on retry", async () => {
+  test("leaves agent unregistered with no alp.db row when session.messages fails, then imports on retry", async () => {
     const cwd = mkdtempSync(path.join(os.tmpdir(), "opencode-history-retry-"));
     const database = openTestTimelineDatabase();
     const timeline = createStoredAgentTimeline(database);
@@ -5382,7 +5382,7 @@ describe("OpenCode provider subagent contract", () => {
         ]);
       });
 
-      await expect(parent.startTurn("Continue from Paseo")).rejects.toThrow(
+      await expect(parent.startTurn("Continue from Alp")).rejects.toThrow(
         "A foreground turn is already active",
       );
       expect(openCode.calls.sessionAbort).toEqual([]);
@@ -5450,7 +5450,7 @@ describe("OpenCode provider subagent contract", () => {
       await parent.close();
     }
   });
-  test("does not adopt late output from an interrupted Paseo turn", async () => {
+  test("does not adopt late output from an interrupted Alp turn", async () => {
     const { parent, openCode } = await createParentSession("ses_parent_interrupted");
     openCode.sessionPromptAsyncEvents = [];
     const events: AgentStreamEvent[] = [];
@@ -5463,7 +5463,7 @@ describe("OpenCode provider subagent contract", () => {
     });
 
     try {
-      await parent.startTurn("Start from Paseo");
+      await parent.startTurn("Start from Alp");
       await parent.interrupt();
 
       for (const event of userMessageEvents({

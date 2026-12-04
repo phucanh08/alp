@@ -160,7 +160,7 @@ describe("Claude spawn override", () => {
         throw new Error("Claude query options were not captured");
       }
 
-      // Feed Paseo's options to the real SDK and record the argv it would launch with.
+      // Feed Alp's options to the real SDK and record the argv it would launch with.
       let launchArgs: string[] | undefined;
       let stdinText = "";
       const stdin = new PassThrough();

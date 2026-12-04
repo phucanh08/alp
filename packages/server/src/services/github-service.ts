@@ -754,7 +754,7 @@ type BatchPollPrNode = z.infer<typeof BatchPollPrNodeSchema>;
 type BatchPollRepository = z.infer<typeof BatchPollRepositorySchema>;
 
 const BATCH_PR_STATUS_FRAGMENT = `
-fragment PaseoPollPullRequest on PullRequest {
+fragment AlpPollPullRequest on PullRequest {
   number
   url
   title
@@ -822,7 +822,7 @@ function buildBatchPullRequestStatusSelections(entries: GitHubBatchPollEntry[]):
       entry.target.headRef,
     )}, first: ${BATCH_PR_CANDIDATE_LIMIT}, orderBy: {field: CREATED_AT, direction: DESC}) {
       nodes {
-        ...PaseoPollPullRequest
+        ...AlpPollPullRequest
       }
     }
   }`,
@@ -890,7 +890,7 @@ function buildBatchPullRequestChecksQuery(
     }
   }`,
   );
-  return `query PaseoBatchPullRequestChecks {
+  return `query AlpBatchPullRequestChecks {
   rateLimit {
     limit
     remaining
@@ -1659,8 +1659,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
               return selections.length ? [{ query, selections }] : [];
             });
             if (!current.length) throw new Error("GitHub poll targets were released.");
-            const name =
-              current.length === 1 ? current[0]!.query.name : "PaseoMixedPullRequestPoll";
+            const name = current.length === 1 ? current[0]!.query.name : "AlpMixedPullRequestPoll";
             const selections = current.flatMap((item) => item.selections);
             const fragments = current.flatMap(({ query }) => query.fragments ?? []).join("\n");
             const graphql = renderGitHubPollQuery(name, selections, fragments);
@@ -1716,7 +1715,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       const results = await readGitHubChangeRequests(urls, {
         async read(selections) {
           const response = await read({
-            name: "PaseoWatchedChangeRequests",
+            name: "AlpWatchedChangeRequests",
             cwd,
             targetCount: selections.length,
             selections: () =>
@@ -1910,7 +1909,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
     }
     const selections = buildBatchPullRequestStatusSelections(addressedEntries);
     const document = {
-      name: "PaseoBatchPullRequestStatus",
+      name: "AlpBatchPullRequestStatus",
       cwd: firstEntry.target.cwd,
       targetCount: addressedEntries.length,
       selections: () => selections,

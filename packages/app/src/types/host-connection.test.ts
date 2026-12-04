@@ -157,9 +157,7 @@ describe("normalizeStoredHostProfile", () => {
   it("gives a host stored before appearance existed the default appearance without an icon key", () => {
     const profile = normalizeStoredHostProfile({
       serverId: "srv_old",
-      connections: [
-        { id: "socket:/tmp/paseo.sock", type: "directSocket", path: "/tmp/paseo.sock" },
-      ],
+      connections: [{ id: "socket:/tmp/alp.sock", type: "directSocket", path: "/tmp/alp.sock" }],
     });
 
     expect(profile?.appearance).toEqual({ color: "none", badgeDisplay: null });
@@ -170,9 +168,7 @@ describe("normalizeStoredHostProfile", () => {
     const profile = normalizeStoredHostProfile({
       serverId: "srv_new",
       appearance: { color: "teal", icon: "laptop", badgeDisplay: "icon" },
-      connections: [
-        { id: "socket:/tmp/paseo.sock", type: "directSocket", path: "/tmp/paseo.sock" },
-      ],
+      connections: [{ id: "socket:/tmp/alp.sock", type: "directSocket", path: "/tmp/alp.sock" }],
     });
 
     expect(profile?.appearance).toEqual({ color: "teal", icon: "laptop", badgeDisplay: "icon" });
@@ -182,9 +178,7 @@ describe("normalizeStoredHostProfile", () => {
     const profile = normalizeStoredHostProfile({
       serverId: "srv_future_icon",
       appearance: { color: "violet", icon: "future-device", badgeDisplay: "name" },
-      connections: [
-        { id: "socket:/tmp/paseo.sock", type: "directSocket", path: "/tmp/paseo.sock" },
-      ],
+      connections: [{ id: "socket:/tmp/alp.sock", type: "directSocket", path: "/tmp/alp.sock" }],
     });
 
     expect(profile?.appearance).toEqual({
@@ -295,9 +289,9 @@ describe("createRemoteSshHostConnection", () => {
 
 describe("upsertHostConnectionInProfiles", () => {
   const connection: HostConnection = {
-    id: "socket:/tmp/paseo.sock",
+    id: "socket:/tmp/alp.sock",
     type: "directSocket",
-    path: "/tmp/paseo.sock",
+    path: "/tmp/alp.sock",
   };
 
   it.each([false, true])(
@@ -754,8 +748,8 @@ describe("hostConnectionUri", () => {
       { id: "d", type: "directTcp", endpoint: "[::1]:6868", useTls: true },
       "tcp://[::1]:6868?ssl=true",
     ],
-    [{ id: "s", type: "directSocket", path: "/tmp/paseo.sock" }, "unix:///tmp/paseo.sock"],
-    [{ id: "p", type: "directPipe", path: "\\\\.\\pipe\\paseo" }, "pipe://\\\\.\\pipe\\paseo"],
+    [{ id: "s", type: "directSocket", path: "/tmp/alp.sock" }, "unix:///tmp/alp.sock"],
+    [{ id: "p", type: "directPipe", path: "\\\\.\\pipe\\alp" }, "pipe://\\\\.\\pipe\\alp"],
     [
       { id: "r", type: "remoteSsh", host: "me@box", sshPort: 2222, daemonPort: 7000 },
       "ssh://me@box:2222?daemonPort=7000",

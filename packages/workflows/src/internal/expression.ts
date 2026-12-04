@@ -22,7 +22,7 @@ export type ExprPath =
     }
   | { readonly namespace: "gate"; readonly field: "choice" | "note" | "actor" }
   | { readonly namespace: "execution"; readonly field: "id" }
-  | { readonly namespace: "paseo"; readonly field: "prompt" }
+  | { readonly namespace: "alp"; readonly field: "prompt" }
   | { readonly namespace: "values"; readonly name: string };
 
 export type BinaryOperator = "==" | "!=" | "&&" | "||" | "??";
@@ -449,7 +449,7 @@ function readPath(path: ExprPath, context: ExpressionContext, seenValues: Set<st
       return context.gate[path.field];
     case "execution":
       return context.executionId;
-    case "paseo":
+    case "alp":
       return context.prompt;
     case "values": {
       const valueExpr = context.values[path.name];
@@ -514,9 +514,9 @@ function parseStepsPath(parts: readonly string[]): ExprPath {
   throw new ExpressionSyntaxError(`unsupported path ${parts.join(".")}`);
 }
 
-function parsePaseoAliasPath(parts: readonly string[]): ExprPath {
+function parseAlpAliasPath(parts: readonly string[]): ExprPath {
   if (parts[1] === "prompt" && parts.length === 2) {
-    return { namespace: "paseo", field: "prompt" };
+    return { namespace: "alp", field: "prompt" };
   }
   if (parts[1] === "context") {
     return { namespace: "event", path: parts.slice(2) };
@@ -555,8 +555,8 @@ function parsePathSegments(parts: readonly string[]): ExprPath {
     case "values":
       if (parts.length === 2) return { namespace: "values", name: parts[1]! };
       break;
-    case "paseo":
-      return parsePaseoAliasPath(parts);
+    case "alp":
+      return parseAlpAliasPath(parts);
   }
   throw new ExpressionSyntaxError(`unsupported path ${parts.join(".")}`);
 }

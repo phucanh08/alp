@@ -4,7 +4,7 @@ import { z } from "zod";
 import { PluginIdSchema, PluginRequirementsSchema } from "@alp/protocol/messages";
 import { validatePluginRequirements } from "@alp/protocol/plugin-requirements";
 
-const MANIFEST_FILENAME = "paseo-plugin.json";
+const MANIFEST_FILENAME = "alp-plugin.json";
 const PluginBuildCommandSchema = z
   .array(z.string().refine((argument) => argument.trim().length > 0))
   .min(1);

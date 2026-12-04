@@ -7,7 +7,7 @@ import { type DefaultTreeAdapterMap, parse } from "parse5";
  * where the answer depends on it: which controls are fields, option values, defaults,
  * array-versus-single choices and the "Other" free-text answer. OMP validates the reply
  * against its parse and rejects unknown names or option values. Layout is reduced to
- * plain prompt text, because Paseo shows each field as a question-card question.
+ * plain prompt text, because Alp shows each field as a question-card question.
  */
 
 type Node = DefaultTreeAdapterMap["node"];

@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import { getCheckoutStatus } from "../../../utils/checkout-git.js";
 import {
-  setPaseoWorktreeBaseRef,
-  writePaseoWorktreeMetadata,
+  setAlpWorktreeBaseRef,
+  writeAlpWorktreeMetadata,
 } from "../../../utils/worktree-metadata.js";
 import { createWorkspaceBaseBranchService } from "../workspace-base-branch/service.js";
 import { createTestLogger } from "../../../test-utils/test-logger.js";
@@ -26,7 +26,7 @@ import {
   type WorkspaceRegistry,
 } from "../../workspace-registry.js";
 import { checkoutLiteFromGitSnapshot } from "../../workspace-registry-model.js";
-import type { CreatePaseoWorktreeWorkflowResult } from "../../worktree-session.js";
+import type { CreateAlpWorktreeWorkflowResult } from "../../worktree-session.js";
 import {
   createWorkspaceProvisioningService,
   WorkspaceProvisioningError,
@@ -137,7 +137,7 @@ afterEach(() => {
 test("a workspace created during a base change records the new base", async () => {
   const cwd = path.join(tmpDir, "worktree");
   mkdirSync(path.join(cwd, ".git"), { recursive: true });
-  await writePaseoWorktreeMetadata(cwd, { baseRefName: "main", baseRef: "refs/heads/main" });
+  await writeAlpWorktreeMetadata(cwd, { baseRefName: "main", baseRef: "refs/heads/main" });
   const git = createNoopWorkspaceGitService({
     getCheckout: async () => ({
       cwd,
@@ -150,7 +150,7 @@ test("a workspace created during a base change records the new base", async () =
     }),
   });
   const bases = createWorkspaceBaseBranchService({
-    paseoHome: tmpDir,
+    alpHome: tmpDir,
     workspaceRegistry,
     workspaceGitService: git,
   });
@@ -169,7 +169,7 @@ test("a workspace created during a base change records the new base", async () =
   const change = bases.withCheckoutLock(cwd, async () => {
     entered();
     await gate;
-    await setPaseoWorktreeBaseRef({ worktreeRoot: cwd, baseRef: "refs/heads/release" });
+    await setAlpWorktreeBaseRef({ worktreeRoot: cwd, baseRef: "refs/heads/release" });
   });
   await locked;
   const creator = createWorkspaceProvisioningService({
@@ -710,7 +710,7 @@ test("resolveOrCreateWorkspaceIdForCreateAgent returns a created worktree's id w
   // The branch only reads workspace.workspaceId off the worktree result.
   const createdWorktree = {
     workspace: { workspaceId: "ws-from-worktree" },
-  } as unknown as CreatePaseoWorktreeWorkflowResult;
+  } as unknown as CreateAlpWorktreeWorkflowResult;
 
   const id = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
     createdWorktree,
@@ -1464,11 +1464,11 @@ describe("checkout approval state on open and unarchive", () => {
     const sourceCwd = path.join(tmpDir, "repo-retained-metadata");
     mkdirSync(sourceCwd, { recursive: true });
     execFileSync("git", ["init", "-b", "main"], { cwd: sourceCwd, stdio: "pipe" });
-    execFileSync("git", ["config", "user.email", "test@getpaseo.local"], {
+    execFileSync("git", ["config", "user.email", "test@getalp.local"], {
       cwd: sourceCwd,
       stdio: "pipe",
     });
-    execFileSync("git", ["config", "user.name", "Paseo Test"], { cwd: sourceCwd, stdio: "pipe" });
+    execFileSync("git", ["config", "user.name", "Alp Test"], { cwd: sourceCwd, stdio: "pipe" });
     execFileSync("git", ["-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "init"], {
       cwd: sourceCwd,
       stdio: "pipe",
@@ -1479,7 +1479,7 @@ describe("checkout approval state on open and unarchive", () => {
       stdio: "pipe",
     });
     const untrustedSource = sampleUntrustedSource(57);
-    await writePaseoWorktreeMetadata(worktreePath, {
+    await writeAlpWorktreeMetadata(worktreePath, {
       baseRefName: "main",
       untrustedSource,
     });

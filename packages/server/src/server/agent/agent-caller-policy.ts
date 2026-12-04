@@ -12,8 +12,9 @@ import {
 } from "./create-agent-mode.js";
 import { applyProviderOptionsPatch } from "./option-controls.js";
 import type { ProviderSnapshotManager } from "./provider-snapshot-manager.js";
-import { PaseoToolInputError } from "./tools/types.js";
+import { AlpToolInputError } from "./tools/types.js";
 
+// Wire label namespace shared with Paseo clients (paseo.parent-agent-id, paseo.schedule-id, ...); kept as-is.
 const RESERVED_AGENT_LABEL_PREFIX = "paseo.";
 
 export type AgentCallerLineage = "self" | "descendant" | "unrelated";
@@ -214,7 +215,7 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     privilege: AgentModePrivilege;
   }> {
     const agent = await lookupLocalAgent(callerAgentId!);
-    if (!agent) throw new PaseoToolInputError(`Parent agent ${callerAgentId} not found`);
+    if (!agent) throw new AlpToolInputError(`Parent agent ${callerAgentId} not found`);
     return { agent, privilege: classifyAgent(agent, { useDefaultModeFallback: true }) };
   }
 
@@ -235,8 +236,8 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     if (!labels) return;
     const reserved = Object.keys(labels).filter(isReservedAgentLabel);
     if (reserved.length > 0) {
-      throw new PaseoToolInputError(
-        `Agent callers cannot write reserved Paseo labels: ${reserved.join(", ")}`,
+      throw new AlpToolInputError(
+        `Agent callers cannot write reserved Alp labels: ${reserved.join(", ")}`,
       );
     }
   }
@@ -253,17 +254,17 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     const lineage = await lineageOf(target);
     if (scope === "descendant") {
       if (lineage === "self") {
-        throw new PaseoToolInputError(`Agent ${callerAgentId} cannot ${action} itself`);
+        throw new AlpToolInputError(`Agent ${callerAgentId} cannot ${action} itself`);
       }
       if (lineage !== "descendant") {
-        throw new PaseoToolInputError(
+        throw new AlpToolInputError(
           `Agent ${callerAgentId} is not allowed to ${action} agent ${target.agentId}: target must be a descendant agent`,
         );
       }
       return;
     }
     if (lineage === "unrelated") {
-      throw new PaseoToolInputError(
+      throw new AlpToolInputError(
         `Agent ${callerAgentId} is not allowed to ${action} agent ${target.agentId}: target must be the caller or a descendant agent`,
       );
     }
@@ -271,7 +272,7 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
 
   function assertAllowed(caller: AgentModePrivilege, target: AgentModePrivilege): void {
     const check = checkModeCeiling(caller, target);
-    if (!check.allowed) throw new PaseoToolInputError(check.reason);
+    if (!check.allowed) throw new AlpToolInputError(check.reason);
   }
 
   async function assertExistingAgentCeiling(
@@ -282,7 +283,7 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     if (callerPrivilege.isUnattended) return;
 
     const existing = target.agentId === caller.id ? caller : await lookupLocalAgent(target.agentId);
-    if (!existing) throw new PaseoToolInputError(`Agent ${target.agentId} not found`);
+    if (!existing) throw new AlpToolInputError(`Agent ${target.agentId} not found`);
 
     const mergedFeatures = applyEffectiveOptionPatch(
       existing.provider,
@@ -301,7 +302,7 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
       !classifyAgent(existing).isUnattended &&
       classifyAgent(existing, { providerOptions: mergedFeatures }).isUnattended
     ) {
-      throw new PaseoToolInputError(
+      throw new AlpToolInputError(
         `Agent caller in mode '${formatModePrivilegeLabel(callerPrivilege)}' (${caller.provider}) cannot enable unattended options on '${existing.provider}'`,
       );
     }
@@ -328,10 +329,10 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
       resolvedModeId = resolved.modeId;
       resolvedOptions = resolved.providerOptions;
     } catch (error) {
-      throw new PaseoToolInputError(error instanceof Error ? error.message : String(error));
+      throw new AlpToolInputError(error instanceof Error ? error.message : String(error));
     }
     if (resolvedModeId === undefined) {
-      throw new PaseoToolInputError(
+      throw new AlpToolInputError(
         `Agent caller in constrained mode '${formatModePrivilegeLabel(callerPrivilege)}' (${callerPrivilege.provider}) cannot schedule '${provider}' without a classified mode within its ceiling; this requires the user or an unattended caller`,
       );
     }
@@ -369,7 +370,7 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
       ));
     } else if (target.inheritFromSameProvider && modeId === undefined) {
       if (!sameProvider) {
-        throw new PaseoToolInputError(
+        throw new AlpToolInputError(
           `Pass an explicit mode in settings.modeId within the caller's mode ceiling when creating an agent on provider '${target.provider}' (caller is in '${formatModePrivilegeLabel(callerPrivilege)}' on '${caller.provider}'; providers without modes require the user or an unattended caller)`,
         );
       }

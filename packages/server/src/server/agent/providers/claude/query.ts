@@ -5,7 +5,7 @@ import {
   createProviderEnvSpec,
   type ProviderRuntimeSettings,
 } from "../../provider-launch-config.js";
-import { buildSelfNodeCommand, createExternalProcessEnv } from "../../../paseo-env.js";
+import { buildSelfNodeCommand, createExternalProcessEnv } from "../../../alp-env.js";
 import { execCommand, spawnProcess } from "../../../../utils/spawn.js";
 import type { AgentLaunchContext } from "../../agent-sdk-types.js";
 

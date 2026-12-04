@@ -23,7 +23,7 @@ export const BROWSER_PROFILE_COLORS = [
 
 export type BrowserProfileColor = (typeof BROWSER_PROFILE_COLORS)[number];
 
-const LEGACY_PREFIX = "paseo-browser-";
+const LEGACY_PREFIX = "alp-browser-";
 const LEGACY_BROWSER_ID_PATTERN =
   /^(?:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|\d{13,}-[0-9a-f]+)$/i;
 const MAX_LEGACY_BROWSER_PROFILES = 1000;
@@ -133,13 +133,13 @@ function isLegacyDirectory(name: string): boolean {
   );
 }
 
-export function getPaseoBrowserProfileSession<S extends BrowserProfileSession>(sessions: {
+export function getAlpBrowserProfileSession<S extends BrowserProfileSession>(sessions: {
   fromPartition(partition: string): S;
 }): S {
   return sessions.fromPartition(ALP_BROWSER_PROFILE_PARTITION);
 }
 
-export function readLegacyPaseoBrowserIds(input: unknown): string[] {
+export function readLegacyAlpBrowserIds(input: unknown): string[] {
   if (!Array.isArray(input)) {
     return [];
   }
@@ -179,11 +179,11 @@ export function readHostBrowserProxyPartitions(input: unknown): string[] {
 
 /**
  * Sessions that hold a profile's data on every route. With a slug, only that profile
- * (Default also owns legacy per-tab partitions). Without a slug, every Paseo profile.
+ * (Default also owns legacy per-tab partitions). Without a slug, every Alp profile.
  * Host partitions come from disk directories and from `hostPartitions`, the ones
  * this process bound to a host proxy.
  */
-export function getPaseoBrowserProfileSessions<S extends BrowserProfileSession>(
+export function getAlpBrowserProfileSessions<S extends BrowserProfileSession>(
   sessions: { fromPartition(partition: string): S },
   directories: readonly string[],
   options: {
@@ -232,7 +232,7 @@ export function getPaseoBrowserProfileSessions<S extends BrowserProfileSession>(
   return [...result];
 }
 
-export function getLegacyPaseoBrowserProfileSession(
+export function getLegacyAlpBrowserProfileSession(
   sessions: ElectronSessions,
   browserId: string,
   directories: readonly string[],
@@ -243,7 +243,7 @@ export function getLegacyPaseoBrowserProfileSession(
     : null;
 }
 
-export function listPaseoBrowserProfileGuests<W extends BrowserProfileWebContents>(
+export function listAlpBrowserProfileGuests<W extends BrowserProfileWebContents>(
   input: ListBrowserProfileGuestsInput<W>,
 ): W[] {
   const allowedSessions = new Set<object>(input.profileSessions ?? []);
@@ -258,7 +258,7 @@ export function listPaseoBrowserProfileGuests<W extends BrowserProfileWebContent
   );
 }
 
-export async function clearPaseoBrowserProfile(input: ClearBrowserProfileInput): Promise<void> {
+export async function clearAlpBrowserProfile(input: ClearBrowserProfileInput): Promise<void> {
   await Promise.all(
     input.profileSessions.flatMap((profileSession) => [
       profileSession.clearStorageData({ storages: [...ALP_BROWSER_STORAGE_TYPES] }),

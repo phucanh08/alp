@@ -17,7 +17,7 @@ interface ProviderPrompt extends Prompt {
 }
 
 /**
- * Sync only whole new turns. The provider's prompts must start with Paseo's acknowledged prompts
+ * Sync only whole new turns. The provider's prompts must start with Alp's acknowledged prompts
  * in order, with matching IDs and text. Live output and replay may represent the same turn
  * differently, so neither decides whether an existing turn matches.
  */
@@ -40,7 +40,7 @@ export function planProviderHistory(input: {
     return { kind: "diverged", reason: "A prompt has no provider id" };
   }
   if (owned.prompts.length > provider.length) {
-    return { kind: "diverged", reason: "The provider history is missing turns Paseo shows" };
+    return { kind: "diverged", reason: "The provider history is missing turns Alp shows" };
   }
   // Adjacent prompts from one bundled batch share a provider ID across distinct `clientMessageId`s.
   if (

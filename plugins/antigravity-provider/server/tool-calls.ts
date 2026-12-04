@@ -68,7 +68,7 @@ function mapMcpCall(
 ): AcpToolCallSnapshot {
   const qualifiedName = wireName.slice("mcp_".length);
   // The wire uses the same separator inside names and between the server and tool.
-  // Paseo's own server can also appear when replaying with MCP disabled.
+  // Alp's own server can also appear when replaying with MCP disabled.
   const matchingServers = [...new Set([...serverNames, "paseo"])].filter((name) =>
     qualifiedName.startsWith(`${name}_`),
   );

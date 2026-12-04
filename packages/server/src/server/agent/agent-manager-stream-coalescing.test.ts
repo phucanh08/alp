@@ -288,7 +288,7 @@ function createIdFactory(): () => string {
   return () => AGENT_IDS[index++] ?? `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
 }
 
-/** Resumes an agent whose history Paseo does not hold, so it imports the provider's. */
+/** Resumes an agent whose history Alp does not hold, so it imports the provider's. */
 async function resumeWithProviderHistory(
   harness: Harness,
   history: AgentStreamEvent[],

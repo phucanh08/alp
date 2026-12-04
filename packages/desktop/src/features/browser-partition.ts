@@ -5,10 +5,10 @@ import { createHash } from "node:crypto";
  * Electron binds `session.setProxy` per partition, so the route lives in the name,
  * and the profile keeps cookies and storage apart on that route.
  *
- *   local + default   persist:paseo-browser
- *   local + <slug>    persist:paseo-profile-<slug>
- *   host  + default   persist:paseo-browser-host-<16hex>
- *   host  + <slug>    persist:paseo-browser-host-<16hex>-profile-<slug>
+ *   local + default   persist:alp-browser
+ *   local + <slug>    persist:alp-profile-<slug>
+ *   host  + default   persist:alp-browser-host-<16hex>
+ *   host  + <slug>    persist:alp-browser-host-<16hex>-profile-<slug>
  *
  * The first three names predate this module and must not change: they hold the user's
  * existing cookies and storage on disk.
@@ -21,14 +21,14 @@ export interface ParsedBrowserPartition {
 }
 
 export const DEFAULT_BROWSER_PROFILE_SLUG = "default";
-export const ALP_BROWSER_PROFILE_PARTITION = "persist:paseo-browser";
+export const ALP_BROWSER_PROFILE_PARTITION = "persist:alp-browser";
 
 const PERSIST = "persist:";
-const LOCAL_PROFILE_PREFIX = "paseo-profile-";
-const HOST_PREFIX = "paseo-browser-host-";
+const LOCAL_PROFILE_PREFIX = "alp-profile-";
+const HOST_PREFIX = "alp-browser-host-";
 const HOST_PROFILE_INFIX = "-profile-";
 const NAMED_SLUG = /^(?=.{1,48}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const HOST_PARTITION = /^paseo-browser-host-([0-9a-f]{16})(?:-profile-(.+))?$/;
+const HOST_PARTITION = /^alp-browser-host-([0-9a-f]{16})(?:-profile-(.+))?$/;
 
 export function isNamedBrowserProfileSlug(slug: string): boolean {
   return NAMED_SLUG.test(slug) && slug !== DEFAULT_BROWSER_PROFILE_SLUG;
@@ -56,7 +56,7 @@ export function getBrowserPartition(route: BrowserRoute, profileSlug: string): s
   return isDefault ? hostPartition : `${hostPartition}${HOST_PROFILE_INFIX}${profileSlug}`;
 }
 
-/** Returns the (route, profile) of a Paseo browser partition, or null for any other partition. */
+/** Returns the (route, profile) of a Alp browser partition, or null for any other partition. */
 export function parseBrowserPartition(partition: unknown): ParsedBrowserPartition | null {
   if (typeof partition !== "string" || !partition.startsWith(PERSIST)) {
     return null;

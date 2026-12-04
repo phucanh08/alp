@@ -1,7 +1,7 @@
 {
   "name": "@alp/client",
   "version": "0.19.1",
-  "description": "Paseo client SDK package",
+  "description": "Alp client SDK package",
   "license": "Apache-2.0",
   "files": [
     "dist",

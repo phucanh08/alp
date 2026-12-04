@@ -180,7 +180,7 @@ export interface SeedDaemonClient {
   ): Promise<void>;
   listAgentBackgroundWork(
     agentId: string,
-  ): Promise<import("@alp/client").PaseoAgentBackgroundWorkItem[]>;
+  ): Promise<import("@alp/client").AlpAgentBackgroundWorkItem[]>;
   waitForFinish(
     agentId: string,
     timeout?: number,

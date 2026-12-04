@@ -214,7 +214,7 @@ describe("download store transport selection", () => {
         requests.push(init);
         return new Response("<h1>401 Authorization Required</h1>", {
           status: 401,
-          headers: { "WWW-Authenticate": 'Basic realm="Paseo"' },
+          headers: { "WWW-Authenticate": 'Basic realm="Alp"' },
         });
       },
     });

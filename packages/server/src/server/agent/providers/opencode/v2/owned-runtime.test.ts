@@ -9,11 +9,11 @@ import { provisionLocalBridge } from "./bridge-provisioning.js";
 import { V2Runtime } from "./runtime.js";
 
 test("an owned helper uses an installed bridge once and survives catalog refresh", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "paseo-owned-opencode-"));
+  const root = await mkdtemp(path.join(tmpdir(), "alp-owned-opencode-"));
   const config = path.join(root, "config", "opencode");
   const script = path.join(root, "server.cjs");
   const record = path.join(root, "env.json");
-  const bridge = new OpenCodeBridge({ paseoHome: root, logger: createTestLogger() });
+  const bridge = new OpenCodeBridge({ alpHome: root, logger: createTestLogger() });
   await bridge.start();
   const artifact = fileURLToPath(await bridge.materializeV2Plugin());
   await provisionLocalBridge({
@@ -57,8 +57,8 @@ test("an owned helper uses an installed bridge once and survives catalog refresh
 }, 15_000);
 
 test("reports a bridge port change that has not been applied", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "paseo-opencode-port-"));
-  const bridge = new OpenCodeBridge({ paseoHome: root, logger: createTestLogger() });
+  const root = await mkdtemp(path.join(tmpdir(), "alp-opencode-port-"));
+  const bridge = new OpenCodeBridge({ alpHome: root, logger: createTestLogger() });
   await bridge.start();
   const actual = Number(new URL(bridge.sharedV2Connection().baseUrl).port);
   const runtime = new V2Runtime({
@@ -68,7 +68,7 @@ test("reports a bridge port change that has not been applied", async () => {
     settings: { env: { ALP_OPENCODE_BRIDGE_PORT: actual === 1 ? "2" : "1" } },
   });
   try {
-    await expect(runtime.acquire()).rejects.toThrow("restart Paseo to apply the bridge port");
+    await expect(runtime.acquire()).rejects.toThrow("restart Alp to apply the bridge port");
   } finally {
     await runtime.shutdown();
     await bridge.close();
@@ -77,7 +77,7 @@ test("reports a bridge port change that has not been applied", async () => {
 });
 
 test("a wrapped caller gets its own helper behind the wrap, and other callers keep the shared one", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "paseo-opencode-wrap-"));
+  const root = await mkdtemp(path.join(tmpdir(), "alp-opencode-wrap-"));
   const script = path.join(root, "server.cjs");
   const launcher = path.join(root, "launcher.cjs");
   const record = path.join(root, "argv.json");

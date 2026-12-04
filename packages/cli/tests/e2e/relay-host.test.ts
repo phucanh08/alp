@@ -224,7 +224,7 @@ async function waitForDaemonRelayRegistered(offerUrl: string, timeoutMs = 30_000
     });
 
     const offer = await generateLocalPairingOffer({
-      paseoHome: ctx.paseoHome,
+      alpHome: ctx.alpHome,
       relayEnabled: true,
       relayEndpoint,
       relayPublicEndpoint: relayEndpoint,
@@ -247,15 +247,15 @@ async function waitForDaemonRelayRegistered(offerUrl: string, timeoutMs = 30_000
     }
   }, SHUTDOWN_TIMEOUT_MS);
 
-  it("runs `paseo --host <offer-url> ls` over the relay and matches direct ls output", async () => {
+  it("runs `alp --host <offer-url> ls` over the relay and matches direct ls output", async () => {
     if (!ctx) throw new Error("test context not initialized");
 
-    const direct = await ctx.paseo(["ls", "--json"]);
+    const direct = await ctx.alp(["ls", "--json"]);
     expect(direct.exitCode, `direct ls failed: ${direct.stderr}`).toBe(0);
     const directAgents = JSON.parse(direct.stdout.trim() || "[]");
     expect(Array.isArray(directAgents)).toBe(true);
 
-    const relay = await ctx.paseo(["ls", "--json", "--host", offerUrl], {
+    const relay = await ctx.alp(["ls", "--json", "--host", offerUrl], {
       timeout: 30_000,
       env: { ALP_HOST: offerUrl },
     });
@@ -269,11 +269,11 @@ async function waitForDaemonRelayRegistered(offerUrl: string, timeoutMs = 30_000
     const context = ctx;
     if (!context) throw new Error("test context not initialized");
 
-    const direct = await context.paseo(["ls", "--json"]);
+    const direct = await context.alp(["ls", "--json"]);
     expect(direct.exitCode, direct.stderr).toBe(0);
     await withSlowRelay(relayPort, async (endpoint) => {
       const offer = await generateLocalPairingOffer({
-        paseoHome: context.paseoHome,
+        alpHome: context.alpHome,
         relayEnabled: true,
         relayEndpoint: `127.0.0.1:${relayPort}`,
         relayPublicEndpoint: endpoint,
@@ -281,8 +281,8 @@ async function waitForDaemonRelayRegistered(offerUrl: string, timeoutMs = 30_000
       });
       if (!offer.url) throw new Error("generateLocalPairingOffer returned no URL");
       const [status, agents] = await Promise.all([
-        context.paseo(["--host", offer.url, "daemon", "status", "--json"], { timeout: 35_000 }),
-        context.paseo(["--host", offer.url, "ls", "--json"], { timeout: 35_000 }),
+        context.alp(["--host", offer.url, "daemon", "status", "--json"], { timeout: 35_000 }),
+        context.alp(["--host", offer.url, "ls", "--json"], { timeout: 35_000 }),
       ]);
       expect(status.exitCode, status.stdout || status.stderr).toBe(0);
       expect(JSON.parse(status.stdout).connectedDaemon).toBe("reachable");

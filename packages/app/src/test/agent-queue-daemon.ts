@@ -1,8 +1,4 @@
-import {
-  AgentQueueCollection,
-  type PaseoAgentQueueItem,
-  type PaseoAgentQueueState,
-} from "@alp/client";
+import { AgentQueueCollection, type AlpAgentQueueItem, type AlpAgentQueueState } from "@alp/client";
 import {
   connectDaemonClient,
   createMemoryCollectionBackend,
@@ -14,10 +10,7 @@ import {
   type SyncTestRoute,
 } from "./sync-host";
 
-export function queuedItem(
-  id: string,
-  patch: Partial<PaseoAgentQueueItem> = {},
-): PaseoAgentQueueItem {
+export function queuedItem(id: string, patch: Partial<AlpAgentQueueItem> = {}): AlpAgentQueueItem {
   return {
     id,
     seq: 1,
@@ -30,7 +23,7 @@ export function queuedItem(
   };
 }
 
-export function queueOf(...ids: string[]): PaseoAgentQueueState {
+export function queueOf(...ids: string[]): AlpAgentQueueState {
   return { held: false, items: ids.map((id, index) => queuedItem(id, { seq: index + 1 })) };
 }
 
@@ -65,7 +58,7 @@ function commandRoute(
  * deltas and subscription lifetimes end to end.
  */
 export async function startAgentQueueDaemon(options: { features?: Record<string, boolean> } = {}) {
-  const queues = new Map<string, PaseoAgentQueueState>();
+  const queues = new Map<string, AlpAgentQueueState>();
   const subscribed = new Set<string>();
   let syncFailure: string | null = null;
   let withdrawRefusal: "not_found" | "already_dispatching" | null = null;
@@ -167,7 +160,7 @@ export async function startAgentQueueDaemon(options: { features?: Record<string,
     /** Agents whose queue some client holds a live subscription to. */
     liveSubscriptions: () => [...subscribed],
     /** Replaces an agent's queue. Subscribers get only what changed. */
-    async publish(agentId: string, state: PaseoAgentQueueState) {
+    async publish(agentId: string, state: AlpAgentQueueState) {
       queues.set(agentId, state);
       await backend.notifyChanged({ agentId });
     },

@@ -88,8 +88,8 @@ downloadTest(
   async () => {
     const logger = pino({ level: "silent" });
 
-    const paseoHomeRoot = mkdtempSync(path.join(tmpdir(), "paseo-speech-download-"));
-    const modelsDir = path.join(paseoHomeRoot, ".alp", "models", "local-speech");
+    const alpHomeRoot = mkdtempSync(path.join(tmpdir(), "alp-speech-download-"));
+    const modelsDir = path.join(alpHomeRoot, ".alp", "models", "local-speech");
 
     await ensureSherpaOnnxModels({
       modelsDir,
@@ -98,7 +98,7 @@ downloadTest(
     });
 
     const ctx = await createDaemonTestContext({
-      paseoHomeRoot,
+      alpHomeRoot,
       dictationFinalTimeoutMs: 8000,
       speech: {
         providers: {

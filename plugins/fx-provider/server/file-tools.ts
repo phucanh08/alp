@@ -3,7 +3,7 @@ import type { AcpToolCallSnapshot, AcpTransformer } from "@alp/plugin/server/acp
 type ToolInput = AcpToolCallSnapshot["input"];
 
 // fx names its file arguments for the model (`path`, `old_string`), so its file tools need the
-// argument names Paseo's edit rows read. The adapter reapplies this to each update of a call.
+// argument names Alp's edit rows read. The adapter reapplies this to each update of a call.
 export const fileToolTransformer: AcpTransformer = {
   toolCall(toolCall) {
     const input = toEditRowInput(toolCall.name, toolCall.input);

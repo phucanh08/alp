@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 
-import { isPaseoOwnedWorktreeCwd } from "../../utils/worktree.js";
+import { isAlpOwnedWorktreeCwd } from "../../utils/worktree.js";
 import {
   archiveByScope,
   resolveWorkspaceIdAtPath,
@@ -8,25 +8,22 @@ import {
   type ArchiveResult,
   type ArchiveScope,
 } from "../workspace-archive-service.js";
-import type {
-  CreatePaseoWorktreeInput,
-  CreatePaseoWorktreeResult,
-} from "../paseo-worktree-service.js";
+import type { CreateAlpWorktreeInput, CreateAlpWorktreeResult } from "../alp-worktree-service.js";
 import { toWorktreeWireError, type WorktreeWireError } from "../worktree-errors.js";
 import type { WorkspaceGitService, WorkspaceGitWorktreeInfo } from "../workspace-git-service.js";
 
-export interface ListPaseoWorktreesCommandDependencies {
+export interface ListAlpWorktreesCommandDependencies {
   workspaceGitService: Pick<WorkspaceGitService, "listWorktrees">;
 }
 
-export interface ListPaseoWorktreesCommandInput {
+export interface ListAlpWorktreesCommandInput {
   cwd: string;
   reason?: string;
 }
 
-export async function listPaseoWorktreesCommand(
-  dependencies: ListPaseoWorktreesCommandDependencies,
-  input: ListPaseoWorktreesCommandInput,
+export async function listAlpWorktreesCommand(
+  dependencies: ListAlpWorktreesCommandDependencies,
+  input: ListAlpWorktreesCommandInput,
 ): Promise<WorkspaceGitWorktreeInfo[]> {
   if (input.reason) {
     return dependencies.workspaceGitService.listWorktrees(input.cwd, { reason: input.reason });
@@ -34,24 +31,24 @@ export async function listPaseoWorktreesCommand(
   return dependencies.workspaceGitService.listWorktrees(input.cwd);
 }
 
-type CreatePaseoWorktreeWorkflow<Result extends CreatePaseoWorktreeResult> = (
-  input: CreatePaseoWorktreeInput,
+type CreateAlpWorktreeWorkflow<Result extends CreateAlpWorktreeResult> = (
+  input: CreateAlpWorktreeInput,
 ) => Promise<Result>;
 
-export interface CreatePaseoWorktreeCommandDependencies<
-  Result extends CreatePaseoWorktreeResult = CreatePaseoWorktreeResult,
+export interface CreateAlpWorktreeCommandDependencies<
+  Result extends CreateAlpWorktreeResult = CreateAlpWorktreeResult,
 > {
-  paseoHome?: string;
+  alpHome?: string;
   worktreesRoot?: string;
-  createPaseoWorktreeWorkflow?: CreatePaseoWorktreeWorkflow<Result>;
+  createAlpWorktreeWorkflow?: CreateAlpWorktreeWorkflow<Result>;
 }
 
-export type CreatePaseoWorktreeCommandInput = Omit<CreatePaseoWorktreeInput, "paseoHome"> & {
-  paseoHome?: string;
+export type CreateAlpWorktreeCommandInput = Omit<CreateAlpWorktreeInput, "alpHome"> & {
+  alpHome?: string;
   worktreesRoot?: string;
 };
 
-export type CreatePaseoWorktreeCommandResult<Result extends CreatePaseoWorktreeResult> =
+export type CreateAlpWorktreeCommandResult<Result extends CreateAlpWorktreeResult> =
   | {
       ok: true;
       createdWorktree: Result;
@@ -62,19 +59,19 @@ export type CreatePaseoWorktreeCommandResult<Result extends CreatePaseoWorktreeR
       cause: unknown;
     };
 
-export async function createPaseoWorktreeCommand<Result extends CreatePaseoWorktreeResult>(
-  dependencies: CreatePaseoWorktreeCommandDependencies<Result>,
-  input: CreatePaseoWorktreeCommandInput,
-): Promise<CreatePaseoWorktreeCommandResult<Result>> {
+export async function createAlpWorktreeCommand<Result extends CreateAlpWorktreeResult>(
+  dependencies: CreateAlpWorktreeCommandDependencies<Result>,
+  input: CreateAlpWorktreeCommandInput,
+): Promise<CreateAlpWorktreeCommandResult<Result>> {
   try {
-    if (!dependencies.createPaseoWorktreeWorkflow) {
-      throw new Error("Paseo worktree service is not configured");
+    if (!dependencies.createAlpWorktreeWorkflow) {
+      throw new Error("Alp worktree service is not configured");
     }
 
-    const createdWorktree = await dependencies.createPaseoWorktreeWorkflow({
+    const createdWorktree = await dependencies.createAlpWorktreeWorkflow({
       ...input,
 
-      paseoHome: input.paseoHome ?? dependencies.paseoHome,
+      alpHome: input.alpHome ?? dependencies.alpHome,
       worktreesRoot: input.worktreesRoot ?? dependencies.worktreesRoot,
     });
     return { ok: true, createdWorktree };
@@ -126,9 +123,9 @@ export async function archiveCommand(
 ): Promise<ArchiveCommandResult> {
   const targetPath = await resolveArchiveTarget(dependencies, input);
   const scope = input.scope ?? "workspace";
-  const ownership = await isPaseoOwnedWorktreeCwd(targetPath, {
-    paseoHome: dependencies.paseoHome,
-    worktreesRoot: dependencies.paseoWorktreesBaseRoot,
+  const ownership = await isAlpOwnedWorktreeCwd(targetPath, {
+    alpHome: dependencies.alpHome,
+    worktreesRoot: dependencies.alpWorktreesBaseRoot,
   });
 
   if (scope === "worktree") {
@@ -136,7 +133,7 @@ export async function archiveCommand(
       return {
         ok: false,
         code: "NOT_ALLOWED",
-        message: "Worktree is not a Paseo-owned worktree",
+        message: "Worktree is not a Alp-owned worktree",
         removedAgents: [],
       };
     }
@@ -204,7 +201,7 @@ async function resolveArchiveTarget(
     const worktrees = await dependencies.workspaceGitService.listWorktrees(repoRoot);
     const match = worktrees.find((entry) => entry.branchName === input.branchName);
     if (!match) {
-      throw new Error(`Paseo worktree not found for branch ${input.branchName}`);
+      throw new Error(`Alp worktree not found for branch ${input.branchName}`);
     }
     return match.path;
   }
@@ -226,8 +223,8 @@ async function resolveWorktreeSlugPath(
     const found = worktrees.map((entry) => basename(entry.path));
     throw new Error(
       found.length > 0
-        ? `Paseo worktree not found for slug ${worktreeSlug}: found ${found.join(", ")}`
-        : `Paseo worktree not found for slug ${worktreeSlug}`,
+        ? `Alp worktree not found for slug ${worktreeSlug}: found ${found.join(", ")}`
+        : `Alp worktree not found for slug ${worktreeSlug}`,
     );
   }
   return match.path;

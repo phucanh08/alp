@@ -362,9 +362,9 @@ describe("terminal-session-controller legacy terminal creation", () => {
   });
 });
 
-describe("terminal-session-controller with terminals held by a newer Paseo", () => {
+describe("terminal-session-controller with terminals held by a newer Alp", () => {
   const incompatible = new TerminalWorkerIncompatibleError({
-    paseoVersion: "9.9.9",
+    alpVersion: "9.9.9",
     protocolVersion: 7,
   });
 

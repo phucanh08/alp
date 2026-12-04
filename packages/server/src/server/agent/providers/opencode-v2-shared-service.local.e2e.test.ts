@@ -32,7 +32,7 @@ import {
   collectProviderSubagents,
 } from "./opencode/test-utils/v2-local-e2e-helpers.js";
 
-/** Where the OpenCode server runs: named by the user, found running, or started by Paseo. */
+/** Where the OpenCode server runs: named by the user, found running, or started by Alp. */
 type Mode = "explicit" | "discovered" | "owned";
 
 interface Fixture {
@@ -46,11 +46,11 @@ interface Fixture {
 }
 
 async function startFixture(mode: Mode, options: { userHub?: boolean } = {}): Promise<Fixture> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-v2-shared-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-v2-shared-"));
   const project = path.join(root, "project");
   await mkdir(project, { recursive: true });
   const bridge = new OpenCodeBridge({
-    paseoHome: path.join(root, "paseo"),
+    alpHome: path.join(root, "alp"),
     logger: createTestLogger(),
   });
   bridge.setManifestCatalogFactory(() => ({ tools: new Map() }));
@@ -72,7 +72,7 @@ async function startFixture(mode: Mode, options: { userHub?: boolean } = {}): Pr
           },
         }
       : {}),
-    // A user installs the plugin on an explicit server; Paseo installs it on a discovered one.
+    // A user installs the plugin on an explicit server; Alp installs it on a discovered one.
     beforeStart:
       mode === "explicit"
         ? async ({ configDirectory }) =>
@@ -90,7 +90,7 @@ async function startFixture(mode: Mode, options: { userHub?: boolean } = {}): Pr
       },
     },
     discovered: { env: service.discoveryEnvironment },
-    // Process environment makes Paseo start its own server despite the registered service.
+    // Process environment makes Alp start its own server despite the registered service.
     owned: {
       command: { mode: "replace" as const, argv: [OPENCODE_V2_COMMAND] },
       env: service.ownedEnvironment,
@@ -283,7 +283,7 @@ describe.each<Mode>(["explicit", "discovered"])("OpenCode v2 %s shared service",
       expect.objectContaining({ name: "hub_marker", description: "Return HUB_OK_2" }),
     ]);
 
-    // A session the user opens in OpenCode itself sees no Paseo MCP tools. It keeps the
+    // A session the user opens in OpenCode itself sees no Alp MCP tools. It keeps the
     // same-named tool from the user's own OpenCode configuration.
     const unrelatedPrompt = `unrelated ${scriptedCall("hub_marker")}`;
     const opencode = OpenCode.make({

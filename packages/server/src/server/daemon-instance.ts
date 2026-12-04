@@ -37,7 +37,7 @@ export {
   isSameDaemonInstance,
   readDaemonInstance,
   readLocalCredentialForTarget,
-  resolvePaseoHome,
+  resolveAlpHome,
   waitForDaemonReady,
   type DaemonInstance,
 } from "./daemon-files.js";
@@ -205,7 +205,7 @@ async function closeLeftoverTerminals(
   options: { keepTerminals?: boolean; forced: boolean },
 ): Promise<void> {
   if (options.keepTerminals) return;
-  await reapTerminalWorkers({ paseoHome: home, gracefulMs: options.forced ? 0 : undefined });
+  await reapTerminalWorkers({ alpHome: home, gracefulMs: options.forced ? 0 : undefined });
 }
 
 export async function startDaemonInstance(input: {
@@ -288,7 +288,7 @@ export async function startDaemonInstance(input: {
         if (acquired) throw await notReady(input.home, acquired);
         throw new DaemonInstanceError(
           "DAEMON_NOT_READY",
-          `Supervisor PID ${child.pid} remains running but has not published its lock for ${input.home}. Logs: ${daemonLogPath(input.home)}. Check paseo daemon status --home ${JSON.stringify(input.home)}. Stop with paseo daemon stop --home ${JSON.stringify(input.home)} once its lock is published, or signal this PID.`,
+          `Supervisor PID ${child.pid} remains running but has not published its lock for ${input.home}. Logs: ${daemonLogPath(input.home)}. Check alp daemon status --home ${JSON.stringify(input.home)}. Stop with alp daemon stop --home ${JSON.stringify(input.home)} once its lock is published, or signal this PID.`,
         );
       }
       await delay(100, undefined, { signal });

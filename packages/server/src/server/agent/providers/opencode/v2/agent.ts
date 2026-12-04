@@ -78,7 +78,7 @@ export class OpenCodeV2AgentClient implements AgentClient {
   private readonly connections = new Map<string, V2Connection>();
   constructor(private readonly options: V2AgentOptions) {
     const bridge = options.bridge;
-    this.capabilities = { ...V2_CAPABILITIES, supportsNativePaseoTools: Boolean(bridge) };
+    this.capabilities = { ...V2_CAPABILITIES, supportsNativeAlpTools: Boolean(bridge) };
     this.runtime =
       options.runtime ??
       new V2Runtime({
@@ -107,7 +107,7 @@ export class OpenCodeV2AgentClient implements AgentClient {
         waitForLocationReady({ client: connection.client, location, signal: request.signal }),
       );
       if (options.force)
-        await activity("paseo.bridge.refresh", () =>
+        await activity("alp.bridge.refresh", () =>
           connection.refreshLocation(location.directory, request.signal),
         );
       const [models, agents, providers] = await Promise.all([
@@ -206,7 +206,7 @@ export class OpenCodeV2AgentClient implements AgentClient {
   }
   /**
    * Resolves what the session receives from its launch. OpenCode's own MCP servers are shared by
-   * a location, so Paseo hosts each session's servers itself, before OpenCode sees the session.
+   * a location, so Alp hosts each session's servers itself, before OpenCode sees the session.
    */
   private async prepareLaunch(
     config: AgentSessionConfig,
@@ -222,7 +222,7 @@ export class OpenCodeV2AgentClient implements AgentClient {
     if (historyOnly || Object.keys(servers).length === 0)
       return { launch, environment, harnessEnvironment };
     if (!this.options.bridge)
-      throw new Error("OpenCode MCP servers require the Paseo tool bridge, which is not running");
+      throw new Error("OpenCode MCP servers require the Alp tool bridge, which is not running");
     const mcp = await SessionMcp.connect({
       servers,
       cwd: config.cwd,
@@ -283,7 +283,7 @@ export class OpenCodeV2AgentClient implements AgentClient {
       config,
       logger: this.options.logger,
       persist,
-      requiresPaseoPlugin: Boolean(bridge),
+      requiresAlpPlugin: Boolean(bridge),
       environment,
       harnessEnvironment,
       mcp,

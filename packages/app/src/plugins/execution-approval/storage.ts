@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { readValidatedJson, type ValidatedStorage } from "@/storage/validated-storage";
 
-export const PLUGIN_EXECUTION_APPROVALS_STORAGE_KEY = "@paseo:plugin-execution-approvals";
-export const PLUGIN_EXECUTION_BYPASS_STORAGE_KEY = "@paseo:plugin-execution-approval-bypass";
+export const PLUGIN_EXECUTION_APPROVALS_STORAGE_KEY = "@alp:plugin-execution-approvals";
+export const PLUGIN_EXECUTION_BYPASS_STORAGE_KEY = "@alp:plugin-execution-approval-bypass";
 
 export const PluginExecutionDecisionSchema = z.enum(["approved", "declined"]);
 export type PluginExecutionDecision = z.infer<typeof PluginExecutionDecisionSchema>;

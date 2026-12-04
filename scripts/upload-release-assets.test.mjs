@@ -46,9 +46,9 @@ test("gives up after the attempt limit and reports failure", async () => {
 
 test("collects release files and skips manifests", () => {
   const files = collectAssets("/release", {
-    readDir: () => ["Paseo.dmg", "beta-mac.yml", "Paseo.zip", "nested"],
+    readDir: () => ["Alp.dmg", "beta-mac.yml", "Alp.zip", "nested"],
     stat: (file) => ({ isFile: () => !file.endsWith("nested") }),
   });
 
-  assert.deepEqual(files, ["/release/Paseo.dmg", "/release/Paseo.zip"]);
+  assert.deepEqual(files, ["/release/Alp.dmg", "/release/Alp.zip"]);
 });

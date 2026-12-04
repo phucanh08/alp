@@ -18,14 +18,14 @@ import {
   type WorkspaceRegistry,
 } from "../../workspace-registry.js";
 import type { WorkspaceGitService } from "../../workspace-git-service.js";
-import type { CreatePaseoWorktreeWorkflowResult } from "../../worktree-session.js";
+import type { CreateAlpWorktreeWorkflowResult } from "../../worktree-session.js";
 import { deriveProjectKey } from "../../project-key.js";
 import { areEquivalentPaths, createRealpathAwarePathMatcher } from "../../../utils/path.js";
 import type { UntrustedWorkspaceSource } from "../../workspace-automation-gate.js";
-import { readPaseoWorktreeMetadata } from "../../../utils/worktree-metadata.js";
+import { readAlpWorktreeMetadata } from "../../../utils/worktree-metadata.js";
 
 export interface ResolveOrCreateWorkspaceIdInput {
-  createdWorktree: CreatePaseoWorktreeWorkflowResult | null;
+  createdWorktree: CreateAlpWorktreeWorkflowResult | null;
   requestedWorkspaceId?: string;
   cwd: string;
   initialTitle: string | null;
@@ -289,7 +289,7 @@ export function createWorkspaceProvisioningService(deps: {
     const create = async () => {
       const baseMetadata =
         checkout.isGit && checkout.isPaseoOwnedWorktree
-          ? await readPaseoWorktreeMetadata(checkout.worktreeRoot ?? normalizedCwd)
+          ? await readAlpWorktreeMetadata(checkout.worktreeRoot ?? normalizedCwd)
           : null;
       const checkoutRoot = checkout.worktreeRoot ?? normalizedCwd;
       const { untrustedSource: inheritedUntrustedSource } = await resolveCheckoutUntrustedSource(
@@ -471,7 +471,7 @@ export function createWorkspaceProvisioningService(deps: {
   ): Promise<{ hasEvidence: boolean; untrustedSource: UntrustedWorkspaceSource | undefined }> {
     const metadataUntrustedSource =
       knownMetadataUntrustedSource ??
-      (await readPaseoWorktreeMetadata(checkoutRoot).catch(() => null))?.untrustedSource;
+      (await readAlpWorktreeMetadata(checkoutRoot).catch(() => null))?.untrustedSource;
     if (metadataUntrustedSource) {
       return { hasEvidence: true, untrustedSource: metadataUntrustedSource };
     }

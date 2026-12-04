@@ -85,7 +85,7 @@ describe("buildConnectedClientsSnapshot", () => {
     expect(snapshot.sessions[1]).toMatchObject({
       principalId: "hub:dmn_1",
       clientType: "hub",
-      name: "Paseo Hub",
+      name: "Alp Hub",
       transport: "hub",
       permissions: ["hub.execute", "workspace.read"],
     });
@@ -307,7 +307,7 @@ describe("buildConnectedClientsSnapshot", () => {
           peer: "external",
           remoteAddress: "192.168.1.25",
           userAgent:
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Paseo/0.18.2 Chrome/130.0.0.0 Electron/33.2.0 Safari/537.36",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Alp/0.18.2 Chrome/130.0.0.0 Electron/33.2.0 Safari/537.36",
         },
       }),
     ]);

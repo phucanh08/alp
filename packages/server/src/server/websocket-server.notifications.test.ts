@@ -126,7 +126,7 @@ function createServer(
     createStub<AgentManager>(agentManager),
     createStub<AgentStorage>({}),
     createStub<DownloadTokenStore>({}),
-    "/tmp/paseo-test",
+    "/tmp/alp-test",
     createStub<DaemonConfigStore>(daemonConfigStore),
     null,
     { allowedOrigins: new Set() },
@@ -400,7 +400,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
   });
 
   it("filters agent finished, permission, and error pushes per token preferences", async () => {
-    const home = mkdtempSync(path.join(tmpdir(), "paseo-ws-agent-prefs-"));
+    const home = mkdtempSync(path.join(tmpdir(), "alp-ws-agent-prefs-"));
     try {
       const deliveries: Array<{ tokens: string[]; payload: PushPayload }> = [];
       const realPush = createPushNotifications({

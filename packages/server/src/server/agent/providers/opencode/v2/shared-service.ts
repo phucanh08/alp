@@ -8,7 +8,7 @@ import type { OpenCodeBridge } from "../bridge.js";
 import { validateOpenCodeResponse } from "./http-response.js";
 import { resolveOpenCodeHomeDir } from "../paths.js";
 import { openCodeConfigDirectory, provisionLocalBridge } from "./bridge-provisioning.js";
-import { awaitPaseoPlugin } from "./readiness.js";
+import { awaitAlpPlugin } from "./readiness.js";
 import {
   compatibleVersion,
   isLocalOpenCodeHost,
@@ -57,7 +57,7 @@ export async function connectSharedService(
       try {
         response = await fetch(request, { ...init, signal });
       } catch (error) {
-        // Paseo does not own this process, so a refused connection is its only exit signal.
+        // Alp does not own this process, so a refused connection is its only exit signal.
         if (isConnectionRefused(error)) markExited(error);
         throw error;
       }
@@ -153,7 +153,7 @@ function validateBridgeAddress(
   const hostname = new URL(selection.server.url).hostname;
   if (bridge && selection.kind === "explicit" && !advertised && !isLocalOpenCodeHost(hostname))
     throw new Error(
-      "Remote OpenCode requires ALP_OPENCODE_BRIDGE_URL pointing to a reachable Paseo bridge tunnel and the Paseo plugin installed on the server",
+      "Remote OpenCode requires ALP_OPENCODE_BRIDGE_URL pointing to a reachable Alp bridge tunnel and the Alp plugin installed on the server",
     );
 }
 
@@ -174,25 +174,25 @@ export function bridgeBindings(
       const location = { directory: cwd };
       let result: Awaited<ReturnType<typeof client.rpc.call>>;
       try {
-        await awaitPaseoPlugin({ client, location });
+        await awaitAlpPlugin({ client, location });
         result = await client.rpc.call({
           location,
-          rpcID: "paseo.bridge",
+          rpcID: "alp.bridge",
           method: "bind",
           input: { sessionID: sessionId, ...bridge.sharedV2Connection(advertised) },
         });
       } catch (error) {
         throw new Error(
-          `Cannot connect the Paseo tool bridge to OpenCode. Install the plugin from ${pluginDirectory ?? "Paseo's runtime directory"} and configure a reachable bridge URL: ${error instanceof Error ? error.message : String(error)}`,
+          `Cannot connect the Alp tool bridge to OpenCode. Install the plugin from ${pluginDirectory ?? "Alp's runtime directory"} and configure a reachable bridge URL: ${error instanceof Error ? error.message : String(error)}`,
           { cause: error },
         );
       }
       const output = result.output as BindOutput | undefined;
       if (output?.error !== undefined) throw new Error(String(output.error));
-      // An OpenCode older than 2.0.29, or a plugin from an older Paseo, ignores MCP tools.
+      // An OpenCode older than 2.0.29, or a plugin from an older Alp, ignores MCP tools.
       if (bridge.hasMcpTools(sessionId) && output?.features?.mcpTools !== true)
         throw new Error(
-          `This OpenCode server cannot run the agent's MCP servers. Update OpenCode to 2.0.29 or newer${pluginDirectory ? `, install the Paseo plugin from ${pluginDirectory}, and restart the server` : ""}.`,
+          `This OpenCode server cannot run the agent's MCP servers. Update OpenCode to 2.0.29 or newer${pluginDirectory ? `, install the Alp plugin from ${pluginDirectory}, and restart the server` : ""}.`,
         );
     },
     unbindSession: async (sessionId, cwd) => {
@@ -200,7 +200,7 @@ export function bridgeBindings(
         await client.rpc.call(
           {
             location: { directory: cwd },
-            rpcID: "paseo.bridge",
+            rpcID: "alp.bridge",
             method: "unbind",
             input: { sessionID: sessionId, ...bridge.sharedV2Connection(advertised) },
           },
@@ -210,9 +210,9 @@ export function bridgeBindings(
     refreshLocation: async (cwd, signal) => {
       if (!bridge) return;
       const location = { directory: cwd };
-      await awaitPaseoPlugin({ client, location, signal });
+      await awaitAlpPlugin({ client, location, signal });
       await client.rpc.call(
-        { location, rpcID: "paseo.bridge", method: "refresh", input: {} },
+        { location, rpcID: "alp.bridge", method: "refresh", input: {} },
         { signal },
       );
     },

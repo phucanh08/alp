@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
 
           owner="$(printf '%s' "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          image="ghcr.io/${owner}/paseo"
+          image="ghcr.io/${owner}/alp"
           package_version="$(node -p "require('./package.json').version")"
           install_version="${INPUT_ALP_VERSION:-${package_version}}"
           publish=false
@@ -134,8 +134,8 @@ jobs:
           tags: ${{ needs.setup.outputs.check_tag }}
           push: false
           provenance: false
-          cache-from: type=gha,scope=paseo
-          cache-to: type=gha,scope=paseo,mode=max
+          cache-from: type=gha,scope=alp
+          cache-to: type=gha,scope=alp,mode=max
 
   publish:
     needs: setup
@@ -167,5 +167,5 @@ jobs:
           tags: ${{ needs.setup.outputs.publish_tags }}
           push: true
           provenance: false
-          cache-from: type=gha,scope=paseo
-          cache-to: type=gha,scope=paseo,mode=max
+          cache-from: type=gha,scope=alp
+          cache-to: type=gha,scope=alp,mode=max

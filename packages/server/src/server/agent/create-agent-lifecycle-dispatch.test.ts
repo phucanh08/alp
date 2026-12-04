@@ -51,16 +51,16 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
   const tempDir = mkdtempSync(path.join(tmpdir(), "lifecycle-dispatch-"));
   cleanupPaths.push(tempDir);
   const repoDir = path.join(tempDir, "repo");
-  const paseoHome = path.join(tempDir, ".alp");
+  const alpHome = path.join(tempDir, ".alp");
   mkdirSync(repoDir, { recursive: true });
   execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
-  execFileSync("git", ["config", "user.email", "test@getpaseo.local"], {
+  execFileSync("git", ["config", "user.email", "test@getalp.local"], {
     cwd: repoDir,
     stdio: "pipe",
   });
-  execFileSync("git", ["config", "user.name", "Paseo Test"], { cwd: repoDir, stdio: "pipe" });
+  execFileSync("git", ["config", "user.name", "Alp Test"], { cwd: repoDir, stdio: "pipe" });
   writeFileSync(
-    path.join(repoDir, "paseo.json"),
+    path.join(repoDir, "alp.json"),
     JSON.stringify({
       worktree: {
         teardown: [
@@ -78,7 +78,7 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
     cwd: repoDir,
     worktreeSlug: slug,
     source: { kind: "branch-off", baseBranch: "main", branchName: slug },
-    paseoHome,
+    alpHome,
   });
   const workspace: PersistedWorkspaceRecord = {
     workspaceId: `ws-${slug}`,
@@ -95,7 +95,7 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
     kind: "change_request" as const,
     forge: "github",
     number: 99,
-    headRepository: "contributor/paseo",
+    headRepository: "contributor/alp",
   };
   const assertWorkspaceAutomationAllowed = vi.fn(async (id: string) => {
     if (id === workspace.workspaceId) {
@@ -113,7 +113,7 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
     archiveSnapshot: vi.fn(async () => ({})),
   } as unknown as AgentManager;
   const dispatch = new CreateAgentLifecycleDispatch({
-    paseoHome,
+    alpHome,
     getWorkspace: async (id) => (id === workspace.workspaceId ? workspace : null),
     assertWorkspaceAutomationAllowed,
     isCheckoutUntrusted: async () => false,
@@ -124,7 +124,7 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
       getSnapshot: vi.fn(async () => null),
       invalidateWorktrees: () => {},
     } as unknown as WorkspaceGitService,
-    createPaseoWorktreeWorkflow: vi.fn(),
+    createAlpWorktreeWorkflow: vi.fn(),
     archiveAgentForClose: vi.fn(async () => undefined),
     findWorkspaceIdForCwd: async () => workspace.workspaceId,
     listActiveWorkspaces: async () => activeWorkspaces.filter((w) => !archived.has(w.workspaceId)),

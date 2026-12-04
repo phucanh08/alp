@@ -105,9 +105,9 @@ import { asInternals as castInternals, createStub } from "../../test-utils/class
 import { AgentManager } from "../agent-manager.js";
 import { AgentStorage } from "../agent-storage.js";
 import { buildProviderRegistry } from "../provider-registry.js";
-import { isolatePaseoHome } from "../../../test-utils/isolated-paseo-home.js";
+import { isolateAlpHome } from "../../../test-utils/isolated-alp-home.js";
 
-isolatePaseoHome();
+isolateAlpHome();
 
 interface CollaborationModeRecord {
   name: string;
@@ -220,7 +220,7 @@ async function startPublicSteeringSession(
     commandName: string;
     args?: string;
   } | null>,
-): Promise<{ session: AgentSession; paseoTurnId: string }> {
+): Promise<{ session: AgentSession; alpTurnId: string }> {
   const session = new CodexAppServerAgentSession(
     createConfig({ cwd: "/workspace/project" }),
     null,
@@ -233,7 +233,7 @@ async function startPublicSteeringSession(
   appServer.startsTurn({ threadId: "thread-1", turnId: "native-A" });
   await new Promise<void>((resolve) => setImmediate(resolve));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  return { session, paseoTurnId: started.turnId };
+  return { session, alpTurnId: started.turnId };
 }
 
 function deferred<T>() {
@@ -358,13 +358,13 @@ describe("Codex active-turn steering admission", () => {
     const appServer = createFakeCodexAppServer({
       "turn/steer": () => ({ turn: { id: "native-A" } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     castInternals<{ emitSyntheticPlanApprovalRequest: (planText: string) => void }>(
       session,
     ).emitSyntheticPlanApprovalRequest("Ship the thing");
 
     await expect(
-      session.steerActiveTurn!("background notification", { expectedTurnId: paseoTurnId }),
+      session.steerActiveTurn!("background notification", { expectedTurnId: alpTurnId }),
     ).resolves.toEqual({ status: "accepted" });
     expect(session.getPendingPermissions()).toHaveLength(1);
 
@@ -378,7 +378,7 @@ describe("Codex active-turn steering admission", () => {
     const appServer = createFakeCodexAppServer({
       "turn/steer": () => ({ turn: { id: "native-A" } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     const events: AgentStreamEvent[] = [];
     session.subscribe((event) => events.push(event));
 
@@ -435,7 +435,7 @@ describe("Codex active-turn steering admission", () => {
 
     await expect(
       session.steerActiveTurn!("review this instead", {
-        expectedTurnId: paseoTurnId,
+        expectedTurnId: alpTurnId,
         clearPendingPermissions: true,
       }),
     ).resolves.toEqual({ status: "accepted" });
@@ -471,14 +471,14 @@ describe("Codex active-turn steering admission", () => {
     const commandResolution = deferred<{ commandName: string } | null>();
     const resolverEntered = deferred<void>();
     const appServer = createFakeCodexAppServer();
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer, async (prompt) => {
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer, async (prompt) => {
       if (prompt !== "/held") return null;
       resolverEntered.resolve();
       return commandResolution.promise;
     });
 
     const steer = session.steerActiveTurn!("/held", {
-      expectedTurnId: paseoTurnId,
+      expectedTurnId: alpTurnId,
       clientMessageId: "steer-A",
     });
     await resolverEntered.promise;
@@ -492,7 +492,7 @@ describe("Codex active-turn steering admission", () => {
     commandResolution.resolve(null);
 
     await expect(steer).resolves.toEqual({ status: "unavailable" });
-    expect(startedB.turnId).not.toBe(paseoTurnId);
+    expect(startedB.turnId).not.toBe(alpTurnId);
     expect(appServer.requests().filter((request) => request.method === "turn/steer")).toEqual([]);
     await session.close();
     appServer.assertNoErrors();
@@ -527,9 +527,9 @@ describe("Codex active-turn steering admission", () => {
     const appServer = createFakeCodexAppServer({
       "turn/steer": () => ({ __jsonRpcError: { code, message, ...(data ? { data } : {}) } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     const steer = session.steerActiveTurn!("follow up", {
-      expectedTurnId: paseoTurnId,
+      expectedTurnId: alpTurnId,
       clientMessageId: "steer-frame",
     });
     if (expected === "unavailable") {
@@ -547,10 +547,10 @@ describe("Codex active-turn steering admission", () => {
         __jsonRpcError: { code: -32000, message: "connection lost" },
       }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     await expect(
       session.steerActiveTurn!("follow up", {
-        expectedTurnId: paseoTurnId,
+        expectedTurnId: alpTurnId,
         clientMessageId: "steer-transport",
       }),
     ).rejects.toThrow("connection lost");
@@ -561,9 +561,9 @@ describe("Codex active-turn steering admission", () => {
     const appServer = createFakeCodexAppServer({
       "turn/steer": () => new Promise<void>(() => undefined),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     const steer = session.steerActiveTurn!("follow up", {
-      expectedTurnId: paseoTurnId,
+      expectedTurnId: alpTurnId,
       clientMessageId: "steer-disconnect",
     });
     await appServer.waitForRequest("turn/steer");
@@ -750,7 +750,7 @@ function createReopenableCodexAgent(threads: Record<string, unknown[]>, registry
         .requests()
         .map((request) => request.method)
         .filter((method) => typeof method === "string" && method.startsWith("thread/")),
-    // Cold-loads the agent, closes its runtime, and reopens it while Paseo keeps its timeline.
+    // Cold-loads the agent, closes its runtime, and reopens it while Alp keeps its timeline.
     async loadCloseAndReopen(): Promise<AgentTimelineItem[]> {
       await open();
       const projected = await manager.getTimeline(agentId);
@@ -1547,7 +1547,7 @@ describe("Codex app-server provider", () => {
       firstServer.requests().filter((request) => request.method === "thread/inject_items"),
     ).toEqual([]);
     const original = first.describePersistence()!;
-    expect(original.metadata).toHaveProperty("paseoInstructionReceipt");
+    expect(original.metadata).toHaveProperty("alpInstructionReceipt");
     await first.close();
 
     const changedServer = createFakeCodexAppServer(handlers);
@@ -1560,8 +1560,8 @@ describe("Codex app-server provider", () => {
     expect(injected).toHaveLength(1);
     expect(JSON.stringify(injected[0]?.params)).toContain("New plugin");
     const changedHandle = changed.describePersistence()!;
-    expect(changedHandle.metadata?.paseoInstructionReceipt).not.toEqual(
-      original.metadata?.paseoInstructionReceipt,
+    expect(changedHandle.metadata?.alpInstructionReceipt).not.toEqual(
+      original.metadata?.alpInstructionReceipt,
     );
     await changed.close();
 
@@ -1910,7 +1910,7 @@ describe("Codex app-server provider", () => {
     }
   });
 
-  test("auto-approves paseo speak tool during active voice sessions without restricting enabled_tools", async () => {
+  test("auto-approves alp speak tool during active voice sessions without restricting enabled_tools", async () => {
     const appServer = createFakeCodexAppServer();
     const session = await createProviderWithFakeAppServer(appServer).createSession(
       createConfig({
@@ -2538,7 +2538,7 @@ describe("Codex app-server provider", () => {
     await session.close();
   });
 
-  test("initializes Codex app-server without making Paseo the request originator", async () => {
+  test("initializes Codex app-server without making Alp the request originator", async () => {
     let initializeParams: unknown;
     const appServer = createFakeCodexAppServer({
       initialize: (params) => {
@@ -2803,7 +2803,7 @@ describe("Codex app-server provider", () => {
     await session.close();
   });
 
-  test("unarchives Codex when an active Paseo agent resumes an archived thread", async () => {
+  test("unarchives Codex when an active Alp agent resumes an archived thread", async () => {
     const threadRequests: string[] = [];
     let resumeAttempts = 0;
     const appServer = createFakeCodexAppServer({
@@ -2876,7 +2876,7 @@ describe("Codex app-server provider", () => {
     }
   });
 
-  test("reopening an agent whose timeline Paseo still holds does not read Codex history", async () => {
+  test("reopening an agent whose timeline Alp still holds does not read Codex history", async () => {
     const codex = createReopenableCodexAgent({
       "saved-thread": [
         { id: "turn-1", items: [codexUserItem("user-1", "Hello"), codexAgentItem("Hi there.")] },
@@ -2922,7 +2922,7 @@ describe("Codex app-server provider", () => {
         await codex.manager.resumeAgentFromPersistence(handle, codex.config, codex.agentId);
         await storage.flush();
         const saved = await storage.get(codex.agentId);
-        expect(saved?.persistence?.metadata?.paseoInstructionReceipt).toEqual(expect.any(Object));
+        expect(saved?.persistence?.metadata?.alpInstructionReceipt).toEqual(expect.any(Object));
         handle = saved!.persistence!;
         await codex.manager.closeAgent(codex.agentId);
       }
@@ -3234,7 +3234,7 @@ describe("Codex app-server provider", () => {
 
   test("rewinds a legacy conversation with a bounded fork on Codex without thread/rollback", async () => {
     const appServer = createFakeCodexAppServer({
-      initialize: () => ({ userAgent: "paseo/0.159.0 (Ubuntu 26.4.0; x86_64) (paseo; 0)" }),
+      initialize: () => ({ userAgent: "alp/0.159.0 (Ubuntu 26.4.0; x86_64) (alp; 0)" }),
       "thread/read": () => ({
         thread: { id: "thread-1", historyMode: "legacy", turns: [] },
       }),
@@ -3298,7 +3298,7 @@ describe("Codex app-server provider", () => {
 
   test("a steered prompt's rewind reports the native turn the fork removed, and the timeline keeps what Codex kept", async () => {
     const appServer = createFakeCodexAppServer({
-      initialize: () => ({ userAgent: "paseo/0.159.0 (Ubuntu 26.4.0; x86_64) (paseo; 0)" }),
+      initialize: () => ({ userAgent: "alp/0.159.0 (Ubuntu 26.4.0; x86_64) (alp; 0)" }),
       "thread/read": () => ({
         thread: { id: "thread-1", historyMode: "legacy", turns: [] },
       }),
@@ -3382,7 +3382,7 @@ describe("Codex app-server provider", () => {
   test("keeps a background terminal controllable on its original thread after rewind", async () => {
     let live = true;
     const appServer = createFakeCodexAppServer({
-      initialize: () => ({ userAgent: "paseo/0.159.0 (Ubuntu 26.4.0; x86_64) (paseo; 0)" }),
+      initialize: () => ({ userAgent: "alp/0.159.0 (Ubuntu 26.4.0; x86_64) (alp; 0)" }),
       "thread/read": () => ({ thread: { id: "thread-1", historyMode: "legacy", turns: [] } }),
       "thread/backgroundTerminals/list": (params) => {
         const threadId = (params as { threadId: string }).threadId;
@@ -3660,9 +3660,9 @@ describe("Codex app-server provider", () => {
       OPENAI_BASE_URL: "https://custom-relay.example.com",
     });
     expect(capturedThreadStartConfig(capturedRequests)).toEqual({
-      model_provider: "paseo:codex-iisb",
+      model_provider: "alp:codex-iisb",
       model_providers: {
-        "paseo:codex-iisb": {
+        "alp:codex-iisb": {
           name: "Custom Codex",
           base_url: "https://custom-relay.example.com/v1",
           env_key: "OPENAI_API_KEY",
@@ -3687,9 +3687,9 @@ describe("Codex app-server provider", () => {
     );
 
     expect(capturedThreadStartConfig(capturedRequests)).toEqual({
-      model_provider: "paseo:codex-custom",
+      model_provider: "alp:codex-custom",
       model_providers: {
-        "paseo:codex-custom": expect.objectContaining({
+        "alp:codex-custom": expect.objectContaining({
           base_url: "https://custom-relay.example.com/v1",
         }),
         "codex-custom": expect.objectContaining({
@@ -3705,9 +3705,9 @@ describe("Codex app-server provider", () => {
     const capturedRequests = await runCustomCodexProviderTurn("ollama", "https://ollama.com");
 
     expect(capturedThreadStartConfig(capturedRequests)).toEqual({
-      model_provider: "paseo:ollama",
+      model_provider: "alp:ollama",
       model_providers: {
-        "paseo:ollama": expect.objectContaining({
+        "alp:ollama": expect.objectContaining({
           base_url: "https://ollama.com/v1",
         }),
       },
@@ -4071,9 +4071,9 @@ describe("Codex app-server provider", () => {
               cwd: "/tmp/codex-question-test",
               skills: [
                 {
-                  name: "paseo-implement",
-                  description: "Execute an existing Paseo plan.",
-                  path: "/tmp/skills/paseo-implement/SKILL.md",
+                  name: "alp-implement",
+                  description: "Execute an existing Alp plan.",
+                  path: "/tmp/skills/alp-implement/SKILL.md",
                 },
               ],
               errors: [],
@@ -4093,7 +4093,7 @@ describe("Codex app-server provider", () => {
     session.activeForegroundTurnId = null;
     session.client = createStub<CodexClientLike>({ request });
 
-    await session.startTurn("/paseo-implement in a worktree, remember to use Claude for the UI");
+    await session.startTurn("/alp-implement in a worktree, remember to use Claude for the UI");
 
     const turnStartCall = request.mock.calls.find(([method]) => method === "turn/start");
     expect(turnStartCall?.[1]).toEqual(
@@ -4101,12 +4101,12 @@ describe("Codex app-server provider", () => {
         input: [
           {
             type: "skill",
-            name: "paseo-implement",
-            path: "/tmp/skills/paseo-implement/SKILL.md",
+            name: "alp-implement",
+            path: "/tmp/skills/alp-implement/SKILL.md",
           },
           {
             type: "text",
-            text: "$paseo-implement in a worktree, remember to use Claude for the UI",
+            text: "$alp-implement in a worktree, remember to use Claude for the UI",
             text_elements: [],
           },
         ],
@@ -4175,20 +4175,20 @@ describe("Codex app-server provider", () => {
   test("deduplicates Codex skill slash commands returned from multiple skill roots", async () => {
     const commands = await listCommandsFromFakeCodex([
       {
-        name: "paseo",
+        name: "alp",
         description: "Shared orchestration skill.",
-        path: "/Users/test/.agents/skills/paseo/SKILL.md",
+        path: "/Users/test/.agents/skills/alp/SKILL.md",
       },
       {
-        name: "paseo",
+        name: "alp",
         description: "Shared orchestration skill.",
-        path: "/Users/test/.codex/skills/paseo/SKILL.md",
+        path: "/Users/test/.codex/skills/alp/SKILL.md",
       },
     ]);
 
-    expect(commands.filter((command) => command.name === "paseo")).toEqual([
+    expect(commands.filter((command) => command.name === "alp")).toEqual([
       {
-        name: "paseo",
+        name: "alp",
         description: "Shared orchestration skill.",
         argumentHint: "",
         kind: "skill",
@@ -7818,7 +7818,7 @@ describe("Codex app-server provider", () => {
       item: {
         id: "image-view-1",
         type: "imageView",
-        path: "/tmp/paseo image.png",
+        path: "/tmp/alp image.png",
       },
     });
 
@@ -7829,7 +7829,7 @@ describe("Codex app-server provider", () => {
         turnId: "test-turn",
         item: {
           type: "assistant_message",
-          text: "\n\n![Image](file:///tmp/paseo%20image.png)\n\n",
+          text: "\n\n![Image](file:///tmp/alp%20image.png)\n\n",
         },
       },
     ]);
@@ -7896,7 +7896,7 @@ describe("Codex app-server provider", () => {
     expect(event.item.text).not.toContain("data:image");
     expect(event.item.text).not.toContain(ONE_BY_ONE_PNG_BASE64);
     const source = markdownImageSource(event.item.text);
-    expect(source).toMatch(/paseo-attachments(?:-[^\\/]+)?[\\/].+\.png$/);
+    expect(source).toMatch(/alp-attachments(?:-[^\\/]+)?[\\/].+\.png$/);
     expect(existsSync(source)).toBe(true);
     rmSync(source, { force: true });
   });
@@ -8012,7 +8012,7 @@ describe("Codex app-server provider", () => {
       }
       expect(JSON.stringify(events)).not.toContain(ONE_BY_ONE_PNG_BASE64);
       const source = markdownImageSource(imageEvent.item.text);
-      expect(source).toMatch(/paseo-attachments(?:-[^\\/]+)?[\\/].+\.png$/);
+      expect(source).toMatch(/alp-attachments(?:-[^\\/]+)?[\\/].+\.png$/);
       expect(existsSync(source)).toBe(true);
       rmSync(source, { force: true });
       appServer.assertNoErrors();
@@ -8772,13 +8772,13 @@ describe("Codex importable sessions", () => {
     {
       id: "new-custom-thread",
       cwd: "/workspace/project-a",
-      modelProvider: "paseo:my-codex",
+      modelProvider: "alp:my-codex",
       updatedAt: 3,
     },
     {
       id: "other-custom-thread",
       cwd: "/workspace/project-a",
-      modelProvider: "paseo-my-codex",
+      modelProvider: "alp-my-codex",
       updatedAt: 4,
     },
   ];
@@ -8812,7 +8812,7 @@ describe("Codex importable sessions", () => {
           {
             id: "custom-thread",
             cwd: "/workspace/project-a",
-            modelProvider: `paseo:${providerId}`,
+            modelProvider: `alp:${providerId}`,
           },
         ]),
       });

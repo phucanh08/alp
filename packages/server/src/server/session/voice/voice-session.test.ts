@@ -333,7 +333,7 @@ describe("VoiceSession streaming transcription", () => {
     host.reloadAgentSession = async (_agentId, _overrides, options) => {
       reloadOptions.push(options);
       throw new Error(
-        "Voice mode is unavailable for provider 'pi': the session does not expose Paseo's 'speak' tool",
+        "Voice mode is unavailable for provider 'pi': the session does not expose Alp's 'speak' tool",
       );
     };
     const voiceSession = new VoiceSession({
@@ -375,7 +375,7 @@ describe("VoiceSession streaming transcription", () => {
         agentId: null,
         accepted: false,
         error:
-          "Voice mode is unavailable for provider 'pi': the session does not expose Paseo's 'speak' tool",
+          "Voice mode is unavailable for provider 'pi': the session does not expose Alp's 'speak' tool",
       },
     });
   });

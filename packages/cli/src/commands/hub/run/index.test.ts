@@ -63,7 +63,7 @@ describe("Hub manual run", () => {
     assert.deepEqual(body, {
       projectSlug: "default",
       trigger: "deploy",
-      actor: "paseo-cli",
+      actor: "alp-cli",
       input: "",
     });
     assert.deepEqual(result.data, { ...dispatched(String(deliveryKey)), origin: hub.origin });
@@ -114,7 +114,7 @@ describe("Hub manual run", () => {
       env: { ALP_HUB_URL: hub.origin, ALP_HUB_API_KEY: "env-secret" },
       login: { origin: "https://other.test", credential: "stored-secret" },
     });
-    const directory = await mkdtemp(path.join(tmpdir(), "paseo-hub-run-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-hub-run-"));
     directories.push(directory);
     await writeFile(path.join(directory, "prompt.md"), "# Fix\n\nthe sync\n");
     cli.cwd = directory;
@@ -319,7 +319,7 @@ legacy_multistep:
     [
       problem(401, "unauthorized", "Authentication required"),
       "HUB_REQUEST_FAILED",
-      /paseo hub login http/u,
+      /alp hub login http/u,
     ],
     [
       problem(409, "dispatch_conflict", "Run not dispatched"),
@@ -357,7 +357,7 @@ legacy_multistep:
     const error = await rejectsWith(
       cli.run("deploy", undefined, { deliveryKey: "build-42" }),
       "HUB_NETWORK_ERROR",
-      /Could not reach Paseo Hub at http:\/\/127\.0\.0\.1:1/u,
+      /Could not reach Alp Hub at http:\/\/127\.0\.0\.1:1/u,
     );
 
     assert.match(error.details ?? "", /--delivery-key build-42/u);
@@ -380,7 +380,7 @@ legacy_multistep:
     await rejectsWith(
       cli.run("deploy", undefined),
       "HUB_API_KEY_REQUIRED",
-      /paseo hub login https:\/\/hub\.test/u,
+      /alp hub login https:\/\/hub\.test/u,
     );
   });
 
@@ -397,7 +397,7 @@ legacy_multistep:
       await rejectsWith(
         cli.run(undefined, undefined),
         "HUB_TRIGGER_REQUIRED",
-        /paseo hub run <trigger>/u,
+        /alp hub run <trigger>/u,
       );
     }
     assert.deepEqual(hub.requests, []);
@@ -534,7 +534,7 @@ legacy_multistep:
 
     await assert.rejects(cli.run("deploy", undefined, { input: ["a=b"] }), (error) => {
       assert.ok(error instanceof HubCommandError);
-      assert.match(error.details ?? "", /paseo hub login http/u);
+      assert.match(error.details ?? "", /alp hub login http/u);
       return true;
     });
     assert.deepEqual(hub.dispatches(), []);

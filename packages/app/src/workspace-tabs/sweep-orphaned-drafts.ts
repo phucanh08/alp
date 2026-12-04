@@ -4,7 +4,7 @@ import { flushDraftPersistStorage, useDraftStore } from "@/stores/draft-store";
 import { collectAllTabs, useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { parseWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 
-const SWEEP_KEY = "paseo:orphaned-workspace-drafts-swept";
+const SWEEP_KEY = "alp:orphaned-workspace-drafts-swept";
 
 function whenHydrated(store: {
   hasHydrated: () => boolean;

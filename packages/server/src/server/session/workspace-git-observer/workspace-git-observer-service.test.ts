@@ -65,7 +65,7 @@ function buildHarness(
   const configListeners = new Map<string, () => void>();
   const pendingConfigWatches: Array<() => void> = [];
 
-  // paseo.json watches stay pending until a test calls resolveConfigWatches(), so a test
+  // alp.json watches stay pending until a test calls resolveConfigWatches(), so a test
   // controls when each watch starts.
   const configObserver: Pick<FileObserver, "subscribe"> = {
     async subscribe(input, listener) {
@@ -127,7 +127,7 @@ function buildHarness(
   function changeConfig(cwd: string): void {
     const listener = configListeners.get(cwd);
     if (!listener) {
-      throw new Error(`no paseo.json listener registered for ${cwd}`);
+      throw new Error(`no alp.json listener registered for ${cwd}`);
     }
     listener();
   }
@@ -294,7 +294,7 @@ describe("recordDescriptorState", () => {
     const titledMain = makeDescriptor({
       id: "ws1",
       workspaceDirectory: WS1,
-      name: "Paseo main",
+      name: "Alp main",
       currentBranch: "main",
     });
     h.service.syncObservers([titledMain]);
@@ -387,7 +387,7 @@ describe("teardown", () => {
   });
 });
 
-describe("paseo.json observation", () => {
+describe("alp.json observation", () => {
   const directory = (id: string, workspaceDirectory: string) =>
     makeDescriptor({
       id,
@@ -396,15 +396,15 @@ describe("paseo.json observation", () => {
       workspaceKind: "directory",
     });
 
-  test("watches paseo.json for Git and directory workspaces and refreshes on start and change", async () => {
+  test("watches alp.json for Git and directory workspaces and refreshes on start and change", async () => {
     const h = buildHarness({ configExists: true });
     h.service.syncObservers([
       directory("ws1", WS1),
       makeDescriptor({ id: "ws2", workspaceDirectory: WS2 }),
     ]);
     expect(h.configWatchCalls).toEqual([
-      { cwd: WS1, path: "paseo.json" },
-      { cwd: WS2, path: "paseo.json" },
+      { cwd: WS1, path: "alp.json" },
+      { cwd: WS2, path: "alp.json" },
     ]);
 
     h.resolveConfigWatches();

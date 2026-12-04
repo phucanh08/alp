@@ -15,7 +15,7 @@ test("closing finishes when an HTTP MCP server never answers the session termina
       config: { type: "http", url: server.url, headers: { Authorization: "Bearer token" } },
       cwd: tmpdir(),
       env: {},
-      clientName: "paseo-test",
+      clientName: "alp-test",
     });
     await connection.close();
     expect(server.heldTerminations).toBe(1);
@@ -32,7 +32,7 @@ test("a tool call starts a new session after the HTTP MCP server forgets the old
       config: { type: "http", url: server.url, headers: { Authorization: "Bearer token" } },
       cwd: tmpdir(),
       env: {},
-      clientName: "paseo-test",
+      clientName: "alp-test",
     });
     await expect(connection.callTool("marker", {})).resolves.toMatchObject({
       content: [{ type: "text", text: "MARKER" }],
@@ -61,7 +61,7 @@ test("connecting fails when an HTTP MCP server never answers the end of the hand
         config: { type: "http", url: server.url, headers: { Authorization: "Bearer token" } },
         cwd: tmpdir(),
         env: {},
-        clientName: "paseo-test",
+        clientName: "alp-test",
       }),
     ).rejects.toThrow("MCP server did not connect within 10 seconds");
   } finally {

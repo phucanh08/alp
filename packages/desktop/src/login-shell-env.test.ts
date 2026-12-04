@@ -10,7 +10,7 @@ import { inheritLoginShellEnv } from "./login-shell-env";
 const zsh = "/bin/zsh";
 const describeIfZsh = existsSync(zsh) ? describe : describe.skip;
 const basePath = "/usr/bin:/bin:/usr/sbin:/sbin";
-const fakeHome = path.join(os.tmpdir(), "paseo-login-shell-env-fake-home");
+const fakeHome = path.join(os.tmpdir(), "alp-login-shell-env-fake-home");
 type LoginShellEnvInput = NonNullable<Parameters<typeof inheritLoginShellEnv>[0]>;
 type LoginShellSpawnSync = NonNullable<LoginShellEnvInput["spawnSync"]>;
 
@@ -55,8 +55,8 @@ class RecordingLoginShellLogger {
 function createEnv(home: string): NodeJS.ProcessEnv {
   return {
     HOME: home,
-    USER: "paseo-test",
-    LOGNAME: "paseo-test",
+    USER: "alp-test",
+    LOGNAME: "alp-test",
     SHELL: zsh,
     PATH: basePath,
   };
@@ -108,7 +108,7 @@ function expectNoRawStdout(fields: Record<string, unknown>): void {
 }
 
 async function createShellHome(): Promise<string> {
-  return await mkdtemp(path.join(os.tmpdir(), "paseo-login-shell-env-"));
+  return await mkdtemp(path.join(os.tmpdir(), "alp-login-shell-env-"));
 }
 
 describe("login shell env retry behavior", () => {
@@ -449,14 +449,14 @@ describe("login shell env retry behavior", () => {
   });
 
   it("strips AppImage runtime vars before spawning the Linux login shell while preserving env.APPIMAGE", () => {
-    const appImagePath = "/home/paseo-test/app/Paseo-x86_64.AppImage";
-    const appDir = "/tmp/.mount_Paseo-xyz123";
+    const appImagePath = "/home/alp-test/app/Alp-x86_64.AppImage";
+    const appDir = "/tmp/.mount_Alp-xyz123";
     const env: NodeJS.ProcessEnv = {
       ...createEnv(fakeHome),
       APPIMAGE: appImagePath,
       APPDIR: appDir,
       ARGV0: appImagePath,
-      OWD: "/home/paseo-test",
+      OWD: "/home/alp-test",
       APPIMAGE_LIBRARY_PATH: `${appDir}/usr/lib`,
       PATH: `${appDir}:${appDir}/usr/sbin:${basePath}`,
       LD_LIBRARY_PATH: `${appDir}/usr/lib:/opt/lib`,
@@ -465,7 +465,7 @@ describe("login shell env retry behavior", () => {
     };
     const logger = new RecordingLoginShellLogger();
     const spawnedEnvs: Array<NodeJS.ProcessEnv | undefined> = [];
-    const loginPath = `/home/paseo-test/.local/share/mise/shims:${basePath}`;
+    const loginPath = `/home/alp-test/.local/share/mise/shims:${basePath}`;
     const spawnSync: LoginShellSpawnSync = (_shell, args, options) => {
       spawnedEnvs.push(options?.env);
       const recordedArgs = Array.isArray(args) ? args.map(String) : [];
@@ -492,7 +492,7 @@ describe("login shell env retry behavior", () => {
     expect("GSETTINGS_SCHEMA_DIR" in probeEnv).toBe(false);
 
     expect(env.APPIMAGE).toBe(appImagePath);
-    expect(env.PATH).toContain("/home/paseo-test/.local/share/mise/shims");
+    expect(env.PATH).toContain("/home/alp-test/.local/share/mise/shims");
     expect(env.PATH).not.toContain(appDir);
   });
 });
@@ -683,8 +683,8 @@ describeIfZsh("login shell env", () => {
     async () => {
       const home = await createShellHome();
       homes.add(home);
-      const appImagePath = "/home/paseo-test/app/Paseo-x86_64.AppImage";
-      const appDir = "/tmp/.mount_Paseo-zsh-test";
+      const appImagePath = "/home/alp-test/app/Alp-x86_64.AppImage";
+      const appDir = "/tmp/.mount_Alp-zsh-test";
       await writeFile(
         path.join(home, ".zshrc"),
         "export ALP_TEST_SH_ARGV0=\"$(sh -c 'echo $0')\"\n",
@@ -694,7 +694,7 @@ describeIfZsh("login shell env", () => {
         APPIMAGE: appImagePath,
         APPDIR: appDir,
         ARGV0: appImagePath,
-        OWD: "/home/paseo-test",
+        OWD: "/home/alp-test",
         PATH: `${appDir}:${appDir}/usr/sbin:${basePath}`,
       };
       const logger = new RecordingLoginShellLogger();

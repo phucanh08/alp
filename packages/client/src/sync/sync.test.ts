@@ -221,7 +221,7 @@ describe.each([
   {
     name: "sqlite",
     open: () => {
-      const dir = mkdtempSync(join(tmpdir(), "paseo-client-sync-"));
+      const dir = mkdtempSync(join(tmpdir(), "alp-client-sync-"));
       const store = openSqliteTimelineStore(join(dir, "timeline.db"));
       cleanups.push(() => {
         store.close();
@@ -299,7 +299,7 @@ describe.each([
 
 describe("chat timeline restart", () => {
   test("a cold client resumes from its persisted cursor and the restarted daemon answers with changes", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "paseo-client-sync-"));
+    const dir = mkdtempSync(join(tmpdir(), "alp-client-sync-"));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const path = join(dir, "timeline.db");
     const persistence = createMemorySyncPersistence(8);

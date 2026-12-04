@@ -9,10 +9,10 @@ describe("cli-install-path", () => {
       resolveCliInstallSourcePath({
         platform: "darwin",
         isPackaged: true,
-        executablePath: "/Applications/Paseo.app/Contents/MacOS/Paseo",
-        shimPath: "/Applications/Paseo.app/Contents/Resources/bin/alp",
+        executablePath: "/Applications/Alp.app/Contents/MacOS/Alp",
+        shimPath: "/Applications/Alp.app/Contents/Resources/bin/alp",
       }),
-    ).toBe("/Applications/Paseo.app/Contents/Resources/bin/alp");
+    ).toBe("/Applications/Alp.app/Contents/Resources/bin/alp");
   });
 
   it("prefers the original AppImage path on linux", () => {
@@ -20,11 +20,11 @@ describe("cli-install-path", () => {
       resolveCliInstallSourcePath({
         platform: "linux",
         isPackaged: true,
-        executablePath: "/tmp/.mount_paseo123/paseo",
-        shimPath: "/tmp/.mount_paseo123/resources/bin/alp",
-        appImagePath: "/home/user/Applications/Paseo.AppImage",
+        executablePath: "/tmp/.mount_alp123/alp",
+        shimPath: "/tmp/.mount_alp123/resources/bin/alp",
+        appImagePath: "/home/user/Applications/Alp.AppImage",
       }),
-    ).toBe("/home/user/Applications/Paseo.AppImage");
+    ).toBe("/home/user/Applications/Alp.AppImage");
   });
 
   it("uses the bundled shim for packaged linux installs outside an AppImage", () => {
@@ -32,10 +32,10 @@ describe("cli-install-path", () => {
       resolveCliInstallSourcePath({
         platform: "linux",
         isPackaged: true,
-        executablePath: "/opt/Paseo/Paseo",
-        shimPath: "/opt/Paseo/resources/bin/alp",
+        executablePath: "/opt/Alp/Alp",
+        shimPath: "/opt/Alp/resources/bin/alp",
       }),
-    ).toBe("/opt/Paseo/resources/bin/alp");
+    ).toBe("/opt/Alp/resources/bin/alp");
   });
 
   it("falls back to the shim on windows and in development", () => {
@@ -43,19 +43,19 @@ describe("cli-install-path", () => {
       resolveCliInstallSourcePath({
         platform: "win32",
         isPackaged: true,
-        executablePath: "C:\\Users\\user\\AppData\\Local\\Programs\\Paseo\\Paseo.exe",
-        shimPath: "C:\\Users\\user\\AppData\\Local\\Programs\\Paseo\\resources\\bin\\paseo.cmd",
+        executablePath: "C:\\Users\\user\\AppData\\Local\\Programs\\Alp\\Alp.exe",
+        shimPath: "C:\\Users\\user\\AppData\\Local\\Programs\\Alp\\resources\\bin\\alp.cmd",
       }),
-    ).toBe("C:\\Users\\user\\AppData\\Local\\Programs\\Paseo\\resources\\bin\\paseo.cmd");
+    ).toBe("C:\\Users\\user\\AppData\\Local\\Programs\\Alp\\resources\\bin\\alp.cmd");
 
     expect(
       resolveCliInstallSourcePath({
         platform: "linux",
         isPackaged: false,
-        executablePath: "/opt/Paseo/paseo",
-        shimPath: "/opt/Paseo/resources/bin/alp",
+        executablePath: "/opt/Alp/alp",
+        shimPath: "/opt/Alp/resources/bin/alp",
       }),
-    ).toBe("/opt/Paseo/resources/bin/alp");
+    ).toBe("/opt/Alp/resources/bin/alp");
   });
 });
 
@@ -78,17 +78,17 @@ describe("CLI executable selection", () => {
       resolveCliShimPath({
         platform: "linux",
         isPackaged: true,
-        executablePath: "/opt/Paseo/paseo",
+        executablePath: "/opt/Alp/alp",
         resolveWorkspaceCli,
       }),
-    ).toBe(path.join("/opt/Paseo", "resources", "bin", "paseo"));
+    ).toBe(path.join("/opt/Alp", "resources", "bin", "alp"));
     expect(
       resolveCliShimPath({
         platform: "darwin",
         isPackaged: true,
-        executablePath: "/Applications/Paseo.app/Contents/MacOS/Paseo",
+        executablePath: "/Applications/Alp.app/Contents/MacOS/Alp",
         resolveWorkspaceCli,
       }),
-    ).toBe(path.join("/Applications/Paseo.app", "Contents", "Resources", "bin", "paseo"));
+    ).toBe(path.join("/Applications/Alp.app", "Contents", "Resources", "bin", "alp"));
   });
 });

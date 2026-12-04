@@ -16,7 +16,7 @@ export function collectAgentWorkingDirectorySuggestions(
     if (!cwd) {
       continue;
     }
-    if (isPaseoOwnedWorktreePath(cwd)) {
+    if (isAlpOwnedWorktreePath(cwd)) {
       continue;
     }
 
@@ -38,7 +38,7 @@ export function collectAgentWorkingDirectorySuggestions(
     .map(([cwd]) => cwd);
 }
 
-function isPaseoOwnedWorktreePath(cwd: string): boolean {
+function isAlpOwnedWorktreePath(cwd: string): boolean {
   return ALP_WORKTREE_PATH_PATTERN.test(cwd.replace(/\\/g, "/"));
 }
 

@@ -1,4 +1,4 @@
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 
 export type TunnelStability = "ephemeral" | "stable";
 
@@ -30,12 +30,12 @@ export type TunnelEvent =
   | { type: "closed"; reason?: string };
 
 export interface TunnelStatusContext {
-  readonly paseo: PaseoApi;
+  readonly alp: AlpApi;
   readonly signal: AbortSignal;
 }
 
 export interface TunnelOpenContext {
-  readonly paseo: PaseoApi;
+  readonly alp: AlpApi;
   readonly signal: AbortSignal;
   report(event: TunnelEvent): void;
 }

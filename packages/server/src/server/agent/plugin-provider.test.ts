@@ -2822,7 +2822,7 @@ async function readIfPresent(file: string): Promise<string> {
 describe("timed-out plugin catalogue refresh", () => {
   test("stops the ACP probe stuck in session/new and keeps the provider's running agent", async () => {
     const logger = createTestLogger();
-    const home = await mkdtemp(join(tmpdir(), "paseo-acp-refresh-timeout-"));
+    const home = await mkdtemp(join(tmpdir(), "alp-acp-refresh-timeout-"));
     const catalogCwd = join(home, "catalog");
     const storage = new AgentStorage(join(home, "agents"), logger);
     const script = join(home, "agent.cjs");
@@ -2918,11 +2918,11 @@ describe("plugin provider launch and status", () => {
     registry.replace([registration]);
     try {
       const definition = registry.definitions()[registration.id]!;
-      const client = definition.createClient(logger, { env: { PATH: "/paseo-nonexistent-bin" } });
+      const client = definition.createClient(logger, { env: { PATH: "/alp-nonexistent-bin" } });
       expect(await client.isAvailable()).toBe(false);
       const report = (await client.getDiagnostic!(NO_INSTALLATION)).diagnostic.split("\n");
       expect(report[0]).toBe("Plugin direct");
-      expect(report).toContain("  Daemon PATH: /paseo-nonexistent-bin");
+      expect(report).toContain("  Daemon PATH: /alp-nonexistent-bin");
       expect(report.slice(-2)).toEqual([
         "  Resolved path: not found",
         "  Error: node not found on PATH",
@@ -3055,7 +3055,7 @@ describe("plugin provider launch and status", () => {
     const harness = createProviderHarness();
     const registration: ProviderRegistration = {
       ...harness.registration,
-      command: ["paseo-nonexistent-provider-executable"],
+      command: ["alp-nonexistent-provider-executable"],
     };
     const registry = new PluginAgentClientRegistry(createTestLogger());
     registry.replace([registration]);
@@ -3063,11 +3063,11 @@ describe("plugin provider launch and status", () => {
       const client = registry.clients()[registration.id]!;
       expect(await client.isAvailable()).toBe(false);
       const report = (await client.getDiagnostic!(NO_INSTALLATION)).diagnostic.split("\n");
-      expect(report).toContain("  Configured command: paseo-nonexistent-provider-executable");
+      expect(report).toContain("  Configured command: alp-nonexistent-provider-executable");
       expect(report).toContain("  PATH matches: none");
       expect(report.slice(-2)).toEqual([
         "  Resolved path: not found",
-        "  Error: paseo-nonexistent-provider-executable not found on PATH",
+        "  Error: alp-nonexistent-provider-executable not found on PATH",
       ]);
       expect(harness.inputs).toEqual([]);
     } finally {
@@ -3375,7 +3375,7 @@ test.each(["goose", "hermes"])(
 
 test("preserves a deferred ACP background job on steer and cancels it on explicit Stop through AgentManager", async () => {
   const logger = createTestLogger();
-  const home = await mkdtemp(join(tmpdir(), "paseo-acp-deferred-daemon-"));
+  const home = await mkdtemp(join(tmpdir(), "alp-acp-deferred-daemon-"));
   const storage = new AgentStorage(join(home, "agents"), logger);
   let cancelCount = 0;
   let promptCount = 0;
@@ -3631,7 +3631,7 @@ test("preserves a deferred ACP background job on steer and cancels it on explici
 
 test("reopens cleanly for mode changes and follow-up sends initiated while Stop is closing a slow ACP process", async () => {
   const logger = createTestLogger();
-  const home = await mkdtemp(join(tmpdir(), "paseo-acp-slow-stop-"));
+  const home = await mkdtemp(join(tmpdir(), "alp-acp-slow-stop-"));
   const storage = new AgentStorage(join(home, "agents"), logger);
   const script = join(home, "slow-stop-agent.cjs");
   const { writeFile } = await import("node:fs/promises");
@@ -4124,7 +4124,7 @@ describe("plugin ACP hung-cancel retirement through AgentManager (#3256)", () =>
   }
 
   test("retires a hung resumable plugin ACP child on Stop and transparently reloads on the next prompt", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "paseo-plugin-acp-e2e-resumable-"));
+    const dir = await mkdtemp(join(tmpdir(), "alp-plugin-acp-e2e-resumable-"));
     const logger = createTestLogger();
     const pidLog = join(dir, "pids.log");
     const methodLog = join(dir, "methods.jsonl");
@@ -4186,7 +4186,7 @@ describe("plugin ACP hung-cancel retirement through AgentManager (#3256)", () =>
   });
 
   test("retires a hung non-resumable plugin ACP child on Stop and surfaces a clear error state", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "paseo-plugin-acp-e2e-nonresumable-"));
+    const dir = await mkdtemp(join(tmpdir(), "alp-plugin-acp-e2e-nonresumable-"));
     const logger = createTestLogger();
     const pidLog = join(dir, "pids.log");
     const methodLog = join(dir, "methods.jsonl");
@@ -4239,7 +4239,7 @@ describe("plugin ACP hung-cancel retirement through AgentManager (#3256)", () =>
 });
 
 test("plugin provider receives only { type, data, mimeType } for uploaded images while timeline retains uploadedImage metadata", async () => {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), "paseo-plugin-uploaded-img-")));
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "alp-plugin-uploaded-img-")));
   const logger = createTestLogger();
   const uploadDir = join(dir, "uploads", "upload_img_1");
   await makeDir(uploadDir, { recursive: true });
@@ -4318,7 +4318,7 @@ test("plugin provider receives only { type, data, mimeType } for uploaded images
     });
 
     const firstResolved = await resolveAgentPrompt({
-      paseoHome: dir,
+      alpHome: dir,
       text: "Inspect this screenshot",
       attachments: [
         {
@@ -4333,7 +4333,7 @@ test("plugin provider receives only { type, data, mimeType } for uploaded images
       ],
     });
     const steerResolved = await resolveAgentPrompt({
-      paseoHome: dir,
+      alpHome: dir,
       text: "Check the top corner too",
       attachments: [
         {
@@ -4421,7 +4421,7 @@ test("plugin provider receives only { type, data, mimeType } for uploaded images
 });
 
 test("surfaces inline session.runtime_failed before session.prompt_result without retrying as stale", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "paseo-plugin-inline-failure-"));
+  const dir = await mkdtemp(join(tmpdir(), "alp-plugin-inline-failure-"));
   const logger = createTestLogger();
   let promptAttempts = 0;
 

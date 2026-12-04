@@ -173,7 +173,7 @@ export default function contribute(client: PluginClientContext) {
       }),
     );
   };
-  void client.paseo.agents
+  void client.alp.agents
     .list({ subscribe: {}, signal: lifetime.signal })
     .then(({ subscription }) => {
       subscription.subscribe({

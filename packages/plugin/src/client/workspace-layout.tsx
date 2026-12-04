@@ -52,7 +52,7 @@ export interface PluginWorkspaceLayout {
   get(): PluginWorkspaceLayoutState;
   /**
    * Calls `listener` after the state `get` returns changes. Returns the unsubscribe function.
-   * Paseo releases what is left when the plugin stops.
+   * Alp releases what is left when the plugin stops.
    */
   subscribe(listener: (event: PluginWorkspaceLayoutEvent) => void): () => void;
 }
@@ -86,7 +86,7 @@ export interface PluginLayoutTab {
   readonly id: string;
   /** Null for a tab shown over the workspace on a phone. */
   readonly paneId: string | null;
-  /** Always qualified: `paseo/file`, `my-plugin/review`. */
+  /** Always qualified: `alp/file`, `my-plugin/review`. */
   readonly panelId: string;
   /** Read-only caller-supplied params and hints stored on this tab (undefined fields omitted). */
   readonly params: PluginPanelTargetParams;
@@ -106,7 +106,7 @@ export interface PluginTabLocation {
 /** A registered panel and the params that identify one instance of it. */
 export interface PluginPanelTarget {
   /**
-   * `<pluginId>/<panelId>`. `paseo/...` names one of Paseo's own panels. A bare id is the calling
+   * `<pluginId>/<panelId>`. `alp/...` names one of Alp's own panels. A bare id is the calling
    * plugin's own panel.
    */
   panelId: string;

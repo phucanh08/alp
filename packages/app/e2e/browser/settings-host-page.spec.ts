@@ -180,7 +180,7 @@ test.describe("Settings host page", () => {
     });
     const originalPid = (await client.getDaemonStatus()).pid;
     const expectLiveSavedSetting = async (enabled: boolean) => {
-      const saved = JSON.parse(await readFile(path.join(daemon.paseoHome, "config.json"), "utf8"));
+      const saved = JSON.parse(await readFile(path.join(daemon.alpHome, "config.json"), "utf8"));
       expect(saved.agents.idleRuntimeCleanup).toBe(enabled);
       expect((await client.getDaemonConfig()).config.idleRuntimeCleanup).toBe(enabled);
       expect((await client.reloadDaemonConfig()).restartRequiredPaths).toEqual([]);
@@ -236,7 +236,7 @@ test.describe("Settings host page", () => {
 
   test("a failed idle release save stays visible and retry applies it live", async ({ page }) => {
     const daemon = await startIsolatedHostDaemon("srv_e2e_idle_release_failure");
-    const configPath = path.join(daemon.paseoHome, "config.json");
+    const configPath = path.join(daemon.alpHome, "config.json");
     try {
       await seedSavedSettingsHosts(page, [
         { serverId: daemon.serverId, label: "Failure host", endpoint: `127.0.0.1:${daemon.port}` },

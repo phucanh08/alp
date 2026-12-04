@@ -50,8 +50,8 @@ describe("runtime-paths", () => {
     mocks.existsSync.mockReturnValue(true);
     setProcessRuntime({
       platform: "darwin",
-      execPath: "/Applications/Paseo.app/Contents/MacOS/Paseo",
-      resourcesPath: "/Applications/Paseo.app/Contents/Resources",
+      execPath: "/Applications/Alp.app/Contents/MacOS/Alp",
+      resourcesPath: "/Applications/Alp.app/Contents/Resources",
     });
   });
 
@@ -66,7 +66,7 @@ describe("runtime-paths", () => {
 
   it("uses the macOS Plugin Helper executable for packaged daemon node launches", () => {
     expect(resolveNodeExecPath()).toBe(
-      "/Applications/Paseo.app/Contents/Frameworks/Paseo Helper (Plugin).app/Contents/MacOS/Paseo Helper (Plugin)",
+      "/Applications/Alp.app/Contents/Frameworks/Alp Helper (Plugin).app/Contents/MacOS/Alp Helper (Plugin)",
     );
   });
 });

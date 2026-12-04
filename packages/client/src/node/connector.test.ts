@@ -26,12 +26,12 @@ test("connector retains per-attempt headers and WebSocket subprotocols", async (
   const transport = createHostTransportFactory(server.url)({
     url: server.url,
     headers: { Authorization: "Bearer example" },
-    protocols: ["paseo-test"],
+    protocols: ["alp-test"],
   });
   cleanup.push(async () => transport.close());
   const [socket, request] = (await connected) as [WebSocket, import("node:http").IncomingMessage];
   expect(request.headers.authorization).toBe("Bearer example");
-  expect(socket.protocol).toBe("paseo-test");
+  expect(socket.protocol).toBe("alp-test");
 });
 test("a slow consumer cannot exceed the shared byte budget and close releases reserved bytes", async () => {
   const server = await endpoint();

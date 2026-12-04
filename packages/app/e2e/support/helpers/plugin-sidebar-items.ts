@@ -98,7 +98,7 @@ export default function contribute(client) {
  */
 const BOTS_SOURCE = `import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { usePaseo } from "@alp/plugin/client";
+import { useAlp } from "@alp/plugin/client";
 import { SidebarRow, SidebarSeparator } from "@alp/plugin/client/ui";
 
 const BOTS = [
@@ -171,12 +171,12 @@ function BotsItem({ theme, currentScreen, openScreen, openPopover }) {
 }
 
 function AlertsItem() {
-  const paseo = usePaseo();
+  const alp = useAlp();
   React.useEffect(() => {
-    const observation = paseo.observeEvents(["project.update"]);
+    const observation = alp.observeEvents(["project.update"]);
     observation.subscribe({ snapshot(value) { globalThis.__botAlertsObservation = value.subscriptionId; }, update() {} });
     return () => { void observation.release(); };
-  }, [paseo]);
+  }, [alp]);
   return <SidebarRow icon="Bell" onPress={() => {}} />;
 }
 
@@ -221,10 +221,10 @@ export async function installSidebarPlugins() {
     [LEGACY_PLUGIN_ID, LEGACY_SOURCE],
     [BOTS_PLUGIN_ID, BOTS_SOURCE],
   ] as const) {
-    const directory = await mkdtemp(path.join(tmpdir(), `paseo-${id}-`));
+    const directory = await mkdtemp(path.join(tmpdir(), `alp-${id}-`));
     directories.push(directory);
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id, requirements: pluginRequirements }),
     );
     await writeFile(path.join(directory, "index.client.tsx"), source);

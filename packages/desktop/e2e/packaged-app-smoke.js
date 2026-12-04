@@ -81,14 +81,14 @@ function getExecutablePath(appPath) {
 
 function getCliShimPath(appPath) {
   if (process.platform === "darwin") {
-    return path.join(appPath, "Contents", "Resources", "bin", "paseo");
+    return path.join(appPath, "Contents", "Resources", "bin", "alp");
   }
 
   if (process.platform === "win32") {
-    return path.join(appPath, "resources", "bin", "paseo.cmd");
+    return path.join(appPath, "resources", "bin", "alp.cmd");
   }
 
-  return path.join(appPath, "resources", "bin", "paseo");
+  return path.join(appPath, "resources", "bin", "alp");
 }
 
 function getMacMainExecutablePath(appPath) {
@@ -445,7 +445,7 @@ function assertDarwinAdhocAddonLibraryValidation(appPath, { runSync, arch, log, 
   assertExecutable(genericHelperExecutable, "Packaged generic Helper executable");
 
   const bundledPtyAddon = findAddon(appPath, arch);
-  const addonTempDir = createTempDir("paseo-smoke-addon-");
+  const addonTempDir = createTempDir("alp-smoke-addon-");
   try {
     const tempAddonPath = path.join(addonTempDir, "pty.node");
     fs.copyFileSync(bundledPtyAddon, tempAddonPath);
@@ -610,14 +610,14 @@ function captureVmStat() {
   return result.stdout.trim();
 }
 
-function extractPaseoElectronPids(processList) {
+function extractAlpElectronPids(processList) {
   if (!processList) {
     return [];
   }
 
   const pids = [];
   for (const line of processList.split(/\r?\n/).slice(1)) {
-    if (!line.includes("Paseo.app/Contents/")) {
+    if (!line.includes("Alp.app/Contents/")) {
       continue;
     }
     const match = line.trim().match(/^(\d+)\s+/);
@@ -633,7 +633,7 @@ function captureDarwinSamples(artifactDir, processList) {
     return;
   }
 
-  for (const pid of extractPaseoElectronPids(processList)) {
+  for (const pid of extractAlpElectronPids(processList)) {
     const result = spawnSync("sample", [String(pid), "1"], {
       encoding: "utf8",
       timeout: 10_000,
@@ -652,7 +652,7 @@ function filterRelevantProcesses(processList) {
 
   const lines = processList.split(/\r?\n/);
   const header = lines[0] ?? "";
-  const matching = lines.slice(1).filter((line) => /paseo|node/i.test(line));
+  const matching = lines.slice(1).filter((line) => /alp|node/i.test(line));
   return [header, ...matching].filter(Boolean).join("\n") || "<none>";
 }
 
@@ -688,7 +688,7 @@ function formatLogs({
     `App stderr:\n${stderr.join("").trim() || "<empty>"}`,
     `Desktop log:\n${desktopLog?.trim() || "<missing>"}`,
     `Daemon log:\n${daemonLog?.trim() || "<missing>"}`,
-    `Live processes (paseo|node):\n${relevantProcesses || "<unavailable>"}`,
+    `Live processes (alp|node):\n${relevantProcesses || "<unavailable>"}`,
     ...(vmStat !== null ? [`vm_stat:\n${vmStat}`] : []),
   ].join("\n\n");
 }
@@ -742,8 +742,8 @@ async function writeSmokeArtifacts({ page, stdout, stderr, userData, daemonHome,
         rootChildCount: document.querySelector("#root")?.childElementCount ?? 0,
         rootText: document.querySelector("#root")?.textContent?.trim().slice(0, 2_000) ?? "",
         bridgeKeys:
-          typeof window.paseoDesktop === "object" && window.paseoDesktop !== null
-            ? Object.keys(window.paseoDesktop)
+          typeof window.alpDesktop === "object" && window.alpDesktop !== null
+            ? Object.keys(window.alpDesktop)
             : [],
       })),
       ARTIFACT_PAGE_TIMEOUT_MS,
@@ -870,13 +870,13 @@ async function waitForPackagedAppPage(browser, deadline) {
     const page = browser
       .contexts()
       .flatMap((context) => context.pages())
-      .find((candidate) => candidate.url().startsWith("paseo://app/"));
+      .find((candidate) => candidate.url().startsWith("alp://app/"));
     if (page) {
       return page;
     }
     await delay(250);
   }
-  throw new Error("Timed out waiting for the packaged paseo://app/ renderer");
+  throw new Error("Timed out waiting for the packaged alp://app/ renderer");
 }
 
 async function assertPackagedRendererLoaded(page, deadline) {
@@ -890,8 +890,8 @@ async function assertPackagedRendererLoaded(page, deadline) {
   );
 
   const bridgeKeys = await page.evaluate(() =>
-    typeof window.paseoDesktop === "object" && window.paseoDesktop !== null
-      ? Object.keys(window.paseoDesktop)
+    typeof window.alpDesktop === "object" && window.alpDesktop !== null
+      ? Object.keys(window.alpDesktop)
       : [],
   );
   const missingBridgeKeys = REQUIRED_DESKTOP_BRIDGE_KEYS.filter((key) => !bridgeKeys.includes(key));
@@ -921,7 +921,7 @@ async function waitForRendererStartedDaemon({
     const callTimeoutMs = Math.min(DAEMON_STATUS_CALL_TIMEOUT_MS, remainingTime(deadline));
     try {
       lastStatus = await raceWithTimeout(
-        page.evaluate(() => window.paseoDesktop.invoke("desktop_daemon_status")),
+        page.evaluate(() => window.alpDesktop.invoke("desktop_daemon_status")),
         callTimeoutMs,
         "desktop_daemon_status",
       );
@@ -1071,8 +1071,8 @@ async function smokeCliShim({ appPath, env }) {
 }
 
 async function smokeColdCliDaemonStart({ appPath }) {
-  const home = createTempDir("paseo-smoke-cli-daemon-home-");
-  const pidPath = path.join(home, "paseo.pid");
+  const home = createTempDir("alp-smoke-cli-daemon-home-");
+  const pidPath = path.join(home, "alp.pid");
   const port = await reserveLocalTcpPort();
   const listen = `127.0.0.1:${port}`;
   const env = createDefaultDaemonEnv({ HOME: home, USERPROFILE: home });
@@ -1136,8 +1136,8 @@ function assertCleanDaemonStatusOutput(output) {
 }
 
 async function smokeCliTerminal({ appPath, env }) {
-  const cwd = createTempDir("paseo-smoke-terminal-cwd-");
-  const marker = `paseo-packaged-terminal-smoke-${Date.now()}`;
+  const cwd = createTempDir("alp-smoke-terminal-cwd-");
+  const marker = `alp-packaged-terminal-smoke-${Date.now()}`;
   const name = `packaged-smoke-${process.pid}-${Date.now()}`;
   let terminalId = null;
 
@@ -1257,7 +1257,7 @@ async function openSmokeWorkspace({ appPath, env, page, daemonHome }) {
   });
   // The fresh daemon had no projects at launch, so first-run setup is open over the sidebar.
   await page.evaluate(() =>
-    localStorage.setItem("@paseo:onboarding", JSON.stringify({ completedAt: "1970-01-01" })),
+    localStorage.setItem("@alp:onboarding", JSON.stringify({ completedAt: "1970-01-01" })),
   );
   await page.reload();
   await page.getByRole("button", { name: "Sandbox smoke workspace", exact: true }).click();
@@ -1269,7 +1269,7 @@ async function openSmokeWorkspace({ appPath, env, page, daemonHome }) {
 
 async function assertSandboxState({ browser, page, expectedSandbox, stdout, stderr }) {
   const diagnostics = await page.evaluate(() =>
-    window.paseoDesktop.invoke("desktop_sandbox_diagnostics"),
+    window.alpDesktop.invoke("desktop_sandbox_diagnostics"),
   );
   if (diagnostics.enabled !== expectedSandbox) {
     throw new Error(
@@ -1307,7 +1307,7 @@ function assertLinuxDesktopIdentity(appPath) {
     assert.deepEqual(
       fs.readFileSync(path.join(appPath, "resources", "icon.png")),
       fs.readFileSync(path.join(__dirname, "..", "assets", "icon.png")),
-      "Packaged Linux windows must have the Paseo icon at their runtime lookup path",
+      "Packaged Linux windows must have the Alp icon at their runtime lookup path",
     );
     const metadata = JSON.parse(
       extractFile(path.join(appPath, "resources", "app.asar"), "package.json").toString(),
@@ -1331,8 +1331,8 @@ async function smokePackagedDesktopApp({
   assertDarwinSigningAndLibraryValidation(appPath);
   await smokeColdCliDaemonStart({ appPath });
 
-  const userData = createTempDir("paseo-smoke-user-data-");
-  const daemonHome = createTempDir("paseo-smoke-daemon-home-");
+  const userData = createTempDir("alp-smoke-user-data-");
+  const daemonHome = createTempDir("alp-smoke-daemon-home-");
   const daemonPort = await reserveLocalTcpPort();
   let cdpPort = await reserveLocalTcpPort();
   for (let attempt = 0; cdpPort === daemonPort && attempt < 10; attempt += 1) {
@@ -1451,7 +1451,7 @@ if (require.main === module) {
   const appIndex = process.argv.indexOf("--app");
   const appPath = appIndex >= 0 ? process.argv[appIndex + 1] : null;
   if (!appPath) {
-    process.stderr.write("Usage: node smoke-packaged-desktop-app.js --app <Paseo.app>\n");
+    process.stderr.write("Usage: node smoke-packaged-desktop-app.js --app <Alp.app>\n");
     process.exit(2);
   }
 

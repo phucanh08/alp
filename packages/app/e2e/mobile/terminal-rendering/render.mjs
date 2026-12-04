@@ -13,7 +13,7 @@ import {
 } from "./check.mjs";
 import { fixtureOutput } from "./fixture.mjs";
 
-// Renders the fixture in a real Paseo terminal and checks the screenshot with `check.mjs`, then
+// Renders the fixture in a real Alp terminal and checks the screenshot with `check.mjs`, then
 // selects one cell of a conjunct and checks a second screenshot.
 //
 // Preconditions: the app runs the build being verified against a daemon on the same host as
@@ -118,8 +118,8 @@ assert.ok(hasControl("terminal-keyboard-toggle"), "Open a terminal first");
 if (!hasControl("terminal-key-enter")) pressControl("terminal-keyboard-toggle");
 
 const size = await terminalSize();
-const fixturePath = resolve(fixtureDir, "paseo-terminal-rendering.txt");
-const scriptPath = resolve(fixtureDir, "paseo-terminal-rendering.sh");
+const fixturePath = resolve(fixtureDir, "alp-terminal-rendering.txt");
+const scriptPath = resolve(fixtureDir, "alp-terminal-rendering.sh");
 writeFileSync(fixturePath, fixtureOutput(size.columns));
 writeFileSync(scriptPath, `printf '\\033[2J\\033[3J\\033[H'; cat '${fixturePath}'; sleep 120\n`);
 await runCommand(`sh ${scriptPath}`);

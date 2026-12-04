@@ -123,7 +123,7 @@ describe("CLI startup import boundary", () => {
       });
 
       expect(run.status, run.stderr).toBe(0);
-      expect(run.stdout).toContain("Usage: paseo");
+      expect(run.stdout).toContain("Usage: alp");
     },
   );
 
@@ -145,7 +145,7 @@ describe("CLI startup import boundary", () => {
             writeSync(2, loaded.map((url) => "LOAD:" + url + "\\n").join(""));
           }
         });
-        process.argv = ["node", "paseo", "--version"];
+        process.argv = ["node", "alp", "--version"];
         await import(${JSON.stringify(distEntry)});
       `;
       const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], {

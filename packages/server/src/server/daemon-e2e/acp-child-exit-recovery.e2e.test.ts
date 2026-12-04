@@ -5,7 +5,7 @@ import pino from "pino";
 import { afterEach, expect, test } from "vitest";
 
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -14,11 +14,11 @@ afterEach(async () => {
 });
 
 async function startAcpEchoDaemon(fixtureArgs: string[] = []) {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-acp-child-exit-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-acp-child-exit-"));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const pidFile = path.join(root, "acp-pids");
   const logLines: string[] = [];
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     logger: pino({ level: "warn" }, { write: (line: string) => logLines.push(line) }),
     pluginsEnabled: false,
     mcpEnabled: false,

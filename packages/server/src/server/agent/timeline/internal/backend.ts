@@ -100,7 +100,7 @@ export interface TimelinePrompt {
   messageId: string | undefined;
   /** The provider's id for the prompt, when it differs from `messageId`. */
   providerMessageId: string | undefined;
-  /** Submitted by Paseo; the provider knows it only once `providerMessageId` is attached. */
+  /** Submitted by Alp; the provider knows it only once `providerMessageId` is attached. */
   submitted: boolean;
 }
 

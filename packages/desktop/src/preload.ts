@@ -7,10 +7,10 @@ import type { DesktopWindowChromeMode } from "./window/chrome.js";
 // This preload runs in Electron's sandbox and is tsc-compiled (not bundled), so it MUST
 // NOT emit any runtime module load other than "electron" — a require() of a local or
 // third-party module throws and aborts the preload before exposeInMainWorld runs, leaving
-// window.paseoDesktop undefined (the 0.1.108 regression, #2103). Keep this literal in sync
+// window.alpDesktop undefined (the 0.1.108 regression, #2103). Keep this literal in sync
 // with ALP_BROWSER_PROFILE_PARTITION in features/browser-profile.ts; preload-sandbox.test.ts
 // guards both the no-local-import rule and this drift. Type-only imports are fine (erased at emit).
-const ALP_BROWSER_PROFILE_PARTITION = "persist:paseo-browser";
+const ALP_BROWSER_PROFILE_PARTITION = "persist:alp-browser";
 
 type EventHandler = (payload: unknown) => void;
 
@@ -19,7 +19,7 @@ function readArgValue(prefix: string): string | undefined {
 }
 
 function readWindowChromeMode(): DesktopWindowChromeMode {
-  const prefix = "--paseo-window-chrome-mode=";
+  const prefix = "--alp-window-chrome-mode=";
   const value = process.argv.find((argument) => argument.startsWith(prefix))?.slice(prefix.length);
   if (value === "native-mac" || value === "custom-windows" || value === "custom-linux") {
     return value;
@@ -37,20 +37,20 @@ interface AttachedBrowserRegistration {
   webContentsId: number;
 }
 
-contextBridge.exposeInMainWorld("paseoDesktop", {
+contextBridge.exposeInMainWorld("alpDesktop", {
   platform: process.platform,
-  deviceName: readArgValue("--paseo-device-name="),
-  osVersion: readArgValue("--paseo-os-version="),
+  deviceName: readArgValue("--alp-device-name="),
+  osVersion: readArgValue("--alp-os-version="),
   windowChromeMode: readWindowChromeMode(),
-  browserHostLabel: readArgValue("--paseo-browser-host-label="),
-  browserHostInstanceId: readArgValue("--paseo-browser-host-instance-id="),
+  browserHostLabel: readArgValue("--alp-browser-host-label="),
+  browserHostInstanceId: readArgValue("--alp-browser-host-instance-id="),
   invoke: (command: string, args?: Record<string, unknown>) =>
-    ipcRenderer.invoke("paseo:invoke", command, args),
+    ipcRenderer.invoke("alp:invoke", command, args),
   getPendingOpenProject: () =>
-    ipcRenderer.invoke("paseo:get-pending-open-project") as Promise<string | null>,
+    ipcRenderer.invoke("alp:get-pending-open-project") as Promise<string | null>,
   agentNavigation: {
     ready: () =>
-      ipcRenderer.invoke("paseo:agent-navigation:ready") as Promise<{
+      ipcRenderer.invoke("alp:agent-navigation:ready") as Promise<{
         serverId: string;
         agentId: string;
       } | null>,
@@ -60,99 +60,98 @@ contextBridge.exposeInMainWorld("paseoDesktop", {
       const listener = (_ipcEvent: Electron.IpcRendererEvent, payload: unknown) => {
         handler(payload);
       };
-      ipcRenderer.on(`paseo:event:${event}`, listener);
+      ipcRenderer.on(`alp:event:${event}`, listener);
       return Promise.resolve(() => {
-        ipcRenderer.removeListener(`paseo:event:${event}`, listener);
+        ipcRenderer.removeListener(`alp:event:${event}`, listener);
       });
     },
   },
   window: {
     openNew: (options?: { pendingOpenProjectPath?: string | null }) =>
-      ipcRenderer.invoke("paseo:window:openNew", options),
+      ipcRenderer.invoke("alp:window:openNew", options),
     getCurrentWindow: () => ({
-      minimize: () => ipcRenderer.invoke("paseo:window:minimize"),
-      close: () => ipcRenderer.invoke("paseo:window:close"),
-      toggleMaximize: () => ipcRenderer.invoke("paseo:window:toggleMaximize"),
-      isMaximized: () => ipcRenderer.invoke("paseo:window:isMaximized"),
+      minimize: () => ipcRenderer.invoke("alp:window:minimize"),
+      close: () => ipcRenderer.invoke("alp:window:close"),
+      toggleMaximize: () => ipcRenderer.invoke("alp:window:toggleMaximize"),
+      isMaximized: () => ipcRenderer.invoke("alp:window:isMaximized"),
       setFullscreen: (fullscreen: boolean) =>
-        ipcRenderer.invoke("paseo:window:setFullscreen", fullscreen),
-      isFullscreen: () => ipcRenderer.invoke("paseo:window:isFullscreen"),
+        ipcRenderer.invoke("alp:window:setFullscreen", fullscreen),
+      isFullscreen: () => ipcRenderer.invoke("alp:window:isFullscreen"),
       updateChrome: (update: { backgroundColor?: string; trafficLightOffsetY?: number }) =>
-        ipcRenderer.invoke("paseo:window:updateChrome", update),
+        ipcRenderer.invoke("alp:window:updateChrome", update),
       onResized: (handler: EventHandler): (() => void) => {
         const listener = (_ipcEvent: Electron.IpcRendererEvent, payload: unknown) => {
           handler(payload);
         };
-        ipcRenderer.on("paseo:window:resized", listener);
+        ipcRenderer.on("alp:window:resized", listener);
         return () => {
-          ipcRenderer.removeListener("paseo:window:resized", listener);
+          ipcRenderer.removeListener("alp:window:resized", listener);
         };
       },
-      setBadgeCount: (count?: number) => ipcRenderer.invoke("paseo:window:setBadgeCount", count),
+      setBadgeCount: (count?: number) => ipcRenderer.invoke("alp:window:setBadgeCount", count),
     }),
   },
   dialog: {
     ask: (message: string, options?: Record<string, unknown>) =>
-      ipcRenderer.invoke("paseo:dialog:ask", message, options),
+      ipcRenderer.invoke("alp:dialog:ask", message, options),
     askWithCheckbox: (message: string, options: Record<string, unknown>) =>
-      ipcRenderer.invoke("paseo:dialog:askWithCheckbox", message, options),
-    open: (options?: Record<string, unknown>) => ipcRenderer.invoke("paseo:dialog:open", options),
+      ipcRenderer.invoke("alp:dialog:askWithCheckbox", message, options),
+    open: (options?: Record<string, unknown>) => ipcRenderer.invoke("alp:dialog:open", options),
   },
   notification: {
-    isSupported: () => ipcRenderer.invoke("paseo:notification:isSupported"),
+    isSupported: () => ipcRenderer.invoke("alp:notification:isSupported"),
     sendNotification: (payload: { title: string; body?: string; data?: Record<string, unknown> }) =>
-      ipcRenderer.invoke("paseo:notification:send", payload),
+      ipcRenderer.invoke("alp:notification:send", payload),
   },
   opener: {
-    openUrl: (url: string) => ipcRenderer.invoke("paseo:opener:openUrl", url),
+    openUrl: (url: string) => ipcRenderer.invoke("alp:opener:openUrl", url),
   },
   editor: {
     listTargets: (input?: { workspacePath?: string }) =>
-      ipcRenderer.invoke("paseo:editor:listTargets", input),
+      ipcRenderer.invoke("alp:editor:listTargets", input),
     openTarget: (input: {
       editorId: string;
       workspacePath: string;
       filePath?: string;
       line?: number;
       column?: number;
-    }) => ipcRenderer.invoke("paseo:editor:openTarget", input),
+    }) => ipcRenderer.invoke("alp:editor:openTarget", input),
     openDefaultApp: (input: { path: string }) =>
-      ipcRenderer.invoke("paseo:editor:openDefaultApp", input),
+      ipcRenderer.invoke("alp:editor:openDefaultApp", input),
   },
   webUtils: {
     getPathForFile: (file: File) => webUtils.getPathForFile(file),
   },
   menu: {
     showContextMenu: (input?: Record<string, unknown>) =>
-      ipcRenderer.invoke("paseo:menu:showContextMenu", input),
+      ipcRenderer.invoke("alp:menu:showContextMenu", input),
     setCapturingShortcut: (capturing: boolean) =>
-      ipcRenderer.invoke("paseo:menu:set-capturing-shortcut", capturing),
+      ipcRenderer.invoke("alp:menu:set-capturing-shortcut", capturing),
   },
   browser: {
     setShortcutPolicy: (input: BrowserKeyboardPolicy) =>
-      ipcRenderer.invoke("paseo:browser:set-shortcut-policy", input),
+      ipcRenderer.invoke("alp:browser:set-shortcut-policy", input),
     profilePartition: ALP_BROWSER_PROFILE_PARTITION,
-    listProfiles: () => ipcRenderer.invoke("paseo:browser:list-profiles"),
-    createProfile: (input: unknown) => ipcRenderer.invoke("paseo:browser:create-profile", input),
-    renameProfile: (input: unknown) => ipcRenderer.invoke("paseo:browser:rename-profile", input),
-    removeProfile: (input: unknown) => ipcRenderer.invoke("paseo:browser:remove-profile", input),
+    listProfiles: () => ipcRenderer.invoke("alp:browser:list-profiles"),
+    createProfile: (input: unknown) => ipcRenderer.invoke("alp:browser:create-profile", input),
+    renameProfile: (input: unknown) => ipcRenderer.invoke("alp:browser:rename-profile", input),
+    removeProfile: (input: unknown) => ipcRenderer.invoke("alp:browser:remove-profile", input),
     registerAttachedBrowser: (input: AttachedBrowserRegistration) =>
-      ipcRenderer.invoke("paseo:browser:register-attached", input),
+      ipcRenderer.invoke("alp:browser:register-attached", input),
     unregisterWorkspaceBrowser: (browserId: string) =>
-      ipcRenderer.invoke("paseo:browser:unregister-workspace-browser", browserId),
+      ipcRenderer.invoke("alp:browser:unregister-workspace-browser", browserId),
     setWorkspaceActiveBrowser: (input: {
       serverId: string;
       workspaceId: string;
       browserId: string | null;
-    }) => ipcRenderer.invoke("paseo:browser:set-workspace-active-browser", input),
-    focus: (browserId: string) => ipcRenderer.invoke("paseo:browser:focus", browserId),
-    openDevTools: (browserId: string) =>
-      ipcRenderer.invoke("paseo:browser:open-devtools", browserId),
+    }) => ipcRenderer.invoke("alp:browser:set-workspace-active-browser", input),
+    focus: (browserId: string) => ipcRenderer.invoke("alp:browser:focus", browserId),
+    openDevTools: (browserId: string) => ipcRenderer.invoke("alp:browser:open-devtools", browserId),
     clearProfile: (input?: {
       slug?: string;
       legacyBrowserIds?: string[];
       hostServerIds?: string[];
-    }) => ipcRenderer.invoke("paseo:browser:clear-profile", input),
+    }) => ipcRenderer.invoke("alp:browser:clear-profile", input),
     ensureHostProxy: (input: {
       serverId: string;
       target: HostTransportSpec;
@@ -160,31 +159,31 @@ contextBridge.exposeInMainWorld("paseoDesktop", {
       forceReconnect?: boolean;
     }) =>
       ipcRenderer.invoke(
-        "paseo:browser-proxy:ensure-host",
+        "alp:browser-proxy:ensure-host",
         input,
       ) as Promise<BrowserProxyStatusSnapshot>,
     updateHostProxyTarget: (input: { serverId: string; target: HostTransportSpec }) =>
-      ipcRenderer.invoke("paseo:browser-proxy:update-target", input),
+      ipcRenderer.invoke("alp:browser-proxy:update-target", input),
     getHostProxyStatus: (serverId: string) =>
       ipcRenderer.invoke(
-        "paseo:browser-proxy:get-status",
+        "alp:browser-proxy:get-status",
         serverId,
       ) as Promise<BrowserProxyStatusSnapshot | null>,
     releaseHostProxy: (serverId: string) =>
-      ipcRenderer.invoke("paseo:browser-proxy:release-host", serverId),
+      ipcRenderer.invoke("alp:browser-proxy:release-host", serverId),
     deliverProxyTicket: (input: { requestId: string; ticket?: string; error?: string }) =>
-      ipcRenderer.invoke("paseo:browser-proxy:deliver-ticket", input),
+      ipcRenderer.invoke("alp:browser-proxy:deliver-ticket", input),
     executeAutomationCommand: (
       request: Record<string, unknown>,
       context: { serverId: string; uploadRoot: string | null },
-    ) => ipcRenderer.invoke("paseo:browser:execute-automation-command", request, context),
+    ) => ipcRenderer.invoke("alp:browser:execute-automation-command", request, context),
     acknowledgeFocusGuard: (input: { token: string; composing: boolean }) =>
-      ipcRenderer.send("paseo:browser:focus-guard-ready", input),
+      ipcRenderer.send("alp:browser:focus-guard-ready", input),
     captureElement: (
       browserId: string,
       rect: { x: number; y: number; width: number; height: number },
-    ) => ipcRenderer.invoke("paseo:browser:capture-element", browserId, rect),
+    ) => ipcRenderer.invoke("alp:browser:capture-element", browserId, rect),
     copyElement: (payload: { text?: string; imageDataUrl?: string }) =>
-      ipcRenderer.invoke("paseo:browser:copy-element", payload),
+      ipcRenderer.invoke("alp:browser:copy-element", payload),
   },
 });

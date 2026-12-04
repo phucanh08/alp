@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 
 import type { AgentTimelineItem } from "../agent/agent-sdk-types.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { canRunRealProvider, createRealProviderClients } from "./real-provider-test-config.js";
 import {
   closeRewindSession,
@@ -20,7 +20,7 @@ import {
 
 interface PiRewindHarness {
   client: DaemonClient;
-  daemon: TestPaseoDaemon;
+  daemon: TestAlpDaemon;
 }
 
 interface PiRewindSession {
@@ -153,7 +153,7 @@ describe("daemon E2E (real pi) - rewind", () => {
       return;
     }
     const logger = pino({ level: "silent" });
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       agentClients: createRealProviderClients(["pi"], logger),
       logger,
     });
@@ -312,13 +312,13 @@ describe("daemon E2E (real pi) - rewind", () => {
 
   test("keeps a rewind after the daemon restarts", async () => {
     const cwd = tmpRewindCwd("daemon-real-pi-rewind-");
-    const paseoHomeRoot = mkdtempSync(path.join(tmpdir(), "daemon-real-pi-rewind-home-"));
+    const alpHomeRoot = mkdtempSync(path.join(tmpdir(), "daemon-real-pi-rewind-home-"));
     const logger = pino({ level: "silent" });
     const startDaemon = async (): Promise<PiRewindHarness> => {
-      const daemon = await createTestPaseoDaemon({
+      const daemon = await createTestAlpDaemon({
         agentClients: createRealProviderClients(["pi"], logger),
         logger,
-        paseoHomeRoot,
+        alpHomeRoot,
         cleanup: false,
       });
       const client = new DaemonClient({
@@ -363,7 +363,7 @@ describe("daemon E2E (real pi) - rewind", () => {
       expectTimeline(await fetchTimelineItems(current.client, agent.id), rewound);
     } finally {
       await stopDaemon(current);
-      rmSync(paseoHomeRoot, { recursive: true, force: true });
+      rmSync(alpHomeRoot, { recursive: true, force: true });
       rmSync(cwd, { recursive: true, force: true });
     }
   }, 900_000);
@@ -481,10 +481,10 @@ test("seeded compacted Pi history survives daemon reload, native rewind and Fork
   ];
   await writeFile(file, records.map((record) => JSON.stringify(record)).join("\n") + "\n");
   const logger = pino({ level: "silent" });
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     agentClients: { pi: new PiRpcAgentClient({ logger }) },
     logger,
-    paseoHomeRoot: path.join(root, "home"),
+    alpHomeRoot: path.join(root, "home"),
   });
   const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
   try {

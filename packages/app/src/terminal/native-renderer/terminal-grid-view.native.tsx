@@ -11,8 +11,8 @@ import type { ITheme } from "@xterm/xterm";
 
 import {
   PaseoTerminalView,
-  type PaseoTerminalCellMetrics,
-  type PaseoTerminalTheme,
+  type AlpTerminalCellMetrics,
+  type AlpTerminalTheme,
 } from "../../../modules/paseo-terminal";
 import {
   createTerminalCellStyleResolver,
@@ -72,7 +72,7 @@ export function TerminalGridView({
     [fontFamily],
   );
   const resolver = useMemo(() => createTerminalCellStyleResolver(xtermTheme), [xtermTheme]);
-  const theme = useMemo<PaseoTerminalTheme>(
+  const theme = useMemo<AlpTerminalTheme>(
     () => ({
       background: resolver.backgroundColor,
       cursor: resolver.cursorColor,
@@ -87,7 +87,7 @@ export function TerminalGridView({
   );
 
   const handleCellMetrics = useCallback(
-    (metrics: PaseoTerminalCellMetrics) => {
+    (metrics: AlpTerminalCellMetrics) => {
       const changedMetrics = resolveTerminalGridMetricsMeasurement(
         measuredMetricsRef.current,
         metrics,

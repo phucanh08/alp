@@ -142,13 +142,13 @@ function buildLocalSpeechLanguageResolutionInput(params: {
 }
 
 function buildLocalSpeechResolutionInput(params: {
-  paseoHome: string;
+  alpHome: string;
   env: NodeJS.ProcessEnv;
   persisted: PersistedConfig;
   providers: RequestedSpeechProviders;
   includeProviderConfig: boolean;
 }): Record<string, unknown> {
-  const { paseoHome, env, persisted, providers, includeProviderConfig } = params;
+  const { alpHome, env, persisted, providers, includeProviderConfig } = params;
   const tts = persisted.features?.voiceMode?.tts;
   const localTts = tts?.provider === "local" ? tts : undefined;
   return {
@@ -156,7 +156,7 @@ function buildLocalSpeechResolutionInput(params: {
     modelsDir: firstDefinedValue<string>([
       env.ALP_LOCAL_MODELS_DIR,
       persisted.providers?.local?.modelsDir,
-      path.join(paseoHome, DEFAULT_LOCAL_MODELS_SUBDIR),
+      path.join(alpHome, DEFAULT_LOCAL_MODELS_SUBDIR),
     ]),
     dictationLocalSttModel: firstDefinedValue<string>([
       env.ALP_DICTATION_LOCAL_STT_MODEL,
@@ -198,7 +198,7 @@ function buildLocalSpeechResolutionInput(params: {
 }
 
 export function resolveLocalSpeechConfig(params: {
-  paseoHome: string;
+  alpHome: string;
   env: NodeJS.ProcessEnv;
   persisted: PersistedConfig;
   providers: RequestedSpeechProviders;

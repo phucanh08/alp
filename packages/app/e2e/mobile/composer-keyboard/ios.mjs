@@ -246,16 +246,16 @@ async function runHost(host) {
 // iPhone for growth and a small phone (SE) for previews, with Codex selected.
 async function runLiveGrowth() {
   await clearInput("live-growth");
-  ad("type", "Please do the following now /paseo");
+  ad("type", "Please do the following now /alp");
   const before = await settledPlacement("live-growth-before", true);
-  assertPlacement("before growth", before, "/paseo");
+  assertPlacement("before growth", before, "/alp");
   const inputHeight = (snap) =>
     snap.data.nodes.find((node) => node.type === "TextView").rect.height;
   ad("type", "--", "-committee");
   const grown = await settledPlacement("live-growth-after", true);
   if (inputHeight(grown) <= inputHeight(before))
     throw new Error("Draft did not wrap onto a new line");
-  assertPlacement("live growth without reopening", grown, "/paseo-committee");
+  assertPlacement("live growth without reopening", grown, "/alp-committee");
   const deleteKey = grown.data.nodes.find(
     (node) => node.type === "Key" && node.label === "delete",
   ).rect;
@@ -271,16 +271,16 @@ async function runLiveGrowth() {
   const shrunk = await settledPlacement("live-growth-shrunk", true);
   if (inputHeight(shrunk) !== inputHeight(before))
     throw new Error("Draft did not shrink back to one line");
-  assertPlacement("live shrink without reopening", shrunk, "/paseo");
+  assertPlacement("live shrink without reopening", shrunk, "/alp");
   ad("type", "--", "-committ");
   const partial = await settledPlacement("live-growth-partial", true);
-  if (!sameText(composerText(partial), "Please do the following now /paseo-committ")) {
+  if (!sameText(composerText(partial), "Please do the following now /alp-committ")) {
     throw new Error("Could not prepare a partial command for selection");
   }
-  const row = assertPlacement("partial command after growth", partial, "/paseo-committee");
+  const row = assertPlacement("partial command after growth", partial, "/alp-committee");
   ad("press", String(row.x), String(row.y));
   await waitFor("live-growth-selected", (snap) =>
-    sameText(composerText(snap), "Please do the following now /paseo-committee "),
+    sameText(composerText(snap), "Please do the following now /alp-committee "),
   );
   await clearInput("live-growth-done");
 }
@@ -303,9 +303,9 @@ async function runBoundedPreview() {
     selectionKeyboard: "hidden",
   });
   await runCase("preview", "longest", {
-    text: `${prefix}/paseo-plug`,
-    expected: "/paseo-plugin",
-    inserted: `${prefix}/paseo-plugin `,
+    text: `${prefix}/alp-plug`,
+    expected: "/alp-plugin",
+    inserted: `${prefix}/alp-plugin `,
     selectionKeyboard: "shown",
   });
   await runCase("preview", "short", {

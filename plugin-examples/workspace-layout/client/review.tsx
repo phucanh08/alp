@@ -17,7 +17,7 @@ import { useListStyles } from "./styles";
 /** The agent's chat on the left, the review beside it, with Diff and Findings ready. */
 export function arrangeReviewLayout({ workspaceLayout, agent }: PluginAgentCommandContext) {
   const agentTab = workspaceLayout.open({
-    panelId: "paseo/agent",
+    panelId: "alp/agent",
     params: { agentId: agent.id },
   });
   // `paneId` is null for a tab shown over a phone's workspace. There is then no pane to split or
@@ -31,7 +31,7 @@ export function arrangeReviewLayout({ workspaceLayout, agent }: PluginAgentComma
     },
   );
   workspaceLayout.open(
-    { panelId: "paseo/diff" },
+    { panelId: "alp/diff" },
     {
       placement: review.paneId ? { type: "pane", paneId: review.paneId } : undefined,
       intent: "background",
@@ -141,5 +141,5 @@ function FindingRow({
 }
 
 function fileAt(finding: Finding) {
-  return { panelId: "paseo/file", params: { path: finding.path, lineStart: finding.line } };
+  return { panelId: "alp/file", params: { path: finding.path, lineStart: finding.line } };
 }

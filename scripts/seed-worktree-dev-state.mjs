@@ -5,9 +5,9 @@ import { dirname, join } from "node:path";
 // Worktree setup runs through a stable script shell: bash on macOS/Linux, but PowerShell
 // on Windows. POSIX-only command strings (`VAR=1 cmd` env prefixes, `$VAR` expansion, `cp`,
 // `./scripts/*.sh`) cannot express this step portably, so the seeding lives in Node — the
-// one interpreter every Paseo checkout already depends on.
+// one interpreter every Alp checkout already depends on.
 
-import { seedPaseoHome } from "./seed-dev-home.mjs";
+import { seedAlpHome } from "./seed-dev-home.mjs";
 
 const sourceRoot = process.env.ALP_SOURCE_CHECKOUT_PATH;
 const targetRoot = process.env.ALP_WORKTREE_PATH || process.cwd();
@@ -16,7 +16,7 @@ if (!sourceRoot || sourceRoot === targetRoot) {
   process.exit(0);
 }
 
-seedPaseoHome(
+seedAlpHome(
   process.env.ALP_DEV_SEED_HOME || join(sourceRoot, ".dev/alp-home"),
   join(targetRoot, ".dev/alp-home"),
 );

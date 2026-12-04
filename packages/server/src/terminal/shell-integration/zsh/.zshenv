@@ -14,4 +14,4 @@ elif [[ -f "${HOME}/.zshenv" ]]; then
   source "${HOME}/.zshenv"
 fi
 
-source "${ALP_SHELL_INTEGRATION_DIR}/paseo-integration.zsh"
+source "${ALP_SHELL_INTEGRATION_DIR}/alp-integration.zsh"

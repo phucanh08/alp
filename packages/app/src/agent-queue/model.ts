@@ -1,4 +1,4 @@
-import { AgentQueueCollection, type PaseoAgentQueueItem, type SyncStatus } from "@alp/client";
+import { AgentQueueCollection, type AlpAgentQueueItem, type SyncStatus } from "@alp/client";
 import type { DaemonClient } from "@alp/client/internal/daemon-client";
 import type { ActiveTurnBehavior } from "@alp/protocol/messages";
 import {
@@ -17,7 +17,7 @@ export interface AgentQueueSnapshot {
   /** The host waits for Send now or the next prompt before it sends these. */
   held: boolean;
   /** Admission order. The first row is sent next. */
-  items: readonly PaseoAgentQueueItem[];
+  items: readonly AlpAgentQueueItem[];
   /** Rows with a command or optimistic enqueue in flight. */
   busy: ReadonlySet<string>;
 }

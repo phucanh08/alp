@@ -50,7 +50,7 @@ import {
   usageModal,
 } from "../support/helpers/usage-sidebar-item";
 
-const emptyHome = path.join(tmpdir(), `paseo-usage-empty-${randomUUID()}`);
+const emptyHome = path.join(tmpdir(), `alp-usage-empty-${randomUUID()}`);
 test.use({
   e2eDaemonEnvironment: {
     HOME: emptyHome,
@@ -712,7 +712,7 @@ for (const theme of ["light", "dark"] as const) {
     test(`Usage Settings cog ${size} ${theme}`, async ({ page }, testInfo) => {
       test.setTimeout(120_000);
       await page.addInitScript((value) => {
-        const key = "@paseo:app-settings";
+        const key = "@alp:app-settings";
         const current = JSON.parse(localStorage.getItem(key) ?? "{}");
         localStorage.setItem(key, JSON.stringify({ ...current, theme: value }));
       }, theme);

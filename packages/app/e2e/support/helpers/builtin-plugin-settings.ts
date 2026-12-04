@@ -19,7 +19,7 @@ export const test = base.extend<{ builtinSettingsHost: { serverId: string; port:
     const directory = path.join(root, pluginId);
     await mkdir(directory, { recursive: true });
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: pluginId, requirements: pluginRequirements }),
     );
     await writeFile(

@@ -3,14 +3,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { WebSocket } from "ws";
 import { DaemonRpcError } from "@alp/client";
-import { createTestPaseoDaemon, DaemonClient, type TestPaseoDaemon } from "./test-utils/index.js";
+import { createTestAlpDaemon, DaemonClient, type TestAlpDaemon } from "./test-utils/index.js";
 import { hashDaemonPassword } from "./auth.js";
 import { DaemonPasswordStore } from "./auth/daemon-password-store.js";
 import { PasswordAttemptLimiter } from "./auth/password-attempt-limiter.js";
 import { readPersistedConfig, savePersistedConfig } from "./persisted-config.js";
 
-async function readLocalCredential(paseoHome: string): Promise<string> {
-  return (await readFile(path.join(paseoHome, "local-credential"), "utf8")).trim();
+async function readLocalCredential(alpHome: string): Promise<string> {
+  return (await readFile(path.join(alpHome, "local-credential"), "utf8")).trim();
 }
 
 function waitForClose(ws: WebSocket, timeoutMs = 5_000): Promise<{ code: number; reason: string }> {
@@ -69,7 +69,7 @@ async function waitForCondition(predicate: () => boolean, timeoutMs = 5_000): Pr
 }
 
 describe("live daemon password management and session eviction", () => {
-  const daemons: TestPaseoDaemon[] = [];
+  const daemons: TestAlpDaemon[] = [];
 
   afterEach(async () => {
     while (daemons.length > 0) {
@@ -79,7 +79,7 @@ describe("live daemon password management and session eviction", () => {
   });
 
   test("sets, changes, and removes password live with targeted eviction, tunnel revocation, HTTP/MCP enforcement, and local-credential recovery", async () => {
-    const testDaemon = await createTestPaseoDaemon({
+    const testDaemon = await createTestAlpDaemon({
       relayEnabled: false,
       mcpEnabled: true,
       lazyTerminalWorker: true,
@@ -87,7 +87,7 @@ describe("live daemon password management and session eviction", () => {
     daemons.push(testDaemon);
     const wsUrl = `ws://127.0.0.1:${testDaemon.port}/ws`;
     const httpBase = `http://127.0.0.1:${testDaemon.port}`;
-    const localToken = await readLocalCredential(testDaemon.paseoHome);
+    const localToken = await readLocalCredential(testDaemon.alpHome);
 
     // 1. Connect local-credential client BEFORE any password exists.
     const localClient = new DaemonClient({
@@ -207,7 +207,7 @@ describe("live daemon password management and session eviction", () => {
     expect(statusAfterSet.passwordManagedByEnv).toBe(false);
 
     // Persisted config.json now contains a bcrypt hash.
-    const persistedAfterSet = readPersistedConfig(testDaemon.paseoHome);
+    const persistedAfterSet = readPersistedConfig(testDaemon.alpHome);
     expect(persistedAfterSet.daemon?.auth?.password).toMatch(/^\$2[aby]\$12\$/);
 
     // HTTP /api/status and /mcp/agents enforce the new password immediately with zero restart.
@@ -289,7 +289,7 @@ describe("live daemon password management and session eviction", () => {
     await waitForCondition(
       () => localClient.getLastServerInfoMessage()?.passwordConfigured === false,
     );
-    expect(readPersistedConfig(testDaemon.paseoHome).daemon?.auth?.password).toBeUndefined();
+    expect(readPersistedConfig(testDaemon.alpHome).daemon?.auth?.password).toBeUndefined();
 
     // Unauthenticated HTTP and WebSocket connections work again without restart.
     const openStatus = await fetch(`${httpBase}/api/status`);
@@ -311,7 +311,7 @@ describe("live daemon password management and session eviction", () => {
   }, 30_000);
 
   test("rejects collaborator sessions missing daemon.manage or access.manage", async () => {
-    const testDaemon = await createTestPaseoDaemon({
+    const testDaemon = await createTestAlpDaemon({
       relayEnabled: false,
       lazyTerminalWorker: true,
     });
@@ -339,13 +339,13 @@ describe("live daemon password management and session eviction", () => {
   }, 20_000);
 
   test("applies disk daemon.auth.password edits live on daemon.config.reload and evicts remote sessions", async () => {
-    const testDaemon = await createTestPaseoDaemon({
+    const testDaemon = await createTestAlpDaemon({
       relayEnabled: false,
       lazyTerminalWorker: true,
     });
     daemons.push(testDaemon);
     const wsUrl = `ws://127.0.0.1:${testDaemon.port}/ws`;
-    const localToken = await readLocalCredential(testDaemon.paseoHome);
+    const localToken = await readLocalCredential(testDaemon.alpHome);
 
     const localClient = new DaemonClient({
       url: wsUrl,
@@ -366,8 +366,8 @@ describe("live daemon password management and session eviction", () => {
     });
     const remoteClose = waitForClose(remoteWs);
 
-    const persisted = readPersistedConfig(testDaemon.paseoHome);
-    savePersistedConfig(testDaemon.paseoHome, {
+    const persisted = readPersistedConfig(testDaemon.alpHome);
+    savePersistedConfig(testDaemon.alpHome, {
       ...persisted,
       daemon: {
         ...persisted.daemon,
@@ -390,7 +390,7 @@ describe("live daemon password management and session eviction", () => {
   }, 20_000);
 
   test("reports passwordManagedByEnv=true and rejects mutations with managed_by_env when ALP_PASSWORD is set", async () => {
-    const testDaemon = await createTestPaseoDaemon({
+    const testDaemon = await createTestAlpDaemon({
       relayEnabled: false,
       lazyTerminalWorker: true,
       auth: {
@@ -400,7 +400,7 @@ describe("live daemon password management and session eviction", () => {
     });
     daemons.push(testDaemon);
     const wsUrl = `ws://127.0.0.1:${testDaemon.port}/ws`;
-    const localToken = await readLocalCredential(testDaemon.paseoHome);
+    const localToken = await readLocalCredential(testDaemon.alpHome);
 
     const localClient = new DaemonClient({
       url: wsUrl,
@@ -420,7 +420,7 @@ describe("live daemon password management and session eviction", () => {
   }, 20_000);
 
   test("never merges remote and local_credential sockets sharing a clientId", async () => {
-    const testDaemon = await createTestPaseoDaemon({
+    const testDaemon = await createTestAlpDaemon({
       relayEnabled: false,
       lazyTerminalWorker: true,
       auth: {
@@ -429,7 +429,7 @@ describe("live daemon password management and session eviction", () => {
     });
     daemons.push(testDaemon);
     const wsUrl = `ws://127.0.0.1:${testDaemon.port}/ws`;
-    const localToken = await readLocalCredential(testDaemon.paseoHome);
+    const localToken = await readLocalCredential(testDaemon.alpHome);
     const sharedClientId = "shared-client-id";
 
     // Remote password-authenticated client connects first with sharedClientId.
@@ -489,7 +489,7 @@ describe("live daemon password management and session eviction", () => {
       },
     });
 
-    const testDaemon = await createTestPaseoDaemon({
+    const testDaemon = await createTestAlpDaemon({
       relayEnabled: false,
       lazyTerminalWorker: true,
       auth: {
@@ -541,7 +541,7 @@ describe("live daemon password management and session eviction", () => {
       },
     });
 
-    const testDaemon = await createTestPaseoDaemon({
+    const testDaemon = await createTestAlpDaemon({
       relayEnabled: false,
       lazyTerminalWorker: true,
       auth: {

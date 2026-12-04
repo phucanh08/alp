@@ -28,10 +28,10 @@ import {
 } from "./focus-guard.js";
 import { BrowserSnapshotEngine } from "./snapshot-engine.js";
 import {
-  listRegisteredPaseoBrowserIdsForWorkspace,
-  getPaseoBrowserWebContentsForHostWindow,
-  getWorkspaceActivePaseoBrowserIdForHostWindow,
-  getPaseoBrowserScope,
+  listRegisteredAlpBrowserIdsForWorkspace,
+  getAlpBrowserWebContentsForHostWindow,
+  getWorkspaceActiveAlpBrowserIdForHostWindow,
+  getAlpBrowserScope,
   type BrowserWorkspaceScope,
 } from "../browser-webviews/index.js";
 
@@ -454,9 +454,9 @@ function normalizeConsoleMessage(input: {
 function createRegistry(hostContents: FocusGuardHostWebContents): BrowserRegistry {
   const hostWebContentsId = hostContents.id;
   return {
-    listRegisteredBrowserIdsForWorkspace: listRegisteredPaseoBrowserIdsForWorkspace,
+    listRegisteredBrowserIdsForWorkspace: listRegisteredAlpBrowserIdsForWorkspace,
     getTabContents(browserId: string): TabContents | null {
-      const contents = getPaseoBrowserWebContentsForHostWindow(browserId, hostWebContentsId);
+      const contents = getAlpBrowserWebContentsForHostWindow(browserId, hostWebContentsId);
       if (!contents) {
         return null;
       }
@@ -468,9 +468,9 @@ function createRegistry(hostContents: FocusGuardHostWebContents): BrowserRegistr
           }),
       });
     },
-    getBrowserScope: getPaseoBrowserScope,
+    getBrowserScope: getAlpBrowserScope,
     getWorkspaceActiveBrowserId(scope: BrowserWorkspaceScope): string | null {
-      return getWorkspaceActivePaseoBrowserIdForHostWindow(scope, hostWebContentsId);
+      return getWorkspaceActiveAlpBrowserIdForHostWindow(scope, hostWebContentsId);
     },
   };
 }
@@ -499,7 +499,7 @@ export function registerBrowserAutomationIpc(options?: { ipc?: IpcHandlerRegistr
   const ipc = options?.ipc ?? ipcMain;
 
   ipc.handle(
-    "paseo:browser:execute-automation-command",
+    "alp:browser:execute-automation-command",
     async (event, rawRequest: unknown, rawContext: unknown) => {
       const hostContents = (event as { sender?: FocusGuardHostWebContents }).sender;
       const hostWebContentsId = hostContents?.id;

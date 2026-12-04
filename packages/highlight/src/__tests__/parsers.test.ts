@@ -34,7 +34,7 @@ describe("isLanguageSupported", () => {
     expect(isLanguageSupported("terragrunt.hcl")).toBe(true);
     expect(isLanguageSupported("test.rb")).toBe(true);
     expect(isLanguageSupported("tasks.rake")).toBe(true);
-    expect(isLanguageSupported("paseo.gemspec")).toBe(true);
+    expect(isLanguageSupported("alp.gemspec")).toBe(true);
     expect(isLanguageSupported("config.ru")).toBe(true);
     expect(isLanguageSupported("query.sql")).toBe(true);
     expect(isLanguageSupported("script.lua")).toBe(true);

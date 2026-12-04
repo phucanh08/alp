@@ -132,7 +132,7 @@ function contributeClient(client) {
     pills.set(agent.id, () => pill.remove());
   };
   const lifetime = new AbortController();
-  void client.paseo.agents.list({ subscribe: {}, signal: lifetime.signal }).then(({ subscription }) => {
+  void client.alp.agents.list({ subscribe: {}, signal: lifetime.signal }).then(({ subscription }) => {
     subscription.subscribe({
       snapshot({ entries }) {
         for (const removePill of pills.values()) removePill();
@@ -177,8 +177,8 @@ export const recordComposerOpen = defineRpc({
 const pluginServerSource = `import { recordComposerOpen } from "./shared/rpc";
 
 export default function contribute(server) {
-  server.handle(recordComposerOpen, async ({ workspaceId }, { paseo }) => {
-    await paseo.workspaces.ref(workspaceId).setTitle("Opened from composer pill");
+  server.handle(recordComposerOpen, async ({ workspaceId }, { alp }) => {
+    await alp.workspaces.ref(workspaceId).setTitle("Opened from composer pill");
     return { opened: true };
   });
   return () => {};
@@ -317,7 +317,7 @@ test.describe("plugin workspace panels and Command Center", () => {
   test("follows workspace, agent, host, compact, and unavailable state", async ({
     page,
   }, testInfo) => {
-    const directory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-workspace-panel-e2e-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-workspace-panel-e2e-"));
     const primaryClient = await connectNewWorkspaceDaemonClient({ ownProjects: false });
     const previousConfig = await primaryClient.getDaemonConfig();
     const primary = await seedWorkspace({ repoPrefix: "plugin-panel-primary-" });
@@ -335,7 +335,7 @@ test.describe("plugin workspace panels and Command Center", () => {
       modeId: "load-test",
     });
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
     );
     await writePluginSources(directory, {

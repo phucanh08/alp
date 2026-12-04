@@ -71,14 +71,14 @@ describe("daemon E2E", () => {
 
   describe("daemon state", () => {
     test("blanket-bans daemon secrets for owners while keeping settings, logs, and worktrees readable", async () => {
-      const home = ctx.daemon.paseoHome;
+      const home = ctx.daemon.alpHome;
       writeFileSync(path.join(home, "hosts.json"), '{"hosts":[]}');
       writeFileSync(path.join(home, "config.json"), '{"daemon":{}}');
       writeFileSync(path.join(home, "daemon.log"), "daemon started\n");
       const worktree = path.join(home, "worktrees", "proj", "feature");
       mkdirSync(worktree, { recursive: true });
       writeFileSync(path.join(worktree, "README.md"), "worktree file");
-      const denied = "Access to Paseo daemon state is not allowed";
+      const denied = "Access to Alp daemon state is not allowed";
 
       // Blanket-banned secrets are refused even for an owner client
       await expect(ctx.client.readFile(home, "local-credential")).rejects.toThrow(denied);

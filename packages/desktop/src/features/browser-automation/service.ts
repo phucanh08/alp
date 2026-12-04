@@ -44,7 +44,7 @@ export interface TabContents {
   withFrameProduction<T>(capture: () => Promise<T>): Promise<T>;
   sendInputEvent(event: IsolatedKeyboardInputEvent): void;
   // Commits text into this tab's focused element. CDP Input.insertText would
-  // commit into whichever element has focus in the Paseo window instead.
+  // commit into whichever element has focus in the Alp window instead.
   insertText(text: string): Promise<void>;
   // Brackets CDP pointer presses that move native Chromium focus into the guest.
   guardPointerFocus?(): Promise<PointerFocusGuardResult>;
@@ -1519,7 +1519,7 @@ async function executeUpload(
     }
     const evaluated = (await target.contents.sendDebugCommand("Runtime.evaluate", {
       expression,
-      objectGroup: "paseo-browser-automation",
+      objectGroup: "alp-browser-automation",
       returnByValue: false,
     })) as CdpRuntimeEvaluateResult;
     const objectId = evaluated.result?.objectId;

@@ -12,7 +12,7 @@ import { defineRpc } from "@alp/plugin";
 import { callPluginRpc } from "@alp/plugin/client/host";
 import { z } from "zod";
 import { resolveDaemonVersion } from "../daemon-version.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 const PLUGIN_ID = "subscriptions";
 
@@ -114,17 +114,17 @@ afterEach(async () => {
 });
 
 interface Harness {
-  daemon: TestPaseoDaemon;
+  daemon: TestAlpDaemon;
   client: DaemonClient;
   sockets: WebSocket[];
   close(): Promise<void>;
 }
 
 async function writePlugin(id: string, serverEntry: string): Promise<string> {
-  const pluginDirectory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-subscriptions-"));
+  const pluginDirectory = await mkdtemp(path.join(tmpdir(), "alp-plugin-subscriptions-"));
   roots.push(pluginDirectory);
   await writeFile(
-    path.join(pluginDirectory, "paseo-plugin.json"),
+    path.join(pluginDirectory, "alp-plugin.json"),
     JSON.stringify({ id, requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` } }),
   );
   await writeFile(path.join(pluginDirectory, "index.server.ts"), serverEntry);
@@ -133,7 +133,7 @@ async function writePlugin(id: string, serverEntry: string): Promise<string> {
 
 async function startHarness(): Promise<Harness> {
   const pluginDirectory = await writePlugin(PLUGIN_ID, SERVER_ENTRY);
-  const daemon = await createTestPaseoDaemon({ mcpEnabled: false });
+  const daemon = await createTestAlpDaemon({ mcpEnabled: false });
   const sockets: WebSocket[] = [];
   const client = new DaemonClient({
     url: `ws://127.0.0.1:${daemon.port}/ws`,

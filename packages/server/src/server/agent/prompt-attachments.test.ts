@@ -118,7 +118,7 @@ describe("prompt attachments", () => {
       }),
     ).toBe(
       [
-        `Paseo review attachment (${mode})`,
+        `Alp review attachment (${mode})`,
         "CWD: /tmp/repo",
         "Base: main",
         "",
@@ -162,12 +162,12 @@ describe("prompt attachments", () => {
         fileName: "notes.txt",
         mimeType: "text/plain",
         size: 11,
-        path: "/tmp/paseo/uploads/upload_req-upload/notes.txt",
+        path: "/tmp/alp/uploads/upload_req-upload/notes.txt",
       }),
     ).toBe(
       [
         "Uploaded file: notes.txt",
-        "Path: /tmp/paseo/uploads/upload_req-upload/notes.txt",
+        "Path: /tmp/alp/uploads/upload_req-upload/notes.txt",
         "MIME: text/plain",
         "Size: 11 bytes",
       ].join("\n"),
@@ -213,13 +213,13 @@ describe("resolveAgentPrompt uploaded images", () => {
   });
 
   async function makeHome() {
-    const home = await realpath(await mkdtemp(join(tmpdir(), "paseo-prompt-img-")));
+    const home = await realpath(await mkdtemp(join(tmpdir(), "alp-prompt-img-")));
     tempDirs.push(home);
     await mkdir(join(home, "uploads", "upload_1"), { recursive: true });
     return home;
   }
 
-  it("resolves uploaded_file attachments with role='image' inside paseoHome/uploads into native image prompt blocks while keeping plain uploaded_file attachments intact", async () => {
+  it("resolves uploaded_file attachments with role='image' inside alpHome/uploads into native image prompt blocks while keeping plain uploaded_file attachments intact", async () => {
     const home = await makeHome();
     const rawBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const imagePath = join(home, "uploads", "upload_1", "photo.png");
@@ -234,7 +234,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     };
 
     const resolved = await resolveAgentPrompt({
-      paseoHome: home,
+      alpHome: home,
       text: "What is in this image?",
       attachments: [
         plainFileAttachment,
@@ -282,7 +282,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     await writeFile(imagePath, rawBytes);
 
     const resolved = await resolveAgentPrompt({
-      paseoHome: home,
+      alpHome: home,
       text: "   ",
       attachments: [
         {
@@ -340,7 +340,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     // 1. ../ traversal out of uploads/
     await expect(
       resolveAgentPrompt({
-        paseoHome: home,
+        alpHome: home,
         text: "leak",
         attachments: [{ ...baseImage, path: join(home, "uploads", "..", "local-credential") }],
       }),
@@ -349,7 +349,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     // 2. Direct path outside uploads/
     await expect(
       resolveAgentPrompt({
-        paseoHome: home,
+        alpHome: home,
         text: "leak",
         attachments: [{ ...baseImage, path: secretPath }],
       }),
@@ -358,7 +358,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     // 3. Sibling prefix-collision directory (uploads-evil)
     await expect(
       resolveAgentPrompt({
-        paseoHome: home,
+        alpHome: home,
         text: "leak",
         attachments: [{ ...baseImage, path: siblingPath }],
       }),
@@ -367,7 +367,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     // 4. Symlink inside uploads/ pointing outside uploads/
     await expect(
       resolveAgentPrompt({
-        paseoHome: home,
+        alpHome: home,
         text: "leak",
         attachments: [{ ...baseImage, path: symlinkPath }],
       }),
@@ -376,7 +376,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     // 5. Directory instead of file
     await expect(
       resolveAgentPrompt({
-        paseoHome: home,
+        alpHome: home,
         text: "dir",
         attachments: [{ ...baseImage, path: join(home, "uploads", "upload_1") }],
       }),
@@ -396,7 +396,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     await writeFile(imagePath, pngBytes);
 
     const resolved = await resolveAgentPrompt({
-      paseoHome: home,
+      alpHome: home,
       text: "Check this screenshot",
       attachments: [
         {
@@ -446,7 +446,7 @@ describe("resolveAgentPrompt uploaded images", () => {
     await writeFile(imagePath, pngBytes);
 
     const resolved = await resolveAgentPrompt({
-      paseoHome: home,
+      alpHome: home,
       text: "Check this noisy screenshot",
       attachments: [
         {

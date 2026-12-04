@@ -81,7 +81,7 @@ interface PluginRuntimePort {
   stopPluginById(pluginId: string): Promise<boolean>;
   stopAll(): Promise<void>;
   subscribe(listener: (pluginId: string, error?: string) => void): () => void;
-  bindPaseoSessionHost(sessionHost: Parameters<PluginRuntime["bindPaseoSessionHost"]>[0]): void;
+  bindAlpSessionHost(sessionHost: Parameters<PluginRuntime["bindAlpSessionHost"]>[0]): void;
 }
 
 interface PluginServiceDependencies {
@@ -266,8 +266,8 @@ export class PluginService {
     return () => this.listeners.delete(listener);
   }
 
-  bindPaseoSessionHost(sessionHost: Parameters<PluginRuntime["bindPaseoSessionHost"]>[0]): void {
-    this.runtime.bindPaseoSessionHost(sessionHost);
+  bindAlpSessionHost(sessionHost: Parameters<PluginRuntime["bindAlpSessionHost"]>[0]): void {
+    this.runtime.bindAlpSessionHost(sessionHost);
   }
 
   getProviderRegistrations(): readonly ProviderRegistration[] {
@@ -385,9 +385,9 @@ export class PluginService {
   }
 
   private assertPluginIdNotReserved(pluginId: string): void {
-    // "paseo/<panel>" names Paseo's own panels to plugins.
-    if (pluginId === "paseo") {
-      throw new Error(`Plugin ID "${pluginId}" is reserved for Paseo`);
+    // "alp/<panel>" names Alp's own panels to plugins.
+    if (pluginId === "alp") {
+      throw new Error(`Plugin ID "${pluginId}" is reserved for Alp`);
     }
     if (this.builtinPluginIds.has(pluginId)) {
       throw new Error(`Plugin ID "${pluginId}" is reserved for a built-in plugin`);

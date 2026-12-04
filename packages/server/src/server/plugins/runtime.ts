@@ -177,7 +177,7 @@ interface PluginFrameInput {
   session: PluginSessionBinding;
   pluginId: string;
   child: PluginChild;
-  sessionHost: PluginPaseoSessionHost;
+  sessionHost: PluginAlpSessionHost;
   frame: string | Uint8Array;
   isBinary: boolean;
 }
@@ -216,7 +216,7 @@ interface PluginRuntimeDependencies {
   onSettingsChanged?: (pluginId: string, settingsId: string) => void;
   onTunnelProvidersChanged?: (pluginId: string) => void;
   spawnChild?: () => PluginChild;
-  sessionHost?: PluginPaseoSessionHost;
+  sessionHost?: PluginAlpSessionHost;
 }
 
 interface PluginLogTail {
@@ -292,7 +292,7 @@ class PluginOutputCapture {
   }
 }
 
-export interface PluginPaseoSessionHost {
+export interface PluginAlpSessionHost {
   attachPluginSocket(
     pluginId: string,
     socket: PluginSessionSocket,
@@ -392,7 +392,7 @@ export class PluginRuntime {
   private readonly logTails = new Map<string, PluginLogTail>();
   private readonly logger: pino.Logger;
   private readonly spawnChild: () => PluginChild;
-  private sessionHost: PluginPaseoSessionHost | null;
+  private sessionHost: PluginAlpSessionHost | null;
   private readonly listeners = new Set<(pluginId: string, error?: string) => void>();
   private readonly notifications: PluginNotificationDispatcher;
   /** What `agent.open.before` plugins attached to each live session. */
@@ -418,7 +418,7 @@ export class PluginRuntime {
     );
   }
 
-  bindPaseoSessionHost(sessionHost: PluginPaseoSessionHost): void {
+  bindAlpSessionHost(sessionHost: PluginAlpSessionHost): void {
     if (this.plugins.size > 0)
       throw new Error("Cannot replace the plugin session host while running");
     this.sessionHost = sessionHost;
@@ -435,14 +435,10 @@ export class PluginRuntime {
     canPublish: () => boolean = () => true,
   ): Promise<void> {
     if (this.plugins.has(pluginId)) throw new Error(`Plugin is already running: ${pluginId}`);
-    this.appendLog(pluginId, "stdout", "[paseo] Loading plugin");
+    this.appendLog(pluginId, "stdout", "[alp] Loading plugin");
     const loaded = await this.loadDirectoryPlugin(pluginId, configuredPath, canPublish).catch(
       (error) => {
-        this.appendLog(
-          pluginId,
-          "stderr",
-          `[paseo] Plugin failed to load: ${describeError(error)}`,
-        );
+        this.appendLog(pluginId, "stderr", `[alp] Plugin failed to load: ${describeError(error)}`);
         throw error;
       },
     );
@@ -451,12 +447,12 @@ export class PluginRuntime {
       throw new Error(`Plugin start cancelled: ${pluginId}`);
     }
     this.plugins.set(pluginId, loaded);
-    this.appendLog(pluginId, "stdout", "[paseo] Plugin ready");
+    this.appendLog(pluginId, "stdout", "[alp] Plugin ready");
   }
 
   async startBuiltinPlugin(input: { id: string; directory: string }): Promise<void> {
     if (this.plugins.has(input.id)) throw new Error(`Plugin is already running: ${input.id}`);
-    this.appendLog(input.id, "stdout", "[paseo] Loading plugin");
+    this.appendLog(input.id, "stdout", "[alp] Loading plugin");
     const directory = path.resolve(input.directory);
     const bundles = await compileDirectoryPlugin(directory, this.daemonVersion, input.id);
     const { manifest } = bundles;
@@ -470,7 +466,7 @@ export class PluginRuntime {
       clientBundle: bundles.clientBundle ?? "",
     });
     this.plugins.set(input.id, loaded);
-    this.appendLog(input.id, "stdout", "[paseo] Plugin ready");
+    this.appendLog(input.id, "stdout", "[alp] Plugin ready");
   }
 
   async validatePlugin(configuredPath: string): Promise<void> {
@@ -1223,7 +1219,7 @@ export class PluginRuntime {
   }): Promise<LoadedPlugin> {
     const { pluginId, requirements, child, bundle, clientBundle } = input;
     const sessionHost = this.sessionHost;
-    if (!sessionHost) throw new Error("Plugin Paseo session host is not attached");
+    if (!sessionHost) throw new Error("Plugin Alp session host is not attached");
     const outputCapture = new PluginOutputCapture(child, (stream, message) => {
       this.appendLog(pluginId, stream, message);
     });
@@ -1380,10 +1376,10 @@ export class PluginRuntime {
         session.plugin.sessionClosed = attachment.closed;
       }
       replacement.receive(frame, isBinary);
-      this.appendLog(pluginId, "stdout", "[paseo] Re-attached plugin session");
+      this.appendLog(pluginId, "stdout", "[alp] Re-attached plugin session");
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      this.appendLog(pluginId, "stderr", `[paseo] Failed to re-attach plugin session: ${reason}`);
+      this.appendLog(pluginId, "stderr", `[alp] Failed to re-attach plugin session: ${reason}`);
       this.logger.warn({ pluginId, err: error }, "Failed to re-attach a plugin session");
       this.notify(pluginId, `Plugin session could not be re-attached: ${pluginId}`);
     }
@@ -1758,7 +1754,7 @@ export class PluginRuntime {
     const connectionId = readConnectionId(rawMessage);
     const state = connectionId ? loaded.providerConnections.get(connectionId) : undefined;
     if (!connectionId || !state) {
-      this.appendLog(loaded.id, "stderr", `[paseo] ${error.message}`);
+      this.appendLog(loaded.id, "stderr", `[alp] ${error.message}`);
       terminatePluginChild(loaded.child!);
       return;
     }
@@ -1811,7 +1807,7 @@ export class PluginRuntime {
   }
 
   private async stopPlugin(loaded: LoadedPlugin): Promise<void> {
-    this.appendLog(loaded.id, "stdout", "[paseo] Stopping plugin");
+    this.appendLog(loaded.id, "stdout", "[alp] Stopping plugin");
     for (const [connectionId, state] of loaded.providerConnections) {
       if (state.connected) continue;
       this.abandonProviderConnect(
@@ -1823,13 +1819,13 @@ export class PluginRuntime {
     }
     const { child, sessionSocket, sessionClosed } = loaded;
     if (!child || !sessionSocket || !sessionClosed) {
-      this.appendLog(loaded.id, "stdout", "[paseo] Plugin stopped");
+      this.appendLog(loaded.id, "stdout", "[alp] Plugin stopped");
       return;
     }
     if (child.killed) {
       sessionSocket.peerClosed();
       await sessionClosed;
-      this.appendLog(loaded.id, "stdout", "[paseo] Plugin stopped");
+      this.appendLog(loaded.id, "stdout", "[alp] Plugin stopped");
       return;
     }
     const closed = new Promise<void>((resolve) =>
@@ -1851,7 +1847,7 @@ export class PluginRuntime {
     });
     sessionSocket.peerClosed();
     await sessionClosed;
-    this.appendLog(loaded.id, "stdout", "[paseo] Plugin stopped");
+    this.appendLog(loaded.id, "stdout", "[alp] Plugin stopped");
   }
 
   /** Rejects in-flight requests and closes open subscriptions with the reason. */

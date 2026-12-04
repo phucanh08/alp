@@ -234,10 +234,10 @@ test("declarative addComposerPillItem + ComposerPill and imperative pill fixes w
   });
   const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
   const config = await client.getDaemonConfig();
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-pill-items-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-pill-items-"));
   try {
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
     );
     await writeFile(

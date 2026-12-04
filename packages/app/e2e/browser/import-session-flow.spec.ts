@@ -22,7 +22,7 @@ const SCREENSHOT_DIRECTORY = path.join(
   process.env.HOME ?? tmpdir(),
   ".alp/plans/import-session-ux",
 );
-const claudeConfigDirectory = mkdtempSync(path.join(tmpdir(), "paseo-import-flow-claude-"));
+const claudeConfigDirectory = mkdtempSync(path.join(tmpdir(), "alp-import-flow-claude-"));
 const brokenProvider = "broken-acp";
 
 const disabledProviders = {
@@ -73,7 +73,7 @@ test.setTimeout(120_000);
 test.beforeAll(async () => {
   await mkdir(SCREENSHOT_DIRECTORY, { recursive: true });
   const repo = await createTempGitRepo("isf-", {
-    originUrl: "https://github.com/paseo-e2e/import-session-fixture.git",
+    originUrl: "https://github.com/alp-e2e/import-session-fixture.git",
   });
   const unrelated = await createTempDirectory("isf-other-");
   const worktreeDirectory = path.join(repo.path, "worktrees", "review-fix");

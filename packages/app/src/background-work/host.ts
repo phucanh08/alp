@@ -1,4 +1,4 @@
-import type { PaseoAgentBackgroundWorkItem } from "@alp/client";
+import type { AlpAgentBackgroundWorkItem } from "@alp/client";
 import type { SessionOutboundMessage } from "@alp/protocol/messages";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { createBackgroundWorkModel } from "./model";
@@ -7,8 +7,8 @@ interface BackgroundWorkClient {
   getLastServerInfoMessage(): {
     features?: { agentBackgroundWork?: boolean; agentBackgroundWorkStop?: boolean } | null;
   } | null;
-  stopAgentBackgroundWork(agentId: string, item: PaseoAgentBackgroundWorkItem): Promise<void>;
-  listAgentBackgroundWork(agentId: string): Promise<PaseoAgentBackgroundWorkItem[]>;
+  stopAgentBackgroundWork(agentId: string, item: AlpAgentBackgroundWorkItem): Promise<void>;
+  listAgentBackgroundWork(agentId: string): Promise<AlpAgentBackgroundWorkItem[]>;
   observeAgentBackgroundWork(): {
     subscribe(observer: {
       snapshot(): void;
@@ -38,7 +38,7 @@ export function createHostBackgroundWorkModel(
   host: BackgroundWorkHost = hostFor(serverId),
 ) {
   let client: BackgroundWorkClient | null = null;
-  const controls = (items: PaseoAgentBackgroundWorkItem[]) => {
+  const controls = (items: AlpAgentBackgroundWorkItem[]) => {
     // COMPAT(agentBackgroundWorkStop): added after v0.15.0, remove after 2027-05-03.
     if (client?.getLastServerInfoMessage()?.features?.agentBackgroundWorkStop === true)
       return items;

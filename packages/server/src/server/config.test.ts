@@ -21,11 +21,11 @@ describe("server config", () => {
   });
 
   test("resolves reloadable settings without resolving the startup password", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-auth-reload-"));
-    roots.push(paseoHome);
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-config-auth-reload-"));
+    roots.push(alpHome);
     const env = { ALP_PASSWORD: "synthetic-audit-password" };
-    const persisted = loadPersistedConfig(paseoHome);
-    const startup = resolveConfigFromPersisted(paseoHome, persisted, { env });
+    const persisted = loadPersistedConfig(alpHome);
+    const startup = resolveConfigFromPersisted(alpHome, persisted, { env });
     const { result: reloaded, blockingMs } = await measureMainThreadWork(
       "config resolve main-thread work",
       () =>
@@ -43,80 +43,80 @@ describe("server config", () => {
   test.each([undefined, false, true])(
     "restart recovery requires explicit opt-in (%s)",
     async (enabled) => {
-      const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-recovery-"));
-      roots.push(paseoHome);
+      const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-config-recovery-"));
+      roots.push(alpHome);
       await writeFile(
-        path.join(paseoHome, "config.json"),
+        path.join(alpHome, "config.json"),
         JSON.stringify({
           version: 1,
           agents: { resumeOnStartup: enabled, resumePrompt: "Continue exactly.\n" },
         }),
       );
-      const config = loadConfig(paseoHome, { env: {} });
+      const config = loadConfig(alpHome, { env: {} });
       expect(config.resumeOnStartup).toBe(enabled === true);
       expect(config.resumePrompt).toBe("Continue exactly.\n");
     },
   );
 
-  test("records when the daemon is managed by Paseo Desktop", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-desktop-managed-"));
-    roots.push(paseoHome);
+  test("records when the daemon is managed by Alp Desktop", async () => {
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-config-desktop-managed-"));
+    roots.push(alpHome);
 
-    const desktopConfig = loadConfig(paseoHome, {
+    const desktopConfig = loadConfig(alpHome, {
       env: { ALP_DESKTOP_MANAGED: "1" },
     });
-    const standaloneConfig = loadConfig(paseoHome, { env: {} });
+    const standaloneConfig = loadConfig(alpHome, { env: {} });
 
     expect(desktopConfig.desktopManaged).toBe(true);
     expect(standaloneConfig.desktopManaged).toBe(false);
   });
 
   test("idle runtime cleanup defaults on and supports a host-wide opt-out", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-idle-cleanup-"));
-    roots.push(paseoHome);
-    expect(loadConfig(paseoHome, { env: {} }).idleRuntimeCleanup).toBe(true);
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-config-idle-cleanup-"));
+    roots.push(alpHome);
+    expect(loadConfig(alpHome, { env: {} }).idleRuntimeCleanup).toBe(true);
     await writeFile(
-      path.join(paseoHome, "config.json"),
+      path.join(alpHome, "config.json"),
       JSON.stringify({ agents: { idleRuntimeCleanup: false } }),
     );
-    expect(loadConfig(paseoHome, { env: {} }).idleRuntimeCleanup).toBe(false);
+    expect(loadConfig(alpHome, { env: {} }).idleRuntimeCleanup).toBe(false);
   });
 
   test("loads the provider catalog refresh timeout", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-provider-timeout-"));
-    roots.push(paseoHome);
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-config-provider-timeout-"));
+    roots.push(alpHome);
     await writeFile(
-      path.join(paseoHome, "config.json"),
+      path.join(alpHome, "config.json"),
       JSON.stringify({ agents: { catalogRefreshTimeoutMs: 180_000 } }),
     );
 
-    const config = loadConfig(paseoHome, { env: {} });
+    const config = loadConfig(alpHome, { env: {} });
 
     expect(config.providerCatalogRefreshTimeoutMs).toBe(180_000);
   });
 
   test("resolves reload state from the supplied validated snapshot", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-snapshot-"));
-    roots.push(paseoHome);
-    const snapshot = loadPersistedConfig(paseoHome);
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-config-snapshot-"));
+    roots.push(alpHome);
+    const snapshot = loadPersistedConfig(alpHome);
     await writeFile(
-      path.join(paseoHome, "config.json"),
+      path.join(alpHome, "config.json"),
       JSON.stringify({
         ...snapshot,
         daemon: { ...snapshot.daemon, browserTools: { enabled: true } },
       }),
     );
 
-    expect(resolveConfigFromPersisted(paseoHome, snapshot, { env: {} }).browserToolsEnabled).toBe(
+    expect(resolveConfigFromPersisted(alpHome, snapshot, { env: {} }).browserToolsEnabled).toBe(
       false,
     );
-    expect(loadConfig(paseoHome, { env: {} }).browserToolsEnabled).toBe(true);
+    expect(loadConfig(alpHome, { env: {} }).browserToolsEnabled).toBe(true);
   });
 
   test("records mutable and startup launch overrides by persisted leaf", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-config-overrides-"));
-    roots.push(paseoHome);
-    const config = loadConfig(paseoHome, {
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-config-overrides-"));
+    roots.push(alpHome);
+    const config = loadConfig(alpHome, {
       env: {
         ALP_LISTEN: "127.0.0.1:7000",
         ALP_PASSWORD: "secret",
@@ -183,7 +183,7 @@ describe("server config", () => {
     },
   ])("classifies speech overrides for $name", ({ providers, expected }) => {
     const config = resolveConfigFromPersisted(
-      "/tmp/paseo-speech-override-classification",
+      "/tmp/alp-speech-override-classification",
       {
         version: 1,
         features: {
@@ -224,7 +224,7 @@ describe("server config", () => {
   });
 
   test("resolves bundled web UI path from globally installed compiled modules", async () => {
-    const packageRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-config-compiled-"));
+    const packageRoot = await mkdtemp(path.join(os.tmpdir(), "alp-config-compiled-"));
     roots.push(packageRoot);
     await mkdir(path.join(packageRoot, "dist", "server", "web-ui"), { recursive: true });
 
@@ -236,7 +236,7 @@ describe("server config", () => {
   });
 
   test("resolves packaged desktop web UI path from resources app-dist", async () => {
-    const packageRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-config-packaged-"));
+    const packageRoot = await mkdtemp(path.join(os.tmpdir(), "alp-config-packaged-"));
     roots.push(packageRoot);
     await mkdir(path.join(packageRoot, "app-dist"), { recursive: true });
 
@@ -262,7 +262,7 @@ describe("server config", () => {
 });
 
 test("loads private plugin registry settings through the configuration boundary", async () => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "paseo-registry-config-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "alp-registry-config-"));
   try {
     const pluginRegistries = { "plugins.example.test": { authorization: "Bearer fixture" } };
     await writeFile(path.join(home, "config.json"), JSON.stringify({ pluginRegistries }));

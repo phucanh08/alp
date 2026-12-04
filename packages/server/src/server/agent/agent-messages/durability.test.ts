@@ -19,16 +19,16 @@ import {
 const peer = { kind: "agent-message" as const, agentId: "worker" };
 
 async function createHome(): Promise<string> {
-  const paseoHome = await mkdtemp(join(tmpdir(), "paseo-queue-durability-"));
-  onTestFinished(() => rm(paseoHome, { recursive: true, force: true }));
-  return paseoHome;
+  const alpHome = await mkdtemp(join(tmpdir(), "alp-queue-durability-"));
+  onTestFinished(() => rm(alpHome, { recursive: true, force: true }));
+  return alpHome;
 }
 
 const openDatabases: DaemonDatabase[] = [];
 
-function openQueueDatabase(paseoHome: string): DaemonDatabase {
+function openQueueDatabase(alpHome: string): DaemonDatabase {
   const database = openDaemonDatabase({
-    path: join(paseoHome, "paseo.db"),
+    path: join(alpHome, "alp.db"),
     modules: [agentMessageQueueSchema],
     logger: createTestLogger(),
   });
@@ -78,9 +78,9 @@ function trackWrites(store: AgentMessageQueueStore) {
   return { store: tracked, settle };
 }
 
-/** One daemon process over `paseo.db` in `paseoHome`. Open another to restart it. */
-function openDaemon(paseoHome: string, options: DaemonOptions = {}) {
-  const database = openQueueDatabase(paseoHome);
+/** One daemon process over `alp.db` in `alpHome`. Open another to restart it. */
+function openDaemon(alpHome: string, options: DaemonOptions = {}) {
+  const database = openQueueDatabase(alpHome);
   const { store, settle } = trackWrites(createSqliteAgentMessageQueueStore(database));
   const sent: Array<{ ids: readonly string[]; behavior: string; prompt: AgentPromptInput }> = [];
   const withdrawn: string[] = [];
@@ -91,7 +91,7 @@ function openDaemon(paseoHome: string, options: DaemonOptions = {}) {
   let running = options.running ?? false;
   const delivery = createAgentMessageDelivery({
     store,
-    paseoHome,
+    alpHome,
     schedule: (_delayMs, callback) => {
       timers.add(callback);
       return () => timers.delete(callback);

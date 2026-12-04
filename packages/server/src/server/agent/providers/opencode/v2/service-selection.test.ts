@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { selectOpenCodeService } from "./service-selection.js";
 
 test("selects the registered service with its credential unless the provider configures the process", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-service-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-service-"));
   const file = path.join(directory, "service.json");
   let requests = 0;
   const server = createServer((request, response) => {
@@ -38,7 +38,7 @@ test("selects the registered service with its credential unless the provider con
       await selectOpenCodeService({ file, explicit: { url: "http://explicit.test" } }),
     ).toEqual({ kind: "explicit", server: { url: "http://explicit.test" } });
     expect(requests).toBe(1);
-    // Provider environment that configures the server process needs a server Paseo starts.
+    // Provider environment that configures the server process needs a server Alp starts.
     expect(
       await selectOpenCodeService({
         file,

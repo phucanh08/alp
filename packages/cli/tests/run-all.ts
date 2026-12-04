@@ -1,7 +1,7 @@
 #!/usr/bin/env npx zx
 
 /**
- * Test runner for Paseo CLI E2E tests
+ * Test runner for Alp CLI E2E tests
  *
  * Runs all test phases as separate subprocesses with a bounded worker pool
  * so independent tests run concurrently. Each test file already isolates
@@ -19,7 +19,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, "..", "..", "..");
 
 // npm workspace scripts only add the local node_modules/.bin to PATH; hoisted
-// packages live in the root. Prepend it so `npx paseo` resolves locally.
+// packages live in the root. Prepend it so `npx alp` resolves locally.
 const rootNodeModulesBin = join(repoRoot, "node_modules", ".bin");
 const args = process.argv.slice(2);
 const testEnvDefaults = {
@@ -120,7 +120,7 @@ async function writeJsonSummary({
   );
 }
 
-console.log("🧪 Paseo CLI E2E Test Runner\n");
+console.log("🧪 Alp CLI E2E Test Runner\n");
 console.log("=".repeat(50));
 
 // Discover all test files
@@ -193,8 +193,8 @@ async function runSingleTest(testFile: string): Promise<TestOutcome> {
   const testPath = join(__dirname, testFile);
   const testName = testFile.replace(/\.test\.ts$/, "");
   const startedAt = Date.now();
-  const npmCache = await mkdtemp(join(tmpdir(), "paseo-cli-test-npm-cache-"));
-  const osHome = await mkdtemp(join(tmpdir(), "paseo-cli-test-os-home-"));
+  const npmCache = await mkdtemp(join(tmpdir(), "alp-cli-test-npm-cache-"));
+  const osHome = await mkdtemp(join(tmpdir(), "alp-cli-test-os-home-"));
 
   try {
     return await new Promise<TestOutcome>((resolve) => {

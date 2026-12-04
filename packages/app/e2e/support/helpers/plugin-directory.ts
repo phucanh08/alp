@@ -42,7 +42,7 @@ export const test = base.extend<{
 }>({
   directoryHost: async ({ e2eWorker }, provide) => {
     void e2eWorker;
-    const root = await mkdtemp(path.join(tmpdir(), "paseo-plugin-directory-"));
+    const root = await mkdtemp(path.join(tmpdir(), "alp-plugin-directory-"));
     const registry = await startRegistry(await createListedPlugin(root));
     try {
       const host = await startHostDaemon({
@@ -70,7 +70,7 @@ async function createListedPlugin(root: string) {
   const repository = path.join(root, "repository");
   execFileSync("git", ["init", "-b", "main", repository], { stdio: "ignore" });
   await writeFile(
-    path.join(repository, "paseo-plugin.json"),
+    path.join(repository, "alp-plugin.json"),
     JSON.stringify({
       id: "directory-example",
       name: LISTING.name,
@@ -82,14 +82,10 @@ async function createListedPlugin(root: string) {
     "export default function () { return () => {}; }",
   );
   const git = (...args: string[]) =>
-    execFileSync(
-      "git",
-      ["-c", "user.name=Paseo Tests", "-c", "user.email=e2e@paseo.test", ...args],
-      {
-        cwd: repository,
-        encoding: "utf8",
-      },
-    ).trim();
+    execFileSync("git", ["-c", "user.name=Alp Tests", "-c", "user.email=e2e@alp.test", ...args], {
+      cwd: repository,
+      encoding: "utf8",
+    }).trim();
   git("add", "-A");
   git("commit", "-m", "initial");
   const date = "2026-10-03T00:00:00.000Z";
@@ -104,7 +100,7 @@ async function createListedPlugin(root: string) {
     author: {
       github: "acme",
       name: "Acme",
-      bio: "Building developer workflow plugins for Paseo.",
+      bio: "Building developer workflow plugins for Alp.",
       website: "https://acme.dev",
     },
     repository: { url: "https://github.com/acme/directory-example", commit },
@@ -186,7 +182,7 @@ function createRelatedFixtures(date: string) {
           ? {
               github: "acme",
               name: "Acme",
-              bio: "Building developer workflow plugins for Paseo.",
+              bio: "Building developer workflow plugins for Alp.",
               website: "https://acme.dev",
             }
           : { github: "acme", name: "Acme" },
@@ -233,7 +229,7 @@ async function startRegistry(listing: Record<string, unknown>) {
       signals: [
         {
           id: "hygiene",
-          summary: "Overview, MIT license, and Paseo version requirement present.",
+          summary: "Overview, MIT license, and Alp version requirement present.",
         },
         {
           id: "maintenance",
@@ -264,7 +260,7 @@ async function startRegistry(listing: Record<string, unknown>) {
         {
           id: "cap.workspace",
           label: "Workspace panel",
-          summary: "Renders a checklist tab inside Paseo workspaces.",
+          summary: "Renders a checklist tab inside Alp workspaces.",
           details: "Registers a client workspace panel via @alp/plugin/client in index.client.ts.",
         },
         {

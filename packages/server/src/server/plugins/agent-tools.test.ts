@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { z } from "zod";
 import { defineAgentTool } from "@alp/plugin/server";
 import { serializeAgentTool } from "./agent-tools.js";
-import { serializePaseoToolInputParameters } from "../agent/tools/paseo-tool-serialization.js";
+import { serializeAlpToolInputParameters } from "../agent/tools/alp-tool-serialization.js";
 
 test("agent tool schemas survive the process boundary and catalog round trip", () => {
   const input = z
@@ -22,7 +22,7 @@ test("agent tool schemas survive the process boundary and catalog round trip", (
   const metadata = JSON.parse(JSON.stringify(serializeAgentTool(tool)));
   const restored = z.fromJSONSchema(metadata.inputSchema);
   expect(
-    serializePaseoToolInputParameters({
+    serializeAlpToolInputParameters({
       ...metadata,
       inputSchema: restored,
       handler: async () => ({ content: [] }),

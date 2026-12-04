@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createPaseoApi } from "@alp/client";
+import { createAlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import type { PluginIconProps } from "@alp/plugin";
 import { PluginTranslationRuntime } from "@alp/plugin/client/host";
@@ -40,7 +40,7 @@ function makePlugin(serverId: string): InstalledPlugin {
     lifetime: new AbortController(),
     locale: "en",
     i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
-    paseo: createPaseoApi(
+    alp: createAlpApi(
       new DaemonClient({
         url: "ws://127.0.0.1:1",
         clientId: "icons-test",

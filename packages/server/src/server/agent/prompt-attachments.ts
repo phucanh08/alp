@@ -62,7 +62,7 @@ function isUploadedImageAttachment(
 }
 
 export async function resolveAgentPrompt(input: {
-  paseoHome?: string;
+  alpHome?: string;
   text: string;
   images?: Array<{ data: string; mimeType: string }>;
   attachments?: AgentAttachment[];
@@ -82,8 +82,8 @@ export async function resolveAgentPrompt(input: {
 
   const uploadedPayloads: Array<{ data: string; mimeType: string }> = [];
   if (uploadedImageAttachments.length > 0) {
-    if (!input.paseoHome) {
-      throw new Error("paseoHome is required to resolve uploaded image attachments.");
+    if (!input.alpHome) {
+      throw new Error("alpHome is required to resolve uploaded image attachments.");
     }
     for (const attachment of uploadedImageAttachments) {
       const uploadedImage: UploadedImage = {
@@ -94,7 +94,7 @@ export async function resolveAgentPrompt(input: {
         path: attachment.path,
       };
       const file = await readUploadedImageFile({
-        paseoHome: input.paseoHome,
+        alpHome: input.alpHome,
         uploadedImage,
       });
       const storedMimeType = sniffRasterMimeType(file.bytes) ?? attachment.mimeType;
@@ -175,7 +175,7 @@ export function renderPromptAttachmentAsText(attachment: AgentAttachment): strin
       return attachment.text;
     }
     case "review": {
-      const lines = [`Paseo review attachment (${attachment.mode})`, `CWD: ${attachment.cwd}`];
+      const lines = [`Alp review attachment (${attachment.mode})`, `CWD: ${attachment.cwd}`];
       if (attachment.baseRef) {
         lines.push(`Base: ${attachment.baseRef}`);
       }

@@ -24,7 +24,7 @@ import { z } from "zod";
 
 import { createTestLogger } from "../../test-utils/test-logger.js";
 import { createAgentMcpServer as createAgentMcpServerWithDependencies } from "./mcp-server.js";
-import { PaseoToolInputError } from "./tools/types.js";
+import { AlpToolInputError } from "./tools/types.js";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { ensureAgentLoaded } from "./agent-loading.js";
 import { AgentManager, type ManagedAgent } from "./agent-manager.js";
@@ -67,12 +67,12 @@ import type {
 import type { ScheduleService } from "../schedule/service.js";
 import type { WorkspaceGitService } from "../workspace-git-service.js";
 import {
-  createPaseoWorktree as createPaseoWorktreeService,
-  type CreatePaseoWorktreeInput,
-} from "../paseo-worktree-service.js";
+  createAlpWorktree as createAlpWorktreeService,
+  type CreateAlpWorktreeInput,
+} from "../alp-worktree-service.js";
 import {
-  createPaseoWorktreeWorkflow,
-  type CreatePaseoWorktreeWorkflowFn,
+  createAlpWorktreeWorkflow,
+  type CreateAlpWorktreeWorkflowFn,
 } from "../worktree-session.js";
 import { WorkspaceGitServiceImpl } from "../workspace-git-service.js";
 import { WorkspaceAutoName } from "../workspace-auto-name.js";
@@ -83,7 +83,7 @@ import { areEquivalentPaths } from "../../utils/path.js";
 import { createTerminalManager, type TerminalManager } from "../../terminal/terminal-manager.js";
 import { startWorkerTerminalManager } from "../../terminal/worker-terminal-manager.js";
 import { PARENT_AGENT_ID_LABEL } from "@alp/protocol/agent-labels";
-import { ALP_TOOL_NAMES } from "@alp/protocol/paseo-tool-presentation/index";
+import { ALP_TOOL_NAMES } from "@alp/protocol/alp-tool-presentation/index";
 import { MutableDaemonConfigSchema, type AgentProfile } from "@alp/protocol/messages";
 import type { DaemonConfigStore } from "../daemon-config-store.js";
 import type { BrowserToolsBroker, BrowserToolsExecuteInput } from "../browser-tools/broker.js";
@@ -416,7 +416,7 @@ function configureOpenCodeProviderStub(
   const opencodeModes: AgentMode[] = [
     { id: "build", label: "Build", description: "Can edit" },
     { id: "plan", label: "Plan", description: "Read-only" },
-    { id: "paseo-custom", label: "Paseo Custom", description: "Custom OpenCode agent" },
+    { id: "alp-custom", label: "Alp Custom", description: "Custom OpenCode agent" },
   ];
   const entries: ProviderSnapshotEntry[] = [
     buildSnapshotEntry({
@@ -443,7 +443,7 @@ function configureOpenCodeProviderStub(
   ];
   const customOpenCodeModes: AgentMode[] = [
     ...opencodeModes,
-    { id: "paseo-custom", label: "Paseo Custom" },
+    { id: "alp-custom", label: "Alp Custom" },
   ];
   if (options.customOpenCodeProvider) {
     entries.push(
@@ -722,7 +722,7 @@ class BoundaryProviderSnapshotManagerFake {
 }
 
 async function connectInMemoryMcpClient(server: Awaited<ReturnType<typeof createAgentMcpServer>>) {
-  const client = new Client({ name: "paseo-test-client", version: "0.0.0" });
+  const client = new Client({ name: "alp-test-client", version: "0.0.0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   await client.connect(clientTransport);
@@ -766,20 +766,20 @@ function createArchiveWorkspaceRecordMutator(
   };
 }
 
-function createPaseoWorktreeForMcpTest(options: {
-  paseoHome: string;
+function createAlpWorktreeForMcpTest(options: {
+  alpHome: string;
   broadcasts: string[];
   createdWorkspaceIds?: string[];
   workspaceRecords?: Map<string, PersistedWorkspaceRecord>;
   generateWorkspaceName?: () => Promise<GeneratedWorkspaceName | null>;
   startedAgentSetupIds?: string[];
-}): CreatePaseoWorktreeWorkflowFn {
+}): CreateAlpWorktreeWorkflowFn {
   const projects = new Map<string, PersistedProjectRecord>();
   const workspaces = options.workspaceRecords ?? new Map<string, PersistedWorkspaceRecord>();
   const github = createGitHubServiceStub();
   const workspaceGitService = new WorkspaceGitServiceImpl({
     logger: createTestLogger(),
-    paseoHome: options.paseoHome,
+    alpHome: options.alpHome,
     deps: { forgeOverrides: { github } },
   });
   const projectRegistry: ProjectRegistry = {
@@ -870,11 +870,11 @@ function createPaseoWorktreeForMcpTest(options: {
   });
 
   return async (input, serviceOptions) => {
-    const result = await createPaseoWorktreeWorkflow(
+    const result = await createAlpWorktreeWorkflow(
       {
-        paseoHome: options.paseoHome,
-        createPaseoWorktree: (workflowInput, workflowOptions) =>
-          createPaseoWorktreeService(workflowInput, {
+        alpHome: options.alpHome,
+        createAlpWorktree: (workflowInput, workflowOptions) =>
+          createAlpWorktreeService(workflowInput, {
             github,
             ...(workflowOptions?.resolveDefaultBranch
               ? { resolveDefaultBranch: workflowOptions.resolveDefaultBranch }
@@ -963,7 +963,7 @@ async function createAgentMcpServer(
   return server;
 }
 
-describe("bundled Paseo skill", () => {
+describe("bundled Alp skill", () => {
   it("documents only advertised create_workspace input names", async () => {
     const server = await createAgentMcpServer({
       agentManager: new BoundaryAgentManagerFake() as AgentManager,
@@ -976,7 +976,7 @@ describe("bundled Paseo skill", () => {
 
     try {
       const skill = await readFile(
-        new URL("../../../../../skills/paseo/SKILL.md", import.meta.url),
+        new URL("../../../../../skills/alp/SKILL.md", import.meta.url),
         "utf8",
       );
       const paragraph = skill.split("\n").find((line) => line.startsWith("**`create_workspace`**"));
@@ -1035,7 +1035,7 @@ describe("bundled Paseo skill", () => {
   });
 });
 
-describe("Paseo tool timeline presentation", () => {
+describe("Alp tool timeline presentation", () => {
   it("catalogs a timeline label for every advertised tool", async () => {
     const server = await createAgentMcpServer({
       agentManager: new BoundaryAgentManagerFake() as AgentManager,
@@ -1258,7 +1258,7 @@ describe("browser MCP tools", () => {
       browserToolsEnabled: true,
       browserToolsBroker: broker as BrowserToolsBroker,
       callerAgentId: "agent-1",
-      paseoToolPolicy: { disabledTools: ["browser_list_tabs"] },
+      alpToolPolicy: { disabledTools: ["browser_list_tabs"] },
       logger,
     });
 
@@ -1282,7 +1282,7 @@ describe("browser MCP tools", () => {
       browserToolsEnabled: true,
       browserToolsBroker: broker as BrowserToolsBroker,
       callerAgentId: "agent-1",
-      paseoToolPolicy: { disabledTools: ["list_agents", "browser_list_tabs"] },
+      alpToolPolicy: { disabledTools: ["list_agents", "browser_list_tabs"] },
       logger,
     });
     const client = await connectInMemoryMcpClient(server);
@@ -1345,7 +1345,7 @@ describe("browser MCP tools", () => {
     expect(response.content).toEqual([
       {
         type: "text",
-        text: "No Paseo browser tabs are open. Call browser_new_tab to create one.",
+        text: "No Alp browser tabs are open. Call browser_new_tab to create one.",
       },
     ]);
     expect(response.structuredContent).toEqual({
@@ -1380,7 +1380,7 @@ describe("browser MCP tools", () => {
     expect(response.content).toEqual([
       {
         type: "text",
-        text: "This browser tool needs a workspace. Start the agent from a Paseo workspace before calling browser_new_tab or browser_list_tabs.",
+        text: "This browser tool needs a workspace. Start the agent from a Alp workspace before calling browser_new_tab or browser_list_tabs.",
       },
     ]);
     expect(response.structuredContent).toEqual({
@@ -1388,7 +1388,7 @@ describe("browser MCP tools", () => {
       error: {
         code: "browser_denied",
         message:
-          "This browser tool needs a workspace. Start the agent from a Paseo workspace before calling browser_new_tab or browser_list_tabs.",
+          "This browser tool needs a workspace. Start the agent from a Alp workspace before calling browser_new_tab or browser_list_tabs.",
         retryable: false,
       },
       context: { agentId: "agent-1", cwd: REPO_CWD },
@@ -1482,8 +1482,8 @@ describe("terminal MCP tools", () => {
       async () => {
         const home = await mkdtemp(join(tmpdir(), "mcp-terminal-keys-home-"));
         const manager = await startWorkerTerminalManager({
-          paseoHome: home,
-          paseoVersion: "0.0.0-test",
+          alpHome: home,
+          alpVersion: "0.0.0-test",
           logger,
         });
         return { manager, home };
@@ -2207,13 +2207,13 @@ describe("create_agent MCP tool", () => {
 
   it("auto-titles an agent-created directory workspace from the initial prompt", async () => {
     const { agentManager, agentStorage, spies } = createTestDeps();
-    const tempDir = await mkdtemp(join(tmpdir(), "paseo-mcp-agent-directory-auto-title-"));
+    const tempDir = await mkdtemp(join(tmpdir(), "alp-mcp-agent-directory-auto-title-"));
     const workspaceDir = join(tempDir, "workspace");
     const workspaceRecords = new Map<string, PersistedWorkspaceRecord>();
     const broadcasts: string[] = [];
     const workspaceGitService = new WorkspaceGitServiceImpl({
       logger: createTestLogger(),
-      paseoHome: join(tempDir, ".alp"),
+      alpHome: join(tempDir, ".alp"),
       deps: { github: createGitHubServiceStub() },
     });
     const workspaceAutoName = new WorkspaceAutoName({
@@ -2317,9 +2317,9 @@ describe("create_agent MCP tool", () => {
 
   it("creates a worktree-isolated workspace", async () => {
     const { agentManager, agentStorage } = createTestDeps();
-    const tempDir = await mkdtemp(join(tmpdir(), "paseo-mcp-create-worktree-"));
+    const tempDir = await mkdtemp(join(tmpdir(), "alp-mcp-create-worktree-"));
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".alp");
+    const alpHome = join(tempDir, ".alp");
     const broadcasts: string[] = [];
 
     try {
@@ -2347,9 +2347,9 @@ describe("create_agent MCP tool", () => {
         agentManager,
         agentStorage,
         providerSnapshotManager: createOpenCodeManager().manager,
-        paseoHome,
-        createPaseoWorktree: createPaseoWorktreeForMcpTest({
-          paseoHome,
+        alpHome,
+        createAlpWorktree: createAlpWorktreeForMcpTest({
+          alpHome,
           broadcasts,
         }),
         workspaceGitService: workspaceGitService as unknown as Pick<
@@ -2388,8 +2388,8 @@ describe("create_agent MCP tool", () => {
       createdAt: "2026-07-18T00:00:00.000Z",
       updatedAt: "2026-07-18T00:00:00.000Z",
     });
-    const receivedInputs: CreatePaseoWorktreeInput[] = [];
-    const createPaseoWorktree: CreatePaseoWorktreeWorkflowFn = async (input) => {
+    const receivedInputs: CreateAlpWorktreeInput[] = [];
+    const createAlpWorktree: CreateAlpWorktreeWorkflowFn = async (input) => {
       receivedInputs.push(input);
       return {
         worktree: { branchName: "project-worktree", worktreePath: TARGET_CWD },
@@ -2416,7 +2416,7 @@ describe("create_agent MCP tool", () => {
         get: async (projectId) => (projectId === project.projectId ? project : null),
         list: async () => [project],
       },
-      createPaseoWorktree,
+      createAlpWorktree,
       logger,
     });
 
@@ -2439,7 +2439,7 @@ describe("create_agent MCP tool", () => {
 
   it("preserves branch checkout and pull request checkout workspace modes", async () => {
     const { agentManager, agentStorage } = createTestDeps();
-    const createPaseoWorktree = vi.fn(async (input: CreatePaseoWorktreeInput) => ({
+    const createAlpWorktree = vi.fn(async (input: CreateAlpWorktreeInput) => ({
       worktree: {
         branchName: input.refName ?? "pr-42",
         worktreePath: "/tmp/worktrees/selected",
@@ -2464,7 +2464,7 @@ describe("create_agent MCP tool", () => {
       agentManager,
       agentStorage,
       providerSnapshotManager: createOpenCodeManager().manager,
-      createPaseoWorktree,
+      createAlpWorktree,
       logger,
     });
     const tool = registeredTool(server, "create_workspace");
@@ -2490,7 +2490,7 @@ describe("create_agent MCP tool", () => {
       prNumber: 43,
     });
 
-    expect(createPaseoWorktree).toHaveBeenNthCalledWith(
+    expect(createAlpWorktree).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
         action: "checkout",
@@ -2498,7 +2498,7 @@ describe("create_agent MCP tool", () => {
         worktreeSlug: "existing-work-copy",
       }),
     );
-    expect(createPaseoWorktree).toHaveBeenNthCalledWith(
+    expect(createAlpWorktree).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
         action: "checkout",
@@ -2509,7 +2509,7 @@ describe("create_agent MCP tool", () => {
         },
       }),
     );
-    expect(createPaseoWorktree).toHaveBeenNthCalledWith(
+    expect(createAlpWorktree).toHaveBeenNthCalledWith(
       3,
       expect.objectContaining({
         action: "checkout",
@@ -2523,11 +2523,9 @@ describe("create_agent MCP tool", () => {
 
   it("archives a worktree-isolated workspace by workspace id", async () => {
     const { agentManager, agentStorage } = createTestDeps();
-    const tempDir = realpathSync.native(
-      await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-")),
-    );
+    const tempDir = realpathSync.native(await mkdtemp(join(tmpdir(), "alp-mcp-archive-worktree-")));
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".alp");
+    const alpHome = join(tempDir, ".alp");
 
     try {
       execFileSync("git", ["init", repoDir], { stdio: "pipe" });
@@ -2559,8 +2557,8 @@ describe("create_agent MCP tool", () => {
         agentManager,
         agentStorage,
         providerSnapshotManager: createOpenCodeManager().manager,
-        paseoHome,
-        createPaseoWorktree: createPaseoWorktreeForMcpTest({ paseoHome, broadcasts: [] }),
+        alpHome,
+        createAlpWorktree: createAlpWorktreeForMcpTest({ alpHome, broadcasts: [] }),
         workspaceGitService: workspaceGitService as unknown as Pick<
           WorkspaceGitService,
           "getSnapshot" | "listWorktrees" | "resolveRepoRoot"
@@ -2636,10 +2634,10 @@ describe("create_agent MCP tool", () => {
   it("keeps an owned worktree while another workspace still references it", async () => {
     const { agentManager, agentStorage } = createTestDeps();
     const tempDir = realpathSync.native(
-      await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-multi-")),
+      await mkdtemp(join(tmpdir(), "alp-mcp-archive-worktree-multi-")),
     );
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".alp");
+    const alpHome = join(tempDir, ".alp");
 
     try {
       execFileSync("git", ["init", repoDir], { stdio: "pipe" });
@@ -2677,8 +2675,8 @@ describe("create_agent MCP tool", () => {
         agentManager,
         agentStorage,
         providerSnapshotManager: createOpenCodeManager().manager,
-        paseoHome,
-        createPaseoWorktree: createPaseoWorktreeForMcpTest({ paseoHome, broadcasts: [] }),
+        alpHome,
+        createAlpWorktree: createAlpWorktreeForMcpTest({ alpHome, broadcasts: [] }),
         workspaceGitService: workspaceGitService as unknown as Pick<
           WorkspaceGitService,
           "getSnapshot" | "listWorktrees" | "resolveRepoRoot"
@@ -2726,10 +2724,10 @@ describe("create_agent MCP tool", () => {
   it("skips teardown commands when archiving a worktree with blocked repository automation", async () => {
     const { agentManager, agentStorage } = createTestDeps();
     const tempDir = realpathSync.native(
-      await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-blocked-")),
+      await mkdtemp(join(tmpdir(), "alp-mcp-archive-worktree-blocked-")),
     );
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".alp");
+    const alpHome = join(tempDir, ".alp");
     const markerName = "mcp-blocked-teardown.log";
     const markerPath = join(repoDir, markerName);
 
@@ -2745,7 +2743,7 @@ describe("create_agent MCP tool", () => {
         stdio: "pipe",
       });
       await writeFile(
-        join(repoDir, "paseo.json"),
+        join(repoDir, "alp.json"),
         JSON.stringify({
           worktree: {
             teardown: [
@@ -2754,7 +2752,7 @@ describe("create_agent MCP tool", () => {
           },
         }),
       );
-      execFileSync("git", ["add", "paseo.json"], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["add", "alp.json"], { cwd: repoDir, stdio: "pipe" });
       execFileSync("git", ["commit", "-m", "init"], { cwd: repoDir, stdio: "pipe" });
       execFileSync("git", ["branch", "-M", "main"], { cwd: repoDir, stdio: "pipe" });
 
@@ -2780,8 +2778,8 @@ describe("create_agent MCP tool", () => {
         agentManager,
         agentStorage,
         providerSnapshotManager: createOpenCodeManager().manager,
-        paseoHome,
-        createPaseoWorktree: createPaseoWorktreeForMcpTest({ paseoHome, broadcasts: [] }),
+        alpHome,
+        createAlpWorktree: createAlpWorktreeForMcpTest({ alpHome, broadcasts: [] }),
         workspaceGitService: workspaceGitService as unknown as Pick<
           WorkspaceGitService,
           "getSnapshot" | "listWorktrees" | "resolveRepoRoot" | "invalidateWorktrees"
@@ -2837,10 +2835,10 @@ describe("create_agent MCP tool", () => {
   it("does not expose worktree path or slug operations", async () => {
     const { agentManager, agentStorage } = createTestDeps();
     const tempDir = realpathSync.native(
-      await mkdtemp(join(tmpdir(), "paseo-mcp-archive-worktree-slug-")),
+      await mkdtemp(join(tmpdir(), "alp-mcp-archive-worktree-slug-")),
     );
     const repoDir = join(tempDir, "repo");
-    const paseoHome = join(tempDir, ".alp");
+    const alpHome = join(tempDir, ".alp");
 
     try {
       execFileSync("git", ["init", repoDir], { stdio: "pipe" });
@@ -2867,8 +2865,8 @@ describe("create_agent MCP tool", () => {
         agentManager,
         agentStorage,
         providerSnapshotManager: createOpenCodeManager().manager,
-        paseoHome,
-        createPaseoWorktree: createPaseoWorktreeForMcpTest({ paseoHome, broadcasts: [] }),
+        alpHome,
+        createAlpWorktree: createAlpWorktreeForMcpTest({ alpHome, broadcasts: [] }),
         workspaceGitService: workspaceGitService as unknown as Pick<
           WorkspaceGitService,
           "getSnapshot" | "listWorktrees" | "resolveRepoRoot"
@@ -2894,7 +2892,7 @@ describe("create_agent MCP tool", () => {
     const workspace = createPersistedWorkspaceRecord({
       workspaceId: "ws-feature",
       projectId: "project-1",
-      cwd: "/tmp/paseo/worktrees/repo/feature",
+      cwd: "/tmp/alp/worktrees/repo/feature",
       kind: "worktree",
       displayName: "feature",
       metadata: {
@@ -2942,7 +2940,7 @@ describe("create_agent MCP tool", () => {
         metadata?: Record<string, unknown>;
       };
     }> = [];
-    const worktreeInputs: CreatePaseoWorktreeInput[] = [];
+    const worktreeInputs: CreateAlpWorktreeInput[] = [];
     const server = await createAgentMcpServer({
       agentManager,
       agentStorage,
@@ -2961,7 +2959,7 @@ describe("create_agent MCP tool", () => {
           updatedAt: "2026-07-17T00:00:00.000Z",
         });
       },
-      createPaseoWorktree: async (input) => {
+      createAlpWorktree: async (input) => {
         worktreeInputs.push(input);
         return {
           worktree: { branchName: "feat/meta", worktreePath: TARGET_CWD },
@@ -3110,7 +3108,7 @@ describe("create_agent MCP tool", () => {
 
   it("allows caller agents to override cwd and applies caller context labels", async () => {
     const { agentManager, agentStorage, spies } = createTestDeps();
-    const baseDir = await mkdtemp(join(tmpdir(), "paseo-mcp-test-"));
+    const baseDir = await mkdtemp(join(tmpdir(), "alp-mcp-test-"));
     const subdir = join(baseDir, "subdir");
     await mkdir(subdir, { recursive: true });
     spies.agentManager.getAgent.mockReturnValue({
@@ -3333,7 +3331,7 @@ describe("create_agent MCP tool", () => {
           source: "handoff",
         },
       }),
-    ).rejects.toThrow(/reserved Paseo labels/);
+    ).rejects.toThrow(/reserved Alp labels/);
 
     await tool.handler({
       ...detachedCurrentWorkspace(),
@@ -5006,7 +5004,7 @@ describe("send_agent_prompt MCP tool", () => {
       });
       await vi.waitFor(() => expect(childSession.prompts).toHaveLength(1));
       // The provider reads the sender's command at character 0; the marker trails it.
-      expect(String(childSession.prompts[0])).toMatch(/^\/review the diff\n\n<paseo-message /);
+      expect(String(childSession.prompts[0])).toMatch(/^\/review the diff\n\n<alp-message /);
       expect(parseAgentMessage(childSession.prompts[0])).toEqual({
         id: expect.any(String),
         source: { kind: "agent-message", agentId: parent.id },
@@ -8851,7 +8849,7 @@ describe("agent tool shortId prefix resolution (#8556)", () => {
     }
   });
 
-  it("rejects ambiguous prefixes, empty IDs, internal prefixes, and unknown activity IDs with PaseoToolInputError", async () => {
+  it("rejects ambiguous prefixes, empty IDs, internal prefixes, and unknown activity IDs with AlpToolInputError", async () => {
     const workdir = await mkdtemp(join(tmpdir(), "mcp-short-id-errors-"));
     const storage = new AgentStorage(join(workdir, "agents"), logger);
     const client = new HeldTurnAgentClient("codex", false);
@@ -8892,22 +8890,20 @@ describe("agent tool shortId prefix resolution (#8556)", () => {
       const killTool = registeredTool(server, "kill_agent");
       const activityTool = registeredTool(server, "get_agent_activity");
 
-      await expect(statusTool.handler({ agentId: "deadbee" })).rejects.toThrow(PaseoToolInputError);
+      await expect(statusTool.handler({ agentId: "deadbee" })).rejects.toThrow(AlpToolInputError);
       await expect(statusTool.handler({ agentId: "deadbee" })).rejects.toThrow(
         new RegExp(`ambiguous.*${firstId}.*${secondId}|ambiguous.*${secondId}.*${firstId}`, "i"),
       );
 
-      await expect(killTool.handler({ agentId: "deadbee" })).rejects.toThrow(PaseoToolInputError);
+      await expect(killTool.handler({ agentId: "deadbee" })).rejects.toThrow(AlpToolInputError);
       expect(manager.getAgent(firstId)).not.toBeNull();
       expect(manager.getAgent(secondId)).not.toBeNull();
 
-      await expect(statusTool.handler({ agentId: "   " })).rejects.toThrow(PaseoToolInputError);
+      await expect(statusTool.handler({ agentId: "   " })).rejects.toThrow(AlpToolInputError);
       await expect(statusTool.handler({ agentId: internalId.slice(0, 7) })).rejects.toThrow(
-        PaseoToolInputError,
+        AlpToolInputError,
       );
-      await expect(activityTool.handler({ agentId: "0000000" })).rejects.toThrow(
-        PaseoToolInputError,
-      );
+      await expect(activityTool.handler({ agentId: "0000000" })).rejects.toThrow(AlpToolInputError);
     } finally {
       await removeAgentStateDir(manager, storage, workdir);
     }

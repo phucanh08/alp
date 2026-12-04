@@ -35,15 +35,15 @@ export function registerEditorTargetHandlers(
   const ipc = options.ipc ?? ipcMain;
   const runtime = options.runtime ?? createEditorTargetRuntime();
 
-  ipc.handle("paseo:editor:listTargets", (_event, payload: unknown) => {
+  ipc.handle("alp:editor:listTargets", (_event, payload: unknown) => {
     const { workspacePath } = EditorTargetListInputSchema.parse(payload ?? {});
     return listAvailableEditorTargets(runtime, options.targets, { workspacePath });
   });
-  ipc.handle("paseo:editor:openTarget", async (_event, payload: unknown) => {
+  ipc.handle("alp:editor:openTarget", async (_event, payload: unknown) => {
     const input = EditorTargetLaunchInputSchema.parse(payload);
     await openEditorTarget(input, runtime, options.targets);
   });
-  ipc.handle("paseo:editor:openDefaultApp", async (_event, payload: unknown) => {
+  ipc.handle("alp:editor:openDefaultApp", async (_event, payload: unknown) => {
     const { path } = DefaultAppInputSchema.parse(payload);
     await openInDefaultApp(path, runtime);
   });

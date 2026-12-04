@@ -2,32 +2,28 @@ import { requireNativeView } from "expo";
 import { forwardRef, useCallback, type Ref } from "react";
 import type { ViewProps } from "react-native";
 import type {
-  PaseoTerminalInputKeyEvent,
-  PaseoTerminalInputViewHandle,
-  PaseoTerminalInputViewProps,
+  AlpTerminalInputKeyEvent,
+  AlpTerminalInputViewHandle,
+  AlpTerminalInputViewProps,
 } from "./terminal-input-view";
 
-export type {
-  PaseoTerminalInputKeyEvent,
-  PaseoTerminalInputViewHandle,
-  PaseoTerminalInputViewProps,
-};
+export type { AlpTerminalInputKeyEvent, AlpTerminalInputViewHandle, AlpTerminalInputViewProps };
 
-interface NativePaseoTerminalInputViewProps extends ViewProps {
-  ref?: Ref<PaseoTerminalInputViewHandle>;
+interface NativeAlpTerminalInputViewProps extends ViewProps {
+  ref?: Ref<AlpTerminalInputViewHandle>;
   onTerminalInput?: (event: { nativeEvent: { data: string } }) => void;
-  onTerminalKey?: (event: { nativeEvent: PaseoTerminalInputKeyEvent }) => void;
+  onTerminalKey?: (event: { nativeEvent: AlpTerminalInputKeyEvent }) => void;
   onFocusChange?: (event: { nativeEvent: { focused: boolean } }) => void;
 }
 
-const NativePaseoTerminalInputView = requireNativeView<NativePaseoTerminalInputViewProps>(
+const NativeAlpTerminalInputView = requireNativeView<NativeAlpTerminalInputViewProps>(
   "PaseoTerminal",
   "PaseoTerminalInputView",
 );
 
 export const PaseoTerminalInputView = forwardRef<
-  PaseoTerminalInputViewHandle,
-  PaseoTerminalInputViewProps
+  AlpTerminalInputViewHandle,
+  AlpTerminalInputViewProps
 >(function PaseoTerminalInputView(
   { onTerminalInput, onTerminalKey, onFocusChange, ...props },
   ref,
@@ -37,7 +33,7 @@ export const PaseoTerminalInputView = forwardRef<
     [onTerminalInput],
   );
   const handleTerminalKey = useCallback(
-    (event: { nativeEvent: PaseoTerminalInputKeyEvent }) => onTerminalKey?.(event.nativeEvent),
+    (event: { nativeEvent: AlpTerminalInputKeyEvent }) => onTerminalKey?.(event.nativeEvent),
     [onTerminalKey],
   );
   const handleFocusChange = useCallback(
@@ -46,7 +42,7 @@ export const PaseoTerminalInputView = forwardRef<
   );
 
   return (
-    <NativePaseoTerminalInputView
+    <NativeAlpTerminalInputView
       {...props}
       ref={ref}
       onTerminalInput={handleTerminalInput}

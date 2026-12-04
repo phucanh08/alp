@@ -1,9 +1,9 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { PluginNewWorkspace, PluginPaseoApi } from "@alp/plugin/client";
+import type { PluginNewWorkspace, PluginAlpApi } from "@alp/plugin/client";
 import {
-  PaseoApiProvider,
+  AlpApiProvider,
   PluginNewWorkspaceProvider,
   PluginRpcProvider,
   PluginTranslationProvider,
@@ -20,7 +20,7 @@ beforeEach(() => vi.stubGlobal("React", React));
 
 const newWorkspace = {
   host: { id: "host_1", label: "Laptop" },
-  project: { id: "project_1", name: "paseo" },
+  project: { id: "project_1", name: "alp" },
   isolation: "worktree",
   baseRef: { type: "branch", name: "refs/remotes/origin/main" },
   branch: null,
@@ -31,7 +31,7 @@ const translations = new PluginTranslationRuntime({
   getLocale: () => "en",
   subscribe: () => () => undefined,
 });
-const paseo = {} as PluginPaseoApi;
+const alp = {} as PluginAlpApi;
 const rejectRpc = () => Promise.reject(new Error("no rpc in this test"));
 const noSubscribe: PluginSubscribe = () =>
   Object.assign(() => undefined, { ready: Promise.resolve(), release: () => Promise.resolve() });
@@ -53,7 +53,7 @@ it("a New workspace item rendered through a portal host still finds its setup", 
   const surface = createRoot(document.createElement("div"));
   act(() =>
     surface.render(
-      <PaseoApiProvider paseo={paseo}>
+      <AlpApiProvider alp={alp}>
         <PluginRpcProvider invoke={rejectRpc} subscribe={noSubscribe}>
           <PluginTranslationProvider runtime={translations}>
             <PluginNewWorkspaceProvider newWorkspace={newWorkspace}>
@@ -61,7 +61,7 @@ it("a New workspace item rendered through a portal host still finds its setup", 
             </PluginNewWorkspaceProvider>
           </PluginTranslationProvider>
         </PluginRpcProvider>
-      </PaseoApiProvider>,
+      </AlpApiProvider>,
     ),
   );
   if (!bridge) throw new Error("bridge did not mount");

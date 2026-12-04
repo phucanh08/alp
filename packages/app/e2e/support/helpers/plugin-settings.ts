@@ -58,9 +58,9 @@ export default function contribute(client) {
 `;
 
 async function writeTabbedPlugin() {
-  const directory = await mkdtemp(path.join(tmpdir(), `paseo-${TABBED_PLUGIN_ID}-`));
+  const directory = await mkdtemp(path.join(tmpdir(), `alp-${TABBED_PLUGIN_ID}-`));
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({
       id: TABBED_PLUGIN_ID,
       name: TABBED_PLUGIN_NAME,

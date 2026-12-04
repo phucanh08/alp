@@ -4,7 +4,7 @@ import { reloadWhenRendererExits } from "./renderer-recovery.js";
 
 class Contents extends EventEmitter {
   reloads = 0;
-  url = "paseo://app/";
+  url = "alp://app/";
   getURL() {
     return this.url;
   }

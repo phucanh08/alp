@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { connectToDaemon } from "../src/utils/client.ts";
-import { createTempDirs, runPaseoCli, startTestDaemon } from "./helpers/test-daemon.ts";
+import { createTempDirs, runAlpCli, startTestDaemon } from "./helpers/test-daemon.ts";
 
 const dirs = await createTempDirs();
 await writeFile(
-  join(dirs.paseoHome, "config.json"),
+  join(dirs.alpHome, "config.json"),
   JSON.stringify({
     version: 1,
     agents: {
@@ -24,7 +24,7 @@ await writeFile(
 const daemon = await startTestDaemon(dirs);
 try {
   async function runCli(args: string[]) {
-    const result = await runPaseoCli(daemon, [...args, "--json"]);
+    const result = await runAlpCli(daemon, [...args, "--json"]);
     assert.equal(result.exitCode, 0, result.stderr);
     return JSON.parse(result.stdout);
   }
@@ -45,7 +45,7 @@ try {
 
   const autoAgent = await startCursor();
   const namedAgent = await startCursor("composer-2.5");
-  const client = await connectToDaemon({ target: { kind: "instance", home: daemon.paseoHome } });
+  const client = await connectToDaemon({ target: { kind: "instance", home: daemon.alpHome } });
   try {
     const snapshot = await client.fetchAgent({ agentId: autoAgent });
     assert.equal(snapshot?.agent.runtimeInfo?.model, "default");

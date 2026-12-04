@@ -111,7 +111,7 @@ function createHarness(
   };
   const watches = createChangeRequestWatches({
     router,
-    paseoHome: home,
+    alpHome: home,
     logger: pino({ enabled: false }),
     isActive,
     messages: () => messages,

@@ -99,8 +99,8 @@ let cachedPluginClientInfo: ProviderClientInfo | null = null;
 function resolvePluginClientInfo(): ProviderClientInfo {
   if (!cachedPluginClientInfo) {
     cachedPluginClientInfo = {
-      name: "paseo",
-      title: "Paseo",
+      name: "alp",
+      title: "Alp",
       version: resolveDaemonVersion(import.meta.url),
     };
   }
@@ -2242,7 +2242,7 @@ function agentCapabilities(capabilities: readonly string[]): AgentCapabilityFlag
     supportsSessionListing: supports("session.list"),
     supportsDynamicModes: supports("session.configure"),
     supportsMcpServers: true,
-    supportsNativePaseoTools: false,
+    supportsNativeAlpTools: false,
     supportsReasoningStream: true,
     supportsToolInvocations: true,
     supportsRewindConversation: supports("session.revert.conversation"),

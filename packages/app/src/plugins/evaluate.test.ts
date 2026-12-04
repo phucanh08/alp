@@ -12,7 +12,7 @@ import {
 } from "./evaluate";
 
 const runtime = {
-  paseo: {},
+  alp: {},
   async rpc() {},
   openSettings() {},
   openScreen() {},
@@ -719,7 +719,7 @@ describe("evaluatePluginClientBundle", () => {
     const plugin = evaluatePluginClientBundle(
       "review",
       bundle(`
-        if (!plugin.paseo || !plugin.rpc || !plugin.openSurface || !plugin.openPanel || !plugin.addComposerPill) {
+        if (!plugin.alp || !plugin.rpc || !plugin.openSurface || !plugin.openPanel || !plugin.addComposerPill) {
           throw new Error("missing client runtime");
         }
       `),
@@ -870,7 +870,7 @@ describe("evaluatePluginClientBundle", () => {
     expect(element).toMatchObject({ props: { size: 18, color: "#123456" } });
   });
 
-  it("provides Paseo UI through @alp/plugin/client/ui", () => {
+  it("provides Alp UI through @alp/plugin/client/ui", () => {
     const plugin = evaluatePluginClientBundle(
       "example",
       `(function(require) {
@@ -917,7 +917,7 @@ describe("evaluatePluginClientBundle", () => {
       if (typeof Markdown !== "function") throw new Error("Markdown");
       if (typeof ExternalLink !== "function") throw new Error("ExternalLink");
       if (typeof Loading !== "function") throw new Error("Loading");
-      for (const name of ["usePaseo", "useRpc", "useSettings", "useAgent", "useWorkspace", "openExternalUrl", "useFileText", "useFileBytes", "useFileUrl", "PluginFileConflictError", "PluginFileDeletedError"]) {
+      for (const name of ["useAlp", "useRpc", "useSettings", "useAgent", "useWorkspace", "openExternalUrl", "useFileText", "useFileBytes", "useFileUrl", "PluginFileConflictError", "PluginFileDeletedError"]) {
         if (name in shared || typeof client[name] !== "function") throw new Error(name);
       }
       if ("Icon" in shared || typeof shared.PluginAttachmentItemSchema.parse !== "function") throw new Error("shared exports");
@@ -935,7 +935,7 @@ describe("evaluatePluginClientBundle", () => {
     "@alp/plugin/react-native",
     "@alp/plugin/ui",
     "@alp/plugin/host",
-    "@paseo/plugin",
+    "@alp/plugin",
   ])("rejects %s in the client loader", (specifier) => {
     expect(() =>
       evaluatePluginClientBundle(
@@ -1115,18 +1115,18 @@ it("binds imported getters to each originating installation across delayed callb
     hosts: {
       getSnapshot: () => [],
       subscribe: () => () => {},
-      getPaseoClient(serverId) {
+      getAlpClient(serverId) {
         calls.push(`${installation}/${serverId}`);
-        return runtime.paseo;
+        return runtime.alp;
       },
     },
   });
   const source = bundle(`
-    const { getPaseoClient } = require("@alp/plugin/client");
-    getPaseoClient("entry-host");
+    const { getAlpClient } = require("@alp/plugin/client");
+    getAlpClient("entry-host");
     plugin.addCommandCenterItem({
       id: "read", title: "Read", icon: "Server", context: "global",
-      onSelect: async () => { await Promise.resolve(); getPaseoClient("target-host"); },
+      onSelect: async () => { await Promise.resolve(); getAlpClient("target-host"); },
     });
   `);
   const first = runPluginClientBundle(

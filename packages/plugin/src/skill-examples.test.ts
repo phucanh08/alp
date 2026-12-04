@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 // A Windows checkout writes CRLF line endings.
-const skill = readFileSync(
-  path.join(repository, "skills/paseo-plugin/SKILL.md"),
-  "utf8",
-).replaceAll("\r\n", "\n");
+const skill = readFileSync(path.join(repository, "skills/alp-plugin/SKILL.md"), "utf8").replaceAll(
+  "\r\n",
+  "\n",
+);
 const pluginRoot = path.join(repository, "plugin-examples/skill-example");
 
 interface SkillExample {
@@ -68,7 +68,7 @@ function typeErrors(files: Record<string, string>): string[] {
     .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
 }
 
-describe("paseo-plugin skill examples", () => {
+describe("alp-plugin skill examples", () => {
   const examples = skillExamples();
 
   it("has examples", () => {

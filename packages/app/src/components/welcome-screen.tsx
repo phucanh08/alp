@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { resolveAppVersion } from "@/utils/app-version";
 import { formatVersionWithPrefix } from "@/desktop/updates/desktop-updates";
 import { buildOpenProjectRoute } from "@/utils/host-routes";
-import { PaseoLogo } from "@/components/icons/paseo-logo";
+import { AlpLogo } from "@/components/icons/alp-logo";
 import { openExternalUrl } from "@/utils/open-external-url";
 import { isFdroidBuild } from "@/constants/build-profile";
 import { isWeb, isNative } from "@/constants/platform";
@@ -178,7 +178,7 @@ export function WelcomeScreen() {
     router.replace(buildOpenProjectRoute());
   }, [router]);
 
-  const handleOpenPaseoSite = useCallback(() => {
+  const handleOpenAlpSite = useCallback(() => {
     void openExternalUrl("https://paseo.sh");
   }, []);
 
@@ -263,12 +263,12 @@ export function WelcomeScreen() {
         testID="welcome-screen"
       >
         <View style={styles.content}>
-          <PaseoLogo size={96} />
+          <AlpLogo size={96} />
           <View style={styles.copyBlock}>
             <Text style={styles.title}>{t("onboarding.title")}</Text>
             <Text style={styles.subtitle}>{t("onboarding.subtitle")}</Text>
             {isNative ? (
-              <Pressable style={styles.setupLink} onPress={handleOpenPaseoSite}>
+              <Pressable style={styles.setupLink} onPress={handleOpenAlpSite}>
                 <Text style={styles.setupLinkText}>paseo.sh</Text>
                 <ExternalLink size={14} color={theme.colors.accent} />
               </Pressable>

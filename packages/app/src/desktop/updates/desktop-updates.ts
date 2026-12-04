@@ -241,6 +241,7 @@ export function buildMacAppleSiliconDownloadUrl(version: string | null | undefin
     return null;
   }
 
+  // Upstream Paseo release asset (the URL base is the Paseo GitHub repo).
   return `${RELEASE_DOWNLOAD_BASE_URL}/v${normalizedVersion}/Paseo-${normalizedVersion}-arm64.dmg`;
 }
 

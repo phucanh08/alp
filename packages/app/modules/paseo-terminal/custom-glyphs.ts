@@ -88,7 +88,7 @@ const BLOCK_GLYPHS: Readonly<Record<string, TerminalRectGlyph>> = {
  * `0 x y` moves, `1 x y` draws a line, `2 cx cy x y` draws a quadratic curve. Paths are
  * stroked with `strokeWidth` points regardless of cell size.
  */
-export interface PaseoTerminalCustomGlyph {
+export interface AlpTerminalCustomGlyph {
   char: string;
   rects: number[];
   path: number[];
@@ -105,7 +105,7 @@ export function resolveTerminalCustomGlyph(char: string): TerminalCustomGlyph | 
   return LIGHT_BOX_GLYPHS[char] ?? HEAVY_BOX_GLYPHS[char] ?? BLOCK_GLYPHS[char] ?? null;
 }
 
-export function encodeTerminalCustomGlyphs(): PaseoTerminalCustomGlyph[] {
+export function encodeTerminalCustomGlyphs(): AlpTerminalCustomGlyph[] {
   const table = { ...LIGHT_BOX_GLYPHS, ...HEAVY_BOX_GLYPHS, ...BLOCK_GLYPHS };
   return Object.entries(table).map(([char, glyph]) =>
     glyph.kind === "rects"

@@ -16,7 +16,7 @@ describe("git command trace", () => {
   });
 
   it("writes one asynchronous settlement record for a real git process", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "paseo-git-trace-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-git-trace-"));
     tempDirectories.push(directory);
     const tracePath = path.join(directory, "git.jsonl");
     vi.stubEnv("ALP_GIT_TRACE_FILE", tracePath);

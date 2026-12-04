@@ -5,7 +5,7 @@ import {
   useHosts,
   useTerminals,
   useTerminal,
-  usePaseo,
+  useAlp,
   type TerminalRef,
   type PluginSidebarViewProps,
 } from "@alp/plugin/client";
@@ -28,9 +28,9 @@ function TerminalRow({
   view: PluginSidebarViewProps;
 }) {
   const terminal = useTerminal(reference);
-  const paseo = usePaseo();
-  const focus = useCallback(() => paseo.terminals.ref(reference).focus(), [paseo, reference]);
-  const close = useMutation({ mutationFn: () => paseo.terminals.ref(reference).kill() });
+  const alp = useAlp();
+  const focus = useCallback(() => alp.terminals.ref(reference).focus(), [alp, reference]);
+  const close = useMutation({ mutationFn: () => alp.terminals.ref(reference).kill() });
   const kill = useCallback(() => close.mutate(), [close]);
   const style = useMemo(
     () => ({ color: view.theme.colors.foreground, fontSize: 12, padding: 12 }),

@@ -343,20 +343,17 @@ test.describe("Settings sidebar navigation", () => {
     await expectDirectConnectionMode(page, "Form");
 
     await test.step("Form fields become a URI", async () => {
-      await fillDirectHostAddress(page, "example.paseo.test", "7443");
+      await fillDirectHostAddress(page, "example.alp.test", "7443");
       await toggleDirectHostSsl(page);
       await selectDirectConnectionMode(page, "URI");
-      await expectDirectHostUriValue(page, "tcp://example.paseo.test:7443?ssl=true");
+      await expectDirectHostUriValue(page, "tcp://example.alp.test:7443?ssl=true");
     });
 
     await test.step("a URI becomes Form fields", async () => {
-      await fillDirectHostUri(
-        page,
-        "tcp://example.paseo.test:7443?ssl=true&password=shared-secret",
-      );
+      await fillDirectHostUri(page, "tcp://example.alp.test:7443?ssl=true&password=shared-secret");
       await selectDirectConnectionMode(page, "Form");
       await expectDirectHostFormValues(page, {
-        host: "example.paseo.test",
+        host: "example.alp.test",
         port: "7443",
         password: "shared-secret",
       });
@@ -365,7 +362,7 @@ test.describe("Settings sidebar navigation", () => {
     });
 
     await test.step("a pairing link pasted into Host stays a URI", async () => {
-      const link = "relay://relay.paseo.test:443/srv_e2e_pairing?key=daemon-key&ssl=true";
+      const link = "relay://relay.alp.test:443/srv_e2e_pairing?key=daemon-key&ssl=true";
       await pasteIntoDirectHost(page, link);
       await expectDirectConnectionMode(page, "URI");
       await expectDirectHostUriValue(page, link);

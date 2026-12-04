@@ -12,8 +12,8 @@ test("maps default and named slugs synchronously to persistent partitions", () =
   expect(getBrowserProfilePartition(DEFAULT_BROWSER_PROFILE_SLUG)).toBe(
     ALP_BROWSER_DEFAULT_PARTITION,
   );
-  expect(getBrowserProfilePartition("work")).toBe("persist:paseo-profile-work");
-  expect(getBrowserProfilePartition("staging-admin")).toBe("persist:paseo-profile-staging-admin");
+  expect(getBrowserProfilePartition("work")).toBe("persist:alp-profile-work");
+  expect(getBrowserProfilePartition("staging-admin")).toBe("persist:alp-profile-staging-admin");
   expect(getBrowserProfilePartition("Invalid Slug")).toBe(ALP_BROWSER_DEFAULT_PARTITION);
   expect(isNamedBrowserProfileSlug("work")).toBe(true);
   expect(isNamedBrowserProfileSlug("default")).toBe(false);

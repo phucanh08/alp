@@ -4,7 +4,7 @@ import { selectDaemonTarget, describeDaemonTarget } from "./daemon-target.js";
 import {
   resolveDaemonCredential,
   defaultConnectTimeout,
-  resolveClientPaseoHome,
+  resolveClientAlpHome,
   buildDaemonConnectionCommandError,
 } from "./client.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -33,7 +33,7 @@ test("slow relay connections get the full handshake budget, including status pro
 
 test("endpoint connections resolve local credentials from ALP_HOME", () => {
   expect(
-    resolveClientPaseoHome(
+    resolveClientAlpHome(
       { kind: "endpoint", host: "localhost:6868" },
       { ALP_HOME: "/tmp/custom-home" },
     ),
@@ -94,12 +94,12 @@ test("TLS guidance keeps port 80 from the bare endpoint", () => {
 });
 
 test("CLI selects an explicit password before a matching local credential and never sends the latter remotely", async () => {
-  const home = await mkdtemp(join(tmpdir(), "paseo-cli-credential-"));
+  const home = await mkdtemp(join(tmpdir(), "alp-cli-credential-"));
   const previousPassword = process.env.ALP_PASSWORD;
   delete process.env.ALP_PASSWORD;
   try {
     const token = "a".repeat(43);
-    await writeFile(join(home, "paseo.pid"), JSON.stringify({ listen: "127.0.0.1:6868" }));
+    await writeFile(join(home, "alp.pid"), JSON.stringify({ listen: "127.0.0.1:6868" }));
     await writeFile(join(home, "local-credential"), token);
     expect(resolveDaemonCredential("tcp://localhost:6868", home)).toEqual({
       kind: "localCredential",
@@ -130,7 +130,7 @@ test("CLI selects an explicit password before a matching local credential and ne
   }
 });
 
-test.each(["/tmp/paseo.sock", "\\\\.\\pipe\\paseo", "localhost:6868", "[::1]:6868", "6868"])(
+test.each(["/tmp/alp.sock", "\\\\.\\pipe\\alp", "localhost:6868", "[::1]:6868", "6868"])(
   "validated bare target %s keeps its spelling in command hints",
   (host) => {
     expect(describeDaemonTarget({ kind: "endpoint", host })).toBe(host);

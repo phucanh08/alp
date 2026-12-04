@@ -6,14 +6,14 @@ import { describe, expect, test } from "vitest";
 import { createTestLogger } from "../../../../test-utils/test-logger.js";
 import type { AgentStreamEvent, AgentTimelineItem } from "../../agent-sdk-types.js";
 import { ClaudeAgentClient } from "./agent.js";
-import { isolatePaseoHome } from "../../../../test-utils/isolated-paseo-home.js";
+import { isolateAlpHome } from "../../../../test-utils/isolated-alp-home.js";
 
-isolatePaseoHome();
+isolateAlpHome();
 
 const ONE_BY_ONE_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X1r0AAAAASUVORK5CYII=";
 const MATERIALIZED_PNG_PATH_PATTERN =
-  /paseo-attachments(?:-[^\\/]+)?[\\/](?:[^\\/]+[\\/])?[0-9a-f]{64}\.png$/;
+  /alp-attachments(?:-[^\\/]+)?[\\/](?:[^\\/]+[\\/])?[0-9a-f]{64}\.png$/;
 
 interface ClaudeImageTestSession {
   translateMessageToEvents(message: SDKMessage): Promise<AgentStreamEvent[]>;

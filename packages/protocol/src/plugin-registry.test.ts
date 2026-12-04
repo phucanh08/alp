@@ -55,7 +55,7 @@ const LEGACY_PLUGIN = {
 };
 const LEGACY_INDEX = {
   schemaVersion: 1,
-  registry: { name: "Paseo", url: "https://plugins.paseo.sh" },
+  registry: { name: "Alp", url: "https://plugins.paseo.sh" },
   categories: [{ slug: "themes", label: "Themes" }],
   plugins: [LEGACY_PLUGIN],
   featured: [],
@@ -153,7 +153,7 @@ describe("plugin listings sent to apps", () => {
             id: "cap.multi-host",
             label: "Multi-host access",
             summary: "Reads workspaces across connected hosts.",
-            details: "Calls getPaseoClient(serverId) in src/client/store.ts.",
+            details: "Calls getAlpClient(serverId) in src/client/store.ts.",
           },
         ],
       },

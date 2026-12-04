@@ -20,7 +20,7 @@ import type {
   ProviderUpdateReport,
   ProviderUpdateResult,
 } from "@alp/plugin/server/provider";
-import type { PaseoToolCatalog } from "./tools/types.js";
+import type { AlpToolCatalog } from "./tools/types.js";
 
 export type {
   AgentMetric,
@@ -193,9 +193,9 @@ export interface AgentCapabilityFlags {
   supportsSessionListing?: boolean;
   supportsDynamicModes: boolean;
   supportsMcpServers: boolean;
-  /** When false, HTTP MCP servers (such as Paseo's loopback endpoint) are not supported even if stdio MCP works. */
+  /** When false, HTTP MCP servers (such as Alp's loopback endpoint) are not supported even if stdio MCP works. */
   supportsHttpMcpServers?: boolean;
-  supportsNativePaseoTools?: boolean;
+  supportsNativeAlpTools?: boolean;
   supportsReasoningStream: boolean;
   supportsToolInvocations: boolean;
   supportsRewindConversation?: boolean;
@@ -685,7 +685,7 @@ export type ConversationRewindCut =
 
 /**
  * How a conversation rewind the provider finished ended: a cut, or `unreported` when the provider
- * finished without saying what it removed. Paseo then judges it from the prompts a resumed
+ * finished without saying what it removed. Alp then judges it from the prompts a resumed
  * session's `streamHistory` replays.
  */
 export type ConversationRewindResult = ConversationRewindCut | { kind: "unreported" };
@@ -708,7 +708,7 @@ export class RewindNotAppliedError extends Error {
 
 /**
  * The provider applied the rewind with a known cut, then failed while refreshing its local
- * session state. Paseo commits the confirmed cut and lets Reload reopen the session.
+ * session state. Alp commits the confirmed cut and lets Reload reopen the session.
  */
 export class RewindAppliedError extends Error {
   constructor(
@@ -773,11 +773,11 @@ export interface AgentLaunchContext {
    */
   approveProjectResources?: boolean;
   /**
-   * Runtime-only internal Paseo tools. This must never be persisted into
+   * Runtime-only internal Alp tools. This must never be persisted into
    * AgentSessionConfig; providers may adapt it to their native tool surface.
    */
-  paseoTools?: PaseoToolCatalog;
-  /** True while Paseo voice mode is active for this session launch (never persisted). */
+  paseoTools?: AlpToolCatalog;
+  /** True while Alp voice mode is active for this session launch (never persisted). */
   voiceToolsEnabled?: boolean;
 }
 
@@ -912,7 +912,7 @@ export interface AgentSession {
    * Rewinds the provider conversation to before the prompt `messageId`. Resolves with what the
    * provider actually removed; `void` means exactly the target and everything after it. Rejects
    * with `RewindNotAppliedError` only when the conversation is known to be unchanged; any other
-   * rejection leaves the outcome unknown, and Paseo judges it later from the prompts `streamHistory`
+   * rejection leaves the outcome unknown, and Alp judges it later from the prompts `streamHistory`
    * replays once the session is resumed.
    */
   revertConversation?(input: { messageId: string }): Promise<ConversationRewindResult | void>;
@@ -970,7 +970,7 @@ export interface AgentDraftControls {
 }
 
 export interface AgentClientInstallationContext {
-  /** Aborted when Paseo stops waiting for the result. */
+  /** Aborted when Alp stops waiting for the result. */
   signal: AbortSignal;
 }
 
@@ -1098,12 +1098,12 @@ export interface AgentClient {
   readonly installation?: AgentClientInstallation;
   /**
    * Archive a durable native session (best-effort). Runtime release belongs to AgentSession.close().
-   * Called when Paseo archives an agent so the provider's own UI reflects the same state.
+   * Called when Alp archives an agent so the provider's own UI reflects the same state.
    */
   archiveNativeSession?(handle: AgentPersistenceHandle): Promise<void>;
   /**
    * Unarchive a durable native session in the provider.
-   * Called before Paseo clears its archived flag so provider resume can succeed.
+   * Called before Alp clears its archived flag so provider resume can succeed.
    */
   unarchiveNativeSession?(handle: AgentPersistenceHandle): Promise<void>;
   /**

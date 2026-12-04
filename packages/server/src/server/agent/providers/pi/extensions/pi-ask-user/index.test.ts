@@ -76,7 +76,7 @@ describe("pi-ask-user adapter", () => {
     const client = new PiRpcAgentClient({ logger: pino({ level: "silent" }), runtime: pi });
     const session = await client.createSession({
       provider: "pi",
-      cwd: "/tmp/paseo-pi-ask-user-test",
+      cwd: "/tmp/alp-pi-ask-user-test",
     });
     const runtime = pi.latestSession();
 

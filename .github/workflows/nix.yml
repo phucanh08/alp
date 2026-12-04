@@ -66,7 +66,7 @@ jobs:
           ALP_HOME="$(mktemp -d)"
           export ALP_LISTEN=127.0.0.1:6868
 
-          WRAPPER_LOG="$ALP_HOME/paseo-cli.log"
+          WRAPPER_LOG="$ALP_HOME/alp-cli.log"
 
           cleanup() {
             if [[ -n "${DAEMON_PID:-}" ]] && kill -0 "$DAEMON_PID" 2>/dev/null; then
@@ -117,11 +117,11 @@ jobs:
           cat "$ALP_HOME/daemon.log" 2>/dev/null || echo "<missing>"
           echo "::endgroup::"
 
-          echo "::group::paseo daemon run stdout/stderr"
+          echo "::group::alp daemon run stdout/stderr"
           cat "$WRAPPER_LOG" 2>/dev/null || echo "<missing>"
           echo "::endgroup::"
 
-          echo "::group::paseo daemon status"
+          echo "::group::alp daemon status"
           ./result/bin/alp daemon status || true
           echo "::endgroup::"
 
@@ -147,8 +147,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          app="result-desktop/Applications/Paseo.app"
-          test -x "$app/Contents/MacOS/Paseo"
-          test -L result-desktop/bin/paseo-desktop
+          app="result-desktop/Applications/Alp.app"
+          test -x "$app/Contents/MacOS/Alp"
+          test -L result-desktop/bin/alp-desktop
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = "dev.alp.desktop"
           find "$app" -name Info.plist -print0 | xargs -0 -n 1 plutil -lint

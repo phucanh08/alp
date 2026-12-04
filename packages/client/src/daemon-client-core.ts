@@ -66,7 +66,7 @@ import type {
   ProjectPlacementPayload,
   AgentPermissionResolvedMessage,
   CreateAgentRequestMessage,
-  CreatePaseoWorktreeRequest,
+  CreateAlpWorktreeRequest,
   FileDownloadTokenResponse,
   FileUploadResponse,
   NetworkTunnelCreateTicketPayload,
@@ -106,8 +106,8 @@ import type {
   GitHubSearchResponse,
   GitHubSearchRequest,
   DirectorySuggestionsResponse,
-  PaseoWorktreeListResponse,
-  PaseoWorktreeArchiveResponse,
+  AlpWorktreeListResponse,
+  AlpWorktreeArchiveResponse,
   ProjectIconSource,
   ProjectIconResponse,
   ProjectIconGetResponse,
@@ -152,8 +152,8 @@ import type {
   SessionInboundMessage,
   SessionOutboundMessage,
   SendAgentMessageRequest,
-  PaseoConfigRaw,
-  PaseoConfigRevision,
+  AlpConfigRaw,
+  AlpConfigRevision,
   WorkspaceCreateRequest,
   WorkspaceRecoveryState,
   PluginListItem,
@@ -802,8 +802,8 @@ export interface CreateWorkspaceRequestOptions {
   requestId?: string;
 }
 
-export interface CreatePaseoWorktreeInput extends Pick<
-  CreatePaseoWorktreeRequest,
+export interface CreateAlpWorktreeInput extends Pick<
+  CreateAlpWorktreeRequest,
   | "cwd"
   | "projectId"
   | "worktreeSlug"
@@ -844,9 +844,9 @@ type BranchSuggestionsPayload = BranchSuggestionsResponse["payload"];
 type ForgeSearchPayload = ForgeSearchResponse["payload"];
 type GitHubSearchPayload = GitHubSearchResponse["payload"];
 type DirectorySuggestionsPayload = DirectorySuggestionsResponse["payload"];
-type PaseoWorktreeListPayload = PaseoWorktreeListResponse["payload"];
-type PaseoWorktreeArchivePayload = PaseoWorktreeArchiveResponse["payload"];
-type CreatePaseoWorktreePayload = Extract<
+type AlpWorktreeListPayload = AlpWorktreeListResponse["payload"];
+type AlpWorktreeArchivePayload = AlpWorktreeArchiveResponse["payload"];
+type CreateAlpWorktreePayload = Extract<
   SessionOutboundMessage,
   { type: "create_paseo_worktree_response" }
 >["payload"];
@@ -915,8 +915,8 @@ type ListCommandsDraftConfig = Pick<
 >;
 export interface WriteProjectConfigInput {
   repoRoot: string;
-  config: PaseoConfigRaw;
-  expectedRevision: PaseoConfigRevision | null;
+  config: AlpConfigRaw;
+  expectedRevision: AlpConfigRevision | null;
   requestId?: string;
 }
 interface ListCommandsOptions {
@@ -1645,7 +1645,7 @@ export class TerminalKeepUnsupportedError extends Error {
 
   constructor(target: string, version: string | null) {
     super(
-      `The daemon at ${target}${version ? ` (v${version})` : ""} closes terminals when it stops. Update it first, or run \`paseo daemon stop\` to stop it and close them.`,
+      `The daemon at ${target}${version ? ` (v${version})` : ""} closes terminals when it stops. Update it first, or run \`alp daemon stop\` to stop it and close them.`,
     );
     this.name = "TerminalKeepUnsupportedError";
     this.version = version;
@@ -2001,7 +2001,7 @@ export class DaemonClientCore {
       this.armHandshakeTimeout(attempt);
       this.transportCleanup = [
         transport.onOpen(() => {
-          this.traceInstant("paseo.connection.open");
+          this.traceInstant("alp.connection.open");
           if (this.pendingGenericTransportErrorTimeout) {
             clearTimeout(this.pendingGenericTransportErrorTimeout);
             this.pendingGenericTransportErrorTimeout = null;
@@ -2010,7 +2010,7 @@ export class DaemonClientCore {
           void this.sendHelloMessage();
         }),
         transport.onClose((event) => {
-          this.traceInstant("paseo.connection.close", {
+          this.traceInstant("alp.connection.close", {
             code: String(
               event && typeof event === "object" && "code" in event ? event.code : "unknown",
             ),
@@ -2039,7 +2039,7 @@ export class DaemonClientCore {
           });
         }),
         transport.onError((event) => {
-          this.traceInstant("paseo.connection.error");
+          this.traceInstant("alp.connection.error");
           this.clearConnectionAttempt();
           const reason = describeTransportError(event);
           const isGeneric = reason === "Transport error";
@@ -2514,8 +2514,8 @@ export class DaemonClientCore {
   private beginSessionDispatchTrace(message: SessionOutboundMessage): boolean {
     if (!this.config.trace?.isEnabled()) return false;
     const fields = { messageType: message.type, ...describeRequestIdentity(message) };
-    this.traceInstant("paseo.ws.message.inbound", { envelopeType: "session", ...fields });
-    return this.beginTraceSection("paseo.ws.dispatch", fields);
+    this.traceInstant("alp.ws.message.inbound", { envelopeType: "session", ...fields });
+    return this.beginTraceSection("alp.ws.dispatch", fields);
   }
 
   private sendJsonMessage(
@@ -2526,7 +2526,7 @@ export class DaemonClientCore {
   ): Promise<void> {
     const isOpen =
       this.config.trace?.isEnabled() === true &&
-      this.beginTraceSection("paseo.ws.message.outbound", {
+      this.beginTraceSection("alp.ws.message.outbound", {
         envelopeType,
         messageType,
         ...describeRequestIdentity(message),
@@ -2557,7 +2557,7 @@ export class DaemonClientCore {
     }
     // The daemon closes the connection on an oversized message, and creations resubmit on reconnect.
     assertTransportFrameFits(frame);
-    const isOpen = this.beginTraceSection("paseo.ws.frame.outbound", {
+    const isOpen = this.beginTraceSection("alp.ws.frame.outbound", {
       kind: typeof frame === "string" ? "text" : "binary",
       size: String(getTransportFrameSize(frame)),
       sizeUnit: typeof frame === "string" ? "utf16-code-units" : "bytes",
@@ -2602,7 +2602,7 @@ export class DaemonClientCore {
       throw new Error(`Transport not connected (status: ${this.connectionState.status})`);
     }
     try {
-      this.traceInstant("paseo.ws.message.outbound", {
+      this.traceInstant("alp.ws.message.outbound", {
         envelopeType: "binary",
         messageType: "binary",
       });
@@ -4778,13 +4778,13 @@ export class DaemonClientCore {
       options.sourceAgentId &&
       this.lastServerInfoMessage?.features?.agentMessageProvenance !== true
     ) {
-      throw new Error("Update the Paseo host to send messages with agent provenance.");
+      throw new Error("Update the Alp host to send messages with agent provenance.");
     }
     if (
       options.sourceAgentServerId &&
       this.lastServerInfoMessage?.features?.agentMessageBatching !== true
     ) {
-      throw new Error("Update the Paseo host to send messages with a qualified agent address.");
+      throw new Error("Update the Alp host to send messages with a qualified agent address.");
     }
     const activeTurnBehavior = this.activeTurnBehaviorForHost(options);
     const requestId = this.createRequestId();
@@ -4833,7 +4833,7 @@ export class DaemonClientCore {
     options: SwitchAgentProviderOptions,
   ): Promise<SwitchAgentProviderResult> {
     if (this.lastServerInfoMessage?.features?.providerSwitching !== true) {
-      throw new Error("Update the Paseo host to switch providers in an existing chat.");
+      throw new Error("Update the Alp host to switch providers in an existing chat.");
     }
     // An older host drops the field and switches right away, so require the queue.
     if (options.activeTurnBehavior === "queue") this.assertAgentMessageQueueSupported();
@@ -4897,7 +4897,7 @@ export class DaemonClientCore {
         this.lastServerInfoMessage?.features?.nonAgentMessageQueue !== true
       ) {
         throw new Error(
-          "Update the Paseo host to queue a message behind a running turn without an agent sender.",
+          "Update the Alp host to queue a message behind a running turn without an agent sender.",
         );
       }
       return requested;
@@ -4908,7 +4908,7 @@ export class DaemonClientCore {
     // goes out as the host's own agent default and a real steer needs an update.
     if (requested === "steer")
       throw new Error(
-        "Update the Paseo host to steer a running turn from an agent. Leave the behavior out to queue the message, or use interrupt.",
+        "Update the Alp host to steer a running turn from an agent. Leave the behavior out to queue the message, or use interrupt.",
       );
     return requested === "interrupt" ? "interrupt" : undefined;
   }
@@ -6048,10 +6048,10 @@ export class DaemonClientCore {
     });
   }
 
-  async getPaseoWorktreeList(
+  async getAlpWorktreeList(
     input: { cwd?: string; repoRoot?: string },
     requestId?: string,
-  ): Promise<PaseoWorktreeListPayload> {
+  ): Promise<AlpWorktreeListPayload> {
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {
@@ -6063,7 +6063,7 @@ export class DaemonClientCore {
     });
   }
 
-  async archivePaseoWorktree(
+  async archiveAlpWorktree(
     input: {
       worktreePath?: string;
       repoRoot?: string;
@@ -6073,7 +6073,7 @@ export class DaemonClientCore {
       force?: boolean;
     },
     requestId?: string,
-  ): Promise<PaseoWorktreeArchivePayload> {
+  ): Promise<AlpWorktreeArchivePayload> {
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {
@@ -6092,10 +6092,10 @@ export class DaemonClientCore {
     });
   }
 
-  async createPaseoWorktree(
-    input: CreatePaseoWorktreeInput,
+  async createAlpWorktree(
+    input: CreateAlpWorktreeInput,
     requestId?: string,
-  ): Promise<CreatePaseoWorktreePayload> {
+  ): Promise<CreateAlpWorktreePayload> {
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {
@@ -8337,7 +8337,7 @@ export class DaemonClientCore {
     }
 
     const isOpen = this.beginTraceSection(
-      "paseo.ws.frame.inbound",
+      "alp.ws.frame.inbound",
       describeInboundTransportFrame(rawData),
     );
     try {
@@ -8371,20 +8371,20 @@ export class DaemonClientCore {
     const bytes = rawBytesLength ?? payload.length;
     const startMs = perfNow();
     let parsedJson: unknown;
-    const parseTraceOpen = this.beginTraceSection("paseo.ws.json.parse", {
+    const parseTraceOpen = this.beginTraceSection("alp.ws.json.parse", {
       size: String(bytes),
       sizeUnit: rawBytesLength === undefined ? "utf16-code-units" : "bytes",
     });
     try {
       parsedJson = JSON.parse(payload);
     } catch {
-      this.traceInstant("paseo.ws.json.invalid");
+      this.traceInstant("alp.ws.json.invalid");
       return;
     } finally {
       this.endTraceSection(parseTraceOpen);
     }
 
-    const validationTrace = this.beginTraceSection("paseo.ws.validate");
+    const validationTrace = this.beginTraceSection("alp.ws.validate");
     let parsed: OutboundValidationResult;
     try {
       parsed = this.codec.validateOutbound(parsedJson);
@@ -8392,7 +8392,7 @@ export class DaemonClientCore {
       this.endTraceSection(validationTrace);
     }
     if (!parsed.success) {
-      this.traceInstant("paseo.ws.validation.failed");
+      this.traceInstant("alp.ws.validation.failed");
       const responseIdentity = extractCorrelatedResponseIdentity(parsedJson);
       const envelopeType =
         parsedJson != null &&
@@ -8416,7 +8416,7 @@ export class DaemonClientCore {
     this.logSkippedElements(parsed.data, parsed.skipped);
 
     if (parsed.data.type === "pong") {
-      this.traceInstant("paseo.ws.message.inbound", {
+      this.traceInstant("alp.ws.message.inbound", {
         envelopeType: "pong",
         messageType: "pong",
       });
@@ -8428,7 +8428,7 @@ export class DaemonClientCore {
 
     if (parsed.data.type === "hello.rejected") {
       const rejection = normalizeHelloRejection(parsed.data);
-      this.traceInstant("paseo.connection.rejected", { reason: rejection.reason });
+      this.traceInstant("alp.connection.rejected", { reason: rejection.reason });
       this.helloRejectionValue = rejection;
       this.lastErrorValue = describeHelloRejection(rejection);
       return;
@@ -8485,7 +8485,7 @@ export class DaemonClientCore {
     }
     const fileFrame = decodeFileTransferFrame(rawBytes);
     if (fileFrame) {
-      this.traceInstant("paseo.ws.message.inbound", {
+      this.traceInstant("alp.ws.message.inbound", {
         envelopeType: "binary",
         messageType: "file",
         opcode: String(fileFrame.opcode),
@@ -8501,7 +8501,7 @@ export class DaemonClientCore {
     if (!frame) {
       return false;
     }
-    this.traceInstant("paseo.ws.message.inbound", {
+    this.traceInstant("alp.ws.message.inbound", {
       envelopeType: "binary",
       messageType: "terminal",
       opcode: String(frame.opcode),
@@ -8624,7 +8624,7 @@ export class DaemonClientCore {
       next.status === "disconnected" && typeof next.reason === "string" ? next.reason : null;
     const reason = metadata?.reason ?? reasonFromNext;
     const reasonCode = metadata?.reasonCode ?? toReasonCode(reason);
-    this.traceInstant("paseo.connection.state", {
+    this.traceInstant("alp.connection.state", {
       from: previous.status,
       to: next.status,
       event: metadata?.event ?? "STATE_UPDATE",
@@ -8764,7 +8764,7 @@ export class DaemonClientCore {
     const baseDelay = this.config.reconnect?.baseDelayMs ?? DEFAULT_RECONNECT_BASE_DELAY_MS;
     const maxDelay = this.config.reconnect?.maxDelayMs ?? DEFAULT_RECONNECT_MAX_DELAY_MS;
     const delay = Math.min(baseDelay * 2 ** attempt, maxDelay);
-    this.traceInstant("paseo.connection.reconnect", {
+    this.traceInstant("alp.connection.reconnect", {
       attempt: String(attempt),
       delayMs: String(delay),
     });

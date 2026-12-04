@@ -1,11 +1,11 @@
-import type { PaseoTerminalCursor, PaseoTerminalFrame, PaseoTerminalSelection } from "./contract";
+import type { AlpTerminalCursor, AlpTerminalFrame, AlpTerminalSelection } from "./contract";
 
 /** A frame as it crosses to native. */
-export interface NativePaseoTerminalFrame {
+export interface NativeAlpTerminalFrame {
   columns: number;
   rows: string[];
-  cursor?: PaseoTerminalCursor;
-  selection?: PaseoTerminalSelection;
+  cursor?: AlpTerminalCursor;
+  selection?: AlpTerminalSelection;
 }
 
 /**
@@ -16,8 +16,8 @@ export interface NativePaseoTerminalFrame {
  * A missing cursor or selection is left out rather than sent as `null`: Expo on iOS fails to
  * convert `null` into an optional record field and then drops the whole frame.
  */
-export function encodeTerminalFrame(frame: PaseoTerminalFrame): NativePaseoTerminalFrame {
-  const native: NativePaseoTerminalFrame = {
+export function encodeTerminalFrame(frame: AlpTerminalFrame): NativeAlpTerminalFrame {
+  const native: NativeAlpTerminalFrame = {
     columns: frame.columns,
     rows: frame.rows.map((row) => `${row.cells.join(",")};${row.styles.join(",")};${row.text}`),
   };

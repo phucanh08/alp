@@ -10,7 +10,7 @@ import * as React from "react";
 import * as ReactJsxRuntime from "react/jsx-runtime";
 // eslint-disable-next-line no-restricted-imports -- plugin client runtime injects host ReactNative.
 import * as ReactNative from "react-native";
-// eslint-disable-next-line no-restricted-imports -- plugin bundles receive TanStack's real runtime, not Paseo's query wrappers.
+// eslint-disable-next-line no-restricted-imports -- plugin bundles receive TanStack's real runtime, not Alp's query wrappers.
 import * as ReactQuery from "@tanstack/react-query";
 import * as Zod from "zod";
 import { type PluginCleanup } from "@alp/plugin";
@@ -110,7 +110,7 @@ export type PluginClientRuntime = Pick<
   PluginClientContext,
   | "i18n"
   | "playAudio"
-  | "paseo"
+  | "alp"
   | "rpc"
   | "openSettings"
   | "openScreen"
@@ -687,7 +687,7 @@ export function runPluginClientBundle(
         useSettings: (definition: import("@alp/plugin").SettingsDefinition) =>
           useSettings(definition, id),
         openExternalUrl,
-        getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
+        getAlpClient: (serverId: string) => runtime.hosts.getAlpClient(serverId),
         useHosts: () =>
           React.useSyncExternalStore(
             runtime.hosts.subscribe,

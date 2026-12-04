@@ -209,9 +209,9 @@ async function withToolbarPlugin(
   });
   const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
   const previous = await client.getDaemonConfig();
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-composer-measured-items-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-composer-measured-items-"));
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({ id: ONE_TOGGLE_PLUGIN_ID, requirements: pluginRequirements }),
   );
   await writeFile(path.join(directory, "index.client.tsx"), pluginSource);

@@ -1,5 +1,5 @@
 import { defineRpc } from "@alp/plugin";
-import { createPaseoApi } from "@alp/client";
+import { createAlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { PluginTranslationRuntime } from "@alp/plugin/client/host";
 import { QueryClient } from "@tanstack/react-query";
@@ -27,7 +27,7 @@ function plugin(): InstalledPlugin {
     locale: "en",
     i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
     queryClient: new QueryClient(),
-    paseo: createPaseoApi(
+    alp: createAlpApi(
       new DaemonClient({
         url: "ws://127.0.0.1:1",
         clientId: "plugin-composer-test",

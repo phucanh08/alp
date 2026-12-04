@@ -64,8 +64,8 @@ async function createWorkspaceFixture() {
     root,
     "packages/cli/dist/index.js",
     [
-      'import { createRequire as __paseoCliCreateRequire } from "node:module";',
-      "const require = __paseoCliCreateRequire(import.meta.url);",
+      'import { createRequire as __alpCliCreateRequire } from "node:module";',
+      "const require = __alpCliCreateRequire(import.meta.url);",
       'export const resolveServer = () => require.resolve("@fixture/server");',
       "",
     ].join("\n"),

@@ -7,7 +7,7 @@ import {
   AgentForkContextResponseMessageSchema,
   AgentTimelineItemPayloadSchema,
   CreateAgentRequestMessageSchema,
-  CreatePaseoWorktreeRequestSchema,
+  CreateAlpWorktreeRequestSchema,
   SendAgentMessageRequestSchema,
   SendAgentMessageSchema,
   WorkspaceInitialAgentSchema,
@@ -360,7 +360,7 @@ describe("shared messages attachments", () => {
   });
 
   it("keeps known firstAgentContext attachments and drops unknown ones", () => {
-    const parsed = CreatePaseoWorktreeRequestSchema.parse({
+    const parsed = CreateAlpWorktreeRequestSchema.parse({
       type: "create_paseo_worktree_request",
       requestId: "req-3",
       cwd: "/tmp/repo",
@@ -396,7 +396,7 @@ describe("shared messages attachments", () => {
   });
 
   it("parses worktree-create payloads without a firstAgentContext", () => {
-    const parsed = CreatePaseoWorktreeRequestSchema.parse({
+    const parsed = CreateAlpWorktreeRequestSchema.parse({
       type: "create_paseo_worktree_request",
       requestId: "req-4",
       cwd: "/tmp/repo",
@@ -410,7 +410,7 @@ describe("shared messages attachments", () => {
   });
 
   it("accepts and strips create-worktree intent fields compatibly", () => {
-    const parsed = CreatePaseoWorktreeRequestSchema.parse({
+    const parsed = CreateAlpWorktreeRequestSchema.parse({
       type: "create_paseo_worktree_request",
       requestId: "req-5",
       cwd: "/tmp/repo",

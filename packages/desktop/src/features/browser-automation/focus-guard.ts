@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ipcMain } from "electron";
 
-export const BROWSER_FOCUS_GUARD_EVENT = "paseo:event:browser-focus-guard";
-export const BROWSER_FOCUS_GUARD_READY_CHANNEL = "paseo:browser:focus-guard-ready";
+export const BROWSER_FOCUS_GUARD_EVENT = "alp:event:browser-focus-guard";
+export const BROWSER_FOCUS_GUARD_READY_CHANNEL = "alp:browser:focus-guard-ready";
 const FOCUS_GUARD_READY_TIMEOUT_MS = 2_000;
 
 export type PointerFocusGuardResult =

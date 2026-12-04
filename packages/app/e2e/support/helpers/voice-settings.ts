@@ -84,9 +84,9 @@ export async function resetSpeechSite(siteId: SpeechSiteId): Promise<void> {
 
 /** Makes the daemon's config file unreadable for the duration of `run`. */
 export async function withUnwritableDaemonConfig(run: () => Promise<void>): Promise<void> {
-  const paseoHome = process.env.E2E_ALP_HOME;
-  if (!paseoHome) throw new Error("E2E_ALP_HOME is required to break the daemon config");
-  const configPath = path.join(paseoHome, "config.json");
+  const alpHome = process.env.E2E_ALP_HOME;
+  if (!alpHome) throw new Error("E2E_ALP_HOME is required to break the daemon config");
+  const configPath = path.join(alpHome, "config.json");
   const asidePath = `${configPath}.aside`;
   await rename(configPath, asidePath);
   await mkdir(configPath);

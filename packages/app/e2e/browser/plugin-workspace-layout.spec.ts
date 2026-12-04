@@ -87,8 +87,8 @@ export default function contribute(client: PluginClientContext) {
     context: "agent",
     onSubmit({ args, workspaceLayout }) {
       const there = client.workspaceLayout(args.trim());
-      there.open({ panelId: "paseo/file", params: { path: "README.md" } });
-      workspaceLayout.open({ panelId: "paseo/file", params: { path: "notes.md" } });
+      there.open({ panelId: "alp/file", params: { path: "README.md" } });
+      workspaceLayout.open({ panelId: "alp/file", params: { path: "notes.md" } });
     },
   });
   return () => {};

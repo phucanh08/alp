@@ -13,7 +13,7 @@ import {
 } from "./daemon-manager";
 
 const mocks = vi.hoisted(() => ({
-  paseoHome: "",
+  alpHome: "",
   settingsError: null as Error | null,
   settings: {
     releaseChannel: "stable" as "stable" | "beta",
@@ -46,7 +46,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("electron", () => ({
   app: {
-    getPath: vi.fn(() => mocks.paseoHome),
+    getPath: vi.fn(() => mocks.alpHome),
     getVersion: vi.fn(() => "1.2.3"),
     isPackaged: true,
   },
@@ -70,7 +70,7 @@ vi.mock("electron-log/main", () => ({
 
 vi.mock("@alp/server/daemon-control", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  resolvePaseoHome: () => mocks.paseoHome,
+  resolveAlpHome: () => mocks.alpHome,
   spawnProcess: mocks.spawnProcess,
 }));
 
@@ -90,7 +90,7 @@ vi.mock("../settings/desktop-settings-electron.js", () => ({
 vi.mock("./runtime-paths.js", () => ({
   createNodeEntrypointInvocation: mocks.createNodeEntrypointInvocation,
   resolveDaemonRunnerEntrypoint: vi.fn(() => ({
-    entryPath: path.join(mocks.paseoHome, "daemon.js"),
+    entryPath: path.join(mocks.alpHome, "daemon.js"),
     execArgv: [],
   })),
 }));
@@ -111,8 +111,8 @@ describe("daemon-manager commands", () => {
   let fixtureRoot: string;
 
   beforeEach(() => {
-    fixtureRoot = mkdtempSync(path.join(tmpdir(), "paseo daemon manager "));
-    mocks.paseoHome = path.join(fixtureRoot, "home");
+    fixtureRoot = mkdtempSync(path.join(tmpdir(), "alp daemon manager "));
+    mocks.alpHome = path.join(fixtureRoot, "home");
     mocks.appLogPath = path.join(fixtureRoot, "main.log");
     mocks.settings = DEFAULT_DESKTOP_SETTINGS;
     mocks.checkForAppUpdate.mockReset();
@@ -157,10 +157,10 @@ describe("daemon-manager commands", () => {
   });
 
   it("reports a stopped daemon without launching the CLI when no local daemon runs", async () => {
-    mkdirSync(mocks.paseoHome);
-    writeFileSync(path.join(mocks.paseoHome, "server-id"), "srv_existing\n");
+    mkdirSync(mocks.alpHome);
+    writeFileSync(path.join(mocks.alpHome, "server-id"), "srv_existing\n");
     mocks.runExternalCliJsonCommand.mockResolvedValue({
-      home: mocks.paseoHome,
+      home: mocks.alpHome,
       pid: null,
       startedAt: null,
       listen: null,
@@ -177,8 +177,8 @@ describe("daemon-manager commands", () => {
   });
 
   it("reports an errored daemon when the local daemon state cannot be read", async () => {
-    mkdirSync(mocks.paseoHome);
-    writeFileSync(path.join(mocks.paseoHome, "paseo.pid"), "garbage");
+    mkdirSync(mocks.alpHome);
+    writeFileSync(path.join(mocks.alpHome, "alp.pid"), "garbage");
 
     const status = await createDaemonCommandHandlers().desktop_daemon_status();
 
@@ -187,9 +187,9 @@ describe("daemon-manager commands", () => {
   });
 
   it("returns a local credential only for its live managed daemon listen", async () => {
-    mkdirSync(mocks.paseoHome);
+    mkdirSync(mocks.alpHome);
     const token = "a".repeat(43);
-    writeFileSync(path.join(mocks.paseoHome, "local-credential"), `${token}\n`, { mode: 0o600 });
+    writeFileSync(path.join(mocks.alpHome, "local-credential"), `${token}\n`, { mode: 0o600 });
     const lock = {
       pid: process.pid,
       startedAt: new Date().toISOString(),
@@ -198,7 +198,7 @@ describe("daemon-manager commands", () => {
       listen: "127.0.0.1:6799",
       desktopManaged: true,
     };
-    const lockPath = path.join(mocks.paseoHome, "paseo.pid");
+    const lockPath = path.join(mocks.alpHome, "alp.pid");
     writeFileSync(lockPath, JSON.stringify(lock));
     const handler = createDaemonCommandHandlers().desktop_local_credential;
     expect(await handler({ listen: "localhost:6799" })).toBe(token);

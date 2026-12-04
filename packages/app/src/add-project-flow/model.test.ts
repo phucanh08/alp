@@ -55,22 +55,22 @@ describe("Add Project flow", () => {
 
   it("keeps each tab's input when switching tabs", () => {
     let state = openAddProjectFlow({ hosts: [HOST] });
-    state = setAddProjectQuery(state, "paseo");
+    state = setAddProjectQuery(state, "alp");
     state = selectAddProjectTab(state, "clone");
     state = setAddProjectQuery(state, "getpaseo/");
     state = selectAddProjectTab(state, "new-folder");
     state = setNewFolderName(state, "acme-api");
     state = selectAddProjectTab(state, "existing");
 
-    expect(state.existing.query).toBe("paseo");
+    expect(state.existing.query).toBe("alp");
     expect(state.clone.query).toBe("getpaseo/");
     expect(state.newFolder.name).toBe("acme-api");
   });
 
   it("switching host keeps typed input but drops host-specific locations and selection", () => {
     let state = openAddProjectFlow({ hosts: [HOST, REMOTE] });
-    state = setAddProjectQuery(state, "paseo");
-    state = selectAddProjectRow(state, "/code/paseo");
+    state = setAddProjectQuery(state, "alp");
+    state = selectAddProjectRow(state, "/code/alp");
     state = selectAddProjectTab(state, "new-folder");
     state = setNewFolderName(state, "acme-api");
     state = setAddProjectLocation(state, "~/work");
@@ -78,7 +78,7 @@ describe("Add Project flow", () => {
     state = selectAddProjectHost(state, "host-2");
 
     expect(state.hostId).toBe("host-2");
-    expect(state.existing).toEqual({ query: "paseo", selectedId: null });
+    expect(state.existing).toEqual({ query: "alp", selectedId: null });
     expect(state.newFolder).toEqual({ name: "acme-api", location: null });
   });
 
@@ -201,7 +201,7 @@ describe("Add Project options", () => {
       expect.objectContaining({ cloneProtocol: "https", cloneUrl: "getpaseo/paseo" }),
       expect.objectContaining({ cloneProtocol: "ssh", cloneUrl: "getpaseo/paseo" }),
     ]);
-    expect(buildManualGithubRepositoryChoices("paseo")).toEqual([]);
+    expect(buildManualGithubRepositoryChoices("alp")).toEqual([]);
   });
 
   it("defaults the location to a folder that exists", () => {

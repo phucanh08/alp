@@ -499,7 +499,7 @@ describe("usage bars escalate as they fill", () => {
   let claudeHome: string;
 
   beforeEach(() => {
-    claudeHome = mkdtempSync(join(tmpdir(), "paseo-tone-claude-"));
+    claudeHome = mkdtempSync(join(tmpdir(), "alp-tone-claude-"));
   });
 
   afterEach(() => {
@@ -542,7 +542,7 @@ describe("Claude usage source scoped weekly limits", () => {
   let claudeHome: string;
 
   beforeEach(() => {
-    claudeHome = mkdtempSync(join(tmpdir(), "paseo-claude-limits-"));
+    claudeHome = mkdtempSync(join(tmpdir(), "alp-claude-limits-"));
   });
 
   afterEach(() => {
@@ -721,7 +721,7 @@ describe("Claude usage source scoped limit reconciliation", () => {
   let claudeHome: string;
 
   beforeEach(() => {
-    claudeHome = mkdtempSync(join(tmpdir(), "paseo-claude-matrix-"));
+    claudeHome = mkdtempSync(join(tmpdir(), "alp-claude-matrix-"));
   });
 
   afterEach(() => {

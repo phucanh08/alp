@@ -552,7 +552,7 @@ export default function TerminalEmulator({
   }, [resizeRequestToken]);
 
   const showTerminalContextMenu = useCallback(() => {
-    const showContextMenu = window.paseoDesktop?.menu?.showContextMenu;
+    const showContextMenu = window.alpDesktop?.menu?.showContextMenu;
     if (typeof showContextMenu !== "function") {
       return;
     }

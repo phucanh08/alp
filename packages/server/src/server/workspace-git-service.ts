@@ -59,7 +59,7 @@ import {
 import type { GitProcessPriority } from "../utils/git-process-scheduler.js";
 import { GitObservationPaths } from "./git-observation-paths.js";
 import { branchNameFromRef } from "../utils/worktree-metadata.js";
-import { listPaseoWorktrees, type PaseoWorktreeInfo } from "../utils/worktree.js";
+import { listAlpWorktrees, type AlpWorktreeInfo } from "../utils/worktree.js";
 import { READ_ONLY_GIT_ENV } from "./checkout-git-utils.js";
 import { classifyGitMetadataPath, getPrunedGitMetadataPaths } from "./git-metadata-event-rules.js";
 import {
@@ -106,7 +106,7 @@ const DEGRADED_GIT_POLL_INTERVAL_MS = 5_000;
 // therefore burns a core forever on a workspace nobody has touched. Double the gap after every
 // tick that produced an identical snapshot, and drop back to the base interval as soon as one
 // does not. Explicit reads still force a refresh, so this only bounds background discovery of
-// changes made outside Paseo.
+// changes made outside Alp.
 const DEGRADED_GIT_POLL_MAX_INTERVAL_MS = 60_000;
 // A dependency install creates directories for minutes. Collapse the burst into
 // a couple of `git ls-files` runs rather than one per event.
@@ -361,7 +361,7 @@ export interface WorkspaceGitStashEntry {
 
 export type WorkspaceGitBranchValidationResult = BranchCheckoutResolution;
 export type WorkspaceGitBranchSuggestion = BranchSuggestion;
-export type WorkspaceGitWorktreeInfo = PaseoWorktreeInfo;
+export type WorkspaceGitWorktreeInfo = AlpWorktreeInfo;
 
 export type WorkspaceGitSnapshotOptions =
   | {
@@ -444,7 +444,7 @@ interface WorkspaceGitServiceDependencies {
   resolveBranchCheckout: typeof resolveBranchCheckout;
   resolveRepositoryDefaultBranch: typeof resolveRepositoryDefaultBranch;
   listBranchSuggestions: typeof listBranchSuggestions;
-  listPaseoWorktrees: typeof listPaseoWorktrees;
+  listAlpWorktrees: typeof listAlpWorktrees;
   /**
    * Adapter instances to bind by forge id instead of building from the registry
    * — the injection seam for the daemon's shared GitHub adapter and for test
@@ -472,7 +472,7 @@ interface WorkspaceGitServiceDependencies {
 
 interface WorkspaceGitServiceOptions {
   logger: pino.Logger;
-  paseoHome: string;
+  alpHome: string;
   worktreesRoot?: string;
   fileObserver?: FileObserver;
   deps?: Partial<WorkspaceGitServiceDependencies>;
@@ -688,7 +688,7 @@ function buildDefaultWorkspaceGitServiceDeps(
     resolveBranchCheckout,
     resolveRepositoryDefaultBranch,
     listBranchSuggestions,
-    listPaseoWorktrees,
+    listAlpWorktrees,
     resolveAbsoluteGitDir,
     hasOriginRemote,
     runGitFetch: fetchWorkspaceGitRemote,
@@ -720,7 +720,7 @@ function resolveWorkspaceGitServiceDeps(
 
 export class WorkspaceGitServiceImpl implements WorkspaceGitService {
   private readonly logger: pino.Logger;
-  private readonly paseoHome: string;
+  private readonly alpHome: string;
   private readonly worktreesRoot: string | undefined;
   private readonly releaseGraceMs: number;
   private readonly fileObserver: FileObserver;
@@ -782,7 +782,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
   private watcherErrorCallbackCount = 0;
   constructor(options: WorkspaceGitServiceOptions) {
     this.logger = options.logger.child({ module: "workspace-git-service" });
-    this.paseoHome = options.paseoHome;
+    this.alpHome = options.alpHome;
     this.worktreesRoot = options.worktreesRoot;
     this.releaseGraceMs = options.releaseGraceMs ?? WORKSPACE_GIT_RELEASE_GRACE_MS;
     this.fileObserver = options.fileObserver ?? createFileObserver();
@@ -933,7 +933,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     this.assertNotDisposed();
     const normalizedCwd = resolve(cwd);
     const identity = await this.deps.getCheckoutIdentity(normalizedCwd, {
-      paseoHome: this.paseoHome,
+      alpHome: this.alpHome,
       worktreesRoot: this.worktreesRoot,
       logger: this.logger,
       readSession: options?.readSession,
@@ -1001,7 +1001,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
           normalizedCwd,
           normalizedOptions,
           {
-            paseoHome: this.paseoHome,
+            alpHome: this.alpHome,
             worktreesRoot: this.worktreesRoot,
           },
           signal,
@@ -1101,9 +1101,9 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     const repoRoot = await this.resolveRepoRoot(cwdOrRepoRoot, options);
     const key = JSON.stringify(["worktrees", repoRoot]);
     return this.readAuxiliaryCache(this.worktreeListCache, key, options, () =>
-      this.deps.listPaseoWorktrees({
+      this.deps.listAlpWorktrees({
         cwd: repoRoot,
-        paseoHome: this.paseoHome,
+        alpHome: this.alpHome,
         worktreesRoot: this.worktreesRoot,
       }),
     );
@@ -1589,7 +1589,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       return target.latestFacts;
     }
     return this.loadCheckoutFacts(target, {
-      paseoHome: this.paseoHome,
+      alpHome: this.alpHome,
       logger: this.logger,
     });
   }
@@ -3484,7 +3484,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
         ? lookupTarget
         : { ...lookupTarget, currentBranch: git.currentBranch };
     }
-    if (target.latestFacts?.isGit && target.latestFacts.paseoWorktree.isPaseoOwnedWorktree) {
+    if (target.latestFacts?.isGit && target.latestFacts.alpWorktree.isPaseoOwnedWorktree) {
       return null;
     }
     return { headRef: git.currentBranch };
@@ -3853,7 +3853,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       { aheadBehind: latestGit.aheadBehind, diffStat: latestGit.diffStat },
       movedRemoteRefs,
       {
-        paseoHome: this.paseoHome,
+        alpHome: this.alpHome,
         worktreesRoot: this.worktreesRoot,
         logger: this.logger,
         facts,
@@ -3883,7 +3883,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
 
     target.lastShellOutAtMs = this.deps.now().getTime();
     const context: CheckoutContext = {
-      paseoHome: this.paseoHome,
+      alpHome: this.alpHome,
       worktreesRoot: this.worktreesRoot,
       logger: this.logger,
       facts,
@@ -3913,7 +3913,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     const previousForgePrStatusPollKey = this.getForgePrStatusPollKey(target);
     const previousBaseRef = target.latestFacts?.isGit ? target.latestFacts.resolvedBaseRef : null;
     const baseContext: CheckoutContext = {
-      paseoHome: this.paseoHome,
+      alpHome: this.alpHome,
       worktreesRoot: this.worktreesRoot,
       logger: this.logger,
       runGitCommand: runRefreshGitCommand,
@@ -4822,7 +4822,7 @@ function parseWorkspaceGitStashList(
     }
 
     const index = Number(indexMatch[1]);
-    const prefix = "paseo-auto-stash:";
+    const prefix = "alp-auto-stash:";
     const prefixIdx = subject.indexOf(prefix);
     const isPaseo = prefixIdx >= 0;
     const branch = isPaseo ? subject.slice(prefixIdx + prefix.length).trim() || null : null;

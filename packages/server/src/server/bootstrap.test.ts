@@ -69,7 +69,7 @@ test("reconciliation isolates workspace update failures between sessions", async
 // Exercise bootstrap's actual live-config binding with the real collector and store.
 
 function liveCleanupHost() {
-  const home = mkdtempSync(path.join(tmpdir(), "paseo-live-cleanup-"));
+  const home = mkdtempSync(path.join(tmpdir(), "alp-live-cleanup-"));
   writeFileSync(path.join(home, "config.json"), JSON.stringify({ version: 1 }));
   const store = new DaemonConfigStore(
     home,

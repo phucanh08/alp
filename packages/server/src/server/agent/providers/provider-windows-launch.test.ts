@@ -33,10 +33,10 @@ function makeFixture(
   expectedArgs: string[],
   launchMode: "spawnProcess" | "piRuntime" = "spawnProcess",
 ) {
-  const root = mkdtempSync(path.join(tmpdir(), `paseo ${binaryName} launch `));
+  const root = mkdtempSync(path.join(tmpdir(), `alp ${binaryName} launch `));
   tempDirs.push(root);
 
-  const fakeDaemonNode = path.join(root, "Fake Paseo.exe");
+  const fakeDaemonNode = path.join(root, "Fake Alp.exe");
   copyFileSync(process.execPath, fakeDaemonNode);
 
   const assertScript = path.join(root, "assert-argv.js");

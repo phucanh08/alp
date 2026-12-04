@@ -5,11 +5,11 @@ import type {
   AgentSessionConfig,
   JsonValue,
 } from "@alp/protocol/agent-types";
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 import type { WorkspaceCreateRequest } from "@alp/protocol/messages";
 
 export interface PluginHookContext {
-  paseo: PaseoApi;
+  alp: AlpApi;
   signal: AbortSignal;
 }
 
@@ -21,7 +21,7 @@ export interface PluginHookWorkspace {
   archivedAt: string | null;
   /** True when the workspace comes from an untrusted source such as a fork change request. */
   readonly untrusted: boolean;
-  /** Data plugins stored on the workspace. Paseo never reads a key. */
+  /** Data plugins stored on the workspace. Alp never reads a key. */
   metadata: Record<string, JsonValue>;
 }
 
@@ -73,27 +73,27 @@ export type PluginWorktreeCreateRequest = {
 );
 
 /**
- * A launcher Paseo starts a process behind: the process runs as `[...wrap, command, ...args]`.
+ * A launcher Alp starts a process behind: the process runs as `[...wrap, command, ...args]`.
  * The executable is an absolute path on the daemon host. Each element is one argument; no shell
  * parses them, except that Windows runs a `.cmd` or `.bat` executable through cmd.exe. A later
  * hook may omit the wrap or return the same one; a different wrap fails the operation.
  */
 export type PluginLaunchWrap = readonly [executable: string, ...args: string[]];
 
-/** A terminal Paseo is about to create in a workspace. */
+/** A terminal Alp is about to create in a workspace. */
 export interface PluginTerminalCreateRequest {
   readonly workspaceId: string;
   readonly cwd: string;
   /**
-   * `agent`: an agent's Paseo tool. `script`: a `paseo.json` script or service. `worktree`: a
-   * `paseo.json` worktree terminal. `client`: everything else (the app, CLI, SDK, plugins).
+   * `agent`: an agent's Alp tool. `script`: a `alp.json` script or service. `worktree`: a
+   * `alp.json` worktree terminal. `client`: everything else (the app, CLI, SDK, plugins).
    */
   readonly source: "client" | "agent" | "script" | "worktree";
   readonly name: string | null;
   /** The program the terminal starts, or `null` for the user's default shell. */
   readonly command: string | null;
   readonly args: readonly string[];
-  /** What Paseo types into the shell once it starts: the command of a script or worktree terminal. */
+  /** What Alp types into the shell once it starts: the command of a script or worktree terminal. */
   readonly input: string | null;
   /** Environment overrides for the terminal; excludes the daemon's inherited environment. */
   env: Record<string, string>;
@@ -101,13 +101,13 @@ export interface PluginTerminalCreateRequest {
   wrap?: PluginLaunchWrap;
 }
 
-/** A `paseo.json` worktree setup or teardown command Paseo is about to run. */
+/** A `alp.json` worktree setup or teardown command Alp is about to run. */
 export interface PluginCommandRunRequest {
   /** Null when a worktree is archived by path and no workspace record remains. */
   readonly workspaceId: string | null;
   readonly cwd: string;
   readonly purpose: "setup" | "teardown";
-  /** The command as written in `paseo.json`. Paseo runs it through a shell. */
+  /** The command as written in `alp.json`. Alp runs it through a shell. */
   readonly command: string;
   /** Environment overrides for the command; excludes the daemon's inherited environment. */
   env: Record<string, string>;
@@ -124,7 +124,7 @@ export interface PluginHookAgent {
   title: string | null;
   /** A helper hidden from tabs, lists and attention. Fixed at creation. */
   readonly background: boolean;
-  /** Data plugins stored on the agent. Paseo never reads a key. */
+  /** Data plugins stored on the agent. Alp never reads a key. */
   metadata: Record<string, JsonValue>;
 }
 
@@ -165,7 +165,7 @@ export interface PluginHookEvents {
     turnId: string | null;
     /**
      * The payload carries no history. Read the turn with
-     * `paseo.agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true })`
+     * `alp.agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true })`
      * and keep the entries whose `turnId` equals this `turnId`. The result is empty when a newer turn
      * started before the read, or when `turnId` is `null`.
      */

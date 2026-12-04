@@ -137,9 +137,7 @@ describe("daemon password form model", () => {
     expect(
       shouldSyncHostProfilePassword({
         localCredentialAuth: true,
-        connections: [
-          { id: "socket:/tmp/paseo.sock", type: "directSocket", path: "/tmp/paseo.sock" },
-        ],
+        connections: [{ id: "socket:/tmp/alp.sock", type: "directSocket", path: "/tmp/alp.sock" }],
       }),
     ).toBe(false);
 

@@ -16,8 +16,8 @@ import {
 } from "@/keyboard";
 import {
   PaseoTerminalInputView,
-  type PaseoTerminalInputKeyEvent,
-  type PaseoTerminalInputViewHandle,
+  type AlpTerminalInputKeyEvent,
+  type AlpTerminalInputViewHandle,
 } from "../../../modules/paseo-terminal/terminal-input-view";
 import {
   resolveTerminalInputFocusRequest,
@@ -39,7 +39,7 @@ export {
 
 export const TerminalInput = forwardRef<TerminalInputHandle, TerminalInputProps>(
   function TerminalInput({ isKeyboardVisible, onFocus, onInput, onTerminalKey, style }, ref) {
-    const nativeRef = useRef<PaseoTerminalInputViewHandle>(null);
+    const nativeRef = useRef<AlpTerminalInputViewHandle>(null);
     const isFocusedRef = useRef(false);
     const releaseFocusedInputRef = useRef<(() => void) | null>(null);
     const [isFocused, setIsFocused] = useState(false);
@@ -138,7 +138,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, TerminalInputProps>
     );
 
     const handleNativeTerminalKey = useCallback(
-      (event: PaseoTerminalInputKeyEvent) => {
+      (event: AlpTerminalInputKeyEvent) => {
         const key = resolveNativeTerminalKey(event.key);
         if (!key) return;
         onTerminalKey?.({

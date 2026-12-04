@@ -1,7 +1,7 @@
 export const meta = {
-  name: "paseo-workflow-row-qa",
+  name: "alp-workflow-row-qa",
   description: "Verify the workflow row lifecycle",
-  whenToUse: "Paseo real-provider QA only",
+  whenToUse: "Alp real-provider QA only",
   phases: [{ title: "Verify", detail: "one child returns a fixed marker" }],
 };
 

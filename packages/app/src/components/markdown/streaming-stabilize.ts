@@ -2,7 +2,7 @@
  * Sentinel destination for incomplete links while streaming. Web renders it as a
  * non-interactive link-styled span; native styles it as a link and ignores taps.
  */
-export const PENDING_MARKDOWN_LINK = "paseo-pending-link:";
+export const PENDING_MARKDOWN_LINK = "alp-pending-link:";
 
 interface LineSlice {
   start: number;

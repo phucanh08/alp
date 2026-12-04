@@ -610,7 +610,7 @@ function OptionList<Value extends string>({
 }
 
 /**
- * Three groups: Paseo's own row items, plugin badge items, then the one thing the slot to the
+ * Three groups: Alp's own row items, plugin badge items, then the one thing the slot to the
  * right of the title holds. Picking the trailing choice already showing empties the slot and
  * gives the width back to the title.
  *

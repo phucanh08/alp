@@ -8,12 +8,12 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ForgeService } from "../services/forge-service.js";
 import { createRealpathAwarePathMatcher } from "../utils/path.js";
 import {
-  getPaseoWorktreeMetadataPath,
-  readPaseoWorktreeMetadata,
-  setPaseoWorktreeUntrustedSource,
+  getAlpWorktreeMetadataPath,
+  readAlpWorktreeMetadata,
+  setAlpWorktreeUntrustedSource,
 } from "../utils/worktree-metadata.js";
 import { archiveCommand } from "./worktree/commands.js";
-import { createWorktree, listPaseoWorktrees, type WorktreeConfig } from "../utils/worktree.js";
+import { createWorktree, listAlpWorktrees, type WorktreeConfig } from "../utils/worktree.js";
 import type { ManagedAgent } from "./agent/agent-manager.js";
 import type { AgentStorage, StoredAgentRecord } from "./agent/agent-storage.js";
 import type { WorkspaceGitService } from "./workspace-git-service.js";
@@ -100,11 +100,11 @@ function createGitRepo(): { tempDir: string; repoDir: string } {
   const repoDir = path.join(tempDir, "repo");
   mkdirSync(repoDir, { recursive: true });
   execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
-  execFileSync("git", ["config", "user.email", "test@getpaseo.local"], {
+  execFileSync("git", ["config", "user.email", "test@getalp.local"], {
     cwd: repoDir,
     stdio: "pipe",
   });
-  execFileSync("git", ["config", "user.name", "Paseo Test"], {
+  execFileSync("git", ["config", "user.name", "Alp Test"], {
     cwd: repoDir,
     stdio: "pipe",
   });
@@ -115,9 +115,9 @@ function createGitRepo(): { tempDir: string; repoDir: string } {
   return { tempDir, repoDir };
 }
 
-async function createPaseoOwnedWorktree(
+async function createAlpOwnedWorktree(
   repoDir: string,
-  paseoHome: string,
+  alpHome: string,
   worktreeSlug: string,
 ): Promise<WorktreeConfig> {
   return createWorktree({
@@ -129,14 +129,14 @@ async function createPaseoOwnedWorktree(
       branchName: worktreeSlug,
     },
 
-    paseoHome,
+    alpHome,
   });
 }
 
 interface ArchiveDepsInput {
-  paseoHome: string;
+  alpHome: string;
   activeWorkspaces: ActiveWorkspaceRef[];
-  paseoWorktreesBaseRoot?: string;
+  alpWorktreesBaseRoot?: string;
   findWorkspaceIdForCwd?: (cwd: string) => Promise<string | null>;
 }
 
@@ -153,8 +153,8 @@ function createArchiveDeps(input: ArchiveDepsInput): ArchiveTestDependencies {
   const archivedSnapshotIds: string[] = [];
 
   return {
-    paseoHome: input.paseoHome,
-    paseoWorktreesBaseRoot: input.paseoWorktreesBaseRoot,
+    alpHome: input.alpHome,
+    alpWorktreesBaseRoot: input.alpWorktreesBaseRoot,
     github: createGitHubServiceStub(),
     workspaceGitService: {
       getSnapshot: vi.fn(async () => null),
@@ -214,7 +214,7 @@ describe("archiveByScope", () => {
     "%s archive preserves a restored external worktree despite its marker",
     async (kind) => {
       const { tempDir, repoDir } = createGitRepo();
-      const paseoHome = path.join(tempDir, ".alp");
+      const alpHome = path.join(tempDir, ".alp");
       const recordedPath = path.join(tempDir, "external");
       execFileSync("git", ["worktree", "add", "-b", "external", recordedPath], {
         cwd: repoDir,
@@ -223,16 +223,16 @@ describe("archiveByScope", () => {
       execFileSync("git", ["worktree", "remove", recordedPath], { cwd: repoDir, stdio: "pipe" });
       const restored = await createWorktree({
         cwd: repoDir,
-        paseoHome,
+        alpHome,
         worktreeSlug: "external",
         worktreePath: recordedPath,
         source: { kind: "restore", branchName: "external", baseRef: "main" },
       });
-      expect(existsSync(await getPaseoWorktreeMetadataPath(restored.worktreePath))).toBe(true);
+      expect(existsSync(await getAlpWorktreeMetadataPath(restored.worktreePath))).toBe(true);
       const workspaceId = "external-workspace";
       const result = await archiveByScope(
         createArchiveDeps({
-          paseoHome,
+          alpHome,
           activeWorkspaces: [
             {
               workspaceId,
@@ -260,13 +260,13 @@ describe("archiveByScope", () => {
 
   test("workspace scope archives the record and removes the directory on last reference", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "last-ref-workspace");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "last-ref-workspace");
     const workspaceId = "ws-last-ref";
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           {
             workspaceId,
@@ -290,21 +290,21 @@ describe("archiveByScope", () => {
 
   test("workspace scope archives the record but leaves a plugin-placed directory whose marker is gone", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
+    const alpHome = path.join(tempDir, ".alp");
     const worktree = await createWorktree({
       cwd: repoDir,
       worktreeSlug: "unproven-workspace",
       source: { kind: "branch-off", baseBranch: "main", branchName: "unproven-workspace" },
-      paseoHome,
+      alpHome,
       worktreePath: path.join(tempDir, "placed-worktree"),
     });
     // Remove the ownership marker: no proof remains for this path.
-    rmSync(await getPaseoWorktreeMetadataPath(worktree.worktreePath), { force: true });
+    rmSync(await getAlpWorktreeMetadataPath(worktree.worktreePath), { force: true });
     const workspaceId = "ws-unproven";
 
     const logs: Array<{ targetPath: string; msg: string }> = [];
     const dependencies = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [{ workspaceId, cwd: worktree.worktreePath, kind: "worktree" }],
     });
     dependencies.sessionLogger = pino(
@@ -334,22 +334,22 @@ describe("archiveByScope", () => {
 
   test("archives a plugin-placed worktree by its discovered directory name", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
+    const alpHome = path.join(tempDir, ".alp");
     const worktreePath = path.join(tempDir, "sibling-feature");
     await createWorktree({
       cwd: repoDir,
-      paseoHome,
+      alpHome,
       worktreePath,
       worktreeSlug: "original-slug",
       source: { kind: "branch-off", branchName: "feature", baseBranch: "main" },
     });
-    const dependencies = createArchiveDeps({ paseoHome, activeWorkspaces: [] });
+    const dependencies = createArchiveDeps({ alpHome, activeWorkspaces: [] });
     const result = await archiveCommand(
       {
         ...dependencies,
         workspaceGitService: {
           ...dependencies.workspaceGitService,
-          listWorktrees: (cwd) => listPaseoWorktrees({ cwd, paseoHome }),
+          listWorktrees: (cwd) => listAlpWorktrees({ cwd, alpHome }),
         },
       },
       {
@@ -365,7 +365,7 @@ describe("archiveByScope", () => {
 
   test("workspace scope deletes a plugin-placed directory on registry proof even with the marker gone", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
+    const alpHome = path.join(tempDir, ".alp");
     const worktree = await createWorktree({
       cwd: repoDir,
       worktreeSlug: "registry-proven-workspace",
@@ -374,15 +374,15 @@ describe("archiveByScope", () => {
         baseBranch: "main",
         branchName: "registry-proven-workspace",
       },
-      paseoHome,
+      alpHome,
       worktreePath: path.join(tempDir, "placed-worktree"),
     });
-    rmSync(await getPaseoWorktreeMetadataPath(worktree.worktreePath), { force: true });
+    rmSync(await getAlpWorktreeMetadataPath(worktree.worktreePath), { force: true });
     const workspaceId = "ws-registry-proven";
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           {
             workspaceId,
@@ -405,7 +405,7 @@ describe("archiveByScope", () => {
   test("workspace scope runs teardown while keeping a directory referenced by a sibling", async () => {
     const { tempDir, repoDir } = createGitRepo();
     writeFileSync(
-      path.join(repoDir, "paseo.json"),
+      path.join(repoDir, "alp.json"),
       JSON.stringify({
         worktree: {
           teardown: [
@@ -419,14 +419,14 @@ describe("archiveByScope", () => {
       cwd: repoDir,
       stdio: "pipe",
     });
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "sibling-workspace");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "sibling-workspace");
     const workspaceA = "ws-sibling-a";
     const workspaceB = "ws-sibling-b";
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           { workspaceId: workspaceA, cwd: worktree.worktreePath, kind: "worktree" },
           { workspaceId: workspaceB, cwd: worktree.worktreePath, kind: "local_checkout" },
@@ -450,7 +450,7 @@ describe("archiveByScope", () => {
     const { tempDir, repoDir } = createGitRepo();
     const marker = path.join(repoDir, "blocked-teardown.log");
     writeFileSync(
-      path.join(repoDir, "paseo.json"),
+      path.join(repoDir, "alp.json"),
       JSON.stringify({
         worktree: {
           teardown: [`node -e "require('fs').writeFileSync('${marker}', 'unsafe')"`],
@@ -462,11 +462,11 @@ describe("archiveByScope", () => {
       cwd: repoDir,
       stdio: "pipe",
     });
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "blocked-teardown");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "blocked-teardown");
     const workspaceId = "ws-blocked-teardown";
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [
         {
           workspaceId,
@@ -483,7 +483,7 @@ describe("archiveByScope", () => {
         kind: "change_request",
         forge: "github",
         number: 42,
-        headRepository: "contributor/paseo",
+        headRepository: "contributor/alp",
       });
     };
 
@@ -501,7 +501,7 @@ describe("archiveByScope", () => {
       kind: "change_request" as const,
       forge: "github",
       number,
-      headRepository: "contributor/paseo",
+      headRepository: "contributor/alp",
     });
 
     async function createTeardownWorktree(slug: string, options?: { nestedRelative?: string }) {
@@ -513,7 +513,7 @@ describe("archiveByScope", () => {
         : repoDir;
       mkdirSync(configDir, { recursive: true });
       writeFileSync(
-        path.join(configDir, "paseo.json"),
+        path.join(configDir, "alp.json"),
         JSON.stringify({
           worktree: {
             teardown: [
@@ -527,9 +527,9 @@ describe("archiveByScope", () => {
         cwd: repoDir,
         stdio: "pipe",
       });
-      const paseoHome = path.join(tempDir, ".alp");
-      const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, slug);
-      return { repoDir, paseoHome, worktreePath: worktree.worktreePath, marker };
+      const alpHome = path.join(tempDir, ".alp");
+      const worktree = await createAlpOwnedWorktree(repoDir, alpHome, slug);
+      return { repoDir, alpHome, worktreePath: worktree.worktreePath, marker };
     }
 
     function makeWorktreeWorkspace(
@@ -552,7 +552,7 @@ describe("archiveByScope", () => {
       const fixture = await createTeardownWorktree("untrusted-record");
       const workspaceId = "ws-untrusted-record";
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [
           makeWorktreeWorkspace(workspaceId, fixture, { untrustedSource: sampleBlockedSource() }),
         ],
@@ -573,7 +573,7 @@ describe("archiveByScope", () => {
       const fixture = await createTeardownWorktree("reused-slug");
       const workspaceId = "ws-fresh-reused-slug";
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [makeWorktreeWorkspace(workspaceId, fixture)],
       });
       // Simulates an earlier archived unapproved workspace that previously used the same path.
@@ -595,7 +595,7 @@ describe("archiveByScope", () => {
       const oldArchivedId = "ws-old-archived-unapproved";
       const freshWorkspaceId = "ws-fresh-approved";
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [makeWorktreeWorkspace(freshWorkspaceId, fixture)],
       });
       deps.getWorkspace = async (workspaceId) =>
@@ -619,7 +619,7 @@ describe("archiveByScope", () => {
       expect(retry.archivedWorkspaceIds).toEqual([]);
       expect(retry.removedDirectory).toBe(false);
       expect(
-        (await readPaseoWorktreeMetadata(fixture.worktreePath))?.untrustedSource,
+        (await readAlpWorktreeMetadata(fixture.worktreePath))?.untrustedSource,
       ).toBeUndefined();
 
       const fresh = await archiveByScope(deps, {
@@ -634,10 +634,10 @@ describe("archiveByScope", () => {
 
     test("workspace scope skips teardown when retained checkout metadata carries untrustedSource", async () => {
       const fixture = await createTeardownWorktree("retained-metadata");
-      await setPaseoWorktreeUntrustedSource(fixture.worktreePath, sampleBlockedSource(88));
+      await setAlpWorktreeUntrustedSource(fixture.worktreePath, sampleBlockedSource(88));
       const workspaceId = "ws-reopened-on-retained";
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [makeWorktreeWorkspace(workspaceId, fixture)],
       });
 
@@ -655,13 +655,13 @@ describe("archiveByScope", () => {
     test("workspace scope backfills checkout metadata when archiving a pre-upgrade unapproved worktree whose directory stays on disk", async () => {
       const fixture = await createTeardownWorktree("pre-upgrade-retained");
       expect(
-        (await readPaseoWorktreeMetadata(fixture.worktreePath))?.untrustedSource,
+        (await readAlpWorktreeMetadata(fixture.worktreePath))?.untrustedSource,
       ).toBeUndefined();
       const untrustedSource = sampleBlockedSource(91);
       const blockedWorkspaceId = "ws-pre-upgrade-blocked";
       const keptSiblingId = "ws-pre-upgrade-sibling";
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [
           makeWorktreeWorkspace(blockedWorkspaceId, fixture, { untrustedSource }),
           makeWorktreeWorkspace(keptSiblingId, fixture),
@@ -674,7 +674,7 @@ describe("archiveByScope", () => {
       });
       expect(first.removedDirectory).toBe(false);
       expect(existsSync(fixture.marker)).toBe(false);
-      expect((await readPaseoWorktreeMetadata(fixture.worktreePath))?.untrustedSource).toEqual(
+      expect((await readAlpWorktreeMetadata(fixture.worktreePath))?.untrustedSource).toEqual(
         untrustedSource,
       );
 
@@ -693,7 +693,7 @@ describe("archiveByScope", () => {
         const fixture = await createTeardownWorktree(`serialized-${order}`);
         const untrustedSource = sampleBlockedSource(92);
         const registry = new FileBackedWorkspaceRegistry(
-          path.join(fixture.paseoHome, "workspaces.json"),
+          path.join(fixture.alpHome, "workspaces.json"),
           createLogger(),
         );
         const operations = new WorkspaceArchiveOperations();
@@ -728,7 +728,7 @@ describe("archiveByScope", () => {
         await registry.upsert(ws2);
 
         const deps = createArchiveDeps({
-          paseoHome: fixture.paseoHome,
+          alpHome: fixture.alpHome,
           activeWorkspaces: [],
         });
         deps.workspaceArchiveOperations = operations;
@@ -789,7 +789,7 @@ describe("archiveByScope", () => {
         }
 
         expect(
-          (await readPaseoWorktreeMetadata(fixture.worktreePath))?.untrustedSource,
+          (await readAlpWorktreeMetadata(fixture.worktreePath))?.untrustedSource,
         ).toBeUndefined();
         expect((await registry.get(ws2.workspaceId))?.untrustedSource).toBeUndefined();
 
@@ -808,7 +808,7 @@ describe("archiveByScope", () => {
       const blockedRootId = "ws-shared-blocked-root";
       const nestedWorkspaceId = "ws-shared-nested";
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [
           makeWorktreeWorkspace(blockedRootId, fixture),
           makeWorktreeWorkspace(nestedWorkspaceId, fixture, {
@@ -836,7 +836,7 @@ describe("archiveByScope", () => {
     test("worktree scope skips teardown when archiving an unrecorded worktree directory", async () => {
       const fixture = await createTeardownWorktree("unrecorded-worktree");
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [],
       });
 
@@ -856,7 +856,7 @@ describe("archiveByScope", () => {
       const rootWorkspaceId = "ws-blocked-root";
       const nestedWorkspaceId = "ws-nested-sibling";
       const deps = createArchiveDeps({
-        paseoHome: fixture.paseoHome,
+        alpHome: fixture.alpHome,
         activeWorkspaces: [
           makeWorktreeWorkspace(rootWorkspaceId, fixture),
           makeWorktreeWorkspace(nestedWorkspaceId, fixture, {
@@ -886,8 +886,8 @@ describe("archiveByScope", () => {
 
   test("workspace scope keeps a worktree for an active workspace in a subdirectory", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "subdirectory-sibling");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "subdirectory-sibling");
     const sourceWorkspaceId = "ws-subdirectory-source";
     const siblingWorkspaceId = "ws-subdirectory-sibling";
     const siblingDirectory = path.join(worktree.worktreePath, "packages", "app");
@@ -895,7 +895,7 @@ describe("archiveByScope", () => {
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           {
             workspaceId: sourceWorkspaceId,
@@ -928,8 +928,8 @@ describe("archiveByScope", () => {
 
   test("archiving a subdirectory workspace keeps its active worktree root", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "subdirectory-target");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "subdirectory-target");
     const rootWorkspaceId = "ws-subdirectory-root";
     const subdirectoryWorkspaceId = "ws-subdirectory-target";
     const subdirectory = path.join(worktree.worktreePath, "packages", "app");
@@ -937,7 +937,7 @@ describe("archiveByScope", () => {
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           {
             workspaceId: rootWorkspaceId,
@@ -974,7 +974,7 @@ describe("archiveByScope", () => {
     const sourceNested = path.join(repoDir, nestedRelative);
     mkdirSync(sourceNested, { recursive: true });
     writeFileSync(
-      path.join(sourceNested, "paseo.json"),
+      path.join(sourceNested, "alp.json"),
       JSON.stringify({
         worktree: {
           teardown: [
@@ -989,15 +989,15 @@ describe("archiveByScope", () => {
       stdio: "pipe",
     });
 
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "nested-teardown");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "nested-teardown");
     const workspaceCwd = path.join(worktree.worktreePath, nestedRelative);
     const matchesWorkspaceCwd = createRealpathAwarePathMatcher(workspaceCwd);
     const workspaceId = "ws-nested-teardown";
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           {
             workspaceId,
@@ -1031,7 +1031,7 @@ describe("archiveByScope", () => {
     const sourceNested = path.join(repoDir, nestedRelative);
     mkdirSync(sourceNested, { recursive: true });
     writeFileSync(
-      path.join(repoDir, "paseo.json"),
+      path.join(repoDir, "alp.json"),
       JSON.stringify({
         worktree: {
           teardown: [
@@ -1041,7 +1041,7 @@ describe("archiveByScope", () => {
       }),
     );
     writeFileSync(
-      path.join(sourceNested, "paseo.json"),
+      path.join(sourceNested, "alp.json"),
       JSON.stringify({
         worktree: {
           teardown: [
@@ -1055,8 +1055,8 @@ describe("archiveByScope", () => {
       cwd: repoDir,
       stdio: "pipe",
     });
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "worktree-scope");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "worktree-scope");
     const workspaceA = "ws-worktree-a";
     const workspaceB = "ws-worktree-b";
     const workspaceC = "ws-worktree-subdirectory";
@@ -1064,7 +1064,7 @@ describe("archiveByScope", () => {
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           {
             workspaceId: workspaceA,
@@ -1105,14 +1105,14 @@ describe("archiveByScope", () => {
     expect(readFileSync(path.join(repoDir, "nested-scope-teardown.log"), "utf8")).toBe("ok");
   });
 
-  test("workspace scope never removes a non-Paseo-owned directory", async () => {
+  test("workspace scope never removes a non-Alp-owned directory", async () => {
     const { tempDir } = createGitRepo();
     const localCheckoutDir = mkdtempSync(path.join(tempDir, "local-checkout-"));
     const workspaceId = "ws-local-checkout";
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome: path.join(tempDir, ".alp"),
+        alpHome: path.join(tempDir, ".alp"),
         activeWorkspaces: [{ workspaceId, cwd: localCheckoutDir, kind: "local_checkout" }],
       }),
       {
@@ -1130,13 +1130,13 @@ describe("archiveByScope", () => {
 
   test("worktree scope keeps the directory when one record teardown fails", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "partial-failure");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "partial-failure");
     const workspaceA = "ws-partial-a";
     const workspaceB = "ws-partial-b";
 
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [
         { workspaceId: workspaceA, cwd: worktree.worktreePath, kind: "worktree" },
         { workspaceId: workspaceB, cwd: worktree.worktreePath, kind: "worktree" },
@@ -1163,10 +1163,10 @@ describe("archiveByScope", () => {
 
   test("workspace scope with unknown workspace id is a clean no-op", async () => {
     const { tempDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
+    const alpHome = path.join(tempDir, ".alp");
 
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [],
     });
     const originalArchiveWorkspaceRecord = deps.archiveWorkspaceRecord;
@@ -1196,8 +1196,8 @@ describe("archiveByScope", () => {
     "worktree scope with $gitAdministration Git administration and force=$force",
     async ({ gitAdministration, force, removed }) => {
       const { tempDir, repoDir } = createGitRepo();
-      const paseoHome = path.join(tempDir, ".alp");
-      const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "zero-records");
+      const alpHome = path.join(tempDir, ".alp");
+      const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "zero-records");
       if (gitAdministration === "missing") {
         const gitDir = execFileSync("git", ["rev-parse", "--absolute-git-dir"], {
           cwd: worktree.worktreePath,
@@ -1206,7 +1206,7 @@ describe("archiveByScope", () => {
           .trim();
         rmSync(gitDir, { recursive: true, force: true });
       }
-      const dependencies = createArchiveDeps({ paseoHome, activeWorkspaces: [] });
+      const dependencies = createArchiveDeps({ alpHome, activeWorkspaces: [] });
       const invalidateWorktrees = vi.fn();
       dependencies.workspaceGitService.invalidateWorktrees = invalidateWorktrees;
 
@@ -1230,12 +1230,12 @@ describe("archiveByScope", () => {
 
   test("marks archiving, emits an upsert carrying the archiving state, then clears it and emits a remove", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "lifecycle");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "lifecycle");
     const workspaceId = "ws-lifecycle";
 
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [{ workspaceId, cwd: worktree.worktreePath, kind: "worktree" }],
     });
 
@@ -1314,8 +1314,8 @@ describe("archiveByScope", () => {
 
   test("archives stored snapshots only for the target workspace", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "snapshot-scope");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "snapshot-scope");
     const targetWorkspaceId = "ws-snapshot-target";
     const otherWorkspaceId = "ws-snapshot-other";
     const liveAgentId = "agent-live";
@@ -1323,7 +1323,7 @@ describe("archiveByScope", () => {
     const otherStoredAgentId = "agent-stored-other";
 
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [
         { workspaceId: targetWorkspaceId, cwd: worktree.worktreePath, kind: "worktree" },
       ],
@@ -1370,11 +1370,11 @@ describe("archiveByScope", () => {
 
   test("archives the durable snapshot when an observed live agent closes before teardown", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
+    const alpHome = path.join(tempDir, ".alp");
     const workspaceId = "ws-live-teardown-race";
     const agentId = "agent-live-teardown-race";
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [{ workspaceId, cwd: repoDir, kind: "local_checkout" }],
     });
     deps.agentManager = {
@@ -1403,15 +1403,15 @@ describe("archiveByScope", () => {
 
   test("worktree scope archives three workspaces on the directory and removes it", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "worktree-scope-n3");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "worktree-scope-n3");
     const workspaceA = "ws-worktree-n3-a";
     const workspaceB = "ws-worktree-n3-b";
     const workspaceC = "ws-worktree-n3-c";
 
     const result = await archiveByScope(
       createArchiveDeps({
-        paseoHome,
+        alpHome,
         activeWorkspaces: [
           { workspaceId: workspaceA, cwd: worktree.worktreePath, kind: "worktree" },
           { workspaceId: workspaceB, cwd: worktree.worktreePath, kind: "worktree" },
@@ -1474,11 +1474,11 @@ describe("archiveByScope cancellation", () => {
 
   test("an abort while agents archive keeps the workspace record active", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "cancel-agents");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "cancel-agents");
     const workspaceId = "ws-cancel-agents";
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [{ workspaceId, cwd: worktree.worktreePath, kind: "worktree" }],
     });
     deps.agentStorage = storedAgents(workspaceId, [
@@ -1517,11 +1517,11 @@ describe("archiveByScope cancellation", () => {
 
   test("an abort after the record archived keeps the worktree directory", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "cancel-record");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "cancel-record");
     const workspaceId = "ws-cancel-record";
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [{ workspaceId, cwd: worktree.worktreePath, kind: "worktree" }],
     });
     const recordArchive = gate();
@@ -1551,11 +1551,11 @@ describe("archiveByScope cancellation", () => {
 
   test("an archive aborted before it starts touches nothing", async () => {
     const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".alp");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "cancel-before");
+    const alpHome = path.join(tempDir, ".alp");
+    const worktree = await createAlpOwnedWorktree(repoDir, alpHome, "cancel-before");
     const workspaceId = "ws-cancel-before";
     const deps = createArchiveDeps({
-      paseoHome,
+      alpHome,
       activeWorkspaces: [{ workspaceId, cwd: worktree.worktreePath, kind: "worktree" }],
     });
     deps.agentStorage = storedAgents(workspaceId, [{ id: "agent-active", archivedAt: null }]);
@@ -1614,7 +1614,7 @@ describe("resolveWorkspaceIdAtPath", () => {
 test("uses the operation timestamp for live agents, snapshots, and the workspace", async () => {
   const { repoDir } = createGitRepo();
   const deps = createArchiveDeps({
-    paseoHome: repoDir,
+    alpHome: repoDir,
     activeWorkspaces: [{ workspaceId: "stamped", cwd: repoDir, kind: "local_checkout" }],
   });
   const stamps: Array<string | undefined> = [];
@@ -1743,7 +1743,7 @@ test.each(["outer", "inner"])(
       },
     ];
     const deps = createArchiveDeps({
-      paseoHome: rootDir,
+      alpHome: rootDir,
       activeWorkspaces,
     });
 

@@ -1,14 +1,14 @@
 import type { ToolCallDetail } from "@alp/protocol/agent-types";
-import { getPaseoToolTargetAgentId } from "@alp/protocol/paseo-tool-presentation/index";
+import { getAlpToolTargetAgentId } from "@alp/protocol/alp-tool-presentation/index";
 import { useSessionStore } from "@/stores/session-store";
 
-/** Title of the agent a Paseo tool call acts on, when this host knows it. */
+/** Title of the agent a Alp tool call acts on, when this host knows it. */
 export function useTargetAgentTitle(input: {
   serverId: string | undefined;
   toolName: string;
   detail: ToolCallDetail | undefined;
 }): string | undefined {
-  const agentId = getPaseoToolTargetAgentId(input.toolName, input.detail);
+  const agentId = getAlpToolTargetAgentId(input.toolName, input.detail);
   const { serverId } = input;
   return useSessionStore((state) => {
     if (!serverId || !agentId) return undefined;

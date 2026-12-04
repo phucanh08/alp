@@ -10,7 +10,7 @@ import { withTimeout } from "../../utils/promise-timeout.js";
 async function withDaemon(run: (listen: string, shutdown: () => Promise<void>) => Promise<void>) {
   const artifacts = fileURLToPath(new URL("../../../../../.artifacts/", import.meta.url));
   await mkdir(artifacts, { recursive: true });
-  const home = await mkdtemp(path.join(artifacts, "paseo-shutdown-"));
+  const home = await mkdtemp(path.join(artifacts, "alp-shutdown-"));
   const worker = fork(fileURLToPath(new URL("../daemon-worker.ts", import.meta.url)), [], {
     execArgv: ["--import", "tsx"],
     silent: true,
@@ -34,7 +34,7 @@ async function withDaemon(run: (listen: string, shutdown: () => Promise<void>) =
   const closed = once(worker, "close");
   const exited = once(worker, "exit");
   const heartbeat = setInterval(() => {
-    if (worker.connected) worker.send({ type: "paseo:supervisor-heartbeat" }, () => {});
+    if (worker.connected) worker.send({ type: "alp:supervisor-heartbeat" }, () => {});
   }, 500);
 
   try {
@@ -50,7 +50,7 @@ async function withDaemon(run: (listen: string, shutdown: () => Promise<void>) =
   async function waitForReady() {
     const ready = new Promise<string>((resolve, reject) => {
       worker.on("message", (message) => {
-        if (message?.type === "paseo:ready" && typeof message.listen === "string") {
+        if (message?.type === "alp:ready" && typeof message.listen === "string") {
           resolve(message.listen);
         }
       });
@@ -63,7 +63,7 @@ async function withDaemon(run: (listen: string, shutdown: () => Promise<void>) =
   }
 
   async function shutdown() {
-    worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
+    worker.send({ type: "alp:graceful-shutdown", reason: "test_shutdown" });
     const [code, signal] = await withTimeout(closed, 15_000, "Daemon did not exit");
     expect({ code, signal, forced: output.includes("Forcing shutdown") }).toEqual({
       code: 0,

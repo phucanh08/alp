@@ -65,7 +65,7 @@ test.skipIf(!hasSsh)(
  * so these tests prove which env reached the real child process.
  */
 async function fakeSshEnv(): Promise<{ env: NodeJS.ProcessEnv; spawnedEnvFile: string }> {
-  const dir = await mkdtemp(join(tmpdir(), "paseo-fake-ssh-"));
+  const dir = await mkdtemp(join(tmpdir(), "alp-fake-ssh-"));
   cleanupDirs.push(dir);
   const spawnedEnvFile = join(dir, "spawned-env");
   const script = join(dir, "ssh");

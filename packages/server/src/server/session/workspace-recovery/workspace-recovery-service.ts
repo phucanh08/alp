@@ -5,12 +5,12 @@ import { resolveRepositoryDefaultBranch } from "../../../utils/checkout-git.js";
 import { runWithRepositoryRoot } from "../../../utils/git-repository-discovery.js";
 import { createRealpathAwarePathMatcher } from "../../../utils/path.js";
 import { runGitCommand } from "../../../utils/run-git-command.js";
-import { setPaseoWorktreeUntrustedSource } from "../../../utils/worktree-metadata.js";
+import { setAlpWorktreeUntrustedSource } from "../../../utils/worktree-metadata.js";
 import {
   createWorktree,
-  isPaseoOwnedWorktreeCwd,
+  isAlpOwnedWorktreeCwd,
   mapWorkspaceCwdToWorktree,
-  rollbackCreatedPaseoWorktree,
+  rollbackCreatedAlpWorktree,
   runPluginWorktreeManagerCheckout,
   type WorktreeSource,
 } from "../../../utils/worktree.js";
@@ -67,7 +67,7 @@ type RecoveryPlan =
 type UnavailableRecoveryState = Extract<WorkspaceRecoveryState, { kind: "unavailable" }>;
 
 export function createWorkspaceRecoveryService(deps: {
-  paseoHome: string;
+  alpHome: string;
   worktreesRoot?: string;
   worktreeManagers?: Pick<
     PluginWorktreeManagerRuntime,
@@ -226,8 +226,8 @@ export function createWorkspaceRecoveryService(deps: {
     if (!previousWorktreePath) {
       // COMPAT(worktreeRestoreMissingWorktreeRoot): records created before v0.1.110
       // lack durable backing placement; remove filesystem discovery after 2027-01-17.
-      const ownership = await isPaseoOwnedWorktreeCwd(workspace.cwd, {
-        paseoHome: deps.paseoHome,
+      const ownership = await isAlpOwnedWorktreeCwd(workspace.cwd, {
+        alpHome: deps.alpHome,
         worktreesRoot: deps.worktreesRoot,
       });
       previousWorktreePath = ownership.allowed
@@ -275,12 +275,12 @@ export function createWorkspaceRecoveryService(deps: {
         });
       }
     } catch (error) {
-      return rollbackCreatedPaseoWorktree(
+      return rollbackCreatedAlpWorktree(
         {
           cwd: sourceRepoRoot,
           worktreePath: recreatedWorktreePath,
           teardownCwds: [],
-          paseoHome: deps.paseoHome,
+          alpHome: deps.alpHome,
           worktreesBaseRoot: deps.worktreesRoot,
           worktreeManagers: deps.worktreeManagers,
           worktreeManagerPluginId: restoredByPluginId,
@@ -291,7 +291,7 @@ export function createWorkspaceRecoveryService(deps: {
       );
     }
     if (workspace.untrustedSource) {
-      await setPaseoWorktreeUntrustedSource(recreatedWorktreePath, workspace.untrustedSource);
+      await setAlpWorktreeUntrustedSource(recreatedWorktreePath, workspace.untrustedSource);
     }
     return { worktreePath: recreatedWorktreePath, pluginId: restoredByPluginId };
   }
@@ -320,7 +320,7 @@ export function createWorkspaceRecoveryService(deps: {
         operation: "restore",
         preferredPluginId: managerPluginId,
         untrusted,
-        paseoHome: deps.paseoHome,
+        alpHome: deps.alpHome,
         worktreesBaseRoot: deps.worktreesRoot,
         worktreeManagers: deps.worktreeManagers,
         run: () =>
@@ -355,7 +355,7 @@ export function createWorkspaceRecoveryService(deps: {
       cwd: sourceRepoRoot,
       worktreeSlug: basename(previousWorktreePath),
       source,
-      paseoHome: deps.paseoHome,
+      alpHome: deps.alpHome,
       worktreesRoot: deps.worktreesRoot,
       ...(hasRecordedWorktreePath ? { worktreePath: previousWorktreePath } : {}),
     });

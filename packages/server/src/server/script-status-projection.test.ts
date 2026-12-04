@@ -6,21 +6,21 @@ import { execFileSync } from "node:child_process";
 import {
   buildWorkspaceScriptPayloads,
   createScriptStatusEmitter,
-  readPaseoConfigForProjection,
+  readAlpConfigForProjection,
 } from "./script-status-projection.js";
 import { WorkspaceScriptPayloadSchema } from "@alp/protocol/messages";
 import { buildServiceTunnelExposureId } from "./tunnels/index.js";
 import type { ScriptHealthState } from "./script-health-monitor.js";
 import { TunnelManager, type RegisteredTunnelProvider } from "./tunnels/index.js";
 import { WorkspaceScriptRuntimeStore } from "./workspace-script-runtime-store.js";
-import { readPaseoConfig } from "../utils/worktree.js";
-import { readPaseoConfigForEdit, writePaseoConfigForEdit } from "../utils/paseo-config-file.js";
-import type { PaseoConfig } from "@alp/protocol/paseo-config-schema";
+import { readAlpConfig } from "../utils/worktree.js";
+import { readAlpConfigForEdit, writeAlpConfigForEdit } from "../utils/alp-config-file.js";
+import type { AlpConfig } from "@alp/protocol/alp-config-schema";
 import { createTestLogger } from "../test-utils/test-logger.js";
 
 function createWorkspaceRepo(options?: {
   branchName?: string;
-  paseoConfig?: Record<string, unknown>;
+  alpConfig?: Record<string, unknown>;
 }): { tempDir: string; repoDir: string; cleanup: () => void } {
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "script-projection-")));
   const repoDir = path.join(tempDir, "repo");
@@ -35,8 +35,8 @@ function createWorkspaceRepo(options?: {
   });
   execFileSync("git", ["config", "user.name", "Test"], { cwd: repoDir, stdio: "pipe" });
   writeFileSync(path.join(repoDir, "README.md"), "hello\n");
-  if (options?.paseoConfig) {
-    writeFileSync(path.join(repoDir, "paseo.json"), JSON.stringify(options.paseoConfig, null, 2));
+  if (options?.alpConfig) {
+    writeFileSync(path.join(repoDir, "alp.json"), JSON.stringify(options.alpConfig, null, 2));
   }
   execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
   execFileSync("git", ["-c", "commit.gpgsign=false", "commit", "-m", "initial"], {
@@ -53,26 +53,24 @@ function createWorkspaceRepo(options?: {
   };
 }
 
-async function loadConfig(repoRoot: string): Promise<PaseoConfig | null> {
-  const result = await readPaseoConfig(repoRoot);
+async function loadConfig(repoRoot: string): Promise<AlpConfig | null> {
+  const result = await readAlpConfig(repoRoot);
   return result.ok ? result.config : null;
 }
 
 async function buildPayloads(input: {
   workspaceId: string;
   workspaceDirectory: string;
-  paseoConfig?: PaseoConfig | null;
+  alpConfig?: AlpConfig | null;
   runtimeStore: WorkspaceScriptRuntimeStore;
   tunnelManager?: TunnelManager | null;
   resolveHealth?: (scriptName: string) => ScriptHealthState | null;
 }) {
-  const paseoConfig =
-    input.paseoConfig !== undefined
-      ? input.paseoConfig
-      : await loadConfig(input.workspaceDirectory);
+  const alpConfig =
+    input.alpConfig !== undefined ? input.alpConfig : await loadConfig(input.workspaceDirectory);
   return buildWorkspaceScriptPayloads({
     workspaceId: input.workspaceId,
-    paseoConfig,
+    alpConfig,
     runtimeStore: input.runtimeStore,
     tunnelManager: input.tunnelManager,
     resolveHealth: input.resolveHealth,
@@ -128,7 +126,7 @@ describe("script-status-projection", () => {
   it("projects plain scripts and services with no legacy local proxy URL", async () => {
     const workspaceId = "workspace-plain-and-service";
     const workspace = createWorkspaceRepo({
-      paseoConfig: {
+      alpConfig: {
         scripts: {
           typecheck: { command: "npm run typecheck" },
           web: { type: "service", command: "npm run web", port: 3000 },
@@ -190,7 +188,7 @@ describe("script-status-projection", () => {
   it("overlays runtime port, health, and active tunnel state onto running services", async () => {
     const workspaceId = "workspace-running-service";
     const workspace = createWorkspaceRepo({
-      paseoConfig: {
+      alpConfig: {
         scripts: {
           web: { type: "service", command: "npm run web" },
         },
@@ -296,7 +294,7 @@ describe("script-status-projection", () => {
   it("maps internal pending health to null on the wire", async () => {
     const workspaceId = "workspace-pending-health";
     const workspace = createWorkspaceRepo({
-      paseoConfig: {
+      alpConfig: {
         scripts: {
           web: { type: "service", command: "npm run web" },
         },
@@ -425,16 +423,16 @@ describe("script-status-projection", () => {
     }
   });
 
-  it("readPaseoConfig fails with configPath and error when paseo.json is malformed", async () => {
+  it("readAlpConfig fails with configPath and error when alp.json is malformed", async () => {
     const workspace = createWorkspaceRepo();
-    const configPath = path.join(workspace.repoDir, "paseo.json");
+    const configPath = path.join(workspace.repoDir, "alp.json");
     writeFileSync(
       configPath,
       '{\n<<<<<<< HEAD\n  "scripts": {}\n=======\n  "scripts": {}\n>>>>>>> origin/main\n}\n',
     );
 
     try {
-      const result = await readPaseoConfig(workspace.repoDir);
+      const result = await readAlpConfig(workspace.repoDir);
       expect(result.ok).toBe(false);
       if (result.ok) throw new Error("unreachable");
       expect(result.configPath).toBe(configPath);
@@ -444,13 +442,13 @@ describe("script-status-projection", () => {
     }
   });
 
-  it("keeps every workspace's scripts when a listing's paseo.json checks do not finish in time", async () => {
+  it("keeps every workspace's scripts when a listing's alp.json checks do not finish in time", async () => {
     const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "script-projection-many-")));
     const workspaces = Array.from({ length: 300 }, (_, index) => {
       const directory = path.join(tempDir, `workspace-${index}`);
       mkdirSync(directory);
       writeFileSync(
-        path.join(directory, "paseo.json"),
+        path.join(directory, "alp.json"),
         JSON.stringify({ scripts: { api: { type: "service", command: "npm run dev" } } }),
       );
       return directory;
@@ -458,12 +456,12 @@ describe("script-status-projection", () => {
     const logger = createTestLogger();
     try {
       await Promise.all(
-        workspaces.map((directory) => readPaseoConfigForProjection(directory, logger)),
+        workspaces.map((directory) => readAlpConfigForProjection(directory, logger)),
       );
 
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       const listing = Promise.all(
-        workspaces.map((directory) => readPaseoConfigForProjection(directory, logger)),
+        workspaces.map((directory) => readAlpConfigForProjection(directory, logger)),
       );
       vi.advanceTimersByTime(5_000);
       const configs = await listing;
@@ -477,13 +475,13 @@ describe("script-status-projection", () => {
 
   it("keeps the saved scripts when the first check after an in-app save is late", async () => {
     const workspace = createWorkspaceRepo({
-      paseoConfig: { scripts: { api: { type: "service", command: "npm run dev" } } },
+      alpConfig: { scripts: { api: { type: "service", command: "npm run dev" } } },
     });
     const logger = createTestLogger();
     try {
-      const current = await readPaseoConfigForEdit(workspace.repoDir);
-      if (!current.ok) throw new Error("expected a readable paseo.json");
-      const saved = await writePaseoConfigForEdit({
+      const current = await readAlpConfigForEdit(workspace.repoDir);
+      if (!current.ok) throw new Error("expected a readable alp.json");
+      const saved = await writeAlpConfigForEdit({
         repoRoot: workspace.repoDir,
         config: { scripts: { web: { type: "service", command: "npm run web" } } },
         expectedRevision: current.revision,
@@ -491,7 +489,7 @@ describe("script-status-projection", () => {
       expect(saved.ok).toBe(true);
 
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      const listing = readPaseoConfigForProjection(workspace.repoDir, logger);
+      const listing = readAlpConfigForProjection(workspace.repoDir, logger);
       vi.advanceTimersByTime(5_000);
 
       expect(Object.keys((await listing)?.scripts ?? {})).toEqual(["web"]);
@@ -501,18 +499,18 @@ describe("script-status-projection", () => {
     }
   });
 
-  it("shows an external paseo.json edit on the next listing", async () => {
+  it("shows an external alp.json edit on the next listing", async () => {
     const workspace = createWorkspaceRepo({
-      paseoConfig: { scripts: { api: { type: "service", command: "npm run dev" } } },
+      alpConfig: { scripts: { api: { type: "service", command: "npm run dev" } } },
     });
     try {
-      await readPaseoConfigForProjection(workspace.repoDir, createTestLogger());
+      await readAlpConfigForProjection(workspace.repoDir, createTestLogger());
       writeFileSync(
-        path.join(workspace.repoDir, "paseo.json"),
+        path.join(workspace.repoDir, "alp.json"),
         JSON.stringify({ scripts: { web: { type: "service", command: "npm run web" } } }),
       );
 
-      const config = await readPaseoConfigForProjection(workspace.repoDir, createTestLogger());
+      const config = await readAlpConfigForProjection(workspace.repoDir, createTestLogger());
 
       expect(Object.keys(config?.scripts ?? {})).toEqual(["web"]);
     } finally {
@@ -520,7 +518,7 @@ describe("script-status-projection", () => {
     }
   });
 
-  it("buildWorkspaceScriptPayloads given paseoConfig=null still surfaces orphaned runtime scripts", async () => {
+  it("buildWorkspaceScriptPayloads given alpConfig=null still surfaces orphaned runtime scripts", async () => {
     const workspaceId = "workspace-null-config";
     const workspace = createWorkspaceRepo();
     const runtimeStore = new WorkspaceScriptRuntimeStore();
@@ -538,7 +536,7 @@ describe("script-status-projection", () => {
         await buildPayloads({
           workspaceId,
           workspaceDirectory: workspace.repoDir,
-          paseoConfig: null,
+          alpConfig: null,
           runtimeStore,
         }),
       ).toEqual([
@@ -565,7 +563,7 @@ describe("script-status-projection", () => {
   it("createScriptStatusEmitter overlays health and tunnel state onto projected workspace scripts", async () => {
     const workspaceId = "workspace-emitter";
     const workspace = createWorkspaceRepo({
-      paseoConfig: {
+      alpConfig: {
         scripts: {
           api: { type: "service", command: "npm run api" },
           typecheck: { command: "npm run typecheck" },

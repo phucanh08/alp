@@ -396,7 +396,7 @@ describe("OpenCode v2 requests that OpenCode dropped", () => {
         : [{ id: "approval", sessionID: "session", action: "shell", resources: ["sudo -n true"] }];
     harness.api.permission.reply = async (input) => {
       if (state.dropped)
-        // The client reports a failed response as a transport error caused by Paseo's check.
+        // The client reports a failed response as a transport error caused by Alp's check.
         throw new ClientError("Transport", {
           cause: new OpenCodeHttpError(
             `/api/session/${input.sessionID}/permission/${input.requestID}/reply`,

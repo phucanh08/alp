@@ -165,7 +165,7 @@ test("PluginTab.setTitle updates and resets tab labels in main pane, Explorer, a
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-tab-set-title-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-tab-set-title-"));
   const workspace = await seedMockAgentWorkspace({
     repoPrefix: "plugin-tab-set-title-",
     title: "Tab Title Agent",
@@ -177,7 +177,7 @@ test("PluginTab.setTitle updates and resets tab labels in main pane, Explorer, a
   const previousConfig = await client.getDaemonConfig();
 
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
   );
   await writeFile(path.join(directory, "index.client.tsx"), CLIENT_SOURCE);

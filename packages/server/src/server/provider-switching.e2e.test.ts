@@ -11,7 +11,7 @@ import {
   type WebSocketLike,
 } from "@alp/client/internal/daemon-client";
 import { WebSocket } from "ws";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "./test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "./test-utils/alp-daemon.js";
 import type {
   AgentClient,
   AgentPersistenceHandle,
@@ -233,7 +233,7 @@ async function connectClient(
 }
 
 describe("Provider switching WebSocket RPC, receipts, and capability gating", () => {
-  let daemon: TestPaseoDaemon | null = null;
+  let daemon: TestAlpDaemon | null = null;
 
   afterEach(async () => {
     await daemon?.close();
@@ -241,12 +241,12 @@ describe("Provider switching WebSocket RPC, receipts, and capability gating", ()
   });
 
   it("handles switch RPC, idempotent retry, post-commit start failure, and gates provider_switch items for legacy clients", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-e2e-switch-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-e2e-switch-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
 
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: { claude, codex },
     });
 
@@ -350,12 +350,12 @@ describe("Provider switching WebSocket RPC, receipts, and capability gating", ()
   });
 
   it("delivers the original switch request after a restart between switch commit and dispatch, and keeps archived switched chats archived when resuming a prior native handle", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-provider-switch-recovery-e2e-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-provider-switch-recovery-e2e-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
 
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: { claude, codex },
     });
 
@@ -423,13 +423,13 @@ describe("Provider switching WebSocket RPC, receipts, and capability gating", ()
   });
 
   it("rejects an overlapping provider switch from a second client instead of cutting off the first switch's running turn", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-provider-switch-overlap-e2e-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-provider-switch-overlap-e2e-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
 
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
     const copilot = new E2EFakeClient("copilot");
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: { claude, codex, copilot },
     });
 
@@ -509,12 +509,12 @@ describe("Provider switching WebSocket RPC, receipts, and capability gating", ()
   });
 
   it("aborts a provider switch cleanly when a concurrent plain message starts a turn during target session creation", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-provider-switch-plain-race-e2e-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-provider-switch-plain-race-e2e-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
 
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: { claude, codex },
     });
 
@@ -591,12 +591,12 @@ describe("Provider switching WebSocket RPC, receipts, and capability gating", ()
   });
 
   it("excludes turns rewound during target session startup from the switch handoff", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-provider-switch-rewind-race-e2e-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-provider-switch-rewind-race-e2e-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
 
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: { claude, codex },
     });
 
@@ -668,12 +668,12 @@ describe("Provider switching WebSocket RPC, receipts, and capability gating", ()
   });
 
   it("rejects stale expectedProvider model edits that arrive during a provider switch instead of applying them to the new provider", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-provider-switch-expected-provider-e2e-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-provider-switch-expected-provider-e2e-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
 
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: { claude, codex },
     });
 
@@ -769,12 +769,12 @@ describe("Provider switching WebSocket RPC, receipts, and capability gating", ()
   });
 
   it("keeps waitForFinish following a provider switch started while the target session is still opening", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-provider-switch-wait-startup-e2e-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-provider-switch-wait-startup-e2e-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
 
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       agentClients: { claude, codex },
     });
 
@@ -854,7 +854,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 }
 
 describe("Provider switching with the daemon message queue", () => {
-  let daemon: TestPaseoDaemon | null = null;
+  let daemon: TestAlpDaemon | null = null;
 
   afterEach(async () => {
     await daemon?.close();
@@ -863,11 +863,11 @@ describe("Provider switching with the daemon message queue", () => {
 
   /** A Claude chat whose first turn finished, with Codex available to switch to. */
   async function startClaudeChat() {
-    const cwd = mkdtempSync(join(tmpdir(), "paseo-provider-switch-queue-e2e-"));
+    const cwd = mkdtempSync(join(tmpdir(), "alp-provider-switch-queue-e2e-"));
     onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
     const claude = new E2EFakeClient("claude");
     const codex = new E2EFakeClient("codex", true);
-    const started = await createTestPaseoDaemon({ agentClients: { claude, codex } });
+    const started = await createTestAlpDaemon({ agentClients: { claude, codex } });
     daemon = started;
     const { client } = await connectClient(`ws://127.0.0.1:${started.port}/ws`);
     // Titled, so no send waits on a title write.

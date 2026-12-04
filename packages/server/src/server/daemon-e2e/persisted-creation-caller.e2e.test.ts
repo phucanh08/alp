@@ -16,7 +16,7 @@ test.each(["agent", "workspace"] as const)(
     let ctx: DaemonTestContext | undefined;
     try {
       ctx = await createDaemonTestContext({
-        paseoHomeRoot: root,
+        alpHomeRoot: root,
         staticDir: cwd,
         cleanup: false,
         mcpEnabled: false,
@@ -27,7 +27,7 @@ test.each(["agent", "workspace"] as const)(
       await ctx.cleanup();
       ctx = undefined;
       ctx = await createDaemonTestContext({
-        paseoHomeRoot: root,
+        alpHomeRoot: root,
         staticDir: cwd,
         cleanup: false,
         mcpEnabled: false,
@@ -72,7 +72,7 @@ test("creation still rejects a caller removed by workspace archive", async () =>
   await mkdir(cwd);
   execFileSync("git", ["init", cwd], { stdio: "pipe" });
   const ctx = await createDaemonTestContext({
-    paseoHomeRoot: root,
+    alpHomeRoot: root,
     staticDir: cwd,
     cleanup: false,
     mcpEnabled: false,

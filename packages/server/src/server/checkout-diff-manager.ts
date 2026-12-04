@@ -43,10 +43,10 @@ export interface CheckoutDiffSubscription {
 // Old clients receive the same JSON snapshot while the shared engine owns reads and observation.
 export class CheckoutDiffManager {
   readonly streams: DiffSubscriptions;
-  private readonly paseoHome: string;
+  private readonly alpHome: string;
   constructor(options: {
     logger: pino.Logger;
-    paseoHome: string;
+    alpHome: string;
     workspaceGitService: Pick<WorkspaceGitService, "requestWorkingTreeWatch">;
     workspaceRuntimeStore: WorkspaceRuntimeStore;
   }) {
@@ -54,7 +54,7 @@ export class CheckoutDiffManager {
       options.workspaceGitService,
       options.logger.child({ module: "checkout-diff" }),
     );
-    this.paseoHome = options.paseoHome;
+    this.alpHome = options.alpHome;
   }
   readCommitFile(input: CommitFileRead) {
     return this.streams.readCommitFile(input);
@@ -131,7 +131,7 @@ export class CheckoutDiffManager {
     };
     try {
       const baseRef = await resolveCheckoutDiffBase(cwd, params.compare, {
-        paseoHome: this.paseoHome,
+        alpHome: this.alpHome,
       });
       if (!baseRef) return { initial: { cwd, files: [], error: null }, unsubscribe() {} };
       const subscription = await this.streams.subscribe(
@@ -141,7 +141,7 @@ export class CheckoutDiffManager {
           checkoutBase:
             params.compare.mode === "uncommitted"
               ? undefined
-              : { compare: params.compare, paseoHome: this.paseoHome },
+              : { compare: params.compare, alpHome: this.alpHome },
           head:
             params.compare.mode === "base" ? { kind: "rev", rev: "HEAD" } : { kind: "worktree" },
           mergeBase: params.compare.mode !== "uncommitted",

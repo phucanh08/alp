@@ -69,7 +69,7 @@ import type {
   ImportProviderSessionContext,
   ResolveAgentDefaultModeInput,
 } from "./agent-sdk-types.js";
-import type { PaseoToolCatalog } from "./tools/types.js";
+import type { AlpToolCatalog } from "./tools/types.js";
 import { buildProviderRegistry, type ProviderDefinition } from "./provider-registry.js";
 import { mergeProviderOptions } from "./provider-options.js";
 
@@ -653,7 +653,7 @@ test("OpenCode persistence excludes launch-only instructions from storage and cl
     workspaceId: undefined,
   });
   try {
-    expect(harness.instructions.get("paseo")).toBe("Daemon instruction\n\nPlugin instruction");
+    expect(harness.instructions.get("alp")).toBe("Daemon instruction\n\nPlugin instruction");
     await manager.flush();
     const record = await storage.get(agent.id);
     expect(record?.persistence?.metadata).not.toHaveProperty("pluginAppendSystemPrompt");
@@ -957,7 +957,7 @@ test("Reload agent keeps the history and its identity, and adds only what the pr
     await manager.flush();
     expect(timelineEvents()).toHaveLength(2);
 
-    // The conversation was continued outside Paseo: only the new turn arrives.
+    // The conversation was continued outside Alp: only the new turn arrives.
     providerHistory.push(
       { type: "user_message", text: "next", messageId: "provider-2" },
       { type: "assistant_message", text: "more" },
@@ -1022,7 +1022,7 @@ test("records the provider that wrote each row, live or from provider history", 
   }
 });
 
-test("Reload agent adds the provider children of new turns and leaves the children Paseo shows alone", async () => {
+test("Reload agent adds the provider children of new turns and leaves the children Alp shows alone", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-timeline-reload-children-"));
   const providerHistory: AgentStreamEvent[] = [
     {
@@ -1072,7 +1072,7 @@ test("Reload agent adds the provider children of new turns and leaves the childr
     agentId = agent.id;
     expect(await reloadAgent(manager, agent.id)).toEqual({ kind: "appended" });
 
-    // The conversation was continued outside Paseo, with a second child in the new turn.
+    // The conversation was continued outside Alp, with a second child in the new turn.
     providerHistory.push(
       {
         type: "timeline",
@@ -1158,7 +1158,7 @@ test("Reload agent keeps the history when the provider history differs or cannot
     await expect(reloadAgent(manager, agent.id)).rejects.toThrow("history stream closed");
     expect(await manager.fetchTimeline(agent.id)).toEqual(committed);
 
-    // A replayed answer can differ from what Paseo recorded. Keep the owned answer.
+    // A replayed answer can differ from what Alp recorded. Keep the owned answer.
     failRead = false;
     providerHistory = [providerHistory[0]!, { type: "assistant_message", text: "rewritten" }];
     expect(await reloadAgent(manager, agent.id)).toEqual({ kind: "unchanged" });
@@ -2081,7 +2081,7 @@ test("steers a run Pi started by itself instead of aborting it", async () => {
     });
     agentId = agent.id;
     const fakeSession = runtime.latestSession();
-    // An extension message or a process exit notice starts a run without a Paseo prompt.
+    // An extension message or a process exit notice starts a run without a Alp prompt.
     fakeSession.emit({ type: "agent_start" });
     fakeSession.emit({ type: "turn_start" });
     await vi.waitFor(() =>
@@ -2650,7 +2650,7 @@ function fakeCodexEmitting(args: FakeCodexEmitterArgs): AgentClient {
   };
 }
 
-/** Resumes a codex agent whose history Paseo does not hold, so it imports the provider's. */
+/** Resumes a codex agent whose history Alp does not hold, so it imports the provider's. */
 function runtimeIsCollectable(manager: AgentManager, agentId: string): boolean {
   const candidate = manager
     .getRuntimeCleanupCandidates()
@@ -4582,7 +4582,7 @@ test("createAgent persists workspaceId on the stored record and emits it in the 
   }
 });
 
-test("createAgent injects paseo MCP server only into provider launch config", async () => {
+test("createAgent injects alp MCP server only into provider launch config", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
   const storage = new AgentStorage(storagePath, logger);
@@ -4776,12 +4776,12 @@ test("reloadAgentSession preserves the live session when its replacement cannot 
     }
   }
 
-  let paseoToolPolicy = { disabledTools: ["list_agents"] };
+  let alpToolPolicy = { disabledTools: ["list_agents"] };
   const manager = new AgentManager({
     clients: { codex: new UnsupportedReloadClient() },
     registry: new AgentStorage(join(workdir, "agents"), logger),
     logger,
-    resolvePaseoToolPolicy: () => paseoToolPolicy,
+    resolveAlpToolPolicy: () => alpToolPolicy,
   });
 
   try {
@@ -4790,7 +4790,7 @@ test("reloadAgentSession preserves the live session when its replacement cannot 
       "00000000-0000-4000-8000-000000000109",
       { workspaceId: undefined },
     );
-    paseoToolPolicy = { disabledTools: ["create_agent"] };
+    alpToolPolicy = { disabledTools: ["create_agent"] };
 
     await expect(
       manager.reloadAgentSession(created.id, {
@@ -4804,7 +4804,7 @@ test("reloadAgentSession preserves the live session when its replacement cannot 
     expect(original.closed).toBe(false);
     expect(manager.getAgent(created.id)?.session).toBe(original);
     expect(manager.getAgent(created.id)?.lifecycle).toBe("idle");
-    expect(manager.getPaseoToolPolicy(created.id)).toEqual({
+    expect(manager.getAlpToolPolicy(created.id)).toEqual({
       disabledTools: ["list_agents"],
     });
   } finally {
@@ -4812,12 +4812,12 @@ test("reloadAgentSession preserves the live session when its replacement cannot 
   }
 });
 
-test("createAgent passes native Paseo tools through launch context without internal MCP", async () => {
+test("createAgent passes native Alp tools through launch context without internal MCP", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
   const storage = new AgentStorage(storagePath, logger);
 
-  const paseoTools: PaseoToolCatalog = {
+  const paseoTools: AlpToolCatalog = {
     tools: new Map(),
     getTool: () => undefined,
     executeTool: async () => {
@@ -4829,7 +4829,7 @@ test("createAgent passes native Paseo tools through launch context without inter
     override readonly capabilities = {
       ...TEST_CAPABILITIES,
       supportsMcpServers: true,
-      supportsNativePaseoTools: true,
+      supportsNativeAlpTools: true,
     };
     lastConfig: AgentSessionConfig | null = null;
     lastLaunchContext: AgentLaunchContext | undefined;
@@ -4852,7 +4852,7 @@ test("createAgent passes native Paseo tools through launch context without inter
     registry: storage,
     logger,
     mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
-    paseoToolCatalogFactory: () => paseoTools,
+    alpToolCatalogFactory: () => paseoTools,
     idFactory: () => "00000000-0000-4000-8000-000000000106",
   });
 
@@ -4951,7 +4951,7 @@ test("uses each provider's current policy for new sessions and snapshots it by a
     override readonly capabilities = {
       ...TEST_CAPABILITIES,
       supportsMcpServers: true,
-      supportsNativePaseoTools: true,
+      supportsNativeAlpTools: true,
     };
     readonly launchContexts: AgentLaunchContext[] = [];
     readonly configs: AgentSessionConfig[] = [];
@@ -4968,8 +4968,8 @@ test("uses each provider's current policy for new sessions and snapshots it by a
 
   const codex = new CaptureClient("codex");
   const claude = new CaptureClient("claude");
-  const policyInputs: Array<{ callerAgentId?: string; paseoToolPolicy?: unknown }> = [];
-  const paseoTools: PaseoToolCatalog = {
+  const policyInputs: Array<{ callerAgentId?: string; alpToolPolicy?: unknown }> = [];
+  const paseoTools: AlpToolCatalog = {
     tools: new Map(),
     getTool: () => undefined,
     executeTool: async () => {
@@ -4981,8 +4981,8 @@ test("uses each provider's current policy for new sessions and snapshots it by a
     registry: storage,
     logger,
     mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
-    resolvePaseoToolPolicy: (provider) => policies.get(provider),
-    paseoToolCatalogFactory: async (context) => {
+    resolveAlpToolPolicy: (provider) => policies.get(provider),
+    alpToolCatalogFactory: async (context) => {
       policyInputs.push(context);
       return paseoTools;
     },
@@ -5000,16 +5000,16 @@ test("uses each provider's current policy for new sessions and snapshots it by a
   );
 
   expect(policyInputs).toEqual([
-    { callerAgentId: codexAgent.id, paseoToolPolicy: { disabledTools: ["list_agents"] } },
+    { callerAgentId: codexAgent.id, alpToolPolicy: { disabledTools: ["list_agents"] } },
   ]);
   expect(codex.launchContexts[0]?.paseoTools).toBe(paseoTools);
   expect(claude.launchContexts[0]?.paseoTools).toBeUndefined();
   expect(codex.configs[0]?.mcpServers?.paseo).toBeUndefined();
   expect(claude.configs[0]?.mcpServers).toBeUndefined();
-  expect(manager.getPaseoToolPolicy(codexAgent.id)).toEqual({
+  expect(manager.getAlpToolPolicy(codexAgent.id)).toEqual({
     disabledTools: ["list_agents"],
   });
-  expect(manager.getPaseoToolPolicy(claudeAgent.id)).toEqual({ enabled: false });
+  expect(manager.getAlpToolPolicy(claudeAgent.id)).toEqual({ enabled: false });
 
   policies.set("codex", { disabledTools: ["create_agent"] });
   const nextCodexAgent = await manager.createAgent(
@@ -5018,27 +5018,27 @@ test("uses each provider's current policy for new sessions and snapshots it by a
     { workspaceId: undefined },
   );
 
-  expect(manager.getPaseoToolPolicy(codexAgent.id)).toEqual({
+  expect(manager.getAlpToolPolicy(codexAgent.id)).toEqual({
     disabledTools: ["list_agents"],
   });
-  expect(manager.getPaseoToolPolicy(nextCodexAgent.id)).toEqual({
+  expect(manager.getAlpToolPolicy(nextCodexAgent.id)).toEqual({
     disabledTools: ["create_agent"],
   });
   expect(policyInputs).toEqual([
-    { callerAgentId: codexAgent.id, paseoToolPolicy: { disabledTools: ["list_agents"] } },
+    { callerAgentId: codexAgent.id, alpToolPolicy: { disabledTools: ["list_agents"] } },
     {
       callerAgentId: nextCodexAgent.id,
-      paseoToolPolicy: { disabledTools: ["create_agent"] },
+      alpToolPolicy: { disabledTools: ["create_agent"] },
     },
   ]);
 
   await manager.archiveAgent(claudeAgent.id);
-  expect(manager.getPaseoToolPolicy(claudeAgent.id)).toBeUndefined();
+  expect(manager.getAlpToolPolicy(claudeAgent.id)).toBeUndefined();
 
   rmSync(workdir, { recursive: true, force: true });
 });
 
-test("keeps the global Paseo-tools gate outside provider policy and MCP injection", async () => {
+test("keeps the global Alp-tools gate outside provider policy and MCP injection", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storage = new AgentStorage(join(workdir, "agents"), logger);
 
@@ -5061,7 +5061,7 @@ test("keeps the global Paseo-tools gate outside provider policy and MCP injectio
     registry: storage,
     logger,
     mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
-    resolvePaseoToolPolicy: () => ({ disabledTools: ["list_agents"] }),
+    resolveAlpToolPolicy: () => ({ disabledTools: ["list_agents"] }),
   });
   const enabledAgent = await enabledManager.createAgent(
     { provider: "codex", cwd: workdir },
@@ -5081,9 +5081,9 @@ test("keeps the global Paseo-tools gate outside provider policy and MCP injectio
     registry: storage,
     logger,
     mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
-    paseoToolsEnabled: false,
-    resolvePaseoToolPolicy: () => ({ enabled: true }),
-    paseoToolCatalogFactory: () => {
+    alpToolsEnabled: false,
+    resolveAlpToolPolicy: () => ({ enabled: true }),
+    alpToolCatalogFactory: () => {
       catalogFactoryCalls += 1;
       return paseoTools;
     },
@@ -5096,12 +5096,12 @@ test("keeps the global Paseo-tools gate outside provider policy and MCP injectio
 
   expect(disabledClient.lastConfig?.mcpServers).toBeUndefined();
   expect(catalogFactoryCalls).toBe(0);
-  expect(disabledManager.getPaseoToolPolicy(disabledAgent.id)).toEqual({ enabled: false });
+  expect(disabledManager.getAlpToolPolicy(disabledAgent.id)).toEqual({ enabled: false });
 
   rmSync(workdir, { recursive: true, force: true });
 });
 
-test("voice-only delivery injects internal paseo MCP and native voiceOnly catalog even when Paseo tools are disabled", async () => {
+test("voice-only delivery injects internal alp MCP and native voiceOnly catalog even when Alp tools are disabled", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storage = new AgentStorage(join(workdir, "agents"), logger);
   const voiceActiveAgents = new Set<string>();
@@ -5160,11 +5160,11 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
     override readonly capabilities = {
       ...TEST_CAPABILITIES,
       supportsMcpServers: true,
-      supportsNativePaseoTools: true,
+      supportsNativeAlpTools: true,
     };
   }
 
-  const speakCatalog: PaseoToolCatalog = {
+  const speakCatalog: AlpToolCatalog = {
     tools: new Map([
       [
         "speak",
@@ -5183,7 +5183,7 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
   const nativeClient = new VoiceNativeClient("opencode");
   const catalogCalls: Array<{
     callerAgentId?: string;
-    paseoToolPolicy?: unknown;
+    alpToolPolicy?: unknown;
     voiceOnly?: boolean;
   }> = [];
 
@@ -5193,9 +5193,9 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
     logger,
     mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
     mcpAuthToken: "voice-token",
-    paseoToolsEnabled: false,
+    alpToolsEnabled: false,
     hasActiveVoiceTools: (agentId) => voiceActiveAgents.has(agentId),
-    paseoToolCatalogFactory: (context) => {
+    alpToolCatalogFactory: (context) => {
       catalogCalls.push(context);
       return speakCatalog;
     },
@@ -5213,14 +5213,14 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
       { workspaceId: undefined },
     );
 
-    // Non-voice sessions receive zero Paseo MCP servers and zero native Paseo tools.
+    // Non-voice sessions receive zero Alp MCP servers and zero native Alp tools.
     expect(mcpClient.configs.at(-1)?.mcpServers).toBeUndefined();
     expect(mcpClient.launchContexts.at(-1)?.voiceToolsEnabled).toBeUndefined();
     expect(nativeClient.configs.at(-1)?.mcpServers).toBeUndefined();
     expect(nativeClient.launchContexts.at(-1)?.paseoTools).toBeUndefined();
     expect(catalogCalls).toEqual([]);
 
-    // Enabling voice mode on MCP provider injects loopback paseo MCP and marks voiceToolsEnabled.
+    // Enabling voice mode on MCP provider injects loopback alp MCP and marks voiceToolsEnabled.
     voiceActiveAgents.add(claudeAgent.id);
     await manager.reloadAgentSession(
       claudeAgent.id,
@@ -5244,14 +5244,14 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
     expect(catalogCalls).toEqual([
       {
         callerAgentId: opencodeAgent.id,
-        paseoToolPolicy: { enabled: false },
+        alpToolPolicy: { enabled: false },
         voiceOnly: true,
       },
     ]);
     expect(nativeClient.launchContexts.at(-1)?.paseoTools).toBe(speakCatalog);
     expect(nativeClient.configs.at(-1)?.mcpServers?.paseo).toBeUndefined();
 
-    // Disabling voice mode removes paseo MCP and voiceToolsEnabled again.
+    // Disabling voice mode removes alp MCP and voiceToolsEnabled again.
     voiceActiveAgents.delete(claudeAgent.id);
     await manager.reloadAgentSession(claudeAgent.id, { systemPrompt: "normal prompt" });
     expect(mcpClient.configs.at(-1)?.mcpServers).toBeUndefined();
@@ -5283,7 +5283,7 @@ test("reloadAgentSession rejects voice mode when the session cannot mount speak 
     override readonly capabilities = {
       ...TEST_CAPABILITIES,
       supportsMcpServers: false,
-      supportsNativePaseoTools: false,
+      supportsNativeAlpTools: false,
     };
 
     override async createSession(): Promise<AgentSession> {
@@ -5338,7 +5338,7 @@ test("reloadAgentSession rejects voice mode when the session cannot mount speak 
     registry: storage,
     logger,
     mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
-    paseoToolsEnabled: false,
+    alpToolsEnabled: false,
     hasActiveVoiceTools: () => voiceActive,
   });
 
@@ -5398,7 +5398,7 @@ test("reloadAgentSession rejects voice mode when the session cannot mount speak 
   }
 });
 
-test("resumeAgentFromPersistence replaces stored internal paseo MCP with current runtime URL", async () => {
+test("resumeAgentFromPersistence replaces stored internal alp MCP with current runtime URL", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
   const storage = new AgentStorage(storagePath, logger);
@@ -5452,7 +5452,7 @@ test("resumeAgentFromPersistence replaces stored internal paseo MCP with current
   });
 });
 
-test("resumeAgentFromPersistence drops stored internal paseo MCP when runtime injection is disabled", async () => {
+test("resumeAgentFromPersistence drops stored internal alp MCP when runtime injection is disabled", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
   const storage = new AgentStorage(storagePath, logger);
@@ -5486,7 +5486,7 @@ test("resumeAgentFromPersistence drops stored internal paseo MCP when runtime in
   expect(snapshot.config.mcpServers).toBeUndefined();
 });
 
-test("createAgent preserves a user-provided paseo MCP config", async () => {
+test("createAgent preserves a user-provided alp MCP config", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
   const storage = new AgentStorage(storagePath, logger);
@@ -5518,7 +5518,7 @@ test("createAgent preserves a user-provided paseo MCP config", async () => {
       mcpServers: {
         paseo: {
           type: "http",
-          url: "https://example.com/custom-paseo",
+          url: "https://example.com/custom-alp",
         },
       },
     },
@@ -5529,7 +5529,7 @@ test("createAgent preserves a user-provided paseo MCP config", async () => {
   expect(snapshot.config.mcpServers).toEqual({
     paseo: {
       type: "http",
-      url: "https://example.com/custom-paseo",
+      url: "https://example.com/custom-alp",
     },
   });
   expect(client.lastConfig?.mcpServers).toEqual(snapshot.config.mcpServers);
@@ -6279,7 +6279,7 @@ test("resumeAgentFromPersistence keeps metadata config, applies overrides, and p
       paseo: {
         type: "stdio",
         command: "node",
-        args: ["/tmp/mcp-bridge.mjs", "--socket", "/tmp/paseo.sock"],
+        args: ["/tmp/mcp-bridge.mjs", "--socket", "/tmp/alp.sock"],
       },
     },
   });
@@ -6289,7 +6289,7 @@ test("resumeAgentFromPersistence keeps metadata config, applies overrides, and p
     paseo: {
       type: "stdio",
       command: "node",
-      args: ["/tmp/mcp-bridge.mjs", "--socket", "/tmp/paseo.sock"],
+      args: ["/tmp/mcp-bridge.mjs", "--socket", "/tmp/alp.sock"],
     },
   });
   expect(client.lastResumeOverrides).toMatchObject({
@@ -6299,7 +6299,7 @@ test("resumeAgentFromPersistence keeps metadata config, applies overrides, and p
       paseo: {
         type: "stdio",
         command: "node",
-        args: ["/tmp/mcp-bridge.mjs", "--socket", "/tmp/paseo.sock"],
+        args: ["/tmp/mcp-bridge.mjs", "--socket", "/tmp/alp.sock"],
       },
     },
   });
@@ -15809,7 +15809,7 @@ test.each(["live", "history"])(
     const storage = new AgentStorage(join(workdir, "agents"), logger);
     const item: AgentTimelineItem = {
       type: "user_message",
-      text: '<paseo-system version="1" kind="agent-message" source-agent-id="remote::sender" message-id="delivery-1">\nReview &lt;changes&gt; &amp; report back.\n</paseo-system>',
+      text: '<alp-system version="1" kind="agent-message" source-agent-id="remote::sender" message-id="delivery-1">\nReview &lt;changes&gt; &amp; report back.\n</alp-system>',
       messageId: "provider-message",
     };
     const codex = fakeCodexEmitting(

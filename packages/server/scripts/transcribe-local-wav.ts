@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { STTManager } from "../src/server/agent/stt-manager.js";
 import { createRootLogger } from "../src/server/logger.js";
-import { resolvePaseoHome } from "../src/server/paseo-home.js";
+import { resolveAlpHome } from "../src/server/alp-home.js";
 import {
   DEFAULT_LOCAL_STT_MODEL,
   DEFAULT_LOCAL_TTS_MODEL,
@@ -43,9 +43,9 @@ function parseArgs(argv: string[]): CliOptions {
     throw new Error(`Missing <wavPath>\n\n${usage()}`);
   }
 
-  const paseoHome = resolvePaseoHome();
+  const alpHome = resolveAlpHome();
   const defaultModelsDir =
-    process.env.ALP_LOCAL_MODELS_DIR ?? path.join(paseoHome, "models", "local-speech");
+    process.env.ALP_LOCAL_MODELS_DIR ?? path.join(alpHome, "models", "local-speech");
 
   const positional: string[] = [];
   let outPath: string | undefined;

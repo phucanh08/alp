@@ -47,7 +47,7 @@ import {
   ProviderUpdateReportSchema,
   ProviderUpdateResultSchema,
 } from "@alp/plugin/server/provider";
-import { createPaseoApi, type PaseoApi } from "@alp/client";
+import { createAlpApi, type AlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { createPluginDaemonTransportFactory } from "./daemon-transport.js";
 import { createPluginClientId } from "./plugin-session-identity.js";
@@ -157,7 +157,7 @@ export function createPluginWorker(options: {
   >();
   let cleanup: (() => void | Promise<void>) | null = null;
   let daemonClient: DaemonClient | null = null;
-  let paseo: PaseoApi | null = null;
+  let alp: AlpApi | null = null;
   let stopping = false;
   function send(message: PluginProcessMessage): void {
     channel.send(message);
@@ -592,7 +592,7 @@ export function createPluginWorker(options: {
       // loss is reported directly, so a 10 s ping would only wake both sides.
       livenessHeartbeat: false,
     });
-    paseo = createPaseoApi(daemonClient);
+    alp = createAlpApi(daemonClient);
     await daemonClient.connect();
     settingsStore = message.settingsDirectory
       ? new PluginSettingsStore(message.settingsDirectory, (settingsId) =>
@@ -647,7 +647,7 @@ export function createPluginWorker(options: {
   async function shutdown(): Promise<void> {
     if (stopping) return;
     stopping = true;
-    const releaseApi = paseo
+    const releaseApi = alp
       ?.dispose()
       .catch((error) => console.error("Plugin API cleanup failed", error));
     hooks.close();
@@ -683,7 +683,7 @@ export function createPluginWorker(options: {
     await daemonClient?.close().catch(() => undefined);
     await sendAndWait({ type: "paseo_close" });
     daemonClient = null;
-    paseo = null;
+    alp = null;
     channel.disconnect();
   }
 
@@ -762,12 +762,12 @@ export function createPluginWorker(options: {
       return true;
     }
     if (message.type === "tool.call") {
-      if (!paseo) {
+      if (!alp) {
         send({ type: "error", requestId: message.requestId, error: "Plugin API unavailable" });
         return true;
       }
       void agentTools
-        .call(message.requestId, message.agent, message.name, message.input, paseo)
+        .call(message.requestId, message.agent, message.name, message.input, alp)
         .then((output) =>
           send({
             type: "result",
@@ -787,7 +787,7 @@ export function createPluginWorker(options: {
     message: Extract<PluginProcessRequest, { type: "subscribe" | "unsubscribe" }>,
   ): void {
     if (message.type === "unsubscribe") subscriptions.release(message.subscriptionId);
-    else if (paseo) subscriptions.start(message, paseo);
+    else if (alp) subscriptions.start(message, alp);
     else send({ type: "error", requestId: message.requestId, error: "Plugin API unavailable" });
   }
 
@@ -911,7 +911,7 @@ export function createPluginWorker(options: {
     if (message.type === "initialize") {
       void initialize(message).catch(async (error) => {
         send({ type: "fatal", error: describeError(error) });
-        await paseo
+        await alp
           ?.dispose()
           .catch((failure) => console.error("Plugin API cleanup failed", failure));
         await daemonClient?.close().catch(() => undefined);
@@ -964,8 +964,8 @@ export function createPluginWorker(options: {
     void registered.contract.input
       .parseAsync(message.input)
       .then((input) => {
-        if (!paseo) throw new Error("Plugin Paseo API is unavailable");
-        return registered.handler(input, { paseo });
+        if (!alp) throw new Error("Plugin Alp API is unavailable");
+        return registered.handler(input, { alp });
       })
       .then((output: unknown) => {
         assertPluginWireValue(output, "output");
@@ -987,15 +987,15 @@ export function createPluginWorker(options: {
       return;
     }
     if (message.type === "hook") {
-      if (!paseo) {
+      if (!alp) {
         send({
           type: "error",
           requestId: message.requestId,
-          error: "Plugin Paseo API is unavailable",
+          error: "Plugin Alp API is unavailable",
         });
         return;
       }
-      void hooks.invoke(message.requestId, message.name, message.input, paseo).then(
+      void hooks.invoke(message.requestId, message.name, message.input, alp).then(
         (output) => {
           return send({ type: "result", requestId: message.requestId, output });
         },
@@ -1037,11 +1037,11 @@ export function createPluginWorker(options: {
       worktreeRequests.get(message.requestId)?.abort(new Error("Worktree request canceled"));
       return;
     }
-    if (!paseo) {
+    if (!alp) {
       send({
         type: "error",
         requestId: message.requestId,
-        error: "Plugin Paseo API is unavailable",
+        error: "Plugin Alp API is unavailable",
       });
       return;
     }
@@ -1056,7 +1056,7 @@ export function createPluginWorker(options: {
     }
     const controller = new AbortController();
     worktreeRequests.set(message.requestId, controller);
-    const context = { paseo, signal: controller.signal };
+    const context = { alp, signal: controller.signal };
     void (async () => {
       if (message.type === "worktree.create") {
         return (
@@ -1129,18 +1129,18 @@ export function createPluginWorker(options: {
       active.controller.abort(new Error("Tunnel closed"));
       return;
     }
-    if (!paseo) {
+    if (!alp) {
       if (message.type === "tunnel.status") {
         send({
           type: "error",
           requestId: message.requestId,
-          error: "Plugin Paseo API is unavailable",
+          error: "Plugin Alp API is unavailable",
         });
       } else {
         send({
           type: "tunnel.closed",
           exposureId: message.exposureId,
-          error: "Plugin Paseo API is unavailable",
+          error: "Plugin Alp API is unavailable",
         });
       }
       return;
@@ -1166,7 +1166,7 @@ export function createPluginWorker(options: {
       const controller = new AbortController();
       tunnelStatusRequests.set(message.requestId, controller);
       void Promise.resolve()
-        .then(() => provider.status({ paseo: paseo!, signal: controller.signal }))
+        .then(() => provider.status({ alp: alp!, signal: controller.signal }))
         .then((raw) => {
           const parsed = TunnelProviderStatusSchema.parse(jsonTransportValue(raw));
           if (
@@ -1221,7 +1221,7 @@ export function createPluginWorker(options: {
     const done = Promise.resolve()
       .then(() =>
         provider.open(structuredClone(message.target), {
-          paseo: paseo!,
+          alp: alp!,
           signal: controller.signal,
           report,
         }),

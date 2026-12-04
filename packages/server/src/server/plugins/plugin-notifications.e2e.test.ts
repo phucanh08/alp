@@ -12,7 +12,7 @@ import { PRESENCE_THRESHOLD_MS } from "../agent-attention-policy.js";
 import { resolveDaemonVersion } from "../daemon-version.js";
 import { createPushNotifications, type PushPayload } from "../push/index.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 const roots: string[] = [];
 
@@ -21,10 +21,10 @@ afterEach(async () => {
 });
 
 async function writeNotificationPlugin(pluginId: string): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), `paseo-${pluginId}-`));
+  const dir = await mkdtemp(path.join(tmpdir(), `alp-${pluginId}-`));
   roots.push(dir);
   await writeFile(
-    path.join(dir, "paseo-plugin.json"),
+    path.join(dir, "alp-plugin.json"),
     JSON.stringify({
       id: pluginId,
       requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
@@ -58,7 +58,7 @@ export default function contribute(server: PluginServerContext) {
 
 describe("plugin notifications E2E", () => {
   test("delivers in-app plugin.notification when client is present, suppresses when focused on target agent, and enforces dedup, rate limit, and 1024-byte data limit", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "paseo-plugin-notif-home-"));
+    const home = await mkdtemp(path.join(tmpdir(), "alp-plugin-notif-home-"));
     roots.push(home);
     const deliveries: Array<{ tokens: string[]; payload: PushPayload }> = [];
     const pushNotifications = createPushNotifications({
@@ -68,7 +68,7 @@ describe("plugin notifications E2E", () => {
         deliveries.push({ tokens, payload });
       },
     });
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       pushNotifications,
     });
     const client = new DaemonClient({
@@ -199,7 +199,7 @@ describe("plugin notifications E2E", () => {
   }, 60_000);
 
   test("filters Expo push notifications per device token using two-knob preferences and per-plugin mute when away", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "paseo-plugin-push-home-"));
+    const home = await mkdtemp(path.join(tmpdir(), "alp-plugin-push-home-"));
     roots.push(home);
     const deliveries: Array<{ tokens: string[]; payload: PushPayload }> = [];
     const pushNotifications = createPushNotifications({
@@ -209,7 +209,7 @@ describe("plugin notifications E2E", () => {
         deliveries.push({ tokens, payload });
       },
     });
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       pushNotifications,
     });
     const client = new DaemonClient({

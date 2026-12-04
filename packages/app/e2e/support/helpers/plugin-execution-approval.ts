@@ -16,9 +16,9 @@ export async function createClientProbePlugin(spec: ClientProbePluginSpec): Prom
   directory: string;
   cleanup: () => Promise<void>;
 }> {
-  const directory = await mkdtemp(path.join(tmpdir(), `paseo-plugin-approval-${spec.id}-`));
+  const directory = await mkdtemp(path.join(tmpdir(), `alp-plugin-approval-${spec.id}-`));
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({
       id: spec.id,
       name: spec.name,
@@ -35,7 +35,7 @@ export async function createClientProbePlugin(spec: ClientProbePluginSpec): Prom
 import { Text, View } from "react-native";
 import { SidebarRow } from "@alp/plugin/client/ui";
 
-const executed = (globalThis.__paseoPluginExecutions = globalThis.__paseoPluginExecutions || []);
+const executed = (globalThis.__alpPluginExecutions = globalThis.__alpPluginExecutions || []);
 executed.push(${JSON.stringify(spec.markerKey)});
 
 function ProbeScreen({ theme }) {
@@ -249,7 +249,7 @@ export async function approveClientPluginsInUi(
 
 export async function getExecutedPluginMarkers(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const raw = (globalThis as { __paseoPluginExecutions?: unknown }).__paseoPluginExecutions;
+    const raw = (globalThis as { __alpPluginExecutions?: unknown }).__alpPluginExecutions;
     return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
   });
 }
@@ -270,9 +270,9 @@ export async function expectExecutedPluginMarkersContain(
 
 export async function reloadKeepingPersistedState(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const nonce = localStorage.getItem("@paseo:e2e-seed-nonce");
+    const nonce = localStorage.getItem("@alp:e2e-seed-nonce");
     if (!nonce) throw new Error("Expected e2e seed nonce before reload");
-    localStorage.setItem("@paseo:e2e-disable-default-seed-once", nonce);
+    localStorage.setItem("@alp:e2e-disable-default-seed-once", nonce);
   });
   await page.reload();
 }

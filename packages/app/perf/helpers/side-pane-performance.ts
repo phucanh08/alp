@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 
-const APP_SETTINGS_KEY = "@paseo:app-settings";
+const APP_SETTINGS_KEY = "@alp:app-settings";
 
 export interface ProfileTarget {
   serverId: string;
@@ -71,7 +71,7 @@ export function resolveProfileTarget(): ProfileTarget {
     process.env.ALP_PROFILE_SERVER_ID ??
     readFileSync(resolve(repoRoot, ".dev/alp-home/server-id"), "utf8")
   ).trim();
-  const requestedName = process.env.ALP_PROFILE_WORKSPACE_NAME?.trim() || "Paseo";
+  const requestedName = process.env.ALP_PROFILE_WORKSPACE_NAME?.trim() || "Alp";
   const requestedWorkspaceId = process.env.ALP_PROFILE_WORKSPACE_ID?.trim();
   if (requestedWorkspaceId) return { serverId, workspaceId: requestedWorkspaceId };
 
@@ -86,7 +86,7 @@ export function resolveProfileTarget(): ProfileTarget {
     (candidate) => candidate.name === requestedName && candidate.cwd === repoRoot,
   );
   if (!workspace) {
-    throw new Error(`No Paseo workspace named ${requestedName} points at ${repoRoot}`);
+    throw new Error(`No Alp workspace named ${requestedName} points at ${repoRoot}`);
   }
   return { serverId, workspaceId: workspace.workspaceId };
 }

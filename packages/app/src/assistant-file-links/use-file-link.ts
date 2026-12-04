@@ -32,7 +32,7 @@ export interface AssistantFileLinkActions {
   open(source: AssistantFileLinkSource, disposition: OpenFileDisposition): void;
   canOpen(source: AssistantFileLinkSource): boolean;
   canResolveFile(source: AssistantFileLinkSource): boolean;
-  /** What a link names, for offering actions on it. Null when Paseo does nothing with it. */
+  /** What a link names, for offering actions on it. Null when Alp does nothing with it. */
   inspect(source: AssistantFileLinkSource): AssistantFileLinkInspection | null;
 }
 

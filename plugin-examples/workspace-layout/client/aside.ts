@@ -7,16 +7,16 @@ export function addAsideCommand(client: PluginClientContext) {
     description: "Ask a side question without interrupting this agent",
     argumentHint: "<message>",
     context: "agent",
-    async onSubmit({ args, agent, workspace, paseo, workspaceLayout }) {
+    async onSubmit({ args, agent, workspace, alp, workspaceLayout }) {
       if (!agent.model) throw new Error("This agent has no model to start an aside with");
-      const aside = await paseo.workspaces.ref(workspace.id).agents.create({
+      const aside = await alp.workspaces.ref(workspace.id).agents.create({
         config: { provider: `${agent.provider}/${agent.model}` },
-        // A child agent: Paseo does not open a main-pane tab for it by itself.
+        // A child agent: Alp does not open a main-pane tab for it by itself.
         parent: agent.id,
         prompt: args,
       });
       workspaceLayout.open(
-        { panelId: "paseo/agent", params: { agentId: aside.id } },
+        { panelId: "alp/agent", params: { agentId: aside.id } },
         { placement: { type: "explorer" } },
       );
     },

@@ -3,7 +3,7 @@ import { createWorkspaceBrowser } from "@/desktop/browser/store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 
-/** Opens a URL in a Paseo browser tab of one workspace. Only the desktop app has those tabs. */
+/** Opens a URL in a Alp browser tab of one workspace. Only the desktop app has those tabs. */
 export function openUrlInWorkspaceBrowser({
   serverId,
   workspaceId,

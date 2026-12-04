@@ -155,9 +155,9 @@ test("a plain client advertises every protocol capability and no browser host", 
 });
 
 test("SDK timelines have independent lifetimes and fresh IDs on reconnect", async () => {
-  const { createPaseoApi } = await import("./index");
+  const { createAlpApi } = await import("./index");
   const h = connection();
-  const api = createPaseoApi(h.client);
+  const api = createAlpApi(h.client);
   try {
     const connecting = h.client.connect();
     h.open();
@@ -189,14 +189,14 @@ test("SDK timelines have independent lifetimes and fresh IDs on reconnect", asyn
 });
 
 test("SDK subscribers receive timeline replacement instead of silently losing history", async () => {
-  const { createPaseoApi } = await import("./index");
+  const { createAlpApi } = await import("./index");
   const h = connection();
   const received: unknown[] = [];
   try {
     const ready = h.client.connect();
     h.open();
     await ready;
-    const off = createPaseoApi(h.client)
+    const off = createAlpApi(h.client)
       .agents.ref("agent")
       .timeline.subscribe((event) => received.push(event));
     await off.ready;
@@ -212,14 +212,14 @@ test("SDK subscribers receive timeline replacement instead of silently losing hi
 });
 
 test("SDK subscribers receive a conversation rewind as a retired range", async () => {
-  const { createPaseoApi } = await import("./index");
+  const { createAlpApi } = await import("./index");
   const h = connection();
   const received: unknown[] = [];
   try {
     const ready = h.client.connect();
     h.open();
     await ready;
-    const off = createPaseoApi(h.client)
+    const off = createAlpApi(h.client)
       .agents.ref("agent")
       .timeline.subscribe((event) => received.push(event));
     await off.ready;
@@ -534,10 +534,10 @@ test.each([
   { name: "legacy selective", ownedSubscriptions: false, broadcasts: false },
   { name: "legacy broadcast", ownedSubscriptions: false, broadcasts: true },
 ])("$name timelines restore live delivery without requesting history", async (mode) => {
-  const { createPaseoApi } = await import("./index");
+  const { createAlpApi } = await import("./index");
   const h = connection(mode);
-  const api = createPaseoApi(h.client);
-  const received: import("./index").PaseoAgentTimelineEvent[][] = [[], [], []];
+  const api = createAlpApi(h.client);
+  const received: import("./index").AlpAgentTimelineEvent[][] = [[], [], []];
   try {
     const connected = h.client.connect();
     h.open();
@@ -594,10 +594,10 @@ test.each([
 });
 
 test("a consumer chooses its recovery cursor and a failed read leaves live delivery active", async () => {
-  const { createPaseoApi } = await import("./index");
+  const { createAlpApi } = await import("./index");
   const h = connection({ acknowledgeTimelineReads: false });
-  const api = createPaseoApi(h.client);
-  const received: import("./index").PaseoAgentTimelineEvent[] = [];
+  const api = createAlpApi(h.client);
+  const received: import("./index").AlpAgentTimelineEvent[] = [];
   let read: Promise<unknown> | undefined;
   try {
     const connected = h.client.connect();

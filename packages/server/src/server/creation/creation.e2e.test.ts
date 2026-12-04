@@ -16,11 +16,11 @@ import { MockLoadTestAgentClient } from "../agent/providers/mock-load-test-agent
 import { readImageDimensions } from "../agent/image-dimensions.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 
-function createCreationDaemon(options: Parameters<typeof createTestPaseoDaemon>[0] = {}) {
+function createCreationDaemon(options: Parameters<typeof createTestAlpDaemon>[0] = {}) {
   const agentClients = options.agentClients ?? createTestAgentClients();
-  return createTestPaseoDaemon({
+  return createTestAlpDaemon({
     ...options,
     agentClients,
     // Installed provider CLIs must not change when background naming starts.
@@ -492,7 +492,7 @@ test.each(["workspace.create", "agent.create"] as const)(
     await mkdir(cwd);
     try {
       const daemon = await createCreationDaemon({
-        paseoHomeRoot: root,
+        alpHomeRoot: root,
         staticDir: cwd,
         cleanup: false,
         isDev: true,
@@ -675,7 +675,7 @@ test.each(["create_agent_request", "agent.create.request", "directory", "worktre
       });
       expect((await client.fetchAgents()).entries).toEqual([]);
       expect((await client.fetchWorkspaces()).entries).toEqual([]);
-      expect((await client.getPaseoWorktreeList({ cwd: directory })).worktrees).toEqual([]);
+      expect((await client.getAlpWorktreeList({ cwd: directory })).worktrees).toEqual([]);
     } finally {
       peer.close();
       await client.close();
@@ -689,7 +689,7 @@ test.each(["create_agent_request", "agent.create.request", "directory", "worktre
 async function initializeSetupRepository(directory: string): Promise<void> {
   execFileSync("git", ["init", "-b", "main", directory], { stdio: "pipe" });
   await writeFile(
-    join(directory, "paseo.json"),
+    join(directory, "alp.json"),
     JSON.stringify({
       worktree: {
         setup: [
@@ -698,7 +698,7 @@ async function initializeSetupRepository(directory: string): Promise<void> {
       },
     }),
   );
-  execFileSync("git", ["add", "paseo.json"], { cwd: directory });
+  execFileSync("git", ["add", "alp.json"], { cwd: directory });
   execFileSync(
     "git",
     [

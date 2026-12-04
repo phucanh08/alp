@@ -18,10 +18,10 @@ import pino from "pino";
 import { archivePersistedWorkspaceRecord } from "../../workspace-archive-service.js";
 import { getCheckoutStatus } from "../../../utils/checkout-git.js";
 import {
-  readPaseoWorktreeMetadata,
-  writePaseoWorktreeMetadata,
+  readAlpWorktreeMetadata,
+  writeAlpWorktreeMetadata,
 } from "../../../utils/worktree-metadata.js";
-import { createWorktree, deletePaseoWorktree } from "../../../utils/worktree.js";
+import { createWorktree, deleteAlpWorktree } from "../../../utils/worktree.js";
 import {
   FileBackedProjectRegistry,
   FileBackedWorkspaceRegistry,
@@ -79,7 +79,7 @@ function createHarness(input?: {
   workspace?: PersistedWorkspaceRecord | null;
   project?: PersistedProjectRecord | null;
   directories?: string[];
-  paseoHome?: string;
+  alpHome?: string;
   worktreesRoot?: string;
 }) {
   const workspace = input?.workspace === undefined ? createWorkspace() : input.workspace;
@@ -87,7 +87,7 @@ function createHarness(input?: {
   const directories = new Set(input?.directories ?? ["/repo"]);
   const unarchived: string[] = [];
   const service = createWorkspaceRecoveryService({
-    paseoHome: input?.paseoHome ?? "/alp-home",
+    alpHome: input?.alpHome ?? "/alp-home",
     worktreesRoot: input?.worktreesRoot ?? "/worktrees",
     getWorkspace: async (workspaceId) =>
       workspace?.workspaceId === workspaceId ? workspace : null,
@@ -150,14 +150,14 @@ describe("workspace recovery", () => {
     execFileSync("git", ["commit", "-m", "add app"], { cwd: repoDir, stdio: "pipe" });
     execFileSync("git", ["branch", branch], { cwd: repoDir, stdio: "pipe" });
 
-    const paseoHome = join(tempDir, "alp-home");
+    const alpHome = join(tempDir, "alp-home");
     const worktreesRoot = join(tempDir, "worktrees");
     const created = await createWorktree({
       cwd: repoDir,
       worktreeSlug: "mixed-project",
       source: { kind: "checkout-branch", branchName: branch },
 
-      paseoHome,
+      alpHome,
       worktreesRoot,
     });
     const worktreeRoot = realpathSync(created.worktreePath);
@@ -182,7 +182,7 @@ describe("workspace recovery", () => {
     });
     const unarchived: string[] = [];
     const service = createWorkspaceRecoveryService({
-      paseoHome,
+      alpHome,
       worktreesRoot,
       getWorkspace: async (workspaceId) =>
         workspaceId === workspace.workspaceId ? workspace : null,
@@ -206,14 +206,14 @@ describe("workspace recovery", () => {
     const { tempDir, repoDir } = createGitRepository();
     const branch = "feature/without-subproject";
     execFileSync("git", ["branch", branch], { cwd: repoDir, stdio: "pipe" });
-    const paseoHome = join(tempDir, "alp-home");
+    const alpHome = join(tempDir, "alp-home");
     const worktreesRoot = join(tempDir, "worktrees");
     const created = await createWorktree({
       cwd: repoDir,
       worktreeSlug: "without-subproject",
       source: { kind: "checkout-branch", branchName: branch },
 
-      paseoHome,
+      alpHome,
       worktreesRoot,
     });
     const worktreeRoot = realpathSync(created.worktreePath);
@@ -231,7 +231,7 @@ describe("workspace recovery", () => {
     });
     const unarchived: string[] = [];
     const service = createWorkspaceRecoveryService({
-      paseoHome,
+      alpHome,
       worktreesRoot,
       getWorkspace: async (workspaceId) =>
         workspaceId === workspace.workspaceId ? workspace : null,
@@ -279,7 +279,7 @@ describe("workspace recovery", () => {
 });
 
 function createGitRepository(): { tempDir: string; repoDir: string } {
-  const tempDir = mkdtempSync(join(tmpdir(), "paseo-workspace-recovery-"));
+  const tempDir = mkdtempSync(join(tmpdir(), "alp-workspace-recovery-"));
   tempDirectories.push(tempDir);
   const repoDir = join(tempDir, "repo");
   mkdirSync(repoDir);
@@ -288,7 +288,7 @@ function createGitRepository(): { tempDir: string; repoDir: string } {
     cwd: repoDir,
     stdio: "pipe",
   });
-  execFileSync("git", ["config", "user.name", "Paseo Test"], {
+  execFileSync("git", ["config", "user.name", "Alp Test"], {
     cwd: repoDir,
     stdio: "pipe",
   });
@@ -308,17 +308,17 @@ async function createBaseRecoveryFixture(
     execFileSync("git", ["clone", "--bare", "-q", checkoutDir, repoDir], { stdio: "pipe" });
     // A bare clone does not copy the checkout's local config; its linked worktrees share this one.
     for (const [key, value] of [
-      ["user.name", "Paseo Test"],
+      ["user.name", "Alp Test"],
       ["user.email", "test@example.com"],
       ["core.autocrlf", "false"],
     ]) {
       execFileSync("git", ["--git-dir", repoDir, "config", key, value], { stdio: "pipe" });
     }
   }
-  const paseoHome = join(tempDir, "alp-home");
+  const alpHome = join(tempDir, "alp-home");
   const created = await createWorktree({
     cwd: repoDir,
-    paseoHome,
+    alpHome,
     worktreeSlug: "base-recovery",
     source: { kind: "branch-off", branchName: "feature", baseBranch: "main" },
   });
@@ -344,7 +344,7 @@ async function createBaseRecoveryFixture(
   );
   await registry.upsert(workspace);
   const service = createWorkspaceRecoveryService({
-    paseoHome,
+    alpHome,
     getWorkspace: (id) => registry.get(id),
     getProject: async () => project,
     isDirectory: async (target) => existsSync(target) && statSync(target).isDirectory(),
@@ -361,20 +361,20 @@ async function createBaseRecoveryFixture(
         workspaceRegistry: registry,
       });
     }
-    await deletePaseoWorktree({ cwd: repoDir, worktreePath: workspace.cwd, paseoHome });
+    await deleteAlpWorktree({ cwd: repoDir, worktreePath: workspace.cwd, alpHome });
     expect(existsSync(workspace.cwd)).toBe(false);
   }
-  return { workspace, registry, service, paseoHome, repoDir, tempDir, archiveAndRemove };
+  return { workspace, registry, service, alpHome, repoDir, tempDir, archiveAndRemove };
 }
 
 test("preserves ordinary checkout behavior when no separate base was recorded", async () => {
   const fixture = await createBaseRecoveryFixture(null);
-  await writePaseoWorktreeMetadata(fixture.workspace.cwd, { baseRefName: "feature" });
+  await writeAlpWorktreeMetadata(fixture.workspace.cwd, { baseRefName: "feature" });
   await fixture.archiveAndRemove();
   await fixture.service.restore(fixture.workspace.workspaceId);
   expect((await fixture.registry.get(fixture.workspace.workspaceId))?.baseBranch).toBeNull();
   expect(
-    await getCheckoutStatus(fixture.workspace.cwd, { paseoHome: fixture.paseoHome }),
+    await getCheckoutStatus(fixture.workspace.cwd, { alpHome: fixture.alpHome }),
   ).toMatchObject({ currentBranch: "feature", baseRef: "feature" });
 });
 
@@ -529,7 +529,7 @@ test("restores a branchless workspace from its recorded base so work can continu
     action: "restore",
   });
 
-  const checkout = await getCheckoutStatus(fixture.workspace.cwd, { paseoHome: fixture.paseoHome });
+  const checkout = await getCheckoutStatus(fixture.workspace.cwd, { alpHome: fixture.alpHome });
   expect(checkout.currentBranch).toBeTruthy();
   expect(checkout.currentBranch).not.toBe("feature");
   expect(
@@ -587,7 +587,7 @@ test("restores the archived detached checkout at its recorded commit", async () 
   execFileSync("git", ["reflog", "expire", "--expire=now", "--all"], { cwd: fixture.repoDir });
   execFileSync("git", ["gc", "--prune=now"], { cwd: fixture.repoDir });
   await fixture.service.restore(fixture.workspace.workspaceId);
-  expect(await readPaseoWorktreeMetadata(fixture.workspace.cwd)).toMatchObject({
+  expect(await readAlpWorktreeMetadata(fixture.workspace.cwd)).toMatchObject({
     baseRefName: "main",
     baseRef: "refs/heads/main",
   });
@@ -618,7 +618,7 @@ test("restores the branch HEAD with a base name when the exact base is missing",
   });
   expect(existsSync(fixture.workspace.cwd)).toBe(true);
   expect((await fixture.registry.get(fixture.workspace.workspaceId))?.archivedAt).toBeNull();
-  const metadata = await readPaseoWorktreeMetadata(fixture.workspace.cwd);
+  const metadata = await readAlpWorktreeMetadata(fixture.workspace.cwd);
   expect(metadata).toMatchObject({ baseRefName: "main" });
   expect(metadata?.baseRef).toBeUndefined();
   expect(
@@ -638,9 +638,9 @@ test("restore fetches a deleted local branch from origin and retains its base", 
   await fixture.archiveAndRemove();
   execFileSync("git", ["branch", "-D", "feature"], { cwd: fixture.repoDir });
   await fixture.service.restore(fixture.workspace.workspaceId);
-  expect((await readPaseoWorktreeMetadata(fixture.workspace.cwd))?.baseRef).toBe("refs/heads/main");
+  expect((await readAlpWorktreeMetadata(fixture.workspace.cwd))?.baseRef).toBe("refs/heads/main");
   expect(
-    await getCheckoutStatus(fixture.workspace.cwd, { paseoHome: fixture.paseoHome }),
+    await getCheckoutStatus(fixture.workspace.cwd, { alpHome: fixture.alpHome }),
   ).toMatchObject({
     currentBranch: "feature",
     baseRef: "main",
@@ -682,7 +682,7 @@ test("restores a workspace after the last checkout of a bare repository is archi
   ).toBe("refs/heads/feature");
 });
 
-test("restores a user-created worktree at its recorded path outside Paseo's root", async () => {
+test("restores a user-created worktree at its recorded path outside Alp's root", async () => {
   const { tempDir, repoDir } = createGitRepository();
   const worktreeRoot = join(realpathSync(tempDir), "external-worktree");
   execFileSync("git", ["worktree", "add", "-b", "external-feature", worktreeRoot], {
@@ -700,7 +700,7 @@ test("restores a user-created worktree at its recorded path outside Paseo's root
   execFileSync("git", ["worktree", "remove", worktreeRoot], { cwd: repoDir, stdio: "pipe" });
   const unarchived: string[] = [];
   const service = createWorkspaceRecoveryService({
-    paseoHome: join(tempDir, "alp-home"),
+    alpHome: join(tempDir, "alp-home"),
     getWorkspace: async () => workspace,
     getProject: async () => createProject({ rootPath: repoDir }),
     isDirectory: async (target) => existsSync(target) && statSync(target).isDirectory(),
@@ -725,13 +725,13 @@ test("restores a user-created worktree at its recorded path outside Paseo's root
 describe("recovery approval ownership for shared archived history", () => {
   async function setupSlugReuseHistory(options: { keepLatestCheckoutOnDisk: boolean }) {
     const { tempDir, repoDir } = createGitRepository();
-    const paseoHome = join(tempDir, "alp-home");
+    const alpHome = join(tempDir, "alp-home");
     const workspaceRegistry = new FileBackedWorkspaceRegistry(
-      join(paseoHome, "workspaces.json"),
+      join(alpHome, "workspaces.json"),
       pino({ level: "silent" }),
     );
     const projectRegistry = new FileBackedProjectRegistry(
-      join(paseoHome, "projects.json"),
+      join(alpHome, "projects.json"),
       pino({ level: "silent" }),
     );
     const provisioning = createWorkspaceProvisioningService({
@@ -753,7 +753,7 @@ describe("recovery approval ownership for shared archived history", () => {
       cwd: repoDir,
       worktreeSlug: "shared-slug",
       source: { kind: "branch-off", branchName: "feature/older-approved", baseBranch: "main" },
-      paseoHome,
+      alpHome,
     });
     const olderApproved = await provisioning.createWorkspaceForWorktree({
       sourceCwd: repoDir,
@@ -766,10 +766,10 @@ describe("recovery approval ownership for shared archived history", () => {
       isPaseoOwnedWorktree: true,
     });
     await workspaceRegistry.archive(olderApproved.workspaceId, "2026-04-01T00:00:00.000Z");
-    await deletePaseoWorktree({
+    await deleteAlpWorktree({
       cwd: repoDir,
       worktreePath: firstWorktree.worktreePath,
-      paseoHome,
+      alpHome,
     });
 
     const untrustedSource = {
@@ -782,9 +782,9 @@ describe("recovery approval ownership for shared archived history", () => {
       cwd: repoDir,
       worktreeSlug: "shared-slug",
       source: { kind: "branch-off", branchName: "contributor/pr-72", baseBranch: "main" },
-      paseoHome,
+      alpHome,
     });
-    await writePaseoWorktreeMetadata(secondWorktree.worktreePath, {
+    await writeAlpWorktreeMetadata(secondWorktree.worktreePath, {
       baseRefName: "main",
       untrustedSource,
     });
@@ -801,15 +801,15 @@ describe("recovery approval ownership for shared archived history", () => {
     });
     await workspaceRegistry.archive(laterUntrusted.workspaceId, "2026-04-02T00:00:00.000Z");
     if (!options.keepLatestCheckoutOnDisk) {
-      await deletePaseoWorktree({
+      await deleteAlpWorktree({
         cwd: repoDir,
         worktreePath: secondWorktree.worktreePath,
-        paseoHome,
+        alpHome,
       });
     }
 
     const recovery = createWorkspaceRecoveryService({
-      paseoHome,
+      alpHome,
       getWorkspace: (id) => workspaceRegistry.get(id),
       getProject: (id) => projectRegistry.get(id),
       isDirectory: async (target) => existsSync(target) && statSync(target).isDirectory(),
@@ -837,7 +837,7 @@ describe("recovery approval ownership for shared archived history", () => {
     const restored = await workspaceRegistry.get(olderApproved.workspaceId);
     expect(restored?.archivedAt).toBeNull();
     expect(restored?.untrustedSource).toBeUndefined();
-    expect((await readPaseoWorktreeMetadata(worktreePath))?.untrustedSource).toBeUndefined();
+    expect((await readAlpWorktreeMetadata(worktreePath))?.untrustedSource).toBeUndefined();
   });
 
   test("unarchiving onto a retained unapproved checkout inherits untrustedSource from worktree metadata", async () => {
@@ -885,7 +885,7 @@ describe("recovery approval ownership for shared archived history", () => {
     });
     const unarchiveWorkspace = vi.fn(async () => {});
     const service = createWorkspaceRecoveryService({
-      paseoHome: "/tmp/alp-home",
+      alpHome: "/tmp/alp-home",
       getWorkspace: async () => workspace,
       getProject: async () => null,
       isDirectory: async () => true,

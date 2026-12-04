@@ -29,7 +29,7 @@ export async function installLoginUsage(initialReport: UsageReport | LoginReport
   try {
     await setReport(initialReport);
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: "login-journey", requirements: pluginRequirements }),
     );
     await writeFile(
@@ -93,7 +93,7 @@ export async function installCodexWindowUsage(payload: unknown) {
     );
     await writeFile(path.join(directory, "payload.json"), JSON.stringify(payload));
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: "codex-window-qa", requirements: pluginRequirements }),
     );
     await writeFile(

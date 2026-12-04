@@ -97,7 +97,7 @@ export function DetailsCard({
     rows.push({
       key: "compat",
       label: t("settings.plugins.gallery.details.compatibility"),
-      value: `Paseo ${compatibility}`,
+      value: `Alp ${compatibility}`,
       mono: true,
     });
   if (listing?.license)

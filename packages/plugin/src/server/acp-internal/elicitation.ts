@@ -613,7 +613,7 @@ function resolveFormTitle(
 
 /**
  * Translates an ACP 1.x form elicitation request (`elicitation/create`, mode `"form"`)
- * into a Paseo `kind: "question"` permission request and maps the user's answer back to
+ * into a Alp `kind: "question"` permission request and maps the user's answer back to
  * an ACP `CreateElicitationResponse` without throwing.
  */
 export class AcpFormElicitation {

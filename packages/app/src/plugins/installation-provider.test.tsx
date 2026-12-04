@@ -1,6 +1,6 @@
 import { PluginTranslationRuntime } from "@alp/plugin/client/host";
 import {
-  usePaseo,
+  useAlp,
   useRpc,
   useWorkspace,
   useWorkspaceLayout,
@@ -8,7 +8,7 @@ import {
   type PluginWorkspaceLayout,
 } from "@alp/plugin/client";
 import { defineRpc } from "@alp/plugin";
-import { createPaseoApi, type PaseoApi } from "@alp/client";
+import { createAlpApi, type AlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { QueryClient } from "@tanstack/react-query";
 import React from "react";
@@ -39,7 +39,7 @@ function installation(invoked: string[]): InstalledPlugin {
     lifetime: new AbortController(),
     locale: "en",
     i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
-    paseo: createPaseoApi(
+    alp: createAlpApi(
       new DaemonClient({
         url: "ws://127.0.0.1:1",
         clientId: "installation-provider",
@@ -79,10 +79,10 @@ function installation(invoked: string[]): InstalledPlugin {
 it("gives every surface the installation's client and RPCs on its first frame", async () => {
   const invoked: string[] = [];
   const plugin = installation(invoked);
-  const received: PaseoApi[] = [];
+  const received: AlpApi[] = [];
   let rpc: ((input: Record<string, never>) => Promise<unknown>) | null = null;
   function Surface({ name }: { name: string }) {
-    received.push(usePaseo());
+    received.push(useAlp());
     rpc = useRpc(status);
     return <span>{name}</span>;
   }
@@ -98,12 +98,12 @@ it("gives every surface the installation's client and RPCs on its first frame", 
     .join("");
 
   expect(markup).toBe("<span>Screen</span><span>Sidebar item</span><span>Popover</span>");
-  expect(received).toEqual([plugin.paseo, plugin.paseo, plugin.paseo]);
-  expect(received.every((paseo) => paseo === plugin.paseo)).toBe(true);
+  expect(received).toEqual([plugin.alp, plugin.alp, plugin.alp]);
+  expect(received.every((alp) => alp === plugin.alp)).toBe(true);
   await expect(rpc!({})).resolves.toEqual({ state: "green" });
   expect(invoked).toEqual(["deploys.status"]);
   plugin.lifetime.abort();
-  await plugin.paseo.dispose();
+  await plugin.alp.dispose();
 });
 
 it("lets every surface read state through the plugin state hooks", async () => {
@@ -120,7 +120,7 @@ it("lets every surface read state through the plugin state hooks", async () => {
 
   expect(markup).toBe("<span>0 workspaces</span>");
   plugin.lifetime.abort();
-  await plugin.paseo.dispose();
+  await plugin.alp.dispose();
 });
 
 function pluginEnvironment(plugin: InstalledPlugin, state: PluginClientStateSource) {
@@ -153,7 +153,7 @@ it("lets a surface read the state source its host passes", async () => {
 
   expect(markup).toBe("<span>ws-on-another-host</span>");
   plugin.lifetime.abort();
-  await plugin.paseo.dispose();
+  await plugin.alp.dispose();
 });
 
 it("lets a surface arrange a workspace's layout and read it reactively", async () => {
@@ -191,9 +191,9 @@ it("lets a surface arrange a workspace's layout and read it reactively", async (
       </PluginInstallationProvider>,
     );
 
-  expect(render()).toBe("<span>paseo/new_tab</span>");
-  handle!.open({ panelId: "paseo/file", params: { path: "src/a.ts" } });
-  expect(render()).toBe("<span>paseo/file</span>");
+  expect(render()).toBe("<span>alp/new_tab</span>");
+  handle!.open({ panelId: "alp/file", params: { path: "src/a.ts" } });
+  expect(render()).toBe("<span>alp/file</span>");
   plugin.lifetime.abort();
-  await plugin.paseo.dispose();
+  await plugin.alp.dispose();
 });

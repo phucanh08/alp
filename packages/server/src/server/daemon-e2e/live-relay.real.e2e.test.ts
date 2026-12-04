@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import pino from "pino";
 
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { generateLocalPairingOffer } from "../pairing-offer.js";
 import { CodexAppServerAgentClient } from "../agent/providers/codex-app-server-agent.js";
 import { buildRelayWebSocketUrl } from "@alp/protocol/daemon-endpoints";
@@ -19,9 +19,9 @@ function requireOffer(url: string): ConnectionOffer {
   return offer;
 }
 
-async function pairingOfferFor(daemon: TestPaseoDaemon): Promise<ConnectionOffer> {
+async function pairingOfferFor(daemon: TestAlpDaemon): Promise<ConnectionOffer> {
   const pairing = await generateLocalPairingOffer({
-    paseoHome: daemon.paseoHome,
+    alpHome: daemon.alpHome,
     relayEnabled: true,
     relayEndpoint,
     relayPublicEndpoint: relayEndpoint,
@@ -52,7 +52,7 @@ function clientFor(offer: ConnectionOffer): DaemonClient {
 }
 
 describe("live hosted relay", () => {
-  let daemon: TestPaseoDaemon | null = null;
+  let daemon: TestAlpDaemon | null = null;
   let client: DaemonClient | null = null;
 
   afterEach(async () => {
@@ -64,7 +64,7 @@ describe("live hosted relay", () => {
     "carries a complete DaemonClient agent workflow through the hosted relay",
     async () => {
       const logger = pino({ level: "silent" });
-      daemon = await createTestPaseoDaemon({
+      daemon = await createTestAlpDaemon({
         listen: "127.0.0.1",
         relayEnabled: true,
         relayEndpoint,

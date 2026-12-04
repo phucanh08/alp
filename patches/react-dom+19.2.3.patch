@@ -6,7 +6,7 @@ index 771ecad..3d9bf72 100644
                    ? "Idle"
                    : "Other";
      }
-+    // Paseo backport of React 19.3.0: clear each measure once it is reported. The browser keeps
++    // Alp backport of React 19.3.0: clear each measure once it is reported. The browser keeps
 +    // every measure for the life of the page, so a long development session held millions.
      function logComponentTrigger(fiber, startTime, endTime, trigger) {
        supportsUserTiming &&
@@ -91,7 +91,7 @@ index c8b583c..7fd2231 100644
                    ? "Idle"
                    : "Other";
      }
-+    // Paseo backport of React 19.3.0: clear each measure once it is reported. The browser keeps
++    // Alp backport of React 19.3.0: clear each measure once it is reported. The browser keeps
 +    // every measure for the life of the page, so a long development session held millions.
      function logComponentTrigger(fiber, startTime, endTime, trigger) {
        supportsUserTiming &&

@@ -23,15 +23,15 @@ export interface SpeechSettingsOwner {
 }
 
 export function createSpeechSettingsOwner(params: {
-  paseoHome: string;
+  alpHome: string;
   env: NodeJS.ProcessEnv;
   speechService: Pick<SpeechService, "reconfigure">;
 }): SpeechSettingsOwner {
-  const { paseoHome, env, speechService } = params;
+  const { alpHome, env, speechService } = params;
   return {
     read: (persisted) => readSpeechSettings(persisted, env),
     apply: (persisted) => {
-      const resolved = resolveSpeechConfig({ paseoHome, env, persisted });
+      const resolved = resolveSpeechConfig({ alpHome, env, persisted });
       speechService.reconfigure({ openaiConfig: resolved.openai, speechConfig: resolved.speech });
     },
   };

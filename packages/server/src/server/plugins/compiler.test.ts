@@ -90,7 +90,7 @@ async function createSplitPlugin(): Promise<{
 }> {
   // Keep the platform's original spelling (including Windows short names) in symlink
   // targets. Only diagnostic expectations use canonical paths.
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-compiler-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-compiler-"));
   temporaryDirectories.push(directory);
   await Promise.all([
     mkdir(path.join(directory, "client")),
@@ -137,7 +137,7 @@ export default function contribute(server) {
 }
 
 async function createRootAlias(directory: string): Promise<string> {
-  const aliases = await mkdtemp(path.join(tmpdir(), "paseo-plugin-root-alias-"));
+  const aliases = await mkdtemp(path.join(tmpdir(), "alp-plugin-root-alias-"));
   temporaryDirectories.push(aliases);
   const rootAlias = path.join(aliases, "plugin");
   await symlink(directory, rootAlias, process.platform === "win32" ? "junction" : "dir");
@@ -420,7 +420,7 @@ export type Value = string;`,
     { name: "import 'node' without Node types", source: 'import "node";', nodeTypes: false },
     {
       name: "a node: builtin unknown to the host",
-      source: 'import type { Future } from "node:paseo-future-builtin";',
+      source: 'import type { Future } from "node:alp-future-builtin";',
       nodeTypes: false,
     },
   ])("treats Node declarations as host types in server dependencies: $name", async (fixture) => {
@@ -445,7 +445,7 @@ export type Value = string;`,
       );
       await writeFile(
         path.join(nodeTypes, "index.d.ts"),
-        'declare module "node:paseo-future-builtin" { export * from "node:stream"; }\nimport type { Future } from "node:paseo-future-builtin";',
+        'declare module "node:alp-future-builtin" { export * from "node:stream"; }\nimport type { Future } from "node:alp-future-builtin";',
       );
     }
     await writeFile(entries.server, 'import value from "image-codec"; export default value;');
@@ -543,7 +543,7 @@ export type Value = string;`,
   });
 
   it.each([
-    "@paseo/plugin",
+    "@alp/plugin",
     "@alp/plugin/react-native",
     "@alp/plugin/ui",
     "@alp/plugin/provider",
@@ -793,7 +793,7 @@ export default function contribute() { void value; return () => undefined; }`,
   });
 
   it("rejects relative imports that escape the plugin root", async () => {
-    const parent = await mkdtemp(path.join(tmpdir(), "paseo-plugin-compiler-parent-"));
+    const parent = await mkdtemp(path.join(tmpdir(), "alp-plugin-compiler-parent-"));
     temporaryDirectories.push(parent);
     const pluginDirectory = path.join(parent, "plugin");
     const server = path.join(pluginDirectory, "index.server.ts");
@@ -814,7 +814,7 @@ export default function contribute() { void secret; return () => undefined; }`,
 
   it("rejects absolute imports from outside the plugin root", async () => {
     const entries = await createSplitPlugin();
-    const outsideDirectory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-outside-"));
+    const outsideDirectory = await mkdtemp(path.join(tmpdir(), "alp-plugin-outside-"));
     temporaryDirectories.push(outsideDirectory);
     const outside = path.join(outsideDirectory, "secret.ts");
     await writeFile(outside, `export const secret = "outside";`);
@@ -830,7 +830,7 @@ export default function contribute() { void secret; return () => undefined; }`,
   });
 
   it("rejects plugin-authored relative imports that escape into node_modules", async () => {
-    const parent = await mkdtemp(path.join(tmpdir(), "paseo-plugin-node-modules-parent-"));
+    const parent = await mkdtemp(path.join(tmpdir(), "alp-plugin-node-modules-parent-"));
     temporaryDirectories.push(parent);
     const pluginDirectory = path.join(parent, "plugin");
     const server = path.join(pluginDirectory, "index.server.ts");
@@ -1047,7 +1047,7 @@ export default function contribute() { void handler; return () => undefined; }`,
 
   it("allows linked dependencies to resolve within their own package root", async () => {
     const entries = await createSplitPlugin();
-    const linkedPackage = await mkdtemp(path.join(tmpdir(), "paseo-plugin-linked-dependency-"));
+    const linkedPackage = await mkdtemp(path.join(tmpdir(), "alp-plugin-linked-dependency-"));
     temporaryDirectories.push(linkedPackage);
     await mkdir(path.join(entries.directory, "node_modules"));
     await Promise.all([
@@ -1108,7 +1108,7 @@ export default function contribute() { void secret; return () => undefined; }`,
 
   it("does not let remembered linked roots hide plugin-local runtime boundaries", async () => {
     const entries = await createSplitPlugin();
-    const linkedPackage = await mkdtemp(path.join(tmpdir(), "paseo-plugin-linked-boundary-"));
+    const linkedPackage = await mkdtemp(path.join(tmpdir(), "alp-plugin-linked-boundary-"));
     temporaryDirectories.push(linkedPackage);
     await mkdir(path.join(entries.directory, "node_modules"));
     await Promise.all([
@@ -1178,14 +1178,14 @@ it("preserves esbuild diagnostics across the compiler boundary", async () => {
 
 it("preserves manifest validation errors across the compiler boundary", async () => {
   const { directory } = await createSplitPlugin();
-  await writeFile(path.join(directory, "paseo-plugin.json"), JSON.stringify({ id: 42 }));
+  await writeFile(path.join(directory, "alp-plugin.json"), JSON.stringify({ id: 42 }));
   const error = await compileDirectoryPlugin(directory, "0.13.2").catch((cause: unknown) => cause);
   expect(error).toBeInstanceOf(ZodError);
   expect(error).toMatchObject({
     name: "ZodError",
     issues: [expect.objectContaining({ path: ["id"], code: "invalid_type" })],
   });
-  await writeFile(path.join(directory, "paseo-plugin.json"), "{");
+  await writeFile(path.join(directory, "alp-plugin.json"), "{");
   await expect(compileDirectoryPlugin(directory, "0.13.2")).rejects.toBeInstanceOf(SyntaxError);
 });
 

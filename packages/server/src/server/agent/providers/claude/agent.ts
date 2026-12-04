@@ -205,7 +205,7 @@ export function normalizeClaudeAskUserQuestionRequestInput(
   }
 
   // Claude Code's AskUserQuestion schema says "Other" is host-provided, not a
-  // model-supplied option. Paseo's shared question UI uses allowOther for that
+  // model-supplied option. Alp's shared question UI uses allowOther for that
   // freeform answer path.
   return {
     ...input,
@@ -291,7 +291,7 @@ export function normalizeClaudeAskUserQuestionUpdatedInput(
 ): AgentMetadata {
   const fallback = isMetadata(fallbackInput) ? fallbackInput : {};
   const base = isMetadata(updatedInput) ? updatedInput : {};
-  // Paseo's shared question UI serializes answers by question header, but Claude's
+  // Alp's shared question UI serializes answers by question header, but Claude's
   // AskUserQuestion tool expects answer keys to match the full question text. Merge
   // the original request payload back in so provider callbacks that only return
   // `{ answers }` still satisfy Claude's full tool input schema.
@@ -476,7 +476,7 @@ interface SlashCommandInvocation {
 }
 
 // Claude Code reserves `__`-prefixed commands for its own server-launched sessions
-// (for example `/__remote-workflow`); a user cannot run them from a Paseo agent.
+// (for example `/__remote-workflow`); a user cannot run them from a Alp agent.
 function isClaudeInternalSlashCommand(commandName: string): boolean {
   return commandName.startsWith("__");
 }
@@ -1992,7 +1992,7 @@ export class ClaudeAgentClient implements AgentClient {
     const version = (await this.resolveLaunchVersion(launch).catch(() => null)) ?? undefined;
     if (!supportsClaudeMcpServersViaInitialize(version)) {
       throw new Error(
-        `Update Claude Code to ${CLAUDE_MCP_SERVERS_VIA_INITIALIZE_MIN_VERSION} or later to use MCP servers with Paseo (found ${version}).`,
+        `Update Claude Code to ${CLAUDE_MCP_SERVERS_VIA_INITIALIZE_MIN_VERSION} or later to use MCP servers with Alp (found ${version}).`,
       );
     }
   }
@@ -4126,7 +4126,7 @@ class ClaudeAgentSession implements AgentSession {
       this.queryStarting = false;
     }
     // Control requests also launch Claude. Read the query for its whole lifetime
-    // so turns initiated by Claude reach subscribers before Paseo sends a prompt.
+    // so turns initiated by Claude reach subscribers before Alp sends a prompt.
     void this.runQueryPump(query).catch((error) => {
       this.logger.trace(
         { agentId: this.agentId, provider: "claude", sessionId: this.claudeSessionId, err: error },
@@ -4378,7 +4378,7 @@ class ClaudeAgentSession implements AgentSession {
       ...(disableAllHooks ? { disableAllHooks: true } : {}),
     };
     // The SDK replaces extraArgs.settings with Options.settings, so a user's
-    // `--settings` would be dropped whenever Paseo sets flag settings. Fold it in.
+    // `--settings` would be dropped whenever Alp sets flag settings. Fold it in.
     const { settings: extraArgsSettings, ...extraArgs } = providerOptions.extraArgs ?? {};
     if (typeof extraArgsSettings !== "string") {
       return { settings: mergeClaudeSettings(providerOptions.settings, updates) };
@@ -6073,7 +6073,7 @@ class ClaudeAgentSession implements AgentSession {
    * Effort is reachable only through hooks.
    *
    * It appears nowhere on the message stream — verified by scanning every message type at depth
-   * — and the level Paseo requests is not necessarily the level that runs, because a model that
+   * — and the level Alp requests is not necessarily the level that runs, because a model that
    * does not support it is silently downgraded. A hook firing inside a subagent reports the
    * active post-downgrade level alongside the subagent's `agent_id`.
    *
@@ -6436,7 +6436,7 @@ class ClaudeAgentSession implements AgentSession {
     }
 
     const items: AgentTimelineItem[] = [];
-    // User SDK entries can arrive as multiple text blocks, but Paseo treats them as one message.
+    // User SDK entries can arrive as multiple text blocks, but Alp treats them as one message.
     const userTextParts: string[] = [];
     for (const block of content) {
       if (!isClaudeContentChunk(block) || this.mapSubagentHandbackBlock(block, items)) {
@@ -7473,7 +7473,7 @@ function isProviderImageMessage(item: AgentTimelineItem): boolean {
 
 /**
  * A message steered into a running turn. Claude Code gives it no user entry: it records a
- * queued_command attachment in prompt mode, under the uuid Paseo minted for the message, which is
+ * queued_command attachment in prompt mode, under the uuid Alp minted for the message, which is
  * also what a rewind to it resolves. The other modes carry task notifications, not user messages.
  */
 function readSteeredPromptHistoryItem(entry: ClaudeHistoryEntry): AgentTimelineItem | null {

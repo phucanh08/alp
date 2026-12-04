@@ -168,7 +168,7 @@ test("daemon starts with an ignored proxy and writes one redacted warning to dae
           typeof message === "object" &&
           message !== null &&
           "type" in message &&
-          message.type === "paseo:ready"
+          message.type === "alp:ready"
         )
           resolve();
       });

@@ -121,11 +121,11 @@ describe("resolveMarkdownPreviewImageSource", () => {
   it("normalizes file URIs into host paths", () => {
     expect(
       resolveMarkdownPreviewImageSource({
-        source: "file:///tmp/paseo-preview.png",
+        source: "file:///tmp/alp-preview.png",
         markdownPath: "docs/guide.md",
         workspaceRoot: "/Users/test/project",
       }),
-    ).toBe("/tmp/paseo-preview.png");
+    ).toBe("/tmp/alp-preview.png");
   });
 
   it("resolves images beside a home-relative document without using the workspace root", () => {

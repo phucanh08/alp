@@ -356,7 +356,7 @@ describe("git-actions-policy", () => {
     });
   });
 
-  it("keeps push available for a no-upstream Paseo worktree with local commits", () => {
+  it("keeps push available for a no-upstream Alp worktree with local commits", () => {
     const actions = buildGitActions(
       createInput({
         hasRemote: true,
@@ -376,7 +376,7 @@ describe("git-actions-policy", () => {
     });
   });
 
-  it("re-publishes a Paseo worktree branch whose remote copy was deleted", () => {
+  it("re-publishes a Alp worktree branch whose remote copy was deleted", () => {
     const actions = buildGitActions(
       createInput({
         hasRemote: true,
@@ -575,7 +575,7 @@ describe("git-actions-policy", () => {
       ).toMatchObject({ hasPushRemote: false });
     });
 
-    it("keeps a Paseo worktree's first push on an older daemon that reports no first push remote", () => {
+    it("keeps a Alp worktree's first push on an older daemon that reports no first push remote", () => {
       expect(
         readSyncRemotes({
           ...neverPushed,
@@ -625,7 +625,7 @@ describe("git-actions-policy", () => {
       expect(pushActionOf(actions)?.unavailableMessage).toEqual(expect.any(String));
     });
 
-    it("keeps offering Push in a Paseo worktree", () => {
+    it("keeps offering Push in a Alp worktree", () => {
       const actions = buildGitActions(
         createInput({ ...unreadableUpstream, isPaseoOwnedWorktree: true }),
       );
@@ -914,7 +914,7 @@ describe("git-actions-policy", () => {
     expect(actions.secondary.some((action) => action.id === "archive-workspace")).toBe(true);
   });
 
-  it("still promotes archive as primary for an idle Paseo-owned worktree", () => {
+  it("still promotes archive as primary for an idle Alp-owned worktree", () => {
     const actions = buildGitActions(createInput({ isPaseoOwnedWorktree: true }));
 
     expect(actions.primary).toMatchObject({ id: "archive-workspace" });

@@ -86,7 +86,7 @@ const PROBE_SHUTDOWN_GRACE_MS = 10_000;
  * keeps its target rather than holding up every other workspace's refresh.
  */
 const WORKSPACE_DIRECTORY_CHECK_TIMEOUT_MS = 1_000;
-export const GLOBAL_PROVIDER_SNAPSHOT_KEY = "paseo:global";
+export const GLOBAL_PROVIDER_SNAPSHOT_KEY = "alp:global";
 
 function validRefreshDeadline(value: unknown): number | undefined {
   return typeof value === "number" &&

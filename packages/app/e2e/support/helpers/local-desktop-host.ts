@@ -29,7 +29,7 @@ export async function installLocalDesktopHost(
             openDefaultApp: async () => undefined,
           }
         : undefined;
-      (window as unknown as { paseoDesktop: unknown }).paseoDesktop = {
+      (window as unknown as { alpDesktop: unknown }).alpDesktop = {
         platform: "linux",
         editor,
         invoke: async (command: string) => {

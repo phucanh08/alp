@@ -258,7 +258,7 @@ describe("highlightCode", () => {
   it.each(["CMakeLists.txt", "app/CMakeLists.txt", "toolchain.cmake"])(
     "highlights CMake in %s",
     (filename) => {
-      const code = "# Build\ncmake_minimum_required(VERSION 3.20)\nproject(Paseo)";
+      const code = "# Build\ncmake_minimum_required(VERSION 3.20)\nproject(Alp)";
       const result = highlightCode(code, filename);
 
       expect(result[0][0]).toEqual({ text: "# Build", style: "comment" });

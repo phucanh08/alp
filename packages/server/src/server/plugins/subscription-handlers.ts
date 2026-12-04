@@ -1,6 +1,6 @@
 import type { PluginSubscriptionContract } from "@alp/plugin";
 import type { PluginSubscriptionContext } from "@alp/plugin/server";
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 import { assertPluginWireValue } from "@alp/protocol/binary-frames/index";
 import type { PluginProcessMessage, PluginProcessRequest } from "./plugin-process-protocol.js";
 
@@ -49,7 +49,7 @@ export class PluginSubscriptionHandlers {
     return [...this.registered.keys()].sort();
   }
 
-  start(message: SubscribeRequest, paseo: PaseoApi): void {
+  start(message: SubscribeRequest, alp: AlpApi): void {
     const { requestId, subscriptionId } = message;
     const registered = this.registered.get(message.method);
     if (!registered) {
@@ -88,7 +88,7 @@ export class PluginSubscriptionHandlers {
     this.active.set(subscriptionId, { controller });
     let result: unknown;
     try {
-      result = registered.handler(parsed.data, { paseo, push, signal });
+      result = registered.handler(parsed.data, { alp, push, signal });
     } catch (error) {
       this.active.delete(subscriptionId);
       controller.abort();

@@ -25,9 +25,9 @@ import {
 import { expandUserPath } from "../../path-utils.js";
 import { applyRecordPatch } from "../../record-patch.js";
 import {
-  PaseoToolInputError,
-  type PaseoToolExecutionContext,
-  type PaseoToolResult,
+  AlpToolInputError,
+  type AlpToolExecutionContext,
+  type AlpToolResult,
 } from "../tools/types.js";
 import type { AgentCallerPolicy } from "../agent-caller-policy.js";
 
@@ -43,13 +43,13 @@ function isAmbiguousPromptFailure(error: unknown): boolean {
   if (error instanceof DaemonConnectionError) return true;
   return error instanceof Error && error.message.startsWith("Timeout waiting for message");
 }
-export interface HostOperationContext extends PaseoToolExecutionContext {
+export interface HostOperationContext extends AlpToolExecutionContext {
   beforeRemotePromptSend?: (resolvedAgentId: string) => Promise<void>;
 }
 export type HostOperation = (
   input: Record<string, unknown>,
   context: HostOperationContext,
-) => Promise<PaseoToolResult>;
+) => Promise<AlpToolResult>;
 export interface HostOperations {
   createAgent: HostOperation;
   createWorkspace: HostOperation;
@@ -204,7 +204,7 @@ const remoteCreate = z
       .optional(),
   })
   .strict();
-const result = (structuredContent: unknown): PaseoToolResult => ({
+const result = (structuredContent: unknown): AlpToolResult => ({
   content: [],
   structuredContent,
 });
@@ -455,12 +455,12 @@ export function createHostResolver(input: {
           async updateWorkspace(args) {
             const workspaceId = typeof args.workspaceId === "string" ? args.workspaceId.trim() : "";
             if (!workspaceId) {
-              throw new PaseoToolInputError("workspaceId is required when targeting a remote host");
+              throw new AlpToolInputError("workspaceId is required when targeting a remote host");
             }
             const title = args.title as string | null | undefined;
             const metadata = args.metadata as Record<string, JsonValue> | undefined;
             if (title === undefined && metadata === undefined) {
-              throw new PaseoToolInputError(
+              throw new AlpToolInputError(
                 "Specify at least one field to update: title or metadata",
               );
             }
@@ -472,7 +472,7 @@ export function createHostResolver(input: {
               await client.setWorkspaceTitle(workspaceId, title);
             }
             const updated = await client.findWorkspace(workspaceId);
-            if (!updated) throw new PaseoToolInputError(`Workspace ${workspaceId} not found`);
+            if (!updated) throw new AlpToolInputError(`Workspace ${workspaceId} not found`);
             return result(workspaceSummary(updated));
           },
         }),

@@ -34,7 +34,7 @@ export ALP_CORS_ORIGINS="${ALP_CORS_ORIGINS:-*}"
 npm --prefix "$DESKTOP_DIR" run build:main
 
 echo "══════════════════════════════════════════════════════"
-echo "  Paseo Desktop Dev"
+echo "  Alp Desktop Dev"
 echo "══════════════════════════════════════════════════════"
 echo "  Metro:      ${EXPO_DEV_URL}"
 echo "  Daemon:     ${ALP_LISTEN}"

@@ -26,7 +26,7 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 }
 
 /**
- * A pill above an agent's composer. Matches Paseo's composer pill chrome, pending-promise state,
+ * A pill above an agent's composer. Matches Alp's composer pill chrome, pending-promise state,
  * and error toast handling while anchoring any popover opened by `openPopover` to the pressed pill.
  */
 export function ComposerPill({ icon, label, title, disabled = false, onPress }: ComposerPillProps) {

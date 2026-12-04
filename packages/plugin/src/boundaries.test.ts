@@ -398,20 +398,20 @@ describe("plugin workspace layout SDK boundary", () => {
       } from "@alp/plugin/client";
       function focusedFile(state: PluginWorkspaceLayoutState): string | null {
         const tab: PluginLayoutTab | undefined = state.tabs.find((entry) => entry.id === state.focusedTabId);
-        return tab?.panelId === "paseo/file" ? String(tab.params.path) : null;
+        return tab?.panelId === "alp/file" ? String(tab.params.path) : null;
       }
       function ReviewPanel({ workspaceId, params }: PluginAgentPanelProps) {
         const layout: PluginWorkspaceLayout = useWorkspaceLayout(workspaceId);
         const path: string | null = useWorkspaceLayout(workspaceId, focusedFile);
         function arrange() {
           const agentParams: PluginPanelTargetParams = { agentId: params.agentId };
-          const target: PluginPanelTarget = { panelId: "paseo/agent", params: agentParams };
+          const target: PluginPanelTarget = { panelId: "alp/agent", params: agentParams };
           const agent: PluginTabLocation = layout.open(target);
           if (!agent.paneId) return;
           const placement: PluginTabPlacement = { type: "split", paneId: agent.paneId, side: "right", size: 0.4 };
           const options: PluginOpenTabOptions = { placement };
           const review = layout.open({ panelId: "review", params: agentParams }, options);
-          layout.open({ panelId: "paseo/diff" }, { placement: { type: "pane", paneId: agent.paneId }, intent: "background" });
+          layout.open({ panelId: "alp/diff" }, { placement: { type: "pane", paneId: agent.paneId }, intent: "background" });
           layout.open({ panelId: "acme-coverage/report" }, { placement: { type: "beside" }, intent: "new" });
           layout.open({ panelId: "findings" }, { placement: { type: "explorer" }, intent: "reveal" });
           const moved: PluginTabLocation = layout.move(review.tabId, { type: "focused" });
@@ -478,13 +478,13 @@ describe("plugin workspace layout reach SDK boundary", () => {
         client.addCommandCenterItem({ id: "workspace", title: "Workspace", icon: "File", context: "workspace",
           onSelect({ workspaceLayout }) { workspaceLayout.open({ panelId: "panel" }); } });
         client.addSlashCommand({ name: "aside", description: "Aside", argumentHint: "<message>", context: "agent",
-          async onSubmit({ args, agent, workspace, paseo, workspaceLayout }) {
-            const aside = await paseo.workspaces.ref(workspace.id).agents.create({
+          async onSubmit({ args, agent, workspace, alp, workspaceLayout }) {
+            const aside = await alp.workspaces.ref(workspace.id).agents.create({
               config: { provider: \`\${agent.provider}/\${agent.model}\` },
               parent: agent.id,
               prompt: args,
             });
-            workspaceLayout.open({ panelId: "paseo/agent", params: { agentId: aside.id } }, { placement: { type: "explorer" } });
+            workspaceLayout.open({ panelId: "alp/agent", params: { agentId: aside.id } }, { placement: { type: "explorer" } });
           } });
         client.addCommandCenterItem({ id: "global", title: "Global", icon: "File", context: "global",
           onSelect(context) {
@@ -636,7 +636,7 @@ describe("plugin agent tools SDK boundary", () => {
         name: "create_issue",
         description: "Create an issue",
         input: z.object({ title: z.string(), count: z.string().transform(Number) }),
-        async execute(input, { agent, paseo, signal }) {
+        async execute(input, { agent, alp, signal }) {
           const count: number = input.count;
           // @ts-expect-error input is inferred from the schema
           input.missing;
@@ -763,12 +763,12 @@ describe("lifecycle hook SDK types", () => {
           ...request,
           wrap: ["/usr/bin/sandbox", "--workspace", request.workspaceId ?? "none"],
         }));
-        server.addHook("agent.turn.after", async (event, { paseo, signal }) => {
+        server.addHook("agent.turn.after", async (event, { alp, signal }) => {
           const { agent, outcome } = event;
           const kind: "completed" | "failed" | "canceled" = outcome.kind;
           // @ts-expect-error Turn payloads carry no history; read it from the agent's timeline.
           event.timeline;
-          const turn = await paseo.agents
+          const turn = await alp.agents
             .ref(agent.id)
             .timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
           const items: readonly AgentTimelineItem[] = turn.entries
@@ -805,11 +805,11 @@ describe("agent session reload SDK boundary", () => {
     expect(
       typeErrors(`
       import { type PluginServerContext } from "@alp/plugin/server";
-      import { type PaseoAgentRefetchResult } from "@alp/client";
-      async function reload(server: PluginServerContext, paseo: import("@alp/client").PaseoApi) {
-        const agent = paseo.agents.ref("chosen-agent");
-        const read: PaseoAgentRefetchResult | null = await agent.refresh("read-snapshot");
-        const reopened: PaseoAgentRefetchResult | null = await agent.reload({ requestId: "reload-session" });
+      import { type AlpAgentRefetchResult } from "@alp/client";
+      async function reload(server: PluginServerContext, alp: import("@alp/client").AlpApi) {
+        const agent = alp.agents.ref("chosen-agent");
+        const read: AlpAgentRefetchResult | null = await agent.refresh("read-snapshot");
+        const reopened: AlpAgentRefetchResult | null = await agent.reload({ requestId: "reload-session" });
         await agent.send("Answer decision", { activeTurnBehavior: "queue" });
         await agent.reload();
         // @ts-expect-error reload options can grow without a positional signature change
@@ -843,7 +843,7 @@ describe("plugin subscription SDK boundary", () => {
       const input: SubscriptionInput<typeof diffWatch> = { a: "main", b: "HEAD" };
       const event: SubscriptionEvent<typeof diffWatch> = { path: "a.ts", status: "added" };
       function server(server: PluginServerContext) {
-        server.handle(diffWatch, ({ a, b }, { push, signal, paseo }: PluginSubscriptionContext<SubscriptionEvent<typeof diffWatch>>) => {
+        server.handle(diffWatch, ({ a, b }, { push, signal, alp }: PluginSubscriptionContext<SubscriptionEvent<typeof diffWatch>>) => {
           const pushed: Promise<void> = push({ path: a + b, status: "modified" });
           // @ts-expect-error events follow the contract
           void push({ path: 1, status: "modified" });
@@ -889,7 +889,7 @@ describe("sidebar data SDK boundary", () => {
   it("accepts references and preserves string-id panel consumers", () => {
     expect(
       typeErrors(`
-      import { useWorkspace, useAgent, usePaseo, type PluginClientContext, type PluginSidebarViewProps, type WorkspaceRef, type AgentRef, useProject, useTerminal, useWorkspaces, useAgents, useProjects, useTerminals, type ProjectRef, type TerminalRef, type Query, type Group } from "@alp/plugin/client";
+      import { useWorkspace, useAgent, useAlp, type PluginClientContext, type PluginSidebarViewProps, type WorkspaceRef, type AgentRef, useProject, useTerminal, useWorkspaces, useAgents, useProjects, useTerminals, type ProjectRef, type TerminalRef, type Query, type Group } from "@alp/plugin/client";
       import type { PluginWorkspaceSnapshot } from "@alp/plugin";
       function Panel({ workspace, agent }: { workspace: WorkspaceRef; agent: AgentRef }) {
         const snapshot: PluginWorkspaceSnapshot | null = useWorkspace(workspace);
@@ -903,14 +903,14 @@ describe("sidebar data SDK boundary", () => {
         const groups: readonly Group<AgentRef>[] = useAgents({ groupBy: item => item.status });
         const projects: readonly ProjectRef[] = useProjects({ hosts: [workspace.hostId] });
         const terminals: readonly TerminalRef[] = useTerminals();
-        const paseo = usePaseo();
-        void paseo.workspaces.ref(workspace).setPinned(true);
-        void paseo.workspaces.ref(workspace).setLabel("Later", { assigned: true });
-        void paseo.workspaces.ref(workspace).setMetadata({ issues: ["https://github.com/getpaseo/paseo/issues/1"], body: null });
-        void paseo.workspaces.ref("old-id").setTitle("Title");
-        if (projects[0]) { paseo.projects.ref(projects[0]).open(); void paseo.projects.ref(projects[0]).createWorkspace(); }
-        if (terminals[0]) { paseo.terminals.ref(terminals[0]).focus(); void paseo.terminals.ref(terminals[0]).kill(); }
-        void paseo.agents.ref(agent);
+        const alp = useAlp();
+        void alp.workspaces.ref(workspace).setPinned(true);
+        void alp.workspaces.ref(workspace).setLabel("Later", { assigned: true });
+        void alp.workspaces.ref(workspace).setMetadata({ issues: ["https://github.com/getpaseo/paseo/issues/1"], body: null });
+        void alp.workspaces.ref("old-id").setTitle("Title");
+        if (projects[0]) { alp.projects.ref(projects[0]).open(); void alp.projects.ref(projects[0]).createWorkspace(); }
+        if (terminals[0]) { alp.terminals.ref(terminals[0]).focus(); void alp.terminals.ref(terminals[0]).kill(); }
+        void alp.agents.ref(agent);
         if (projects[0]) useProject(projects[0], item => item.displayName);
         if (terminals[0]) useTerminal(terminals[0]);
         function View(props: PluginSidebarViewProps) {
@@ -947,7 +947,7 @@ describe("worktree manager SDK boundary", () => {
 
       export default function contribute(server: PluginServerContext) {
         const manager: WorktreeManagerRegistration = {
-          async create(request: PluginWorktreeCreateInput, { paseo, signal }) {
+          async create(request: PluginWorktreeCreateInput, { alp, signal }) {
             const untrusted: boolean = request.untrusted;
             const headSha: string | undefined = request.headSha;
             void headSha;
@@ -962,7 +962,7 @@ describe("worktree manager SDK boundary", () => {
               if (!start || untrusted) return;
             }
             if (signal.aborted) return;
-            void paseo;
+            void alp;
             const result: PluginWorktreeCreateResult = { type: "created", path: request.path };
             return result;
           },
@@ -1108,8 +1108,8 @@ describe("tunnel provider SDK boundary", () => {
           label: "Acme Tunnel",
           description: "Expose local HTTP targets through Acme.",
           docsUrl: "https://example.com/docs/tunnel",
-          async status({ paseo, signal }: TunnelStatusContext): Promise<TunnelProviderStatus> {
-            void paseo;
+          async status({ alp, signal }: TunnelStatusContext): Promise<TunnelProviderStatus> {
+            void alp;
             if (signal.aborted) {
               return {
                 status: "unavailable",
@@ -1120,13 +1120,13 @@ describe("tunnel provider SDK boundary", () => {
             }
             return { status: "available", detail: "v1.0.0" };
           },
-          async open(target: TunnelTarget, { paseo, signal, report }: TunnelOpenContext) {
+          async open(target: TunnelTarget, { alp, signal, report }: TunnelOpenContext) {
             const id: string = target.id;
             const host: string = target.host;
             const port: number = target.port;
             const label: string | undefined = target.label;
             const slug: string | undefined = target.slug;
-            void [id, host, port, label, slug, paseo];
+            void [id, host, port, label, slug, alp];
             // @ts-expect-error target fields are read-only
             target.port = 8080;
             const stability: TunnelStability = "ephemeral";

@@ -1,5 +1,5 @@
-import { readPaseoConfig } from "./paseo-config-file.js";
-import { type PaseoMetadataGeneration } from "@alp/protocol/paseo-config-schema";
+import { readAlpConfig } from "./alp-config-file.js";
+import { type AlpMetadataGeneration } from "@alp/protocol/alp-config-schema";
 
 export type MetadataConfigKey = "title" | "branchName" | "commitMessage" | "pullRequest";
 
@@ -8,7 +8,7 @@ export interface RepoRootResolver {
 }
 
 // A style section carries the default guidance for one artifact. The project
-// owner replaces it wholesale via paseo.json metadataGeneration.<configKey>.instructions
+// owner replaces it wholesale via alp.json metadataGeneration.<configKey>.instructions
 // — their text is used instead of the default, never appended alongside it, so the
 // two never conflict. The contract block (what to produce, the JSON shape, and any
 // correctness/safety rules) lives outside the sections and is never overridable.
@@ -68,13 +68,13 @@ function renderHostInstructions(
 
 async function readProjectMetadataOverrides(
   options: Pick<BuildMetadataPromptOptions, "cwd" | "workspaceGitService">,
-): Promise<PaseoMetadataGeneration | undefined> {
+): Promise<AlpMetadataGeneration | undefined> {
   if (!options.workspaceGitService) {
     return undefined;
   }
   try {
     const repoRoot = await options.workspaceGitService.resolveRepoRoot(options.cwd);
-    const result = await readPaseoConfig(repoRoot);
+    const result = await readAlpConfig(repoRoot);
     return result.ok ? result.config?.metadataGeneration : undefined;
   } catch {
     return undefined;

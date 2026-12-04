@@ -287,7 +287,7 @@ describe("Codex app-server provider controls", () => {
     }
   });
 
-  test("new models and service tiers work without a Paseo catalog update", async () => {
+  test("new models and service tiers work without a Alp catalog update", async () => {
     const { session, appServer } = await createConnectedSession(
       { model: "future-codex-model" },
       {

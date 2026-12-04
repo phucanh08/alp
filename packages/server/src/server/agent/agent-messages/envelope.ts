@@ -61,10 +61,10 @@ const NOTIFICATION_TOOL_NAMES: Record<AgentNotificationEvent, string> = {
  * (a provider reads slash commands there) and the text needs no escaping. `length` bounds the
  * text, so marker syntax inside a body can never split it.
  */
-const MARKER_START = "\n\n<paseo-message ";
-const MARKER_PATTERN = /^<paseo-message((?:\s+[a-z-]+="[^"<>]*")+)\/>$/;
+const MARKER_START = "\n\n<alp-message ";
+const MARKER_PATTERN = /^<alp-message((?:\s+[a-z-]+="[^"<>]*")+)\/>$/;
 /** A person's prompt containing this syntax gets its own marker so it replays as their text. */
-const RESERVED_SYNTAX = /<paseo-(?:message|system)\b/;
+const RESERVED_SYNTAX = /<alp-(?:message|system)\b/;
 
 function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
@@ -125,7 +125,7 @@ export function formatAgentMessage(message: AgentMessage): string {
   const attributes = markerAttributes({ ...message, text })
     .map(([name, value]) => ` ${name}="${escapeXml(value)}"`)
     .join("");
-  return `${text}\n\n<paseo-message${attributes}/>`;
+  return `${text}\n\n<alp-message${attributes}/>`;
 }
 
 function parseAttributes(raw: string): Map<string, string> | null {
@@ -181,10 +181,10 @@ function parseMarkedMessages(text: string): AgentMessage[] | null {
   return messages.length ? messages : null;
 }
 
-// COMPAT(leadingPaseoSystemEnvelope): added in v0.18.1, remove after 2027-11-28. Provider
-// transcripts written before trailing markers open with a <paseo-system> envelope.
-const LEGACY_ENVELOPE = /^<paseo-system((?:\s+[a-z-]+="[^"<>]*")+)>\n([\s\S]*)\n<\/paseo-system>$/;
-const LEGACY_SCHEDULE_ENVELOPE = /^<paseo-system>\n([\s\S]*)\n<\/paseo-system>$/;
+// COMPAT(leadingAlpSystemEnvelope): added in v0.18.1, remove after 2027-11-28. Provider
+// transcripts written before trailing markers open with a <alp-system> envelope.
+const LEGACY_ENVELOPE = /^<alp-system((?:\s+[a-z-]+="[^"<>]*")+)>\n([\s\S]*)\n<\/alp-system>$/;
+const LEGACY_SCHEDULE_ENVELOPE = /^<alp-system>\n([\s\S]*)\n<\/alp-system>$/;
 
 function parseLegacyEnvelope(text: string): AgentMessage | null {
   const envelope = LEGACY_ENVELOPE.exec(text);
@@ -207,9 +207,7 @@ function parseLegacyEnvelopes(text: string): AgentMessage[] | null {
     return [{ id, source: { kind: "schedule" }, text: schedule[1] }];
   }
   // Bodies are XML escaped, so a literal closing tag unambiguously ends an entry.
-  const messages = text
-    .split(/(?<=<\/paseo-system>)\n+(?=<paseo-system )/)
-    .map(parseLegacyEnvelope);
+  const messages = text.split(/(?<=<\/alp-system>)\n+(?=<alp-system )/).map(parseLegacyEnvelope);
   return messages.every((message) => message !== null) ? messages : null;
 }
 

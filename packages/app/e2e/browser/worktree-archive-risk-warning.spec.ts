@@ -90,7 +90,7 @@ async function answerArchiveWarning(
   return await warning;
 }
 
-// A clean Paseo worktree's primary git action in the workspace header is Archive.
+// A clean Alp worktree's primary git action in the workspace header is Archive.
 function gitActionsArchiveButton(page: Page) {
   return page.getByTestId("changes-primary-cta").and(page.getByLabel("Archive workspace"));
 }

@@ -7,7 +7,7 @@ import pino from "pino";
 import type { AgentTimelineItem } from "../agent/agent-sdk-types.js";
 import { PiRpcAgentClient } from "../agent/providers/pi/agent.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 import {
   canRunRealProvider,
   getRealProviderConfig,
@@ -70,7 +70,7 @@ test(
     const startedMarker = path.join(cwd, "background-run-started");
     writeFileSync(extensionPath, backgroundExtension(startedMarker));
     const logger = pino({ level: "silent" });
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       agentClients: {
         pi: new PiRpcAgentClient({
           logger,

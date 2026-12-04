@@ -1,7 +1,7 @@
 /**
  * Test Daemon Helper
  *
- * Provides utilities for launching real Paseo daemons in E2E tests.
+ * Provides utilities for launching real Alp daemons in E2E tests.
  * Each test gets an isolated daemon on an available local port with its own ALP_HOME.
  *
  * CRITICAL RULES (from design doc):
@@ -26,7 +26,7 @@ export interface TestDaemonContext {
   /** WebSocket URL for connecting to daemon */
   wsUrl: string;
   /** Temp directory for ALP_HOME */
-  paseoHome: string;
+  alpHome: string;
   /** Temp directory for agent working directory */
   workDir: string;
   /** Running daemon process */
@@ -154,32 +154,32 @@ export function getRandomPort(): number {
 /**
  * Create isolated temp directories for testing
  */
-export async function createTempDirs(): Promise<{ paseoHome: string; workDir: string }> {
-  const paseoHome = await mkdtemp(join(tmpdir(), "paseo-e2e-home-"));
-  const workDir = await mkdtemp(join(tmpdir(), "paseo-e2e-work-"));
+export async function createTempDirs(): Promise<{ alpHome: string; workDir: string }> {
+  const alpHome = await mkdtemp(join(tmpdir(), "alp-e2e-home-"));
+  const workDir = await mkdtemp(join(tmpdir(), "alp-e2e-work-"));
 
   // Create the agents directory that the daemon expects
-  const agentsDir = join(paseoHome, "agents");
+  const agentsDir = join(alpHome, "agents");
   await mkdir(agentsDir, { recursive: true });
 
-  return { paseoHome, workDir };
+  return { alpHome, workDir };
 }
 
 /**
- * Wait for daemon to be ready by running `paseo agent ls`
+ * Wait for daemon to be ready by running `alp agent ls`
  * This connects via WebSocket and ensures the daemon is responsive
  */
 async function probeDaemonReady(
   port: number,
-  paseoHome: string,
+  alpHome: string,
   env?: NodeJS.ProcessEnv,
 ): Promise<boolean> {
   try {
-    const { exitCode } = await runPaseoCli(
+    const { exitCode } = await runAlpCli(
       {
         port,
         wsUrl: `ws://${TEST_DAEMON_HOST}:${port}`,
-        paseoHome,
+        alpHome,
         workDir: "",
         process: null,
         isReady: false,
@@ -195,17 +195,17 @@ async function probeDaemonReady(
 }
 
 async function waitForDaemonReady(
-  paseoHome: string,
+  alpHome: string,
   timeout = 30000,
   env?: NodeJS.ProcessEnv,
 ): Promise<number> {
   const deadline = Date.now() + timeout;
 
   async function poll(): Promise<number> {
-    const instance = await readDaemonInstance(paseoHome);
+    const instance = await readDaemonInstance(alpHome);
     if (instance?.listen) {
       const port = Number(new URL(`http://${instance.listen}`).port);
-      if (await probeDaemonReady(port, paseoHome, env)) return port;
+      if (await probeDaemonReady(port, alpHome, env)) return port;
     }
     if (Date.now() >= deadline) {
       throw new Error(`Daemon failed to publish a ready endpoint within ${timeout}ms`);
@@ -229,7 +229,7 @@ function sleep(ms: number): Promise<void> {
  */
 export async function startTestDaemon(options?: {
   port?: number;
-  paseoHome?: string;
+  alpHome?: string;
   workDir?: string;
   cwd?: string;
   timeout?: number;
@@ -239,9 +239,9 @@ export async function startTestDaemon(options?: {
 }): Promise<TestDaemonContext> {
   // Let the listening process allocate its port, without a reserve/release race.
   const requestedPort = options?.port ?? 0;
-  const { paseoHome, workDir } =
-    options?.paseoHome && options?.workDir
-      ? { paseoHome: options.paseoHome, workDir: options.workDir }
+  const { alpHome, workDir } =
+    options?.alpHome && options?.workDir
+      ? { alpHome: options.alpHome, workDir: options.workDir }
       : await createTempDirs();
   const timeout = options?.timeout ?? 30000;
 
@@ -257,13 +257,13 @@ export async function startTestDaemon(options?: {
         Object.entries(options?.baseEnv ?? process.env).filter(([key]) => !key.startsWith("ALP_")),
       ),
       ...TEST_DAEMON_ENV_DEFAULTS,
-      ALP_HOME: paseoHome,
+      ALP_HOME: alpHome,
       ALP_LISTEN: `${TEST_DAEMON_HOST}:${requestedPort}`,
       // Force no TTY to prevent QR code output
       CI: "true",
       ...options?.env,
-      HOME: paseoHome,
-      USERPROFILE: paseoHome,
+      HOME: alpHome,
+      USERPROFILE: alpHome,
     },
     stdio: ["ignore", "pipe", "pipe"],
     detached: process.platform !== "win32",
@@ -287,8 +287,8 @@ export async function startTestDaemon(options?: {
 
     // Clean up temp directories
     try {
-      if (existsSync(paseoHome)) {
-        await rm(paseoHome, { recursive: true, force: true });
+      if (existsSync(alpHome)) {
+        await rm(alpHome, { recursive: true, force: true });
       }
     } catch {
       // Ignore cleanup errors
@@ -320,11 +320,11 @@ export async function startTestDaemon(options?: {
 
   // Wait for daemon to be ready
   try {
-    const port = await waitForDaemonReady(paseoHome, timeout, options?.env);
+    const port = await waitForDaemonReady(alpHome, timeout, options?.env);
     return {
       port,
       wsUrl: `ws://${TEST_DAEMON_HOST}:${port}`,
-      paseoHome,
+      alpHome,
       workDir,
       process: daemonProcess,
       isReady: true,
@@ -342,12 +342,12 @@ export async function startTestDaemon(options?: {
 }
 
 /**
- * Run a paseo CLI command against a test daemon
+ * Run a alp CLI command against a test daemon
  *
  * This is a helper that sets the correct environment variables
  * to point at the test daemon.
  */
-export async function runPaseoCli(
+export async function runAlpCli(
   ctx: TestDaemonContext,
   args: string[],
   options?: {
@@ -371,10 +371,10 @@ export async function runPaseoCli(
           Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_")),
         ),
         ...TEST_DAEMON_ENV_DEFAULTS,
-        ALP_HOME: ctx.paseoHome,
+        ALP_HOME: ctx.alpHome,
         ...options?.env,
-        HOME: ctx.paseoHome,
-        USERPROFILE: ctx.paseoHome,
+        HOME: ctx.alpHome,
+        USERPROFILE: ctx.alpHome,
       },
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
@@ -400,7 +400,7 @@ export async function runPaseoCli(
       if (proc.pid) {
         signalProcessTree(proc.pid, "SIGKILL");
       }
-      reject(new Error(`CLI command timed out after ${timeout}ms: paseo ${args.join(" ")}`));
+      reject(new Error(`CLI command timed out after ${timeout}ms: alp ${args.join(" ")}`));
     }, timeout);
 
     proc.on("exit", (code) => {
@@ -431,8 +431,8 @@ export async function createE2ETestContext(options?: {
   env?: NodeJS.ProcessEnv;
 }): Promise<
   TestDaemonContext & {
-    /** Run a paseo CLI command against this daemon */
-    paseo: (
+    /** Run a alp CLI command against this daemon */
+    alp: (
       args: string[],
       opts?: { timeout?: number; cwd?: string; env?: NodeJS.ProcessEnv },
     ) => Promise<{
@@ -444,13 +444,13 @@ export async function createE2ETestContext(options?: {
 > {
   const ctx = await startTestDaemon(options);
 
-  const paseo = (
+  const alp = (
     args: string[],
     opts?: { timeout?: number; cwd?: string; env?: NodeJS.ProcessEnv },
-  ) => runPaseoCli(ctx, args, opts);
+  ) => runAlpCli(ctx, args, opts);
 
   return {
     ...ctx,
-    paseo,
+    alp,
   };
 }

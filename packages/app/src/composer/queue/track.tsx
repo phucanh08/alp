@@ -13,7 +13,7 @@ import {
   Pencil,
   X,
 } from "lucide-react-native";
-import type { PaseoAgentQueueItem } from "@alp/client";
+import type { AlpAgentQueueItem } from "@alp/client";
 import { useAgentQueue } from "@/agent-queue";
 import { Button } from "@/components/ui/button";
 import { mutedIconColorMapping } from "@/components/ui/icon-button-chrome";
@@ -151,7 +151,7 @@ function LineIcon({ children }: { children: ReactNode }): ReactElement {
   return <View style={styles.lineIcon}>{children}</View>;
 }
 
-function selectSenderTitles(items: readonly PaseoAgentQueueItem[], hostId: string) {
+function selectSenderTitles(items: readonly AlpAgentQueueItem[], hostId: string) {
   return (state: ReturnType<typeof useSessionStore.getState>): Record<string, string> => {
     const titles: Record<string, string> = {};
     for (const { sender } of items) {

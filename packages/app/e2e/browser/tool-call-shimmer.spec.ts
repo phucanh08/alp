@@ -40,10 +40,7 @@ test("measures an overview heading that becomes loading after its idle mount", a
 }, testInfo) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => {
-    localStorage.setItem(
-      "@paseo:app-settings",
-      JSON.stringify({ chatDisplay: "collapseToolCalls" }),
-    );
+    localStorage.setItem("@alp:app-settings", JSON.stringify({ chatDisplay: "collapseToolCalls" }));
   });
   const agent = await seedMockAgentWorkspace({
     repoPrefix: "tool-call-shimmer-",

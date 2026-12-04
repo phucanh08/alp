@@ -45,7 +45,7 @@ function WebLinkMenu({ link }: { link: Extract<OpenedLink, { kind: "web" }> }): 
   const { t } = useTranslation();
   const toast = useToast();
   const { url, workspace } = link;
-  const openInPaseo = useMemo(() => {
+  const openInAlp = useMemo(() => {
     const workspaceId = workspace?.workspaceId;
     if (!getIsElectron() || !workspace || !workspaceId) return null;
     return () => openUrlInWorkspaceBrowser({ serverId: workspace.serverId, workspaceId, url });
@@ -60,9 +60,9 @@ function WebLinkMenu({ link }: { link: Extract<OpenedLink, { kind: "web" }> }): 
 
   return (
     <ContextMenuContent testID={TEST_ID} sheetTitle={url}>
-      {openInPaseo ? (
-        <LinkItem icon={ThemedGlobe} onSelect={openInPaseo} testID={`${TEST_ID}-open-in-paseo`}>
-          {t("workspace.linkActions.openInPaseo")}
+      {openInAlp ? (
+        <LinkItem icon={ThemedGlobe} onSelect={openInAlp} testID={`${TEST_ID}-open-in-alp`}>
+          {t("workspace.linkActions.openInAlp")}
         </LinkItem>
       ) : null}
       <LinkItem icon={ThemedExternalLink} onSelect={openInBrowser} testID={`${TEST_ID}-open`}>

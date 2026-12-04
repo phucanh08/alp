@@ -12,7 +12,7 @@ afterEach(async () => {
 });
 
 async function launchAgent(source: string) {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-antigravity-acp-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-antigravity-acp-"));
   directories.push(directory);
   const executable = path.join(directory, "agy.cjs");
   await writeFile(executable, source);
@@ -252,7 +252,7 @@ it.each([true, false])(
     expect(await provider.status!({ launch })).toMatchObject({ available: true });
     const connection = await provider.connect({
       launch,
-      clientInfo: { name: "paseo", title: "Paseo", version: "0.17.5" },
+      clientInfo: { name: "alp", title: "Alp", version: "0.17.5" },
       versions: [1],
       capabilities: ["session.configure", "session.persistence"],
     });
@@ -339,8 +339,8 @@ it.each([true, false])(
         .map((line) => JSON.parse(line));
       const initialize = requests.find((request) => request.method === "initialize");
       expect(initialize.params.clientInfo).toEqual({
-        name: "paseo",
-        title: "Paseo",
+        name: "alp",
+        title: "Alp",
         version: "0.17.5",
       });
       const load = requests.find((request) => request.method === "session/load");
@@ -407,7 +407,7 @@ const completedToolCalls = [
     rawInput: { query: "IANA example domains" },
   },
   {
-    toolCallId: "paseo",
+    toolCallId: "alp",
     name: "mcp_paseo_send_agent_prompt",
     kind: "other",
     rawInput: { agentId: "agent-1", prompt: "Hello", toolSummary: "Send message" },
@@ -546,11 +546,11 @@ it.each(["live", "replay"] as const)(
         toolName: "web_search",
         query: "IANA example domains",
       });
-      expect(completed.paseo).toMatchObject({
+      expect(completed.alp).toMatchObject({
         name: "paseo.send_agent_prompt",
         detail: { type: "unknown", input: { agentId: "agent-1", prompt: "Hello" }, output: null },
       });
-      expect(completed.paseo.detail).not.toHaveProperty("input.toolSummary");
+      expect(completed.alp.detail).not.toHaveProperty("input.toolSummary");
       expect(completed.mcp).toMatchObject({
         name: "local_tools.echo_message",
         detail: { type: "unknown", input: { message: "hello" }, output: null },

@@ -39,7 +39,7 @@ describe("opening a file in the desktop default app", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function installDesktopEditorBridge(editor: DesktopEditorBridge) {
-    vi.stubGlobal("window", { paseoDesktop: { editor } });
+    vi.stubGlobal("window", { alpDesktop: { editor } });
   }
 
   it("is unavailable on a desktop host that predates it", () => {

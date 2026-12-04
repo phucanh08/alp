@@ -15,7 +15,7 @@ export { DaemonClientCore };
 export {
   createTerminalActions,
   type PaseoTerminal,
-  type PaseoTerminalActions,
+  type AlpTerminalActions,
 } from "../terminals/index.js";
 
 /**

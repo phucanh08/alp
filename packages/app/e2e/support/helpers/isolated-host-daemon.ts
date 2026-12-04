@@ -21,7 +21,7 @@ const execFileAsync = promisify(execFile);
 export interface IsolatedHostDaemon {
   serverId: string;
   port: number;
-  paseoHome: string;
+  alpHome: string;
   getPid(): number | undefined;
   restart(): Promise<void>;
   close(): Promise<void>;
@@ -35,7 +35,7 @@ export interface IsolatedHostDaemonOptions {
     enabled: boolean;
     endpoint?: string;
   };
-  paseoHome?: string;
+  alpHome?: string;
   preserveHome?: boolean;
   publishedVersion?: string;
 }
@@ -72,7 +72,7 @@ export async function getAvailableHostDaemonPort(): Promise<number> {
 async function waitForServer(
   port: number,
   child: ChildProcess,
-  identity: { serverId: string; paseoHome: string },
+  identity: { serverId: string; alpHome: string },
   published: boolean,
 ): Promise<void> {
   const deadline = Date.now() + 90_000;
@@ -85,7 +85,7 @@ async function waitForServer(
       );
     }
     try {
-      const serverId = await readServerId(port, identity.paseoHome);
+      const serverId = await readServerId(port, identity.alpHome);
       if (serverId === identity.serverId) {
         if (published) await checkWebSocketUpgrade(port);
         return;
@@ -115,8 +115,8 @@ async function checkWebSocketUpgrade(port: number): Promise<void> {
  * on a password-protected daemon; the daemon accepts the local credential it
  * writes into its home before listening, as the CLI does for local status.
  */
-async function readServerId(port: number, paseoHome: string): Promise<string> {
-  const localCredential = await readFile(path.join(paseoHome, "local-credential"), "utf8").then(
+async function readServerId(port: number, alpHome: string): Promise<string> {
+  const localCredential = await readFile(path.join(alpHome, "local-credential"), "utf8").then(
     (token) => token.trim(),
     () => null,
   );
@@ -160,11 +160,11 @@ export async function startIsolatedHostDaemon(
   const metroPort = process.env.E2E_METRO_PORT;
   if (!metroPort) throw new Error("E2E_METRO_PORT is required to start an isolated host daemon");
 
-  const paseoHome =
-    options.paseoHome ?? (await mkdtemp(path.join(tmpdir(), "paseo-e2e-secondary-host-")));
+  const alpHome =
+    options.alpHome ?? (await mkdtemp(path.join(tmpdir(), "alp-e2e-secondary-host-")));
   let publishedPackageRoot: string | null = null;
   if (options.publishedVersion) {
-    publishedPackageRoot = await mkdtemp(path.join(tmpdir(), "paseo-e2e-published-server-"));
+    publishedPackageRoot = await mkdtemp(path.join(tmpdir(), "alp-e2e-published-server-"));
     await writeFile(
       path.join(publishedPackageRoot, "package.json"),
       `${JSON.stringify({ private: true })}\n`,
@@ -190,7 +190,7 @@ export async function startIsolatedHostDaemon(
       );
     } catch (error) {
       if (!options.preserveHome) {
-        await rm(paseoHome, { recursive: true, force: true });
+        await rm(alpHome, { recursive: true, force: true });
       }
       await rm(publishedPackageRoot, { recursive: true, force: true });
       throw error;
@@ -201,7 +201,7 @@ export async function startIsolatedHostDaemon(
     : options.config;
   if (config) {
     await writeFile(
-      path.join(paseoHome, "config.json"),
+      path.join(alpHome, "config.json"),
       `${JSON.stringify({ version: 1, ...config })}\n`,
     );
   }
@@ -219,7 +219,7 @@ export async function startIsolatedHostDaemon(
         "daemon",
         "stop",
         "--home",
-        paseoHome,
+        alpHome,
         "--force",
       ],
       { timeout: 30_000 },
@@ -232,7 +232,7 @@ export async function startIsolatedHostDaemon(
       env: withDisabledE2ESpeechEnv({
         ...process.env,
         ...options.environment,
-        ALP_HOME: paseoHome,
+        ALP_HOME: alpHome,
         ALP_SERVER_ID: serverId,
         ALP_LISTEN: `127.0.0.1:${port}`,
         ALP_CORS_ORIGINS: `http://localhost:${metroPort}`,
@@ -259,7 +259,7 @@ export async function startIsolatedHostDaemon(
     });
 
     try {
-      await waitForServer(port, spawned, { serverId, paseoHome }, Boolean(publishedPackageRoot));
+      await waitForServer(port, spawned, { serverId, alpHome }, Boolean(publishedPackageRoot));
       return spawned;
     } catch (error) {
       throw new Error(
@@ -291,7 +291,7 @@ export async function startIsolatedHostDaemon(
   } catch (error) {
     await stopDaemon();
     if (!options.preserveHome) {
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
     }
     if (publishedPackageRoot) {
       await rm(publishedPackageRoot, { recursive: true, force: true });
@@ -303,7 +303,7 @@ export async function startIsolatedHostDaemon(
   return {
     serverId,
     port,
-    paseoHome,
+    alpHome,
     getPid: () => child?.pid,
     restart: async () => {
       if (closed) throw new Error(`Cannot restart closed isolated daemon ${serverId}`);
@@ -314,7 +314,7 @@ export async function startIsolatedHostDaemon(
       if (closed) return;
       await stopDaemon();
       if (!options.preserveHome) {
-        await rm(paseoHome, { recursive: true, force: true });
+        await rm(alpHome, { recursive: true, force: true });
       }
       if (publishedPackageRoot) {
         await rm(publishedPackageRoot, { recursive: true, force: true });

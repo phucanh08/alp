@@ -3,8 +3,8 @@
  *
  * React Native reports an error thrown out of a press handler, timer, animation frame, or
  * microtask to its global handler as fatal: debug builds show a red screen and release builds
- * terminate. Browsers only log the same error. Paseo names every frame of plugin code with a
- * `paseo-plugin://` source URL, and the global handler logs errors whose stack has such a frame
+ * terminate. Browsers only log the same error. Alp names every frame of plugin code with a
+ * `alp-plugin://` source URL, and the global handler logs errors whose stack has such a frame
  * instead of forwarding them as fatal.
  */
 
@@ -21,10 +21,10 @@ interface PluginInstallation {
   pluginId: string;
 }
 
-const PLUGIN_SOURCE_SCHEME = "paseo-plugin://";
-const PLUGIN_FRAME = /paseo-plugin:\/\/([^\s():]+)/;
+const PLUGIN_SOURCE_SCHEME = "alp-plugin://";
+const PLUGIN_FRAME = /alp-plugin:\/\/([^\s():]+)/;
 // Shared across module instances, so a reloaded module does not wrap the handler again.
-const CONTAINING_HANDLER = Symbol.for("paseo.plugins.containingErrorHandler");
+const CONTAINING_HANDLER = Symbol.for("alp.plugins.containingErrorHandler");
 const NativeFunction = globalThis.Function;
 
 /**
@@ -89,7 +89,7 @@ function createTaggingFunction(sourceUrl: string): FunctionConstructor {
 }
 
 /**
- * The plugin of the innermost `paseo-plugin://` frame: `<server>/<plugin>` for code Paseo
+ * The plugin of the innermost `alp-plugin://` frame: `<server>/<plugin>` for code Alp
  * evaluated, or the host part of a URL the plugin wrote itself.
  */
 function findPluginInStack(error: unknown): string | null {

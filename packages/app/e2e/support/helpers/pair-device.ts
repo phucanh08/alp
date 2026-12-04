@@ -25,7 +25,7 @@ export async function prepareLocalPairingHost(
   additionalHosts: PairingHostInput[] = [],
 ): Promise<void> {
   await page.addInitScript((localServerId) => {
-    (window as unknown as { paseoDesktop: unknown }).paseoDesktop = {
+    (window as unknown as { alpDesktop: unknown }).alpDesktop = {
       platform: "darwin",
       invoke: async (command: string) => {
         if (command === "desktop_daemon_status") {
@@ -53,7 +53,7 @@ export async function prepareLocalPairingHost(
       events: { on: async () => () => undefined },
       opener: {
         openUrl: async (url: string) => {
-          localStorage.setItem("@paseo:e2e-opened-url", url);
+          localStorage.setItem("@alp:e2e-opened-url", url);
         },
       },
     };
@@ -526,7 +526,7 @@ export async function expectRelayConsent(page: Page): Promise<void> {
   const modal = page.getByTestId("devices-relay-pairing");
   await expect(modal.getByText("Enable relay?", { exact: true })).toBeVisible();
   await expect(modal.getByText(/end-to-end encrypted/)).toBeVisible();
-  await expect(modal.getByRole("link", { name: "Read how Paseo relay works" })).toBeVisible();
+  await expect(modal.getByRole("link", { name: "Read how Alp relay works" })).toBeVisible();
   await expect(modal.getByText(/TCP, Tailscale, or another VPN/)).toBeVisible();
   await expect(modal.getByRole("img", { name: "Pairing QR code" })).toHaveCount(0);
   await expect(modal.getByRole("textbox", { name: "Pairing link" })).toHaveCount(0);
@@ -568,9 +568,9 @@ export async function closePairDeviceModal(page: Page): Promise<void> {
 
 export async function reloadAndOpenPairDevice(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const nonce = localStorage.getItem("@paseo:e2e-seed-nonce");
+    const nonce = localStorage.getItem("@alp:e2e-seed-nonce");
     if (!nonce) throw new Error("Expected e2e seed nonce");
-    localStorage.setItem("@paseo:e2e-disable-default-seed-once", nonce);
+    localStorage.setItem("@alp:e2e-disable-default-seed-once", nonce);
   });
   await page.reload();
   await openPairDeviceModal(page);
@@ -599,9 +599,9 @@ export async function retryRelayAndExpectFailure(
 
 export async function openPairDeviceFromHome(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const nonce = localStorage.getItem("@paseo:e2e-seed-nonce");
+    const nonce = localStorage.getItem("@alp:e2e-seed-nonce");
     if (!nonce) throw new Error("Expected e2e seed nonce");
-    localStorage.setItem("@paseo:e2e-disable-default-seed-once", nonce);
+    localStorage.setItem("@alp:e2e-disable-default-seed-once", nonce);
   });
   await page.goto("/open-project");
   await page.getByTestId("open-project-pair-device").click();
@@ -610,9 +610,7 @@ export async function openPairDeviceFromHome(page: Page): Promise<void> {
 
 export async function expectRelayUpdateRequired(page: Page): Promise<void> {
   const modal = page.getByTestId("devices-relay-pairing");
-  await expect(
-    modal.getByText("Update the host to enable relay from Paseo Desktop."),
-  ).toBeVisible();
+  await expect(modal.getByText("Update the host to enable relay from Alp Desktop.")).toBeVisible();
   await expect(modal.getByRole("button", { name: "Enable relay", exact: true })).toHaveCount(0);
   await expect(modal.getByRole("textbox", { name: "Pairing link" })).toHaveCount(0);
 }
@@ -648,9 +646,9 @@ export async function switchPairDeviceToHost(page: Page, serverId: string): Prom
 }
 
 export async function openRelaySecurityDocs(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Read how Paseo relay works" }).click();
+  await page.getByRole("link", { name: "Read how Alp relay works" }).click();
   await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("@paseo:e2e-opened-url")))
+    .poll(() => page.evaluate(() => localStorage.getItem("@alp:e2e-opened-url")))
     .toBe("https://paseo.sh/docs/security");
 }
 

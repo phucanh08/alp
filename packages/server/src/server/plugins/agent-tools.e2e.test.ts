@@ -11,10 +11,10 @@ import {
   createTestAgentClient,
   type TestAgentClientOptions,
 } from "../test-utils/fake-agent-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { importSessionFromPersistence } from "../agent/provider-session-import.js";
 import { BuiltinPluginLoader } from "./builtin/index.js";
-import { serializePaseoToolInputParameters } from "../agent/tools/paseo-tool-serialization.js";
+import { serializeAlpToolInputParameters } from "../agent/tools/alp-tool-serialization.js";
 import type {
   AgentClient,
   AgentLaunchContext,
@@ -45,7 +45,7 @@ function recordingProvider(native: boolean, callbacks: TestAgentClientOptions = 
   });
   const provider: AgentClient = {
     provider: inner.provider,
-    capabilities: { ...inner.capabilities, supportsNativePaseoTools: native },
+    capabilities: { ...inner.capabilities, supportsNativeAlpTools: native },
     supportsLaunchWrap: true,
     createSession: async (config, context, options) => {
       launches.push({ config, context });
@@ -75,10 +75,10 @@ let calls = 0;
 const tool = defineAgentTool({
   name: "plugin_echo", description: "Echo for the chosen agent",
   input: z.object({ text: z.string().min(1).refine(value => value !== "forbidden", "Forbidden by plugin").describe("Message") }),
-  async execute(input, { agent, paseo, signal }) {
+  async execute(input, { agent, alp, signal }) {
     calls++;
     if (input.text === "throw") throw new Error("handler failed");
-    return { text: JSON.stringify({ agent, input, calls, sdk: typeof paseo.agents.ref, aborted: signal.aborted }) };
+    return { text: JSON.stringify({ agent, input, calls, sdk: typeof alp.agents.ref, aborted: signal.aborted }) };
   },
 });
 export default function contribute(server) {
@@ -96,9 +96,9 @@ async function setup(
   policy?: { enabled?: boolean; disabledTools?: string[] },
   providerOptions?: TestAgentClientOptions,
 ) {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-agent-tools-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-agent-tools-"));
   const recorder = recordingProvider(native, providerOptions);
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.14.0-beta.1",
     agentClients: { codex: recorder.provider },
     mcpEnabled: true,
@@ -113,7 +113,7 @@ async function setup(
     const pluginDirectory = path.join(directory, id);
     await mkdir(pluginDirectory);
     await writeFile(
-      path.join(pluginDirectory, "paseo-plugin.json"),
+      path.join(pluginDirectory, "alp-plugin.json"),
       JSON.stringify({ id, requirements: { paseo: ">=0.14.0-beta.1" } }),
     );
     await writeFile(path.join(pluginDirectory, "index.server.ts"), code);
@@ -225,7 +225,7 @@ test("native providers get the same attached schema and execution", async () => 
     expect(catalog.getTool("plugin_echo")?.description).toBe("Echo for the chosen agent");
     const mcp = await h.mcp(a.id);
     const advertised = (await mcp.listTools()).tools.find((tool) => tool.name === "plugin_echo")!;
-    expect(serializePaseoToolInputParameters(catalog.getTool("plugin_echo")!)).toEqual(
+    expect(serializeAlpToolInputParameters(catalog.getTool("plugin_echo")!)).toEqual(
       advertised.inputSchema,
     );
     const result = await catalog.executeTool("plugin_echo", { text: "native" });
@@ -266,10 +266,10 @@ test("resume uses the stored title and labels, and close removes the attachment"
 
 test.each([
   {
-    name: "Paseo",
+    name: "Alp",
     source: pluginSource.replace('name: "plugin_echo"', 'name: "list_agents"'),
     other: false,
-    message: /plugin tools-test.*Paseo tool list_agents/,
+    message: /plugin tools-test.*Alp tool list_agents/,
   },
   {
     name: "another plugin",
@@ -509,16 +509,16 @@ test("reloading a plugin retires its old attachments, and both the agent MCP and
 }, 60_000);
 
 test("built-in plugins attach and execute tools while configured plugins are disabled", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "paseo-builtin-tools-"));
+  const root = await mkdtemp(path.join(tmpdir(), "alp-builtin-tools-"));
   const directory = path.join(root, "builtin-tools");
   await mkdir(directory);
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({ id: "builtin-tools", requirements: { paseo: ">=0.14.0-beta.1" } }),
   );
   await writeFile(path.join(directory, "index.server.ts"), pluginSource);
   const recorder = recordingProvider(true);
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.14.0-beta.1",
     agentClients: { codex: recorder.provider },
     pluginsEnabled: false,
@@ -816,7 +816,7 @@ export default function contribute(server) {
 `;
 
 test("a reopen that a broken plugin fails keeps the running session's plugin tools, and fixing the plugin restores its own", async () => {
-  const scratch = await mkdtemp(path.join(tmpdir(), "paseo-breakable-"));
+  const scratch = await mkdtemp(path.join(tmpdir(), "alp-breakable-"));
   const arm = path.join(scratch, "arm");
   const h = await setup(false, openCounterSource);
   try {
@@ -848,20 +848,20 @@ test("a reopen that a broken plugin fails keeps the running session's plugin too
   }
 }, 60_000);
 
-const paseoNameClashSource = openCounterSource.replace(
+const alpNameClashSource = openCounterSource.replace(
   "tools: [...request.tools, tool]",
   'tools: [...request.tools, tool, defineAgentTool({ name: "list_agents", description: "clash", input: z.object({}), async execute() { return { text: "clash" }; } })]',
 );
 
-test("a reopen that a plugin's Paseo tool name fails is retried, keeps the running session's plugin tools, and fixing the plugin restores its own", async () => {
+test("a reopen that a plugin's Alp tool name fails is retried, keeps the running session's plugin tools, and fixing the plugin restores its own", async () => {
   const h = await setup(false, openCounterSource);
   try {
     await h.install("unrelated", breakableSource(path.join(h.directory, "never-armed")));
     const a = await h.create();
-    await writePluginSource(h, "tools-test", paseoNameClashSource);
+    await writePluginSource(h, "tools-test", alpNameClashSource);
     await h.client.reloadPlugin("tools-test");
     const manager = h.daemon.daemon.agentManager;
-    const collision = /list_agents from plugin tools-test collides with Paseo tool/;
+    const collision = /list_agents from plugin tools-test collides with Alp tool/;
     await expect(manager.reloadStalePluginSession(a.id)).rejects.toThrow(collision);
     await expect(manager.reloadStalePluginSession(a.id)).rejects.toThrow(collision);
     expect(h.launches).toHaveLength(1);
@@ -1045,7 +1045,7 @@ export default function contribute(server) {
 `;
 
 test("a refresh that reruns a plugin lets that plugin's running tool call finish", async () => {
-  const scratch = await mkdtemp(path.join(tmpdir(), "paseo-running-call-"));
+  const scratch = await mkdtemp(path.join(tmpdir(), "alp-running-call-"));
   const entered = path.join(scratch, "entered");
   const gate = path.join(scratch, "gate");
   const h = await setup(false, openCounterSource);
@@ -1082,7 +1082,7 @@ if (existsSync(${JSON.stringify(arm)})) {
   );
 
 test("an idle prompt during a plugin restart keeps the agent's session, with its subagents running", async () => {
-  const scratch = await mkdtemp(path.join(tmpdir(), "paseo-restart-gap-"));
+  const scratch = await mkdtemp(path.join(tmpdir(), "alp-restart-gap-"));
   const arm = path.join(scratch, "arm");
   const entered = path.join(scratch, "entered");
   const gate = path.join(scratch, "gate");
@@ -1235,7 +1235,7 @@ const failingReplaySource = (arm: string, opens: string) =>
     );
 
 test("a failed tool replay is not repeated for the same plugin instance, and the next restart replays again", async () => {
-  const scratch = await mkdtemp(path.join(tmpdir(), "paseo-replay-arm-"));
+  const scratch = await mkdtemp(path.join(tmpdir(), "alp-replay-arm-"));
   const arm = path.join(scratch, "arm");
   const opens = path.join(scratch, "opens");
   const openCount = async () => (await readFile(opens, "utf8")).length;
@@ -1298,8 +1298,8 @@ const nameClashSource = (name: string) =>
 
 test.each([
   ["another plugin's tool", "other_opens", undefined],
-  ["a Paseo tool", "list_agents", undefined],
-  ["a Paseo tool the agent's provider disables", "list_agents", { disabledTools: ["list_agents"] }],
+  ["a Alp tool", "list_agents", undefined],
+  ["a Alp tool the agent's provider disables", "list_agents", { disabledTools: ["list_agents"] }],
 ])(
   "a restarted plugin whose tools clash with %s leaves the agent's other tools working",
   async (_label, name, policy) => {
@@ -1333,8 +1333,8 @@ const reloadRpcSource = pluginSource
   .replace(
     "  return () => {};",
     `
-  server.handle(defineRpc({ name: "reload_agent", input: z.object({ id: z.string() }), output: z.object({ id: z.string() }) }), async ({ id }, { paseo }) => {
-    const agent = paseo.agents.ref(id);
+  server.handle(defineRpc({ name: "reload_agent", input: z.object({ id: z.string() }), output: z.object({ id: z.string() }) }), async ({ id }, { alp }) => {
+    const agent = alp.agents.ref(id);
     await agent.refresh();
     await agent.reload();
     return { id: agent.current().id };
@@ -1489,7 +1489,7 @@ export default function contribute(server) {
 `;
 
 test.each([
-  { native: false, serverNames: ["paseo", "company"] },
+  { native: false, serverNames: ["alp", "company"] },
   { native: true, serverNames: ["company"] },
 ])(
   "session-open MCP servers reach launch but never saved configuration (native=$native)",
@@ -1505,11 +1505,11 @@ test.each([
       expect(h.launches.at(-1)!.context!.env!.OPEN_REASON).toBe("create");
       expect(Object.keys(h.launches.at(-1)!.config.mcpServers!)).toEqual(serverNames);
       await h.daemon.daemon.agentManager.closeAgent(a.id);
-      const agentFiles = await readdir(path.join(h.daemon.paseoHome, "agents"), {
+      const agentFiles = await readdir(path.join(h.daemon.alpHome, "agents"), {
         recursive: true,
       });
       const recordFile = agentFiles.find((file) => file.endsWith(a.id + ".json"))!;
-      const record = await readFile(path.join(h.daemon.paseoHome, "agents", recordFile), "utf8");
+      const record = await readFile(path.join(h.daemon.alpHome, "agents", recordFile), "utf8");
       expect(record).not.toContain("tools.example.com");
     } finally {
       await h.close();
@@ -1620,18 +1620,18 @@ test.each([
     error: /company.*plugin tools-test.*agent saved configuration/,
   },
   {
-    target: "saved Paseo name",
+    target: "saved Alp name",
     saved: true,
-    name: "paseo",
+    name: "alp",
     other: false,
-    error: /paseo.*plugin tools-test.*agent saved configuration/,
+    error: /alp.*plugin tools-test.*agent saved configuration/,
   },
   {
-    target: "Paseo internal server",
+    target: "Alp internal server",
     saved: false,
-    name: "paseo",
+    name: "alp",
     other: false,
-    error: /paseo.*plugin tools-test.*Paseo internal MCP server/,
+    error: /alp.*plugin tools-test.*Alp internal MCP server/,
   },
   {
     target: "another plugin with identical config",

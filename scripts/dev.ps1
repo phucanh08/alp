@@ -16,12 +16,12 @@ if (-not $env:ALP_HOME) {
         $env:ALP_HOME = "$env:USERPROFILE\.alp-$WorktreeName"
         New-Item -ItemType Directory -Force -Path $env:ALP_HOME | Out-Null
     } else {
-        $env:ALP_HOME = Join-Path ([System.IO.Path]::GetTempPath()) "paseo-dev-$([System.Guid]::NewGuid().ToString('N').Substring(0,6))"
+        $env:ALP_HOME = Join-Path ([System.IO.Path]::GetTempPath()) "alp-dev-$([System.Guid]::NewGuid().ToString('N').Substring(0,6))"
         New-Item -ItemType Directory -Force -Path $env:ALP_HOME | Out-Null
         # Register cleanup on exit
-        $TempPaseoHome = $env:ALP_HOME
+        $TempAlpHome = $env:ALP_HOME
         Register-EngineEvent PowerShell.Exiting -Action {
-            Remove-Item -Recurse -Force $TempPaseoHome -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $TempAlpHome -ErrorAction SilentlyContinue
         } | Out-Null
     }
 }
@@ -34,7 +34,7 @@ if (-not $env:ALP_LOCAL_MODELS_DIR) {
 
 Write-Host @"
 ======================================================
-  Paseo Dev (Windows)
+  Alp Dev (Windows)
 ======================================================
   Home:    $($env:ALP_HOME)
   Models:  $($env:ALP_LOCAL_MODELS_DIR)

@@ -10,7 +10,7 @@ import {
   type ToolCallDetailProjection,
 } from "@/tool-calls/detail-level/projection";
 import type { AgentMessage } from "@alp/protocol/agent-message";
-import { legacyAgentNotificationToolCall } from "@alp/protocol/paseo-tool-presentation/index";
+import { legacyAgentNotificationToolCall } from "@alp/protocol/alp-tool-presentation/index";
 import {
   isAgentToolCallItem,
   type AgentToolCallItem,

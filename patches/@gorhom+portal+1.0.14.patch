@@ -87,7 +87,7 @@ index 158e729..cd50661 100644
 -    });
 -  }
 -
-+  // Paseo patch: a changed host gets a new array, so the store can hand each host its own
++  // Alp patch: a changed host gets a new array, so the store can hand each host its own
 +  // snapshot and only the host whose portals changed renders.
 +  const portals = state[hostName];
 +  const index = portals.findIndex(item => item.name === portalName);
@@ -130,7 +130,7 @@ index 0000000..0da9a5c
 +var _reducer = require("./reducer");
 +
 +const NO_PORTALS = [];
-+// Paseo patch: portal state lives in a store, outside React state. Held in the provider's context
++// Alp patch: portal state lives in a store, outside React state. Held in the provider's context
 +// value it changed on every portal add, update and remove, and React then walked every fiber under
 +// the provider (the whole app) to find the hosts consuming it. Hosts subscribe here instead.
 +const createPortalStore = () => {
@@ -241,7 +241,7 @@ index cad5f28..51f7124 100644
 -    });
 -  }
 -
-+  // Paseo patch: a changed host gets a new array, so the store can hand each host its own
++  // Alp patch: a changed host gets a new array, so the store can hand each host its own
 +  // snapshot and only the host whose portals changed renders.
 +  const portals = state[hostName];
 +  const index = portals.findIndex(item => item.name === portalName);
@@ -275,7 +275,7 @@ index 0000000..2c94075
 +import { INITIAL_STATE } from './constants';
 +import { reducer } from './reducer';
 +const NO_PORTALS = [];
-+// Paseo patch: portal state lives in a store, outside React state. Held in the provider's context
++// Alp patch: portal state lives in a store, outside React state. Held in the provider's context
 +// value it changed on every portal add, update and remove, and React then walked every fiber under
 +// the provider (the whole app) to find the hosts consuming it. Hosts subscribe here instead.
 +export const createPortalStore = () => {
@@ -407,7 +407,7 @@ index 37f2414..1370244 100644
 -      node,
 -    });
 -  }
-+  // Paseo patch: a changed host gets a new array, so the store can hand each host its own
++  // Alp patch: a changed host gets a new array, so the store can hand each host its own
 +  // snapshot and only the host whose portals changed renders.
 +  const portals = state[hostName];
 +  const index = portals.findIndex(item => item.name === portalName);
@@ -443,7 +443,7 @@ index 0000000..4acf035
 +
 +const NO_PORTALS: Array<PortalType> = [];
 +
-+// Paseo patch: portal state lives in a store, outside React state. Held in the provider's context
++// Alp patch: portal state lives in a store, outside React state. Held in the provider's context
 +// value it changed on every portal add, update and remove, and React then walked every fiber under
 +// the provider (the whole app) to find the hosts consuming it. Hosts subscribe here instead.
 +export const createPortalStore = () => {

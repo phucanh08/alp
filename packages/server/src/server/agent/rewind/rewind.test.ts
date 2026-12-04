@@ -64,7 +64,7 @@ afterEach(async () => {
 });
 
 async function createFlakyStorage(): Promise<FlakyAgentStorage> {
-  const dir = await mkdtemp(join(tmpdir(), "paseo-rewind-storage-"));
+  const dir = await mkdtemp(join(tmpdir(), "alp-rewind-storage-"));
   storageDirs.push(dir);
   return new FlakyAgentStorage(dir, createTestLogger());
 }
@@ -94,7 +94,7 @@ async function reloadAgent(manager: AgentManager, agentId: string) {
   return manager.reconcileProviderHistory(agentId);
 }
 
-/** A conversation the provider answers, with no history before Paseo's first prompt. */
+/** A conversation the provider answers, with no history before Alp's first prompt. */
 async function createConversationHarness(options: { registry?: AgentStorage } = {}) {
   const session = new FakeRewindSession();
   session.holdTurns = false;
@@ -268,7 +268,7 @@ describe("AgentManager conversation rewind", () => {
     await harness.prompt("B");
     session.nextRewind = { kind: "unknown", applied: true };
 
-    const unknown = "Paseo could not confirm whether the conversation was rewound.";
+    const unknown = "Alp could not confirm whether the conversation was rewound.";
     await expect(manager.rewind(agentId, "B", "conversation")).rejects.toThrow(unknown);
     await expect(harness.prompt("C")).rejects.toThrow(unknown);
     await expect(manager.rewind(agentId, "A", "conversation")).rejects.toThrow(unknown);
@@ -423,7 +423,7 @@ describe("AgentManager conversation rewind", () => {
     // The provider's history still holds the rewound child; importing it must not bring it back.
     session.history.push(
       { type: "user_message", text: "C", messageId: "C" },
-      { type: "assistant_message", text: "continued outside Paseo" },
+      { type: "assistant_message", text: "continued outside Alp" },
     );
     session.historySubagentEvents = [
       {
@@ -444,7 +444,7 @@ describe("AgentManager conversation rewind", () => {
     expect(await reloadAgent(restarted, agentId)).toEqual({ kind: "appended" });
     expect((await restarted.getTimeline(agentId)).slice(-2)).toMatchObject([
       { type: "user_message", text: "C" },
-      { type: "assistant_message", text: "continued outside Paseo" },
+      { type: "assistant_message", text: "continued outside Alp" },
     ]);
 
     expect(await listed()).toEqual(["child-of-A"]);
@@ -495,7 +495,7 @@ describe("AgentManager conversation rewind", () => {
     await reloadAgent(manager, agentId);
 
     await expect(harness.prompt("C")).rejects.toThrow(
-      "Paseo could not confirm whether the conversation was rewound.",
+      "Alp could not confirm whether the conversation was rewound.",
     );
     // The reload did not wipe the conversation.
     expect((await harness.activeTexts()).slice(0, 5)).toEqual([
@@ -544,7 +544,7 @@ describe("AgentManager conversation rewind", () => {
       "B",
       "reply to B",
       "C",
-      expect.stringContaining("[System Error] Paseo could not confirm"),
+      expect.stringContaining("[System Error] Alp could not confirm"),
       "D",
       "reply to D",
     ]);
@@ -646,7 +646,7 @@ describe("AgentManager conversation rewind", () => {
     session.nextRewind = { kind: "unreported", applied: true };
 
     // Rewinding the only prompt leaves an empty history, which may also mean no replay.
-    const unknown = "Paseo could not confirm whether the conversation was rewound.";
+    const unknown = "Alp could not confirm whether the conversation was rewound.";
     await expect(manager.rewind(agentId, "A", "conversation")).rejects.toThrow(unknown);
     await expect(harness.prompt("B")).rejects.toThrow(unknown);
 

@@ -16,8 +16,8 @@ const recordsSchema = z.array(
   }),
 );
 
-export function createJsonFinishSubscriptionStore(paseoHome: string): FinishSubscriptionStore {
-  const file = join(paseoHome, "finish-subscriptions.json");
+export function createJsonFinishSubscriptionStore(alpHome: string): FinishSubscriptionStore {
+  const file = join(alpHome, "finish-subscriptions.json");
   let records: FinishSubscription[] | undefined;
   let pending = Promise.resolve();
   async function load(): Promise<FinishSubscription[]> {

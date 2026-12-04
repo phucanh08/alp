@@ -142,14 +142,14 @@ describe("device-display formatting", () => {
     expect(formatDeviceDetail(legacy)).toBeNull();
 
     const hub = makeSession({
-      name: "Paseo Hub",
+      name: "Alp Hub",
       clientType: "hub",
       appKind: "hub",
       appVersion: null,
       transport: "hub",
       authMethod: "hub",
     });
-    expect(formatSessionTitle(hub, t)).toBe("Paseo Hub");
+    expect(formatSessionTitle(hub, t)).toBe("Alp Hub");
     expect(formatSessionHint(hub, null, t)).toBe("Hub");
     expect(formatDeviceDetail(hub)).toBeNull();
     expect(formatAppDetail(hub, t)).toBe("Hub");

@@ -104,7 +104,7 @@ describe("STTManager", () => {
     try {
       writeFileSync(path.join(home, "config.json"), JSON.stringify(params.persisted ?? {}));
       const result = resolveSpeechConfig({
-        paseoHome: home,
+        alpHome: home,
         env: params.env ?? {},
         persisted: loadPersistedConfig(home),
       });

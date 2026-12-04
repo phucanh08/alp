@@ -23,7 +23,7 @@ exec codex "$@"
 `,
       );
       const context = await createDaemonTestContext({
-        paseoHomeRoot: path.join(root, "home"),
+        alpHomeRoot: path.join(root, "home"),
         providerOverrides: {
           codex: { command: ["sh", wrapper, path.join(root, "version-started")] },
         },

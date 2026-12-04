@@ -22,7 +22,7 @@ interface Fixture {
 let fixture: Fixture | undefined;
 
 beforeEach(async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-v2-pending-approval-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-v2-pending-approval-"));
   const service = await ScriptedOpenCodeService.start();
   const client = new OpenCodeV2AgentClient({
     logger: createTestLogger(),
@@ -42,7 +42,7 @@ afterEach(async () => {
   fixture = undefined;
 }, 60_000);
 
-/** Starts a shell call that OpenCode holds for approval, and waits until Paseo lists it. */
+/** Starts a shell call that OpenCode holds for approval, and waits until Alp lists it. */
 async function startApprovalTurn(): Promise<{
   session: AgentSession;
   turnId: string;

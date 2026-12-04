@@ -166,7 +166,7 @@ assert.ok(
   size.rows > PARK_ROW && size.columns > WRITE_COLUMN,
   `Terminal too small: ${JSON.stringify(size)}`,
 );
-const scriptPath = resolve(fixtureDir, "paseo-terminal-overhang.sh");
+const scriptPath = resolve(fixtureDir, "alp-terminal-overhang.sh");
 writeFileSync(scriptPath, fixtureScript());
 await runCommand(`sh ${scriptPath}`);
 

@@ -26,7 +26,7 @@
         "content": [
           {
             "type": "text",
-            "text": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_UPSTREAM_OK\n\nSession: /tmp/paseo-edxeth-fixture/foreground/child-session.jsonl\nResume: pi --session /tmp/paseo-edxeth-fixture/foreground/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish."
+            "text": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_UPSTREAM_OK\n\nSession: /tmp/alp-edxeth-fixture/foreground/child-session.jsonl\nResume: pi --session /tmp/alp-edxeth-fixture/foreground/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish."
           }
         ],
         "details": {
@@ -45,7 +45,7 @@
           "contextTokens": 1777,
           "contextWindow": 372000,
           "summary": "ALP_EDXETH_UPSTREAM_OK",
-          "sessionFile": "/tmp/paseo-edxeth-fixture/foreground/child-session.jsonl"
+          "sessionFile": "/tmp/alp-edxeth-fixture/foreground/child-session.jsonl"
         }
       },
       "isError": false
@@ -97,7 +97,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_UPSTREAM_OK\n\nSession: /tmp/paseo-edxeth-fixture/foreground/child-session.jsonl\nResume: pi --session /tmp/paseo-edxeth-fixture/foreground/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish."
+          "text": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_UPSTREAM_OK\n\nSession: /tmp/alp-edxeth-fixture/foreground/child-session.jsonl\nResume: pi --session /tmp/alp-edxeth-fixture/foreground/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish."
         }
       ],
       "details": {
@@ -116,7 +116,7 @@
         "contextTokens": 1777,
         "contextWindow": 372000,
         "summary": "ALP_EDXETH_UPSTREAM_OK",
-        "sessionFile": "/tmp/paseo-edxeth-fixture/foreground/child-session.jsonl"
+        "sessionFile": "/tmp/alp-edxeth-fixture/foreground/child-session.jsonl"
       },
       "isError": false,
       "timestamp": 1792587924671

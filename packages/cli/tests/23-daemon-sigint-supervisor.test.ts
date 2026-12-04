@@ -10,16 +10,16 @@ import { setTimeout as delay } from "node:timers/promises";
 import { WebSocket } from "ws";
 import { DaemonClient, type WebSocketLike } from "@alp/client/internal/daemon-client";
 import { readDaemonInstance } from "@alp/server/daemon-control";
-import { runLocalPaseo } from "./helpers/local-cli.ts";
+import { runLocalAlp } from "./helpers/local-cli.ts";
 import { getAvailablePort } from "./helpers/network.ts";
 
-const paseoHome = await mkdtemp(join(tmpdir(), "paseo-sigint-supervisor-"));
-const cwd = join(paseoHome, "workspace");
-const eventsPath = join(paseoHome, "acp-events.jsonl");
+const alpHome = await mkdtemp(join(tmpdir(), "alp-sigint-supervisor-"));
+const cwd = join(alpHome, "workspace");
+const eventsPath = join(alpHome, "acp-events.jsonl");
 const resumePrompt = "Continue the interrupted test.";
 const watchDependencies = process.argv.includes("--dev-watch");
 const env = {
-  ALP_HOME: paseoHome,
+  ALP_HOME: alpHome,
   ALP_NODE_INSPECT: "0",
   ALP_RELAY_ENABLED: "false",
   ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
@@ -67,8 +67,8 @@ async function startSupervisor() {
         ...Object.fromEntries(
           Object.entries(process.env).filter(([key]) => !key.startsWith("ALP_")),
         ),
-        HOME: paseoHome,
-        USERPROFILE: paseoHome,
+        HOME: alpHome,
+        USERPROFILE: alpHome,
         ...env,
         ALP_LISTEN: host,
         CI: "true",
@@ -83,8 +83,7 @@ async function startSupervisor() {
     url: `ws://${host}/ws`,
     clientId: "sigint-supervisor-test",
     appVersion: "0.17.0-beta.1",
-    localCredential: async () =>
-      (await readFile(join(paseoHome, "local-credential"), "utf8")).trim(),
+    localCredential: async () => (await readFile(join(alpHome, "local-credential"), "utf8")).trim(),
     webSocketFactory: (url, options) => new WebSocket(url, options) as unknown as WebSocketLike,
     reconnect: { enabled: false },
   });
@@ -120,7 +119,7 @@ async function startSupervisor() {
     await Promise.race([
       waitFor(
         async () => {
-          const instance = await readDaemonInstance(paseoHome);
+          const instance = await readDaemonInstance(alpHome);
           if (instance?.listen === host) return instance;
         },
         "supervisor did not publish its owned endpoint",
@@ -164,9 +163,9 @@ async function interruptForeground(daemon: Awaited<ReturnType<typeof startSuperv
     assert.deepEqual(exit, [0, null], daemon.output());
   }
   await waitFor(async () => {
-    if (!(await readDaemonInstance(paseoHome))) return true;
+    if (!(await readDaemonInstance(alpHome))) return true;
   }, "supervisor did not release its PID lock");
-  const log = await readFile(join(paseoHome, "daemon.log"), "utf8");
+  const log = await readFile(join(alpHome, "daemon.log"), "utf8");
   assert(!log.includes("Forcing shutdown - HTTP server didn't close in time"), log.slice(-4000));
   return log;
 }
@@ -176,7 +175,7 @@ try {
   await mkdir(cwd);
   const provider = join(import.meta.dirname, "helpers", "supervisor-acp.cjs");
   await writeFile(
-    join(paseoHome, "config.json"),
+    join(alpHome, "config.json"),
     JSON.stringify({
       version: 1,
       agents: {
@@ -296,8 +295,8 @@ try {
   throw error;
 } finally {
   await daemon?.client.close();
-  if (await readDaemonInstance(paseoHome)) {
-    await runLocalPaseo(["daemon", "stop", "--home", paseoHome, "--force"], env);
+  if (await readDaemonInstance(alpHome)) {
+    await runLocalAlp(["daemon", "stop", "--home", alpHome, "--force"], env);
   }
-  await rm(paseoHome, { recursive: true, force: true });
+  await rm(alpHome, { recursive: true, force: true });
 }

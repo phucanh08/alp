@@ -237,15 +237,15 @@ describe("main app session permissions", () => {
     expect(
       resolveAppTrustedOrigin({
         isPackaged: true,
-        appScheme: "paseo",
+        appScheme: "alp",
         devServerUrl: "http://localhost:8081",
       }),
-    ).toBe("paseo://app");
+    ).toBe("alp://app");
 
     expect(
       resolveAppTrustedOrigin({
         isPackaged: false,
-        appScheme: "paseo",
+        appScheme: "alp",
         devServerUrl: "http://localhost:8081/chat",
       }),
     ).toBe("http://localhost:8081");
@@ -253,7 +253,7 @@ describe("main app session permissions", () => {
     expect(
       resolveAppTrustedOrigin({
         isPackaged: false,
-        appScheme: "paseo",
+        appScheme: "alp",
         devServerUrl: "not-a-valid-url",
       }),
     ).toBeNull();
@@ -263,21 +263,21 @@ describe("main app session permissions", () => {
     const fake = createFakeSession();
     const appWindow = { getType: () => "window" };
 
-    installAppSessionPermissions(fake.session, { trustedOrigin: "paseo://app" });
+    installAppSessionPermissions(fake.session, { trustedOrigin: "alp://app" });
 
-    // Electron passes requestingOrigin with a trailing slash (e.g. "paseo://app/").
+    // Electron passes requestingOrigin with a trailing slash (e.g. "alp://app/").
     expect(
-      fake.check(appWindow, "media", "paseo://app/", {
+      fake.check(appWindow, "media", "alp://app/", {
         isMainFrame: true,
-        requestingUrl: "paseo://app/chat",
+        requestingUrl: "alp://app/chat",
         mediaType: "audio",
       }),
     ).toBe(true);
     expect(
       fake.request(appWindow, "media", {
         isMainFrame: true,
-        requestingUrl: "paseo://app/chat",
-        securityOrigin: "paseo://app/",
+        requestingUrl: "alp://app/chat",
+        securityOrigin: "alp://app/",
         mediaTypes: ["audio"],
       }),
     ).toBe(true);
@@ -289,16 +289,16 @@ describe("main app session permissions", () => {
       "fullscreen",
     ]) {
       expect(
-        fake.check(appWindow, permission, "paseo://app/", {
+        fake.check(appWindow, permission, "alp://app/", {
           isMainFrame: true,
-          requestingUrl: "paseo://app/chat",
+          requestingUrl: "alp://app/chat",
         }),
       ).toBe(true);
       expect(
         fake.request(appWindow, permission, {
           isMainFrame: true,
-          requestingUrl: "paseo://app/chat",
-          securityOrigin: "paseo://app/",
+          requestingUrl: "alp://app/chat",
+          securityOrigin: "alp://app/",
         }),
       ).toBe(true);
     }
@@ -427,8 +427,8 @@ describe("main app session permissions", () => {
   it("is idempotent when installed twice on the app session", () => {
     const fake = createFakeSession();
 
-    installAppSessionPermissions(fake.session, { trustedOrigin: "paseo://app" });
-    installAppSessionPermissions(fake.session, { trustedOrigin: "paseo://app" });
+    installAppSessionPermissions(fake.session, { trustedOrigin: "alp://app" });
+    installAppSessionPermissions(fake.session, { trustedOrigin: "alp://app" });
 
     expect(fake.session.setPermissionCheckHandler).toHaveBeenCalledTimes(1);
     expect(fake.session.setPermissionRequestHandler).toHaveBeenCalledTimes(1);

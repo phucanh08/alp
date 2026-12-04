@@ -21,7 +21,7 @@ export function structuredOutput(input: unknown) {
             part.state.status !== "completed"
           )
             continue;
-          const result = part.state.metadata?.paseoStructuredOutput;
+          const result = part.state.metadata?.alpStructuredOutput;
           if (result === undefined) continue;
           if (!validate(result))
             throw new Error(

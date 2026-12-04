@@ -1,7 +1,7 @@
 {
   "name": "@alp/protocol",
   "version": "0.19.1",
-  "description": "Paseo shared protocol schemas and wire types",
+  "description": "Alp shared protocol schemas and wire types",
   "license": "Apache-2.0",
   "files": [
     "dist",

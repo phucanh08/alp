@@ -1,4 +1,4 @@
-import type { PaseoAgentBackgroundWorkItem as AgentBackgroundWorkItem } from "@alp/client";
+import type { AlpAgentBackgroundWorkItem as AgentBackgroundWorkItem } from "@alp/client";
 
 interface Port {
   list(): Promise<AgentBackgroundWorkItem[]>;

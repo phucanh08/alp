@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const INTERNAL_PREFIX = "/_internal/opencode";
 
-export default async function paseoPlugin(input, options) {
+export default async function alpPlugin(input, options) {
   const request = async (pathname, init) => {
     const response = await fetch(new URL(pathname, options.baseUrl), {
       ...init,
@@ -14,7 +14,7 @@ export default async function paseoPlugin(input, options) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const detail = formatErrorDetail(payload.issues ?? payload.details);
-      const message = payload.error ?? `Paseo OpenCode bridge failed: ${response.status}`;
+      const message = payload.error ?? `Alp OpenCode bridge failed: ${response.status}`;
       const error = new Error(detail ? `${message}: ${detail}` : message);
       error.status = response.status;
       if (detail) error.details = detail;
@@ -60,7 +60,7 @@ export default async function paseoPlugin(input, options) {
         return {
           title: definition.title,
           output: formatToolResult(result),
-          metadata: { paseoTool: definition.name },
+          metadata: { alpTool: definition.name },
         };
       },
     };
@@ -94,7 +94,7 @@ function formatErrorDetail(details) {
 }
 
 function logPluginError(stage, context, error) {
-  console.error(`[paseo-opencode-plugin] ${stage} failed`, {
+  console.error(`[alp-opencode-plugin] ${stage} failed`, {
     ...context,
     error: error instanceof Error ? error.message : String(error),
   });

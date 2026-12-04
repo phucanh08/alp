@@ -7,7 +7,7 @@ import {
 import type { HelloClientInfo, HelloClientPlatform } from "@alp/protocol/daemon-clients";
 import {
   waitForDaemonReady,
-  resolvePaseoHome,
+  resolveAlpHome,
   type DaemonInstance,
   readLocalCredentialForTarget,
 } from "@alp/server/daemon-files";
@@ -29,11 +29,11 @@ export interface ConnectOptions {
   instance?: DaemonInstance;
   preferLocalCredential?: boolean;
 }
-export function resolveClientPaseoHome(
+export function resolveClientAlpHome(
   target: DaemonTarget,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  return target.kind === "instance" ? target.home : resolvePaseoHome(env);
+  return target.kind === "instance" ? target.home : resolveAlpHome(env);
 }
 export function defaultConnectTimeout(target: DaemonTarget, directTimeout = 15_000): number {
   if (target.kind === "endpoint") {
@@ -75,7 +75,7 @@ function describeConnectionRemedy(code: string, target: DaemonTarget, message: s
   if (code === "AUTH_FAILED")
     return "The daemon rejected the password. Check ALP_PASSWORD and retry.";
   if (target.kind === "instance")
-    return `Start with: paseo daemon start --home ${JSON.stringify(target.home)}`;
+    return `Start with: alp daemon start --home ${JSON.stringify(target.home)}`;
   const tlsUrl =
     message === "Unexpected server response: 400" ? tlsUrlForBareHost(target.host.trim()) : null;
   if (tlsUrl)
@@ -257,7 +257,7 @@ async function connectSelectedDaemon(options: ConnectOptions): Promise<DaemonCli
             instance: options.instance,
           })
         ).listen;
-  const home = resolveClientPaseoHome(options.target);
+  const home = resolveClientAlpHome(options.target);
   const credential = resolveDaemonCredential(host, home, {
     preferLocalCredential: options.preferLocalCredential,
   });

@@ -8,7 +8,7 @@ let count = 0;
 /** A path for a test database that no other test uses, in a directory removed at process exit. */
 export function nextTestDatabasePath(): string {
   if (!directory) {
-    const created = mkdtempSync(path.join(tmpdir(), "paseo-database-"));
+    const created = mkdtempSync(path.join(tmpdir(), "alp-database-"));
     directory = created;
     process.once("exit", () => rmSync(created, { recursive: true, force: true }));
   }

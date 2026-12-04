@@ -172,7 +172,7 @@ function createSession(
   return new ACPAgentSession(
     {
       provider: "claude-acp",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
     },
     {
       provider: "claude-acp",
@@ -230,7 +230,7 @@ function createSessionWithConfig(
   return new ACPAgentSession(
     {
       provider: config.provider ?? "claude-acp",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       modeId: config.modeId ?? undefined,
       model: config.model ?? undefined,
       providerOptions: config.providerOptions,
@@ -259,7 +259,7 @@ function createKiroSession(
   return new ACPAgentSession(
     {
       provider: "kiro",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
     },
     {
       provider: "kiro",
@@ -331,7 +331,7 @@ function createCopilotSessionWithConfig(
   return new ACPAgentSession(
     {
       provider: "copilot",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       modeId: modeId ?? undefined,
       ...(providerOptions ? { providerOptions } : {}),
     },
@@ -854,7 +854,7 @@ describe("ACPAgentSession terminal tools", () => {
     }
 
     test("gives the terminal the agent's identity", async () => {
-      // The daemon itself does not run inside a Paseo agent.
+      // The daemon itself does not run inside a Alp agent.
       vi.stubEnv("ALP_AGENT_ID", undefined);
       vi.stubEnv("ALP_AGENT_CWD", undefined);
       const session = createSession({
@@ -871,7 +871,7 @@ describe("ACPAgentSession terminal tools", () => {
     });
 
     test("prefers the agent's identity over the daemon's own environment", async () => {
-      // A daemon started from inside another Paseo agent carries that agent's id.
+      // A daemon started from inside another Alp agent carries that agent's id.
       vi.stubEnv("ALP_AGENT_ID", "daemon-host-agent");
       vi.stubEnv("ALP_AGENT_CWD", "/elsewhere");
       const session = createSession({
@@ -909,7 +909,7 @@ describe("ACPAgentSession terminal tools", () => {
 
       await session.createTerminal({
         sessionId: "session-1",
-        command: "paseo heartbeat create --every 5m",
+        command: "alp heartbeat create --every 5m",
         cwd: "/repo",
       });
 
@@ -996,7 +996,7 @@ describe("ACPAgentSession terminal tools", () => {
 });
 
 describe("mapACPUsage", () => {
-  test("maps ACP usage fields into Paseo usage", () => {
+  test("maps ACP usage fields into Alp usage", () => {
     expect(
       mapACPUsage({
         inputTokens: 11,
@@ -1540,7 +1540,7 @@ describe("ACPAgentSession Zed parity", () => {
             type: "content",
             content: {
               type: "text",
-              text: "Which path should Paseo take?",
+              text: "Which path should Alp take?",
             },
           },
         ],
@@ -1561,7 +1561,7 @@ describe("ACPAgentSession Zed parity", () => {
         detail: {
           type: "plain_text",
           label: "AskUserQuestion",
-          text: "Which path should Paseo take?",
+          text: "Which path should Alp take?",
         },
         actions: [
           { id: "q0_opt_0", label: "Narrow fix", behavior: "allow" },
@@ -1999,7 +1999,7 @@ describe("ACPAgentSession options against an ACP agent", () => {
       options: [copilotAgentConfigOption(input.agent ?? ""), thoughtOption("low")],
       ...input.scenario,
     };
-    await mkdir("/tmp/paseo-acp-test", { recursive: true });
+    await mkdir("/tmp/alp-acp-test", { recursive: true });
     const session = createCopilotSessionWithConfig(null, input.providerOptions, [
       process.execPath,
       fakeAgentPath,
@@ -3115,7 +3115,7 @@ describe("ACPAgentClient import listing deadlines", () => {
   test.runIf(process.platform !== "win32")(
     "reclaims the stalled listing provider after its launcher exits",
     async () => {
-      const fixtureDir = await mkdtemp(path.join(tmpdir(), "paseo-acp-listing-"));
+      const fixtureDir = await mkdtemp(path.join(tmpdir(), "alp-acp-listing-"));
       const fixturePath = path.join(fixtureDir, "launcher.cjs");
       const readyPath = path.join(fixtureDir, "listing-ready");
       const pidsPath = path.join(fixtureDir, "pids.json");
@@ -3468,7 +3468,7 @@ describe("ACPAgentSession slash commands", () => {
     const session = new ACPAgentSession(
       {
         provider: "claude-acp",
-        cwd: "/tmp/paseo-acp-test",
+        cwd: "/tmp/alp-acp-test",
       },
       {
         provider: "claude-acp",
@@ -3494,7 +3494,7 @@ describe("ACPAgentSession slash commands", () => {
     const session = new ACPAgentSession(
       {
         provider: "claude-acp",
-        cwd: "/tmp/paseo-acp-test",
+        cwd: "/tmp/alp-acp-test",
       },
       {
         provider: "claude-acp",
@@ -3633,7 +3633,7 @@ describe("ACPAgentSession", () => {
     const session = new ACPAgentSession(
       {
         provider: "no-mcp-acp",
-        cwd: "/tmp/paseo-acp-test",
+        cwd: "/tmp/alp-acp-test",
         mcpServers: {
           paseo: {
             type: "http",
@@ -3711,7 +3711,7 @@ describe("ACPAgentSession", () => {
 
     const unsupported = new CapabilityTestSession(false, {
       provider: "test-acp",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers,
     });
     await unsupported.initializeNewSession();
@@ -3719,13 +3719,13 @@ describe("ACPAgentSession", () => {
     expect(unsupported.capabilities.supportsMcpServers).toBe(true);
     expect(unsupported.capabilities.supportsHttpMcpServers).toBe(false);
     expect(newSession).toHaveBeenLastCalledWith({
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers: [{ name: "local", command: "node", args: ["mcp.js"], env: [] }],
     });
 
     const supported = new CapabilityTestSession(true, {
       provider: "test-acp",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers,
     });
     await supported.initializeNewSession();
@@ -3733,7 +3733,7 @@ describe("ACPAgentSession", () => {
     expect(supported.capabilities.supportsMcpServers).toBe(true);
     expect(supported.capabilities.supportsHttpMcpServers).toBe(true);
     expect(newSession).toHaveBeenLastCalledWith({
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers: [
         {
           type: "http",
@@ -4532,11 +4532,11 @@ describe("ACPAgentSession", () => {
     await connection.initialize({
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: {},
-      clientInfo: { name: "Paseo test", version: "dev" },
+      clientInfo: { name: "Alp test", version: "dev" },
     });
     expect(agentConnection.signal.aborted).toBe(false);
     const sessionResponse = await connection.newSession({
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers: [],
     });
     const turnFailed = new Promise<Extract<AgentStreamEvent, { type: "turn_failed" }>>(
@@ -4617,10 +4617,10 @@ describe("ACPAgentSession", () => {
     await connection.initialize({
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: {},
-      clientInfo: { name: "Paseo test", version: "dev" },
+      clientInfo: { name: "Alp test", version: "dev" },
     });
     const { sessionId } = await connection.newSession({
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers: [],
     });
     return {
@@ -4874,7 +4874,7 @@ describe("ACPAgentSession close() tree-kill", () => {
 
 describe("ACPAgentSession initialization cleanup", () => {
   test("rejects a resume whose working directory was deleted instead of crashing", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "paseo-acp-deleted-cwd-"));
+    const root = await mkdtemp(path.join(tmpdir(), "alp-acp-deleted-cwd-"));
     const deletedCwd = path.join(root, "worktree");
     const terminator = new FakeTerminator();
     const session = new ACPAgentSession(
@@ -4918,7 +4918,7 @@ describe("ACPAgentSession initialization cleanup", () => {
     }
 
     const session = new FailingNewSession(
-      { provider: "copilot", cwd: "/tmp/paseo-acp-test" },
+      { provider: "copilot", cwd: "/tmp/alp-acp-test" },
       {
         provider: "copilot",
         logger: createTestLogger(),
@@ -4954,7 +4954,7 @@ describe("ACPAgentSession initialization cleanup", () => {
     }
 
     const session = new FailingLoadSession(
-      { provider: "cursor", cwd: "/tmp/paseo-acp-test" },
+      { provider: "cursor", cwd: "/tmp/alp-acp-test" },
       {
         provider: "cursor",
         logger: createTestLogger(),
@@ -5302,7 +5302,7 @@ describe("ACP session/load invariant — cwd and mcpServers always passed", () =
 
     // Pass handle through the typed constructor option (no private-field casts).
     const session = new TestSession(
-      { provider: "claude-acp", cwd: "/tmp/paseo-acp-test" },
+      { provider: "claude-acp", cwd: "/tmp/alp-acp-test" },
       {
         provider: "claude-acp",
         logger: createTestLogger(),
@@ -5334,7 +5334,7 @@ describe("ACP session/load invariant — cwd and mcpServers always passed", () =
 
     expect(loadSession).toHaveBeenCalledWith({
       sessionId: "session-1",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers: [],
     });
   });
@@ -5509,7 +5509,7 @@ describe("ACP session/load invariant — cwd and mcpServers always passed", () =
     // Even with supportsMcpServers=false, mcpServers: [] must still be passed
     expect(loadSession).toHaveBeenCalledWith({
       sessionId: "session-1",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers: [],
     });
   });
@@ -5524,7 +5524,7 @@ describe("ACP session/load invariant — cwd and mcpServers always passed", () =
 
     expect(unstableResumeSession).toHaveBeenCalledWith({
       sessionId: "session-1",
-      cwd: "/tmp/paseo-acp-test",
+      cwd: "/tmp/alp-acp-test",
       mcpServers: [],
     });
   });
@@ -5584,7 +5584,7 @@ interface SilentCloseProvider {
 }
 
 async function startSilentCloseProvider(): Promise<SilentCloseProvider> {
-  const dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-silent-close-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "alp-acp-silent-close-"));
   const agentScript = path.join(dir, "agent.mjs");
   const pidFile = path.join(dir, "agent.pid");
   await writeFile(agentScript, SILENT_CLOSE_ACP_AGENT);
@@ -5682,7 +5682,7 @@ describe("ACPAgentSession after its provider process exits", () => {
   });
 
   async function startExitingProvider(): Promise<ACPAgentSession> {
-    dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-exiting-"));
+    dir = await mkdtemp(path.join(tmpdir(), "alp-acp-exiting-"));
     const agentScript = path.join(dir, "agent.mjs");
     await writeFile(agentScript, EXITING_ACP_AGENT);
     session = new ACPAgentSession(
@@ -5814,7 +5814,7 @@ describe("ACP idle runtime cleanup", () => {
     try {
       const terminal = await session.createTerminal({
         sessionId: "session-1",
-        command: path.join(tmpdir(), "paseo-no-such-command", "missing"),
+        command: path.join(tmpdir(), "alp-no-such-command", "missing"),
       });
       await expect(
         session.waitForTerminalExit({ sessionId: "session-1", ...terminal }),
@@ -5831,7 +5831,7 @@ describe("ACP idle runtime cleanup", () => {
   });
 
   test("retains a quiet terminal after a finished turn, then waits a fresh idle hour after exit", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-idle-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "alp-acp-idle-"));
     const agentScript = path.join(dir, "agent.mjs");
     await writeFile(agentScript, PERMISSIVE_MODEL_ACP_AGENT);
     const session = new ACPAgentSession(
@@ -5949,7 +5949,7 @@ describe("custom ACP provider with configured models", () => {
   let session: AgentSession | null = null;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-configured-models-"));
+    dir = await mkdtemp(path.join(tmpdir(), "alp-acp-configured-models-"));
     agentScript = path.join(dir, "agent.mjs");
     await writeFile(agentScript, PERMISSIVE_MODEL_ACP_AGENT);
   });
@@ -6054,7 +6054,7 @@ describe("ACPAgentSession launch wrap against an ACP agent", () => {
   const fakeAgentPath = fileURLToPath(new URL("./test-utils/fake-acp-agent.mjs", import.meta.url));
 
   test("starts the agent and its terminals behind the session's wrap", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "paseo-acp-wrap-"));
+    const root = await mkdtemp(path.join(tmpdir(), "alp-acp-wrap-"));
     const record = path.join(root, "launches.jsonl");
     const launcher = path.join(root, "launcher.cjs");
     await writeFile(
@@ -6225,7 +6225,7 @@ describe("ACPAgentSession interrupt settlement and hung-cancel retirement (#3256
   }
 
   test("waits for a responsive ACP child to settle on interrupt without killing the process", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-responsive-int-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "alp-acp-responsive-int-"));
     const pidLog = path.join(dir, "pids.log");
     const methodLog = path.join(dir, "methods.jsonl");
     const scriptPath = await writeControllableAcpScript(dir, {
@@ -6270,7 +6270,7 @@ describe("ACPAgentSession interrupt settlement and hung-cancel retirement (#3256
   test.each(["load", "resume"] as const)(
     "kills a hung %s-resumable ACP child after grace timeout and transparently reloads through AgentManager on the next prompt",
     async (resumeMode) => {
-      const dir = await mkdtemp(path.join(tmpdir(), `paseo-acp-hung-${resumeMode}-`));
+      const dir = await mkdtemp(path.join(tmpdir(), `alp-acp-hung-${resumeMode}-`));
       const pidLog = path.join(dir, "pids.log");
       const methodLog = path.join(dir, "methods.jsonl");
       const scriptPath = await writeControllableAcpScript(dir, {
@@ -6363,7 +6363,7 @@ describe("ACPAgentSession interrupt settlement and hung-cancel retirement (#3256
   );
 
   test("kills a hung non-resumable ACP child and surfaces a clear retirement error without wedging the turn", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-hung-nonresumable-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "alp-acp-hung-nonresumable-"));
     const pidLog = path.join(dir, "pids.log");
     const methodLog = path.join(dir, "methods.jsonl");
     const scriptPath = await writeControllableAcpScript(dir, {
@@ -6410,7 +6410,7 @@ describe("ACPAgentSession interrupt settlement and hung-cancel retirement (#3256
   });
 
   test("fails only the affected session when history replay emits an oversized notification line", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-oversized-replay-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "alp-acp-oversized-replay-"));
     const agentScript = path.join(dir, "agent.mjs");
     const pidFile = path.join(dir, "agent.pid");
     await writeFile(
@@ -6462,7 +6462,7 @@ lines.on("line", (line) => {
   }, 15_000);
 
   test("fails only the prompt turn when an ACP response exceeds 64 MiB and keeps the session open", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "paseo-acp-oversized-response-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "alp-acp-oversized-response-"));
     const agentScript = path.join(dir, "agent.mjs");
     await writeFile(
       agentScript,

@@ -4,7 +4,7 @@ import path from "node:path";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { afterEach, expect, test } from "vitest";
 import { resolveDaemonVersion } from "../daemon-version.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 const PUSH_BYTES = 256 * 1024;
 const TOTAL_BYTES = 100 * 1024 * 1024;
@@ -40,17 +40,17 @@ afterEach(async () => {
 });
 
 test(`a plugin streams ${TOTAL_BYTES / 1024 / 1024} MiB in ${PUSH_BYTES / 1024} KiB pushes at ${MIN_MEGABYTES_PER_SECOND} MB/s without copying per frame`, async () => {
-  const pluginDirectory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-stream-"));
+  const pluginDirectory = await mkdtemp(path.join(tmpdir(), "alp-plugin-stream-"));
   roots.push(pluginDirectory);
   await writeFile(
-    path.join(pluginDirectory, "paseo-plugin.json"),
+    path.join(pluginDirectory, "alp-plugin.json"),
     JSON.stringify({
       id: "stream",
       requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
     }),
   );
   await writeFile(path.join(pluginDirectory, "index.server.ts"), SERVER_ENTRY);
-  const daemon = await createTestPaseoDaemon({ mcpEnabled: false });
+  const daemon = await createTestAlpDaemon({ mcpEnabled: false });
   const client = new DaemonClient({
     url: `ws://127.0.0.1:${daemon.port}/ws`,
     clientId: `clid_plugin_stream_${Date.now()}`,

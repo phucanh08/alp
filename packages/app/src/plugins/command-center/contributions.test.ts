@@ -1,6 +1,6 @@
 import { PluginTranslationRuntime } from "@alp/plugin/client/host";
 import { QueryClient } from "@tanstack/react-query";
-import { createPaseoApi, type PaseoApi } from "@alp/client";
+import { createAlpApi, type AlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { defineRpc, type PluginAgentSnapshot, type PluginWorkspaceSnapshot } from "@alp/plugin";
 import { type PluginCommandCenterItemContribution } from "@alp/plugin/client";
@@ -26,9 +26,9 @@ const workspace: PluginWorkspaceSnapshot = {
   indicatorLabel: "Running",
   id: "workspace-1",
   projectId: "project-1",
-  projectDisplayName: "Paseo",
-  projectRootPath: "/repo/paseo",
-  directory: "/repo/paseo/review",
+  projectDisplayName: "Alp",
+  projectRootPath: "/repo/alp",
+  directory: "/repo/alp/review",
   projectKind: "git",
   kind: "worktree",
   name: "Review",
@@ -82,7 +82,7 @@ function plugin(onAgentSelect: AgentCommandItem["onSelect"]): InstalledPlugin {
     lifetime: new AbortController(),
     locale: "en",
     i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
-    paseo: createPaseoApi(
+    alp: createAlpApi(
       new DaemonClient({
         url: "ws://127.0.0.1:1",
         clientId: "plugin-command-test",
@@ -214,11 +214,11 @@ describe("plugin Command Center contributions", () => {
   it("supplies the direct API, typed RPC, snapshots, and narrow navigation", async () => {
     const opened: string[] = [];
     let rpcValue = 0;
-    let receivedPaseo: PaseoApi | null = null;
+    let receivedAlp: AlpApi | null = null;
     const installed = plugin(async (context) => {
       expect(context.workspace).toBe(workspace);
       expect(context.agent).toBe(agent);
-      receivedPaseo = context.paseo;
+      receivedAlp = context.alp;
       rpcValue = (await context.rpc(inspect, { value: 4 })).value;
       context.openSurface("main");
       context.openPanel("details", { location: "explorer" });
@@ -249,7 +249,7 @@ describe("plugin Command Center contributions", () => {
 
     expect(rpcValue).toBe(5);
     // Commands use the plugin's one client.
-    expect(receivedPaseo).toBe(installed.paseo);
+    expect(receivedAlp).toBe(installed.alp);
     expect(opened).toEqual(["review/surface/main", "review/agent/details/agent-1/explorer"]);
   });
 

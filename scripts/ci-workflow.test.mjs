@@ -284,7 +284,7 @@ test("PR routing declares stable behavior ownership", () => {
       "packages/plugin/**",
       "plugin-examples/**",
       "public-docs/plugins/**",
-      "skills/paseo-plugin/**",
+      "skills/alp-plugin/**",
       "packages/client/**",
       "packages/highlight/**",
       "packages/protocol/**",
@@ -362,7 +362,7 @@ test("browser and desktop tests have exclusive, directory-owned suites", () => {
   for (const path of browserSpecs) {
     assert.doesNotMatch(
       readFileSync(new URL(path, repoRoot), "utf8"),
-      /paseoDesktop|injectDesktopBridge/,
+      /alpDesktop|injectDesktopBridge/,
     );
   }
   for (const path of desktopSpecs) {
@@ -614,7 +614,7 @@ test("quality preserves commands and routes each domain independently after fail
     quality: [
       "npx --yes lockfile-lint --path package-lock.json --type npm --allowed-hosts npm --validate-https --validate-integrity",
       "npm run lint",
-      "node --test scripts/oxlint/paseo-plugin.test.mjs",
+      "node --test scripts/oxlint/alp-plugin.test.mjs",
     ],
     relay: ["npm run build:relay", "npm run test --workspace=@alp/relay"],
     sdk: [
@@ -810,9 +810,9 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
     {
       name: "stapler success",
       steps: [{ code: 0, output: "stapled" }],
-      args: ["stapler", "staple", "-v", "Paseo signed.app"],
+      args: ["stapler", "staple", "-v", "Alp signed.app"],
       expected: 0,
-      expectedCalls: [["stapler", "staple", "-v", "Paseo signed.app"]],
+      expectedCalls: [["stapler", "staple", "-v", "Alp signed.app"]],
       expectPattern: /stapled/,
     },
     {
@@ -821,11 +821,11 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
         { code: 68, output: networkLostError },
         { code: 0, output: "stapled" },
       ],
-      args: ["stapler", "staple", "-v", "Paseo signed.app"],
+      args: ["stapler", "staple", "-v", "Alp signed.app"],
       expected: 0,
       expectedCalls: [
-        ["stapler", "staple", "-v", "Paseo signed.app"],
-        ["stapler", "staple", "-v", "Paseo signed.app"],
+        ["stapler", "staple", "-v", "Alp signed.app"],
+        ["stapler", "staple", "-v", "Alp signed.app"],
       ],
       expectPattern: /stapled/,
     },
@@ -837,22 +837,17 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
         { code: 68, output: networkLostError },
         { code: 68, output: networkLostError },
       ],
-      args: ["stapler", "staple", "-v", "Paseo signed.app"],
+      args: ["stapler", "staple", "-v", "Alp signed.app"],
       expected: 68,
-      expectedCalls: Array.from({ length: 4 }, () => [
-        "stapler",
-        "staple",
-        "-v",
-        "Paseo signed.app",
-      ]),
+      expectedCalls: Array.from({ length: 4 }, () => ["stapler", "staple", "-v", "Alp signed.app"]),
       expectPattern: /network connection was lost/,
     },
     {
       name: "stapler non-network error is not retried",
       steps: [{ code: 68, output: "ticket not found" }],
-      args: ["stapler", "staple", "-v", "Paseo signed.app"],
+      args: ["stapler", "staple", "-v", "Alp signed.app"],
       expected: 68,
-      expectedCalls: [["stapler", "staple", "-v", "Paseo signed.app"]],
+      expectedCalls: [["stapler", "staple", "-v", "Alp signed.app"]],
       expectPattern: /ticket not found/,
     },
     {
@@ -865,7 +860,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
       args: [
         "notarytool",
         "submit",
-        "/tmp/Paseo.zip",
+        "/tmp/Alp.zip",
         "--apple-id",
         "id",
         "--password",
@@ -881,7 +876,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
         [
           "notarytool",
           "submit",
-          "/tmp/Paseo.zip",
+          "/tmp/Alp.zip",
           "--apple-id",
           "id",
           "--password",
@@ -930,7 +925,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
       args: [
         "notarytool",
         "submit",
-        "/tmp/Paseo.zip",
+        "/tmp/Alp.zip",
         "--apple-id",
         "id",
         "--wait",
@@ -942,7 +937,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
         [
           "notarytool",
           "submit",
-          "/tmp/Paseo.zip",
+          "/tmp/Alp.zip",
           "--apple-id",
           "id",
           "--wait",
@@ -952,7 +947,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
         [
           "notarytool",
           "submit",
-          "/tmp/Paseo.zip",
+          "/tmp/Alp.zip",
           "--apple-id",
           "id",
           "--wait",
@@ -968,7 +963,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
       args: [
         "notarytool",
         "submit",
-        "/tmp/Paseo.zip",
+        "/tmp/Alp.zip",
         "--apple-id",
         "id",
         "--wait",
@@ -980,7 +975,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
         [
           "notarytool",
           "submit",
-          "/tmp/Paseo.zip",
+          "/tmp/Alp.zip",
           "--apple-id",
           "id",
           "--wait",
@@ -996,7 +991,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
       args: [
         "notarytool",
         "submit",
-        "/tmp/Paseo.zip",
+        "/tmp/Alp.zip",
         "--apple-id",
         "id",
         "--wait",
@@ -1008,7 +1003,7 @@ test("macOS release xcrun wrapper retries transient stapling and notarization fa
         [
           "notarytool",
           "submit",
-          "/tmp/Paseo.zip",
+          "/tmp/Alp.zip",
           "--apple-id",
           "id",
           "--wait",

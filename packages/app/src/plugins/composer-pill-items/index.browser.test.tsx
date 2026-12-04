@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
-import { createPaseoApi } from "@alp/client";
+import { createAlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { QueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -70,7 +70,7 @@ function makePlugin(
     serverId: "host-a",
     clientBundle: "bundle",
     queryClient: new QueryClient(),
-    paseo: createPaseoApi(
+    alp: createAlpApi(
       new DaemonClient({
         url: "ws://127.0.0.1:1",
         clientId: "composer-pill-items-test",

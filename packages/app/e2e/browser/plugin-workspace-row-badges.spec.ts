@@ -84,10 +84,10 @@ test("a plugin badge shows on workspace rows, hides quietly, and follows its Sho
   const workspace = await seedWorkspace({ repoPrefix: "row-badges-", title: TITLE });
   const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
   const config = await client.getDaemonConfig();
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-row-badges-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-row-badges-"));
   try {
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
     );
     await writeFile(path.join(directory, "index.client.tsx"), PLUGIN_SOURCE);

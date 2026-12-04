@@ -26,7 +26,7 @@ import type { ChangeRequestCheckoutSource, FirstAgentContext } from "@alp/protoc
 import type { WorkspaceGitService } from "./workspace-git-service.js";
 import { runWithRepositoryRoot } from "../utils/git-repository-discovery.js";
 import { runGitCommand, runWithGitCommandPriority } from "../utils/run-git-command.js";
-import { setPaseoWorktreeUntrustedSource } from "../utils/worktree-metadata.js";
+import { setAlpWorktreeUntrustedSource } from "../utils/worktree-metadata.js";
 
 import type { UntrustedWorkspaceSource } from "./workspace-automation-gate.js";
 
@@ -39,7 +39,7 @@ export interface CreateWorktreeCoreInput {
   checkoutSource?: ChangeRequestCheckoutSource;
   githubPrNumber?: number;
   firstAgentContext?: FirstAgentContext;
-  paseoHome?: string;
+  alpHome?: string;
   worktreesRoot?: string;
 }
 
@@ -153,7 +153,7 @@ async function createWorktreeAtRepositoryRoot(
 
   const defaultPath = await resolveDefaultWorktreePath({
     cwd: repoRoot,
-    paseoHome: input.paseoHome,
+    alpHome: input.alpHome,
     worktreesRoot: input.worktreesRoot,
     worktreeSlug: normalizedSlug,
   });
@@ -191,11 +191,11 @@ async function createWorktreeAtRepositoryRoot(
       worktreePath: transformed.path,
       source: intent,
       preparedBranchOff,
-      paseoHome: input.paseoHome,
+      alpHome: input.alpHome,
       worktreesRoot: input.worktreesRoot,
     }));
   if (untrustedSource) {
-    await setPaseoWorktreeUntrustedSource(createdWorktree.worktreePath, untrustedSource);
+    await setAlpWorktreeUntrustedSource(createdWorktree.worktreePath, untrustedSource);
   }
   return {
     worktree: createdWorktree,
@@ -211,7 +211,7 @@ async function tryCreateWithWorktreeManager(options: {
   transformed: PluginWorktreeCreateRequest;
   intent: WorktreeCreationIntent;
   untrusted: boolean;
-  input: Pick<CreateWorktreeCoreInput, "paseoHome" | "worktreesRoot">;
+  input: Pick<CreateWorktreeCoreInput, "alpHome" | "worktreesRoot">;
   deps: Pick<CreateWorktreeCoreDeps, "worktreeManagers">;
 }): Promise<{ worktree: CreatedWorktree | null; preparedBranchOff?: PreparedWorktreeBranchOff }> {
   const { repoRoot, transformed, intent, untrusted, input, deps } = options;
@@ -221,7 +221,7 @@ async function tryCreateWithWorktreeManager(options: {
     source: intent,
     operation: "create",
     untrusted,
-    paseoHome: input.paseoHome,
+    alpHome: input.alpHome,
     worktreesBaseRoot: input.worktreesRoot,
     worktreeManagers: deps.worktreeManagers,
     run: async ({ changeRequestHeadSha }) => {
@@ -268,7 +268,7 @@ function creationIntentFromRequest(
   original: WorktreeCreationIntent,
 ): WorktreeCreationIntent {
   if (request.kind === "branch-off") {
-    // Plugins see the base; where a branch off a fork's change request starts stays Paseo's.
+    // Plugins see the base; where a branch off a fork's change request starts stays Alp's.
     const startPoint = original.kind === "branch-off" ? original.startPoint : undefined;
     return {
       kind: request.kind,
@@ -333,7 +333,7 @@ async function resolveDefaultBranch(
 }
 
 export async function resolveWorktreeRepoRoot(
-  input: Pick<CreateWorktreeCoreInput, "cwd" | "paseoHome">,
+  input: Pick<CreateWorktreeCoreInput, "cwd" | "alpHome">,
   workspaceGitService?: Pick<WorkspaceGitService, "resolveRepoRoot">,
 ): Promise<string> {
   if (!workspaceGitService) {

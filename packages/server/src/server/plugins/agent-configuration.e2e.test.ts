@@ -9,12 +9,12 @@ import { DaemonClient } from "../test-utils/daemon-client.js";
 import type { AgentClient, AgentSessionConfig } from "../agent/agent-sdk-types.js";
 import { ClaudeAgentClient } from "../agent/providers/claude/agent.js";
 import { createTestAgentClient } from "../test-utils/fake-agent-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 test("the configuration example saves Codex options and injects launch-only MCP servers while preserving other configuration", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-config-example-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-config-example-"));
   const launches: AgentSessionConfig[] = [];
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.14.0-beta.1",
     agentClients: {
       codex: createTestAgentClient("codex", {
@@ -77,7 +77,7 @@ test("the configuration example saves Codex options and injects launch-only MCP 
 }, 60_000);
 
 test("Claude sends the current plugin system prompt after refreshing a session", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-claude-append-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-claude-append-"));
   const configDir = path.join(directory, "claude");
   const pluginId = "claude-append-test";
   const requests: { markers: string[]; hasPriorTurn: boolean }[] = [];
@@ -135,12 +135,12 @@ test("Claude sends the current plugin system prompt after refreshing a session",
     );
   }
 
-  let daemon: TestPaseoDaemon | undefined;
+  let daemon: TestAlpDaemon | undefined;
   let client: DaemonClient | undefined;
   try {
     await mkdir(configDir);
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: pluginId, requirements: { paseo: ">=0.17.0" } }),
     );
     await writeHook("ALP-APPEND-ALPHA");
@@ -148,7 +148,7 @@ test("Claude sends the current plugin system prompt after refreshing a session",
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Fixture has no TCP address");
     const logger = pino({ level: "silent" });
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       daemonVersion: "0.17.5",
       agentClients: {
         claude: new ClaudeAgentClient({
@@ -201,7 +201,7 @@ test("Claude sends the current plugin system prompt after refreshing a session",
 }, 60_000);
 
 test("session-open entrypoint contributions are optional and rederived for existing agents", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-entrypoint-hook-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-entrypoint-hook-"));
   const launches: { provider: string; env?: Record<string, string> }[] = [];
   function recordingProvider(provider: "claude" | "codex"): AgentClient {
     const inner = createTestAgentClient(provider);
@@ -220,7 +220,7 @@ test("session-open entrypoint contributions are optional and rederived for exist
       },
     };
   }
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.14.0-beta.2",
     agentClients: { claude: recordingProvider("claude"), codex: recordingProvider("codex") },
     mcpEnabled: false,
@@ -231,7 +231,7 @@ test("session-open entrypoint contributions are optional and rederived for exist
   });
   try {
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: "entrypoint-test", requirements: { paseo: ">=0.14.0-beta.2" } }),
     );
     await writeFile(
@@ -269,8 +269,8 @@ export default function contribute(server) {
 }, 60_000);
 
 test("a create hook reads launch-wrap support for a plugin provider that never connected", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-launch-wrap-snapshot-"));
-  const daemon = await createTestPaseoDaemon({
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-launch-wrap-snapshot-"));
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.14.0-beta.2",
     agentClients: { codex: createTestAgentClient("codex") },
     mcpEnabled: false,
@@ -281,7 +281,7 @@ test("a create hook reads launch-wrap support for a plugin provider that never c
   });
   try {
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: "launch-wrap-snapshot", requirements: { paseo: ">=0.14.0-beta.2" } }),
     );
     // connect() always fails, so nothing negotiated over a connection can reach the snapshot.
@@ -292,8 +292,8 @@ let connects = 0;
 export default function contribute(server) {
   const acp = runAcpProvider({ id: "wrap-acp", label: "Wrap ACP", command: [process.execPath, "--version"] });
   server.registerProvider({ ...acp, connect() { connects += 1; throw new Error("not connected in this test"); } });
-  return server.before("agent.create", async ({ request }, { paseo }) => {
-    const snapshot = await paseo.providers.snapshot();
+  return server.before("agent.create", async ({ request }, { alp }) => {
+    const snapshot = await alp.providers.snapshot();
     const entry = snapshot.entries.find((candidate) => candidate.provider === "wrap-acp");
     return { ...request, metadata: { ...request.metadata, launchWrapProbe: { launchWrap: entry?.launchWrap ?? null, status: entry?.status ?? null, connects } } };
   });

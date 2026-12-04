@@ -144,7 +144,7 @@ interface TerminalOutputOperation {
 
 declare global {
   interface Window {
-    __paseoTerminal?: Terminal;
+    __alpTerminal?: Terminal;
   }
 }
 
@@ -700,7 +700,7 @@ export class TerminalEmulatorRuntime {
 
     this.terminal = terminal;
     this.fitAddon = fitAddon;
-    window.__paseoTerminal = terminal;
+    window.__alpTerminal = terminal;
 
     const fitAndEmitResize = (resizeInput?: TerminalResizeRequest): void => {
       if (this.deferReplayResize(resizeInput)) return;
@@ -1153,8 +1153,8 @@ export class TerminalEmulatorRuntime {
 
     this.cleanup?.();
     this.cleanup = null;
-    if (window.__paseoTerminal === this.terminal) {
-      window.__paseoTerminal = undefined;
+    if (window.__alpTerminal === this.terminal) {
+      window.__alpTerminal = undefined;
     }
     this.terminal = null;
     this.searchAddon = null;

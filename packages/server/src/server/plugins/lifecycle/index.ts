@@ -425,7 +425,7 @@ export class PluginHookHandlers implements PluginLifecycleRegistration {
     id: string,
     name: string,
     input: unknown,
-    paseo: PluginHookContext["paseo"],
+    alp: PluginHookContext["alp"],
   ): Promise<unknown> {
     const controller = new AbortController();
     this.active.set(id, controller);
@@ -433,14 +433,14 @@ export class PluginHookHandlers implements PluginLifecycleRegistration {
       if (Object.hasOwn(beforeSchemas, name)) {
         const hookName = name as keyof PluginHookRequests;
         if (hookName === "agent.open.before") {
-          return await this.openSession(input, { paseo, signal: controller.signal });
+          return await this.openSession(input, { alp, signal: controller.signal });
         }
         let request = validateBeforeRequest(hookName, input);
         for (const handler of this.handlers.get(name) ?? []) {
           controller.signal.throwIfAborted();
           const result = await handler(
             { request: structuredClone(request) },
-            { paseo, signal: controller.signal },
+            { alp, signal: controller.signal },
           );
           if (result !== undefined) request = await validateBeforeResult(hookName, request, result);
         }
@@ -449,7 +449,7 @@ export class PluginHookHandlers implements PluginLifecycleRegistration {
       for (const handler of this.handlers.get(name) ?? []) {
         controller.signal.throwIfAborted();
         try {
-          await handler(structuredClone(input), { paseo, signal: controller.signal });
+          await handler(structuredClone(input), { alp, signal: controller.signal });
         } catch (error) {
           if (
             Object.hasOwn(pluginHookRegistry, name) &&

@@ -5,7 +5,7 @@ import { setInterval } from "node:timers/promises";
 import type { FileChange } from "./file-observer/index.js";
 
 export const WATCHER_LIVENESS_CANARY_TIMEOUT_MS = 10_000;
-const CANARY_CONTENTS = "paseo watcher liveness canary\n";
+const CANARY_CONTENTS = "alp watcher liveness canary\n";
 
 export interface WatcherLivenessCanary {
   readonly path: string;

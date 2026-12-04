@@ -1,6 +1,6 @@
-import { createPaseoClient } from "@alp/client";
+import { createAlpClient } from "@alp/client";
 
-const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
+const client = createAlpClient({ url: "ws://127.0.0.1:6868/ws" });
 
 await client.connect();
 

@@ -31,7 +31,7 @@ const PRODUCTION_BROWSER_WEBVIEW_REGISTRY_PATH = path.join(
   "browser-webviews",
   "registry.js",
 );
-const BROWSER_SHORTCUT_INPUT_CHANNEL = "paseo:browser-shortcut-input";
+const BROWSER_SHORTCUT_INPUT_CHANNEL = "alp:browser-shortcut-input";
 const VIEWPORT_WIDTH = 1280;
 const VIEWPORT_HEIGHT = 800;
 const FULL_PAGE_HEIGHT = 1600;
@@ -2102,8 +2102,8 @@ async function verifyBrowserKeyboardIsolation({ guest, win, browserId, usesMeta,
 async function runAutomationGroup() {
   const results = [];
   const { BrowserKeyboard } = require(PRODUCTION_BROWSER_KEYBOARD_PATH);
-  const { PaseoBrowserWebviewRegistry } = require(PRODUCTION_BROWSER_WEBVIEW_REGISTRY_PATH);
-  const browserRegistry = new PaseoBrowserWebviewRegistry();
+  const { AlpBrowserWebviewRegistry } = require(PRODUCTION_BROWSER_WEBVIEW_REGISTRY_PATH);
+  const browserRegistry = new AlpBrowserWebviewRegistry();
   const browserKeyboard = new BrowserKeyboard(browserRegistry);
   browserKeyboard.registerIpc();
   const browserKeyboardSentinels = installBrowserKeyboardSentinels();
@@ -2416,7 +2416,7 @@ async function runAutomationGroup() {
     }
     const evaluated = await guest.debugger.sendCommand("Runtime.evaluate", {
       expression: `(() => window.__ALP_BROWSER_AUTOMATION__.resolve(${JSON.stringify(uploadRef.ref)}, ${JSON.stringify(uploadRef.fingerprint)}).element)()`,
-      objectGroup: "paseo-browser-automation",
+      objectGroup: "alp-browser-automation",
       returnByValue: false,
     });
     const described = await guest.debugger.sendCommand("DOM.describeNode", {
@@ -2516,7 +2516,7 @@ async function createBrowserProfileHarnessWindow(partitions, sourceUrl) {
 async function readBrowserProfileFixture(guest) {
   return await guest.executeJavaScript(`({
     cookie: document.cookie,
-    localStorage: localStorage.getItem("paseo-browser-profile")
+    localStorage: localStorage.getItem("alp-browser-profile")
   })`);
 }
 
@@ -2524,7 +2524,7 @@ function assertBrowserProfileFixture(state, expectedValue, label) {
   if (state.localStorage !== expectedValue) {
     fail(`${label} localStorage mismatch ${JSON.stringify(state)}`);
   }
-  if (!state.cookie.split("; ").includes(`paseo-browser-profile=${expectedValue}`)) {
+  if (!state.cookie.split("; ").includes(`alp-browser-profile=${expectedValue}`)) {
     fail(`${label} cookie mismatch ${JSON.stringify(state)}`);
   }
 }
@@ -2585,13 +2585,13 @@ async function prepareBrowserProfileValue(firstGuest, profileSession) {
 async function writeBrowserProfileValue(guest, profileValue) {
   await guest.executeJavaScript(`(() => {
     const value = ${JSON.stringify(profileValue)};
-    localStorage.setItem("paseo-browser-profile", value);
-    document.cookie = "paseo-browser-profile=" + value + "; Max-Age=86400; SameSite=Lax";
+    localStorage.setItem("alp-browser-profile", value);
+    document.cookie = "alp-browser-profile=" + value + "; Max-Age=86400; SameSite=Lax";
   })()`);
 }
 
 async function checkScopedBrowserProfiles(origin, profileValue, results) {
-  const partitions = ["persist:paseo-profile-work", "persist:paseo-profile-customer"];
+  const partitions = ["persist:alp-profile-work", "persist:alp-profile-customer"];
   const profileWindow = await createBrowserProfileHarnessWindow(partitions, origin);
   const { win } = profileWindow.handle;
   try {
@@ -2653,7 +2653,7 @@ async function runBrowserProfileGroup() {
   if (!["write", "read"].includes(BROWSER_PROFILE_PHASE)) {
     fail(`unknown browser profile phase ${BROWSER_PROFILE_PHASE}`);
   }
-  const partition = "persist:paseo-browser-profile-harness-restart";
+  const partition = "persist:alp-browser-profile-harness-restart";
   const profileSession = session.fromPartition(partition);
   const fixture = await startBrowserProfileServer();
   const windows = [];

@@ -19,11 +19,11 @@ import {
 import { AgentProfileSchema, AgentSkillSelectionSchema } from "@alp/protocol/agent-profile";
 import { DirectoryPluginSourceSchema, PluginIdSchema } from "@alp/protocol/plugin-config";
 import { TerminalProfileSchema } from "@alp/protocol/terminal-profile";
-import { PaseoServicePortAllocationSchema } from "@alp/protocol/paseo-config-schema";
+import { AlpServicePortAllocationSchema } from "@alp/protocol/alp-config-schema";
 
 // config.json rejects unknown keys so a typo fails at load. The shapes it shares with the
 // protocol are wire schemas there, which ignore unknown keys, so tighten them here.
-const ConfigServicePortAllocationSchema = PaseoServicePortAllocationSchema.strict();
+const ConfigServicePortAllocationSchema = AlpServicePortAllocationSchema.strict();
 const ConfigPluginSourceSchema = z.discriminatedUnion("source", [
   DirectoryPluginSourceSchema.strict(),
 ]);
@@ -452,8 +452,8 @@ interface LoggerLike {
   warn?(...args: unknown[]): void;
 }
 
-function getConfigPath(paseoHome: string): string {
-  return path.join(paseoHome, CONFIG_FILENAME);
+function getConfigPath(alpHome: string): string {
+  return path.join(alpHome, CONFIG_FILENAME);
 }
 
 function getLogger(logger: LoggerLike | undefined): LoggerLike | undefined {
@@ -550,9 +550,9 @@ function warnDiscardedSpeechKeys(
   }
 }
 
-export function loadPersistedConfig(paseoHome: string, logger?: LoggerLike): PersistedConfig {
+export function loadPersistedConfig(alpHome: string, logger?: LoggerLike): PersistedConfig {
   const log = getLogger(logger);
-  const configPath = getConfigPath(paseoHome);
+  const configPath = getConfigPath(alpHome);
 
   if (!existsSync(configPath)) {
     try {
@@ -585,11 +585,11 @@ export function loadPersistedConfig(paseoHome: string, logger?: LoggerLike): Per
 
 /** Runtime config IO. Startup and offline CLI consumers retain their synchronous entry points. */
 export async function loadPersistedConfigAsync(
-  paseoHome: string,
+  alpHome: string,
   logger?: LoggerLike,
 ): Promise<PersistedConfig> {
   const log = getLogger(logger);
-  const configPath = getConfigPath(paseoHome);
+  const configPath = getConfigPath(alpHome);
   let raw: string;
   await ensurePrivateFileAsync(configPath);
   try {
@@ -619,10 +619,10 @@ export async function loadPersistedConfigAsync(
 
 /** Observe the file without initializing a home, identity, or default configuration. */
 export function readPersistedConfig(
-  paseoHome: string,
+  alpHome: string,
   options: { defaultsIfMissing?: boolean } = {},
 ): PersistedConfig {
-  const configPath = getConfigPath(paseoHome);
+  const configPath = getConfigPath(alpHome);
   let raw: string;
   try {
     raw = readFileSync(configPath, "utf8");
@@ -698,7 +698,7 @@ export function getPersistedConfigValue(config: PersistedConfig, field: string):
 }
 
 export function editPersistedConfig(
-  paseoHome: string,
+  alpHome: string,
   field: string,
   edit: { value: unknown } | { unset: true },
 ): PersistedConfig {
@@ -706,7 +706,7 @@ export function editPersistedConfig(
   if (field === "daemon.auth" || field.startsWith("daemon.auth.")) {
     throw new Error("Use daemon set-password to change the daemon password.");
   }
-  const config = readPersistedConfig(paseoHome, { defaultsIfMissing: true });
+  const config = readPersistedConfig(alpHome, { defaultsIfMissing: true });
   let object = config as Record<string, unknown>;
   for (const part of parts.slice(0, -1)) {
     object[part] ??= {};
@@ -724,17 +724,17 @@ export function editPersistedConfig(
   }
   if ("unset" in edit) delete object[key];
   else object[key] = edit.value;
-  savePersistedConfig(paseoHome, config);
+  savePersistedConfig(alpHome, config);
   return config;
 }
 
 export function savePersistedConfig(
-  paseoHome: string,
+  alpHome: string,
   config: PersistedConfig,
   logger?: LoggerLike,
 ): void {
   const log = getLogger(logger);
-  const configPath = getConfigPath(paseoHome);
+  const configPath = getConfigPath(alpHome);
 
   const data = serializePersistedConfig(config);
 
@@ -762,11 +762,11 @@ function serializePersistedConfig(config: PersistedConfig): string {
 }
 
 export async function savePersistedConfigAsync(
-  paseoHome: string,
+  alpHome: string,
   config: PersistedConfig,
   logger?: LoggerLike,
 ): Promise<void> {
-  const configPath = getConfigPath(paseoHome);
+  const configPath = getConfigPath(alpHome);
   const data = serializePersistedConfig(config);
   try {
     await writePrivateFileAtomic(configPath, data);

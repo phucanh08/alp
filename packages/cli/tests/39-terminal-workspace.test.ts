@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { createPaseoClient } from "@alp/client";
+import { createAlpClient } from "@alp/client";
 import { createE2ETestContext } from "./helpers/test-daemon.ts";
 import { waitForTerminalOutput } from "./helpers/terminal.ts";
 
 const ctx = await createE2ETestContext({ timeout: 30_000 });
-const sdk = createPaseoClient({ url: `${ctx.wsUrl}/ws`, reconnect: { enabled: false } });
+const sdk = createAlpClient({ url: `${ctx.wsUrl}/ws`, reconnect: { enabled: false } });
 
 async function cli(args: string[]) {
-  const result = await ctx.paseo([...args, "--json"]);
+  const result = await ctx.alp([...args, "--json"]);
   assert.equal(result.exitCode, 0, result.stderr);
   return JSON.parse(result.stdout);
 }
@@ -34,7 +34,7 @@ try {
   assert.deepEqual(await cli(["terminal", "ls", "--workspace", second.id]), [feature]);
   assert.deepEqual(await cli(["terminal", "ls", "--cwd", ctx.workDir]), [main, feature]);
   assert.deepEqual(await cli(["terminal", "ls", "--all"]), [main, feature]);
-  const invalid = await ctx.paseo([
+  const invalid = await ctx.alp([
     "terminal",
     "create",
     "--workspace",
@@ -45,7 +45,7 @@ try {
   ]);
   assert.notEqual(invalid.exitCode, 0);
   assert.match(invalid.stderr, /not active or does not exist/);
-  const conflict = await ctx.paseo(["terminal", "ls", "--all", "--workspace", second.id]);
+  const conflict = await ctx.alp(["terminal", "ls", "--all", "--workspace", second.id]);
   assert.notEqual(conflict.exitCode, 0);
 
   const terminal = await second.terminals.create({
@@ -55,41 +55,41 @@ try {
       "process.stdin.setRawMode(true); process.stdin.resume(); console.log('READY'); let hex = ''; process.stdin.on('data', data => { hex += data.toString('hex'); console.log('HEX:' + hex); });",
     ],
   });
-  await waitForTerminalOutput(ctx.paseo, terminal.id, "READY");
+  await waitForTerminalOutput(ctx.alp, terminal.id, "READY");
   const captureArgs = ["terminal", "capture", terminal.id];
   const capture = await cli(captureArgs);
-  const quietCapture = await ctx.paseo(["-q", ...captureArgs]);
+  const quietCapture = await ctx.alp(["-q", ...captureArgs]);
   assert.equal(quietCapture.exitCode, 0, quietCapture.stderr);
   assert.equal(quietCapture.stdout, capture.lines.join("\n") + "\n");
   assert.deepEqual(await cli(["-q", ...captureArgs]), capture);
-  const formatted = await ctx.paseo(["--format", "json", ...captureArgs]);
+  const formatted = await ctx.alp(["--format", "json", ...captureArgs]);
   assert.equal(formatted.exitCode, 0, formatted.stderr);
   assert.deepEqual(JSON.parse(formatted.stdout), capture);
-  const blank = await ctx.paseo([...captureArgs, "--start", "-1", "--end", "-1"]);
+  const blank = await ctx.alp([...captureArgs, "--start", "-1", "--end", "-1"]);
   assert.equal(blank.exitCode, 0, blank.stderr);
   assert.equal(blank.stdout, "\n");
   assert.deepEqual(await cli(["-q", "terminal", "send-keys", terminal.id, "-l", "Enter"]), {
     terminalId: terminal.id,
     keysSent: 5,
   });
-  await waitForTerminalOutput(ctx.paseo, terminal.id, "HEX:456e746572");
-  const sent = await ctx.paseo(["terminal", "send-keys", terminal.id, "Enter", "-o", "json"]);
+  await waitForTerminalOutput(ctx.alp, terminal.id, "HEX:456e746572");
+  const sent = await ctx.alp(["terminal", "send-keys", terminal.id, "Enter", "-o", "json"]);
   assert.equal(sent.exitCode, 0, sent.stderr);
   assert.deepEqual(JSON.parse(sent.stdout), {
     terminalId: terminal.id,
     keysSent: 1,
   });
-  await waitForTerminalOutput(ctx.paseo, terminal.id, "HEX:456e7465720d");
-  const quietSend = await ctx.paseo(["-q", "terminal", "send-keys", terminal.id, "-l", "A"]);
+  await waitForTerminalOutput(ctx.alp, terminal.id, "HEX:456e7465720d");
+  const quietSend = await ctx.alp(["-q", "terminal", "send-keys", terminal.id, "-l", "A"]);
   assert.equal(quietSend.exitCode, 0, quietSend.stderr);
   assert.equal(quietSend.stdout, "");
-  await waitForTerminalOutput(ctx.paseo, terminal.id, "HEX:456e7465720d41");
+  await waitForTerminalOutput(ctx.alp, terminal.id, "HEX:456e7465720d41");
   assert.deepEqual(await cli(["terminal", "kill", terminal.id]), {
     terminalId: terminal.id,
     success: true,
   });
   await cli(["terminal", "kill", feature.id]);
-  const missing = await ctx.paseo(["terminal", "capture", feature.id, "-o", "json"]);
+  const missing = await ctx.alp(["terminal", "capture", feature.id, "-o", "json"]);
   assert.equal(missing.exitCode, 1);
   assert.equal(JSON.parse(missing.stderr).error.code, "TERMINAL_NOT_FOUND");
   assert.deepEqual(await cli(["terminal", "ls", "--workspace", second.id]), []);

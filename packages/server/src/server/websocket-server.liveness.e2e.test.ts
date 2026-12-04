@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { WebSocket, type RawData } from "ws";
-import { createTestPaseoDaemon } from "./test-utils/index.js";
+import { createTestAlpDaemon } from "./test-utils/index.js";
 import { WSOutboundMessageSchema, type WSOutboundMessage } from "./messages.js";
 import {
   APPLICATION_SOCKET_LEASE_CHECK_INTERVAL_MS,
@@ -19,7 +19,7 @@ interface SocketClose {
 test(
   "the daemon expires the original socket without disrupting its replacement",
   async () => {
-    const daemon = await createTestPaseoDaemon();
+    const daemon = await createTestAlpDaemon();
     const clientId = "stale-physical-socket";
     let original: WebSocket | undefined;
     let replacement: WebSocket | undefined;

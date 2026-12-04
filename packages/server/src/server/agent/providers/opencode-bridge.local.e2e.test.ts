@@ -12,12 +12,12 @@ import {
   getRealProviderConfig,
   getRealProviderRuntimeSettings,
 } from "../../daemon-e2e/real-provider-test-config.js";
-import type { PaseoToolCatalog } from "../tools/types.js";
+import type { AlpToolCatalog } from "../tools/types.js";
 import { AgentManager } from "../agent-manager.js";
 import { AgentStorage } from "../agent-storage.js";
 import { ProviderSnapshotManager } from "../provider-snapshot-manager.js";
-import { createPaseoAgentToolManifest, createPaseoToolCatalog } from "../tools/paseo-tools.js";
-import { serializePaseoToolInputParameters } from "../tools/paseo-tool-serialization.js";
+import { createAlpAgentToolManifest, createAlpToolCatalog } from "../tools/alp-tools.js";
+import { serializeAlpToolInputParameters } from "../tools/alp-tool-serialization.js";
 import { OpenCodeAgentClient } from "./opencode-agent.js";
 import { OpenCodeV2AgentClient } from "./opencode/v2/agent.js";
 import { OpenCodeBridge } from "./opencode/bridge.js";
@@ -29,7 +29,7 @@ import {
 } from "./opencode/test-utils/v2-local-e2e-helpers.js";
 
 test("real OpenCode server advertises agent-scoped notification descriptions", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-manifest-real-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-manifest-real-"));
   const logger = createTestLogger();
   const providerSnapshotManager = new ProviderSnapshotManager({ logger });
   const dependencies = {
@@ -38,8 +38,8 @@ test("real OpenCode server advertises agent-scoped notification descriptions", a
     providerSnapshotManager,
     logger,
   };
-  const bridge = new OpenCodeBridge({ paseoHome: root, logger });
-  bridge.setManifestCatalogFactory(() => createPaseoAgentToolManifest(dependencies));
+  const bridge = new OpenCodeBridge({ alpHome: root, logger });
+  bridge.setManifestCatalogFactory(() => createAlpAgentToolManifest(dependencies));
   const manager = new OpenCodeServerManager({
     logger,
     resolveHomeDir: () => root,
@@ -60,11 +60,11 @@ test("real OpenCode server advertises agent-scoped notification descriptions", a
     const sdk = createOpencodeClient({ baseUrl: inspection.server.url, directory: root });
     const response = await sdk.tool.list({ directory: root, provider: "openai", model: "gpt-5.4" });
     expect(response.error).toBeUndefined();
-    const agentCatalog = createPaseoToolCatalog({ ...dependencies, callerAgentId: "caller" });
+    const agentCatalog = createAlpToolCatalog({ ...dependencies, callerAgentId: "caller" });
     for (const name of ["create_agent", "send_agent_prompt"]) {
       const actual = response.data!.find((tool) => tool.id === `paseo_${name}`)!;
       expect(actual).toBeDefined();
-      const expected = serializePaseoToolInputParameters(agentCatalog.getTool(name)!);
+      const expected = serializeAlpToolInputParameters(agentCatalog.getTool(name)!);
       expect(actual.parameters).toMatchObject({
         properties: {
           notifyOnFinish: {
@@ -84,7 +84,7 @@ test("real OpenCode server advertises agent-scoped notification descriptions", a
 }, 120_000);
 
 test("real OpenCode server persists provider permissions across creation and resume", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-permissions-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-permissions-"));
   const cwd = path.join(root, "repo");
   const logger = createTestLogger();
   const manager = new OpenCodeServerManager({ logger, resolveHomeDir: () => root });
@@ -130,11 +130,11 @@ test("real OpenCode server persists provider permissions across creation and res
 }, 120_000);
 
 test("real OpenCode server shares one process while shell.env stays session-scoped", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-real-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-real-"));
   const firstCwd = path.join(root, "first");
   const secondCwd = path.join(root, "second");
   const logger = createTestLogger();
-  const bridge = new OpenCodeBridge({ paseoHome: root, logger });
+  const bridge = new OpenCodeBridge({ alpHome: root, logger });
   await bridge.start();
   const firstTools = createCallerCatalog("real-agent-one");
   const secondTools = createCallerCatalog("real-agent-two");
@@ -239,7 +239,7 @@ test("real OpenCode server shares one process while shell.env stays session-scop
 
     const callerResult = await first.run(
       [
-        "Use the paseo_report_caller_agent_id tool to read your Paseo caller agent ID.",
+        "Use the paseo_report_caller_agent_id tool to read your Alp caller agent ID.",
         "Then report that ID in your response.",
       ].join("\n"),
     );
@@ -263,11 +263,11 @@ test("real OpenCode server shares one process while shell.env stays session-scop
   }
 }, 240_000);
 
-test("real OpenCode server asks before running a Paseo tool with an ask rule", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-ask-"));
+test("real OpenCode server asks before running a Alp tool with an ask rule", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-ask-"));
   const cwd = path.join(root, "repo");
   const logger = createTestLogger();
-  const bridge = new OpenCodeBridge({ paseoHome: root, logger });
+  const bridge = new OpenCodeBridge({ alpHome: root, logger });
   await bridge.start();
   const catalog = createCallerCatalog("ask-rule-agent");
   bridge.setManifestCatalogFactory(() => catalog);
@@ -329,11 +329,11 @@ test("real OpenCode server asks before running a Paseo tool with an ask rule", a
   }
 }, 180_000);
 
-function createCallerCatalog(callerAgentId: string): PaseoToolCatalog {
+function createCallerCatalog(callerAgentId: string): AlpToolCatalog {
   const tool = {
     name: "report_caller_agent_id",
-    title: "Report Paseo caller agent ID",
-    description: "Returns the caller agent ID assigned by Paseo.",
+    title: "Report Alp caller agent ID",
+    description: "Returns the caller agent ID assigned by Alp.",
     inputSchema: {},
     async handler() {
       return { content: [{ type: "text", text: callerAgentId }] };
@@ -352,10 +352,10 @@ function createCallerCatalog(callerAgentId: string): PaseoToolCatalog {
 }
 
 test("v2 native tool bridge preserves caller identity", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-v2-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-v2-"));
   const logger = createTestLogger();
-  const bridge = new OpenCodeBridge({ paseoHome: root, logger });
-  const catalog = createCallerCatalog("paseo-v2-caller");
+  const bridge = new OpenCodeBridge({ alpHome: root, logger });
+  const catalog = createCallerCatalog("alp-v2-caller");
   bridge.setManifestCatalogFactory(() => catalog);
   await bridge.start();
   const client = new OpenCodeV2AgentClient({ logger, bridge });
@@ -368,13 +368,13 @@ test("v2 native tool bridge preserves caller identity", async () => {
         model: process.env.OPENCODE_TEST_MODEL ?? "openai/gpt-6-astra",
         featureValues: { auto_accept: true },
       },
-      { agentId: "paseo-v2-caller", paseoTools: catalog, env: { ALP_TEST_SCOPE: "V2_ENV_OK" } },
+      { agentId: "alp-v2-caller", paseoTools: catalog, env: { ALP_TEST_SCOPE: "V2_ENV_OK" } },
       { persistSession: false },
     );
     const result = await session.run(
       "Call the paseo_report_caller_agent_id tool once, then reply with its exact result. Do not use any other tools.",
     );
-    expect(readAssistantText(result.timeline)).toContain("paseo-v2-caller");
+    expect(readAssistantText(result.timeline)).toContain("alp-v2-caller");
     const environment = await session.run(
       "Use the shell tool to run printf '%s' \"$ALP_TEST_SCOPE\", then reply with its output.",
     );
@@ -403,7 +403,7 @@ test.each([
 ])(
   "versioned runtime v$major discovers models and preserves a native session handle",
   async ({ package: cliPackage, windowsPackage }) => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "paseo-opencode-versioned-"));
+    const root = await mkdtemp(path.join(os.tmpdir(), "alp-opencode-versioned-"));
     const client = new OpenCodeRuntimeClient(createTestLogger(), {
       command: {
         mode: "replace",

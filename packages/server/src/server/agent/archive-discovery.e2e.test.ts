@@ -7,7 +7,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { z } from "zod";
 import { AgentListItemPayloadSchema, AgentSnapshotPayloadSchema } from "@alp/protocol/messages";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
 import { CodexAppServerAgentClient } from "./providers/codex-app-server-agent.js";
@@ -23,7 +23,7 @@ test.each(["codex", "claude"] as const)(
   async (provider) => {
     const cwd = await mkdtemp(path.join(os.tmpdir(), "archive-discovery-"));
     const logger = pino({ level: "silent" });
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       agentClients: real
         ? {
             [provider]:

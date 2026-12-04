@@ -65,7 +65,7 @@ describe("serializeAgentStreamEvent", () => {
       provider: "claude",
       item: {
         type: "user_message",
-        text: "<paseo-instructions>\nX\n</paseo-instructions>\n\nHello",
+        text: "<alp-instructions>\nX\n</alp-instructions>\n\nHello",
         messageId: "m1",
       },
     };

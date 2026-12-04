@@ -21,7 +21,7 @@ export type {
 } from "./row-store";
 export { REPLICA_ROW_STORE_SCHEMA_VERSION, REPLICA_SINGLETON_ROW_ID } from "./row-store-schema";
 
-const DATABASE_NAME = "paseo-replica-row-store";
+const DATABASE_NAME = "alp-replica-row-store";
 const DATABASE_VERSION = 2;
 const ROWS_STORE = "rows";
 const PAYLOAD_BYTES_INDEX = "payloadBytes";

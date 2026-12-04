@@ -12,7 +12,7 @@ export interface BrowserWebContentsRegistration {
   hostWebContentsId: number;
 }
 
-export class PaseoBrowserWebviewRegistry {
+export class AlpBrowserWebviewRegistry {
   private readonly registrationsByWebContentsId = new Map<number, BrowserWebContentsRegistration>();
   private readonly webContentsIdsByHostAndBrowserId = new Map<string, number>();
   private readonly scopesByBrowserId = new Map<string, BrowserWorkspaceScope>();

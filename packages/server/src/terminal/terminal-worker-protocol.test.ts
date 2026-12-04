@@ -19,7 +19,7 @@ describe("classifyTerminalWorkerProtocol", () => {
     [4, "obsolete"],
     [-1, "obsolete"],
     [8, "newer"],
-    // A version this daemon cannot read comes from a Paseo it does not know.
+    // A version this daemon cannot read comes from a Alp it does not know.
     ["7", "newer"],
     [4.5, "newer"],
     [Number.NaN, "newer"],

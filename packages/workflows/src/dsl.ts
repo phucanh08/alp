@@ -145,7 +145,7 @@ export const expr = {
     return { kind: "path", path: { namespace: "execution", field: "id" } };
   },
   prompt(): ExprNode {
-    return { kind: "path", path: { namespace: "paseo", field: "prompt" } };
+    return { kind: "path", path: { namespace: "alp", field: "prompt" } };
   },
   value(name: string): ExprNode {
     return { kind: "path", path: { namespace: "values", name } };

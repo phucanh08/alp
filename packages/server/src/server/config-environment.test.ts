@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import { daemonLaunchEnvironment } from "./config-environment.js";
 
 describe("daemonLaunchEnvironment AppImage sanitization", () => {
-  const appDir = "/tmp/.mount_Paseo-abcdef";
+  const appDir = "/tmp/.mount_Alp-abcdef";
 
   test("strips AppImage runtime variables in both managed and deployment modes", () => {
     const inputEnv: NodeJS.ProcessEnv = {
-      APPIMAGE: "/home/user/app/Paseo-x86_64.AppImage",
+      APPIMAGE: "/home/user/app/Alp-x86_64.AppImage",
       APPDIR: appDir,
-      ARGV0: "/home/user/app/Paseo-x86_64.AppImage",
+      ARGV0: "/home/user/app/Alp-x86_64.AppImage",
       OWD: "/home/user",
       APPIMAGE_LIBRARY_PATH: `${appDir}/usr/lib`,
       PATH: `${appDir}:${appDir}/usr/sbin:/usr/local/bin:/usr/bin`,
@@ -63,12 +63,12 @@ describe("daemonLaunchEnvironment AppImage sanitization", () => {
   });
 
   test("is a no-op on non-Linux platforms", () => {
-    const darwinAppDir = "/tmp/.mount_Paseo-darwin";
+    const darwinAppDir = "/tmp/.mount_Alp-darwin";
     const result = daemonLaunchEnvironment({
       env: {
-        APPIMAGE: "/Applications/Paseo.AppImage",
+        APPIMAGE: "/Applications/Alp.AppImage",
         APPDIR: darwinAppDir,
-        ARGV0: "/Applications/Paseo.AppImage",
+        ARGV0: "/Applications/Alp.AppImage",
         PATH: `${darwinAppDir}:/usr/bin`,
       },
       home: "/Users/me/.alp",
@@ -76,9 +76,9 @@ describe("daemonLaunchEnvironment AppImage sanitization", () => {
       platform: "darwin",
     });
 
-    expect(result.APPIMAGE).toBe("/Applications/Paseo.AppImage");
+    expect(result.APPIMAGE).toBe("/Applications/Alp.AppImage");
     expect(result.APPDIR).toBe(darwinAppDir);
-    expect(result.ARGV0).toBe("/Applications/Paseo.AppImage");
+    expect(result.ARGV0).toBe("/Applications/Alp.AppImage");
     expect(result.PATH).toBe(`${darwinAppDir}:/usr/bin`);
   });
 });

@@ -2,7 +2,7 @@ import type { AgentTimelineItem, ToolCallTimelineItem } from "./agent-sdk-types.
 import type { AgentAttachment } from "@alp/protocol/messages";
 import type { AgentTimelineRow } from "./agent-timeline-store-types.js";
 import { isLikelyExternalToolName } from "@alp/protocol/tool-name-normalization";
-import { legacyAgentNotificationToolCall } from "@alp/protocol/paseo-tool-presentation/index";
+import { legacyAgentNotificationToolCall } from "@alp/protocol/alp-tool-presentation/index";
 import { isTimelineTurnTrigger } from "@alp/protocol/timeline-turn";
 import { buildToolCallDisplayModel } from "@alp/protocol/tool-call-display";
 import { projectTimelineRows, selectItemsByProjectedLimit } from "./timeline-projection.js";
@@ -319,7 +319,7 @@ function buildForkContextText(input: {
   agentTitle?: string | null;
   cwd?: string | null;
 }): string {
-  const header = ["Chat history from a previous Paseo agent."];
+  const header = ["Chat history from a previous Alp agent."];
   const agentTitle = trimContextMetadata(input.agentTitle);
   const cwd = trimContextMetadata(input.cwd);
   if (agentTitle) {

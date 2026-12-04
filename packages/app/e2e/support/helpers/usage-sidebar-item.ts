@@ -10,7 +10,7 @@ import { waitForSettledPosition } from "./sheet-layout";
 
 /** Real usage-source plugin; its long report makes the Usage modal scroll. */
 export async function installTallUsageSource() {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-tall-usage-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-tall-usage-"));
   const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
   const previous = await client.getDaemonConfig();
   const cleanup = async () => {
@@ -24,7 +24,7 @@ export async function installTallUsageSource() {
   };
   try {
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({
         id: "tall-usage",
         requirements: pluginRequirements,

@@ -4,8 +4,8 @@ import type {
   SessionOutboundMessage,
   WorkspaceScriptPayload,
 } from "@alp/protocol/messages";
-import type { PaseoConfig } from "@alp/protocol/paseo-config-schema";
-import { readPaseoConfigOrLastKnown } from "../utils/paseo-config-file.js";
+import type { AlpConfig } from "@alp/protocol/alp-config-schema";
+import { readAlpConfigOrLastKnown } from "../utils/alp-config-file.js";
 import { getScriptConfigs, isServiceScript } from "../utils/worktree.js";
 import type { ScriptHealthEntry, ScriptHealthState } from "./script-health-monitor.js";
 import {
@@ -21,23 +21,23 @@ interface SessionEmitter {
 
 interface BuildWorkspaceScriptPayloadsOptions {
   workspaceId: string;
-  paseoConfig: PaseoConfig | null;
+  alpConfig: AlpConfig | null;
   runtimeStore: WorkspaceScriptRuntimeStore;
   tunnelManager?: Pick<TunnelManager, "getExposure"> | null;
   resolveHealth?: (scriptName: string) => ScriptHealthState | null;
 }
 
-export async function readPaseoConfigForProjection(
+export async function readAlpConfigForProjection(
   workspaceDirectory: string,
   logger: Logger,
-): Promise<PaseoConfig | null> {
-  const result = await readPaseoConfigOrLastKnown(workspaceDirectory);
+): Promise<AlpConfig | null> {
+  const result = await readAlpConfigOrLastKnown(workspaceDirectory);
   if (result.ok) {
     return result.config;
   }
   logger.warn(
     { configPath: result.configPath, workspaceDirectory, err: result.error },
-    "Failed to parse paseo.json; treating workspace as having no scripts",
+    "Failed to parse alp.json; treating workspace as having no scripts",
   );
   return null;
 }
@@ -175,7 +175,7 @@ export function buildWorkspaceScriptPayloads(
   options: BuildWorkspaceScriptPayloadsOptions,
 ): WorkspaceScriptPayload[] {
   const workspaceId = options.workspaceId;
-  const scriptConfigs = getScriptConfigs(options.paseoConfig);
+  const scriptConfigs = getScriptConfigs(options.alpConfig);
   const runtimeEntries = new Map(
     options.runtimeStore
       .listForWorkspace(workspaceId)
@@ -245,7 +245,7 @@ export function createScriptStatusEmitter({
 
       const projected = buildWorkspaceScriptPayloads({
         workspaceId,
-        paseoConfig: await readPaseoConfigForProjection(workspaceDirectory, logger),
+        alpConfig: await readAlpConfigForProjection(workspaceDirectory, logger),
         runtimeStore,
         tunnelManager,
         resolveHealth: (scriptName) =>

@@ -7,11 +7,11 @@ import type { AgentStorage } from "../agent-storage.js";
 import type { ProviderSnapshotManager } from "../provider-snapshot-manager.js";
 import type { BrowserToolsBroker } from "../../browser-tools/broker.js";
 import type { ChangeRequestWatches } from "../change-request-watches/index.js";
-import { createPaseoToolCatalog, type PaseoToolHostDependencies } from "./paseo-tools.js";
+import { createAlpToolCatalog, type AlpToolHostDependencies } from "./alp-tools.js";
 
 function createMinimalDeps(
-  overrides: Partial<PaseoToolHostDependencies> = {},
-): PaseoToolHostDependencies {
+  overrides: Partial<AlpToolHostDependencies> = {},
+): AlpToolHostDependencies {
   const pluginTools = [
     {
       pluginId: "demo-plugin",
@@ -67,10 +67,10 @@ function createMinimalDeps(
   };
 }
 
-describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
+describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
   test("every registered tool declares a valid group, scope, and semantic permission", () => {
     const validPermissions = new Set<string>(DAEMON_PERMISSIONS);
-    const catalog = createPaseoToolCatalog(
+    const catalog = createAlpToolCatalog(
       createMinimalDeps({
         callerAgentId: "agent-1",
         enableVoiceTools: true,
@@ -165,7 +165,7 @@ describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
         },
       },
     });
-    const catalog = createPaseoToolCatalog(deps);
+    const catalog = createAlpToolCatalog(deps);
     const mcpServer = await createAgentMcpServer(deps);
     const mcpRegisteredNames = Object.keys(
       (mcpServer as unknown as { _registeredTools: Record<string, unknown> })._registeredTools,
@@ -181,7 +181,7 @@ describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
   });
 
   test("keeps voice speak tool and plugin tools available when all built-in groups are disabled", () => {
-    const catalog = createPaseoToolCatalog(
+    const catalog = createAlpToolCatalog(
       createMinimalDeps({
         callerAgentId: "agent-1",
         enableVoiceTools: true,
@@ -201,7 +201,7 @@ describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
   });
 
   test("keeps only speak for an active voice session when master tools.enabled is false", () => {
-    const catalog = createPaseoToolCatalog(
+    const catalog = createAlpToolCatalog(
       createMinimalDeps({
         callerAgentId: "agent-1",
         enableVoiceTools: true,
@@ -221,7 +221,7 @@ describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
   });
 
   test("top-level catalog excludes agent-only tools and supports permission filtering for external MCP", () => {
-    const fullTopLevel = createPaseoToolCatalog(
+    const fullTopLevel = createAlpToolCatalog(
       createMinimalDeps({
         enableVoiceTools: true,
         toolsConfig: {
@@ -246,7 +246,7 @@ describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
     expect(fullTopLevel.getTool("speak")).toBeUndefined();
     expect(fullTopLevel.getTool("demo_plugin_tool")).toBeUndefined();
 
-    const readOnlyTopLevel = createPaseoToolCatalog(
+    const readOnlyTopLevel = createAlpToolCatalog(
       createMinimalDeps({
         toolsConfig: {
           enabled: true,

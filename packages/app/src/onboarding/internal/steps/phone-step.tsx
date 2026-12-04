@@ -9,7 +9,7 @@ import { WaysToConnect } from "@/devices";
 import { ICON_SIZE } from "@/styles/theme";
 import { openExternalUrl } from "@/utils/open-external-url";
 
-const APP_STORE_URL = "https://apps.apple.com/app/paseo-pocket-engineer/id6758887924";
+const APP_STORE_URL = "https://apps.apple.com/app/alp-pocket-engineer/id6758887924";
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=sh.paseo";
 
 // Button calls a one-argument function with its icon colour, so the Apple mark follows the theme.

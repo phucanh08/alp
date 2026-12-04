@@ -49,7 +49,7 @@ import {
   RewindNotAppliedError,
 } from "../../agent-sdk-types.js";
 import type { AgentBackgroundWorkInput } from "../../background-work/index.js";
-import type { PaseoToolCatalog } from "../../tools/types.js";
+import type { AlpToolCatalog } from "../../tools/types.js";
 import { importSessionFromPersistence } from "../../provider-session-import.js";
 import { runProviderRefreshActivity } from "../../provider-refresh-deadline.js";
 import { runProviderTurn } from "../provider-runner.js";
@@ -505,7 +505,7 @@ function withOmpCapabilities(): AgentCapabilityFlags {
   return {
     ...OMP_CORE_CAPABILITIES,
     supportsMcpServers: true,
-    supportsNativePaseoTools: true,
+    supportsNativeAlpTools: true,
   };
 }
 
@@ -2150,7 +2150,7 @@ export class OmpAgentSession implements AgentSession {
     }
     this.flushActiveAssistantContent(turnId);
     // A state request is processed after OMP's RPC loop becomes promptable,
-    // so do not advertise Paseo idle until it reports that transition.
+    // so do not advertise Alp idle until it reports that transition.
     void this.completeTurnAfterProviderIdle(turnId, terminalMessages);
   }
 
@@ -2650,16 +2650,16 @@ export class OmpAgentClient implements AgentClient {
     this.runtime = options.runtime;
   }
 
-  private async configureNativePaseoTools(
+  private async configureNativeAlpTools(
     runtimeSession: OmpRuntimeSession,
-    catalog: PaseoToolCatalog | undefined,
+    catalog: AlpToolCatalog | undefined,
     config: AgentSessionConfig,
     launch: Pick<OmpStartSessionInput, "env" | "wrap">,
   ): Promise<OmpHostToolRouter | undefined> {
     if (!catalog && !config.mcpServers) {
       return;
     }
-    // Paseo starts stdio MCP servers for OMP, so they run behind the agent's wrap as OMP does.
+    // Alp starts stdio MCP servers for OMP, so they run behind the agent's wrap as OMP does.
     const bridge = await OmpMcpBridge.connect({
       servers: config.mcpServers,
       cwd: config.cwd,
@@ -2715,7 +2715,7 @@ export class OmpAgentClient implements AgentClient {
     );
     let hostTools: OmpHostToolRouter | undefined;
     try {
-      hostTools = await this.configureNativePaseoTools(
+      hostTools = await this.configureNativeAlpTools(
         runtimeSession,
         launchContext?.paseoTools,
         config,
@@ -2786,7 +2786,7 @@ export class OmpAgentClient implements AgentClient {
     ).startSession(startInput);
     let hostTools: OmpHostToolRouter | undefined;
     try {
-      hostTools = await this.configureNativePaseoTools(
+      hostTools = await this.configureNativeAlpTools(
         runtimeSession,
         launchContext?.paseoTools,
         resumeConfig.config,
@@ -2866,7 +2866,7 @@ export class OmpAgentClient implements AgentClient {
       });
       let hostTools: OmpHostToolRouter | undefined;
       try {
-        hostTools = await this.configureNativePaseoTools(
+        hostTools = await this.configureNativeAlpTools(
           next,
           launchContext?.paseoTools,
           config,

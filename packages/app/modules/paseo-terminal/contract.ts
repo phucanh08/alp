@@ -5,12 +5,12 @@
  *
  * Colors are unsigned 32-bit ARGB numbers (`0xAARRGGBB`). Alpha 0 means "not painted".
  */
-export interface PaseoTerminalFrame {
+export interface AlpTerminalFrame {
   /** Columns the frame paints. Cells beyond it are clipped. */
   columns: number;
-  rows: PaseoTerminalRow[];
-  cursor: PaseoTerminalCursor | null;
-  selection: PaseoTerminalSelection | null;
+  rows: AlpTerminalRow[];
+  cursor: AlpTerminalCursor | null;
+  selection: AlpTerminalSelection | null;
 }
 
 /**
@@ -18,7 +18,7 @@ export interface PaseoTerminalFrame {
  * order, so cell `i` owns the next `cells[2i]` UTF-16 code units of `text` and covers the next
  * `cells[2i + 1]` columns. Style spans are consecutive from column 0 and cover all columns.
  */
-export interface PaseoTerminalRow {
+export interface AlpTerminalRow {
   text: string;
   /** Flattened `[utf16Length, columnSpan]` per cell. */
   cells: number[];
@@ -26,26 +26,26 @@ export interface PaseoTerminalRow {
   styles: number[];
 }
 
-export interface PaseoTerminalCursor {
+export interface AlpTerminalCursor {
   row: number;
   col: number;
 }
 
 /** Inclusive cell range in frame rows. A cell is selected when any of its columns is. */
-export interface PaseoTerminalSelection {
+export interface AlpTerminalSelection {
   startRow: number;
   startCol: number;
   endRow: number;
   endCol: number;
 }
 
-export interface PaseoTerminalTheme {
+export interface AlpTerminalTheme {
   background: number;
   cursor: number;
   selectionBackground: number;
 }
 
-export interface PaseoTerminalCellMetrics {
+export interface AlpTerminalCellMetrics {
   cellWidth: number;
   cellHeight: number;
 }

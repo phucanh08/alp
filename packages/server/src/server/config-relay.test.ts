@@ -7,13 +7,13 @@ import { loadConfig, resolveConfigFromPersisted } from "./config.js";
 
 const roots: string[] = [];
 
-async function createPaseoHome(config: unknown): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-config-relay-"));
+async function createAlpHome(config: unknown): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-config-relay-"));
   roots.push(root);
-  const paseoHome = path.join(root, ".alp");
-  await mkdir(paseoHome, { recursive: true });
-  await writeFile(path.join(paseoHome, "config.json"), JSON.stringify(config, null, 2));
-  return paseoHome;
+  const alpHome = path.join(root, ".alp");
+  await mkdir(alpHome, { recursive: true });
+  await writeFile(path.join(alpHome, "config.json"), JSON.stringify(config, null, 2));
+  return alpHome;
 }
 
 describe("daemon relay config", () => {
@@ -22,12 +22,12 @@ describe("daemon relay config", () => {
   });
 
   test("preserves implicit relay-on for a legacy config without enabled", async () => {
-    const home = await createPaseoHome({ version: 1, daemon: { relay: {} } });
+    const home = await createAlpHome({ version: 1, daemon: { relay: {} } });
     expect(loadConfig(home, { env: {} }).relayEnabled).toBe(true);
   });
 
   test("keeps explicit persisted relay state and marks it mutable", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: { relay: { enabled: false } },
     });
@@ -37,7 +37,7 @@ describe("daemon relay config", () => {
   });
 
   test("removing enabled from a modern config keeps relay disabled", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: { relay: { enabled: false } },
     });
@@ -55,7 +55,7 @@ describe("daemon relay config", () => {
   });
 
   test("legacy configs retain relay-on compatibility when enabled remains absent", async () => {
-    const home = await createPaseoHome({ version: 1, daemon: { relay: {} } });
+    const home = await createAlpHome({ version: 1, daemon: { relay: {} } });
     const startup = loadConfig(home, { env: {} });
     const reloaded = resolveConfigFromPersisted(
       home,
@@ -70,7 +70,7 @@ describe("daemon relay config", () => {
   });
 
   test("marks environment relay overrides immutable", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: { relay: { enabled: false } },
     });
@@ -82,7 +82,7 @@ describe("daemon relay config", () => {
   test.each(["", "treu"])(
     "ignores invalid relay override %j without locking config",
     async (value) => {
-      const home = await createPaseoHome({
+      const home = await createAlpHome({
         version: 1,
         daemon: { relay: { enabled: false } },
       });
@@ -93,7 +93,7 @@ describe("daemon relay config", () => {
   );
 
   test("loads relay TLS from env, persisted config, and hosted relay fallback", async () => {
-    const persistedHome = await createPaseoHome({
+    const persistedHome = await createAlpHome({
       version: 1,
       daemon: {
         relay: {
@@ -104,7 +104,7 @@ describe("daemon relay config", () => {
     });
     expect(loadConfig(persistedHome, { env: {} }).relayUseTls).toBe(true);
 
-    const envHome = await createPaseoHome({
+    const envHome = await createAlpHome({
       version: 1,
       daemon: {
         relay: {
@@ -115,7 +115,7 @@ describe("daemon relay config", () => {
     });
     expect(loadConfig(envHome, { env: { ALP_RELAY_USE_TLS: "true" } }).relayUseTls).toBe(true);
 
-    const hostedHome = await createPaseoHome({
+    const hostedHome = await createAlpHome({
       version: 1,
       daemon: { relay: {} },
     });
@@ -123,13 +123,13 @@ describe("daemon relay config", () => {
   });
 
   test("relayPublicUseTls falls back to relayUseTls when unset", async () => {
-    const home = await createPaseoHome({ version: 1, daemon: { relay: {} } });
+    const home = await createAlpHome({ version: 1, daemon: { relay: {} } });
     // Default: both true (hosted relay)
     expect(loadConfig(home, { env: {} }).relayPublicUseTls).toBe(true);
   });
 
   test("ALP_RELAY_PUBLIC_USE_TLS overrides relayUseTls for public side", async () => {
-    const home = await createPaseoHome({ version: 1, daemon: { relay: {} } });
+    const home = await createAlpHome({ version: 1, daemon: { relay: {} } });
     const config = loadConfig(home, {
       env: { ALP_RELAY_USE_TLS: "false", ALP_RELAY_PUBLIC_USE_TLS: "true" },
     });
@@ -138,14 +138,14 @@ describe("daemon relay config", () => {
   });
 
   test("relayPublicUseTls falls back to relayUseTls when only ALP_RELAY_USE_TLS is set", async () => {
-    const home = await createPaseoHome({ version: 1, daemon: { relay: {} } });
+    const home = await createAlpHome({ version: 1, daemon: { relay: {} } });
     const config = loadConfig(home, { env: { ALP_RELAY_USE_TLS: "false" } });
     expect(config.relayUseTls).toBe(false);
     expect(config.relayPublicUseTls).toBe(false);
   });
 
   test("persisted publicUseTls overrides relayUseTls fallback", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: { relay: { useTls: false, publicUseTls: true } },
     });
@@ -155,19 +155,19 @@ describe("daemon relay config", () => {
   });
 
   test("defaults requireProtectedSecurity to true when omitted and honors explicit false opt-out", async () => {
-    const omittedHome = await createPaseoHome({ version: 1 });
+    const omittedHome = await createAlpHome({ version: 1 });
     expect(loadConfig(omittedHome, { env: {} }).relayRequireProtectedSecurity).toBe(true);
 
-    const emptyRelayHome = await createPaseoHome({ version: 1, daemon: { relay: {} } });
+    const emptyRelayHome = await createAlpHome({ version: 1, daemon: { relay: {} } });
     expect(loadConfig(emptyRelayHome, { env: {} }).relayRequireProtectedSecurity).toBe(true);
 
-    const optOutHome = await createPaseoHome({
+    const optOutHome = await createAlpHome({
       version: 1,
       daemon: { relay: { requireProtectedSecurity: false } },
     });
     expect(loadConfig(optOutHome, { env: {} }).relayRequireProtectedSecurity).toBe(false);
 
-    const explicitTrueHome = await createPaseoHome({
+    const explicitTrueHome = await createAlpHome({
       version: 1,
       daemon: { relay: { requireProtectedSecurity: true } },
     });
@@ -175,7 +175,7 @@ describe("daemon relay config", () => {
   });
 
   test("reloading config returns requireProtectedSecurity to true when removed", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: { relay: { requireProtectedSecurity: false } },
     });
@@ -200,7 +200,7 @@ describe("deprecated daemon serviceProxy config", () => {
   });
 
   test("parses legacy daemon.serviceProxy without crashing and emits a deprecation warning", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: {
         serviceProxy: {
@@ -219,7 +219,7 @@ describe("deprecated daemon serviceProxy config", () => {
   });
 
   test("ignores legacy ALP_SERVICE_PROXY_* env vars and records a deprecation warning", async () => {
-    const home = await createPaseoHome({ version: 1 });
+    const home = await createAlpHome({ version: 1 });
 
     const config = loadConfig(home, {
       env: {
@@ -234,7 +234,7 @@ describe("deprecated daemon serviceProxy config", () => {
   });
 
   test("emits no deprecation warnings when serviceProxy config and env vars are absent", async () => {
-    const home = await createPaseoHome({ version: 1 });
+    const home = await createAlpHome({ version: 1 });
 
     expect(loadConfig(home, { env: {} }).deprecatedConfigWarnings).toEqual([]);
   });
@@ -246,13 +246,13 @@ describe("daemon trusted proxy config", () => {
   });
 
   test("trusts loopback proxies by default", async () => {
-    const home = await createPaseoHome({ version: 1 });
+    const home = await createAlpHome({ version: 1 });
 
     expect(loadConfig(home, { env: {} }).trustedProxies).toEqual(["loopback"]);
   });
 
   test("loads trusted proxies from persisted config", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: {
         trustedProxies: ["loopback", "10.0.0.0/8"],
@@ -263,7 +263,7 @@ describe("daemon trusted proxy config", () => {
   });
 
   test("ALP_TRUSTED_PROXIES overrides persisted config", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       daemon: {
         trustedProxies: ["loopback"],
@@ -278,12 +278,12 @@ describe("daemon trusted proxy config", () => {
   });
 
   test("ALP_TRUSTED_PROXIES supports explicit trust-all and trust-none modes", async () => {
-    const trustAllHome = await createPaseoHome({ version: 1 });
+    const trustAllHome = await createAlpHome({ version: 1 });
     expect(loadConfig(trustAllHome, { env: { ALP_TRUSTED_PROXIES: "true" } }).trustedProxies).toBe(
       true,
     );
 
-    const trustNoneHome = await createPaseoHome({ version: 1 });
+    const trustNoneHome = await createAlpHome({ version: 1 });
     expect(
       loadConfig(trustNoneHome, { env: { ALP_TRUSTED_PROXIES: "false" } }).trustedProxies,
     ).toEqual([]);
@@ -296,7 +296,7 @@ describe("daemon worktree root config", () => {
   });
 
   test("resolves relative worktrees.root against ALP_HOME", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
       worktrees: { root: "custom-worktrees" },
     });
@@ -305,13 +305,13 @@ describe("daemon worktree root config", () => {
   });
 
   test("keeps absolute worktrees.root absolute", async () => {
-    const home = await createPaseoHome({
+    const home = await createAlpHome({
       version: 1,
-      worktrees: { root: path.join(os.tmpdir(), "paseo-custom-worktrees") },
+      worktrees: { root: path.join(os.tmpdir(), "alp-custom-worktrees") },
     });
 
     expect(loadConfig(home, { env: {} }).worktreesRoot).toBe(
-      path.join(os.tmpdir(), "paseo-custom-worktrees"),
+      path.join(os.tmpdir(), "alp-custom-worktrees"),
     );
   });
 });

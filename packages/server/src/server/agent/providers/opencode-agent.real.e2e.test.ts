@@ -141,10 +141,9 @@ describe.sequential("OpenCode real event recovery", () => {
 });
 
 async function createRealHarness() {
-  const artifactDir = mkdtempSync(path.join(os.tmpdir(), "paseo-opencode-recovery-"));
+  const artifactDir = mkdtempSync(path.join(os.tmpdir(), "alp-opencode-recovery-"));
   const runtime = createDisposableRuntime();
-  const { runtimeDir, home, paseoHome, xdgConfig, xdgData, xdgCache, xdgState, workspace } =
-    runtime;
+  const { runtimeDir, home, alpHome, xdgConfig, xdgData, xdgCache, xdgState, workspace } = runtime;
 
   let setupManager: OpenCodeServerManager | null = null;
   let setupProxy: Awaited<ReturnType<typeof createCutProxy>> | null = null;
@@ -155,7 +154,7 @@ async function createRealHarness() {
     const isolatedEnv = {
       ...process.env,
       HOME: home,
-      ALP_HOME: paseoHome,
+      ALP_HOME: alpHome,
       XDG_CONFIG_HOME: xdgConfig,
       XDG_DATA_HOME: xdgData,
       XDG_CACHE_HOME: xdgCache,
@@ -297,16 +296,16 @@ function createDisposableRuntime(
 ) {
   let runtimeDir: string | null = null;
   try {
-    runtimeDir = mkdtempSync(path.join(os.tmpdir(), "paseo-opencode-runtime-"));
+    runtimeDir = mkdtempSync(path.join(os.tmpdir(), "alp-opencode-runtime-"));
     onCreate?.(runtimeDir);
     const home = path.join(runtimeDir, "home");
-    const paseoHome = path.join(runtimeDir, "alp-home");
+    const alpHome = path.join(runtimeDir, "alp-home");
     const xdgConfig = path.join(runtimeDir, "xdg-config");
     const xdgData = path.join(runtimeDir, "xdg-data");
     const xdgCache = path.join(runtimeDir, "xdg-cache");
     const xdgState = path.join(runtimeDir, "xdg-state");
     const workspace = path.join(runtimeDir, "workspace");
-    for (const directory of [home, paseoHome, xdgConfig, xdgData, xdgCache, xdgState, workspace]) {
+    for (const directory of [home, alpHome, xdgConfig, xdgData, xdgCache, xdgState, workspace]) {
       mkdirSync(directory, { recursive: true });
     }
     const isolatedAuthDirectory = path.join(xdgData, "opencode");
@@ -315,7 +314,7 @@ function createDisposableRuntime(
       path.join(os.homedir(), ".local", "share", "opencode", "auth.json"),
       path.join(isolatedAuthDirectory, "auth.json"),
     );
-    return { runtimeDir, home, paseoHome, xdgConfig, xdgData, xdgCache, xdgState, workspace };
+    return { runtimeDir, home, alpHome, xdgConfig, xdgData, xdgCache, xdgState, workspace };
   } catch (error) {
     if (runtimeDir) {
       rmSync(runtimeDir, { recursive: true, force: true });

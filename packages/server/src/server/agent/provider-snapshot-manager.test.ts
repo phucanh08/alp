@@ -76,7 +76,7 @@ afterAll(() => {
 
 /** Background refreshes skip workspace targets whose directory is gone, so targets need a real one. */
 function createWorkspaceDirectories(count: number, name: string): string[] {
-  const root = mkdtempSync(join(tmpdir(), `paseo-${name}-`));
+  const root = mkdtempSync(join(tmpdir(), `alp-${name}-`));
   workspaceRoots.push(root);
   return Array.from({ length: count }, (_, index) => {
     const cwd = join(root, `workspace-${index}`);
@@ -241,7 +241,7 @@ describe("ProviderSnapshotManager public surface", () => {
       {
         id: "uninstalled-plugin",
         label: "Uninstalled plugin",
-        command: ["paseo-test-command-that-is-not-installed"],
+        command: ["alp-test-command-that-is-not-installed"],
         async getCatalogCacheKey({ launch }) {
           if (!launch) throw new Error("requires a daemon-resolved executable");
           return launch.command;
@@ -270,7 +270,7 @@ describe("ProviderSnapshotManager public surface", () => {
   test.skipIf(isPlatform("win32"))(
     "reports a workspace-cached plugin provider as unavailable after its executable is removed",
     async () => {
-      const directory = mkdtempSync(join(tmpdir(), "paseo-removed-plugin-"));
+      const directory = mkdtempSync(join(tmpdir(), "alp-removed-plugin-"));
       const executable = join(directory, "removed-plugin");
       writeFileSync(executable, "#!/bin/sh\necho 1.0.0\n");
       chmodSync(executable, 0o755);

@@ -319,7 +319,7 @@ test.runIf(process.platform === "win32")(
     const directory = await mkdtemp(path.join(os.tmpdir(), "plugin bare shim "));
     roots.push(directory);
     await writeFile(
-      path.join(directory, "paseo-forward.cmd"),
+      path.join(directory, "alp-forward.cmd"),
       `@"${process.execPath}" "${reader}" %*\r\n`,
     );
     // Windows env names ignore case, so drop the inherited `Path` before setting the new one.
@@ -328,7 +328,7 @@ test.runIf(process.platform === "win32")(
       ...Object.fromEntries(inherited),
       PATH: `${directory};${process.env.PATH ?? ""}`,
     };
-    const shim = await execCommand("paseo-forward", commandScriptArguments, { env });
+    const shim = await execCommand("alp-forward", commandScriptArguments, { env });
     expect(JSON.parse(shim.stdout)).toEqual(commandScriptArguments);
     const program = await execCommand("node", [reader, ...commandScriptArguments], { env });
     expect(JSON.parse(program.stdout)).toEqual(commandScriptArguments);

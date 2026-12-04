@@ -32,7 +32,7 @@ function createQueryMock(events: unknown[]): Query {
 describe("Claude SDK env", () => {
   test.each(
     ["node", "bun", process.execPath].flatMap((command) =>
-      [undefined, "Paseo", "custom-client"].map((entrypoint) => ({ command, entrypoint })),
+      [undefined, "Alp", "custom-client"].map((entrypoint) => ({ command, entrypoint })),
     ),
   )(
     "preserves explicit launch identity $entrypoint and the SDK version in $command while clearing inherited session env",
@@ -149,7 +149,7 @@ describe("Claude SDK env", () => {
       expect(capturedEnv?.MCP_TIMEOUT).toBe("claude-startup-timeout");
       expect(capturedEnv?.MCP_TOOL_TIMEOUT).toBe("claude-tool-timeout");
       expect(session.usageSession?.()?.env).toBe(capturedEnv);
-      // Paseo reads session_state_changed to know when an autonomous turn is over.
+      // Alp reads session_state_changed to know when an autonomous turn is over.
       expect(capturedEnv?.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS).toBe("1");
       // Without it, Stop and replace kill every background subagent along with the turn.
       expect(capturedPerTaskStopAffordance).toBe(true);

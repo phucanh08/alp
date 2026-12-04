@@ -6,9 +6,9 @@ import type { AddressInfo } from "node:net";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runLocalPaseo } from "./helpers/local-cli.js";
+import { runLocalAlp } from "./helpers/local-cli.js";
 
-const cwd = await mkdtemp(path.join(tmpdir(), "paseo-hub-installed-"));
+const cwd = await mkdtemp(path.join(tmpdir(), "alp-hub-installed-"));
 const requests: Array<{ url: string | undefined; body: unknown }> = [];
 const server = createServer((request, response) => {
   let body = "";
@@ -55,7 +55,7 @@ try {
     {
       path: ".alp/workflows/run.yml",
       content:
-        "name: run\non: manual.run\nmax_runtime: 1h\ninputs:\n  repo:\n    type: string\n    choices: [studio]\n  agent:\n    type: string\n    choices: [codex-safe]\nsteps:\n  - id: work\n    environment: ${{ paseo.inputs.repo }}\n    max_runtime: 30m\n    idle_timeout: 5m\n    agent: ${{ paseo.inputs.agent }}\n    prompt:\n      - include: partials/instructions.md\n      - text: ${{ paseo.prompt }}\n",
+        "name: run\non: manual.run\nmax_runtime: 1h\ninputs:\n  repo:\n    type: string\n    choices: [studio]\n  agent:\n    type: string\n    choices: [codex-safe]\nsteps:\n  - id: work\n    environment: ${{ alp.inputs.repo }}\n    max_runtime: 30m\n    idle_timeout: 5m\n    agent: ${{ alp.inputs.agent }}\n    prompt:\n      - include: partials/instructions.md\n      - text: ${{ alp.prompt }}\n",
     },
     {
       path: ".alp/workflows/partials/instructions.md",
@@ -72,7 +72,7 @@ try {
   assert.equal(malformed.status, 400);
   assert.equal(requests.length, 0);
 
-  const validate = await runLocalPaseo(
+  const validate = await runLocalAlp(
     [
       "hub",
       "deploy",
@@ -96,7 +96,7 @@ try {
     origin,
   });
 
-  const install = await runLocalPaseo(
+  const install = await runLocalAlp(
     ["hub", "deploy", "-p", "studio", "--hub", origin, "--api-key", "test-secret", "--json"],
     {},
     cwd,

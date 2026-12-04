@@ -2,11 +2,11 @@ import { configurationEnvironment } from "./config-environment.js";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolvePaseoNodeEnv } from "./paseo-env.js";
+import { resolveAlpNodeEnv } from "./alp-env.js";
 import { z } from "zod";
 import { expandTilde } from "../utils/path.js";
 
-import type { PaseoDaemonConfig } from "./bootstrap.js";
+import type { AlpDaemonConfig } from "./bootstrap.js";
 import {
   loadPersistedConfig,
   LogFormatSchema,
@@ -104,7 +104,7 @@ function normalizeLogEnv(value: string | undefined): string | undefined {
 function resolveGitProcessConfig(
   env: NodeJS.ProcessEnv,
   persisted: ReturnType<typeof loadPersistedConfig>,
-): NonNullable<PaseoDaemonConfig["git"]> {
+): NonNullable<AlpDaemonConfig["git"]> {
   return resolveGitProcessPolicy({
     env,
     persisted: persisted.daemon?.git,
@@ -384,7 +384,7 @@ interface ResolvedWebUi {
 }
 
 function resolveWebUiConfig(
-  paseoHome: string,
+  alpHome: string,
   env: NodeJS.ProcessEnv,
   cli: CliConfigOverrides | undefined,
   persisted: ReturnType<typeof loadPersistedConfig>,
@@ -397,7 +397,7 @@ function resolveWebUiConfig(
   const rawDistDir = env.ALP_WEB_UI_DIST_DIR ?? persisted.features?.webUi?.distDir;
   const trimmedDistDir = rawDistDir?.trim();
   const distDir = trimmedDistDir
-    ? path.resolve(path.isAbsolute(trimmedDistDir) ? trimmedDistDir : paseoHome, trimmedDistDir)
+    ? path.resolve(path.isAbsolute(trimmedDistDir) ? trimmedDistDir : alpHome, trimmedDistDir)
     : BUNDLED_WEB_UI_DIST_DIR;
   return {
     enabled,
@@ -485,7 +485,7 @@ export function resolveListenAddress(
 function resolveAuthConfig(
   env: NodeJS.ProcessEnv,
   persisted: ReturnType<typeof loadPersistedConfig>,
-): PaseoDaemonConfig["auth"] {
+): AlpDaemonConfig["auth"] {
   const envPassword = env.ALP_PASSWORD?.trim();
   if (envPassword) {
     return { password: hashDaemonPassword(envPassword), managedByEnv: true };
@@ -496,7 +496,7 @@ function resolveAuthConfig(
 }
 
 function resolveWorktreesRoot(
-  paseoHome: string,
+  alpHome: string,
   persisted: ReturnType<typeof loadPersistedConfig>,
 ): string | undefined {
   const configuredRoot = persisted.worktrees?.root?.trim();
@@ -507,7 +507,7 @@ function resolveWorktreesRoot(
   const expandedRoot = expandTilde(configuredRoot);
   return path.isAbsolute(expandedRoot)
     ? path.resolve(expandedRoot)
-    : path.resolve(paseoHome, expandedRoot);
+    : path.resolve(alpHome, expandedRoot);
 }
 
 function resolveAppendSystemPrompt(persisted: ReturnType<typeof loadPersistedConfig>): string {
@@ -601,7 +601,7 @@ interface ResolveConfigFromPersistedOptions {
 
 // Startup values, including authentication, never enter runtime settings resolution.
 export type ResolvedDaemonSettings = Pick<
-  PaseoDaemonConfig,
+  AlpDaemonConfig,
   | "corsAllowedOrigins"
   | "hostnames"
   | "trustedProxies"
@@ -631,10 +631,10 @@ export type ResolvedDaemonSettings = Pick<
 >;
 
 export function resolveConfigFromPersisted(
-  paseoHome: string,
+  alpHome: string,
   persisted: PersistedConfig,
   options?: ResolveConfigFromPersistedOptions,
-): PaseoDaemonConfig {
+): AlpDaemonConfig {
   const env = configurationEnvironment(options?.env ?? process.env);
   const cli = options?.cli;
   const relayEnabledFallback =
@@ -647,19 +647,19 @@ export function resolveConfigFromPersisted(
     cliRelayUseTls: cli?.relayUseTls,
     enabledFallback: relayEnabledFallback,
   });
-  const { openai, speech } = resolveSpeechConfig({ paseoHome, env, persisted });
+  const { openai, speech } = resolveSpeechConfig({ alpHome, env, persisted });
   const voiceLlm = resolveVoiceLlmConfig(env, persisted);
   return {
     ...settings,
     listen: resolveListenAddress(env, cli, persisted),
-    paseoHome,
+    alpHome,
     desktopManaged: env.ALP_DESKTOP_MANAGED === "1",
-    worktreesRoot: resolveWorktreesRoot(paseoHome, persisted),
+    worktreesRoot: resolveWorktreesRoot(alpHome, persisted),
     pluginRegistries: persisted.pluginRegistries,
     pluginRegistryUrl: env.ALP_PLUGIN_REGISTRY,
     mcpDebug: env.MCP_DEBUG === "1",
-    isDev: resolvePaseoNodeEnv(env) === "development",
-    agentStoragePath: path.join(paseoHome, "agents"),
+    isDev: resolveAlpNodeEnv(env) === "development",
+    agentStoragePath: path.join(alpHome, "agents"),
     staticDir: "public",
     agentClients: {},
     relayEnabledMutable: relay.enabledMutable,
@@ -668,7 +668,7 @@ export function resolveConfigFromPersisted(
     relayUseTls: relay.useTls,
     relayPublicUseTls: relay.publicUseTls,
     deprecatedConfigWarnings: collectDeprecatedConfigWarnings(env, persisted),
-    webUi: resolveWebUiConfig(paseoHome, env, cli, persisted),
+    webUi: resolveWebUiConfig(alpHome, env, cli, persisted),
     auth: resolveAuthConfig(env, persisted),
     openai,
     speech,
@@ -723,11 +723,11 @@ export function resolveReloadableConfig(
 }
 
 export function loadConfig(
-  paseoHome: string,
+  alpHome: string,
   options?: Omit<ResolveConfigFromPersistedOptions, "relayEnabledFallback">,
-): PaseoDaemonConfig {
-  const persisted = loadPersistedConfig(paseoHome);
-  return resolveConfigFromPersisted(paseoHome, persisted, options);
+): AlpDaemonConfig {
+  const persisted = loadPersistedConfig(alpHome);
+  return resolveConfigFromPersisted(alpHome, persisted, options);
 }
 
 function parsePositiveGitOverride(value: string | undefined): boolean {

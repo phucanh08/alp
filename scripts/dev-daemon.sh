@@ -15,7 +15,7 @@ if [ -z "${ALP_LOCAL_MODELS_DIR}" ]; then
 fi
 
 echo "══════════════════════════════════════════════════════"
-echo "  Paseo Dev Daemon"
+echo "  Alp Dev Daemon"
 echo "══════════════════════════════════════════════════════"
 echo "  Home:    ${ALP_HOME}"
 echo "  Models:  ${ALP_LOCAL_MODELS_DIR}"

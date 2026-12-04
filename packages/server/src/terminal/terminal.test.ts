@@ -530,7 +530,7 @@ describe("createTerminal", () => {
   it("restores CJK text without injected spaces when a snapshot round-trips through the client", async () => {
     // Each Hangul syllable is a wide char: xterm stores it as a 2-cell pair
     // whose second cell has no chars. Capturing that continuation as " " made
-    // every restored syllable three columns wide (paseo#3434).
+    // every restored syllable three columns wide (alp#3434).
     const text = "통합 구현은 전체 테스트를 통과했습니다";
     const session = trackSession(
       await createTerminal({
@@ -733,10 +733,10 @@ describe("createTerminal", () => {
           workspaceId: "ws-test",
           cwd: realpathSync(tmpdir()),
           name: "Codex",
-          command: "paseo-qa-absent-codex",
+          command: "alp-qa-absent-codex",
           args: [],
         }),
-      ).rejects.toThrow("paseo-qa-absent-codex: command not found");
+      ).rejects.toThrow("alp-qa-absent-codex: command not found");
     },
   );
 
@@ -748,8 +748,8 @@ describe("createTerminal", () => {
       // not necessarily on the daemon's own PATH.
       const binDir = mkdtempSync(join(tmpdir(), "terminal-envpath-bin-"));
       temporaryDirs.push(binDir);
-      const toolPath = join(binDir, "paseo-qa-envpath-tool");
-      writeFileSync(toolPath, "#!/usr/bin/env bash\nprintf 'paseo-launch-ok\\n'\nsleep 30\n");
+      const toolPath = join(binDir, "alp-qa-envpath-tool");
+      writeFileSync(toolPath, "#!/usr/bin/env bash\nprintf 'alp-launch-ok\\n'\nsleep 30\n");
       chmodSync(toolPath, 0o755);
 
       const session = trackSession(
@@ -757,14 +757,14 @@ describe("createTerminal", () => {
           workspaceId: "ws-test",
           cwd: realpathSync(tmpdir()),
           name: "Shim",
-          command: "paseo-qa-envpath-tool",
+          command: "alp-qa-envpath-tool",
           args: [],
           env: { PATH: `${binDir}${delimiter}${process.env.PATH ?? ""}` },
         }),
       );
 
-      await waitForLines(session, ["paseo-launch-ok"]);
-      expect(getLines(await readTerminalState(session))[0]).toBe("paseo-launch-ok");
+      await waitForLines(session, ["alp-launch-ok"]);
+      expect(getLines(await readTerminalState(session))[0]).toBe("alp-launch-ok");
     },
   );
 
@@ -776,11 +776,11 @@ describe("createTerminal", () => {
           workspaceId: "ws-test",
           cwd: realpathSync(tmpdir()),
           name: "Codex",
-          command: "paseo-qa-absent-codex",
+          command: "alp-qa-absent-codex",
           args: [],
-          env: { PATH: `/paseo-qa-empty${delimiter}${process.env.PATH ?? ""}` },
+          env: { PATH: `/alp-qa-empty${delimiter}${process.env.PATH ?? ""}` },
         }),
-      ).rejects.toThrow("paseo-qa-absent-codex: command not found");
+      ).rejects.toThrow("alp-qa-absent-codex: command not found");
     },
   );
 
@@ -793,7 +793,7 @@ describe("createTerminal", () => {
       temporaryDirs.push(projectDir);
       mkdirSync(join(projectDir, "scripts"));
       const scriptPath = join(projectDir, "scripts", "dev.sh");
-      writeFileSync(scriptPath, "#!/usr/bin/env bash\nprintf 'paseo-launch-ok\\n'\nsleep 30\n");
+      writeFileSync(scriptPath, "#!/usr/bin/env bash\nprintf 'alp-launch-ok\\n'\nsleep 30\n");
       chmodSync(scriptPath, 0o755);
 
       const session = trackSession(
@@ -806,8 +806,8 @@ describe("createTerminal", () => {
         }),
       );
 
-      await waitForLines(session, ["paseo-launch-ok"]);
-      expect(getLines(await readTerminalState(session))[0]).toBe("paseo-launch-ok");
+      await waitForLines(session, ["alp-launch-ok"]);
+      expect(getLines(await readTerminalState(session))[0]).toBe("alp-launch-ok");
     },
   );
 
@@ -815,7 +815,7 @@ describe("createTerminal", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "terminal-absolute-cmd-"));
     temporaryDirs.push(projectDir);
     const scriptPath = join(projectDir, "run.sh");
-    writeFileSync(scriptPath, "#!/usr/bin/env bash\nprintf 'paseo-launch-ok\\n'\nsleep 30\n");
+    writeFileSync(scriptPath, "#!/usr/bin/env bash\nprintf 'alp-launch-ok\\n'\nsleep 30\n");
     chmodSync(scriptPath, 0o755);
 
     const session = trackSession(
@@ -828,8 +828,8 @@ describe("createTerminal", () => {
       }),
     );
 
-    await waitForLines(session, ["paseo-launch-ok"]);
-    expect(getLines(await readTerminalState(session))[0]).toBe("paseo-launch-ok");
+    await waitForLines(session, ["alp-launch-ok"]);
+    expect(getLines(await readTerminalState(session))[0]).toBe("alp-launch-ok");
   });
 
   it("leaves the command check to the terminal itself on Windows", async () => {
@@ -837,9 +837,9 @@ describe("createTerminal", () => {
     // shim handling and its own fallback for an unresolved command.
     await expect(
       assertTerminalCommandCanStart({
-        command: "paseo-qa-absent-codex",
+        command: "alp-qa-absent-codex",
         cwd: realpathSync(tmpdir()),
-        env: { PATH: "/paseo-qa-empty" },
+        env: { PATH: "/alp-qa-empty" },
         platform: "win32",
       }),
     ).resolves.toBeUndefined();
@@ -1159,7 +1159,7 @@ describe.skipIf(isPlatform("win32"))("terminal title", () => {
     temporaryDirs.push(homeDir);
     writeFileSync(join(homeDir, ".zshrc"), "PS1='ALP_CUSTOM_PROMPT> '\n");
 
-    const fakeAppRoot = join(homeDir, "Paseo.app", "Contents", "Resources");
+    const fakeAppRoot = join(homeDir, "Alp.app", "Contents", "Resources");
     const inaccessiblePackagedIntegrationDir = join(
       fakeAppRoot,
       "app.asar",
@@ -1212,7 +1212,7 @@ describe.skipIf(isPlatform("win32"))("terminal title", () => {
       const homeDir = mkdtempSync(join(tmpdir(), "terminal-zsh-appimage-home-"));
       temporaryDirs.push(homeDir);
       writeFileSync(join(homeDir, ".zshrc"), "");
-      const appDir = "/tmp/.mount_Paseo-terminal";
+      const appDir = "/tmp/.mount_Alp-terminal";
 
       const env = buildTerminalEnvironment({
         shell: "/bin/zsh",
@@ -1220,14 +1220,14 @@ describe.skipIf(isPlatform("win32"))("terminal title", () => {
         baseEnv: {
           HOME: homeDir,
           PATH: `${appDir}:${appDir}/usr/sbin:/usr/local/bin:/usr/bin:/bin`,
-          APPIMAGE: "/home/user/app/Paseo-x86_64.AppImage",
+          APPIMAGE: "/home/user/app/Alp-x86_64.AppImage",
           APPDIR: appDir,
-          ARGV0: "/home/user/app/Paseo-x86_64.AppImage",
+          ARGV0: "/home/user/app/Alp-x86_64.AppImage",
           OWD: "/home/user",
           APPIMAGE_LIBRARY_PATH: `${appDir}/usr/lib`,
         },
-        paseoCliBinDir: null,
-        paseoHookCliPath: null,
+        alpCliBinDir: null,
+        alpHookCliPath: null,
       });
 
       expect("APPIMAGE" in env).toBe(false);
@@ -1253,8 +1253,8 @@ describe.skipIf(isPlatform("win32"))("terminal title", () => {
       shell: "/bin/sh",
       env: {},
       baseEnv: { PATH: "/usr/bin:/bin", COLORFGBG: "9;9" },
-      paseoCliBinDir: null,
-      paseoHookCliPath: null,
+      alpCliBinDir: null,
+      alpHookCliPath: null,
     });
     expect(defaultEnv.COLORFGBG).toBe("15;0");
 
@@ -1263,8 +1263,8 @@ describe.skipIf(isPlatform("win32"))("terminal title", () => {
       env: {},
       baseEnv: { PATH: "/usr/bin:/bin", COLORFGBG: "15;0" },
       defaultColors: { foreground: "#1a1a1e", background: "#ffffff" },
-      paseoCliBinDir: null,
-      paseoHookCliPath: null,
+      alpCliBinDir: null,
+      alpHookCliPath: null,
     });
     expect(lightEnv.COLORFGBG).toBe("0;15");
 
@@ -1273,8 +1273,8 @@ describe.skipIf(isPlatform("win32"))("terminal title", () => {
       env: {},
       baseEnv: { PATH: "/usr/bin:/bin", COLORFGBG: "0;15" },
       defaultColors: { foreground: "#fafafa", background: "#181b1a" },
-      paseoCliBinDir: null,
-      paseoHookCliPath: null,
+      alpCliBinDir: null,
+      alpHookCliPath: null,
     });
     expect(darkEnv.COLORFGBG).toBe("15;0");
 
@@ -1283,8 +1283,8 @@ describe.skipIf(isPlatform("win32"))("terminal title", () => {
       env: { COLORFGBG: "7;0" },
       baseEnv: { PATH: "/usr/bin:/bin" },
       defaultColors: { foreground: "#1a1a1e", background: "#ffffff" },
-      paseoCliBinDir: null,
-      paseoHookCliPath: null,
+      alpCliBinDir: null,
+      alpHookCliPath: null,
     });
     expect(explicitEnv.COLORFGBG).toBe("7;0");
   });
@@ -1713,7 +1713,7 @@ describe.runIf(isPlatform("win32"))(".cmd shim argv round-trip on Windows", () =
   const argvMarker = "__ALP_ARGV__";
 
   function writeArgvEchoShim(): { dir: string; cmdPath: string } {
-    const dir = mkdtempSync(join(tmpdir(), "paseo-cmd-shim-"));
+    const dir = mkdtempSync(join(tmpdir(), "alp-cmd-shim-"));
     temporaryDirs.push(dir);
     const cmdPath = join(dir, "echoargv.cmd");
     const scriptPath = join(dir, "echoargv.js");
@@ -1795,19 +1795,19 @@ it.runIf(isPlatform("linux", "darwin"))(
   async () => {
     const projectDir = mkdtempSync(join(tmpdir(), "terminal-relative-path-"));
     mkdirSync(join(projectDir, "bin"));
-    const script = join(projectDir, "bin", "paseo-relative-path-tool");
-    writeFileSync(script, "#!/bin/sh\nprintf 'paseo-launch-ok\\n'\nexec /bin/sleep 30\n");
+    const script = join(projectDir, "bin", "alp-relative-path-tool");
+    writeFileSync(script, "#!/bin/sh\nprintf 'alp-launch-ok\\n'\nexec /bin/sleep 30\n");
     chmodSync(script, 0o755);
     let session: TerminalSession | undefined;
     try {
       session = await createTerminal({
         workspaceId: "ws-test",
         cwd: realpathSync(projectDir),
-        command: "paseo-relative-path-tool",
+        command: "alp-relative-path-tool",
         env: { PATH: "bin" },
       });
-      await waitForLines(session, ["paseo-launch-ok"]);
-      expect(getLines(await readTerminalState(session))[0]).toBe("paseo-launch-ok");
+      await waitForLines(session, ["alp-launch-ok"]);
+      expect(getLines(await readTerminalState(session))[0]).toBe("alp-launch-ok");
       expect(session.cwd).toBe(realpathSync(projectDir));
       expect(session.getExitInfo()).toBeNull();
     } finally {

@@ -23,7 +23,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 FLOW_TEMPLATE="$REPO_ROOT/packages/app/maestro/workspace-create-android-crash.yaml"
 FLOW_TEMPLATE_DIR="$REPO_ROOT/packages/app/maestro"
-OUT_DIR="/tmp/paseo-workspace-create-android-$(date +%s)"
+OUT_DIR="/tmp/alp-workspace-create-android-$(date +%s)"
 CLIENT_EXPORTS="$REPO_ROOT/packages/client/dist/daemon-client.js"
 
 export ALP_MAESTRO_APP_ID="${ALP_MAESTRO_APP_ID:-sh.paseo.debug}"
@@ -71,14 +71,14 @@ fi
 mkdir -p "$OUT_DIR"
 
 if [ -z "${ALP_MAESTRO_PROJECT_PATH:-}" ]; then
-  PROJECT_PARENT="$(mktemp -d /tmp/paseo-maestro-project-XXXXXX)"
+  PROJECT_PARENT="$(mktemp -d /tmp/alp-maestro-project-XXXXXX)"
   PROJECT_BASENAME="aaa-workspace-create-android-$(basename "$PROJECT_PARENT")"
   export ALP_MAESTRO_PROJECT_PATH="$PROJECT_PARENT/$PROJECT_BASENAME"
   mkdir -p "$ALP_MAESTRO_PROJECT_PATH"
   git -C "$ALP_MAESTRO_PROJECT_PATH" init >/dev/null
   git -C "$ALP_MAESTRO_PROJECT_PATH" checkout -b main >/dev/null 2>&1 || true
-  git -C "$ALP_MAESTRO_PROJECT_PATH" config user.name "Paseo Maestro"
-  git -C "$ALP_MAESTRO_PROJECT_PATH" config user.email "maestro@getpaseo.local"
+  git -C "$ALP_MAESTRO_PROJECT_PATH" config user.name "Alp Maestro"
+  git -C "$ALP_MAESTRO_PROJECT_PATH" config user.email "maestro@getalp.local"
   printf "# Workspace create Android repro\n" > "$ALP_MAESTRO_PROJECT_PATH/README.md"
   git -C "$ALP_MAESTRO_PROJECT_PATH" add README.md
   git -C "$ALP_MAESTRO_PROJECT_PATH" commit -m "Initial commit" >/dev/null

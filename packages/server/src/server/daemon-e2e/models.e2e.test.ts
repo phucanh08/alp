@@ -7,7 +7,7 @@ import path from "node:path";
 import { loadConfig } from "../config.js";
 import { findExecutable } from "../../executable-resolution/executable-resolution.js";
 import { BuiltinPluginLoader } from "../plugins/builtin/index.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { execFileSync } from "node:child_process";
 import { createDaemonTestContext } from "../test-utils/index.js";
@@ -114,8 +114,8 @@ test("Antigravity creates an agent and answers a prompt with real agy", async ({
     skip("agy is not resolvable");
     return;
   }
-  const cwd = await mkdtemp(path.join(os.tmpdir(), "paseo-antigravity-e2e-"));
-  const daemon = await createTestPaseoDaemon({
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "alp-antigravity-e2e-"));
+  const daemon = await createTestAlpDaemon({
     agentClients: {},
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, ["antigravity-provider"]),
@@ -147,7 +147,7 @@ test("Antigravity creates an agent and answers a prompt with real agy", async ({
         type: "notification",
         level: "warning",
         message:
-          "Antigravity is running with full access\nAntigravity's CLI cannot ask for permission when another app drives it, so Paseo starts it with --dangerously-skip-permissions. Every tool call, including shell commands, runs without asking.",
+          "Antigravity is running with full access\nAntigravity's CLI cannot ask for permission when another app drives it, so Alp starts it with --dangerously-skip-permissions. Every tool call, including shell commands, runs without asking.",
       },
     ]);
     await client.sendMessage(agent.id, "Reply with exactly ANTIGRAVITY_E2E_OK. No tools.");
@@ -175,7 +175,7 @@ test.each(["one page", "two pages"])(
       path.resolve(import.meta.dirname, "antigravity-session-list-fixture.cjs"),
     ];
     if (pages === "two pages") command.push("--paginated");
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       agentClients: {},
       mcpEnabled: false,
       builtinPlugins: new BuiltinPluginLoader(undefined, ["antigravity-provider"]),
@@ -188,7 +188,7 @@ test.each(["one page", "two pages"])(
     const providers = ["antigravity"];
     try {
       await client.connect();
-      await client.refreshProvidersSnapshot({ cwd: daemon.paseoHome, providers });
+      await client.refreshProvidersSnapshot({ cwd: daemon.alpHome, providers });
 
       const search = await client.fetchRecentProviderSessions({
         providers,
@@ -210,14 +210,14 @@ test.each(["one page", "two pages"])(
 );
 
 test("Antigravity returns a late full page before Import Session times out", async () => {
-  const controlDir = await mkdtemp(path.join(os.tmpdir(), "paseo-antigravity-listing-"));
+  const controlDir = await mkdtemp(path.join(os.tmpdir(), "alp-antigravity-listing-"));
   const command = [
     process.execPath,
     path.resolve(import.meta.dirname, "antigravity-session-list-fixture.cjs"),
     "--stall-after-first-page",
     controlDir,
   ];
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     agentClients: {},
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, ["antigravity-provider"]),
@@ -230,7 +230,7 @@ test("Antigravity returns a late full page before Import Session times out", asy
   const providers = ["antigravity"];
   try {
     await client.connect();
-    await client.refreshProvidersSnapshot({ cwd: daemon.paseoHome, providers });
+    await client.refreshProvidersSnapshot({ cwd: daemon.alpHome, providers });
     vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
     const result = client.fetchRecentProviderSessions({ providers });
     let returned = false;
@@ -284,11 +284,11 @@ async function waitForFixture(condition: () => boolean, description: string): Pr
 }
 
 test("bundled fx requires a config entry and lists models instead of its providers", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-fx-optin-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-fx-optin-"));
   const record = path.join(root, "launches.txt");
   await writeFile(record, "");
-  const daemon = await createTestPaseoDaemon({
-    paseoHomeRoot: root,
+  const daemon = await createTestAlpDaemon({
+    alpHomeRoot: root,
     cleanup: false,
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, ["fx-provider"]),
@@ -324,11 +324,11 @@ test("bundled fx requires a config entry and lists models instead of its provide
 }, 60000);
 
 test("bundled Hoplite requires a config entry and removal survives restart", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-hoplite-optin-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-hoplite-optin-"));
   const record = path.join(root, "launches.txt");
   await writeFile(record, "");
   const options = {
-    paseoHomeRoot: root,
+    alpHomeRoot: root,
     cleanup: false,
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, [
@@ -336,7 +336,7 @@ test("bundled Hoplite requires a config entry and removal survives restart", asy
       "antigravity-provider",
     ]),
   };
-  let daemon = await createTestPaseoDaemon(options);
+  let daemon = await createTestAlpDaemon(options);
   const connect = async () => {
     const client = new DaemonClient({
       url: `ws://127.0.0.1:${daemon.port}/ws`,
@@ -406,10 +406,10 @@ test("bundled Hoplite requires a config entry and removal survives restart", asy
     ).toBe(false);
     await client.close();
     await daemon.close();
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       ...options,
       staticDir: daemon.staticDir,
-      providerOverrides: loadConfig(daemon.paseoHome, { env: {} }).providerOverrides,
+      providerOverrides: loadConfig(daemon.alpHome, { env: {} }).providerOverrides,
     });
     client = await connect();
     expect(
@@ -421,17 +421,15 @@ test("bundled Hoplite requires a config entry and removal survives restart", asy
       (await client.getProvidersSnapshot()).entries.some((entry) => entry.provider === "hoplite"),
     ).toBe(false);
     expect((await client.getDaemonConfig()).config.providers?.hoplite).toBeUndefined();
-    const persisted = JSON.parse(
-      await readFile(path.join(daemon.paseoHome, "config.json"), "utf8"),
-    );
+    const persisted = JSON.parse(await readFile(path.join(daemon.alpHome, "config.json"), "utf8"));
     expect(persisted.agents?.providers?.hoplite).toBeUndefined();
     const launchesAfterRemoval = await readFile(record, "utf8");
     await client.close();
     await daemon.close();
-    daemon = await createTestPaseoDaemon({
+    daemon = await createTestAlpDaemon({
       ...options,
       staticDir: daemon.staticDir,
-      providerOverrides: loadConfig(daemon.paseoHome, { env: {} }).providerOverrides,
+      providerOverrides: loadConfig(daemon.alpHome, { env: {} }).providerOverrides,
     });
     client = await connect();
     const restarted = await client.getProvidersSnapshot();
@@ -463,11 +461,11 @@ test("provider installation reaches the client: version unchanged, Install link 
       },
     },
   });
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     agentClients: { codex },
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, ["muse-provider"]),
-    providerOverrides: { muse: { command: ["paseo-e2e-missing-muse"] } },
+    providerOverrides: { muse: { command: ["alp-e2e-missing-muse"] } },
   });
   const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
   try {
@@ -514,11 +512,11 @@ test("provider update checks reach the client: versions unchanged, failures inco
       },
     },
   });
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     agentClients: { codex, claude },
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, ["muse-provider"]),
-    providerOverrides: { muse: { command: ["paseo-e2e-missing-muse"] } },
+    providerOverrides: { muse: { command: ["alp-e2e-missing-muse"] } },
   });
   const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
   try {
@@ -569,7 +567,7 @@ test("a provider update outlives the client that started it and a new client rea
       },
     },
   });
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     agentClients: { codex },
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, []),
@@ -639,9 +637,9 @@ test("a provider update outlives the client that started it and a new client rea
 }, 60000);
 
 test("bundled goose lists configured providers and switches models across providers", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-goose-models-"));
-  const daemon = await createTestPaseoDaemon({
-    paseoHomeRoot: root,
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-goose-models-"));
+  const daemon = await createTestAlpDaemon({
+    alpHomeRoot: root,
     cleanup: false,
     mcpEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(undefined, ["goose-provider"]),
@@ -700,9 +698,9 @@ async function withRestartedThinkingChat(
   { loadModel, savedMode }: { loadModel: string; savedMode?: string },
   run: (client: DaemonClient, agentId: string) => Promise<void>,
 ): Promise<void> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-acp-thinking-resume-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-acp-thinking-resume-"));
   const options = {
-    paseoHomeRoot: root,
+    alpHomeRoot: root,
     staticDir: path.join(root, "static"),
     cleanup: false,
     mcpEnabled: false,

@@ -62,7 +62,7 @@ async function createProbe(page: Page) {
   let catalogCount = 0;
   try {
     await writeFile(
-      path.join(example.directory, "paseo-plugin.json"),
+      path.join(example.directory, "alp-plugin.json"),
       JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
     );
     await writeFile(clientEntry, retainedPluginSource("one"));

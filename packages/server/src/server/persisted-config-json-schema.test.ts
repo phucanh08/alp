@@ -7,7 +7,7 @@ import { PersistedConfigSchema } from "./persisted-config.js";
 
 const publishedSchema = JSON.parse(
   readFileSync(
-    new URL("../../../website/public/schemas/paseo.config.v1.json", import.meta.url),
+    new URL("../../../website/public/schemas/alp.config.v1.json", import.meta.url),
     "utf8",
   ),
 );
@@ -43,7 +43,7 @@ test("the published schema stays current with the daemon's configuration schema"
     unrepresentable: "any",
     io: "input",
   });
-  generated.title = "PaseoConfigV1";
+  generated.title = "AlpConfigV1";
   expect(publishedSchema, "Run npm run generate:config-schema --workspace=@alp/server").toEqual(
     generated,
   );

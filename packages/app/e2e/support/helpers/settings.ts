@@ -9,9 +9,9 @@ import {
   buildSettingsSectionRoute,
 } from "@/utils/host-routes";
 
-const DISABLE_DEFAULT_SEED_ONCE_KEY = "@paseo:e2e-disable-default-seed-once";
-const SEED_NONCE_KEY = "@paseo:e2e-seed-nonce";
-const REGISTRY_KEY = "@paseo:daemon-registry";
+const DISABLE_DEFAULT_SEED_ONCE_KEY = "@alp:e2e-disable-default-seed-once";
+const SEED_NONCE_KEY = "@alp:e2e-seed-nonce";
+const REGISTRY_KEY = "@alp:daemon-registry";
 
 export async function openSidebarHostPicker(page: Page) {
   await page.getByRole("button", { name: "Hosts", exact: true }).click();
@@ -24,7 +24,7 @@ export function sidebarHostRowButton(page: Page) {
 export async function bindCommandCenterToEnter(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem(
-      "@paseo:keyboard-shortcut-overrides",
+      "@alp:keyboard-shortcut-overrides",
       JSON.stringify({
         "command-center-toggle-cmd-k-mac": "Enter",
         "command-center-toggle-ctrl-k-non-mac": "Enter",
@@ -329,7 +329,7 @@ export async function seedSavedSettingsHosts(
       }
 
       localStorage.setItem(keys.registry, JSON.stringify(storedRegistry));
-      localStorage.setItem("@paseo:create-agent-preferences", JSON.stringify(storedPreferences));
+      localStorage.setItem("@alp:create-agent-preferences", JSON.stringify(storedPreferences));
       localStorage.setItem(keys.disableDefaultSeedOnce, nonce);
     },
     {

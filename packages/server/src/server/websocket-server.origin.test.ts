@@ -5,7 +5,7 @@ import { isDaemonOriginAllowed, isWebSocketSameOrigin } from "./websocket-server
 describe("isWebSocketSameOrigin", () => {
   test("accepts exact same-origin websocket upgrades", () => {
     expect(isWebSocketSameOrigin("http://localhost:6868", "localhost:6868")).toBe(true);
-    expect(isWebSocketSameOrigin("https://paseo.example.com", "paseo.example.com")).toBe(true);
+    expect(isWebSocketSameOrigin("https://alp.example.com", "alp.example.com")).toBe(true);
     expect(isWebSocketSameOrigin("http://evil.localhost:32775", "evil.localhost:32775")).toBe(true);
     expect(isWebSocketSameOrigin("http://127.0.0.2:32775", "127.0.0.2:32775")).toBe(true);
   });
@@ -24,7 +24,7 @@ describe("isWebSocketSameOrigin", () => {
 
   test("rejects non-loopback cross-origin upgrades", () => {
     expect(isWebSocketSameOrigin("http://evil.example:32775", "localhost:32775")).toBe(false);
-    expect(isWebSocketSameOrigin("http://127.0.0.1:32775", "paseo.example.com:32775")).toBe(false);
+    expect(isWebSocketSameOrigin("http://127.0.0.1:32775", "alp.example.com:32775")).toBe(false);
   });
 
   test("rejects .localhost subdomains as loopback aliases", () => {

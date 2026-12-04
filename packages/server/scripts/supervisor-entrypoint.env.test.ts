@@ -17,7 +17,7 @@ const loaderEnv = resolveSherpaLoaderEnv();
 test.runIf(loaderKey && loaderEnv)(
   "daemon worker environment does not carry the local speech library directory",
   async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "paseo-supervisor-env-"));
+    const root = await mkdtemp(path.join(tmpdir(), "alp-supervisor-env-"));
     const reportPath = path.join(root, "worker-env.json");
     const preloadPath = path.join(root, "report-worker-env.mjs");
     await writeFile(

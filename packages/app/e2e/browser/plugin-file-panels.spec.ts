@@ -22,7 +22,7 @@ import {
   PluginFileConflictError,
   useFileBytes,
   useFileUrl,
-  usePaseo,
+  useAlp,
   useWorkspace,
 } from "@alp/plugin/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,7 +31,7 @@ function FileDetailsScreen({ params }) {
   return <View><Text>File screen: {params.file}</Text></View>;
 }
 function Pdf({ file, workspaceId, openScreen }) {
-  usePaseo();
+  useAlp();
   useQueryClient();
   const workspace = useWorkspace(workspaceId, value => ({ id: value.id }));
   const bytes = useFileBytes(file);
@@ -89,7 +89,7 @@ async function openWorkspaceFile(page: Page, name: string) {
 }
 async function associateMarkdownWithPlugin(page: Page) {
   await page.evaluate(() => {
-    const key = "@paseo:app-settings";
+    const key = "@alp:app-settings";
     const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
     settings.filePanelAssociations = { "ext:md": "plugin:file-panel-e2e/markdown" };
     localStorage.setItem(key, JSON.stringify(settings));
@@ -109,11 +109,11 @@ async function openFileDetailsScreenFromPanel(page: Page, name: string) {
   await expect(page.getByText(`PDF plugin: ${name}`, { exact: true })).toBeVisible();
 }
 
-/** Opens the tab with Paseo's Markdown panel from "Open with…" and shows its Source view. */
+/** Opens the tab with Alp's Markdown panel from "Open with…" and shows its Source view. */
 async function openBuiltinMarkdownSource(page: Page, name: string) {
   await page.getByTestId(`workspace-tab-file_${name}`).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open with…" }).hover();
-  await page.getByRole("menuitem", { name: "Markdown — Paseo" }).click();
+  await page.getByRole("menuitem", { name: "Markdown — Alp" }).click();
   await page
     .getByTestId("file-preview-mode")
     .filter({ visible: true })
@@ -125,7 +125,7 @@ test("directory plugins render PDF bytes and write Markdown through the file han
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-file-panels-plugin-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-file-panels-plugin-"));
   const workspace = await seedWorkspace({
     repoPrefix: "file-panels-",
     repo: {
@@ -139,7 +139,7 @@ test("directory plugins render PDF bytes and write Markdown through the file han
   const previousConfig = await client.getDaemonConfig();
   await writeFile(path.join(workspace.repoPath, "report.pdf"), PDF);
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
   );
   await writeFile(path.join(directory, "index.client.tsx"), SOURCE);
@@ -171,7 +171,7 @@ test("directory plugins render PDF bytes and write Markdown through the file han
     await testInfo.attach("plugin-pdf-web", { path: pdfScreenshot, contentType: "image/png" });
     await openFileDetailsScreenFromPanel(page, "report.pdf");
 
-    // A plugin panel claiming a text file competes with Source, so Paseo asks over the plugin.
+    // A plugin panel claiming a text file competes with Source, so Alp asks over the plugin.
     await openWorkspaceFile(page, "bytes.txt");
     await expect(page.getByText("Open .txt files with", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");

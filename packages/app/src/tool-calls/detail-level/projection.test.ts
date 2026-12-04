@@ -250,7 +250,7 @@ describe("tool call detail-level projection", () => {
         readFileCount: 2,
         searchCount: 0,
         otherToolCount: 0,
-        paseoActions: {},
+        alpActions: {},
       },
     });
   });
@@ -260,11 +260,7 @@ describe("tool call detail-level projection", () => {
       toolCall("1", { type: "read", filePath: "/repo/src/a.ts" }),
       toolCall("2", { type: "read", filePath: "C:\\repo\\src\\beta.ts" }),
       toolCall("3", { type: "fetch", url: "https://github.com/org/repo" }),
-      toolCall(
-        "4",
-        { type: "search", query: "paseo", toolName: "web_search" },
-        { status: "failed" },
-      ),
+      toolCall("4", { type: "search", query: "alp", toolName: "web_search" }, { status: "failed" }),
       toolCall("5", { type: "fetch", url: "not a url" }),
     ];
 
@@ -303,7 +299,7 @@ describe("tool call detail-level projection", () => {
     });
   });
 
-  it("counts Paseo calls separately from other tools", () => {
+  it("counts Alp calls separately from other tools", () => {
     const calls = [
       toolCall("1", { type: "unknown", input: null, output: null }, { name: "paseo.list_agents" }),
       toolCall(
@@ -318,11 +314,11 @@ describe("tool call detail-level projection", () => {
     const result = project({ level: "overview", head: calls });
 
     expect(result.groupsByHostId.get("1")).toMatchObject({
-      summary: { otherToolCount: 2, paseoActions: { "Listed agents": 1, "List worktrees": 1 } },
+      summary: { otherToolCount: 2, alpActions: { "Listed agents": 1, "List worktrees": 1 } },
     });
   });
 
-  it("classifies direct Brave search and Paseo runtime tool names", () => {
+  it("classifies direct Brave search and Alp runtime tool names", () => {
     const unknownDetail = { type: "unknown" as const, input: null, output: null };
     const calls = [
       toolCall("1", unknownDetail, { name: "brave-search_brave_web_search" }),
@@ -339,7 +335,7 @@ describe("tool call detail-level projection", () => {
       summary: {
         searchCount: 3,
         otherToolCount: 0,
-        paseoActions: { "Listed providers": 1, "List worktrees": 2 },
+        alpActions: { "Listed providers": 1, "List worktrees": 2 },
       },
     });
   });

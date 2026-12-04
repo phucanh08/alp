@@ -105,7 +105,7 @@ test.describe("Project picker search", () => {
     await openAddProjectFlow(page);
 
     const input = addProjectFlowInput(page);
-    await input.fill("paseo-loading-state-no-match");
+    await input.fill("alp-loading-state-no-match");
 
     await expect(page.getByText("Searching...", { exact: true })).toBeVisible();
   });

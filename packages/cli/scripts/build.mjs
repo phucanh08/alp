@@ -51,7 +51,7 @@ await build({
   plugins: [externalServerExceptDaemonFiles],
   // Bundled CommonJS dependencies (`commander`, `ws`) call require() for Node built-ins.
   banner: {
-    js: 'import { createRequire as __paseoCliCreateRequire } from "node:module"; const require = __paseoCliCreateRequire(import.meta.url);',
+    js: 'import { createRequire as __alpCliCreateRequire } from "node:module"; const require = __alpCliCreateRequire(import.meta.url);',
   },
   logLevel: "warning",
 });

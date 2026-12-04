@@ -5,9 +5,9 @@ import {
   getScriptConfigs,
   getWorktreeTerminalSpecs,
   isServiceScript,
-  paseoConfigParseError,
+  alpConfigParseError,
   processCarriageReturns,
-  readPaseoConfig,
+  readAlpConfig,
   runWorktreeSetupCommands,
   type WorktreeConfig,
   type WorktreeSetupCommandResult,
@@ -27,7 +27,7 @@ import {
   requirePlannedWorkspaceServicePort,
   refreshWorkspaceServicePort,
 } from "./workspace-service-port-registry.js";
-import type { PaseoServicePortAllocation } from "@alp/protocol/paseo-config-schema";
+import type { AlpServicePortAllocation } from "@alp/protocol/alp-config-schema";
 
 const MAX_WORKTREE_SETUP_COMMAND_OUTPUT_BYTES = 64 * 1024;
 const WORKTREE_SETUP_TRUNCATION_MARKER = "\n...<output truncated in the middle>...\n";
@@ -364,7 +364,7 @@ export interface SpawnWorkspaceScriptOptions {
   runtimeStore: WorkspaceScriptRuntimeStore;
   terminalManager: TerminalManager;
   tunnelManager?: Pick<TunnelManager, "close"> | null;
-  globalServicePorts?: PaseoServicePortAllocation;
+  globalServicePorts?: AlpServicePortAllocation;
   logger?: Logger;
   onLifecycleChanged?: () => void;
 }
@@ -383,7 +383,7 @@ async function setupServiceScript(params: {
   workspaceId: string;
   daemonListenHost: string | null | undefined;
   existingRuntimeEntry: ReturnType<WorkspaceScriptRuntimeStore["get"]>;
-  servicePortAllocation: PaseoServicePortAllocation | undefined;
+  servicePortAllocation: AlpServicePortAllocation | undefined;
 }): Promise<ServiceScriptSetupResult> {
   const {
     scriptConfigs,
@@ -510,14 +510,14 @@ export async function spawnWorkspaceScript(
     logger,
     onLifecycleChanged,
   } = options;
-  const configResult = await readPaseoConfig(repoRoot);
+  const configResult = await readAlpConfig(repoRoot);
   if (!configResult.ok) {
-    throw paseoConfigParseError(configResult);
+    throw alpConfigParseError(configResult);
   }
   const scriptConfigs = getScriptConfigs(configResult.config);
   const config = scriptConfigs.get(scriptName);
   if (!config) {
-    throw new Error(`Script '${scriptName}' is not configured in paseo.json`);
+    throw new Error(`Script '${scriptName}' is not configured in alp.json`);
   }
 
   const serviceScript = isServiceScript(config);

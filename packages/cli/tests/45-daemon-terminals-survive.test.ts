@@ -1,7 +1,7 @@
 #!/usr/bin/env npx tsx
 
 /**
- * Terminals survive `paseo daemon restart` and `stop --keep-terminals`; `restart
+ * Terminals survive `alp daemon restart` and `stop --keep-terminals`; `restart
  * --kill-terminals`, `stop` and `stop --force` close them. Runs the built CLI and daemon in a
  * throwaway home; every process it starts is stopped in `finally`.
  */
@@ -13,7 +13,7 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readDaemonInstance } from "@alp/server/daemon-control";
-import { runLocalPaseo } from "./helpers/local-cli.ts";
+import { runLocalAlp } from "./helpers/local-cli.ts";
 import { getAvailablePort } from "./helpers/network.ts";
 
 if (process.platform === "win32") {
@@ -23,12 +23,12 @@ if (process.platform === "win32") {
 
 console.log("=== Daemon terminals survive restart ===\n");
 
-const paseoHome = await mkdtemp(join(tmpdir(), "paseo-terminals-survive-"));
-const workDir = join(paseoHome, "work");
+const alpHome = await mkdtemp(join(tmpdir(), "alp-terminals-survive-"));
+const workDir = join(alpHome, "work");
 await mkdir(workDir, { recursive: true });
 const port = await getAvailablePort();
 const env = {
-  ALP_HOME: paseoHome,
+  ALP_HOME: alpHome,
   ALP_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
   ALP_DICTATION_ENABLED: "0",
   ALP_VOICE_MODE_ENABLED: "0",
@@ -59,20 +59,20 @@ async function waitFor<T>(
   throw new Error(message);
 }
 
-async function paseo(args: string[], expectSuccess = true) {
-  const result = await runLocalPaseo(args, env);
+async function alp(args: string[], expectSuccess = true) {
+  const result = await runLocalAlp(args, env);
   if (expectSuccess) {
     assert.equal(
       result.exitCode,
       0,
-      `paseo ${args.join(" ")} failed:\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+      `alp ${args.join(" ")} failed:\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
     );
   }
   return result;
 }
 
 async function json<T>(args: string[]): Promise<T> {
-  return JSON.parse((await paseo([...args, "--json"])).stdout) as T;
+  return JSON.parse((await alp([...args, "--json"])).stdout) as T;
 }
 
 async function capture(terminalId: string): Promise<string> {
@@ -93,7 +93,7 @@ async function terminalIds(): Promise<string[]> {
 
 // Worker records and the cleanup records a kill that could not finish leaves beside them.
 function workerRecordCount(): number {
-  const dir = join(paseoHome, "terminal-worker");
+  const dir = join(alpHome, "terminal-worker");
   return existsSync(dir)
     ? readdirSync(dir).filter((name) => /^(\d+|closing-.+)\.json$/.test(name)).length
     : 0;
@@ -110,14 +110,14 @@ async function openTerminal(name: string): Promise<{ id: string; pid: number }> 
     name,
   ]);
   const pidFile = join(workDir, `${name}.pid`);
-  await paseo([
+  await alp([
     "terminal",
     "send-keys",
     terminal.id,
     "-l",
     `echo $$ > '${pidFile}'; echo MARKER-${name}`,
   ]);
-  await paseo(["terminal", "send-keys", terminal.id, "Enter"]);
+  await alp(["terminal", "send-keys", terminal.id, "Enter"]);
   const pid = await waitFor(
     () =>
       existsSync(pidFile) && readFileSync(pidFile, "utf8").trim()
@@ -133,8 +133,8 @@ async function expectKept(terminal: { id: string; pid: number }, name: string, t
   assert((await terminalIds()).includes(terminal.id), `${trigger}: terminal is still listed`);
   assert(isAlive(terminal.pid), `${trigger}: terminal program is still alive`);
   assert((await capture(terminal.id)).includes(`MARKER-${name}`), `${trigger}: marker is kept`);
-  await paseo(["terminal", "send-keys", terminal.id, "-l", `echo after-${trigger}`]);
-  await paseo(["terminal", "send-keys", terminal.id, "Enter"]);
+  await alp(["terminal", "send-keys", terminal.id, "-l", `echo after-${trigger}`]);
+  await alp(["terminal", "send-keys", terminal.id, "Enter"]);
   await waitForScreen(terminal.id, `\nafter-${trigger}`);
 }
 
@@ -186,15 +186,15 @@ async function plantRecordNaming(programPid: number): Promise<void> {
     createdAt: new Date().toISOString(),
     identity: { startedAt: "Thu Jan  1 00:00:00 1970", commandLine: "planted-worker" },
     protocolVersion: 1,
-    paseoVersion: "0.0.0-test",
-    socketPath: join(paseoHome, "planted-worker.sock"),
+    alpVersion: "0.0.0-test",
+    socketPath: join(alpHome, "planted-worker.sock"),
     secret: "planted-secret",
     terminals: [
       { id: "planted-terminal", pid: programPid, startedAt: await psField(programPid, "lstart") },
     ],
   };
   writeFileSync(
-    join(paseoHome, "terminal-worker", `${workerPid}.json`),
+    join(alpHome, "terminal-worker", `${workerPid}.json`),
     `${JSON.stringify(record, null, 2)}\n`,
     { mode: 0o600 },
   );
@@ -209,43 +209,43 @@ try {
     ["features.dictation.enabled", "false"],
     ["features.voiceMode.enabled", "false"],
   ] as const) {
-    await paseo(["daemon", "config", "set", field, value]);
+    await alp(["daemon", "config", "set", field, value]);
   }
-  await paseo(["daemon", "start"]);
+  await alp(["daemon", "start"]);
 
   console.log("Test 1: daemon restart keeps the terminal");
   const kept = await openTerminal("kept");
   trackedPids.push(kept.pid);
-  await paseo(["daemon", "restart", "--home", paseoHome]);
+  await alp(["daemon", "restart", "--home", alpHome]);
   await expectKept(kept, "kept", "restart");
   console.log("✓ same id, same program, marker and input after restart\n");
 
   console.log("Test 2: stop --keep-terminals, then start, gives the terminal back");
-  const forceAndKeep = await paseo(
-    ["daemon", "stop", "--home", paseoHome, "--force", "--keep-terminals"],
+  const forceAndKeep = await alp(
+    ["daemon", "stop", "--home", alpHome, "--force", "--keep-terminals"],
     false,
   );
   assert.notEqual(forceAndKeep.exitCode, 0, "--force with --keep-terminals is refused");
-  await paseo(["daemon", "stop", "--home", paseoHome, "--keep-terminals"]);
-  assert.equal(await readDaemonInstance(paseoHome), null, "the supervisor stopped");
+  await alp(["daemon", "stop", "--home", alpHome, "--keep-terminals"]);
+  assert.equal(await readDaemonInstance(alpHome), null, "the supervisor stopped");
   assert(isAlive(kept.pid), "the program outlives the stopped daemon");
-  await paseo(["daemon", "start"]);
+  await alp(["daemon", "start"]);
   await expectKept(kept, "kept", "keep-stop");
   console.log("✓ adopted with the same id and still usable\n");
 
   console.log("Test 3: a plain stop with no daemon running closes kept terminals");
-  await paseo(["daemon", "stop", "--home", paseoHome, "--keep-terminals"]);
+  await alp(["daemon", "stop", "--home", alpHome, "--keep-terminals"]);
   assert(isAlive(kept.pid), "kept again");
-  await paseo(["daemon", "stop", "--home", paseoHome]);
+  await alp(["daemon", "stop", "--home", alpHome]);
   await expectClosed(kept.pid, "stop without a supervisor");
   assert.equal(workerRecordCount(), 0, "no worker record is left");
   console.log("✓ closed\n");
 
   console.log("Test 4: restart --kill-terminals closes the terminal");
-  await paseo(["daemon", "start"]);
+  await alp(["daemon", "start"]);
   const killedByRestart = await openTerminal("restart-kill");
   trackedPids.push(killedByRestart.pid);
-  await paseo(["daemon", "restart", "--home", paseoHome, "--kill-terminals"]);
+  await alp(["daemon", "restart", "--home", alpHome, "--kill-terminals"]);
   await expectClosed(killedByRestart.pid, "restart --kill-terminals");
   assert.deepEqual(await terminalIds(), [], "no terminal is listed after the kill restart");
   console.log("✓ closed\n");
@@ -253,26 +253,26 @@ try {
   console.log("Test 5: daemon stop closes the terminal and its worker");
   const killedByStop = await openTerminal("stop-kill");
   trackedPids.push(killedByStop.pid);
-  await paseo(["daemon", "stop", "--home", paseoHome]);
+  await alp(["daemon", "stop", "--home", alpHome]);
   await expectClosed(killedByStop.pid, "stop");
   assert.equal(workerRecordCount(), 0, "no worker record is left");
   console.log("✓ closed\n");
 
   console.log("Test 6: daemon stop --force closes the terminal");
-  await paseo(["daemon", "start"]);
+  await alp(["daemon", "start"]);
   const killedByForce = await openTerminal("force-kill");
   trackedPids.push(killedByForce.pid);
-  await paseo(["daemon", "stop", "--home", paseoHome, "--force"]);
+  await alp(["daemon", "stop", "--home", alpHome, "--force"]);
   await expectClosed(killedByForce.pid, "stop --force");
   assert.equal(workerRecordCount(), 0, "no worker record is left");
   console.log("✓ closed\n");
 
   const endpoint = `127.0.0.1:${port}`;
   console.log("Test 7: restart --host --kill-terminals closes the terminal");
-  await paseo(["daemon", "start"]);
+  await alp(["daemon", "start"]);
   const killedByEndpointRestart = await openTerminal("endpoint-restart-kill");
   trackedPids.push(killedByEndpointRestart.pid);
-  await paseo(["daemon", "restart", "--host", endpoint, "--kill-terminals"]);
+  await alp(["daemon", "restart", "--host", endpoint, "--kill-terminals"]);
   await expectClosed(killedByEndpointRestart.pid, "restart --host --kill-terminals");
   assert.deepEqual(await terminalIds(), [], "no terminal is listed after the kill restart");
   console.log("✓ closed and confirmed by the replacement\n");
@@ -281,7 +281,7 @@ try {
   const zombie = await startZombie();
   trackedPids.push(zombie.parentPid);
   await plantRecordNaming(zombie.zombiePid);
-  const unconfirmed = await paseo(
+  const unconfirmed = await alp(
     ["daemon", "restart", "--host", endpoint, "--kill-terminals"],
     false,
   );
@@ -291,17 +291,17 @@ try {
   assert(output.includes(`pid ${zombie.zombiePid}`), `names the surviving pid:\n${output}`);
   process.kill(zombie.parentPid, "SIGKILL");
   await expectClosed(zombie.zombiePid, "zombie reaped once its parent exits");
-  await paseo(["daemon", "stop", "--home", paseoHome]);
+  await alp(["daemon", "stop", "--home", alpHome]);
   assert.equal(workerRecordCount(), 0, "the next stop retries the cleanup and retires the record");
   console.log("✓ reported, then retried by stop\n");
 
   console.log("Test 9: restart --host --kill-terminals reports a worker record it cannot read");
-  await paseo(["daemon", "start"]);
+  await alp(["daemon", "start"]);
   // A kill cleanup cannot check what an unreadable record names, and leaves nothing else
   // behind, so the replacement daemon must still report it.
-  const unreadablePath = join(paseoHome, "terminal-worker", `${await goneProcessPid()}.json`);
+  const unreadablePath = join(alpHome, "terminal-worker", `${await goneProcessPid()}.json`);
   writeFileSync(unreadablePath, "{ not json", { mode: 0o600 });
-  const unreadable = await paseo(
+  const unreadable = await alp(
     ["daemon", "restart", "--host", endpoint, "--kill-terminals"],
     false,
   );
@@ -310,15 +310,15 @@ try {
   assert(unreadableOutput.includes(unreadablePath), `names the record:\n${unreadableOutput}`);
   assert(existsSync(unreadablePath), "the unreadable record is kept");
   rmSync(unreadablePath);
-  await paseo(["daemon", "stop", "--home", paseoHome]);
+  await alp(["daemon", "stop", "--home", alpHome]);
   assert.equal(workerRecordCount(), 0, "no worker record is left");
   console.log("✓ reported with the record's path\n");
 } finally {
-  await runLocalPaseo(["daemon", "stop", "--home", paseoHome, "--force"], env);
+  await runLocalAlp(["daemon", "stop", "--home", alpHome, "--force"], env);
   for (const pid of trackedPids) {
     if (isAlive(pid)) process.kill(pid, "SIGKILL");
   }
-  await rm(paseoHome, { recursive: true, force: true });
+  await rm(alpHome, { recursive: true, force: true });
 }
 
 console.log("=== Daemon terminals survive restart passed ===");

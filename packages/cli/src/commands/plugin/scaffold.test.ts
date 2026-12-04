@@ -30,7 +30,7 @@ afterEach(async () => {
 
 describe("plugin scaffold", () => {
   it("creates an author overview beside the manifest", async () => {
-    const parent = await mkdtemp(path.join(tmpdir(), "paseo-plugin-scaffold-"));
+    const parent = await mkdtemp(path.join(tmpdir(), "alp-plugin-scaffold-"));
     directories.push(parent);
     const directory = path.join(parent, "hello-plugin");
     await scaffoldPluginDirectory(directory);
@@ -41,7 +41,7 @@ describe("plugin scaffold", () => {
     expect(overview.replace(/<!--[\s\S]*?-->/g, "").trim()).toBe("");
     expect(overview).toContain("required to list");
     expect(overview).toContain("README");
-    expect(overview).toContain("choosing a plugin in Paseo");
+    expect(overview).toContain("choosing a plugin in Alp");
     expect(overview).toContain("Length follows complexity");
     expect(overview).toContain("1. Describe what your plugin is and does");
     expect(overview).toContain("2. Explain how it works only when it is not obvious");
@@ -52,11 +52,11 @@ describe("plugin scaffold", () => {
     expect(overview).not.toContain("This plugin entry was imported");
     const packageJson = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
     expect(packageJson.files).toContain("OVERVIEW.md");
-    expect(await readdir(directory)).toContain("paseo-plugin.json");
+    expect(await readdir(directory)).toContain("alp-plugin.json");
   });
 
   it("includes the author overview and its translations in the packed npm artifact", async () => {
-    const parent = await mkdtemp(path.join(tmpdir(), "paseo-plugin-scaffold-"));
+    const parent = await mkdtemp(path.join(tmpdir(), "alp-plugin-scaffold-"));
     directories.push(parent);
     const directory = path.join(parent, "packed-plugin");
     await scaffoldPluginDirectory(directory);
@@ -67,7 +67,7 @@ describe("plugin scaffold", () => {
     });
     const [artifact] = JSON.parse(stdout) as { files: { path: string }[] }[];
     expect(artifact.files.map((file) => file.path)).toEqual(
-      expect.arrayContaining(["OVERVIEW.md", "OVERVIEW.zh-CN.md", "paseo-plugin.json"]),
+      expect.arrayContaining(["OVERVIEW.md", "OVERVIEW.zh-CN.md", "alp-plugin.json"]),
     );
   });
 
@@ -91,20 +91,18 @@ describe("plugin scaffold", () => {
       const cliPackageJson = JSON.parse(
         await readFile(new URL("../../../package.json", import.meta.url), "utf8"),
       ) as { version: string };
-      expect(JSON.parse(await readFile(path.join(directory, "paseo-plugin.json"), "utf8"))).toEqual(
-        {
-          id: "hello-plugin",
-          $comment: expect.stringContaining('"icon": "assets/icon.png"'),
-          media: [],
-          requirements: { paseo: `>=${cliPackageJson.version}` },
-        },
-      );
+      expect(JSON.parse(await readFile(path.join(directory, "alp-plugin.json"), "utf8"))).toEqual({
+        id: "hello-plugin",
+        $comment: expect.stringContaining('"icon": "assets/icon.png"'),
+        media: [],
+        requirements: { paseo: `>=${cliPackageJson.version}` },
+      });
       expect(JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"))).toEqual({
         name: "hello-plugin",
         private: true,
         version: "0.0.0",
         files: [
-          "paseo-plugin.json",
+          "alp-plugin.json",
           "OVERVIEW.md",
           "OVERVIEW.*.md",
           "index.client.ts",
@@ -126,7 +124,7 @@ describe("plugin scaffold", () => {
           zod: "^4.4.3",
         },
       });
-      expect(await readdir(directory)).not.toContain("paseo-plugin.d.ts");
+      expect(await readdir(directory)).not.toContain("alp-plugin.d.ts");
       await expect(readFile(path.join(directory, "index.client.tsx"), "utf8")).resolves.toContain(
         'from "./client/greeting"',
       );
@@ -162,10 +160,10 @@ describe("plugin scaffold", () => {
     },
   );
 
-  it("typechecks client and server Paseo API access", async () => {
+  it("typechecks client and server Alp API access", async () => {
     const parent = await mkdtemp(path.join(process.cwd(), ".plugin-scaffold-"));
     directories.push(parent);
-    const directory = path.join(parent, "paseo-api-plugin");
+    const directory = path.join(parent, "alp-api-plugin");
     await scaffoldPluginDirectory(directory);
     await Promise.all([
       writeFile(
@@ -188,9 +186,9 @@ import { inspect } from "../shared/inspect";
 
 export async function inspectConfig(
   _input: RpcInput<typeof inspect>,
-  { paseo }: PluginHandlerContext,
+  { alp }: PluginHandlerContext,
 ) {
-  return { configured: Boolean((await paseo.config.get()).config) };
+  return { configured: Boolean((await alp.config.get()).config) };
 }
 `,
       ),
@@ -199,13 +197,13 @@ export async function inspectConfig(
         `import React from "react";
 import { Text } from "react-native";
 import { Icon, Modal, useToast } from "@alp/plugin/client/ui";
-import { type PluginAgentPanelProps, type PluginClientContext, type PluginSurfaceProps, useAgent, usePaseo, useWorkspace } from "@alp/plugin/client";
+import { type PluginAgentPanelProps, type PluginClientContext, type PluginSurfaceProps, useAgent, useAlp, useWorkspace } from "@alp/plugin/client";
 import { inspect } from "../shared/inspect";
 
 export function Surface({ navigation }: PluginSurfaceProps) {
-  const paseo = usePaseo();
+  const alp = useAlp();
   const toast = useToast();
-  const createWorkspace = () => paseo.workspaces.create({
+  const createWorkspace = () => alp.workspaces.create({
     source: { kind: "directory", path: "/repo" },
   });
   navigation?.openAgent({ agentId: "agent-1" });
@@ -213,7 +211,7 @@ export function Surface({ navigation }: PluginSurfaceProps) {
   navigation?.openAgent({ serverId: "server-2", agentId: "agent-2" });
   navigation?.openWorkspace({ serverId: "server-2", workspaceId: "workspace-2" });
   void createWorkspace;
-  return <><Icon name="Settings" size={18} color="#123456" /><Text onPress={() => toast.show("Ready")}>Paseo API</Text><Modal title="Example" icon={<Icon name="Settings" />} open={false} onOpenChange={() => {}}><Modal.Content><Text>Modal</Text></Modal.Content></Modal></>;
+  return <><Icon name="Settings" size={18} color="#123456" /><Text onPress={() => toast.show("Ready")}>Alp API</Text><Modal title="Example" icon={<Icon name="Settings" />} open={false} onOpenChange={() => {}}><Modal.Content><Text>Modal</Text></Modal.Content></Modal></>;
 }
 
 export function AgentPanel({ workspaceId, agentId }: PluginAgentPanelProps) {
@@ -288,8 +286,8 @@ export default function contribute(client: PluginClientContext) {
     title: "Open review",
     icon: "Scan",
     context: "agent",
-    async onSelect({ paseo, rpc, workspace, openPanel }) {
-      await paseo.workspaces.ref(workspace.id).setTitle("Review");
+    async onSelect({ alp, rpc, workspace, openPanel }) {
+      await alp.workspaces.ref(workspace.id).setTitle("Review");
       await rpc(inspect, {});
       openPanel("review");
     },
@@ -349,7 +347,7 @@ export default function contribute(client: PluginClientContext) {
   }, 20_000);
 
   it("refuses to write into a non-empty directory", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-scaffold-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-scaffold-"));
     directories.push(directory);
     await writeFile(path.join(directory, "notes.txt"), "keep me");
 

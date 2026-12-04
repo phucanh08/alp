@@ -105,7 +105,7 @@ async function render(message: MermaidRuntimeRenderMessage): Promise<void> {
       throw new Error("Missing Mermaid staging container");
     }
     const { svg } = await mermaid.render(
-      `paseo-mermaid-${message.revision}`,
+      `alp-mermaid-${message.revision}`,
       message.source,
       staging,
     );

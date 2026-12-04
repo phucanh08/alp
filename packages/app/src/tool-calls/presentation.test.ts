@@ -141,7 +141,7 @@ it.each([
   expect(presentation.canOpenDetails).toBe(true);
 });
 
-it("shows the target agent title as context for Paseo agent tools", () => {
+it("shows the target agent title as context for Alp agent tools", () => {
   const presentation = buildToolCallPresentation({
     toolName: "mcp__paseo__kill_agent",
     status: "completed",

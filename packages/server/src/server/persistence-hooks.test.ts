@@ -128,7 +128,7 @@ describe("persistence hooks", () => {
     });
   });
 
-  test("buildConfigOverrides drops persisted internal paseo MCP server", () => {
+  test("buildConfigOverrides drops persisted internal alp MCP server", () => {
     const record = createRecord({
       config: {
         modeId: "default",
@@ -154,7 +154,7 @@ describe("persistence hooks", () => {
     });
   });
 
-  test("buildConfigOverrides preserves user-provided paseo MCP server", () => {
+  test("buildConfigOverrides preserves user-provided alp MCP server", () => {
     const record = createRecord({
       config: {
         modeId: "default",
@@ -162,7 +162,7 @@ describe("persistence hooks", () => {
         mcpServers: {
           paseo: {
             type: "http",
-            url: "https://example.com/custom-paseo",
+            url: "https://example.com/custom-alp",
           },
         },
       },
@@ -171,7 +171,7 @@ describe("persistence hooks", () => {
     expect(buildConfigOverrides(record).mcpServers).toEqual({
       paseo: {
         type: "http",
-        url: "https://example.com/custom-paseo",
+        url: "https://example.com/custom-alp",
       },
     });
   });

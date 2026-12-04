@@ -755,7 +755,7 @@ function boundEntry(entry: TimelineEntry): TimelineEntry {
   return { ...entry, item: limitAgentTimelineItemContent(entry.item) };
 }
 
-/** Replay proves delivery even when the provider includes Paseo's original client ID. */
+/** Replay proves delivery even when the provider includes Alp's original client ID. */
 function providerHistoryEntry(entry: TimelineEntry): TimelineEntry {
   const { item } = entry;
   const providerMessageId =
@@ -824,7 +824,7 @@ function judgeRewindEvidence(
   }
   const isPrefix = providerPromptIds.every((id, index) => keys[index] === id);
   if (!isPrefix) {
-    return { kind: "unknown", reason: "The provider history differs from Paseo's" };
+    return { kind: "unknown", reason: "The provider history differs from Alp's" };
   }
   if (providerPromptIds.length === keys.length) return { kind: "unchanged" };
   const target = known.findIndex((prompt) => prompt.messageId === intent.messageId);

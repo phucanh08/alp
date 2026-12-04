@@ -27,7 +27,7 @@ interface CreateAgentWorktreeTestOptions {
   branchName: string;
   baseBranch: string;
   worktreeSlug: string;
-  paseoHome?: string;
+  alpHome?: string;
 }
 
 interface CreateAgentWorktreeTestResult {
@@ -63,7 +63,7 @@ async function createBootstrapWorktreeForTest(
       branchName: options.branchName,
     },
 
-    paseoHome: options.paseoHome,
+    alpHome: options.alpHome,
   });
   return { worktree, shouldBootstrap: true };
 }
@@ -116,14 +116,14 @@ describe("workspace setup detail", () => {
 describe("runWorktreeAutoTerminals", () => {
   let tempDir: string;
   let repoDir: string;
-  let paseoHome: string;
+  let alpHome: string;
   let realTerminalManagers: TerminalManager[];
 
   beforeEach(() => {
     realTerminalManagers = [];
     tempDir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-bootstrap-test-")));
     repoDir = join(tempDir, "repo");
-    paseoHome = join(tempDir, "alp-home");
+    alpHome = join(tempDir, "alp-home");
 
     mkdirSync(repoDir, { recursive: true });
     execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
@@ -144,7 +144,7 @@ describe("runWorktreeAutoTerminals", () => {
 
   it("waits for terminal output before sending bootstrap commands", async () => {
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         worktree: {
           terminals: [
@@ -156,7 +156,7 @@ describe("runWorktreeAutoTerminals", () => {
         },
       }),
     );
-    execFileSync("git", ["add", "paseo.json"], { cwd: repoDir, stdio: "pipe" });
+    execFileSync("git", ["add", "alp.json"], { cwd: repoDir, stdio: "pipe" });
     execFileSync(
       "git",
       ["-c", "commit.gpgsign=false", "commit", "-m", "add terminal bootstrap config"],
@@ -171,7 +171,7 @@ describe("runWorktreeAutoTerminals", () => {
       branchName: "feature-terminal-readiness",
       baseBranch: "main",
       worktreeSlug: "feature-terminal-readiness",
-      paseoHome,
+      alpHome,
     });
 
     let readyAt = 0;
@@ -413,12 +413,12 @@ describe("runWorktreeAutoTerminals", () => {
     });
   }
 
-  function commitPaseoScripts(
+  function commitAlpScripts(
     scripts: Record<string, { command: string; type?: "script" | "service" }>,
     message = "add script config",
   ): void {
-    writeFileSync(join(repoDir, "paseo.json"), JSON.stringify({ scripts }));
-    execFileSync("git", ["add", "paseo.json"], { cwd: repoDir, stdio: "pipe" });
+    writeFileSync(join(repoDir, "alp.json"), JSON.stringify({ scripts }));
+    execFileSync("git", ["add", "alp.json"], { cwd: repoDir, stdio: "pipe" });
     execFileSync("git", ["-c", "commit.gpgsign=false", "commit", "-m", message], {
       cwd: repoDir,
       stdio: "pipe",
@@ -426,7 +426,7 @@ describe("runWorktreeAutoTerminals", () => {
   }
 
   it("spawns plain scripts in persistent shell terminals without env injection", async () => {
-    commitPaseoScripts({
+    commitAlpScripts({
       web: {
         command: "npm run dev",
       },
@@ -462,7 +462,7 @@ describe("runWorktreeAutoTerminals", () => {
   });
 
   it("records plain script exit codes from shell command completion without terminal exit", async () => {
-    commitPaseoScripts(
+    commitAlpScripts(
       {
         typecheck: {
           command: 'node -e "process.exit(7)"',
@@ -497,7 +497,7 @@ describe("runWorktreeAutoTerminals", () => {
   });
 
   it("reuses a live terminal when rerunning after plain script completion", async () => {
-    commitPaseoScripts(
+    commitAlpScripts(
       {
         typecheck: {
           command: "npm run typecheck",
@@ -556,7 +556,7 @@ describe("runWorktreeAutoTerminals", () => {
   });
 
   it("tracks command completion when reusing a live terminal from a stopped plain script entry", async () => {
-    commitPaseoScripts(
+    commitAlpScripts(
       {
         typecheck: {
           command: "npm run typecheck",
@@ -607,7 +607,7 @@ describe("runWorktreeAutoTerminals", () => {
   });
 
   it("uses terminal exit as a fallback before shell command completion", async () => {
-    commitPaseoScripts(
+    commitAlpScripts(
       {
         typecheck: {
           command: "npm run typecheck",
@@ -641,7 +641,7 @@ describe("runWorktreeAutoTerminals", () => {
   });
 
   it("rejects duplicate plain script starts while running", async () => {
-    commitPaseoScripts(
+    commitAlpScripts(
       {
         typecheck: {
           command: 'node -e "setTimeout(() => {}, 30000)"',
@@ -677,7 +677,7 @@ describe("runWorktreeAutoTerminals", () => {
   });
 
   it("spawns services with allocated ports and injected peer service env vars", async () => {
-    commitPaseoScripts(
+    commitAlpScripts(
       {
         api: {
           type: "service",
@@ -719,12 +719,12 @@ describe("runWorktreeAutoTerminals", () => {
     });
   });
 
-  it("starts a service added to paseo.json without restarting the daemon", async () => {
+  it("starts a service added to alp.json without restarting the daemon", async () => {
     const backend = {
       type: "service" as const,
       command: "uv run uvicorn app.main:app --reload --port $ALP_PORT",
     };
-    commitPaseoScripts({ "backend-dev": backend });
+    commitAlpScripts({ "backend-dev": backend });
 
     const runtimeStore = new WorkspaceScriptRuntimeStore();
     const createTerminalCalls: CreateTerminalCall[] = [];
@@ -739,7 +739,7 @@ describe("runWorktreeAutoTerminals", () => {
     const backendResult = await spawnWorkspaceScript({ ...options, scriptName: "backend-dev" });
 
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         scripts: {
           "backend-dev": backend,
@@ -766,7 +766,7 @@ describe("runWorktreeAutoTerminals", () => {
 
   it("refreshes a stopped service port on respawn and closes any active tunnel on exit and respawn", async () => {
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         scripts: {
           api: {
@@ -780,7 +780,7 @@ describe("runWorktreeAutoTerminals", () => {
         },
       }),
     );
-    execFileSync("git", ["add", "paseo.json"], { cwd: repoDir, stdio: "pipe" });
+    execFileSync("git", ["add", "alp.json"], { cwd: repoDir, stdio: "pipe" });
     execFileSync(
       "git",
       ["-c", "commit.gpgsign=false", "commit", "-m", "add respawn service script config"],
@@ -916,7 +916,7 @@ describe("runWorktreeAutoTerminals", () => {
 
   it("fails normalized service env name collisions before terminal creation", async () => {
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         scripts: {
           "app-server": {
@@ -930,7 +930,7 @@ describe("runWorktreeAutoTerminals", () => {
         },
       }),
     );
-    execFileSync("git", ["add", "paseo.json"], { cwd: repoDir, stdio: "pipe" });
+    execFileSync("git", ["add", "alp.json"], { cwd: repoDir, stdio: "pipe" });
     execFileSync(
       "git",
       ["-c", "commit.gpgsign=false", "commit", "-m", "add colliding service config"],
@@ -957,7 +957,7 @@ describe("runWorktreeAutoTerminals", () => {
     expect(createTerminalCalls).toHaveLength(0);
 
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         scripts: {
           "app-server": {
@@ -997,7 +997,7 @@ describe("runWorktreeAutoTerminals", () => {
 
   it("binds services to the network when the daemon listens on a non-loopback host", async () => {
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         scripts: {
           web: {
@@ -1007,7 +1007,7 @@ describe("runWorktreeAutoTerminals", () => {
         },
       }),
     );
-    execFileSync("git", ["add", "paseo.json"], { cwd: repoDir, stdio: "pipe" });
+    execFileSync("git", ["add", "alp.json"], { cwd: repoDir, stdio: "pipe" });
     execFileSync(
       "git",
       ["-c", "commit.gpgsign=false", "commit", "-m", "add remote service script config"],

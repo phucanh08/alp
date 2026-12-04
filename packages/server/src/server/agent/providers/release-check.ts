@@ -76,7 +76,7 @@ export function homebrewCaskOf(executablePath: string): string | null {
 }
 
 async function fetchRelease(url: string, signal: AbortSignal): Promise<Response> {
-  const response = await fetch(url, { signal, headers: { "User-Agent": "paseo" } });
+  const response = await fetch(url, { signal, headers: { "User-Agent": "alp" } });
   if (!response.ok) throw new Error(`${url} returned ${response.status}`);
   return response;
 }

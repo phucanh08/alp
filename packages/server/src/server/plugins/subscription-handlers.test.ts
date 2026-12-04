@@ -1,7 +1,7 @@
 import { defineSubscription } from "@alp/plugin";
 import { subscribePluginRpc } from "@alp/plugin/client/host";
 import type { PluginSubscriptionContext } from "@alp/plugin/server";
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import type { PluginProcessMessage } from "./plugin-process-protocol.js";
@@ -29,7 +29,7 @@ function connect(handler: (input: unknown, context: PluginSubscriptionContext) =
     observer = next;
     handlers.start(
       { type: "subscribe", requestId: "r", subscriptionId: "s", method, input },
-      {} as PaseoApi,
+      {} as AlpApi,
     );
     return Object.assign(() => handlers.release("s"), {
       ready: Promise.resolve(),

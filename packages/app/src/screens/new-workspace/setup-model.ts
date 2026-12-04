@@ -24,7 +24,7 @@ type RefKind = PickerItem["kind"];
 interface SetupState {
   pickerSelection: PickerSelectionState;
   manualIsolation: Isolation | null;
-  /** The name for a new worktree branch; null lets Paseo pick one. */
+  /** The name for a new worktree branch; null lets Alp pick one. */
   branch: string | null;
   /** The created workspace's metadata. */
   metadata: Readonly<Record<string, JsonValue>>;

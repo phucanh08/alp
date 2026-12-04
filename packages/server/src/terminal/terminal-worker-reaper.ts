@@ -88,7 +88,7 @@ export class TerminalCleanupNotConfirmedError extends Error {
               ...unresolved.map(
                 (entry) => `  pid ${entry.pid} (${entry.role}): ${entry.reason} (${entry.detail})`,
               ),
-              "Their record is kept; the next `paseo daemon stop` retries the cleanup.",
+              "Their record is kept; the next `alp daemon stop` retries the cleanup.",
             ]
           : []),
         ...(unreadableRecords.length > 0
@@ -111,13 +111,13 @@ export class TerminalCleanupNotConfirmedError extends Error {
  * live worker a daemon controls alone. Throws TerminalCleanupNotConfirmedError when processes
  * still survive, or when a record cannot be read, so a kill restart can report them.
  */
-export async function retryUnconfirmedTerminalCleanup(paseoHome: string): Promise<void> {
-  const files = await listTerminalWorkerRecords(paseoHome);
+export async function retryUnconfirmedTerminalCleanup(alpHome: string): Promise<void> {
+  const files = await listTerminalWorkerRecords(alpHome);
   const recordPaths = files.flatMap((file) =>
     ("record" in file && file.record.closing) || "error" in file ? [file.path] : [],
   );
   if (recordPaths.length === 0) return;
-  await reapTerminalWorkers({ paseoHome, gracefulMs: 0, recordPaths });
+  await reapTerminalWorkers({ alpHome, gracefulMs: 0, recordPaths });
 }
 
 /**
@@ -128,9 +128,9 @@ export async function retryUnconfirmedTerminalCleanup(paseoHome: string): Promis
  * failed cleanup leaves nothing else behind, so the cleanup cannot be reported finished.
  */
 export async function readUnconfirmedTerminalCleanup(
-  paseoHome: string,
+  alpHome: string,
 ): Promise<UnresolvedTerminalProcess[]> {
-  const files = await listTerminalWorkerRecords(paseoHome);
+  const files = await listTerminalWorkerRecords(alpHome);
   const unresolved = files.flatMap((file) =>
     "record" in file && file.record.closing
       ? file.record.closing.unresolved.map((entry) => ({ ...entry, recordPath: file.path }))
@@ -152,7 +152,7 @@ export interface TerminalWorkerReapResult {
 }
 
 export interface ReapTerminalWorkersOptions {
-  paseoHome: string;
+  alpHome: string;
   /** Time the worker gets to close its terminals before SIGKILL. 0 skips the shutdown request. */
   gracefulMs?: number;
   confirmMs?: number;
@@ -191,7 +191,7 @@ export async function reapTerminalWorkers(
   const unresolved: UnresolvedTerminalProcess[] = [];
   const unreadable: UnreadableTerminalWorkerRecord[] = [];
 
-  for (const file of await listTerminalWorkerRecords(options.paseoHome)) {
+  for (const file of await listTerminalWorkerRecords(options.alpHome)) {
     if (wanted && !wanted.has(file.path)) continue;
     result.records += 1;
     if ("error" in file) {
@@ -205,7 +205,7 @@ export async function reapTerminalWorkers(
       continue;
     }
     const outcome = await reapRecord({
-      paseoHome: options.paseoHome,
+      alpHome: options.alpHome,
       file,
       inspector,
       gracefulMs,
@@ -221,7 +221,7 @@ export async function reapTerminalWorkers(
   }
 
   // Copies of worker files no remaining record names belong to no worker now.
-  const pruned = await pruneTerminalWorkerRuntimes(options.paseoHome);
+  const pruned = await pruneTerminalWorkerRuntimes(options.alpHome);
   for (const failure of pruned.failed) {
     log("Cannot remove a terminal worker copy; the next cleanup retries", failure);
   }
@@ -235,7 +235,7 @@ export async function reapTerminalWorkers(
 type ReadableRecordFile = Extract<TerminalWorkerRecordFile, { record: TerminalWorkerRecord }>;
 
 interface ReapRecordInput {
-  paseoHome: string;
+  alpHome: string;
   file: ReadableRecordFile;
   inspector: TerminalWorkerProcessInspector;
   gracefulMs: number;
@@ -295,21 +295,21 @@ function shutdownWindow(worker: ProcessOwnership, gracefulMs: number): number {
 // own record, so the closing state never goes there. `notSignaled` explains open processes that
 // were deliberately left alone.
 async function keepUnresolved(
-  input: Pick<ReapRecordInput, "paseoHome" | "file" | "log">,
+  input: Pick<ReapRecordInput, "alpHome" | "file" | "log">,
   tracked: TrackedProcesses,
   signaled: number[],
   notSignaled: string | null,
 ): Promise<{ signaled: number[]; unresolved: UnresolvedTerminalProcess[] }> {
   const { record } = tracked;
   const { file, log } = input;
-  const recordPath = terminalCleanupRecordPath(input.paseoHome, record.recordId);
+  const recordPath = terminalCleanupRecordPath(input.alpHome, record.recordId);
   const { unresolved, remaining } = collectUnresolved(tracked, recordPath, notSignaled);
   if (unresolved.length === 0) {
     await retireTerminalWorkerRecord(file);
     log("Terminal worker record cleaned up", { recordPath: file.path, signaled });
     return { signaled, unresolved };
   }
-  await writeTerminalCleanupRecord(input.paseoHome, {
+  await writeTerminalCleanupRecord(input.alpHome, {
     ...record,
     terminals: remaining,
     closing: {

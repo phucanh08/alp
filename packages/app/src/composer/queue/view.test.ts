@@ -1,9 +1,9 @@
-import type { PaseoAgentQueueItem } from "@alp/client";
+import type { AlpAgentQueueItem } from "@alp/client";
 import { describe, expect, it } from "vitest";
 import { i18n } from "@/i18n/i18next";
 import { presentQueue } from "./view";
 
-function item(id: string, patch: Partial<PaseoAgentQueueItem> = {}): PaseoAgentQueueItem {
+function item(id: string, patch: Partial<AlpAgentQueueItem> = {}): AlpAgentQueueItem {
   return {
     id,
     seq: 1,
@@ -17,7 +17,7 @@ function item(id: string, patch: Partial<PaseoAgentQueueItem> = {}): PaseoAgentQ
 }
 
 function present(
-  items: PaseoAgentQueueItem[],
+  items: AlpAgentQueueItem[],
   options: { held?: boolean; busy?: string[]; titles?: Record<string, string> } = {},
 ) {
   return presentQueue(

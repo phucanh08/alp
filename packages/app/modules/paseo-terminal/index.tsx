@@ -2,42 +2,39 @@ import { requireNativeView } from "expo";
 import { useCallback, useMemo } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 
-import type { PaseoTerminalCellMetrics, PaseoTerminalFrame, PaseoTerminalTheme } from "./contract";
-import { encodeTerminalCustomGlyphs, type PaseoTerminalCustomGlyph } from "./custom-glyphs";
-import { encodeTerminalFrame, type NativePaseoTerminalFrame } from "./frame-encoding";
+import type { AlpTerminalCellMetrics, AlpTerminalFrame, AlpTerminalTheme } from "./contract";
+import { encodeTerminalCustomGlyphs, type AlpTerminalCustomGlyph } from "./custom-glyphs";
+import { encodeTerminalFrame, type NativeAlpTerminalFrame } from "./frame-encoding";
 
 export * from "./contract";
 
-export interface PaseoTerminalViewProps {
-  frame: PaseoTerminalFrame;
-  theme: PaseoTerminalTheme;
+export interface AlpTerminalViewProps {
+  frame: AlpTerminalFrame;
+  theme: AlpTerminalTheme;
   fontFamily: string;
   /** Font size in points after the system font scale is applied. */
   fontSize: number;
-  onCellMetrics?: (metrics: PaseoTerminalCellMetrics) => void;
+  onCellMetrics?: (metrics: AlpTerminalCellMetrics) => void;
   style?: StyleProp<ViewStyle>;
 }
 
-interface NativePaseoTerminalViewProps extends Omit<
-  PaseoTerminalViewProps,
-  "frame" | "onCellMetrics"
-> {
-  frame: NativePaseoTerminalFrame;
-  customGlyphs: PaseoTerminalCustomGlyph[];
-  onCellMetrics?: (event: { nativeEvent: PaseoTerminalCellMetrics }) => void;
+interface NativeAlpTerminalViewProps extends Omit<AlpTerminalViewProps, "frame" | "onCellMetrics"> {
+  frame: NativeAlpTerminalFrame;
+  customGlyphs: AlpTerminalCustomGlyph[];
+  onCellMetrics?: (event: { nativeEvent: AlpTerminalCellMetrics }) => void;
 }
 
-const NativePaseoTerminalView = requireNativeView<NativePaseoTerminalViewProps>("PaseoTerminal");
+const NativeAlpTerminalView = requireNativeView<NativeAlpTerminalViewProps>("PaseoTerminal");
 const CUSTOM_GLYPHS = encodeTerminalCustomGlyphs();
 
-export function PaseoTerminalView({ frame, onCellMetrics, ...props }: PaseoTerminalViewProps) {
+export function PaseoTerminalView({ frame, onCellMetrics, ...props }: AlpTerminalViewProps) {
   const nativeFrame = useMemo(() => encodeTerminalFrame(frame), [frame]);
   const handleCellMetrics = useCallback(
-    (event: { nativeEvent: PaseoTerminalCellMetrics }) => onCellMetrics?.(event.nativeEvent),
+    (event: { nativeEvent: AlpTerminalCellMetrics }) => onCellMetrics?.(event.nativeEvent),
     [onCellMetrics],
   );
   return (
-    <NativePaseoTerminalView
+    <NativeAlpTerminalView
       {...props}
       frame={nativeFrame}
       customGlyphs={CUSTOM_GLYPHS}

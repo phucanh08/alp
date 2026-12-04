@@ -52,7 +52,7 @@ export async function runCloneCommand(
     throw cmdError(
       "UNSUPPORTED_BY_HOST",
       "This daemon does not support cloning GitHub repos.",
-      "Update the host to a newer Paseo version.",
+      "Update the host to a newer Alp version.",
     );
   }
 

@@ -35,7 +35,7 @@ describe("resolveWorkspaceScriptLink", () => {
     });
 
     expect(
-      resolveLink({ type: "directSocket", endpoint: "/tmp/paseo.sock", display: "socket" }),
+      resolveLink({ type: "directSocket", endpoint: "/tmp/alp.sock", display: "socket" }),
     ).toEqual({
       label: "localhost:3000",
       url: "http://localhost:3000",
@@ -77,8 +77,8 @@ describe("resolveWorkspaceScriptLink", () => {
     expect(
       resolveLink(null, {
         ...runningService,
-        localProxyUrl: "http://web--feature--paseo.localhost:6868",
-        proxyUrl: "http://web--feature--paseo.localhost:6868",
+        localProxyUrl: "http://web--feature--alp.localhost:6868",
+        proxyUrl: "http://web--feature--alp.localhost:6868",
       }),
     ).toEqual({
       label: "localhost:3000",

@@ -14,7 +14,7 @@ afterEach(async () => {
 
 /** A `hoplite` that records its arguments and prints `banner` for `--version`. */
 async function fakeHoplite(banner: string) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "paseo-hoplite-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "alp-hoplite-"));
   temporary.push(dir);
   const script = path.join(dir, "hoplite.mjs");
   const record = path.join(dir, "args.json");

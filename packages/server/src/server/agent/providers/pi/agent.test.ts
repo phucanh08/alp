@@ -26,9 +26,9 @@ import { createPiExtensionHost } from "./extensions/index.js";
 import { PiExtensionHost } from "./extensions/host.js";
 import type { PiModel, PiThinkingLevel } from "./rpc-types.js";
 import type { PiUsagePollScheduler } from "./usage-poller.js";
-import { isolatePaseoHome } from "../../../../test-utils/isolated-paseo-home.js";
+import { isolateAlpHome } from "../../../../test-utils/isolated-alp-home.js";
 
-isolatePaseoHome();
+isolateAlpHome();
 
 // A run Pi starts by itself carries the id the session assigns to it.
 const AUTONOMOUS_TURN_ID = expect.stringMatching(/^autonomous-/);
@@ -86,7 +86,7 @@ function rewindCapabilities(capabilities: PiRpcAgentSession["capabilities"]) {
 function createConfig(overrides: Partial<AgentSessionConfig> = {}): AgentSessionConfig {
   return {
     provider: "pi",
-    cwd: "/tmp/paseo-pi-rpc-test",
+    cwd: "/tmp/alp-pi-rpc-test",
     ...overrides,
   };
 }
@@ -124,7 +124,7 @@ function readUtf8File(pathname: string): string {
   }
 }
 
-type PaseoExtensionListener = (event: unknown, context?: unknown) => unknown;
+type AlpExtensionListener = (event: unknown, context?: unknown) => unknown;
 
 interface PiSessionEntry {
   type: "message";
@@ -152,14 +152,14 @@ function parseEntryCapture(notification: string): unknown {
   return JSON.parse(notification.slice(prefix.length));
 }
 
-async function loadPaseoExtensionListeners(
+async function loadAlpExtensionListeners(
   extensionPath: string,
   registerMcpServer: (name: string, config: unknown) => void = () => undefined,
-): Promise<Map<string, PaseoExtensionListener>> {
-  const listeners = new Map<string, PaseoExtensionListener>();
+): Promise<Map<string, AlpExtensionListener>> {
+  const listeners = new Map<string, AlpExtensionListener>();
   const extension = (await import(pathToFileURL(extensionPath).href)) as {
     default: (piApi: {
-      on: (event: string, listener: PaseoExtensionListener) => void;
+      on: (event: string, listener: AlpExtensionListener) => void;
       events: { on: () => void };
       registerCommand: () => void;
       registerMcpServer: (name: string, config: unknown) => void;
@@ -176,17 +176,17 @@ async function loadPaseoExtensionListeners(
 
 async function readRegisteredMcpServers(extensionPath: string): Promise<Record<string, unknown>> {
   const servers: Record<string, unknown> = {};
-  await loadPaseoExtensionListeners(extensionPath, (name, config) => {
+  await loadAlpExtensionListeners(extensionPath, (name, config) => {
     servers[name] = config;
   });
   return servers;
 }
 
-async function applyPaseoExtensionSystemPrompt(
+async function applyAlpExtensionSystemPrompt(
   extensionPath: string,
   systemPrompt: string,
 ): Promise<string | undefined> {
-  const listeners = await loadPaseoExtensionListeners(extensionPath);
+  const listeners = await loadAlpExtensionListeners(extensionPath);
   const result = await listeners.get("before_agent_start")?.({ systemPrompt });
   return (result as { systemPrompt?: string } | undefined)?.systemPrompt;
 }
@@ -2469,7 +2469,7 @@ describe("PiRpcAgentSession", () => {
     const session = await client.createSession(createConfig());
     const extensionPath = pi.recordedLaunches[0]?.extensionPaths[0];
     expect(extensionPath).toBeDefined();
-    const listeners = await loadPaseoExtensionListeners(extensionPath!);
+    const listeners = await loadAlpExtensionListeners(extensionPath!);
     const submittedMessage = { role: "user", content: "new prompt" };
     const entries: Array<{
       type: string;
@@ -2513,7 +2513,7 @@ describe("PiRpcAgentSession", () => {
     const pi = new FakePi();
     const session = await createClient(pi).createSession(createConfig());
     onTestFinished(() => session.close());
-    const listeners = await loadPaseoExtensionListeners(pi.recordedLaunches[0]!.extensionPaths[0]!);
+    const listeners = await loadAlpExtensionListeners(pi.recordedLaunches[0]!.extensionPaths[0]!);
     // "abandoned" was rewound; "two" was sent from the same parent afterwards.
     const entries = [
       piUserEntry({ id: "one", parentId: null, text: "first" }),
@@ -2560,7 +2560,7 @@ describe("PiRpcAgentSession", () => {
 
     const actualLaunch = pi.recordedLaunches[0]!;
     expect(actualLaunch).toMatchObject({
-      cwd: "/tmp/paseo-pi-rpc-test",
+      cwd: "/tmp/alp-pi-rpc-test",
     });
     expect(actualLaunch.extensionPaths).toHaveLength(1);
     expect(actualLaunch.argv).toEqual([
@@ -2573,7 +2573,7 @@ describe("PiRpcAgentSession", () => {
     ]);
 
     await expect(
-      applyPaseoExtensionSystemPrompt(actualLaunch.extensionPaths[0]!, "Pi project prompt"),
+      applyAlpExtensionSystemPrompt(actualLaunch.extensionPaths[0]!, "Pi project prompt"),
     ).resolves.toBe(
       "Pi project prompt\n\nAgent prompt\n\nDaemon prompt\n\nPlugin one\n\nPlugin two",
     );
@@ -2624,7 +2624,7 @@ describe("PiRpcAgentSession", () => {
       actualLaunch.extensionPaths[0],
     ]);
     await expect(
-      applyPaseoExtensionSystemPrompt(actualLaunch.extensionPaths[0]!, "Pi project prompt"),
+      applyAlpExtensionSystemPrompt(actualLaunch.extensionPaths[0]!, "Pi project prompt"),
     ).resolves.toBe(
       "Pi project prompt\n\nAgent prompt\n\nDaemon prompt\n\nPlugin one\n\nPlugin two",
     );
@@ -2687,7 +2687,7 @@ describe("PiRpcAgentSession", () => {
 
     expect(fakeSession.setModelRequests).toEqual([{ provider: "kimi-coding", modelId: "kimi-k3" }]);
     expect(session.describePersistence()?.metadata).toEqual({
-      cwd: "/tmp/paseo-pi-rpc-test",
+      cwd: "/tmp/alp-pi-rpc-test",
       model: "kimi-coding/kimi-k3",
       thinkingOptionId: "high",
     });
@@ -2795,7 +2795,7 @@ describe("PiRpcAgentSession", () => {
       imagePath = prompt.message.match(/\[Image available at: (.+)\]/)?.[1];
       expect(imagePath).toBeTypeOf("string");
       expect(imagePath).toMatch(
-        /paseo-attachments(?:-[^\\/]+)?[\\/](?:[^\\/]+[\\/])?[0-9a-f]{64}\.png$/,
+        /alp-attachments(?:-[^\\/]+)?[\\/](?:[^\\/]+[\\/])?[0-9a-f]{64}\.png$/,
       );
       expect(existsSync(imagePath!)).toBe(true);
     } finally {
@@ -3500,7 +3500,7 @@ describe("PiRpcAgentSession steering", () => {
 
 describe("PiRpcAgentClient", () => {
   test("lists JSONL persisted sessions from configured provider params", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "paseo-pi-sessions-"));
+    const root = mkdtempSync(path.join(tmpdir(), "alp-pi-sessions-"));
     const cwd = path.join(root, "workspace");
     const otherCwd = path.join(root, "other");
     const sessionsDir = path.join(root, "sessions");
@@ -3562,7 +3562,7 @@ describe("PiRpcAgentClient", () => {
   });
 
   test("lists JSONL persisted sessions from Pi's configured agent directory", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "paseo-pi-default-sessions-"));
+    const root = mkdtempSync(path.join(tmpdir(), "alp-pi-default-sessions-"));
     const cwd = path.join(root, "workspace");
     const agentDir = path.join(root, ".pi", "agent");
     const sessionsDir = path.join(agentDir, "sessions");
@@ -3611,7 +3611,7 @@ describe("PiRpcAgentClient", () => {
   });
 
   test("imports JSONL sessions with the recorded model and thinking level", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "paseo-pi-import-config-"));
+    const root = mkdtempSync(path.join(tmpdir(), "alp-pi-import-config-"));
     const cwd = path.join(root, "workspace");
     const sessionsDir = path.join(root, "sessions");
     mkdirSync(cwd, { recursive: true });
@@ -3870,7 +3870,7 @@ describe("PiRpcAgentClient", () => {
     expect(pi.recordedLaunches).toHaveLength(0);
   });
 
-  test("maps extension, prompt, and skill commands to Paseo slash commands", async () => {
+  test("maps extension, prompt, and skill commands to Alp slash commands", async () => {
     const { pi, session } = await createSession();
     pi.latestSession().commands = [
       { name: "review", description: "Review changes", source: "extension" },
@@ -4196,7 +4196,7 @@ describe("PiRpcAgentClient", () => {
   });
 
   test("injects MCP servers without replacing the Pi global MCP config", async () => {
-    const agentDir = mkdtempSync(path.join(tmpdir(), "paseo-pi-agent-"));
+    const agentDir = mkdtempSync(path.join(tmpdir(), "alp-pi-agent-"));
     onTestFinished(() => rmSync(agentDir, { recursive: true, force: true }));
     writeFileSync(
       path.join(agentDir, "mcp.json"),
@@ -4241,7 +4241,7 @@ describe("PiRpcAgentClient", () => {
 
     expect(pi.recordedLaunches).toHaveLength(2);
     expect(pi.recordedLaunches[0]).toMatchObject({
-      cwd: "/tmp/paseo-pi-rpc-test",
+      cwd: "/tmp/alp-pi-rpc-test",
       argv: ["pi", "--mode", "rpc"],
     });
     const actualLaunch = pi.recordedLaunches[1]!;
@@ -4287,7 +4287,7 @@ describe("PiRpcAgentClient", () => {
   });
 
   test("reports the path of a malformed Pi global MCP config", async () => {
-    const agentDir = mkdtempSync(path.join(tmpdir(), "paseo-pi-agent-"));
+    const agentDir = mkdtempSync(path.join(tmpdir(), "alp-pi-agent-"));
     onTestFinished(() => rmSync(agentDir, { recursive: true, force: true }));
     const configPath = path.join(agentDir, "mcp.json");
     writeFileSync(configPath, "{ invalid");
@@ -4370,7 +4370,7 @@ describe("PiRpcAgentClient", () => {
   });
 
   test("uses pi-mcp-adapter when it replaces Pi's built-in MCP", async () => {
-    const agentDir = mkdtempSync(path.join(tmpdir(), "paseo-pi-agent-"));
+    const agentDir = mkdtempSync(path.join(tmpdir(), "alp-pi-agent-"));
     onTestFinished(() => rmSync(agentDir, { recursive: true, force: true }));
     const pi = new FakePi();
     pi.queueCommands([
@@ -4459,7 +4459,7 @@ describe("PiRpcAgentClient history resume", () => {
   }
 
   function createDeletedFolder(): string {
-    const folder = mkdtempSync(path.join(tmpdir(), "paseo-pi-deleted-cwd-"));
+    const folder = mkdtempSync(path.join(tmpdir(), "alp-pi-deleted-cwd-"));
     rmSync(folder, { recursive: true, force: true });
     return folder;
   }
@@ -4472,13 +4472,13 @@ describe("PiRpcAgentClient history resume", () => {
   }
 
   function createExistingFolder(): string {
-    const folder = mkdtempSync(path.join(tmpdir(), "paseo-pi-existing-cwd-"));
+    const folder = mkdtempSync(path.join(tmpdir(), "alp-pi-existing-cwd-"));
     onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
     return folder;
   }
 
   function writeArchivedSession(cwd: string, metadata: { model?: string } = {}): ArchivedPiSession {
-    const dir = mkdtempSync(path.join(tmpdir(), "paseo-pi-archived-session-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "alp-pi-archived-session-"));
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     const sessionFile = path.join(dir, "2026-01-01_pi-session-1.jsonl");
     const header = {
@@ -4541,7 +4541,7 @@ describe("PiRpcAgentClient history resume", () => {
     command: [string, ...string[]];
     readLaunches: () => Array<{ cwd: string; session: string | null }>;
   } {
-    const dir = mkdtempSync(path.join(tmpdir(), "paseo-pi-process-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "alp-pi-process-"));
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     const scriptPath = path.join(dir, "fake-pi.cjs");
     const launchesPath = path.join(dir, "launches.jsonl");

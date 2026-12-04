@@ -35,7 +35,7 @@ const heartbeatDeleteSchema: OutputSchema<HeartbeatDeleteRow> = {
 function requireCallerAgentId(): string {
   const agentId = process.env.ALP_AGENT_ID?.trim();
   if (!agentId) {
-    throw new Error("Heartbeat commands must run inside a Paseo agent");
+    throw new Error("Heartbeat commands must run inside a Alp agent");
   }
   return agentId;
 }

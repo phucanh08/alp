@@ -17,7 +17,7 @@ describe("FileHtmlPreview on web", () => {
   });
 
   it("reports oversized desktop previews using the encoded URL length", () => {
-    window.paseoDesktop = { platform: "linux" };
+    window.alpDesktop = { platform: "linux" };
     try {
       // Percent encoding puts this document over the limit even though its source is smaller.
       const html = `<h1>Slides</h1><!--${" ".repeat(750_000)}-->`;
@@ -32,7 +32,7 @@ describe("FileHtmlPreview on web", () => {
       view.rerender(<FileHtmlPreview html="<h1>Slides</h1>" testID="preview" />);
       expect(preview.getByTestId("preview").getAttribute("sandbox")).toBe("allow-scripts");
     } finally {
-      delete window.paseoDesktop;
+      delete window.alpDesktop;
     }
   });
 });

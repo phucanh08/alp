@@ -370,7 +370,7 @@ async function runAtPrompt(session: TerminalSession, command: string): Promise<v
 }
 
 function removeZshShellIntegrationRuntimeDir(): void {
-  rmSync(join(tmpdir(), `${userInfo().username || "unknown"}-paseo-zsh-${process.pid}`), {
+  rmSync(join(tmpdir(), `${userInfo().username || "unknown"}-alp-zsh-${process.pid}`), {
     recursive: true,
     force: true,
   });
@@ -382,27 +382,27 @@ describe.skipIf(isPlatform("win32"))("terminal POSIX-only", () => {
       shell: "/bin/zsh",
       env: {
         HOME: "/tmp/alp-home",
-        ZDOTDIR: "/tmp/paseo-zdotdir",
+        ZDOTDIR: "/tmp/alp-zdotdir",
       },
     });
 
     expect(resolvedEnv.TERM).toBe("xterm-256color");
     expect(resolvedEnv.TERM_PROGRAM).toBe("kitty");
-    expect(resolvedEnv.ALP_ZSH_ZDOTDIR).toBe("/tmp/paseo-zdotdir");
+    expect(resolvedEnv.ALP_ZSH_ZDOTDIR).toBe("/tmp/alp-zdotdir");
     expect(resolvedEnv.ZDOTDIR).toBe(
-      join(tmpdir(), `${userInfo().username || "unknown"}-paseo-zsh-${process.pid}`),
+      join(tmpdir(), `${userInfo().username || "unknown"}-alp-zsh-${process.pid}`),
     );
     expect(existsSync(join(resolvedEnv.ZDOTDIR, ".zshenv"))).toBe(true);
-    expect(existsSync(join(resolvedEnv.ZDOTDIR, "paseo-integration.zsh"))).toBe(true);
+    expect(existsSync(join(resolvedEnv.ZDOTDIR, "alp-integration.zsh"))).toBe(true);
   });
 
   it("reuses zsh shell integration copied from read-only source files", () => {
-    const integrationSourceDir = mkdtempSync(join(tmpdir(), "paseo-zsh-readonly-source-"));
-    const tmpHome = mkdtempSync(join(tmpdir(), "paseo-zsh-readonly-home-"));
+    const integrationSourceDir = mkdtempSync(join(tmpdir(), "alp-zsh-readonly-source-"));
+    const tmpHome = mkdtempSync(join(tmpdir(), "alp-zsh-readonly-home-"));
     temporaryDirs.push(integrationSourceDir, tmpHome);
     cpSync(resolveZshShellIntegrationDir(), integrationSourceDir, { recursive: true });
     chmodSync(join(integrationSourceDir, ".zshenv"), 0o444);
-    chmodSync(join(integrationSourceDir, "paseo-integration.zsh"), 0o444);
+    chmodSync(join(integrationSourceDir, "alp-integration.zsh"), 0o444);
     removeZshShellIntegrationRuntimeDir();
 
     const buildEnvironment = () =>
@@ -734,7 +734,7 @@ describe.skipIf(isPlatform("win32"))("terminal POSIX-only", () => {
       temporaryDirs.push(homeDir);
       writeFileSync(join(homeDir, ".zshrc"), "PS1='ALP_CUSTOM_PROMPT> '\n");
 
-      const fakeAppRoot = join(homeDir, "Paseo.app", "Contents", "Resources");
+      const fakeAppRoot = join(homeDir, "Alp.app", "Contents", "Resources");
       const inaccessiblePackagedIntegrationDir = join(
         fakeAppRoot,
         "app.asar",

@@ -8,7 +8,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { z } from "zod";
 
 import { AGENT_WAIT_TIMEOUT_MS } from "./mcp-shared.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
 import type { AgentClient, AgentProvider, AgentSessionConfig } from "./agent-sdk-types.js";
 import { PARENT_AGENT_ID_LABEL } from "@alp/protocol/agent-labels";
@@ -144,7 +144,7 @@ async function waitFor<T>(options: {
 }
 
 let tempRoot: string;
-let daemonHandle: TestPaseoDaemon;
+let daemonHandle: TestAlpDaemon;
 let topLevelClient: McpClient;
 let agentScopedClient: McpClient;
 let parentAgentId: string;
@@ -277,7 +277,7 @@ beforeAll(async () => {
   parentAgentCwd = await makeCwd("parent-agent-cwd");
   worktreeRepoCwd = await makeCwd("worktree-repo");
 
-  daemonHandle = await createTestPaseoDaemon({
+  daemonHandle = await createTestAlpDaemon({
     agentClients: createRecordingAgentClients(),
     agentProfiles: [seededAgentProfile],
   });
@@ -333,7 +333,7 @@ describe("Suite A: Core Fixes", () => {
         childReachedGate = resolve;
       });
       const callerPrompts: string[] = [];
-      const daemon = await createTestPaseoDaemon({
+      const daemon = await createTestAlpDaemon({
         agentClients: createTestAgentClients({
           onStartTurn(prompt, config) {
             if (config.title === "Notification caller" && typeof prompt === "string")
@@ -356,7 +356,7 @@ describe("Suite A: Core Fixes", () => {
         await client.connect();
         const caller = await client.createAgent({
           provider: "claude",
-          cwd: daemon.paseoHome,
+          cwd: daemon.alpHome,
           title: "Notification caller",
           modeId: "bypassPermissions",
         });
@@ -384,7 +384,7 @@ describe("Suite A: Core Fixes", () => {
         if (reparent) {
           const other = await client.createAgent({
             provider: "claude",
-            cwd: daemon.paseoHome,
+            cwd: daemon.alpHome,
             title: "Other parent",
             modeId: "bypassPermissions",
           });
@@ -451,7 +451,7 @@ describe("Suite A: Core Fixes", () => {
         childReachedGate = resolve;
       });
       const parentPrompts: string[] = [];
-      const daemon = await createTestPaseoDaemon({
+      const daemon = await createTestAlpDaemon({
         agentClients: createTestAgentClients({
           onStartTurn(prompt, config) {
             if (config.title === "Watching parent" && typeof prompt === "string")
@@ -479,7 +479,7 @@ describe("Suite A: Core Fixes", () => {
         await client.fetchAgents({ subscribe: {} });
         const parent = await client.createAgent({
           provider: "claude",
-          cwd: daemon.paseoHome,
+          cwd: daemon.alpHome,
           title: "Watching parent",
           modeId: "bypassPermissions",
         });
@@ -636,7 +636,7 @@ describe("Suite A: Core Fixes", () => {
     }
   });
 
-  test("agentManager.createAgent injects paseo MCP using the daemon listen target", async () => {
+  test("agentManager.createAgent injects alp MCP using the daemon listen target", async () => {
     let agentId: string | null = null;
     try {
       const listenTarget = daemonHandle.daemon.getListenTarget();
@@ -1481,7 +1481,7 @@ describe("Suite E: Workspace Tools", () => {
 
   test("a background subagent stays out of default lists, notifies its parent and archives with it", async () => {
     const callerPrompts: string[] = [];
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       agentClients: createTestAgentClients({
         onStartTurn(prompt, config) {
           if (config.title === "Background parent" && typeof prompt === "string")
@@ -1495,7 +1495,7 @@ describe("Suite E: Workspace Tools", () => {
       await client.connect();
       const caller = await client.createAgent({
         provider: "claude",
-        cwd: daemon.paseoHome,
+        cwd: daemon.alpHome,
         title: "Background parent",
         modeId: "bypassPermissions",
       });

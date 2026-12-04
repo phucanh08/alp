@@ -8,7 +8,7 @@ import {
   savePersistedConfig,
   type PersistedConfig,
 } from "@alp/server/configuration";
-import { readDaemonInstance, resolvePaseoHome } from "@alp/server/daemon-control";
+import { readDaemonInstance, resolveAlpHome } from "@alp/server/daemon-control";
 import { connectToDaemon, resolveDaemonPassword } from "../../utils/client.js";
 import type {
   CommandError,
@@ -76,7 +76,7 @@ function terminalPasswordPrompt(): PromptPassword {
   if (!process.stdin.isTTY) {
     throw createCommandError(
       "PASSWORD_TTY_REQUIRED",
-      "paseo daemon set-password needs a terminal to read the password",
+      "alp daemon set-password needs a terminal to read the password",
       "Run it in an interactive terminal, or set ALP_PASSWORD in the daemon's environment instead.",
     );
   }
@@ -117,9 +117,9 @@ async function promptForPassword(promptPassword: PromptPassword): Promise<string
   return first;
 }
 
-export function persistDaemonPasswordHash(paseoHome: string, hash: string | null): string {
-  const configPath = path.join(paseoHome, CONFIG_FILENAME);
-  const persisted = readPersistedConfig(paseoHome);
+export function persistDaemonPasswordHash(alpHome: string, hash: string | null): string {
+  const configPath = path.join(alpHome, CONFIG_FILENAME);
+  const persisted = readPersistedConfig(alpHome);
   const nextDaemon: NonNullable<PersistedConfig["daemon"]> = { ...persisted.daemon };
   if (hash !== null) {
     nextDaemon.auth = { ...nextDaemon.auth, password: hash };
@@ -136,7 +136,7 @@ export function persistDaemonPasswordHash(paseoHome: string, hash: string | null
     Object.keys(nextDaemon).length > 0
       ? { ...restPersisted, daemon: nextDaemon }
       : (restPersisted as PersistedConfig);
-  savePersistedConfig(paseoHome, nextConfig);
+  savePersistedConfig(alpHome, nextConfig);
   return configPath;
 }
 
@@ -147,12 +147,12 @@ export async function setDaemonPasswordInConfig(
   if (newPassword !== null) {
     validatePasswordBytes(newPassword);
   }
-  const paseoHome = resolvePaseoHome({ ALP_HOME: options.home });
+  const alpHome = resolveAlpHome({ ALP_HOME: options.home });
   const configPath = persistDaemonPasswordHash(
-    paseoHome,
+    alpHome,
     newPassword === null ? null : hashDaemonPassword(newPassword),
   );
-  const restartCommand = `paseo daemon restart --home ${JSON.stringify(paseoHome)}`;
+  const restartCommand = `alp daemon restart --home ${JSON.stringify(alpHome)}`;
   const isRemove = newPassword === null;
   const baseLine = isRemove
     ? `Password removed from ${configPath}`
@@ -252,8 +252,8 @@ export async function runSetPasswordCommand(
       );
 
   const home = options.daemonTarget.kind === "instance" ? options.daemonTarget.home : undefined;
-  const paseoHome = resolvePaseoHome({ ALP_HOME: home });
-  const configPath = path.join(paseoHome, CONFIG_FILENAME);
+  const alpHome = resolveAlpHome({ ALP_HOME: home });
+  const configPath = path.join(alpHome, CONFIG_FILENAME);
 
   const liveConnection = await tryConnectLiveClient(options);
   if (liveConnection) {
@@ -284,7 +284,7 @@ export async function runSetPasswordCommand(
         throw createCommandError(
           "DAEMON_UPDATE_REQUIRED",
           "Remote daemon does not support live password updates",
-          "Update the remote daemon or run paseo daemon set-password directly on that host.",
+          "Update the remote daemon or run alp daemon set-password directly on that host.",
         );
       }
       // Older running daemon does not support live password management; write config.json and advise restart.

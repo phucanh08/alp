@@ -9,7 +9,7 @@ import {
 
 function createFocusableWebview(browserId: string): HTMLElement {
   const webview = document.createElement("webview");
-  webview.setAttribute("data-paseo-browser-id", browserId);
+  webview.setAttribute("data-alp-browser-id", browserId);
   webview.tabIndex = 0;
   document.body.appendChild(webview);
   return webview;

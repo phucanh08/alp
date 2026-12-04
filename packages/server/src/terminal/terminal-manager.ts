@@ -56,8 +56,8 @@ export type TerminalWorkspaceContributionChangedListener = (
 ) => void;
 
 /**
- * Who asked for a terminal: an agent's Paseo tool, a `paseo.json` script or service, or a
- * `paseo.json` worktree terminal; anything else is a client. `input` is the command Paseo types
+ * Who asked for a terminal: an agent's Alp tool, a `alp.json` script or service, or a
+ * `alp.json` worktree terminal; anything else is a client. `input` is the command Alp types
  * into the shell once it starts.
  */
 export interface TerminalOrigin {
@@ -67,7 +67,7 @@ export interface TerminalOrigin {
 
 export interface TerminalManager {
   /**
-   * Set when this host's terminals cannot be served at all (a worker from a newer Paseo holds
+   * Set when this host's terminals cannot be served at all (a worker from a newer Alp holds
    * them). Callers that answer terminal requests report it instead of an empty list.
    */
   getUnavailableError?(): Error | null;
@@ -89,7 +89,7 @@ export interface TerminalManager {
     activityToken?: string;
     activityUrl?: string | null;
     baseEnv?: Record<string, string>;
-    paseoCliPath?: string | null;
+    alpCliPath?: string | null;
   }): Promise<TerminalSession>;
   registerCwdEnv(options: { cwd: string; env: Record<string, string> }): void;
   validateTerminalActivityToken(terminalId: string, token: string): "valid" | "unknown" | "invalid";
@@ -360,7 +360,7 @@ export function createTerminalManager(
       activityToken?: string;
       activityUrl?: string | null;
       baseEnv?: Record<string, string>;
-      paseoCliPath?: string | null;
+      alpCliPath?: string | null;
     }): Promise<LocalTerminalSession> {
       assertAbsolutePath(options.cwd);
 
@@ -397,7 +397,7 @@ export function createTerminalManager(
             ...(options.cols !== undefined ? { cols: options.cols } : {}),
             ...(mergedEnv ? { env: mergedEnv } : {}),
             ...(options.baseEnv ? { baseEnv: options.baseEnv } : {}),
-            ...(options.paseoCliPath === undefined ? {} : { paseoCliPath: options.paseoCliPath }),
+            ...(options.alpCliPath === undefined ? {} : { alpCliPath: options.alpCliPath }),
             activityEnv,
           }),
         );

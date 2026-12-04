@@ -1,5 +1,5 @@
 import { parseHostTarget } from "@alp/protocol/host-target";
-import { resolvePaseoHome } from "@alp/server/daemon-files";
+import { resolveAlpHome } from "@alp/server/daemon-files";
 
 export type DaemonTarget = { kind: "instance"; home: string } | { kind: "endpoint"; host: string };
 
@@ -22,11 +22,11 @@ export function selectDaemonTarget(
       };
     return {
       kind: "instance",
-      home: resolvePaseoHome({ ALP_HOME: options.home ?? env.ALP_HOME }),
+      home: resolveAlpHome({ ALP_HOME: options.home ?? env.ALP_HOME }),
     };
   }
   if (options.home !== undefined)
-    return { kind: "instance", home: resolvePaseoHome({ ALP_HOME: options.home }) };
+    return { kind: "instance", home: resolveAlpHome({ ALP_HOME: options.home }) };
   if (options.host !== undefined) return { kind: "endpoint", host: options.host };
   if (env.ALP_HOME && env.ALP_HOST)
     throw {
@@ -34,7 +34,7 @@ export function selectDaemonTarget(
       message: "ALP_HOME and ALP_HOST are both set. Choose --home or --host explicitly.",
     };
   if (env.ALP_HOST) return { kind: "endpoint", host: env.ALP_HOST };
-  return { kind: "instance", home: resolvePaseoHome({ ALP_HOME: env.ALP_HOME }) };
+  return { kind: "instance", home: resolveAlpHome({ ALP_HOME: env.ALP_HOME }) };
 }
 
 export function describeDaemonTarget(target: DaemonTarget): string {

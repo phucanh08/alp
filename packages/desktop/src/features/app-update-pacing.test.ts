@@ -19,7 +19,7 @@ afterEach(async () => {
 });
 
 async function createUserData(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "paseo-update-pacing-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "alp-update-pacing-"));
   tempDirs.push(dir);
   return dir;
 }

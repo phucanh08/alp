@@ -510,7 +510,7 @@ function projectPersistenceHandleForWire(
   delete projected.metadata.mcpServers;
   delete projected.metadata.pluginAppendSystemPrompt;
   delete projected.metadata.daemonAppendSystemPrompt;
-  delete projected.metadata.paseoInstructionReceipt;
+  delete projected.metadata.alpInstructionReceipt;
   if (Object.keys(projected.metadata).length === 0) {
     delete projected.metadata;
   }

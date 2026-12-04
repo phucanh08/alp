@@ -60,7 +60,7 @@ export type IconProps = Partial<PluginIconProps> &
   ({ name: string; icon?: never } | { icon: PluginIcon; name?: never });
 
 export declare const Icon: ComponentType<IconProps>;
-/** Renders Paseo's icon for a built-in, catalog, or plugin-provided agent provider. */
+/** Renders Alp's icon for a built-in, catalog, or plugin-provided agent provider. */
 export declare const ProviderIcon: ComponentType<PluginProviderIconProps>;
 export declare const Modal: ModalComponent;
 export declare function useToast(): ToastApi;
@@ -201,7 +201,7 @@ export interface ComposerPillProps {
 /** A pill above an agent's composer. Render it from a composer pill item's `Component`. */
 export declare const ComposerPill: ComponentType<ComposerPillProps>;
 
-/** Paseo's loading state. Fills the panel; the panel decides when to show it. */
+/** Alp's loading state. Fills the panel; the panel decides when to show it. */
 export declare const Loading: ComponentType;
 
 /** Render a local document URL in an isolated frame. */
@@ -211,7 +211,7 @@ export interface MarkdownProps {
   children: string;
 }
 
-/** Renders Markdown using Paseo’s theme, selection, and link behavior. */
+/** Renders Markdown using Alp’s theme, selection, and link behavior. */
 export declare const Markdown: ComponentType<MarkdownProps>;
 
 export interface AgentChatComposer {
@@ -248,7 +248,7 @@ export interface ComposerControlProps {
 }
 /**
  * What a control's callback receives. A returned promise marks the control pending until it
- * settles, and Paseo reports a rejection to the user.
+ * settles, and Alp reports a rejection to the user.
  */
 export interface ToggleProps extends ComposerControlProps {
   value: boolean;
@@ -279,7 +279,7 @@ export interface ComboboxProps<
   /** What the control shows. It need not be among the search results. */
   value: ComboboxItem | null;
   /**
-   * Called when the list opens and again, debounced, as the user types. Paseo shows the loading
+   * Called when the list opens and again, debounced, as the user types. Alp shows the loading
    * and error states, keeps the previous results while a search runs, and ignores a search that a
    * newer one replaced.
    */
@@ -287,8 +287,8 @@ export interface ComboboxProps<
   onSelect(event: { item: Item }): void | Promise<void>;
 }
 /**
- * Paseo's controls. Render them from a composer item's or a New workspace item's `Component`.
- * Paseo draws them where the item sits: inline when the composer has room and as rows in its
+ * Alp's controls. Render them from a composer item's or a New workspace item's `Component`.
+ * Alp draws them where the item sits: inline when the composer has room and as rows in its
  * overflow sheet when it does not, and as a field in the New workspace setup.
  */
 export declare const Toggle: ComponentType<ToggleProps>;

@@ -1,5 +1,5 @@
 import { decorateOpenCodeV2Env, materializeOpenCodeV2Plugin } from "../bridge.js";
-import { resolvePaseoHome } from "../../../../paseo-home.js";
+import { resolveAlpHome } from "../../../../alp-home.js";
 import { OpenCode } from "@opencode/client";
 import type { V2Api } from "./api.js";
 import { randomBytes } from "node:crypto";
@@ -146,7 +146,7 @@ export class V2Runtime {
     if (!port || !this.options.bridge) return;
     const actual = new URL(this.options.bridge.sharedV2Connection().baseUrl).port;
     if (Number(port) !== Number(actual))
-      throw new Error("ALP_OPENCODE_BRIDGE_PORT changed; restart Paseo to apply the bridge port");
+      throw new Error("ALP_OPENCODE_BRIDGE_PORT changed; restart Alp to apply the bridge port");
   }
 
   // Discovery skips a service that cannot honor the provider environment; an explicit one cannot be skipped.
@@ -214,9 +214,9 @@ export class V2Runtime {
     const selection = await this.selection;
     if (dedicated && selection.kind === "explicit")
       throw new Error(
-        "OpenCode is configured to use an existing server, so Paseo cannot start it behind a launch wrap",
+        "OpenCode is configured to use an existing server, so Alp cannot start it behind a launch wrap",
       );
-    // A discovered server is only a preference; a wrapped caller gets a server Paseo starts.
+    // A discovered server is only a preference; a wrapped caller gets a server Alp starts.
     if (selection.kind !== "owned" && !dedicated) {
       const generation: Generation = {
         ...(await connectSharedService(selection, this.options)),
@@ -243,7 +243,7 @@ export class V2Runtime {
     const bridge = this.options.bridge;
     const plugin = bridge
       ? await bridge.materializeV2Plugin()
-      : await materializeOpenCodeV2Plugin(resolvePaseoHome());
+      : await materializeOpenCodeV2Plugin(resolveAlpHome());
     const globalConfig = openCodeConfigDirectory({ ...globalThis.process.env, ...configured });
     const managed = await hasManagedBridge(globalConfig);
     if (managed && bridge)

@@ -191,7 +191,7 @@ test("lets Settings -> General toggle bypass client plugin approval, persists ac
       await expect(row).toContainText("Run plugins without asking");
       await expect(row).not.toContainText("Unsafe");
       await expect(row).toContainText(
-        "Any connected host can run plugin code inside Paseo and reach your other hosts",
+        "Any connected host can run plugin code inside Alp and reach your other hosts",
       );
       await expectPluginExecutionBypass(page, false);
       await page.screenshot({
@@ -204,7 +204,7 @@ test("lets Settings -> General toggle bypass client plugin approval, persists ac
       const modal = pluginExecutionBypassConfirmModal(page);
       await expect(modal).toContainText("Run plugins without asking?");
       await expect(modal).toContainText(
-        "Any connected host can run plugin code inside Paseo and reach your other connected hosts.",
+        "Any connected host can run plugin code inside Alp and reach your other connected hosts.",
       );
       await expectPluginExecutionBypass(page, false);
       await expect(modal.getByRole("dialog")).toHaveCSS("opacity", "1");

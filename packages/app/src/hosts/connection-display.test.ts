@@ -37,14 +37,14 @@ describe("describeActiveConnection", () => {
     expect(
       describeActiveConnection({
         type: "directSocket",
-        endpoint: "/tmp/paseo.sock",
+        endpoint: "/tmp/alp.sock",
         display: "socket",
       }),
     ).toEqual({ kind: "local" });
     expect(
       describeActiveConnection({
         type: "directPipe",
-        endpoint: "\\\\.\\pipe\\paseo",
+        endpoint: "\\\\.\\pipe\\alp",
         display: "pipe",
       }),
     ).toEqual({ kind: "local" });

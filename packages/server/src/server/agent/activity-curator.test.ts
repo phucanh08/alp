@@ -206,7 +206,7 @@ describe("curateAgentActivity", () => {
         name: "terminal",
         detail: {
           type: "plain_text",
-          label: `skills/paseo-chat/bin/chat.sh post --room storage-revamp --body $'first line
+          label: `skills/alp-chat/bin/chat.sh post --room storage-revamp --body $'first line
 
 second line'`,
           icon: "square_terminal",
@@ -217,7 +217,7 @@ second line'`,
     const result = curateAgentActivity(timeline);
 
     expect(result).toContain(
-      "[Terminal] skills/paseo-chat/bin/chat.sh post --room storage-revamp --body $'first line second line'",
+      "[Terminal] skills/alp-chat/bin/chat.sh post --room storage-revamp --body $'first line second line'",
     );
     expect(result).not.toContain("[Interacted with terminal]");
   });
@@ -642,6 +642,6 @@ it("preserves every message in fork history below the character budget", () => {
     rows: [row(1, { type: "user_message", text })],
   });
   expect(result.attachment.text).toBe(
-    `<chat-history-summary>\nChat history from a previous Paseo agent.\n\n[User] ${text}\n</chat-history-summary>`,
+    `<chat-history-summary>\nChat history from a previous Alp agent.\n\n[User] ${text}\n</chat-history-summary>`,
   );
 });

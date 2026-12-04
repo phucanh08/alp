@@ -2,7 +2,7 @@
   "name": "alp",
   "version": "0.19.1",
   "private": true,
-  "description": "Paseo: voice-controlled development environment for local AI coding agents",
+  "description": "Alp: voice-controlled development environment for local AI coding agents",
   "keywords": [
     "development",
     "mcp",

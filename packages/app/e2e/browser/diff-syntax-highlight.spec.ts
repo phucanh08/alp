@@ -8,7 +8,7 @@ import {
 } from "../support/helpers/file-explorer";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
-const APP_SETTINGS_KEY = "@paseo:app-settings";
+const APP_SETTINGS_KEY = "@alp:app-settings";
 
 const DIFF_FIXTURE = [
   "Here is a diff block:",
@@ -30,7 +30,7 @@ const DIFF_FIXTURE = [
   "--- a/README.md",
   "+++ b/README.md",
   "@@ -1,2 +1,2 @@",
-  " # Paseo",
+  " # Alp",
   "-Old description",
   "+New description",
   "```",

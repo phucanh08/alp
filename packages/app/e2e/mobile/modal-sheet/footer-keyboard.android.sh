@@ -15,7 +15,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERIAL="${ANDROID_SERIAL:-$(adb devices | awk '/\tdevice$/ {print $1; exit}')}"
-OUT_DIR="${SHEET_FOOTER_QA_DIR:-/tmp/paseo-sheet-footer-qa}"
+OUT_DIR="${SHEET_FOOTER_QA_DIR:-/tmp/alp-sheet-footer-qa}"
 VIDEO_PATH="$OUT_DIR/sheet-footer-keyboard.mp4"
 
 if [ -z "$SERIAL" ]; then

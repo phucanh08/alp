@@ -1,7 +1,7 @@
 #!/usr/bin/env npx tsx
 
 /**
- * Regression: `paseo daemon stop` must leave a reachable daemon alone when the
+ * Regression: `alp daemon stop` must leave a reachable daemon alone when the
  * selected home points at a dead supervisor owner.
  */
 
@@ -64,9 +64,9 @@ interface DaemonStatus {
   pid: number | null;
 }
 
-async function readDaemonStatus(paseoHome: string): Promise<DaemonStatus> {
+async function readDaemonStatus(alpHome: string): Promise<DaemonStatus> {
   const result =
-    await $`ALP_HOME=${paseoHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx paseo daemon status --home ${paseoHome} --json`.nothrow();
+    await $`ALP_HOME=${alpHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx alp daemon status --home ${alpHome} --json`.nothrow();
   if (result.exitCode !== 0) {
     return { localDaemon: null, connectedDaemon: null, pid: null };
   }
@@ -102,10 +102,10 @@ function findUnusedPid(): number {
 console.log("=== Daemon Stop (stale pid, reachable worker regression) ===\n");
 
 const port = await getAvailablePort();
-const paseoHome = await mkdtemp(join(tmpdir(), "paseo-stop-stale-reachable-"));
+const alpHome = await mkdtemp(join(tmpdir(), "alp-stop-stale-reachable-"));
 const cliRoot = join(import.meta.dirname, "..");
 const host = `127.0.0.1:${port}`;
-const pidPath = join(paseoHome, "paseo.pid");
+const pidPath = join(alpHome, "alp.pid");
 const stalePid = findUnusedPid();
 
 let workerProcess: ChildProcess | null = null;
@@ -136,7 +136,7 @@ try {
       env: {
         ...process.env,
         ...testEnv,
-        ALP_HOME: paseoHome,
+        ALP_HOME: alpHome,
         ALP_LISTEN: host,
         ALP_RELAY_ENABLED: "false",
         CI: "true",
@@ -159,14 +159,14 @@ try {
     "unowned worker did not become reachable in time",
   );
 
-  const statusBeforeStop = await readDaemonStatus(paseoHome);
+  const statusBeforeStop = await readDaemonStatus(alpHome);
   assert.strictEqual(statusBeforeStop.pid, null, "status should not claim a dead owner is running");
   assert(workerProcess.pid && isProcessRunning(workerProcess.pid), "worker should be running");
   console.log(`✓ fixture has stale pid ${stalePid} and live worker ${workerProcess.pid}\n`);
 
   console.log("Test 2: home-selected stop leaves the unowned reachable worker running");
   const stopResult =
-    await $`ALP_HOME=${paseoHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx paseo daemon stop --home ${paseoHome} --json`.nothrow();
+    await $`ALP_HOME=${alpHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx alp daemon stop --home ${alpHome} --json`.nothrow();
   assert.strictEqual(stopResult.exitCode, 0, `stop should succeed: ${stopResult.stderr}`);
   const stopJson = JSON.parse(stopResult.stdout) as {
     action?: unknown;
@@ -193,8 +193,8 @@ try {
     });
   }
 
-  await $`ALP_HOME=${paseoHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx paseo daemon stop --home ${paseoHome} --force`.nothrow();
-  await rm(paseoHome, { recursive: true, force: true });
+  await $`ALP_HOME=${alpHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx alp daemon stop --home ${alpHome} --force`.nothrow();
+  await rm(alpHome, { recursive: true, force: true });
 }
 
 console.log("=== Stale reachable stop regression test passed ===");

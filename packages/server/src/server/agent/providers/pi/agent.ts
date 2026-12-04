@@ -307,13 +307,13 @@ interface PiMcpServerConfig {
   headers?: Record<string, string>;
 }
 
-// Pi's built-in MCP extension takes servers from Paseo's extension; pi-mcp-adapter replaces it
+// Pi's built-in MCP extension takes servers from Alp's extension; pi-mcp-adapter replaces it
 // and takes them from a --mcp-config file.
 type PiMcpInjection =
   | { kind: "builtin"; servers: Record<string, PiMcpServerConfig> }
   | { kind: "adapter"; configFile: PiTempFile };
 
-interface PiPaseoExtensionOptions {
+interface PiAlpExtensionOptions {
   systemPrompt?: string;
   mcpServers?: Record<string, PiMcpServerConfig>;
 }
@@ -515,7 +515,7 @@ function buildResumeStartInput(input: {
   sessionFile: string;
   launchContext: AgentLaunchContext | undefined;
   mcpConfigFile: PiTempFile | null;
-  paseoExtension: PiTempFile | null;
+  alpExtension: PiTempFile | null;
 }): PiStartSessionInput {
   return {
     cwd: input.processCwd,
@@ -524,7 +524,7 @@ function buildResumeStartInput(input: {
     session: input.sessionFile,
     thinkingOptionId: normalizePiThinkingOption(input.resumeConfig.thinkingOptionId) ?? undefined,
     mcpConfigPath: input.mcpConfigFile?.path,
-    extensionPaths: input.paseoExtension ? [input.paseoExtension.path] : undefined,
+    extensionPaths: input.alpExtension ? [input.alpExtension.path] : undefined,
     extraArgs: resolvePiProjectTrustArgs(input.launchContext, input.resumeConfig.config),
   };
 }
@@ -626,7 +626,7 @@ function createPiMcpConfigFile(
     mcpServers[name] = toPiMcpAdapterConfig(serverConfig);
   }
 
-  const dir = mkdtempSync(join(tmpdir(), "paseo-pi-mcp-"));
+  const dir = mkdtempSync(join(tmpdir(), "alp-pi-mcp-"));
   const filePath = join(dir, "mcp.json");
   const mergedConfig: Record<string, unknown> = { ...globalConfig, mcpServers };
   delete mergedConfig["mcp-servers"];
@@ -641,7 +641,7 @@ function createPiMcpConfigFile(
 }
 
 async function createPiSessionCopy(sessionFile: string, cwd: string): Promise<PiTempFile> {
-  const dir = mkdtempSync(join(tmpdir(), "paseo-pi-session-"));
+  const dir = mkdtempSync(join(tmpdir(), "alp-pi-session-"));
   const cleanup = () => rmSync(dir, { recursive: true, force: true });
   const filePath = join(dir, basename(sessionFile));
   try {
@@ -653,12 +653,12 @@ async function createPiSessionCopy(sessionFile: string, cwd: string): Promise<Pi
   return { path: filePath, cleanup };
 }
 
-function createPiPaseoExtensionFile({
+function createPiAlpExtensionFile({
   systemPrompt,
   mcpServers = {},
-}: PiPaseoExtensionOptions): PiTempFile {
-  const dir = mkdtempSync(join(tmpdir(), "paseo-pi-extension-"));
-  const filePath = join(dir, "paseo-integration.mjs");
+}: PiAlpExtensionOptions): PiTempFile {
+  const dir = mkdtempSync(join(tmpdir(), "alp-pi-extension-"));
+  const filePath = join(dir, "alp-integration.mjs");
   writeFileSync(
     filePath,
     `
@@ -713,7 +713,7 @@ function createPiPaseoExtensionFile({
 	  );
 	}
 
-	export default function paseoIntegration(pi) {
+	export default function alpIntegration(pi) {
 	  for (const [name, config] of Object.entries(${JSON.stringify(mcpServers)})) {
 	    pi.registerMcpServer(name, config);
 	  }
@@ -772,7 +772,7 @@ function createPiPaseoExtensionFile({
 	  });
 
 	  pi.registerCommand("${ALP_PI_CAPTURE_EXTENSION_COMMAND}", {
-	    description: "Internal Paseo entry capture bridge",
+	    description: "Internal Alp entry capture bridge",
 	    handler: async (args, ctx) => {
 	      const payload = decodePayload(args.trim());
 	      emitEntryCapture(ctx, "command", payload.requestId);
@@ -780,7 +780,7 @@ function createPiPaseoExtensionFile({
 	  });
 
 	  pi.registerCommand("${ALP_PI_TREE_EXTENSION_COMMAND}", {
-	    description: "Internal Paseo tree navigation bridge",
+	    description: "Internal Alp tree navigation bridge",
 	    handler: async (args, ctx) => {
 	      const payload = decodePayload(args.trim());
 	      try {
@@ -1199,7 +1199,7 @@ export class PiRpcAgentSession implements AgentSession {
   private activeTurnStarted = false;
   private activeTurnStartedEmitted = false;
   // A run Pi starts by itself (extension message, process exit notice, answered ask) has no
-  // Paseo turn. This id names it, so the manager can steer it like a Paseo turn.
+  // Alp turn. This id names it, so the manager can steer it like a Alp turn.
   private autonomousTurnId: string | null = null;
   private pendingSettledMessages: PiAgentMessage[] | null = null;
   private activeNoTurnPromptText: string | null = null;
@@ -2809,7 +2809,7 @@ export class PiRpcAgentClient implements AgentClient {
       runtime,
     );
     const mcpConfigFile = mcp?.kind === "adapter" ? mcp.configFile : null;
-    const paseoExtension = createPiPaseoExtensionFile({
+    const alpExtension = createPiAlpExtensionFile({
       systemPrompt: composeAgentSystemPrompt(config),
       mcpServers: mcp?.kind === "builtin" ? mcp.servers : undefined,
     });
@@ -2823,12 +2823,12 @@ export class PiRpcAgentClient implements AgentClient {
         env,
         wrap,
         mcpConfigPath: mcpConfigFile?.path,
-        extensionPaths: paseoExtension ? [paseoExtension.path] : undefined,
+        extensionPaths: alpExtension ? [alpExtension.path] : undefined,
         extraArgs: resolvePiProjectTrustArgs(launchContext, config),
       });
     } catch (error) {
       mcpConfigFile?.cleanup();
-      paseoExtension?.cleanup();
+      alpExtension?.cleanup();
       throw error;
     }
     try {
@@ -2837,7 +2837,7 @@ export class PiRpcAgentClient implements AgentClient {
         config,
         initialState: await runtimeSession.getState(),
         capabilities: capabilitiesForSession(mcp !== null),
-        cleanup: combineCleanup([mcpConfigFile?.cleanup, paseoExtension?.cleanup]),
+        cleanup: combineCleanup([mcpConfigFile?.cleanup, alpExtension?.cleanup]),
         extensionTimeoutMs: providerOptions.extensionTimeoutMs,
         logger: this.logger,
         usagePollScheduler: this.usagePollScheduler,
@@ -2845,7 +2845,7 @@ export class PiRpcAgentClient implements AgentClient {
     } catch (error) {
       await runtimeSession.close().catch(() => undefined);
       mcpConfigFile?.cleanup();
-      paseoExtension?.cleanup();
+      alpExtension?.cleanup();
       throw error;
     }
   }
@@ -2879,11 +2879,11 @@ export class PiRpcAgentClient implements AgentClient {
       runtime,
     );
     const mcpConfigFile = mcp?.kind === "adapter" ? mcp.configFile : null;
-    const paseoExtension = createPiPaseoExtensionFile({
+    const alpExtension = createPiAlpExtensionFile({
       systemPrompt: composeAgentSystemPrompt(resumeConfig.config),
       mcpServers: mcp?.kind === "builtin" ? mcp.servers : undefined,
     });
-    const tempFiles = mcpConfigFile ? [mcpConfigFile, paseoExtension] : [paseoExtension];
+    const tempFiles = mcpConfigFile ? [mcpConfigFile, alpExtension] : [alpExtension];
     const cleanupTempFiles = () => {
       for (const tempFile of tempFiles) tempFile.cleanup();
     };
@@ -2901,7 +2901,7 @@ export class PiRpcAgentClient implements AgentClient {
           sessionFile: sessionCopy?.path ?? sessionFile,
           launchContext,
           mcpConfigFile,
-          paseoExtension,
+          alpExtension,
         }),
       );
     } catch (error) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env npx tsx
 
 /**
- * Regression: `paseo daemon stop` must only act on daemon ownership state and
+ * Regression: `alp daemon stop` must only act on daemon ownership state and
  * must not discover/kill processes via home-scoped `ps` command heuristics.
  */
 
@@ -52,7 +52,7 @@ async function waitForRunning(pid: number, timeoutMs: number): Promise<void> {
 
 console.log("=== Daemon Stop Ownership Regression ===\n");
 
-const paseoHome = await mkdtemp(join(tmpdir(), "paseo-stop-ownership-"));
+const alpHome = await mkdtemp(join(tmpdir(), "alp-stop-ownership-"));
 let decoyProcess: ChildProcess | null = null;
 
 try {
@@ -69,7 +69,7 @@ try {
     {
       env: {
         ...process.env,
-        ALP_HOME: paseoHome,
+        ALP_HOME: alpHome,
       },
       stdio: "ignore",
       detached: process.platform !== "win32",
@@ -85,7 +85,7 @@ try {
   console.log("Test 2: daemon stop should report not_running and leave decoy untouched");
 
   const stopResult =
-    await $`ALP_HOME=${paseoHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx paseo daemon stop --home ${paseoHome} --json`.nothrow();
+    await $`ALP_HOME=${alpHome} ALP_LOCAL_SPEECH_AUTO_DOWNLOAD=${testEnv.ALP_LOCAL_SPEECH_AUTO_DOWNLOAD} ALP_DICTATION_ENABLED=${testEnv.ALP_DICTATION_ENABLED} ALP_VOICE_MODE_ENABLED=${testEnv.ALP_VOICE_MODE_ENABLED} npx alp daemon stop --home ${alpHome} --json`.nothrow();
   assert.strictEqual(stopResult.exitCode, 0, `stop should succeed: ${stopResult.stderr}`);
 
   const parsed = JSON.parse(stopResult.stdout) as { action?: unknown };
@@ -114,8 +114,8 @@ try {
     }
   }
 
-  await $`ALP_HOME=${paseoHome} npx paseo daemon stop --home ${paseoHome} --force`.nothrow();
-  await rm(paseoHome, { recursive: true, force: true });
+  await $`ALP_HOME=${alpHome} npx alp daemon stop --home ${alpHome} --force`.nothrow();
+  await rm(alpHome, { recursive: true, force: true });
 }
 
 console.log("=== Daemon stop ownership regression test passed ===");

@@ -5,14 +5,14 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { writeTerminalCleanupRecord } from "../../server/src/terminal/terminal-worker-record.js";
-import { runLocalPaseo } from "./helpers/local-cli.ts";
+import { runLocalAlp } from "./helpers/local-cli.ts";
 import { startTestDaemon } from "./helpers/test-daemon.ts";
 
 console.log("=== Daemon Status Auth ===\n");
 
 // Status probes every provider CLI on the daemon's PATH, and the CLI gives the probe 1.5 s.
 // Keep host-installed provider CLIs out so a slow runner cannot time out these checks.
-const emptyPath = await mkdtemp(join(tmpdir(), "paseo status empty path "));
+const emptyPath = await mkdtemp(join(tmpdir(), "alp status empty path "));
 const daemon = await startTestDaemon({
   env: { ALP_PASSWORD: "shared-secret", PATH: emptyPath },
 });
@@ -20,8 +20,8 @@ const daemon = await startTestDaemon({
 try {
   {
     console.log("Test 1: local status uses the daemon's local credential");
-    const result = await runLocalPaseo(["daemon", "status", "--json"], {
-      ALP_HOME: daemon.paseoHome,
+    const result = await runLocalAlp(["daemon", "status", "--json"], {
+      ALP_HOME: daemon.alpHome,
       ALP_HOST: "",
       ALP_PASSWORD: "",
     });
@@ -39,8 +39,8 @@ try {
 
   {
     console.log("Test 2: status reports rejected supplied password separately");
-    const result = await runLocalPaseo(["daemon", "status", "--json"], {
-      ALP_HOME: daemon.paseoHome,
+    const result = await runLocalAlp(["daemon", "status", "--json"], {
+      ALP_HOME: daemon.alpHome,
       ALP_HOST: "",
       ALP_PASSWORD: "wrong-secret",
     });
@@ -57,8 +57,8 @@ try {
 
   {
     console.log("Test 3: status reaches the same daemon when password is supplied");
-    const result = await runLocalPaseo(["daemon", "status", "--json"], {
-      ALP_HOME: daemon.paseoHome,
+    const result = await runLocalAlp(["daemon", "status", "--json"], {
+      ALP_HOME: daemon.alpHome,
       ALP_HOST: "",
       ALP_PASSWORD: "shared-secret",
     });
@@ -76,7 +76,7 @@ try {
   {
     console.log("Regression: workspace ls preserves connection errors");
     const env = {
-      ALP_HOME: daemon.paseoHome,
+      ALP_HOME: daemon.alpHome,
       ALP_PASSWORD: "wrong-secret",
     };
     const endpoint =
@@ -98,8 +98,8 @@ try {
       },
     ];
     for (const { args, code, message, remedy } of cases) {
-      const json = await runLocalPaseo(["workspace", "ls", ...args, "--json"], env);
-      const human = await runLocalPaseo(["workspace", "ls", ...args, "--no-color"], env);
+      const json = await runLocalAlp(["workspace", "ls", ...args, "--json"], env);
+      const human = await runLocalAlp(["workspace", "ls", ...args, "--no-color"], env);
       assert.strictEqual(json.exitCode, 1, json.stderr);
       assert.strictEqual(human.exitCode, 1, human.stderr);
       assert.strictEqual(json.stdout, "");
@@ -112,7 +112,7 @@ try {
       assert.strictEqual(human.stderr.trim(), `Error: ${error.message}\n${error.details}`);
     }
 
-    const success = await runLocalPaseo(["workspace", "ls", "--json"], {
+    const success = await runLocalAlp(["workspace", "ls", "--json"], {
       ...env,
       ALP_PASSWORD: "shared-secret",
     });
@@ -130,26 +130,26 @@ try {
         detail: "fixture cleanup could not confirm termination",
       },
     ];
-    const cleanupPath = await writeTerminalCleanupRecord(daemon.paseoHome, {
+    const cleanupPath = await writeTerminalCleanupRecord(daemon.alpHome, {
       recordId: "cli-status-cleanup",
       pid: 2_147_483_646,
       bootId: null,
       createdAt: "1970-01-01T00:00:00.000Z",
       protocolVersion: 1,
-      paseoVersion: "0.0.0-test",
-      socketPath: join(daemon.paseoHome, "cli-status-cleanup.sock"),
+      alpVersion: "0.0.0-test",
+      socketPath: join(daemon.alpHome, "cli-status-cleanup.sock"),
       secret: "cli-status-cleanup-secret",
       terminals: [],
       closing: { unresolved },
     });
     try {
       const env = {
-        ALP_HOME: daemon.paseoHome,
+        ALP_HOME: daemon.alpHome,
         ALP_HOST: "",
         ALP_PASSWORD: "shared-secret",
       };
-      const json = await runLocalPaseo(["daemon", "status", "--json"], env);
-      const human = await runLocalPaseo(
+      const json = await runLocalAlp(["daemon", "status", "--json"], env);
+      const human = await runLocalAlp(
         ["daemon", "status", "--host", `127.0.0.1:${daemon.port}`, "--no-color"],
         env,
       );
@@ -180,7 +180,7 @@ try {
 
 // POSIX executable probing executes --version; Windows resolves executables differently.
 if (process.platform !== "win32") {
-  const root = await mkdtemp(join(tmpdir(), "paseo status slow provider "));
+  const root = await mkdtemp(join(tmpdir(), "alp status slow provider "));
   const home = join(root, "daemon");
   const workDir = join(root, "work");
   const provider = join(root, "slow-provider");
@@ -207,12 +207,12 @@ import('node:fs').then(({appendFileSync}) => {
       }),
     );
     slowDaemon = await startTestDaemon({
-      paseoHome: home,
+      alpHome: home,
       workDir,
       env: { ALP_PASSWORD: "shared-secret" },
     });
     console.log("Test 4: local status separates authenticated reachability from slow details");
-    const local = await runLocalPaseo(["daemon", "status", "--home", home, "--json"], {
+    const local = await runLocalAlp(["daemon", "status", "--home", home, "--json"], {
       ALP_PASSWORD: "shared-secret",
     });
     assert.strictEqual(local.exitCode, 0, local.stderr);
@@ -232,7 +232,7 @@ import('node:fs').then(({appendFileSync}) => {
     console.log("✓ local authenticated connection remains reachable when details time out\n");
 
     console.log("Test 5: explicit endpoint status remains an error when details time out");
-    const remote = await runLocalPaseo(
+    const remote = await runLocalAlp(
       ["daemon", "status", "--host", `127.0.0.1:${slowDaemon.port}`, "--json"],
       { ALP_PASSWORD: "shared-secret" },
     );

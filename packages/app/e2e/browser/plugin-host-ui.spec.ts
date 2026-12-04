@@ -27,14 +27,14 @@ const TINY_PNG = Buffer.from(
   "base64",
 );
 
-const PLUGIN_SOURCE = `import { usePaseo } from "@alp/plugin/client";
+const PLUGIN_SOURCE = `import { useAlp } from "@alp/plugin/client";
 import { Icon, Modal, ProviderIcon, useToast, Markdown } from "@alp/plugin/client/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 function ModalBody({ onSaved }) {
-  usePaseo();
+  useAlp();
   useQueryClient();
   const toast = useToast();
 
@@ -182,12 +182,12 @@ async function savePluginIssue(page: Page): Promise<void> {
 }
 
 test("plugin host UI renders provider icons and preserves modal contexts", async ({ page }) => {
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-plugin-host-ui-e2e-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-host-ui-e2e-"));
   const providerPlugin = await copyPluginExample("provider-direct");
   const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
   const previousConfig = await client.getDaemonConfig();
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
   );
   const beforePath = path.join(directory, "before.png");

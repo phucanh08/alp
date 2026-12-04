@@ -7,14 +7,14 @@ export function isRefused(error) {
   return code === "ECONNREFUSED" || code === "ConnectionRefused";
 }
 
-// OpenCode owns this plugin for the lifetime of a location. Paseo supplies only
+// OpenCode owns this plugin for the lifetime of a location. Alp supplies only
 // live, per-session bindings over the authenticated OpenCode RPC channel.
 export async function registerSharedBridge(context) {
   const state = await import(new URL("./state.mjs", import.meta.url).href);
   const { bindings, definitions } = state.stateFor(context.location);
   const registrations = new Map();
   const adopted = new Set();
-  // Same-named tools that OpenCode registered before Paseo's MCP tools, by tool name.
+  // Same-named tools that OpenCode registered before Alp's MCP tools, by tool name.
   const natives = new Map();
   // MCP tools run only after OpenCode's own permission check, which older servers lack.
   const runsMcpTools = typeof context.permission?.assert === "function";
@@ -31,7 +31,7 @@ export async function registerSharedBridge(context) {
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
       const detail = formatErrorDetail(payload?.issues ?? payload?.details);
-      const message = payload?.error ?? `Paseo tool bridge returned HTTP ${response.status}`;
+      const message = payload?.error ?? `Alp tool bridge returned HTTP ${response.status}`;
       const error = new Error(detail ? `${message}: ${detail}` : message);
       error.status = response.status;
       if (detail) error.details = detail;
@@ -84,14 +84,14 @@ export async function registerSharedBridge(context) {
     if (registrations.has(key)) return;
     const registration = await context.tool.transform((editor) => {
       // The user's own OpenCode configuration can register a tool with the same name. Sessions
-      // that do not have a Paseo MCP tool of that name keep that tool. OpenCode validates input
+      // that do not have a Alp MCP tool of that name keep that tool. OpenCode validates input
       // against the registered schema, so it stays permissive for both tools.
       const native = editor.get?.(name);
       if (native) natives.set(name, native);
       else natives.delete(name);
       editor.add({
         name,
-        description: `MCP tool ${name} provided by Paseo`,
+        description: `MCP tool ${name} provided by Alp`,
         input: { type: "object", additionalProperties: true },
         options: { codemode: false },
         async execute(input, call) {
@@ -101,7 +101,7 @@ export async function registerSharedBridge(context) {
             throw new Error(
               scope
                 ? `MCP tool ${name} is not available to this session`
-                : "OpenCode session is not bound to a Paseo agent",
+                : "OpenCode session is not bound to a Alp agent",
             );
           }
           await context.permission.assert({
@@ -129,7 +129,7 @@ export async function registerSharedBridge(context) {
             );
           return {
             content: result.content.map(toOpenCodeContent),
-            metadata: { paseoMcpTool: name },
+            metadata: { alpMcpTool: name },
           };
         },
       });
@@ -144,7 +144,7 @@ export async function registerSharedBridge(context) {
     );
     return (own.mcpTools ?? []).some((tool) => tool.name === name);
   }
-  // A child session starts its first request right away, so Paseo prepares it, including its
+  // A child session starts its first request right away, so Alp prepares it, including its
   // environment, before the request is built.
   async function adopt(scope, sessionID) {
     if (scope.sessionID === sessionID || adopted.has(sessionID)) return;
@@ -168,7 +168,7 @@ export async function registerSharedBridge(context) {
     );
     const inUse = new Set(contexts.flatMap(([, scope]) => (scope ? scope.tools : [])));
     for (const { name } of conflicts) {
-      if (inUse.has(name)) throw new Error(`Conflicting Paseo tool definition: ${name}`);
+      if (inUse.has(name)) throw new Error(`Conflicting Alp tool definition: ${name}`);
     }
     for (const [sessionID, scope] of contexts) {
       if (!scope) bindings.delete(sessionID);
@@ -189,7 +189,7 @@ export async function registerSharedBridge(context) {
         options: { codemode: false },
         async execute(input, call) {
           const scope = await find(call.sessionID);
-          if (!scope) throw new Error("OpenCode session is not bound to a Paseo agent");
+          if (!scope) throw new Error("OpenCode session is not bound to a Alp agent");
           const result = await request(
             scope,
             `/sessions/${encodeURIComponent(scope.sessionID)}/tools/${encodeURIComponent(definition.name)}`,
@@ -199,7 +199,7 @@ export async function registerSharedBridge(context) {
           );
           return {
             content: result.content.map(toOpenCodeContent),
-            metadata: { paseoTool: definition.name },
+            metadata: { alpTool: definition.name },
           };
         },
       });
@@ -221,7 +221,7 @@ export async function registerSharedBridge(context) {
   const object = { type: "object", additionalProperties: true };
   const rpc = await context.rpc.register(
     {
-      id: "paseo.bridge",
+      id: "alp.bridge",
       methods: {
         bind: { input: object, output: object },
         unbind: { input: object, output: object },
@@ -236,7 +236,7 @@ export async function registerSharedBridge(context) {
           typeof input.baseUrl !== "string" ||
           typeof input.token !== "string"
         )
-          throw new Error("Invalid Paseo bridge binding");
+          throw new Error("Invalid Alp bridge binding");
         const next = updating
           .catch(() => undefined)
           .then(async () => {
@@ -247,7 +247,7 @@ export async function registerSharedBridge(context) {
             ) {
               const active = await readBoundContext(input.sessionID, previous);
               if (active)
-                return { error: "OpenCode session is already bound to another Paseo bridge" };
+                return { error: "OpenCode session is already bound to another Alp bridge" };
               bindings.delete(input.sessionID);
               await clearUnusedDefinitions();
             }
@@ -303,7 +303,7 @@ export async function registerSharedBridge(context) {
       if (name.startsWith("paseo_") && name !== STRUCTURED_OUTPUT_TOOL && !allowed.has(name))
         delete input.tools[name];
     }
-    // The instructions of Paseo-hosted MCP servers go with every request of the session and its
+    // The instructions of Alp-hosted MCP servers go with every request of the session and its
     // descendants. OpenCode loads instruction entries before this hook runs, so an entry written
     // when a child is adopted would miss the child's first request.
     if (scope?.mcpInstructions) input.system.push({ type: "text", text: scope.mcpInstructions });
@@ -315,7 +315,7 @@ export async function registerSharedBridge(context) {
   };
 }
 
-// Paseo's MCP tool declares no output schema, so a same-named tool's output becomes content.
+// Alp's MCP tool declares no output schema, so a same-named tool's output becomes content.
 function withoutOutput({ output, ...result }) {
   if (result.content !== undefined || output === undefined) return result;
   return {

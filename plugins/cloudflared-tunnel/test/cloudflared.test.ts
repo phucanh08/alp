@@ -45,24 +45,24 @@ function isProcessAlive(pid: number): boolean {
 }
 
 async function createFakeCloudflared(scriptBody: string): Promise<{ dir: string; binary: string }> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "paseo-fake-cloudflared-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "alp-fake-cloudflared-"));
   tempDirs.push(dir);
   const binary = await writeFakeCli(dir, "cloudflared", scriptBody);
   return { dir, binary };
 }
 
-const unusedPaseo = {} as never;
+const unusedAlp = {} as never;
 
 describe("cloudflared-tunnel built-in plugin", () => {
   it("reports unavailable with install guidance when cloudflared is missing", async () => {
-    const emptyDir = await mkdtemp(path.join(os.tmpdir(), "paseo-empty-path-"));
+    const emptyDir = await mkdtemp(path.join(os.tmpdir(), "alp-empty-path-"));
     tempDirs.push(emptyDir);
     const provider = createCloudflaredTunnelProvider({
       env: envWithPath(emptyDir),
     });
 
     const status = await provider.status({
-      paseo: unusedPaseo,
+      alp: unusedAlp,
       signal: new AbortController().signal,
     });
     expect(status).toEqual({
@@ -74,7 +74,7 @@ describe("cloudflared-tunnel built-in plugin", () => {
   });
 
   it("opens a quick tunnel, parses trycloudflare.com URL as ephemeral, and terminates on abort", async () => {
-    const markerFile = path.join(os.tmpdir(), `paseo-cf-term-${Date.now()}-${Math.random()}.txt`);
+    const markerFile = path.join(os.tmpdir(), `alp-cf-term-${Date.now()}-${Math.random()}.txt`);
     const { binary } = await createFakeCloudflared(`
 const fs = require("node:fs");
 const args = process.argv.slice(2);
@@ -95,7 +95,7 @@ setInterval(() => {}, 10_000);
     });
 
     const status = await provider.status({
-      paseo: unusedPaseo,
+      alp: unusedAlp,
       signal: new AbortController().signal,
     });
     expect(status).toEqual({
@@ -113,7 +113,7 @@ setInterval(() => {}, 10_000);
     const running = provider.open(
       { id: "tun_1", host: "127.0.0.1", port: 4321, label: "External MCP" },
       {
-        paseo: unusedPaseo,
+        alp: unusedAlp,
         signal: controller.signal,
         report(event) {
           events.push(event);
@@ -145,7 +145,7 @@ setInterval(() => {}, 10_000);
   });
 
   it("brackets IPv6 hosts when launching quick tunnels", async () => {
-    const argsFile = path.join(os.tmpdir(), `paseo-cf-v6-${Date.now()}-${Math.random()}.txt`);
+    const argsFile = path.join(os.tmpdir(), `alp-cf-v6-${Date.now()}-${Math.random()}.txt`);
     const { binary } = await createFakeCloudflared(`
 const fs = require("node:fs");
 const args = process.argv.slice(2);
@@ -168,7 +168,7 @@ setInterval(() => {}, 10_000);
     const running = provider.open(
       { id: "tun_v6", host: "::1", port: 4321 },
       {
-        paseo: unusedPaseo,
+        alp: unusedAlp,
         signal: controller.signal,
         report(event) {
           if (event.type === "ready") readyResolve();
@@ -202,7 +202,7 @@ process.exit(1);
       provider.open(
         { id: "tun_offline", host: "127.0.0.1", port: 4321 },
         {
-          paseo: unusedPaseo,
+          alp: unusedAlp,
           signal: new AbortController().signal,
           report(event) {
             events.push(event);

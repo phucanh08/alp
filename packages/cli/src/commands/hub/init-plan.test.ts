@@ -11,9 +11,9 @@ import { githubRepositoryFromRemote } from "./init.js";
 describe("Hub init planning", () => {
   it("prints direct resumable commands for declined login continuations", () => {
     expect(hubLoginResumeCommand("connect", "https://hub.test")).toBe(
-      "paseo hub connect https://hub.test",
+      "alp hub connect https://hub.test",
     );
-    expect(hubLoginResumeCommand("init", "https://hub.test")).toBe("paseo hub init");
+    expect(hubLoginResumeCommand("init", "https://hub.test")).toBe("alp hub init");
   });
   it("reuses a connected daemon, waits for reconnect, and rejects a different Hub", () => {
     const status = {
@@ -47,8 +47,8 @@ describe("Hub init planning", () => {
 describe("Hub init scaffold", () => {
   it.each([
     ["github", { connection: "github-getpaseo", repo: "getpaseo/paseo", user: "boudra" }],
-    ["slack", { connection: "slack-paseo", user: "U123456" }],
-    ["discord", { connection: "discord-paseo", user: "987654321" }],
+    ["slack", { connection: "slack-alp", user: "U123456" }],
+    ["discord", { connection: "discord-alp", user: "987654321" }],
   ] satisfies readonly [HubInitProvider, Record<string, string>][])(
     "creates a self-contained %s organization trigger",
     (provider, providerFilters) => {
@@ -90,8 +90,8 @@ describe("Hub init scaffold", () => {
       const event = Object.values(parsed.on)[0]!;
       expect(event.filters.from_users).toEqual([providerFilters.user]);
       if (provider === "github") expect(event.connection).toBe("github-getpaseo");
-      if (provider === "slack") expect(event.connection).toBe("slack-paseo");
-      if (provider === "discord") expect(event.connection).toBe("discord-paseo");
+      if (provider === "slack") expect(event.connection).toBe("slack-alp");
+      if (provider === "discord") expect(event.connection).toBe("discord-alp");
       expect(event.filters.channels).toBeUndefined();
       expect(parsed.run).toMatchObject({
         target: { daemon: "build-studio", cwd: "/workspace" },
@@ -101,7 +101,7 @@ describe("Hub init scaffold", () => {
         idle_timeout: "10m",
       });
       expect(parsed.run.prompt).toContain("hub.finish_execution");
-      expect(parsed.run.prompt).toContain("${{ paseo.prompt }}");
+      expect(parsed.run.prompt).toContain("${{ alp.prompt }}");
       expect(parsed.run.outputs).toEqual(
         provider === "github" ? undefined : { [`${provider}.reply`]: { max: 1, required: true } },
       );

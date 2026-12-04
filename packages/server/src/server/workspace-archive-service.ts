@@ -9,9 +9,9 @@ import type { AgentStorage, StoredAgentRecord } from "./agent/agent-storage.js";
 import type { WorkspaceGitService } from "./workspace-git-service.js";
 import type { ForgeService } from "../services/forge-service.js";
 import {
-  deletePaseoWorktree,
+  deleteAlpWorktree,
   readWorktreeHeadReference,
-  isPaseoOwnedWorktreeCwd,
+  isAlpOwnedWorktreeCwd,
   runWorktreeTeardownCommands,
   WorktreeTeardownError,
 } from "../utils/worktree.js";
@@ -24,8 +24,8 @@ import type {
 import { createRealpathAwarePathMatcher, isRealpathInsideRoot } from "../utils/path.js";
 import { runWithGitCommandPriority } from "../utils/run-git-command.js";
 import {
-  readPaseoWorktreeMetadata,
-  setPaseoWorktreeUntrustedSource,
+  readAlpWorktreeMetadata,
+  setAlpWorktreeUntrustedSource,
 } from "../utils/worktree-metadata.js";
 import {
   WorkspaceAutomationBlockedError,
@@ -43,9 +43,9 @@ export type ActiveWorkspaceRef = Pick<
 };
 
 export interface ArchiveDependencies {
-  paseoHome?: string;
+  alpHome?: string;
   // Base directory that may hold worktrees across repositories.
-  paseoWorktreesBaseRoot?: string;
+  alpWorktreesBaseRoot?: string;
   worktreeManagers?: Pick<PluginWorktreeManagerRuntime, "removeWorktree">;
   workspaceArchiveOperations?: Pick<WorkspaceArchiveOperations, "withCheckout">;
   github: ForgeService;
@@ -127,16 +127,16 @@ interface BackingDirectory {
   path: string;
   isPaseoOwnedWorktree: boolean;
   // True when the directory backs a worktree workspace (or a worktree-scope
-  // archive), so a failed ownership proof means a Paseo worktree directory
+  // archive), so a failed ownership proof means a Alp worktree directory
   // is being left behind rather than a user's local checkout being ignored.
-  expectsPaseoOwnership: boolean;
+  expectsAlpOwnership: boolean;
   // True only when this backing came from a workspace registry record
   // matched to this path (the record is itself an ownership proof, passed
-  // through to deletePaseoWorktree). Disk-derived backings stay false:
+  // through to deleteAlpWorktree). Disk-derived backings stay false:
   // they must prove ownership on disk.
   registryProven: boolean;
   mainRepoRoot: string | null;
-  paseoWorktreesRoot: string | null;
+  alpWorktreesRoot: string | null;
   worktreeManagerPluginId: string | null;
   untrustedSource: UntrustedWorkspaceSource | null;
 }
@@ -169,14 +169,14 @@ export async function resolveWorkspaceIdAtPath(
 
 export async function resolveWorkspaceBackingPath(
   workspace: ActiveWorkspaceRef,
-  dependencies: Pick<ArchiveDependencies, "paseoHome" | "paseoWorktreesBaseRoot">,
+  dependencies: Pick<ArchiveDependencies, "alpHome" | "alpWorktreesBaseRoot">,
 ): Promise<string> {
   return (await resolveWorkspaceBackingDirectory(workspace, dependencies)).path;
 }
 
 // Resolves the in-scope record set, tears each down
 // (agents + terminals + record), then removes the backing directory iff it is
-// Paseo-owned AND no active workspace still references it.
+// Alp-owned AND no active workspace still references it.
 export async function archiveByScope(
   dependencies: ArchiveDependencies,
   request: ArchiveByScopeRequest,
@@ -293,7 +293,7 @@ async function resolveArchiveCheckoutPath(
 async function listActiveWorkspacesOnBacking(
   activeWorkspaces: ActiveWorkspaceRef[],
   backingPath: string,
-  dependencies: Pick<ArchiveDependencies, "paseoHome" | "paseoWorktreesBaseRoot">,
+  dependencies: Pick<ArchiveDependencies, "alpHome" | "alpWorktreesBaseRoot">,
 ): Promise<ActiveWorkspaceRef[]> {
   const matchesBackingDirectory = createRealpathAwarePathMatcher(backingPath);
   return (
@@ -425,7 +425,7 @@ async function stopWorkspaceSetups(
 
 async function resolveWorkspaceBackingDirectory(
   workspace: ActiveWorkspaceRef,
-  dependencies: Pick<ArchiveDependencies, "paseoHome" | "paseoWorktreesBaseRoot">,
+  dependencies: Pick<ArchiveDependencies, "alpHome" | "alpWorktreesBaseRoot">,
 ): Promise<BackingDirectory> {
   const worktreeManagerPluginId = workspace.worktreeManagerPluginId ?? null;
   const untrustedSource = workspace.untrustedSource ?? null;
@@ -433,10 +433,10 @@ async function resolveWorkspaceBackingDirectory(
     return {
       path: resolve(workspace.worktreeRoot ?? workspace.cwd),
       isPaseoOwnedWorktree: false,
-      expectsPaseoOwnership: false,
+      expectsAlpOwnership: false,
       registryProven: false,
       mainRepoRoot: workspace.mainRepoRoot ?? null,
-      paseoWorktreesRoot: null,
+      alpWorktreesRoot: null,
       worktreeManagerPluginId,
       untrustedSource,
     };
@@ -445,10 +445,10 @@ async function resolveWorkspaceBackingDirectory(
     return {
       path: resolve(workspace.worktreeRoot),
       isPaseoOwnedWorktree: true,
-      expectsPaseoOwnership: true,
+      expectsAlpOwnership: true,
       registryProven: true,
       mainRepoRoot: workspace.mainRepoRoot,
-      paseoWorktreesRoot: null,
+      alpWorktreesRoot: null,
       worktreeManagerPluginId,
       untrustedSource,
     };
@@ -457,10 +457,10 @@ async function resolveWorkspaceBackingDirectory(
     return {
       path: resolve(workspace.cwd),
       isPaseoOwnedWorktree: false,
-      expectsPaseoOwnership: false,
+      expectsAlpOwnership: false,
       registryProven: false,
       mainRepoRoot: workspace.mainRepoRoot ?? null,
-      paseoWorktreesRoot: null,
+      alpWorktreesRoot: null,
       worktreeManagerPluginId,
       untrustedSource,
     };
@@ -482,20 +482,20 @@ async function resolveWorkspaceBackingDirectory(
 
 async function resolveBackingDirectory(
   cwd: string,
-  dependencies: Pick<ArchiveDependencies, "paseoHome" | "paseoWorktreesBaseRoot">,
+  dependencies: Pick<ArchiveDependencies, "alpHome" | "alpWorktreesBaseRoot">,
 ): Promise<BackingDirectory> {
   const options = {
-    paseoHome: dependencies.paseoHome,
-    worktreesRoot: dependencies.paseoWorktreesBaseRoot,
+    alpHome: dependencies.alpHome,
+    worktreesRoot: dependencies.alpWorktreesBaseRoot,
   };
-  const ownership = await isPaseoOwnedWorktreeCwd(cwd, options);
+  const ownership = await isAlpOwnedWorktreeCwd(cwd, options);
   return {
     path: resolve(ownership.allowed && ownership.worktreePath ? ownership.worktreePath : cwd),
     isPaseoOwnedWorktree: ownership.allowed,
-    expectsPaseoOwnership: true,
+    expectsAlpOwnership: true,
     registryProven: false,
     mainRepoRoot: ownership.repoRoot ?? null,
-    paseoWorktreesRoot: ownership.worktreeRoot ?? null,
+    alpWorktreesRoot: ownership.worktreeRoot ?? null,
     worktreeManagerPluginId: null,
     untrustedSource: null,
   };
@@ -561,9 +561,9 @@ async function maybeRemoveDirectory(
     // Missing ownership proof for a worktree-backed directory: the record
     // still archives, but the directory is left in place and surfaced.
     // Never delete an unproven directory.
-    if (backing?.expectsPaseoOwnership) {
+    if (backing?.expectsAlpOwnership) {
       const reason =
-        "no ownership proof (not under the Paseo worktrees root, no paseo/worktree.json marker, no registry record)";
+        "no ownership proof (not under the Alp worktrees root, no alp/worktree.json marker, no registry record)";
       dependencies.sessionLogger?.warn(
         { targetPath: backing.path, requestId: request.requestId },
         `Worktree directory left in place during archive: ${reason}`,
@@ -630,13 +630,13 @@ async function maybeRemoveDirectory(
   // a workspace whose teardown hooks fired; that beats deleting what the user asked to keep.
   request.checkpoint();
   try {
-    await deletePaseoWorktree({
+    await deleteAlpWorktree({
       cwd: backing.mainRepoRoot,
       worktreePath: backing.path,
       teardownCwds: [],
-      worktreesRoot: backing.paseoWorktreesRoot ?? undefined,
-      paseoHome: dependencies.paseoHome,
-      worktreesBaseRoot: dependencies.paseoWorktreesBaseRoot,
+      worktreesRoot: backing.alpWorktreesRoot ?? undefined,
+      alpHome: dependencies.alpHome,
+      worktreesBaseRoot: dependencies.alpWorktreesBaseRoot,
       registryProven: backing.registryProven,
       worktreeManagers: dependencies.worktreeManagers,
       worktreeManagerPluginId: backing.worktreeManagerPluginId,
@@ -672,7 +672,7 @@ async function resolveCheckoutTeardownPlan(
   untrustedBacking: boolean;
 }> {
   const metadataUntrustedSource =
-    (await readPaseoWorktreeMetadata(backing.path).catch(() => null))?.untrustedSource ?? null;
+    (await readAlpWorktreeMetadata(backing.path).catch(() => null))?.untrustedSource ?? null;
   const checkoutUntrusted = Boolean(backing.untrustedSource || metadataUntrustedSource);
   const teardownGate = checkoutUntrusted
     ? { allowed: [] as Array<{ workspaceId: string; cwd: string }>, blockedSource: null }
@@ -684,9 +684,7 @@ async function resolveCheckoutTeardownPlan(
   if (untrustedSourceToPersist) {
     // Runs inside workspaceArchiveOperations.withCheckout alongside Run setup approval,
     // so retained pre-upgrade checkouts keep their block without racing approval clears.
-    await setPaseoWorktreeUntrustedSource(backing.path, untrustedSourceToPersist).catch(
-      () => false,
-    );
+    await setAlpWorktreeUntrustedSource(backing.path, untrustedSourceToPersist).catch(() => false);
   }
   return {
     allowedTargets: teardownGate.allowed,
@@ -814,7 +812,7 @@ async function isDirectoryUnreferenced(
   activeWorkspaces: ActiveWorkspaceRef[],
   targetDirectory: BackingDirectory,
   archivedWorkspaceIds: ReadonlySet<string>,
-  dependencies: Pick<ArchiveDependencies, "paseoHome" | "paseoWorktreesBaseRoot">,
+  dependencies: Pick<ArchiveDependencies, "alpHome" | "alpWorktreesBaseRoot">,
 ): Promise<boolean> {
   const target = targetDirectory.path;
   const matchesTarget = createRealpathAwarePathMatcher(target);

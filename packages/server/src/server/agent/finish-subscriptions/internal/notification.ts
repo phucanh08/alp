@@ -60,7 +60,7 @@ export function formatFinishNotificationBody(params: FinishNotificationBodyInput
     );
   if (params.followLimit)
     sections.push(
-      "Paseo stopped following it while it still had pending work. Check the agent with `get_agent_status`.",
+      "Alp stopped following it while it still had pending work. Check the agent with `get_agent_status`.",
     );
   if (params.reason === "needs permission" && params.permissionRequest) {
     sections.push(

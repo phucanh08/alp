@@ -241,7 +241,7 @@ function showScreen(workspaceId: string | null, serverId = SERVER_ID): void {
   } as unknown as NavigationContainerRefWithCurrent<ReactNavigation.RootParamList>);
 }
 
-const file = (path: string): PluginPanelTarget => ({ panelId: "paseo/file", params: { path } });
+const file = (path: string): PluginPanelTarget => ({ panelId: "alp/file", params: { path } });
 
 beforeEach(async () => {
   await vi.waitFor(() => expect(useWorkspaceLayoutStore.persist.hasHydrated()).toBe(true));
@@ -292,9 +292,9 @@ describe("reading the layout", () => {
     expect(state.focusedPaneId).toBe("main");
     expect(state.focusedTabId).toBe(state.panes[0].activeTabId);
     expect(state.tabs.map(({ panelId, paneId }) => ({ panelId, paneId }))).toEqual([
-      { panelId: "paseo/new_tab", paneId: "main" },
-      { panelId: "paseo/files", paneId: "explorer" },
-      { panelId: "paseo/changes", paneId: "explorer" },
+      { panelId: "alp/new_tab", paneId: "main" },
+      { panelId: "alp/files", paneId: "explorer" },
+      { panelId: "alp/changes", paneId: "explorer" },
     ]);
     expect(tab(layout, state.tabs[1].id).locations).toEqual(["explorer"]);
   });
@@ -326,7 +326,7 @@ describe("reading the layout", () => {
   it("reports changes to subscribers, including titles and unsaved work", () => {
     const layout = handle();
     seedAgent("a1", "First title");
-    const { tabId } = layout.open({ panelId: "paseo/agent", params: { agentId: "a1" } });
+    const { tabId } = layout.open({ panelId: "alp/agent", params: { agentId: "a1" } });
     const events: unknown[] = [];
     const unsubscribe = layout.subscribe((event) => events.push(event));
     expect(tab(layout, tabId).title).toBe("First title");
@@ -611,22 +611,22 @@ describe("placements the layout cannot satisfy", () => {
     );
   });
 
-  it("keeps Paseo's own panels where they are registered to be", () => {
+  it("keeps Alp's own panels where they are registered to be", () => {
     const layout = handle();
-    const filesTab = layout.get().tabs.find((open) => open.panelId === "paseo/files");
-    const browser = layout.open({ panelId: "paseo/browser", params: { browserId: "b1" } });
+    const filesTab = layout.get().tabs.find((open) => open.panelId === "alp/files");
+    const browser = layout.open({ panelId: "alp/browser", params: { browserId: "b1" } });
 
     const filesId = filesTab?.id as string;
     expect(() => layout.move(filesId, { type: "pane", paneId: "main" })).toThrow(
-      'Panel "paseo/files" does not allow a main pane',
+      'Panel "alp/files" does not allow a main pane',
     );
     expect(() => layout.move(filesId, { type: "beside" })).toThrow(
-      'Panel "paseo/files" does not allow a main pane',
+      'Panel "alp/files" does not allow a main pane',
     );
     // "focused" is the default placement, which falls back to where the panel can be.
     expect(layout.move(filesId, { type: "focused" }).paneId).toBe("explorer");
     expect(() => layout.move(browser.tabId, { type: "explorer" })).toThrow(
-      'Panel "paseo/browser" does not allow the Explorer',
+      'Panel "alp/browser" does not allow the Explorer',
     );
   });
 
@@ -662,8 +662,8 @@ describe("opening", () => {
     const layout = handle();
     const arrange = () => {
       layout.explorer.show();
-      layout.open({ panelId: "paseo/changes" });
-      layout.open({ panelId: "paseo/diff" });
+      layout.open({ panelId: "alp/changes" });
+      layout.open({ panelId: "alp/diff" });
       layout.open({ panelId: "overview" }, { placement: { type: "beside" } });
     };
 
@@ -698,9 +698,9 @@ describe("opening", () => {
 
   it("sends an open tab the params of the latest open", () => {
     const layout = handle();
-    const first = layout.open({ panelId: "paseo/file", params: { path: "a.ts", lineStart: 2 } });
+    const first = layout.open({ panelId: "alp/file", params: { path: "a.ts", lineStart: 2 } });
 
-    const again = layout.open({ panelId: "paseo/file", params: { path: "a.ts", lineStart: 9 } });
+    const again = layout.open({ panelId: "alp/file", params: { path: "a.ts", lineStart: 9 } });
 
     expect(again).toEqual(first);
     expect(tab(layout, first.tabId).params).toEqual({ path: "a.ts", lineStart: 9 });
@@ -709,11 +709,11 @@ describe("opening", () => {
   it("adds a second tab for a new open, except where a panel has only one", () => {
     const layout = handle();
     const first = layout.open(file("src/a.ts"));
-    const terminal = layout.open({ panelId: "paseo/terminal", params: { terminalId: "t1" } });
+    const terminal = layout.open({ panelId: "alp/terminal", params: { terminalId: "t1" } });
 
     expect(layout.open(file("src/a.ts"), { intent: "new" }).tabId).not.toBe(first.tabId);
     expect(
-      layout.open({ panelId: "paseo/terminal", params: { terminalId: "t1" } }, { intent: "new" }),
+      layout.open({ panelId: "alp/terminal", params: { terminalId: "t1" } }, { intent: "new" }),
     ).toEqual(terminal);
   });
 
@@ -729,35 +729,35 @@ describe("opening", () => {
     expect(layout.open(file("src/a.ts"), { intent: "background" })).toEqual(location);
 
     expect(layout.move(location.tabId, { type: "focused" }).paneId).toBe("main");
-    expect(layout.get().tabs.filter((open) => open.panelId === "paseo/file")).toHaveLength(1);
+    expect(layout.get().tabs.filter((open) => open.panelId === "alp/file")).toHaveLength(1);
   });
 });
 
 describe("panels", () => {
-  const paseoPanels: Array<[string, PluginPanelTarget["params"], PluginPanelTarget["params"]]> = [
-    ["paseo/agent", { agentId: "a1" }, { agentId: "a1" }],
+  const alpPanels: Array<[string, PluginPanelTarget["params"], PluginPanelTarget["params"]]> = [
+    ["alp/agent", { agentId: "a1" }, { agentId: "a1" }],
     [
-      "paseo/subagent",
+      "alp/subagent",
       { parentAgentId: "a1", subagentId: "s1" },
       { parentAgentId: "a1", subagentId: "s1" },
     ],
-    ["paseo/terminal", { terminalId: "t1" }, { terminalId: "t1" }],
-    ["paseo/browser", { browserId: "b1" }, { browserId: "b1" }],
-    ["paseo/changes", {}, {}],
-    ["paseo/files", {}, {}],
-    ["paseo/files", { reveal: "src/a.ts" }, {}],
-    ["paseo/pull-request", {}, {}],
-    ["paseo/file", { path: "src/a.ts" }, { path: "src/a.ts" }],
+    ["alp/terminal", { terminalId: "t1" }, { terminalId: "t1" }],
+    ["alp/browser", { browserId: "b1" }, { browserId: "b1" }],
+    ["alp/changes", {}, {}],
+    ["alp/files", {}, {}],
+    ["alp/files", { reveal: "src/a.ts" }, {}],
+    ["alp/pull-request", {}, {}],
+    ["alp/file", { path: "src/a.ts" }, { path: "src/a.ts" }],
     [
-      "paseo/file",
+      "alp/file",
       { path: "src/a.ts", lineStart: 2, lineEnd: 4 },
       { path: "src/a.ts", lineStart: 2, lineEnd: 4 },
     ],
-    ["paseo/diff", {}, {}],
-    ["paseo/commit-diff", { sha: "abc1234" }, { sha: "abc1234" }],
+    ["alp/diff", {}, {}],
+    ["alp/commit-diff", { sha: "abc1234" }, { sha: "abc1234" }],
   ];
 
-  it.each(paseoPanels)("reads %s back as it was opened with %j", (panelId, params, readBack) => {
+  it.each(alpPanels)("reads %s back as it was opened with %j", (panelId, params, readBack) => {
     const layout = handle();
 
     const { tabId } = layout.open({ panelId, params });
@@ -768,7 +768,7 @@ describe("panels", () => {
   it("reveals a path in the Files tree", async () => {
     const layout = handle();
 
-    layout.open({ panelId: "paseo/files", params: { reveal: "src/a.ts" } });
+    layout.open({ panelId: "alp/files", params: { reveal: "src/a.ts" } });
 
     const stateKey = `workspace:${WORKSPACE_ID}`;
     await vi.waitFor(() =>
@@ -781,17 +781,17 @@ describe("panels", () => {
   });
 
   const rejected: PluginPanelTarget[] = [
-    { panelId: "paseo/agent" },
-    { panelId: "paseo/agent", params: { agentId: "" } },
-    { panelId: "paseo/subagent", params: { parentAgentId: "a1" } },
-    { panelId: "paseo/terminal", params: { terminalId: 1 } },
-    { panelId: "paseo/browser", params: { url: "https://example.com" } },
-    { panelId: "paseo/changes", params: { path: "src" } },
-    { panelId: "paseo/files", params: { reveal: "../secrets" } },
-    { panelId: "paseo/files", params: { reveal: "/etc/passwd" } },
-    { panelId: "paseo/file", params: { path: "" } },
-    { panelId: "paseo/file", params: { path: "a.ts", lineEnd: 4 } },
-    { panelId: "paseo/commit-diff" },
+    { panelId: "alp/agent" },
+    { panelId: "alp/agent", params: { agentId: "" } },
+    { panelId: "alp/subagent", params: { parentAgentId: "a1" } },
+    { panelId: "alp/terminal", params: { terminalId: 1 } },
+    { panelId: "alp/browser", params: { url: "https://example.com" } },
+    { panelId: "alp/changes", params: { path: "src" } },
+    { panelId: "alp/files", params: { reveal: "../secrets" } },
+    { panelId: "alp/files", params: { reveal: "/etc/passwd" } },
+    { panelId: "alp/file", params: { path: "" } },
+    { panelId: "alp/file", params: { path: "a.ts", lineEnd: 4 } },
+    { panelId: "alp/commit-diff" },
     { panelId: "overview", params: { extra: "yes" } },
     { panelId: "chat" },
   ];
@@ -804,7 +804,7 @@ describe("panels", () => {
     expect(layout.get()).toBe(before);
   });
 
-  it.each(["missing", "other/missing", "missing/board", "paseo/missing", "paseo/new_tab"])(
+  it.each(["missing", "other/missing", "missing/board", "alp/missing", "alp/new_tab"])(
     "rejects the unregistered panel %s",
     (panelId) => {
       expect(() => handle().open({ panelId })).toThrow("is not registered");
@@ -872,7 +872,7 @@ describe("focusing and closing", () => {
   it("archives an agent whose tab it closes, as the close button does", async () => {
     seedAgent("a1", "Agent");
     const layout = handle();
-    const { tabId } = layout.open({ panelId: "paseo/agent", params: { agentId: "a1" } });
+    const { tabId } = layout.open({ panelId: "alp/agent", params: { agentId: "a1" } });
 
     layout.close(tabId);
 
@@ -906,7 +906,7 @@ describe("focusing and closing", () => {
     expect(layout.get().explorer.visible).toBe(false);
     const root = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY].root;
     expect(collectAllPanes(root).map((pane) => pane.id)).toEqual(["main"]);
-    expect(layout.get().tabs.map((open) => open.panelId)).toContain("paseo/files");
+    expect(layout.get().tabs.map((open) => open.panelId)).toContain("alp/files");
   });
 });
 

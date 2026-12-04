@@ -16,13 +16,13 @@ describe("resolveNewAgentWorkingDir", () => {
     expect(resolveNewAgentWorkingDir("/repo/.alp/worktrees/feature", null)).toBe("/repo");
   });
 
-  it("supports windows-style paseo worktree paths without checkout metadata", () => {
+  it("supports windows-style alp worktree paths without checkout metadata", () => {
     expect(resolveNewAgentWorkingDir("C:\\Users\\me\\repo\\.alp\\worktrees\\feature", null)).toBe(
       "C:\\Users\\me\\repo",
     );
   });
 
-  it("returns the main repo root for paseo-owned worktrees", () => {
+  it("returns the main repo root for alp-owned worktrees", () => {
     const checkout = {
       isPaseoOwnedWorktree: true,
       worktreeRoot: "/repo/.alp/worktrees/feature",

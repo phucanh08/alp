@@ -18,11 +18,11 @@ import pino from "pino";
 
 import { withTimeout } from "../../utils/promise-timeout.js";
 import { hashDaemonPassword } from "../auth.js";
-import { createPaseoDaemon, type PaseoDaemonConfig } from "../bootstrap.js";
+import { createAlpDaemon, type AlpDaemonConfig } from "../bootstrap.js";
 import type { SpeechService } from "../speech/speech-runtime.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 import type {
   AgentClient,
   AgentPersistenceHandle,
@@ -106,24 +106,24 @@ interface OfflineDaemon {
 }
 
 async function startOfflineDaemon(logger = pino({ level: "silent" })): Promise<OfflineDaemon> {
-  const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-  const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
+  const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+  const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
   const removeDirectories = async () => {
-    await rm(paseoHome, { recursive: true, force: true });
+    await rm(alpHome, { recursive: true, force: true });
     await rm(staticDir, { recursive: true, force: true });
   };
   const port = await getAvailablePort();
-  const daemon = await createPaseoDaemon(
+  const daemon = await createAlpDaemon(
     {
       listen: `127.0.0.1:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
       staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
     },
     logger,
   ).catch(async (error: unknown) => {
@@ -248,7 +248,7 @@ class RecordingAgentClient implements AgentClient {
     this.capabilities = {
       ...inner.capabilities,
       supportsMcpServers: true,
-      supportsNativePaseoTools: false,
+      supportsNativeAlpTools: false,
     };
   }
 
@@ -306,24 +306,24 @@ async function waitForAgentFinish(options: { client: McpClient; agentId: string 
 
 describe("agent MCP end-to-end (offline)", () => {
   test("create_agent runs initial prompt and affects filesystem", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
-    const daemonConfig: PaseoDaemonConfig = {
+    const daemonConfig: AlpDaemonConfig = {
       listen: `127.0.0.1:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
       staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
     };
 
-    const daemon = await createPaseoDaemon(daemonConfig, pino({ level: "silent" }));
+    const daemon = await createAlpDaemon(daemonConfig, pino({ level: "silent" }));
     await daemon.start();
 
     const client = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
@@ -368,7 +368,7 @@ describe("agent MCP end-to-end (offline)", () => {
       }
       await client.close();
       await daemon.stop();
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
       await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
@@ -376,7 +376,7 @@ describe("agent MCP end-to-end (offline)", () => {
 
   test("create_workspace with local isolation adopts only an existing directory", async () => {
     const daemon = await startOfflineMcpDaemon();
-    const root = await mkdtemp(path.join(os.tmpdir(), "paseo-local-workspace-"));
+    const root = await mkdtemp(path.join(os.tmpdir(), "alp-local-workspace-"));
     const missingPath = path.join(root, "does-not-exist");
     const filePath = path.join(root, "regular-file");
     await writeFile(filePath, "not a directory\n", "utf8");
@@ -396,25 +396,25 @@ describe("agent MCP end-to-end (offline)", () => {
   }, 30_000);
 
   test("password-protected daemon authorizes the agent MCP via the capability token", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
-    const daemonConfig: PaseoDaemonConfig = {
+    const daemonConfig: AlpDaemonConfig = {
       listen: `127.0.0.1:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
       staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
       auth: { password: hashDaemonPassword("daemon-secret") },
     };
 
-    const daemon = await createPaseoDaemon(daemonConfig, pino({ level: "silent" }));
+    const daemon = await createAlpDaemon(daemonConfig, pino({ level: "silent" }));
     await daemon.start();
 
     const mcpUrl = `http://127.0.0.1:${port}/mcp/agents`;
@@ -458,44 +458,44 @@ describe("agent MCP end-to-end (offline)", () => {
       }
       await client?.close();
       await daemon.stop();
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
       await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
 
-  test("create_agent auto-injects paseo MCP by default and can be disabled", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
+  test("create_agent auto-injects alp MCP by default and can be disabled", async () => {
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
     const recorder: LaunchRecorder = { recordedLaunches: [] };
 
-    const daemonConfig: PaseoDaemonConfig = {
+    const daemonConfig: AlpDaemonConfig = {
       listen: `127.0.0.1:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
       staticDir,
       mcpDebug: false,
       agentClients: createMcpRecordingAgentClients(recorder),
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
     };
 
-    const daemon = await createPaseoDaemon(daemonConfig, pino({ level: "silent" }));
+    const daemon = await createAlpDaemon(daemonConfig, pino({ level: "silent" }));
     await daemon.start();
 
     const client = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
 
-    const disabledPaseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-disabled-"));
-    const disabledStaticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-disabled-"));
-    const disabledAgentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-disabled-"));
+    const disabledAlpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-disabled-"));
+    const disabledStaticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-disabled-"));
+    const disabledAgentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-disabled-"));
     const disabledPort = await getAvailablePort();
     const disabledRecorder: LaunchRecorder = { recordedLaunches: [] };
-    const disabledDaemonConfig: PaseoDaemonConfig = {
+    const disabledDaemonConfig: AlpDaemonConfig = {
       listen: `127.0.0.1:${disabledPort}`,
-      paseoHome: disabledPaseoHome,
+      alpHome: disabledAlpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
@@ -503,9 +503,9 @@ describe("agent MCP end-to-end (offline)", () => {
       staticDir: disabledStaticDir,
       mcpDebug: false,
       agentClients: createMcpRecordingAgentClients(disabledRecorder),
-      agentStoragePath: path.join(disabledPaseoHome, "agents"),
+      agentStoragePath: path.join(disabledAlpHome, "agents"),
     };
-    const disabledDaemon = await createPaseoDaemon(disabledDaemonConfig, pino({ level: "silent" }));
+    const disabledDaemon = await createAlpDaemon(disabledDaemonConfig, pino({ level: "silent" }));
     await disabledDaemon.start();
 
     const disabledClient = await createMcpClient(`http://127.0.0.1:${disabledPort}/mcp/agents`);
@@ -563,20 +563,20 @@ describe("agent MCP end-to-end (offline)", () => {
       }
       await disabledClient.close();
       await disabledDaemon.stop();
-      await rm(disabledPaseoHome, { recursive: true, force: true });
+      await rm(disabledAlpHome, { recursive: true, force: true });
       await rm(disabledStaticDir, { recursive: true, force: true });
       await rm(disabledAgentCwd, { recursive: true, force: true });
       await client.close();
       await daemon.stop();
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
       await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
 
   test("tool settings saved by a client change the agent's MCP catalog without a restart", async () => {
-    const daemon = await createTestPaseoDaemon();
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-tools-"));
+    const daemon = await createTestAlpDaemon();
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-tools-"));
     const mcpUrl = `http://127.0.0.1:${daemon.port}/mcp/agents`;
     const client = await createMcpClient(mcpUrl);
     const settingsClient = new DaemonClient({
@@ -632,25 +632,25 @@ describe("agent MCP end-to-end (offline)", () => {
   }, 30_000);
 
   test("create_agent injects a loopback MCP URL when the daemon listens on all interfaces", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
     const recorder: LaunchRecorder = { recordedLaunches: [] };
 
-    const daemonConfig: PaseoDaemonConfig = {
+    const daemonConfig: AlpDaemonConfig = {
       listen: `0.0.0.0:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
       staticDir,
       mcpDebug: false,
       agentClients: createMcpRecordingAgentClients(recorder),
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
     };
 
-    const daemon = await createPaseoDaemon(daemonConfig, pino({ level: "silent" }));
+    const daemon = await createAlpDaemon(daemonConfig, pino({ level: "silent" }));
     await daemon.start();
 
     const client = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
@@ -685,7 +685,7 @@ describe("agent MCP end-to-end (offline)", () => {
       }
       await client.close();
       await daemon.stop();
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
       await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
@@ -694,23 +694,23 @@ describe("agent MCP end-to-end (offline)", () => {
   test.skipIf(process.platform === "win32")(
     "Unix-socket daemon serves MCP and terminal activity on a dedicated loopback endpoint and closes it on stop",
     async () => {
-      const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-u-"));
-      const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-      const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
-      const socketPath = path.join(paseoHome, "d.sock");
+      const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-u-"));
+      const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+      const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
+      const socketPath = path.join(alpHome, "d.sock");
       const recorder: LaunchRecorder = { recordedLaunches: [] };
 
-      const daemon = await createPaseoDaemon(
+      const daemon = await createAlpDaemon(
         {
           listen: `unix://${socketPath}`,
-          paseoHome,
+          alpHome,
           corsAllowedOrigins: [],
           hostnames: true,
           mcpEnabled: true,
           staticDir,
           mcpDebug: false,
           agentClients: createMcpRecordingAgentClients(recorder),
-          agentStoragePath: path.join(paseoHome, "agents"),
+          agentStoragePath: path.join(alpHome, "agents"),
           auth: { password: hashDaemonPassword("daemon-secret") },
         },
         pino({ level: "silent" }),
@@ -741,7 +741,7 @@ describe("agent MCP end-to-end (offline)", () => {
         expect(injectedMcp).toBeDefined();
         expect(injectedMcp?.type).toBe("http");
         if (!injectedMcp || injectedMcp.type !== "http") {
-          throw new Error("Expected injected HTTP Paseo MCP server");
+          throw new Error("Expected injected HTTP Alp MCP server");
         }
 
         const mcpUrl = new URL(injectedMcp.url);
@@ -850,7 +850,7 @@ describe("agent MCP end-to-end (offline)", () => {
         }
         await mcpClient?.close().catch(() => undefined);
         await daemon.stop();
-        await rm(paseoHome, { recursive: true, force: true });
+        await rm(alpHome, { recursive: true, force: true });
         await rm(staticDir, { recursive: true, force: true });
         await rm(agentCwd, { recursive: true, force: true });
       }
@@ -873,24 +873,24 @@ describe("agent MCP end-to-end (offline)", () => {
   );
 
   test("create_agent with background initialPrompt reflects running state once the first turn starts", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
-    const daemonConfig: PaseoDaemonConfig = {
+    const daemonConfig: AlpDaemonConfig = {
       listen: `127.0.0.1:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
       staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
     };
 
-    const daemon = await createPaseoDaemon(daemonConfig, pino({ level: "silent" }));
+    const daemon = await createAlpDaemon(daemonConfig, pino({ level: "silent" }));
     await daemon.start();
 
     const client = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
@@ -925,7 +925,7 @@ describe("agent MCP end-to-end (offline)", () => {
       }
       await client.close();
       await daemon.stop();
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
       await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
@@ -1050,14 +1050,14 @@ describe("agent MCP end-to-end (offline)", () => {
       }
     }
 
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-cwd-"));
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
-    const daemonConfig: PaseoDaemonConfig = {
+    const daemonConfig: AlpDaemonConfig = {
       listen: `127.0.0.1:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
@@ -1067,10 +1067,10 @@ describe("agent MCP end-to-end (offline)", () => {
         ...createTestAgentClients(),
         codex: new StartTurnFailureClient(),
       },
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
     };
 
-    const daemon = await createPaseoDaemon(daemonConfig, pino({ level: "silent" }));
+    const daemon = await createAlpDaemon(daemonConfig, pino({ level: "silent" }));
     await daemon.start();
 
     const client = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
@@ -1093,31 +1093,31 @@ describe("agent MCP end-to-end (offline)", () => {
     } finally {
       await client.close();
       await daemon.stop();
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
       await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
 
   test("workspace creation owns async setup and terminal bootstrap before agent attachment", async () => {
-    const paseoHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-static-"));
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "paseo-worktree-repo-"));
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "alp-worktree-repo-"));
     const port = await getAvailablePort();
 
-    const daemonConfig: PaseoDaemonConfig = {
+    const daemonConfig: AlpDaemonConfig = {
       listen: `127.0.0.1:${port}`,
-      paseoHome,
+      alpHome,
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
       staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
-      agentStoragePath: path.join(paseoHome, "agents"),
+      agentStoragePath: path.join(alpHome, "agents"),
     };
 
-    const daemon = await createPaseoDaemon(daemonConfig, pino({ level: "silent" }));
+    const daemon = await createAlpDaemon(daemonConfig, pino({ level: "silent" }));
     await daemon.start();
 
     const client = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
@@ -1135,7 +1135,7 @@ describe("agent MCP end-to-end (offline)", () => {
       const setupCommand =
         'while [ ! -f "$ALP_WORKTREE_PATH/allow-setup" ]; do sleep 0.05; done; echo "done" > "$ALP_WORKTREE_PATH/setup-done.txt"';
       await writeFile(
-        path.join(repoRoot, "paseo.json"),
+        path.join(repoRoot, "alp.json"),
         JSON.stringify({
           worktree: {
             setup: [setupCommand],
@@ -1149,7 +1149,7 @@ describe("agent MCP end-to-end (offline)", () => {
         }),
         "utf8",
       );
-      execSync("git add paseo.json", { cwd: repoRoot, stdio: "pipe" });
+      execSync("git add alp.json", { cwd: repoRoot, stdio: "pipe" });
       execSync("git -c commit.gpgsign=false commit -m 'add worktree config'", {
         cwd: repoRoot,
         stdio: "pipe",
@@ -1205,7 +1205,7 @@ describe("agent MCP end-to-end (offline)", () => {
       }
       await client.close();
       await daemon.stop();
-      await rm(paseoHome, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
       await rm(staticDir, { recursive: true, force: true });
       await rm(repoRoot, { recursive: true, force: true });
     }
@@ -1252,7 +1252,7 @@ describe("agent MCP protocol negotiation", () => {
 
   test("agent tools resolve 7-char shortId returned by list_agents over HTTP MCP (#8556)", async () => {
     const daemon = await startOfflineMcpDaemon();
-    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-mcp-shortid-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-mcp-shortid-"));
     try {
       const created = await daemon.client.callTool({
         name: "create_agent",
@@ -1419,7 +1419,7 @@ describe("voice-only speak MCP delivery", () => {
       this.capabilities = {
         ...inner.capabilities,
         supportsMcpServers,
-        supportsNativePaseoTools: false,
+        supportsNativeAlpTools: false,
       };
     }
 
@@ -1480,9 +1480,9 @@ describe("voice-only speak MCP delivery", () => {
   ])(
     "delivers only speak on voice enable under $name and rejects unsupported providers",
     async ({ mcpEnabled, mcpInjectIntoAgents, providerOverrides }) => {
-      const paseoHome = await mkdtemp(path.join(os.tmpdir(), "paseo-voice-home-"));
-      const staticDir = await mkdtemp(path.join(os.tmpdir(), "paseo-voice-static-"));
-      const agentCwd = await mkdtemp(path.join(os.tmpdir(), "paseo-voice-cwd-"));
+      const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-voice-home-"));
+      const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-voice-static-"));
+      const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-voice-cwd-"));
       const port = await getAvailablePort();
       const spokenTexts: string[] = [];
       const claudeLaunches: AgentSessionConfig[] = [];
@@ -1491,10 +1491,10 @@ describe("voice-only speak MCP delivery", () => {
       const claudeBase = baseClients.claude!;
       const codexBase = baseClients.codex!;
 
-      const daemon = await createPaseoDaemon(
+      const daemon = await createAlpDaemon(
         {
           listen: `127.0.0.1:${port}`,
-          paseoHome,
+          alpHome,
           corsAllowedOrigins: [],
           hostnames: true,
           mcpEnabled,
@@ -1507,7 +1507,7 @@ describe("voice-only speak MCP delivery", () => {
             claude: new VoiceRecordingAgentClient(claudeBase, claudeLaunches, true),
             codex: new VoiceRecordingAgentClient(codexBase, codexLaunches, false),
           },
-          agentStoragePath: path.join(paseoHome, "agents"),
+          agentStoragePath: path.join(alpHome, "agents"),
         },
         pino({ level: "silent" }),
         { speechService: createFakeVoiceSpeechService(spokenTexts) },
@@ -1524,7 +1524,7 @@ describe("voice-only speak MCP delivery", () => {
       try {
         await wsClient.connect();
 
-        // Non-voice agent receives zero Paseo MCP servers.
+        // Non-voice agent receives zero Alp MCP servers.
         const claudeAgent = await daemon.agentManager.createAgent(
           {
             provider: "claude",
@@ -1546,13 +1546,13 @@ describe("voice-only speak MCP delivery", () => {
           expect(nonVoiceRes.status).toBe(404);
         }
 
-        // Enabling voice mode injects loopback paseo MCP and exposes ONLY speak.
+        // Enabling voice mode injects loopback alp MCP and exposes ONLY speak.
         await wsClient.setVoiceMode(true, claudeAgent.id);
         const injected = claudeLaunches.at(-1)?.mcpServers?.paseo;
         expect(injected).toBeDefined();
         expect(injected?.type).toBe("http");
         if (!injected || injected.type !== "http") {
-          throw new Error("Expected HTTP paseo MCP server");
+          throw new Error("Expected HTTP alp MCP server");
         }
 
         const { toolNames } = await listMcpToolsAndCallSpeak(
@@ -1563,7 +1563,7 @@ describe("voice-only speak MCP delivery", () => {
         expect(toolNames).toEqual(["speak"]);
         expect(spokenTexts).toEqual(["Hello from voice mode"]);
 
-        // Disabling voice mode drops paseo MCP on the restored non-voice session.
+        // Disabling voice mode drops alp MCP on the restored non-voice session.
         await wsClient.setVoiceMode(false, claudeAgent.id);
         expect(claudeLaunches.at(-1)?.mcpServers?.paseo).toBeUndefined();
 
@@ -1584,7 +1584,7 @@ describe("voice-only speak MCP delivery", () => {
       } finally {
         await wsClient.close();
         await daemon.stop();
-        await rm(paseoHome, { recursive: true, force: true });
+        await rm(alpHome, { recursive: true, force: true });
         await rm(staticDir, { recursive: true, force: true });
         await rm(agentCwd, { recursive: true, force: true });
       }

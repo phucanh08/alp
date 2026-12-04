@@ -9,9 +9,9 @@ import {
   type DaemonSelfUpdatePhase,
 } from "./daemon-self-updater.js";
 import {
-  DefaultNpmGlobalPaseoCli,
+  DefaultNpmGlobalAlpCli,
   type CommandResult,
-  type NpmGlobalPaseoInstall,
+  type NpmGlobalAlpInstall,
 } from "./npm-global-cli.js";
 
 interface TestLogger {
@@ -21,7 +21,7 @@ interface TestLogger {
   warn(obj: object, msg?: string): void;
 }
 
-type Inspection = NpmGlobalPaseoInstall | Error;
+type Inspection = NpmGlobalAlpInstall | Error;
 type RuntimeCall = "inspect" | "installLatest";
 
 const globalRoot = "/global/lib";
@@ -30,10 +30,7 @@ const cliPackagePath = `${globalNodeModules}/@alp/cli`;
 const npmServerPackageRoot = `${cliPackagePath}/node_modules/@alp/server`;
 const sourceServerPackageRoot = "/repo/packages/server";
 
-function npmGlobalPaseoInstall(
-  version: string,
-  options?: { linked?: boolean },
-): NpmGlobalPaseoInstall {
+function npmGlobalAlpInstall(version: string, options?: { linked?: boolean }): NpmGlobalAlpInstall {
   return {
     version,
     packagePath: cliPackagePath,
@@ -115,7 +112,7 @@ describe("DaemonSelfUpdater", () => {
     mkdirSync(packagePath, { recursive: true });
     const commands: string[][] = [];
     let version = "0.1.15";
-    const npm = new DefaultNpmGlobalPaseoCli(async (_command, args) => {
+    const npm = new DefaultNpmGlobalAlpCli(async (_command, args) => {
       commands.push(args);
       if (args[args.indexOf("--prefix") + 1] !== prefix) {
         return { exitCode: 1, stdout: "{}", stderr: "No CLI in npm's default prefix" };
@@ -156,7 +153,7 @@ describe("DaemonSelfUpdater", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "This daemon is managed by Paseo Desktop. Update Paseo Desktop on the host.",
+      error: "This daemon is managed by Alp Desktop. Update Alp Desktop on the host.",
       newVersion: null,
     });
     expect(phases).toEqual([]);
@@ -167,7 +164,7 @@ describe("DaemonSelfUpdater", () => {
     const calls: RuntimeCall[] = [];
     const runtime = createRuntime({
       calls,
-      inspections: [npmGlobalPaseoInstall("0.1.15"), npmGlobalPaseoInstall("0.1.96")],
+      inspections: [npmGlobalAlpInstall("0.1.15"), npmGlobalAlpInstall("0.1.96")],
     });
 
     const { result, phases } = await runUpdate({ runtime });
@@ -200,7 +197,7 @@ describe("DaemonSelfUpdater", () => {
     const calls: RuntimeCall[] = [];
     const runtime = createRuntime({
       calls,
-      inspections: [npmGlobalPaseoInstall("0.1.15")],
+      inspections: [npmGlobalAlpInstall("0.1.15")],
     });
 
     const { result } = await runUpdate({ runtime, daemonVersion: "0.1.96" });
@@ -219,7 +216,7 @@ describe("DaemonSelfUpdater", () => {
     const runtime = createRuntime({
       calls,
       currentServerPackageRoot: sourceServerPackageRoot,
-      inspections: [npmGlobalPaseoInstall("0.1.15")],
+      inspections: [npmGlobalAlpInstall("0.1.15")],
     });
 
     const { result } = await runUpdate({ runtime });
@@ -234,7 +231,7 @@ describe("DaemonSelfUpdater", () => {
 
   test("does not update linked global installs", async () => {
     const runtime = createRuntime({
-      inspections: [npmGlobalPaseoInstall("0.1.15", { linked: true })],
+      inspections: [npmGlobalAlpInstall("0.1.15", { linked: true })],
     });
 
     const { result } = await runUpdate({ runtime });
@@ -258,7 +255,7 @@ describe("DaemonSelfUpdater", () => {
       npm: {
         async inspect() {
           calls.push("inspect");
-          return npmGlobalPaseoInstall("0.1.15");
+          return npmGlobalAlpInstall("0.1.15");
         },
         async installLatest() {
           calls.push("installLatest");

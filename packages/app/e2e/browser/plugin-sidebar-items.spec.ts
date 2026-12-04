@@ -31,7 +31,7 @@ import { installUsageReportsFixture } from "../support/helpers/usage-reports";
 import { claudeAndCodexReports } from "../support/helpers/usage-sidebar-item";
 import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
 
-const APP_SETTINGS_KEY = "@paseo:app-settings";
+const APP_SETTINGS_KEY = "@alp:app-settings";
 
 /** Set ALP_QA_SCREENSHOT_DIR to keep QA screenshots of each state. */
 async function qaScreenshot(page: Page, name: string, area?: Locator) {

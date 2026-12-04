@@ -160,10 +160,10 @@ export default function contribute(server) {
   composerMetadata: async ({ page }, provide) => {
     const client = await connectNewWorkspaceDaemonClient();
     const previous = await client.getDaemonConfig();
-    const directory = await mkdtemp(path.join(tmpdir(), "paseo-composer-metadata-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-composer-metadata-"));
     try {
       await writeFile(
-        path.join(directory, "paseo-plugin.json"),
+        path.join(directory, "alp-plugin.json"),
         JSON.stringify({ id: "composer-metadata", requirements: pluginRequirements }),
       );
       await writeFile(

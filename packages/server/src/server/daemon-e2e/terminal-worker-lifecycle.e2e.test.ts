@@ -155,7 +155,7 @@ async function connect(harness: Harness): Promise<DaemonClient> {
   }, "cannot connect to the daemon");
 }
 
-// A plain `paseo daemon stop`: SIGTERM on POSIX, the shutdown RPC where there is no signal
+// A plain `alp daemon stop`: SIGTERM on POSIX, the shutdown RPC where there is no signal
 // for it (Windows refuses a graceful stop without one).
 async function stopDaemon(harness: Harness): Promise<void> {
   await stopDaemonInstance(harness.home, {
@@ -349,7 +349,7 @@ afterEach(async () => {
         }
       }
     }
-    await reapTerminalWorkers({ paseoHome: harness.home, gracefulMs: 0 }).catch(() => undefined);
+    await reapTerminalWorkers({ alpHome: harness.home, gracefulMs: 0 }).catch(() => undefined);
     rmSync(harness.home, { recursive: true, force: true });
   }
   for (const pid of extraPids) {
@@ -590,7 +590,7 @@ describe("terminals when the daemon stops", { timeout: 240_000 }, () => {
       recordId: "stale-record",
       pid: reused.pid!,
       socketPath: resolveTerminalWorkerSocketPath({
-        paseoHome: harness.home,
+        alpHome: harness.home,
         workerPid: reused.pid!,
         recordId: "stale-record",
       }),
@@ -617,7 +617,7 @@ describe("terminals when the daemon stops", { timeout: 240_000 }, () => {
       recordId: "stale-record",
       pid: reused.pid!,
       socketPath: resolveTerminalWorkerSocketPath({
-        paseoHome: harness.home,
+        alpHome: harness.home,
         workerPid: reused.pid!,
         recordId: "stale-record",
       }),
@@ -646,15 +646,15 @@ describe("a worker launched from its own copy", { timeout: 240_000 }, () => {
       createRequire(import.meta.url).resolve("node-pty/package.json"),
     );
     const entry = prepareTerminalWorkerRuntime({
-      paseoHome: home,
-      paseoVersion: "0.0.0-copy",
+      alpHome: home,
+      alpVersion: "0.0.0-copy",
       bundleDirectory,
       nodePtyDirectory,
     });
 
     const launched = await launchTerminalWorker({
-      paseoHome: home,
-      paseoVersion: "0.0.0-copy",
+      alpHome: home,
+      alpVersion: "0.0.0-copy",
       entry,
     });
     extraPids.add(launched.record.pid);
@@ -665,7 +665,7 @@ describe("a worker launched from its own copy", { timeout: 240_000 }, () => {
         secret: launched.record.secret,
       }),
       closeTerminals: async () => {
-        await reapTerminalWorkers({ paseoHome: home });
+        await reapTerminalWorkers({ alpHome: home });
       },
     });
     try {

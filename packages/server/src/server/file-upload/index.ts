@@ -20,13 +20,13 @@ export interface ResolvedUploadedImageFile {
 
 /**
  * Reads an uploaded image from disk after proving its canonical realpath is strictly
- * inside `join(paseoHome, "uploads")` and that the opened target is a bounded regular file.
+ * inside `join(alpHome, "uploads")` and that the opened target is a bounded regular file.
  */
 export async function readUploadedImageFile(input: {
-  paseoHome: string;
+  alpHome: string;
   uploadedImage: UploadedImage;
 }): Promise<ResolvedUploadedImageFile> {
-  const uploadsRootPath = join(input.paseoHome, "uploads");
+  const uploadsRootPath = join(input.alpHome, "uploads");
   let uploadsRoot: string;
   try {
     uploadsRoot = await realpath(uploadsRootPath);
@@ -77,7 +77,7 @@ export async function readUploadedImageFile(input: {
 
 /** Saves an image a client sent inline, so records can name the file instead of its bytes. */
 export async function writeUploadedImage(input: {
-  paseoHome: string;
+  alpHome: string;
   data: string;
   mimeType: string;
 }): Promise<UploadedFileAttachment & { role: "image" }> {
@@ -85,7 +85,7 @@ export async function writeUploadedImage(input: {
   const id = `upload_${randomUUID()}`;
   const subtype = input.mimeType.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
   const fileName = `image.${subtype}`;
-  const directory = join(input.paseoHome, "uploads", id);
+  const directory = join(input.alpHome, "uploads", id);
   const path = join(directory, fileName);
   await mkdir(directory, { recursive: true });
   await writeFile(path, bytes);
@@ -101,7 +101,7 @@ export async function writeUploadedImage(input: {
 }
 
 interface FileUploadStoreOptions {
-  paseoHome: string;
+  alpHome: string;
   staleUploadTimeoutMs?: number;
 }
 
@@ -125,13 +125,13 @@ interface PendingUpload {
 export class FileUploadStore {
   private static readonly defaultStaleUploadTimeoutMs = 10 * 60 * 1000;
 
-  private readonly paseoHome: string;
+  private readonly alpHome: string;
   private readonly staleUploadTimeoutMs: number;
   private readonly defaultSource = {};
   private readonly pending = new Map<object, Map<string, PendingUpload>>();
 
   constructor(options: FileUploadStoreOptions) {
-    this.paseoHome = options.paseoHome;
+    this.alpHome = options.alpHome;
     this.staleUploadTimeoutMs =
       options.staleUploadTimeoutMs ?? FileUploadStore.defaultStaleUploadTimeoutMs;
   }
@@ -145,7 +145,7 @@ export class FileUploadStore {
     if (existingUpload) void this.cancel(existingUpload).catch(() => {});
     const fileName = sanitizeFileName(request.fileName);
     const id = `upload_${randomUUID()}`;
-    const uploadDir = join(this.paseoHome, "uploads", id);
+    const uploadDir = join(this.alpHome, "uploads", id);
     const upload: PendingUpload = {
       requestId: request.requestId,
       id,
@@ -217,7 +217,7 @@ export class FileUploadStore {
   }
 
   private async startWriting(upload: PendingUpload): Promise<void> {
-    await mkdir(join(this.paseoHome, "uploads", upload.id), { recursive: true });
+    await mkdir(join(this.alpHome, "uploads", upload.id), { recursive: true });
     await writeFile(upload.path, new Uint8Array());
     upload.started = true;
   }
@@ -290,7 +290,7 @@ export class FileUploadStore {
   }
 
   private async removeUploadDirectory(upload: PendingUpload): Promise<void> {
-    await rm(join(this.paseoHome, "uploads", upload.id), { recursive: true, force: true });
+    await rm(join(this.alpHome, "uploads", upload.id), { recursive: true, force: true });
   }
 }
 

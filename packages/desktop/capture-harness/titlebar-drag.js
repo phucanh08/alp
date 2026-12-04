@@ -72,7 +72,7 @@ ${button("window-toggle", "position:absolute;left:10px;top:6px;width:60px;height
     </div>
   </div>
 </div>
-<div id="paseo-browser-resident-webviews" style="position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:visible;pointer-events:none;z-index:0"></div>
+<div id="alp-browser-resident-webviews" style="position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:visible;pointer-events:none;z-index:0"></div>
 <div id="overlay-root" style="position:fixed;inset:0;pointer-events:none;z-index:9999">
   ${button("portal-btn", "position:fixed;left:460px;top:6px;width:60px;height:24px;pointer-events:auto")}
 </div>
@@ -86,9 +86,9 @@ ${button("window-toggle", "position:absolute;left:10px;top:6px;width:60px;height
     setScroll(value) { document.getElementById("scroller").scrollTop = value; return this.snapshot(); },
     parkBrowserTab() {
       return new Promise((resolve) => {
-        const host = document.getElementById("paseo-browser-resident-webviews");
+        const host = document.getElementById("alp-browser-resident-webviews");
         const surface = document.createElement("div");
-        surface.setAttribute("data-paseo-browser-surface", "parked-tab");
+        surface.setAttribute("data-alp-browser-surface", "parked-tab");
         surface.setAttribute("aria-hidden", "true");
         surface.setAttribute("inert", "");
         surface.setAttribute("tabindex", "-1");

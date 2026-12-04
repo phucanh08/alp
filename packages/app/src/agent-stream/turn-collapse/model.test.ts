@@ -187,7 +187,7 @@ describe("collapseTurns", () => {
     expect(result.summaryRowsByHostId.get("u1")?.tools).toMatchObject({
       commandCount: 1,
       otherToolCount: 0,
-      paseoActions: { "Created agent": 1 },
+      alpActions: { "Created agent": 1 },
     });
   });
 

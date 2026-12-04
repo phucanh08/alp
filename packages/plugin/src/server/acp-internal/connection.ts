@@ -99,8 +99,8 @@ function readPluginPackageVersion(): string {
 }
 
 const DEFAULT_CLIENT_INFO: ProviderClientInfo = {
-  name: "paseo",
-  title: "Paseo",
+  name: "alp",
+  title: "Alp",
   version: readPluginPackageVersion(),
 };
 
@@ -221,7 +221,7 @@ export async function createAcpProviderConnection(
       input = parseProviderInput(input);
       validateAdmission(input, { capabilities, sessions });
       if (input.type === "request.cancel") {
-        cancellable.get(input.requestId)?.abort(new Error("Paseo canceled the request"));
+        cancellable.get(input.requestId)?.abort(new Error("Alp canceled the request"));
         return;
       }
       const admitted = input;
@@ -2496,7 +2496,7 @@ class AcpRuntime {
     }
     const turnFailure = this.evaluateTurnEnd(active, stopReason);
     if (turnFailure) {
-      // Steers Paseo already accepted are still queued behind this one. Report this reply and
+      // Steers Alp already accepted are still queued behind this one. Report this reply and
       // let the last one settle the turn.
       if (active.wirePromptsInFlight > 1) {
         this.emitSteerFailure(clientMessageId, turnFailure.error.message);
@@ -2731,10 +2731,10 @@ function ownConnectorStream(source: Stream): {
     async close(options?: { force?: boolean; timeoutMs?: number }) {
       if (!closing) {
         const closeWrite = options?.force
-          ? writer.abort(new Error("Paseo aborted the ACP connector"))
+          ? writer.abort(new Error("Alp aborted the ACP connector"))
           : writer.close();
         closing = Promise.allSettled([
-          reader.cancel(new Error("Paseo closed the ACP connector")),
+          reader.cancel(new Error("Alp closed the ACP connector")),
           closeWrite,
         ]).then((results) => {
           if (options?.timeoutMs === undefined) return undefined;

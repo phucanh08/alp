@@ -5,7 +5,7 @@ import {
   validateDaemonInstallOrigin,
   type DaemonInstallOriginRuntime,
 } from "./install-origin.js";
-import { npmGlobalPaseoCli, type NpmGlobalPaseoCli } from "./npm-global-cli.js";
+import { npmGlobalAlpCli, type NpmGlobalAlpCli } from "./npm-global-cli.js";
 
 export type DaemonSelfUpdatePhase = "starting" | "downloading" | "installing" | "complete";
 
@@ -28,7 +28,7 @@ export interface DaemonSelfUpdateLogger {
 }
 
 export interface DaemonSelfUpdateRuntime {
-  npm: NpmGlobalPaseoCli;
+  npm: NpmGlobalAlpCli;
   installOrigin: DaemonInstallOriginRuntime;
 }
 
@@ -46,14 +46,14 @@ const SELF_UPDATE_DISABLED_ERROR =
 
 const defaultRuntime: DaemonSelfUpdateRuntime = {
   npm: {
-    inspect: (options) => npmGlobalPaseoCli.inspect(options),
+    inspect: (options) => npmGlobalAlpCli.inspect(options),
     installLatest: async () => ({ exitCode: 1, stdout: "", stderr: SELF_UPDATE_DISABLED_ERROR }),
   },
   installOrigin: daemonInstallOriginRuntime,
 };
 
 const DESKTOP_MANAGED_UPDATE_ERROR =
-  "This daemon is managed by Paseo Desktop. Update Paseo Desktop on the host.";
+  "This daemon is managed by Alp Desktop. Update Alp Desktop on the host.";
 
 export class DaemonSelfUpdater {
   private inProgress = false;

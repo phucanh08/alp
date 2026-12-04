@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "vitest";
 import type { AgentClient, AgentSession } from "../agent/agent-sdk-types.js";
 import { createTestAgentClient } from "../test-utils/fake-agent-client.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 function deferred() {
   let resolve!: () => void;
@@ -17,7 +17,7 @@ function deferred() {
 
 const artifactRoot = path.resolve(".artifacts");
 mkdirSync(artifactRoot, { recursive: true });
-const resources: { daemon: TestPaseoDaemon; clients: DaemonClient[]; cwd: string }[] = [];
+const resources: { daemon: TestAlpDaemon; clients: DaemonClient[]; cwd: string }[] = [];
 const releases: (() => void)[] = [];
 afterEach(async () => {
   releases.splice(0).forEach((release) => release());
@@ -63,7 +63,7 @@ function heldHistoryProvider() {
 
 async function setup(provider: AgentClient, agentId?: string, appVersions = ["0.14.0", "0.14.0"]) {
   const cwd = mkdtempSync(path.join(artifactRoot, "concurrent-refresh-"));
-  const daemon = await createTestPaseoDaemon({ agentClients: { claude: provider } });
+  const daemon = await createTestAlpDaemon({ agentClients: { claude: provider } });
   const clients = appVersions.map(
     (appVersion) => new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws`, appVersion }),
   );
@@ -165,7 +165,7 @@ test("a legacy caller restores its workspace when joining a modern refresh", asy
     "git",
     [
       "-c",
-      "user.name=Paseo Test",
+      "user.name=Alp Test",
       "-c",
       "user.email=test@example.com",
       "-c",

@@ -512,7 +512,7 @@ const timelineStores: Array<[string, () => TimelineStore]> = [
   [
     "sqlite",
     () => {
-      const dir = mkdtempSync(join(tmpdir(), "paseo-sync-timeline-"));
+      const dir = mkdtempSync(join(tmpdir(), "alp-sync-timeline-"));
       cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
       return openSqliteTimelineStore(join(dir, "timeline.sqlite"));
     },
@@ -606,7 +606,7 @@ describe.each(timelineStores)("proof: chat timeline over %s storage", (_name, op
 });
 
 test("proof: a SQLite timeline keeps its epoch across a restart and answers old cursors with changes", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "paseo-sync-restart-"));
+  const dir = mkdtempSync(join(tmpdir(), "alp-sync-restart-"));
   const path = join(dir, "timeline.sqlite");
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   const before = openSqliteTimelineStore(path);

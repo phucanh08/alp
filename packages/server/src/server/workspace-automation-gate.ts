@@ -1,5 +1,5 @@
 import { createRealpathAwarePathMatcher } from "../utils/path.js";
-import { setPaseoWorktreeUntrustedSource } from "../utils/worktree-metadata.js";
+import { setAlpWorktreeUntrustedSource } from "../utils/worktree-metadata.js";
 import type { WorkspaceRegistry } from "./workspace-registry.js";
 
 export interface UntrustedWorkspaceSource {
@@ -60,7 +60,7 @@ export async function clearWorkspaceAutomationBlock(
   const checkoutPath = options?.checkoutPath ?? target.worktreeRoot ?? target.cwd;
   // Clear checkout metadata before mutating workspace records so a failed metadata
   // write surfaces an error and leaves workspace records intact to retry approval.
-  let cleared = await setPaseoWorktreeUntrustedSource(checkoutPath, null);
+  let cleared = await setAlpWorktreeUntrustedSource(checkoutPath, null);
   const timestamp = new Date().toISOString();
   const matchesCheckout = createRealpathAwarePathMatcher(checkoutPath);
   for (const candidate of allWorkspaces) {

@@ -1,6 +1,6 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
-import type { ProcessEnvRecord } from "./paseo-env.js";
+import type { ProcessEnvRecord } from "./alp-env.js";
 import { runGitCommand, type RunGitCommand } from "../utils/run-git-command.js";
 
 const HEADLESS_DBUS_SESSION_BUS_ADDRESS = "unix:path=/dev/null";

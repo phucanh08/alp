@@ -135,7 +135,7 @@ function disabledBuiltinsOverrides() {
 
 describe("respectful ACP probing", () => {
   test("plugin ACP on_demand coalesces across 3 workspaces (1 spawn), hydrates from disk on restart (0 spawns), and re-discovers when binary changes", async () => {
-    const dir = await createTempDir("paseo-acp-ondemand-");
+    const dir = await createTempDir("alp-acp-ondemand-");
     const logFile = path.join(dir, "trace.ndjson");
     const cachePath = path.join(dir, "cache", "provider-catalogs.json");
     const binary = await createFakeAcpExecutable({
@@ -188,8 +188,8 @@ describe("respectful ACP probing", () => {
       );
       expect(initializeCall?.params).toMatchObject({
         clientInfo: {
-          name: "paseo",
-          title: "Paseo",
+          name: "alp",
+          title: "Alp",
           version: resolveDaemonVersion(import.meta.url),
         },
       });
@@ -245,7 +245,7 @@ describe("respectful ACP probing", () => {
   });
 
   test("installed binary failing status() surfaces actionable error instead of Not installed, with 0 ACP spawns", async () => {
-    const dir = await createTempDir("paseo-acp-status-err-");
+    const dir = await createTempDir("alp-acp-status-err-");
     const logFile = path.join(dir, "trace.ndjson");
     const cachePath = path.join(dir, "cache", "provider-catalogs.json");
     const binary = await createFakeAcpExecutable({
@@ -290,7 +290,7 @@ describe("respectful ACP probing", () => {
   });
 
   test("core server GenericACPAgentClient defaults to on_demand, global cache key, and real clientInfo", async () => {
-    const dir = await createTempDir("paseo-core-acp-");
+    const dir = await createTempDir("alp-core-acp-");
     const logFile = path.join(dir, "trace.ndjson");
     const cachePath = path.join(dir, "cache", "provider-catalogs.json");
     const binary = await createFakeAcpExecutable({
@@ -350,8 +350,8 @@ describe("respectful ACP probing", () => {
       const init = events.find((event) => event.kind === "rpc" && event.method === "initialize");
       expect(init?.params).toMatchObject({
         clientInfo: {
-          name: "paseo",
-          title: "Paseo",
+          name: "alp",
+          title: "Alp",
           version: resolveDaemonVersion(import.meta.url),
         },
       });
@@ -361,7 +361,7 @@ describe("respectful ACP probing", () => {
   });
 
   test("workspaceOnlyCatalog (hoplite-style) skips global session/new and discovers per workspace on demand", async () => {
-    const dir = await createTempDir("paseo-acp-hoplite-");
+    const dir = await createTempDir("alp-acp-hoplite-");
     const logFile = path.join(dir, "trace.ndjson");
     const cachePath = path.join(dir, "cache", "provider-catalogs.json");
     const binary = await createFakeAcpExecutable({
@@ -416,7 +416,7 @@ describe("respectful ACP probing", () => {
   });
 
   test("applies updated additionalModels and replacement models after restart without re-spawning ACP", async () => {
-    const dir = await createTempDir("paseo-acp-overlay-");
+    const dir = await createTempDir("alp-acp-overlay-");
     const logFile = path.join(dir, "trace.ndjson");
     const cachePath = path.join(dir, "cache", "provider-catalogs.json");
     const binary = await createFakeAcpExecutable({

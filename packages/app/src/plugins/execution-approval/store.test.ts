@@ -198,13 +198,13 @@ describe("PluginExecutionApprovals", () => {
 
   it("fails closed and clears corrupt persisted data", async () => {
     const storage = new MemoryStorage();
-    storage.values.set("@paseo:plugin-execution-approvals", "{not valid json");
+    storage.values.set("@alp:plugin-execution-approvals", "{not valid json");
     const approvals = new PluginExecutionApprovals(storage);
     await approvals.load();
 
     expect(approvals.isHydrated()).toBe(true);
     expect(approvals.isApproved("host-a", "alpha")).toBe(false);
-    expect(storage.values.has("@paseo:plugin-execution-approvals")).toBe(false);
+    expect(storage.values.has("@alp:plugin-execution-approvals")).toBe(false);
   });
 
   it("preserves mutations made while storage hydration is still in flight", async () => {
@@ -332,22 +332,22 @@ describe("PluginExecutionApprovals", () => {
   it("fails closed on corrupt bypass storage and preserves pre-hydration bypass edits", async () => {
     const storage = new MemoryStorage();
     storage.values.set(
-      "@paseo:plugin-execution-approvals",
+      "@alp:plugin-execution-approvals",
       JSON.stringify({ "host-a": { alpha: "approved" } }),
     );
-    storage.values.set("@paseo:plugin-execution-approval-bypass", "{bad json");
+    storage.values.set("@alp:plugin-execution-approval-bypass", "{bad json");
 
     const approvals = new PluginExecutionApprovals(storage);
     await approvals.load();
     expect(approvals.isBypassEnabled()).toBe(false);
     expect(approvals.isApproved("host-a", "alpha")).toBe(true);
-    expect(storage.values.has("@paseo:plugin-execution-approval-bypass")).toBe(false);
+    expect(storage.values.has("@alp:plugin-execution-approval-bypass")).toBe(false);
 
     // Pre-hydration toggle wins over older stored value.
     const deferred = Promise.withResolvers<string | null>();
     const asyncStorage: PluginExecutionApprovalStorage = {
       getItem: async (key) =>
-        key === "@paseo:plugin-execution-approval-bypass" ? deferred.promise : null,
+        key === "@alp:plugin-execution-approval-bypass" ? deferred.promise : null,
       setItem: async () => undefined,
       removeItem: async () => undefined,
     };
@@ -390,7 +390,7 @@ describe("PluginExecutionApprovals", () => {
     failSet = false;
     await expect(approvals.setBypassEnabled(true)).resolves.toBeUndefined();
     expect(approvals.isBypassEnabled()).toBe(true);
-    expect(values.get("@paseo:plugin-execution-approval-bypass")).toBe("true");
+    expect(values.get("@alp:plugin-execution-approval-bypass")).toBe("true");
 
     // Turning OFF enforces fail-closed in memory even when removeItem fails, and surfaces the error for retry.
     await expect(approvals.setBypassEnabled(false)).rejects.toThrow("io error");
@@ -402,6 +402,6 @@ describe("PluginExecutionApprovals", () => {
     failRemove = false;
     await expect(approvals.setBypassEnabled(false)).resolves.toBeUndefined();
     expect(approvals.isBypassDisableUnsaved()).toBe(false);
-    expect(values.has("@paseo:plugin-execution-approval-bypass")).toBe(false);
+    expect(values.has("@alp:plugin-execution-approval-bypass")).toBe(false);
   });
 });

@@ -36,7 +36,7 @@ interface CleanupTask {
 }
 
 const cleanupTasks: CleanupTask[] = [];
-const APP_SETTINGS_KEY = "@paseo:app-settings";
+const APP_SETTINGS_KEY = "@alp:app-settings";
 
 function changesTree(page: Page) {
   return page.getByTestId("changes-file-tree").filter({ visible: true });
@@ -89,7 +89,7 @@ async function failNextDiscardRequest(page: Page): Promise<void> {
   });
 }
 
-const CHANGES_PREFERENCES_KEY = "@paseo:changes-preferences";
+const CHANGES_PREFERENCES_KEY = "@alp:changes-preferences";
 
 const BEFORE = `import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -653,7 +653,7 @@ test("Changes shows the base as text on a host without the base-branch capabilit
   expect(baseRequests).toBe(0);
 });
 
-test("Changes shows no base on a checkout that is not a Paseo worktree", async ({ page }) => {
+test("Changes shows no base on a checkout that is not a Alp worktree", async ({ page }) => {
   const workspace = await createWorkspaceWithCommittedDiff();
   await openWorkspaceChangesSurface(page, workspace);
   const header = page.getByTestId("changes-repository-header").filter({ visible: true });
@@ -2104,7 +2104,7 @@ async function holdBrowserFontLoads(page: Page): Promise<void> {
       },
     });
     Object.assign(window, {
-      __releasePaseoDiffFontLoads() {
+      __releaseAlpDiffFontLoads() {
         released = true;
         for (const release of pending.splice(0)) release();
       },
@@ -2115,8 +2115,8 @@ async function holdBrowserFontLoads(page: Page): Promise<void> {
 async function releaseBrowserFontLoads(page: Page): Promise<void> {
   await page.evaluate(() => {
     (
-      window as typeof window & { __releasePaseoDiffFontLoads: () => void }
-    ).__releasePaseoDiffFontLoads();
+      window as typeof window & { __releaseAlpDiffFontLoads: () => void }
+    ).__releaseAlpDiffFontLoads();
   });
 }
 
@@ -2290,7 +2290,7 @@ function commitSubjects(repoPath: string, revision: string): string[] {
   return log.trim().split("\n");
 }
 
-// Paseo fetches only origin in the background, so the checkout learns about another remote's
+// Alp fetches only origin in the background, so the checkout learns about another remote's
 // commits when the user fetches it.
 function fetchRemote(workspace: RemoteWorkspace, remoteName: string): void {
   execFileSync("git", ["fetch", "--quiet", remoteName], { cwd: workspace.repoPath });
@@ -2308,7 +2308,7 @@ function pushTeammateCommits(workspace: RemoteWorkspace, subjects: string[]): vo
           "-c",
           "user.name=Teammate",
           "-c",
-          "user.email=teammate@paseo.test",
+          "user.email=teammate@alp.test",
           "-c",
           "commit.gpgsign=false",
           "commit",

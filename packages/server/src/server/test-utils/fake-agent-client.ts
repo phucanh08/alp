@@ -407,7 +407,7 @@ class FakeAgentSession implements AgentSession {
     this.historyEvents = options.historyEvents;
     this.historyPath = path.join(
       tmpdir(),
-      "paseo-fake-provider-history",
+      "alp-fake-provider-history",
       this.providerName,
       `${this.id}.jsonl`,
     );

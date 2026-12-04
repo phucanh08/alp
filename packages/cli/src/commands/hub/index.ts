@@ -52,7 +52,7 @@ function productionEnvironment(): HubCommandEnvironment {
 
 export function createHubCommand(overrides: Partial<HubCommandEnvironment> = {}): Command {
   const environment = { ...productionEnvironment(), ...overrides };
-  const hub = addHubResolutionHelp(new Command("hub").description("Manage Paseo Hub"));
+  const hub = addHubResolutionHelp(new Command("hub").description("Manage Alp Hub"));
 
   addHubLoginCommand(hub, {
     env: environment.env,

@@ -15,7 +15,7 @@ interface PendingContentBlock {
 }
 
 // Pi and OMP identify every streamed content block with `contentIndex` and may emit deltas for
-// an earlier index after a later block has already started. Paseo's timeline is append-only, so
+// an earlier index after a later block has already started. Alp's timeline is append-only, so
 // later blocks wait behind active earlier text/thinking blocks until those earlier blocks end
 // (or the message/turn finishes). Non-streamed entries and tool-call blocks are not tracked as
 // blockers so they never stall later text.

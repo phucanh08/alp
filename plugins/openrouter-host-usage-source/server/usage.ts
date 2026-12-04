@@ -1,4 +1,4 @@
-// Adapted from kiawin/paseo-openrouter-usage. See LICENSE.
+// Adapted from kiawin/alp-openrouter-usage. See LICENSE.
 import {
   balanceToneFromRemaining,
   unavailable,

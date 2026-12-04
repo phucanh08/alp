@@ -41,32 +41,32 @@ function createFakeMacBundle(options: {
   root: string;
   shimPath: string;
 } {
-  const root = mkdtempSync(join(tmpdir(), "paseo-cli-shim-test-"));
-  const appPath = join(root, "Paseo.app");
+  const root = mkdtempSync(join(tmpdir(), "alp-cli-shim-test-"));
+  const appPath = join(root, "Alp.app");
   const contentsPath = join(appPath, "Contents");
   const resourcesPath = join(contentsPath, "Resources");
-  const shimPath = join(resourcesPath, "bin", "paseo");
-  const mainPath = join(contentsPath, "MacOS", "Paseo");
+  const shimPath = join(resourcesPath, "bin", "alp");
+  const mainPath = join(contentsPath, "MacOS", "Alp");
   const genericHelperPath = join(
     contentsPath,
     "Frameworks",
-    "Paseo Helper.app",
+    "Alp Helper.app",
     "Contents",
     "MacOS",
-    "Paseo Helper",
+    "Alp Helper",
   );
   const pluginHelperPath = join(
     contentsPath,
     "Frameworks",
-    "Paseo Helper (Plugin).app",
+    "Alp Helper (Plugin).app",
     "Contents",
     "MacOS",
-    "Paseo Helper (Plugin)",
+    "Alp Helper (Plugin)",
   );
 
   mkdirSync(dirname(shimPath), { recursive: true });
   mkdirSync(dirname(mainPath), { recursive: true });
-  copyFileSync(join(packageRoot, "bin", "paseo"), shimPath);
+  copyFileSync(join(packageRoot, "bin", "alp"), shimPath);
   chmodSync(shimPath, 0o755);
 
   writeExecutable(mainPath, "#!/bin/sh\necho main-executable\n");
@@ -149,11 +149,11 @@ describe("desktop packaging", () => {
     expect(runtimeTrace).toContain('"packages/server/dist/server/skills/**"');
   });
 
-  it("registers Paseo agent links with the operating system", () => {
+  it("registers Alp agent links with the operating system", () => {
     const config = readFileSync(join(packageRoot, "electron-builder.yml"), "utf8");
 
-    expect(config).toContain("name: Paseo agent link");
-    expect(config).toContain("- paseo");
+    expect(config).toContain("name: Alp agent link");
+    expect(config).toContain("- alp");
   });
 
   // electron-builder packs production dependencies declared in package.json into
@@ -207,7 +207,7 @@ describe("desktop packaging", () => {
       const result = spawnSync(bundle.shimPath, ["--version"], { encoding: "utf8" });
 
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain("Bundled Paseo Helper (Plugin) executable not found");
+      expect(result.stderr).toContain("Bundled Alp Helper (Plugin) executable not found");
       expect(result.stdout).not.toContain("main-executable");
       expect(result.stdout).not.toContain("generic-helper-executable");
     } finally {
@@ -274,7 +274,7 @@ describe("desktop packaging", () => {
 
     expect(macSign.default).toBe(macSign.sign);
 
-    const appPath = "/tmp/release/mac-arm64/Paseo.app";
+    const appPath = "/tmp/release/mac-arm64/Alp.app";
     const appPlist = join(packageRoot, "build", "entitlements.mac.plist");
     const inheritPlist = join(packageRoot, "build", "entitlements.mac.inherit.plist");
     const loginHelperPlist = join(packageRoot, "build", "entitlements.mac.login.plist");
@@ -328,31 +328,31 @@ describe("desktop packaging", () => {
       entitlements: appPlist,
     });
 
-    expect(forFile("Contents/Frameworks/Paseo Helper (Plugin).app")).toEqual({
+    expect(forFile("Contents/Frameworks/Alp Helper (Plugin).app")).toEqual({
       hardenedRuntime: true,
       timestamp: "http://timestamp.apple.com/ts01",
       additionalArguments: ["--strict"],
       entitlements: macSign.PLUGIN_HELPER_ENTITLEMENTS_PATH,
     });
     expect(
-      forFile("Contents/Frameworks/Paseo Helper (Plugin).app/Contents/MacOS/Paseo Helper (Plugin)")
+      forFile("Contents/Frameworks/Alp Helper (Plugin).app/Contents/MacOS/Alp Helper (Plugin)")
         .entitlements,
     ).toBe(macSign.PLUGIN_HELPER_ENTITLEMENTS_PATH);
 
     for (const libraryValidatedPath of [
-      "Contents/Frameworks/Paseo Helper.app",
-      "Contents/Frameworks/Paseo Helper.app/Contents/MacOS/Paseo Helper",
-      "Contents/Frameworks/Paseo Helper (GPU).app",
-      "Contents/Frameworks/Paseo Helper (GPU).app/Contents/MacOS/Paseo Helper (GPU)",
-      "Contents/Frameworks/Paseo Helper (Renderer).app",
-      "Contents/Frameworks/Paseo Helper (Renderer).app/Contents/MacOS/Paseo Helper (Renderer)",
+      "Contents/Frameworks/Alp Helper.app",
+      "Contents/Frameworks/Alp Helper.app/Contents/MacOS/Alp Helper",
+      "Contents/Frameworks/Alp Helper (GPU).app",
+      "Contents/Frameworks/Alp Helper (GPU).app/Contents/MacOS/Alp Helper (GPU)",
+      "Contents/Frameworks/Alp Helper (Renderer).app",
+      "Contents/Frameworks/Alp Helper (Renderer).app/Contents/MacOS/Alp Helper (Renderer)",
       "Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt",
-      "Contents/Resources/app.asar.unpacked/Paseo Helper (Plugin).app/Contents/MacOS/fake",
+      "Contents/Resources/app.asar.unpacked/Alp Helper (Plugin).app/Contents/MacOS/fake",
     ]) {
       expect(forFile(libraryValidatedPath).entitlements, libraryValidatedPath).toBe(inheritPlist);
     }
 
-    expect(forFile("Contents/Library/LoginItems/Paseo Login Helper.app").entitlements).toBe(
+    expect(forFile("Contents/Library/LoginItems/Alp Login Helper.app").entitlements).toBe(
       loginHelperPlist,
     );
 
@@ -383,26 +383,26 @@ describe("desktop packaging", () => {
       ) => void;
     };
 
-    const root = mkdtempSync(join(tmpdir(), "paseo-darwin-smoke-test-"));
+    const root = mkdtempSync(join(tmpdir(), "alp-darwin-smoke-test-"));
     try {
-      const appPath = join(root, "Paseo.app");
+      const appPath = join(root, "Alp.app");
       const pluginHelperExe = join(
         appPath,
         "Contents",
         "Frameworks",
-        "Paseo Helper (Plugin).app",
+        "Alp Helper (Plugin).app",
         "Contents",
         "MacOS",
-        "Paseo Helper (Plugin)",
+        "Alp Helper (Plugin)",
       );
       const genericHelperExe = join(
         appPath,
         "Contents",
         "Frameworks",
-        "Paseo Helper.app",
+        "Alp Helper.app",
         "Contents",
         "MacOS",
-        "Paseo Helper",
+        "Alp Helper",
       );
       const bundledAddon = join(
         appPath,
@@ -428,19 +428,19 @@ describe("desktop packaging", () => {
       const entitlementsByPath = new Map<string, string>([
         [appPath, readFileSync(join(packageRoot, "build", "entitlements.mac.plist"), "utf8")],
         [
-          join(appPath, "Contents", "Frameworks", "Paseo Helper.app"),
+          join(appPath, "Contents", "Frameworks", "Alp Helper.app"),
           readFileSync(join(packageRoot, "build", "entitlements.mac.inherit.plist"), "utf8"),
         ],
         [
-          join(appPath, "Contents", "Frameworks", "Paseo Helper (GPU).app"),
+          join(appPath, "Contents", "Frameworks", "Alp Helper (GPU).app"),
           readFileSync(join(packageRoot, "build", "entitlements.mac.inherit.plist"), "utf8"),
         ],
         [
-          join(appPath, "Contents", "Frameworks", "Paseo Helper (Renderer).app"),
+          join(appPath, "Contents", "Frameworks", "Alp Helper (Renderer).app"),
           readFileSync(join(packageRoot, "build", "entitlements.mac.inherit.plist"), "utf8"),
         ],
         [
-          join(appPath, "Contents", "Frameworks", "Paseo Helper (Plugin).app"),
+          join(appPath, "Contents", "Frameworks", "Alp Helper (Plugin).app"),
           readFileSync(join(packageRoot, "build", "entitlements.mac.plugin.plist"), "utf8"),
         ],
       ]);
@@ -551,10 +551,10 @@ describe("desktop packaging", () => {
           arch: "arm64",
           log: () => {},
           spawnSync: createFakeSpawn({
-            missingRuntimeFlagFor: join(appPath, "Contents", "Frameworks", "Paseo Helper.app"),
+            missingRuntimeFlagFor: join(appPath, "Contents", "Frameworks", "Alp Helper.app"),
           }),
         }),
-      ).toThrow(/Expected Hardened Runtime flag on Paseo Helper\.app/);
+      ).toThrow(/Expected Hardened Runtime flag on Alp Helper\.app/);
 
       const badEntitlements = new Map(entitlementsByPath);
       badEntitlements.set(
@@ -568,7 +568,7 @@ describe("desktop packaging", () => {
           log: () => {},
           spawnSync: createFakeSpawn({ entitlementsOverride: badEntitlements }),
         }),
-      ).toThrow(/Unexpected macOS entitlements on Paseo\.app/);
+      ).toThrow(/Unexpected macOS entitlements on Alp\.app/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

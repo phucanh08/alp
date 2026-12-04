@@ -4,7 +4,7 @@ import { filePanelTitle } from "@/file-panels/choice/presentation";
 import { i18n } from "@/i18n/i18next";
 import { createPluginHosts } from "./hosts";
 import type { DaemonClient } from "@alp/client/internal/daemon-client";
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 import { expect, test } from "vitest";
 import { PluginRegistry } from "./registry";
 
@@ -36,13 +36,13 @@ function registry(
     subscribe: () => () => {},
   },
 ) {
-  const setupClients = new Map<string, PaseoApi>();
+  const setupClients = new Map<string, AlpApi>();
   const plugins = new PluginRegistry({
     localeSource,
     version: "0.8.0",
     isExecutionApproved: null,
     createRuntime: (installation) => {
-      setupClients.set(installation.id, installation.paseo);
+      setupClients.set(installation.id, installation.alp);
       return {
         hosts: createPluginHosts(
           {
@@ -53,7 +53,7 @@ function registry(
           },
           installation.lifetime.signal,
         ),
-        paseo: getPluginClientApi(installation).paseo,
+        alp: getPluginClientApi(installation).alp,
         i18n: installation.i18n,
         rpc: async () => {
           throw new Error("Unexpected plugin RPC");
@@ -83,16 +83,16 @@ function catalog(id: string, body = "return function() {};") {
   return {
     id,
     requirements: { paseo: ">=0.8.0" },
-    clientBundle: `(function() { return { default: function(plugin) { plugin.paseo.observeEvents(["${id}"]); ${body} } }; })`,
+    clientBundle: `(function() { return { default: function(plugin) { plugin.alp.observeEvents(["${id}"]); ${body} } }; })`,
   };
 }
 
-test("setup and every surface share the installation's one Paseo client", () => {
+test("setup and every surface share the installation's one Alp client", () => {
   const h = registry();
   h.plugins.installCatalog("host", [catalog("deploys")], { client: h.client, audio });
 
   const [installation] = h.plugins.getSnapshot();
-  expect(h.setupClients.get("deploys")).toBe(installation.paseo);
+  expect(h.setupClients.get("deploys")).toBe(installation.alp);
   expect(h.open).toEqual(new Set(["deploys"]));
 });
 
@@ -125,9 +125,9 @@ test("reloading a plugin ends the old installation's subscriptions", async () =>
 
   const [second] = h.plugins.getSnapshot();
   expect(second).not.toBe(first);
-  expect(second.paseo).not.toBe(first.paseo);
-  await expect(first.paseo.dispose()).resolves.toBeUndefined();
-  expect(() => first.paseo.observeEvents(["project.update"])).toThrow("Paseo API is disposed");
+  expect(second.alp).not.toBe(first.alp);
+  await expect(first.alp.dispose()).resolves.toBeUndefined();
+  expect(() => first.alp.observeEvents(["project.update"])).toThrow("Alp API is disposed");
   expect(h.open).toEqual(new Set(["reloaded"]));
 });
 
@@ -183,7 +183,7 @@ test("locale snapshots preserve installation state and observations, then releas
     const {defineTranslations} = require("@alp/plugin/client");
     const messages = defineTranslations({resources:{en:{title:"Notes"},"zh-CN":{title:"笔记"}}});
     return {default(plugin) {
-      plugin.paseo.observeEvents(["notes"]);
+      plugin.alp.observeEvents(["notes"]);
       plugin.addScreen({id:"notes",title:messages.message("title"),Component:function Notes(){return null;}});
       plugin.addFilePanel({id:"notes",title:messages.message("title"),icon:"FileText",files:{extensions:["notes"]},Component:function NotesFile(){return null;}});
       return function(){};
@@ -226,7 +226,7 @@ test("locale snapshots preserve installation state and observations, then releas
   ).toBe("笔记");
   expect(after.lifetime).toBe(before.lifetime);
   expect(after.queryClient).toBe(before.queryClient);
-  expect(after.paseo).toBe(before.paseo);
+  expect(after.alp).toBe(before.alp);
   expect(after.surfaces[0].Component).toBe(before.surfaces[0].Component);
   expect(h.open).toEqual(new Set(["notes"]));
   const translatedSnapshot = h.plugins.getSnapshot();

@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
   createWorktree as createWorktreePrimitive,
   deriveWorktreeProjectHash,
-  deletePaseoWorktree,
+  deleteAlpWorktree,
   readWorktreeHead,
-  isPaseoOwnedWorktreeCwd,
-  listPaseoWorktrees,
+  isAlpOwnedWorktreeCwd,
+  listAlpWorktrees,
   mapWorkspaceCwdToWorktree,
   runWorktreeTeardownCommands,
   slugify,
@@ -35,7 +35,7 @@ interface LegacyCreateWorktreeTestOptions {
   baseBranch: string;
   worktreeSlug: string;
 
-  paseoHome?: string;
+  alpHome?: string;
 }
 
 function createLegacyWorktreeForTest(
@@ -54,7 +54,7 @@ function createLegacyWorktreeForTest(
       branchName: options.branchName,
     },
 
-    paseoHome: options.paseoHome,
+    alpHome: options.alpHome,
   });
 }
 
@@ -73,15 +73,15 @@ async function startSilentRemote(): Promise<{ url: string; close: () => Promise<
   };
 }
 
-describe("paseo worktree manager", () => {
+describe("alp worktree manager", () => {
   let tempDir: string;
   let repoDir: string;
-  let paseoHome: string;
+  let alpHome: string;
 
   beforeEach(() => {
     tempDir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-manager-test-")));
     repoDir = join(tempDir, "test-repo");
-    paseoHome = join(tempDir, "alp-home");
+    alpHome = join(tempDir, "alp-home");
 
     mkdirSync(repoDir, { recursive: true });
     execFileSync("git", ["init", "-b", "main"], { cwd: repoDir });
@@ -141,7 +141,7 @@ describe("paseo worktree manager", () => {
 
       const result = await createWorktreePrimitive({
         cwd: repoDir,
-        paseoHome,
+        alpHome,
         worktreeSlug: "fork-review",
 
         source: {
@@ -164,13 +164,13 @@ describe("paseo worktree manager", () => {
     },
   );
 
-  it("treats a worktree as paseo-owned even when its .git admin is missing", async () => {
+  it("treats a worktree as alp-owned even when its .git admin is missing", async () => {
     const created = await createLegacyWorktreeForTest({
       branchName: "orphan-admin-branch",
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "orphan-admin",
-      paseoHome,
+      alpHome,
     });
 
     // Simulate a previous archive attempt that removed git's admin dir but left
@@ -181,7 +181,7 @@ describe("paseo worktree manager", () => {
     });
     expect(existsSync(created.worktreePath)).toBe(true);
 
-    const ownership = await isPaseoOwnedWorktreeCwd(created.worktreePath, { paseoHome });
+    const ownership = await isAlpOwnedWorktreeCwd(created.worktreePath, { alpHome });
     expect(ownership).toMatchObject({ allowed: true, worktreePath: created.worktreePath });
     // Windows may report the same root through native 8.3 and JS long spellings.
     const nativeWorktreePath = realpathSync.native(created.worktreePath);
@@ -192,7 +192,7 @@ describe("paseo worktree manager", () => {
       }),
     ).resolves.toEqual([]);
     await expect(
-      isPaseoOwnedWorktreeCwd(join(created.worktreePath, "packages", "app"), { paseoHome }),
+      isAlpOwnedWorktreeCwd(join(created.worktreePath, "packages", "app"), { alpHome }),
     ).resolves.toMatchObject({
       allowed: true,
       worktreePath: created.worktreePath,
@@ -202,7 +202,7 @@ describe("paseo worktree manager", () => {
   it("retains bounded diagnostic text per teardown output stream", async () => {
     const limit = 1024 * 1024;
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         worktree: {
           teardown: `node -e "process.stdout.write('x'.repeat(${2 * limit})); process.stderr.write('y'.repeat(${2 * limit}))"`,
@@ -225,7 +225,7 @@ describe("paseo worktree manager", () => {
 
   it("stops teardown at its deadline while a plugin hook is pending, without starting the command", async () => {
     writeFileSync(
-      join(repoDir, "paseo.json"),
+      join(repoDir, "alp.json"),
       JSON.stringify({
         worktree: {
           teardown: `node -e "require('fs').writeFileSync('ran.txt', 'ran')"`,
@@ -262,42 +262,42 @@ describe("paseo worktree manager", () => {
     expect(existsSync(join(repoDir, "ran.txt"))).toBe(false);
   });
 
-  it("keeps a deleted worktree separate from the Paseo worktree that holds its daemon home", async () => {
+  it("keeps a deleted worktree separate from the Alp worktree that holds its daemon home", async () => {
     const outer = await createLegacyWorktreeForTest({
       branchName: "outer-branch",
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "outer",
-      paseoHome,
+      alpHome,
     });
-    const nestedPaseoHome = join(outer.worktreePath, ".dev-home");
+    const nestedAlpHome = join(outer.worktreePath, ".dev-home");
     const inner = await createLegacyWorktreeForTest({
       branchName: "inner-branch",
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "inner",
-      paseoHome: nestedPaseoHome,
+      alpHome: nestedAlpHome,
     });
     rmSync(inner.worktreePath, { recursive: true, force: true });
     execFileSync("git", ["worktree", "prune"], { cwd: repoDir });
 
     await expect(
-      isPaseoOwnedWorktreeCwd(inner.worktreePath, { paseoHome: nestedPaseoHome }),
+      isAlpOwnedWorktreeCwd(inner.worktreePath, { alpHome: nestedAlpHome }),
     ).resolves.toMatchObject({ allowed: true, worktreePath: inner.worktreePath });
 
-    await deletePaseoWorktree({
+    await deleteAlpWorktree({
       cwd: repoDir,
       worktreePath: inner.worktreePath,
-      paseoHome: nestedPaseoHome,
+      alpHome: nestedAlpHome,
     });
     expect(existsSync(join(outer.worktreePath, "file.txt"))).toBe(true);
   });
 
-  it("rejects paths that are not under the paseo worktrees root", async () => {
+  it("rejects paths that are not under the alp worktrees root", async () => {
     const outsidePath = join(tempDir, "outside-alp-home");
     mkdirSync(outsidePath, { recursive: true });
 
-    const ownership = await isPaseoOwnedWorktreeCwd(outsidePath, { paseoHome });
+    const ownership = await isAlpOwnedWorktreeCwd(outsidePath, { alpHome });
 
     expect(ownership.allowed).toBe(false);
   });
@@ -308,10 +308,10 @@ describe("paseo worktree manager", () => {
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "placement-root",
-      paseoHome,
+      alpHome,
     });
 
-    const ownership = await isPaseoOwnedWorktreeCwd(created.worktreePath, { paseoHome });
+    const ownership = await isAlpOwnedWorktreeCwd(created.worktreePath, { alpHome });
 
     expect(ownership.allowed).toBe(true);
     expect(createRealpathAwarePathMatcher(repoDir)(ownership.repoRoot ?? "")).toBe(true);
@@ -370,14 +370,14 @@ describe("paseo worktree manager", () => {
 
   it("rejects the worktrees root itself and the per-repo hash dir", async () => {
     const projectHash = await deriveWorktreeProjectHash(repoDir);
-    const worktreesRoot = join(paseoHome, "worktrees");
+    const worktreesRoot = join(alpHome, "worktrees");
     const projectHashDir = join(worktreesRoot, projectHash);
     mkdirSync(projectHashDir, { recursive: true });
 
-    await expect(isPaseoOwnedWorktreeCwd(worktreesRoot, { paseoHome })).resolves.toMatchObject({
+    await expect(isAlpOwnedWorktreeCwd(worktreesRoot, { alpHome })).resolves.toMatchObject({
       allowed: false,
     });
-    await expect(isPaseoOwnedWorktreeCwd(projectHashDir, { paseoHome })).resolves.toMatchObject({
+    await expect(isAlpOwnedWorktreeCwd(projectHashDir, { alpHome })).resolves.toMatchObject({
       allowed: false,
     });
   });
@@ -390,11 +390,11 @@ describe("paseo worktree manager", () => {
       cwd: bareRepo,
       baseBranch: "main",
       worktreeSlug: "from-bare",
-      paseoHome,
+      alpHome,
     });
     expect(readFileSync(join(created.worktreePath, "file.txt"), "utf8")).toBe("hello\n");
 
-    await deletePaseoWorktree({ cwd: bareRepo, worktreePath: created.worktreePath, paseoHome });
+    await deleteAlpWorktree({ cwd: bareRepo, worktreePath: created.worktreePath, alpHome });
     expect(existsSync(created.worktreePath)).toBe(false);
     expect(
       execFileSync("git", ["--git-dir", bareRepo, "worktree", "list", "--porcelain"], {
@@ -403,17 +403,17 @@ describe("paseo worktree manager", () => {
     ).not.toContain(created.worktreePath);
   });
 
-  it("lists the worktrees of a bare repository that only Paseo checkouts use", async () => {
+  it("lists the worktrees of a bare repository that only Alp checkouts use", async () => {
     const bareRepo = cloneBareRepository();
     const created = await createLegacyWorktreeForTest({
       branchName: "listed",
       cwd: bareRepo,
       baseBranch: "main",
       worktreeSlug: "listed",
-      paseoHome,
+      alpHome,
     });
 
-    const worktrees = await listPaseoWorktrees({ cwd: bareRepo, paseoHome });
+    const worktrees = await listAlpWorktrees({ cwd: bareRepo, alpHome });
 
     expect(worktrees.map((entry) => [entry.path, entry.branchName])).toEqual([
       [realpathSync.native(created.worktreePath), "listed"],
@@ -444,7 +444,7 @@ describe("paseo worktree manager", () => {
         cwd: repoDir,
         baseBranch: "main",
         worktreeSlug: "with-submodule",
-        paseoHome,
+        alpHome,
       });
       execFileSync("git", ["-c", "protocol.file.allow=always", "submodule", "update", "--init"], {
         cwd: worktreePath,
@@ -452,10 +452,10 @@ describe("paseo worktree manager", () => {
       });
 
       const remove = () =>
-        deletePaseoWorktree({
+        deleteAlpWorktree({
           cwd: repoDir,
           worktreePath,
-          paseoHome,
+          alpHome,
           force: false,
         });
       if (dirty) {
@@ -476,7 +476,7 @@ describe("paseo worktree manager", () => {
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "orphan-delete",
-      paseoHome,
+      alpHome,
     });
 
     rmSync(join(repoDir, ".git", "worktrees", "orphan-delete"), {
@@ -485,10 +485,10 @@ describe("paseo worktree manager", () => {
     });
     expect(existsSync(created.worktreePath)).toBe(true);
 
-    await deletePaseoWorktree({
+    await deleteAlpWorktree({
       cwd: repoDir,
       worktreePath: created.worktreePath,
-      paseoHome,
+      alpHome,
     });
 
     expect(existsSync(created.worktreePath)).toBe(false);
@@ -506,13 +506,13 @@ describe("paseo worktree manager", () => {
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "ref-write-failure",
-      paseoHome,
+      alpHome,
     });
-    mkdirSync(join(repoDir, ".git", "refs", "paseo"), { recursive: true });
-    writeFileSync(join(repoDir, ".git", "refs", "paseo", "kept-commits"), "blocked\n");
+    mkdirSync(join(repoDir, ".git", "refs", "alp"), { recursive: true });
+    writeFileSync(join(repoDir, ".git", "refs", "alp", "kept-commits"), "blocked\n");
 
     await expect(
-      deletePaseoWorktree({ cwd: repoDir, worktreePath: created.worktreePath, paseoHome }),
+      deleteAlpWorktree({ cwd: repoDir, worktreePath: created.worktreePath, alpHome }),
     ).rejects.toThrow();
     expect(existsSync(created.worktreePath)).toBe(true);
   });
@@ -523,12 +523,12 @@ describe("paseo worktree manager", () => {
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "identity-delete",
-      paseoHome,
+      alpHome,
     });
-    await deletePaseoWorktree({
+    await deleteAlpWorktree({
       cwd: realpathSync.native(repoDir),
       worktreePath: created.worktreePath,
-      paseoHome,
+      alpHome,
     });
     expect(existsSync(created.worktreePath)).toBe(false);
   });
@@ -539,19 +539,19 @@ describe("paseo worktree manager", () => {
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "idempotent-delete",
-      paseoHome,
+      alpHome,
     });
 
-    await deletePaseoWorktree({
+    await deleteAlpWorktree({
       cwd: repoDir,
       worktreePath: created.worktreePath,
-      paseoHome,
+      alpHome,
     });
     expect(existsSync(created.worktreePath)).toBe(false);
 
     // Second call — nothing left on disk and no admin entry — must not throw.
     await expect(
-      deletePaseoWorktree({ cwd: repoDir, worktreePath: created.worktreePath, paseoHome }),
+      deleteAlpWorktree({ cwd: repoDir, worktreePath: created.worktreePath, alpHome }),
     ).resolves.toBeUndefined();
   });
 
@@ -561,20 +561,20 @@ describe("paseo worktree manager", () => {
       cwd: repoDir,
       baseBranch: "main",
       worktreeSlug: "no-cwd",
-      paseoHome,
+      alpHome,
     });
 
-    const ownership = await isPaseoOwnedWorktreeCwd(created.worktreePath, { paseoHome });
+    const ownership = await isAlpOwnedWorktreeCwd(created.worktreePath, { alpHome });
     expect(ownership.allowed).toBe(true);
     expect(ownership.worktreeRoot).toBeTruthy();
 
     // Simulate the handler path when git has forgotten about the worktree:
     // caller forwards the path-derived worktreesRoot from the ownership check.
-    await deletePaseoWorktree({
+    await deleteAlpWorktree({
       cwd: null,
       worktreePath: created.worktreePath,
       worktreesRoot: ownership.worktreeRoot,
-      paseoHome,
+      alpHome,
     });
 
     expect(existsSync(created.worktreePath)).toBe(false);
@@ -615,7 +615,7 @@ describe("paseo worktree manager", () => {
         cwd: repoDir,
         baseBranch: "origin/main",
         worktreeSlug: "from-remote-tip",
-        paseoHome,
+        alpHome,
       });
 
       expect(git(["rev-parse", "HEAD"], created.worktreePath)).toBe(remoteTip);
@@ -630,7 +630,7 @@ describe("paseo worktree manager", () => {
         cwd: repoDir,
         baseBranch: "refs/remotes/team/upstream/main",
         worktreeSlug: "from-upstream-tip",
-        paseoHome,
+        alpHome,
       });
 
       expect(git(["rev-parse", "HEAD"], created.worktreePath)).toBe(remoteTip);
@@ -646,7 +646,7 @@ describe("paseo worktree manager", () => {
         cwd: repoDir,
         baseBranch: "origin/main",
         worktreeSlug: "from-cached-ref",
-        paseoHome,
+        alpHome,
       });
 
       expect(git(["rev-parse", "HEAD"], created.worktreePath)).toBe(cachedTip);
@@ -665,7 +665,7 @@ describe("paseo worktree manager", () => {
           cwd: repoDir,
           baseBranch: "origin/main",
           worktreeSlug: "from-silent-remote",
-          paseoHome,
+          alpHome,
         });
 
         // Clients give up on a create request after 60s, so the fallback has to land well before.

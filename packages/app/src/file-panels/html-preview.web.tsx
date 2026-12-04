@@ -6,7 +6,7 @@ import { isElectronRuntime } from "@/desktop/host";
 import { withPreviewCsp } from "./html-preview-csp";
 
 // `allow-scripts` alone: the file gets an opaque origin, so a plan page can run
-// its own scripts (Excalidraw, charts) but cannot reach the Paseo app's DOM,
+// its own scripts (Excalidraw, charts) but cannot reach the Alp app's DOM,
 // cookies, or storage, and cannot navigate the top window. Agent-written HTML is
 // not trusted markup. No popup tokens — a preview is a viewer, not a browser, and
 // escaping the sandbox to open one buys nothing for reading a local plan. The same
@@ -46,7 +46,7 @@ const styles = StyleSheet.create((theme) => ({
 export function FileHtmlPreview({ html, testID }: { html: string; testID?: string }) {
   const { t } = useTranslation();
   // A document URL lets the browser resolve fragment links within the preview.
-  // srcDoc would inherit the app URL and navigate the frame back into Paseo.
+  // srcDoc would inherit the app URL and navigate the frame back into Alp.
   const source = useMemo(
     () => `data:text/html;charset=utf-8,${encodeURIComponent(withPreviewCsp(html))}`,
     [html],

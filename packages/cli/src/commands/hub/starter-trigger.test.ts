@@ -14,8 +14,8 @@ describe("starter trigger connections", () => {
               repositories: ["getpaseo/paseo"],
             },
           ],
-          slack: [{ slug: "paseo", teamName: "Paseo" }],
-          discord: [{ slug: "paseo-discord", guildName: "Paseo Discord" }],
+          slack: [{ slug: "alp", teamName: "Alp" }],
+          discord: [{ slug: "alp-discord", guildName: "Alp Discord" }],
           daemons: [],
           linear: [],
         },
@@ -29,16 +29,16 @@ describe("starter trigger connections", () => {
         filters: { connection: "github-getpaseo", repo: "getpaseo/paseo" },
       },
       {
-        id: "slack:paseo",
-        label: "Slack — Paseo",
+        id: "slack:alp",
+        label: "Slack — Alp",
         provider: "slack",
-        filters: { connection: "paseo" },
+        filters: { connection: "alp" },
       },
       {
-        id: "discord:paseo-discord",
-        label: "Discord — Paseo Discord",
+        id: "discord:alp-discord",
+        label: "Discord — Alp Discord",
         provider: "discord",
-        filters: { connection: "paseo-discord" },
+        filters: { connection: "alp-discord" },
       },
     ]);
   });

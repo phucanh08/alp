@@ -4,10 +4,10 @@ import {
   isPathInsideRoot,
   normalizePathForIdentity,
 } from "../utils/path.js";
-import { resolvePaseoWorktreesBaseRoot } from "../utils/worktree.js";
+import { resolveAlpWorktreesBaseRoot } from "../utils/worktree.js";
 import { expandUserPath, resolvePathFromBase } from "./path-utils.js";
 
-export const DAEMON_STATE_ACCESS_MESSAGE = "Access to Paseo daemon state is not allowed";
+export const DAEMON_STATE_ACCESS_MESSAGE = "Access to Alp daemon state is not allowed";
 
 /**
  * Directories under `$ALP_HOME` that hold user content clients read back:
@@ -15,7 +15,7 @@ export const DAEMON_STATE_ACCESS_MESSAGE = "Access to Paseo daemon state is not 
  * agent-written plans that users open from chat links.
  * The managed worktrees root is added separately because it is configurable.
  */
-const USER_CONTENT_DIRECTORIES = ["uploads", "paseo-attachments", "desktop-attachments", "plans"];
+const USER_CONTENT_DIRECTORIES = ["uploads", "alp-attachments", "desktop-attachments", "plans"];
 
 /**
  * Top-level secret directories under `$ALP_HOME` refused for every client,
@@ -50,8 +50,8 @@ function isBlanketBannedSecret(relativeToHome: string): boolean {
 }
 
 export interface DaemonStateGuardOptions {
-  paseoHome: string;
-  /** The configured worktrees root, absolute or relative to `paseoHome`. */
+  alpHome: string;
+  /** The configured worktrees root, absolute or relative to `alpHome`. */
   worktreesRoot?: string;
   /**
    * Whether the caller has owner-level daemon authority (`daemon.manage` and
@@ -75,18 +75,18 @@ export interface DaemonStateGuardOptions {
  *   workspace into `$ALP_HOME` follows the same rule.
  */
 export class DaemonStateGuard {
-  private readonly paseoHome: string;
+  private readonly alpHome: string;
   private readonly readableRoots: string[];
   private readonly canAccessDaemonState: () => boolean;
 
   constructor(options: DaemonStateGuardOptions) {
-    this.paseoHome = path.resolve(options.paseoHome);
+    this.alpHome = path.resolve(options.alpHome);
     this.readableRoots = [
-      resolvePaseoWorktreesBaseRoot({
-        paseoHome: this.paseoHome,
+      resolveAlpWorktreesBaseRoot({
+        alpHome: this.alpHome,
         worktreesRoot: options.worktreesRoot,
       }),
-      ...USER_CONTENT_DIRECTORIES.map((name) => path.join(this.paseoHome, name)),
+      ...USER_CONTENT_DIRECTORIES.map((name) => path.join(this.alpHome, name)),
     ];
     this.canAccessDaemonState = options.canAccessDaemonState ?? (() => false);
   }
@@ -100,7 +100,7 @@ export class DaemonStateGuard {
 
   private isDaemonState(requested: string): boolean {
     // Directories can be created after the daemon starts, so resolve them per check.
-    const home = normalizePathForIdentity(this.paseoHome);
+    const home = normalizePathForIdentity(this.alpHome);
     const target = normalizePathForIdentity(requested);
     const relative = getRelativePathInsideRoot(home, target);
     if (relative === null) return false;

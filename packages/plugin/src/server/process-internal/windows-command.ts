@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { extname, join } from "node:path";
 
 /**
- * How Paseo starts a program through cmd.exe on Windows: `cmd.exe /d /s /c "<line>"`, with the line
+ * How Alp starts a program through cmd.exe on Windows: `cmd.exe /d /s /c "<line>"`, with the line
  * passed verbatim. The SDK process functions and the daemon's terminals share this one dialect.
  */
 

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { AgentBackgroundWorkInput } from "../../background-work/index.js";
 
-export const OMP_BACKGROUND_WORK_STATUS_KEY = "paseo:background-work";
+export const OMP_BACKGROUND_WORK_STATUS_KEY = "alp:background-work";
 
 export interface OmpBackgroundWorkExtensionFile {
   path: string;
@@ -32,7 +32,7 @@ type OmpBackgroundJob = z.infer<typeof jobSchema>;
 const EXTENSION_SOURCE = `const STATUS_KEY = ${JSON.stringify(OMP_BACKGROUND_WORK_STATUS_KEY)};
 const POLL_INTERVAL_MS = 250;
 
-export default function paseoBackgroundWork(pi) {
+export default function alpBackgroundWork(pi) {
   let ctx;
   let timer;
   let lastText;
@@ -79,8 +79,8 @@ export default function paseoBackgroundWork(pi) {
 `;
 
 export async function createOmpBackgroundWorkExtensionFile(): Promise<OmpBackgroundWorkExtensionFile> {
-  const dir = await mkdtemp(join(tmpdir(), "paseo-omp-background-work-"));
-  const path = join(dir, "paseo-background-work.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "alp-omp-background-work-"));
+  const path = join(dir, "alp-background-work.mjs");
   const cleanup = () => rm(dir, { recursive: true, force: true });
   try {
     await writeFile(path, EXTENSION_SOURCE, { mode: 0o600 });

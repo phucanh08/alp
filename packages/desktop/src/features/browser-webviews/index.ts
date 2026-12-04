@@ -7,7 +7,7 @@ import {
   isAllowedBrowserWebviewUrl,
   PendingBrowserWindowOpenRequests,
 } from "./window-open.js";
-import { PaseoBrowserWebviewRegistry, type BrowserWorkspaceScope } from "./registry.js";
+import { AlpBrowserWebviewRegistry, type BrowserWorkspaceScope } from "./registry.js";
 
 export {
   BROWSER_NEW_TAB_REQUEST_EVENT,
@@ -17,7 +17,7 @@ export {
 };
 export type { BrowserWorkspaceScope };
 
-const browserRegistry = new PaseoBrowserWebviewRegistry();
+const browserRegistry = new AlpBrowserWebviewRegistry();
 
 interface BrowserWebContentsIdentity {
   readonly id: number;
@@ -43,7 +43,7 @@ interface RegisterAttachedBrowserInput extends AttachedBrowserRegistration {
   findWebContents(webContentsId: number): RegisteredBrowserWebContents | null;
 }
 
-export function isPaseoBrowserWebviewAttach(input: {
+export function isAlpBrowserWebviewAttach(input: {
   src?: string;
   partition?: string;
   isAllowedHostPartition?: (partition: string) => boolean;
@@ -59,15 +59,15 @@ export function isPaseoBrowserWebviewAttach(input: {
   return parsed.route === "local" || (input.isAllowedHostPartition?.(input.partition) ?? false);
 }
 
-export function listRegisteredPaseoBrowserIds(): string[] {
+export function listRegisteredAlpBrowserIds(): string[] {
   return browserRegistry.listBrowserIds();
 }
 
-export function getPaseoBrowserWebviewRegistry(): PaseoBrowserWebviewRegistry {
+export function getAlpBrowserWebviewRegistry(): AlpBrowserWebviewRegistry {
   return browserRegistry;
 }
 
-export function preparePaseoBrowserWebContents(contents: RegisteredBrowserWebContents): void {
+export function prepareAlpBrowserWebContents(contents: RegisteredBrowserWebContents): void {
   const webContentsId = contents.id;
   // Preserve Chromium throttling when the host window is hidden. Browser
   // residency and screenshot capture do not require a lifetime override.
@@ -76,7 +76,7 @@ export function preparePaseoBrowserWebContents(contents: RegisteredBrowserWebCon
   });
 }
 
-export function registerAttachedPaseoBrowser(input: RegisterAttachedBrowserInput): boolean {
+export function registerAttachedAlpBrowser(input: RegisterAttachedBrowserInput): boolean {
   const serverId = input.serverId.trim();
   const workspaceId = input.workspaceId.trim();
   const browserId = input.browserId.trim();
@@ -114,7 +114,7 @@ export function registerAttachedPaseoBrowser(input: RegisterAttachedBrowserInput
   return true;
 }
 
-export function getPaseoBrowserIdForWebContents(
+export function getAlpBrowserIdForWebContents(
   contents: BrowserWebContentsIdentity | null,
 ): string | null {
   if (!contents || contents.isDestroyed()) {
@@ -123,27 +123,27 @@ export function getPaseoBrowserIdForWebContents(
   return browserRegistry.getBrowserIdForWebContents(contents.id);
 }
 
-export function unregisterPaseoBrowser(browserId: string): void {
+export function unregisterAlpBrowser(browserId: string): void {
   browserRegistry.unregisterBrowser(browserId);
 }
 
-export function unregisterPaseoBrowserFromHost(hostWebContentsId: number, browserId: string): void {
+export function unregisterAlpBrowserFromHost(hostWebContentsId: number, browserId: string): void {
   browserRegistry.unregisterBrowserFromHost(hostWebContentsId, browserId);
 }
 
-export function unregisterPaseoBrowserHost(hostWebContentsId: number): void {
+export function unregisterAlpBrowserHost(hostWebContentsId: number): void {
   browserRegistry.unregisterHostWebContents(hostWebContentsId);
 }
 
-export function getPaseoBrowserScope(browserId: string): BrowserWorkspaceScope | null {
+export function getAlpBrowserScope(browserId: string): BrowserWorkspaceScope | null {
   return browserRegistry.getScope(browserId);
 }
 
-export function listRegisteredPaseoBrowserIdsForWorkspace(scope: BrowserWorkspaceScope): string[] {
+export function listRegisteredAlpBrowserIdsForWorkspace(scope: BrowserWorkspaceScope): string[] {
   return browserRegistry.listBrowserIdsForWorkspace(scope);
 }
 
-export function setWorkspaceActivePaseoBrowserId(input: {
+export function setWorkspaceActiveAlpBrowserId(input: {
   hostWebContentsId: number;
   serverId: string;
   workspaceId: string;
@@ -152,18 +152,18 @@ export function setWorkspaceActivePaseoBrowserId(input: {
   browserRegistry.setWorkspaceActiveBrowser(input);
 }
 
-export function getWorkspaceActivePaseoBrowserId(scope: BrowserWorkspaceScope): string | null {
+export function getWorkspaceActiveAlpBrowserId(scope: BrowserWorkspaceScope): string | null {
   return browserRegistry.getMostRecentActiveBrowserIdForWorkspace(scope);
 }
 
-export function getWorkspaceActivePaseoBrowserIdForHostWindow(
+export function getWorkspaceActiveAlpBrowserIdForHostWindow(
   scope: BrowserWorkspaceScope,
   hostWebContentsId: number,
 ): string | null {
   return browserRegistry.getActiveBrowserIdForWorkspaceInHostWindow(hostWebContentsId, scope);
 }
 
-export function getPaseoBrowserWebContentsForHostWindow(
+export function getAlpBrowserWebContentsForHostWindow(
   browserId: string,
   hostWebContentsId: number,
 ): WebContents | null {
@@ -182,7 +182,7 @@ export function getPaseoBrowserWebContentsForHostWindow(
   return null;
 }
 
-export function getActivePaseoBrowserWebContentsForHostWindow(
+export function getActiveAlpBrowserWebContentsForHostWindow(
   hostWebContentsId: number,
 ): WebContents | null {
   const browserId = browserRegistry.getActiveBrowserIdForHostWindow(hostWebContentsId);

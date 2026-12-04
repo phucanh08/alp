@@ -1,4 +1,4 @@
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 import type { ZodType, input as ZodInput, output as ZodOutput } from "zod";
 import type { PluginRpcContract, PluginSubscriptionContract, PluginWireInput } from "../rpc.js";
 import type { PluginCleanup } from "../contracts.js";
@@ -10,7 +10,7 @@ import type { TunnelProviderRegistration } from "./tunnel.js";
 import type { WorktreeManagerRegistration } from "./worktree.js";
 
 export interface PluginHandlerContext {
-  paseo: PaseoApi;
+  alp: AlpApi;
 }
 
 /** What a subscription handler receives beside its input. */

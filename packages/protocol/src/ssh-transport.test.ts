@@ -7,7 +7,7 @@ import {
 } from "./ssh-transport.js";
 
 describe("SSH transport", () => {
-  it("parses SSH targets with Paseo's default daemon port", () => {
+  it("parses SSH targets with Alp's default daemon port", () => {
     expect(parseSshTransportUri("ssh://deploy@example.com:2222")).toEqual({
       host: "deploy@example.com",
       sshPort: 2222,

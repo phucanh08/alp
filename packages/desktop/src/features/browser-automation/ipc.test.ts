@@ -764,7 +764,7 @@ describe("browser automation IPC adapter", () => {
     registerBrowserAutomationIpc({
       ipc: {
         handle: (channel, listener) => {
-          if (channel === "paseo:browser:execute-automation-command") {
+          if (channel === "alp:browser:execute-automation-command") {
             handler = listener;
           }
         },

@@ -1,4 +1,4 @@
-import { stripAppImageRuntimeEnv } from "./paseo-env.js";
+import { stripAppImageRuntimeEnv } from "./alp-env.js";
 
 // Daemon configuration inputs. General provider credentials and executable/runtime
 // controls remain available to managed launches and their agent processes.

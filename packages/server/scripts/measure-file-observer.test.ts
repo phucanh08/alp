@@ -13,7 +13,7 @@ const execFileAsync = promisify(execFile);
 test.skipIf(process.platform !== "linux").each(["healthy", "directory-churn"])(
   "%s benchmark over a large pre-populated tree reports only later edits",
   async (mode) => {
-    const temporaryRoot = await mkdtemp(join(tmpdir(), "paseo-watch-benchmark-test-"));
+    const temporaryRoot = await mkdtemp(join(tmpdir(), "alp-watch-benchmark-test-"));
     try {
       const { stdout } = await execFileAsync(
         process.execPath,

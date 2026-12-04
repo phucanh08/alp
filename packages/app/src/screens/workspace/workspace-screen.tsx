@@ -432,9 +432,9 @@ export const WorkspaceScreen = memo(function WorkspaceScreen({
   ensurePanelsRegistered();
   const navigationFocused = useIsFocused();
   useEffect(() => {
-    traceInstant("paseo.workspace.mount", { serverId, workspaceId });
+    traceInstant("alp.workspace.mount", { serverId, workspaceId });
     return () => {
-      traceInstant("paseo.workspace.unmount", { serverId, workspaceId });
+      traceInstant("alp.workspace.unmount", { serverId, workspaceId });
     };
   }, [serverId, workspaceId]);
   return (

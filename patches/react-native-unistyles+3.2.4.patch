@@ -167,7 +167,7 @@ index 01026dc..3786ec4 100644
  
  #if REACT_NATIVE_VERSION_MINOR >= 81
 -        std::unordered_map<Tag, folly::dynamic> tagToProps;
-+        // Paseo backport of https://github.com/jpudysz/react-native-unistyles/pull/1357.
++        // Alp backport of https://github.com/jpudysz/react-native-unistyles/pull/1357.
 +        // UIManager::updateShadowTree commits a root cloned before the commit, so when a
 +        // window-size commit (rotation, keyboard) lands in between, the retried Unistyles
 +        // commit puts the previous layout constraints back and the app stays laid out for
@@ -299,7 +299,7 @@ index 0000000..db1c970
 +});
 +exports.getSelector = exports.getDeclarations = exports.CSSSheet = void 0;
 +var _utils = require("../utils");
-+// Paseo backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
++// Alp backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
 +// CSSState used to rewrite the text of the style tag on every added and removed class, and the browser
 +// then restyled the whole document. Rules now change one at a time through the CSSOM.
 +
@@ -529,7 +529,7 @@ index 7c7214e..d66bc3f 100644
 +const forEachClassName = (classNames, callback) => {
 +  classNames?.forEach((names, mediaQuery) => names.forEach(className => callback(mediaQuery, className)));
  };
-+// Paseo backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
++// Alp backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
  class CSSState {
 -  mainMap = new Map();
 -  mqMap = new Map();
@@ -1012,7 +1012,7 @@ index 0000000..cec10a6
 +"use strict";
 +
 +import { hyphenate, isServer } from '../utils';
-+// Paseo backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
++// Alp backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
 +// CSSState used to rewrite the text of the style tag on every added and removed class, and the browser
 +// then restyled the whole document. Rules now change one at a time through the CSSOM.
 +
@@ -1243,7 +1243,7 @@ index 88e02b3..583aaaa 100644
 +const forEachClassName = (classNames, callback) => {
 +  classNames?.forEach((names, mediaQuery) => names.forEach(className => callback(mediaQuery, className)));
  };
-+// Paseo backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
++// Alp backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
  export class CSSState {
 -  mainMap = new Map();
 -  mqMap = new Map();
@@ -1737,7 +1737,7 @@ index 0000000..cb1afb9
 @@ -0,0 +1,264 @@
 +import { hyphenate, isServer } from '../utils'
 +
-+// Paseo backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
++// Alp backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
 +// CSSState used to rewrite the text of the style tag on every added and removed class, and the browser
 +// then restyled the whole document. Rules now change one at a time through the CSSOM.
 +
@@ -2044,7 +2044,7 @@ index a0eea57..27d71a1 100644
 +    classNames?.forEach((names, mediaQuery) => names.forEach((className) => callback(mediaQuery, className)))
  }
  
-+// Paseo backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
++// Alp backport of https://github.com/jpudysz/react-native-unistyles/pull/1354 (released in 3.8.0).
  export class CSSState {
 -    mainMap: MapType = new Map()
 -    mqMap: MapType = new Map()

@@ -21,7 +21,7 @@ async function rememberModel(page: Page) {
   await page.addInitScript(
     ({ provider, model }) => {
       localStorage.setItem(
-        "@paseo:create-agent-preferences",
+        "@alp:create-agent-preferences",
         JSON.stringify({
           provider,
           providerPreferences: { [provider]: { model } },
@@ -45,7 +45,7 @@ async function setProviderAvailability(client: DaemonClient, cwd: string, availa
   await client.patchDaemonConfig({
     providers: {
       [PROVIDER]: {
-        command: [available ? process.execPath : "/missing-paseo-diagnostic-provider"],
+        command: [available ? process.execPath : "/missing-alp-diagnostic-provider"],
       },
     },
   });

@@ -149,12 +149,12 @@ export async function withDirectoryPlugin(options: {
   run: () => Promise<void>;
 }): Promise<void> {
   const { pluginId, source, run } = options;
-  const directory = await mkdtemp(path.join(tmpdir(), "paseo-timeline-plugin-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "alp-timeline-plugin-"));
   const pluginClient = await connectNewWorkspaceDaemonClient({ ownProjects: false });
   const previous = await pluginClient.getDaemonConfig();
   try {
     await writeFile(
-      path.join(directory, "paseo-plugin.json"),
+      path.join(directory, "alp-plugin.json"),
       JSON.stringify({ id: pluginId, requirements: pluginRequirements }),
     );
     await writeFile(path.join(directory, "index.client.tsx"), source);
@@ -179,10 +179,7 @@ export async function withTimelinePlugin(
 ): Promise<void> {
   info.setTimeout(120_000);
   await page.addInitScript(() => {
-    localStorage.setItem(
-      "@paseo:app-settings",
-      JSON.stringify({ chatDisplay: "collapseToolCalls" }),
-    );
+    localStorage.setItem("@alp:app-settings", JSON.stringify({ chatDisplay: "collapseToolCalls" }));
   });
   const agent = await seedMockAgentWorkspace({
     repoPrefix: "timeline-plugin-",
@@ -455,5 +452,5 @@ export async function expectOldestPluginReplacementReadable(page: Page): Promise
       .getByText("First replacement 0", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Message agent..." }).first()).toBeVisible();
-  await expect(page.getByText("Paseo ran into a problem.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Alp ran into a problem.", { exact: true })).toHaveCount(0);
 }

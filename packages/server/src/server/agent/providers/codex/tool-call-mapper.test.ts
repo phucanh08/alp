@@ -1056,7 +1056,7 @@ describe("codex tool-call mapper", () => {
     });
   });
 
-  it("normalizes codex paseo speak mcp calls and extracts spoken text", () => {
+  it("normalizes codex alp speak mcp calls and extracts spoken text", () => {
     const item = expectMapped(
       mapCodexToolCallFromThreadItem({
         type: "mcpToolCall",
@@ -1136,11 +1136,11 @@ describe("codex tool-call mapper", () => {
     });
   });
 
-  it("normalizes codex paseo speak tool-call names and extracts spoken text", () => {
+  it("normalizes codex alp speak tool-call names and extracts spoken text", () => {
     const item = expectMapped(
       mapCodexToolCallEnvelope({
         callId: "codex-speak-tool-call-1",
-        name: "paseo.speak",
+        name: "alp.speak",
         input: { text: "Tool call speech text." },
         output: { ok: true },
       }),

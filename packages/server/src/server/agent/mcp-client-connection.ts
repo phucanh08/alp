@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema, type Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { McpServerConfig } from "./agent-sdk-types.js";
-import type { PaseoToolResult } from "./tools/types.js";
+import type { AlpToolResult } from "./tools/types.js";
 import { applyLaunchWrap, type LaunchWrap } from "../../utils/launch-wrap.js";
 
 const SERVER_TIMEOUT_MS = 10_000;
@@ -16,7 +16,7 @@ const TERMINATE_TIMEOUT_MS = 2_000;
 export type McpClientTool = Pick<Tool, "name" | "description" | "inputSchema">;
 
 /**
- * A live MCP client connection that Paseo hosts on behalf of one agent, for providers whose
+ * A live MCP client connection that Alp hosts on behalf of one agent, for providers whose
  * native MCP support cannot be scoped to a single session.
  */
 export interface McpClientConnection {
@@ -27,7 +27,7 @@ export interface McpClientConnection {
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
-  ): Promise<PaseoToolResult>;
+  ): Promise<AlpToolResult>;
   close(): Promise<void>;
 }
 

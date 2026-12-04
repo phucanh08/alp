@@ -63,7 +63,7 @@ export const test = base.extend<{ providerUpdateFailure: ProviderUpdateFailure }
     try {
       const previous = await client.getDaemonConfig();
       await writeFile(
-        path.join(plugin.directory, "paseo-plugin.json"),
+        path.join(plugin.directory, "alp-plugin.json"),
         JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
       );
       await writeFile(path.join(plugin.directory, "index.server.ts"), SERVER_SOURCE);

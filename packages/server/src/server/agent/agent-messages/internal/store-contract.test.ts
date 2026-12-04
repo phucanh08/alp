@@ -31,14 +31,14 @@ afterEach(async () => {
 });
 
 async function createTempHome(): Promise<string> {
-  const home = await mkdtemp(join(tmpdir(), "paseo-agent-queue-store-"));
+  const home = await mkdtemp(join(tmpdir(), "alp-agent-queue-store-"));
   temporaryHomes.push(home);
   return home;
 }
 
 function openQueueDatabase(home: string): DaemonDatabase {
   const database = openDaemonDatabase({
-    path: join(home, "paseo.db"),
+    path: join(home, "alp.db"),
     modules: [agentMessageQueueSchema],
     logger: createTestLogger(),
   });
@@ -805,7 +805,7 @@ describe("createSqliteAgentMessageQueueStore persistence & schema", () => {
   test("registers agent_message_queues schema alongside timelineSchema and leaves empty recipients untouched", async () => {
     const home = await createTempHome();
     const database = openDaemonDatabase({
-      path: join(home, "paseo.db"),
+      path: join(home, "alp.db"),
       modules: [timelineSchema, agentMessageQueueSchema],
       logger: createTestLogger(),
     });

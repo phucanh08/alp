@@ -142,11 +142,11 @@ describe("editor target runtime", () => {
 
   it("strips AppImage runtime variables from detached Linux editor launches", async () => {
     const records: SpawnRecord[] = [];
-    const appDir = "/tmp/.mount_Paseo-editor";
+    const appDir = "/tmp/.mount_Alp-editor";
     const callerEnv: NodeJS.ProcessEnv = {
-      APPIMAGE: "/home/user/app/Paseo-x86_64.AppImage",
+      APPIMAGE: "/home/user/app/Alp-x86_64.AppImage",
       APPDIR: appDir,
-      ARGV0: "/home/user/app/Paseo-x86_64.AppImage",
+      ARGV0: "/home/user/app/Alp-x86_64.AppImage",
       OWD: "/home/user",
       APPIMAGE_LIBRARY_PATH: `${appDir}/usr/lib`,
       PATH: `${appDir}:${appDir}/usr/sbin:/usr/local/bin:/usr/bin`,
@@ -191,6 +191,6 @@ describe("editor target runtime", () => {
     expect(childEnv.XDG_DATA_DIRS).toBe("/usr/share");
     expect("GSETTINGS_SCHEMA_DIR" in childEnv).toBe(false);
     expect(childEnv.HOME).toBe("/home/user");
-    expect(callerEnv.APPIMAGE).toBe("/home/user/app/Paseo-x86_64.AppImage");
+    expect(callerEnv.APPIMAGE).toBe("/home/user/app/Alp-x86_64.AppImage");
   });
 });

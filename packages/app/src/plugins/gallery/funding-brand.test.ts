@@ -42,7 +42,7 @@ describe("gallery funding branding", () => {
     expect(galleryFundingButtonLabel({ url: "https://ifdian.net/a/xrsec" }, enT)).toBe("Sponsor");
   });
 
-  it("clears WCAG non-text contrast for brand icons on built-in light and dark Paseo card surfaces", () => {
+  it("clears WCAG non-text contrast for brand icons on built-in light and dark Alp card surfaces", () => {
     const builtInThemes = [
       { name: "light", theme: lightTheme },
       { name: "dark", theme: darkTheme },

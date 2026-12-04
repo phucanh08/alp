@@ -2,7 +2,7 @@ import type { RouteLeaveGuard } from "./index";
 
 export type { RouteLeaveGuard } from "./index";
 
-const HISTORY_STORAGE_KEY = "@paseo:route-leave-history:v1";
+const HISTORY_STORAGE_KEY = "@alp:route-leave-history:v1";
 const MAX_REVERT_STEPS = 20;
 const REVERT_TIMEOUT_MS = 400;
 

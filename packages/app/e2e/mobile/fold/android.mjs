@@ -55,7 +55,7 @@ async function expectLayout(posture) {
       await delay(200);
       continue;
     }
-    assert.equal(data.appBundleId, appId, "Snapshot must belong to Paseo");
+    assert.equal(data.appBundleId, appId, "Snapshot must belong to Alp");
     nodes = data.nodes;
     if (
       nodes.some((node) => node.identifier === expectedId) &&

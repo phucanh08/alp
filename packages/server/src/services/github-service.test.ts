@@ -422,8 +422,8 @@ function pullRequestCheckoutTargetJson(): string {
           isCrossRepository: true,
           headRepositoryOwner: { login: "therainisme" },
           headRepository: {
-            sshUrl: "git@github.com:therainisme/paseo.git",
-            url: "https://github.com/therainisme/paseo",
+            sshUrl: "git@github.com:therainisme/alp.git",
+            url: "https://github.com/therainisme/alp",
           },
         },
       },
@@ -434,7 +434,7 @@ function pullRequestCheckoutTargetJson(): string {
 function repoViewJson(): string {
   return JSON.stringify({
     owner: { login: "getpaseo" },
-    name: "paseo",
+    name: "alp",
     parent: null,
   });
 }
@@ -856,8 +856,8 @@ describe("ForgeService", () => {
         { remoteName: "upstream", remoteRef: "refs/pull/526/head" },
       ],
       headOwnerLogin: "therainisme",
-      headRepositorySshUrl: "git@github.com:therainisme/paseo.git",
-      headRepositoryUrl: "https://github.com/therainisme/paseo",
+      headRepositorySshUrl: "git@github.com:therainisme/alp.git",
+      headRepositoryUrl: "https://github.com/therainisme/alp",
       isCrossRepository: true,
       headRefKind: "branch",
     });
@@ -870,7 +870,7 @@ describe("ForgeService", () => {
     expect(runner.calls[1]?.cwd).toBe("/repo");
     expect(runner.calls[1]?.args.slice(0, 3)).toEqual(["api", "graphql", "-f"]);
     expect(runner.calls[1]?.args).toContain("owner=getpaseo");
-    expect(runner.calls[1]?.args).toContain("name=paseo");
+    expect(runner.calls[1]?.args).toContain("name=alp");
     expect(runner.calls[1]?.args).toContain("number=526");
   });
 
@@ -5438,7 +5438,7 @@ it("batches co-due workspace discovery and exact PR reads with one check rollup"
     await vi.advanceTimersByTimeAsync(25);
     expect(errors).toEqual([]);
     expect(runner.calls).toHaveLength(1);
-    expect(runner.calls[0]?.args.at(-1)).toMatch(/query PaseoMixedPullRequestPoll/);
+    expect(runner.calls[0]?.args.at(-1)).toMatch(/query AlpMixedPullRequestPoll/);
     expect(runner.calls[0]?.args.at(-1)).toContain('pullRequests(headRefName: "feature"');
     expect(runner.calls[0]?.args.at(-1)).toContain("pullRequest(number: 41)");
     expect(runner.calls[0]?.args.at(-1)?.match(/statusCheckRollup/g)).toHaveLength(1);

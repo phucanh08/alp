@@ -5,7 +5,7 @@ import type { AgentSnapshotPayload, SessionOutboundMessage } from "@alp/protocol
 import { PARENT_AGENT_ID_LABEL } from "@alp/protocol/agent-labels";
 
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 const CREATED_AT = "2026-11-04T08:00:00.000Z";
 const UPDATED_AT = "2026-11-04T09:00:00.000Z";
@@ -20,12 +20,12 @@ test.each([false, true])(
   "parent archive preserves a stored survivor for subscribers (filtered=%s)",
   async (filtered) => {
     const fixture = seedFixture();
-    let daemon: TestPaseoDaemon | null = null;
+    let daemon: TestAlpDaemon | null = null;
     let observer: DaemonClient | null = null;
     let actor: DaemonClient | null = null;
     try {
-      daemon = await createTestPaseoDaemon({
-        paseoHomeRoot: fixture.paseoHomeRoot,
+      daemon = await createTestAlpDaemon({
+        alpHomeRoot: fixture.alpHomeRoot,
         staticDir: fixture.staticDir,
         cleanup: false,
       });
@@ -86,14 +86,14 @@ function seedFixture() {
   const root = mkdtempSync(path.join(artifacts, "archive-detach-"));
   const parentCwd = path.join(root, "parent");
   const childCwd = path.join(root, "child");
-  const paseoHomeRoot = path.join(root, "home");
+  const alpHomeRoot = path.join(root, "home");
   const staticDir = path.join(root, "static");
   mkdirSync(staticDir);
   mkdirSync(parentCwd);
   mkdirSync(childCwd);
-  const paseoHome = path.join(paseoHomeRoot, ".alp");
-  const projectsDir = path.join(paseoHome, "projects");
-  const agentsDir = path.join(paseoHome, "agents");
+  const alpHome = path.join(alpHomeRoot, ".alp");
+  const projectsDir = path.join(alpHome, "projects");
+  const agentsDir = path.join(alpHome, "agents");
   mkdirSync(projectsDir, { recursive: true });
   mkdirSync(agentsDir, { recursive: true });
   const project = (projectId: string, rootPath: string) => ({
@@ -154,7 +154,7 @@ function seedFixture() {
     path.join(agentsDir, "child-manual.json"),
     agent("child-manual", childCwd, "ws-child", { [PARENT_AGENT_ID_LABEL]: "parent" }),
   );
-  return { paseoHomeRoot, staticDir, cleanupPaths: [root] };
+  return { alpHomeRoot, staticDir, cleanupPaths: [root] };
 }
 
 function writeJson(filePath: string, value: unknown): void {

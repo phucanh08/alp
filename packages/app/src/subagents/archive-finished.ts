@@ -13,9 +13,9 @@ export interface ArchiveFinishedState {
 }
 
 export interface ArchiveFinishedOutcome {
-  archivedPaseoIds: string[];
+  archivedAlpIds: string[];
   dismissedProviderIds: string[];
-  skippedPaseoIds: string[];
+  skippedAlpIds: string[];
   failures: Array<{ id: string; error: unknown }>;
 }
 
@@ -45,7 +45,7 @@ function isArchivableManagedStatus(status: ManagedSubagentSnapshot["status"]): b
 }
 
 export function isFinishedSubagent(row: SubagentRow): boolean {
-  if (row.kind === "paseo")
+  if (row.kind === "alp")
     return isArchivableManagedStatus(row.status) && (row.backgroundWork?.count ?? 0) === 0;
   return row.status === "completed" || row.status === "failed" || row.status === "canceled";
 }
@@ -68,11 +68,11 @@ function eligibleSignature(rows: readonly SubagentRow[]): string {
 }
 
 function managedRowIdentity(address: AgentAddress): string {
-  return `paseo:${address.serverId}:${address.agentId}`;
+  return `alp:${address.serverId}:${address.agentId}`;
 }
 
 function rowIdentity(row: SubagentRow): string {
-  return row.kind === "paseo" ? managedRowIdentity(row.address) : `provider:${row.id}`;
+  return row.kind === "alp" ? managedRowIdentity(row.address) : `provider:${row.id}`;
 }
 
 function rowIdentities(rows: readonly SubagentRow[]): Set<string> {
@@ -85,9 +85,9 @@ function identitySignature(ids: ReadonlySet<string>): string {
 
 function emptyOutcome(): ArchiveFinishedOutcome {
   return {
-    archivedPaseoIds: [],
+    archivedAlpIds: [],
     dismissedProviderIds: [],
-    skippedPaseoIds: [],
+    skippedAlpIds: [],
     failures: [],
   };
 }
@@ -181,7 +181,7 @@ async function runArchiveFinished(
   reportProgress: (completedCount: number) => void,
 ): Promise<{ outcome: ArchiveFinishedOutcome; retryableFailureIds: Set<string> }> {
   const providerIds = rows.filter((row) => row.kind === "provider").map((row) => row.id);
-  const paseoAddresses = rows.filter((row) => row.kind === "paseo").map((row) => row.address);
+  const alpAddresses = rows.filter((row) => row.kind === "alp").map((row) => row.address);
   let completedCount = 0;
   const outcome = emptyOutcome();
   const retryableFailureIds = new Set<string>();
@@ -193,12 +193,12 @@ async function runArchiveFinished(
     reportProgress(completedCount);
   }
 
-  for (const address of paseoAddresses) {
+  for (const address of alpAddresses) {
     const id = address.agentId;
     if (canArchiveManagedSubagent(deps.getManagedSubagent(address), deps.parentAgentId)) {
       try {
         await deps.archiveManagedSubagent(address);
-        outcome.archivedPaseoIds.push(id);
+        outcome.archivedAlpIds.push(id);
       } catch (error) {
         outcome.failures.push({ id, error });
         if (canArchiveManagedSubagent(deps.getManagedSubagent(address), deps.parentAgentId)) {
@@ -206,7 +206,7 @@ async function runArchiveFinished(
         }
       }
     } else {
-      outcome.skippedPaseoIds.push(id);
+      outcome.skippedAlpIds.push(id);
     }
     completedCount += 1;
     reportProgress(completedCount);

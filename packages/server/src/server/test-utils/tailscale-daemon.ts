@@ -1,13 +1,13 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createTestPaseoDaemon } from "./paseo-daemon.js";
+import { createTestAlpDaemon } from "./alp-daemon.js";
 
 const [, , origin, initialMode = "available"] = process.argv;
 if (!origin) throw new Error("Expected the app origin");
 
 let tailscaleAvailable = initialMode !== "unavailable";
 
-const daemon = await createTestPaseoDaemon({
+const daemon = await createTestAlpDaemon({
   corsAllowedOrigins: [origin],
   getTailscaleNetwork: () => ({
     addresses: tailscaleAvailable ? ["127.0.0.2"] : [],
@@ -16,7 +16,7 @@ const daemon = await createTestPaseoDaemon({
 });
 try {
   await writeFile(
-    path.join(daemon.paseoHome, "config.json"),
+    path.join(daemon.alpHome, "config.json"),
     JSON.stringify({ version: 1, daemon: { listen: `127.0.0.1:${daemon.port}` } }),
   );
   process.on("message", (message: unknown) => {

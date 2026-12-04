@@ -1,13 +1,13 @@
 import { forwardRef, type Ref } from "react";
 import type { ViewProps } from "react-native";
 
-export interface PaseoTerminalInputViewHandle {
+export interface AlpTerminalInputViewHandle {
   focusInput: () => Promise<void>;
   showKeyboard: () => Promise<void>;
   blurInput: () => Promise<void>;
 }
 
-export interface PaseoTerminalInputKeyEvent {
+export interface AlpTerminalInputKeyEvent {
   key: string;
   ctrl: boolean;
   shift: boolean;
@@ -15,18 +15,18 @@ export interface PaseoTerminalInputKeyEvent {
   meta: boolean;
 }
 
-export interface PaseoTerminalInputViewProps extends ViewProps {
+export interface AlpTerminalInputViewProps extends ViewProps {
   onTerminalInput?: (data: string) => void;
-  onTerminalKey?: (event: PaseoTerminalInputKeyEvent) => void;
+  onTerminalKey?: (event: AlpTerminalInputKeyEvent) => void;
   onFocusChange?: (focused: boolean) => void;
 }
 
 export const PaseoTerminalInputView = forwardRef<
-  PaseoTerminalInputViewHandle,
-  PaseoTerminalInputViewProps
+  AlpTerminalInputViewHandle,
+  AlpTerminalInputViewProps
 >(function PaseoTerminalInputView(
-  _props: PaseoTerminalInputViewProps,
-  _ref: Ref<PaseoTerminalInputViewHandle>,
+  _props: AlpTerminalInputViewProps,
+  _ref: Ref<AlpTerminalInputViewHandle>,
 ) {
   return null;
 });

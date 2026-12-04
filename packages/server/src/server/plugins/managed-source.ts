@@ -71,10 +71,10 @@ export class ManagedPluginSources {
   private readonly metadataPath: string;
   private readonly records: Record<string, ManagedPluginRecord>;
   constructor(
-    paseoHome: string,
+    alpHome: string,
     private readonly registryOptions: RegistryOptions = {},
   ) {
-    this.root = path.resolve(paseoHome, "plugins");
+    this.root = path.resolve(alpHome, "plugins");
     this.metadataPath = path.join(this.root, "sources.json");
     this.records = existsSync(this.metadataPath)
       ? z
@@ -504,7 +504,7 @@ function assertPluginPath(checkoutRoot: string, directory: string): void {
 
 function gitRemote(remote: string) {
   const publicRemote = redactRemoteCredentials(remote);
-  const cloneRemote = publicRemote === remote ? remote : "https://paseo.invalid/plugin.git";
+  const cloneRemote = publicRemote === remote ? remote : "https://alp.invalid/plugin.git";
   const envOverlay =
     cloneRemote === remote
       ? GIT_ENV

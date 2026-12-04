@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { DaemonPermission } from "@alp/protocol/messages";
-import type { ProviderPaseoToolsPolicy } from "@alp/protocol/provider-config";
+import type { ProviderAlpToolsPolicy } from "@alp/protocol/provider-config";
 import type { AgentManager } from "../agent-manager.js";
-import { isPaseoToolEnabled } from "../paseo-tool-policy.js";
-import type { PaseoToolDefinition } from "./types.js";
-import { addModelVisibleStructuredContent } from "./paseo-tool-serialization.js";
+import { isAlpToolEnabled } from "../alp-tool-policy.js";
+import type { AlpToolDefinition } from "./types.js";
+import { addModelVisibleStructuredContent } from "./alp-tool-serialization.js";
 
 const PLUGIN_TOOL_PERMISSION: DaemonPermission = "workspace.write";
 
@@ -14,9 +14,9 @@ export function registerPluginTools(options: {
   scope: "agent" | "top-level";
   toolsEnabled?: boolean;
   allowedPermissions?: ReadonlySet<DaemonPermission>;
-  tools: Map<string, PaseoToolDefinition>;
+  tools: Map<string, AlpToolDefinition>;
   builtinNames: Set<string>;
-  policy?: ProviderPaseoToolsPolicy;
+  policy?: ProviderAlpToolsPolicy;
 }): void {
   const {
     agentManager,
@@ -33,10 +33,10 @@ export function registerPluginTools(options: {
   for (const tool of agentManager.getPluginTools(callerAgentId)) {
     if (builtinNames.has(tool.name)) {
       throw new Error(
-        `Agent tool ${tool.name} from plugin ${tool.pluginId} collides with Paseo tool ${tool.name}`,
+        `Agent tool ${tool.name} from plugin ${tool.pluginId} collides with Alp tool ${tool.name}`,
       );
     }
-    if (!isPaseoToolEnabled(policy, tool.name)) continue;
+    if (!isAlpToolEnabled(policy, tool.name)) continue;
     tools.set(tool.name, {
       name: tool.name,
       title: tool.title,

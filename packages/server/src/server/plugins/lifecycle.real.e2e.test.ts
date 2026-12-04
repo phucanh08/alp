@@ -10,7 +10,7 @@ import type { PluginHookRequests, PluginHookEvents } from "@alp/plugin/server";
 import { ClaudeAgentClient } from "../agent/providers/claude/agent.js";
 import { CodexAppServerAgentClient } from "../agent/providers/codex-app-server-agent.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
 
 type RecordedHook =
   | {
@@ -82,7 +82,7 @@ test.skipIf(process.platform !== "linux")(
   "all lifecycle hooks and the example actions work with a real Claude agent on an isolated daemon",
   async () => {
     await mkdir(evidenceDirectory, { recursive: true });
-    const fixture = await mkdtemp(path.join(tmpdir(), "paseo-real-hooks-"));
+    const fixture = await mkdtemp(path.join(tmpdir(), "alp-real-hooks-"));
     const project = path.join(fixture, "project");
     await mkdir(path.join(project, ".claude"), { recursive: true });
     await writeFile(
@@ -110,7 +110,7 @@ test.skipIf(process.platform !== "linux")(
       sync: true,
     });
     const logger = pino({ level: "info" }, destination);
-    const daemon = await createTestPaseoDaemon({
+    const daemon = await createTestAlpDaemon({
       daemonVersion: "0.14.0-beta.1",
       logger,
       agentClients: {
@@ -125,7 +125,7 @@ test.skipIf(process.platform !== "linux")(
     });
     const proof: Record<string, unknown> = {
       port: daemon.port,
-      paseoHome: daemon.paseoHome,
+      alpHome: daemon.alpHome,
       startedAt: new Date().toISOString(),
     };
     try {

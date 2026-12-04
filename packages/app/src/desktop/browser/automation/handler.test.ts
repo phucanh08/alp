@@ -633,7 +633,7 @@ describe("mountBrowserAutomationHandler", () => {
   test("unimplemented preload IPC reports browser_unsupported", async () => {
     const browser = new BrowserAutomationHandlerHarness();
     browser.browser.thrownError = new Error(
-      'No handler registered for "paseo:browser:execute-automation-command"',
+      'No handler registered for "alp:browser:execute-automation-command"',
     );
     browser.mount({ serverId: "server-1" });
 
@@ -682,7 +682,7 @@ describe("mountBrowserAutomationHandler", () => {
         preparedServers.push(serverId);
         return {
           ok: true,
-          partition: "persist:paseo-browser-host-0123456789abcdef",
+          partition: "persist:alp-browser-host-0123456789abcdef",
           isRemoteHost: true,
         };
       },
@@ -700,7 +700,7 @@ describe("mountBrowserAutomationHandler", () => {
         serverId: "remote-1",
         workspaceId: "wks_workspace_a",
         url: "http://localhost:5173",
-        partition: "persist:paseo-browser-host-0123456789abcdef",
+        partition: "persist:alp-browser-host-0123456789abcdef",
       },
     ]);
   });

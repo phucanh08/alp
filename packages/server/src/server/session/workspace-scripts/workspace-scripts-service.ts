@@ -21,11 +21,11 @@ import type {
 } from "../../worktree-bootstrap.js";
 import {
   buildWorkspaceScriptPayloads,
-  readPaseoConfigForProjection,
+  readAlpConfigForProjection,
 } from "../../script-status-projection.js";
 import { closeServiceTunnel, openServiceTunnel, type TunnelManager } from "../../tunnels/index.js";
 import { deriveProjectSlug } from "../../workspace-git-metadata.js";
-import type { PaseoServicePortAllocation } from "@alp/protocol/paseo-config-schema";
+import type { AlpServicePortAllocation } from "@alp/protocol/alp-config-schema";
 
 type WorkspaceScriptsPayload = WorkspaceDescriptorPayload["scripts"];
 
@@ -65,7 +65,7 @@ export function createWorkspaceScriptsService(deps: {
   resolveScriptHealth:
     | ((workspaceId: string, scriptName: string) => ScriptHealthState | null)
     | null;
-  getGlobalServicePorts: () => Promise<PaseoServicePortAllocation | undefined>;
+  getGlobalServicePorts: () => Promise<AlpServicePortAllocation | undefined>;
   logger: pino.Logger;
   emit: (message: SessionOutboundMessage) => void;
   // Script status is daemon state, so it reaches every client, not only the requester.
@@ -103,7 +103,7 @@ export function createWorkspaceScriptsService(deps: {
     }
     return buildWorkspaceScriptPayloads({
       workspaceId: workspace.workspaceId,
-      paseoConfig: await readPaseoConfigForProjection(workspace.cwd, logger),
+      alpConfig: await readAlpConfigForProjection(workspace.cwd, logger),
       runtimeStore: scriptRuntimeStore,
       tunnelManager,
       resolveHealth: resolveScriptHealth

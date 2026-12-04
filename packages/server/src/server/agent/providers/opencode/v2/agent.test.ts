@@ -42,26 +42,26 @@ describe("OpenCode v2 session lifecycle", () => {
       cwd: "/tmp/project",
       pluginAppendSystemPrompt: ["first"],
     });
-    expect(harness.instructions.get("paseo")).toBe("first");
+    expect(harness.instructions.get("alp")).toBe("first");
     const handle = created.describePersistence()!;
     await created.close();
     const resumed = await client.resumeSession(handle, {
       cwd: "/tmp/project",
       pluginAppendSystemPrompt: ["changed"],
     });
-    expect(harness.instructions.get("paseo")).toBe("changed");
+    expect(harness.instructions.get("alp")).toBe("changed");
     await resumed.close();
     const cleared = await client.resumeSession(handle, {
       cwd: "/tmp/project",
       pluginAppendSystemPrompt: undefined,
     });
-    expect(harness.instructions.has("paseo")).toBe(false);
+    expect(harness.instructions.has("alp")).toBe(false);
     await cleared.close();
   });
 
   test("opening history does not change an existing session instruction", async () => {
     const harness = new V2Harness();
-    harness.instructions.set("paseo", "Existing plugin instruction");
+    harness.instructions.set("alp", "Existing plugin instruction");
     const client = new OpenCodeV2AgentClient({
       logger: createTestLogger(),
       runtime: harness.runtime,
@@ -73,7 +73,7 @@ describe("OpenCode v2 session lifecycle", () => {
       { purpose: "history" },
     );
     try {
-      expect(harness.instructions.get("paseo")).toBe("Existing plugin instruction");
+      expect(harness.instructions.get("alp")).toBe("Existing plugin instruction");
     } finally {
       await session.close();
     }
@@ -1024,7 +1024,7 @@ describe("OpenCode v2 session lifecycle", () => {
               status: "completed",
               input: { value: { answer: 42 } },
               content: [{ type: "text", text: "accepted" }],
-              metadata: { paseoStructuredOutput: { answer: 42 } },
+              metadata: { alpStructuredOutput: { answer: 42 } },
             },
           },
         ],
@@ -1386,7 +1386,7 @@ describe("OpenCode v2 session lifecycle", () => {
     expect(requests).toEqual([{ wrap, env }]);
   });
 
-  test("rejects MCP servers without the Paseo bridge before creating an OpenCode session", async () => {
+  test("rejects MCP servers without the Alp bridge before creating an OpenCode session", async () => {
     const harness = new V2Harness();
     const client = new OpenCodeV2AgentClient({
       logger: createTestLogger(),
@@ -1398,7 +1398,7 @@ describe("OpenCode v2 session lifecycle", () => {
         cwd: "/tmp/project",
         mcpServers: { custom: { type: "stdio", command: "custom", args: [] } },
       }),
-    ).rejects.toThrow("OpenCode MCP servers require the Paseo tool bridge");
+    ).rejects.toThrow("OpenCode MCP servers require the Alp tool bridge");
     expect(harness.creates).toEqual([]);
   });
 
@@ -1490,7 +1490,7 @@ describe("OpenCode v2 session lifecycle", () => {
   test("settles missed completions on OpenCode 2.0.10-2.2.1 without time.busy", async () => {
     const harness = new V2Harness();
     harness.autoComplete = false;
-    // Simulate an out-of-band turn completed while Paseo was idle (no time.busy on 2.0.10-2.2.1).
+    // Simulate an out-of-band turn completed while Alp was idle (no time.busy on 2.0.10-2.2.1).
     harness.info.time.idle = 50;
     delete harness.info.time.busy;
     harness.info.outcome = "succeeded";
@@ -1508,7 +1508,7 @@ describe("OpenCode v2 session lifecycle", () => {
     const events: AgentStreamEvent[] = [];
     session.subscribe((event) => events.push(event));
     try {
-      // Simulate another client finishing a turn while Paseo is idle.
+      // Simulate another client finishing a turn while Alp is idle.
       harness.info.time.idle = 100;
       await session.startTurn("legacy server work");
       await expect.poll(() => harness.prompts).toEqual(["legacy server work"]);
@@ -2067,7 +2067,7 @@ describe("OpenCode v2 session lifecycle", () => {
       config: { provider: "opencode", cwd: "/tmp/project" },
       logger: createTestLogger(),
       persist: true,
-      requiresPaseoPlugin: false,
+      requiresAlpPlugin: false,
       streamIdleTimeoutMs: 120,
     });
     const events: AgentStreamEvent[] = [];
@@ -2134,7 +2134,7 @@ describe("OpenCode v2 session lifecycle", () => {
         time: { created: 10_000 },
       });
       // Add 30 intermediate assistant steps (> 1 tail page of 25) so cursor bridging is exercised
-      // and the user message with paseoOutputSchema sits on page 2.
+      // and the user message with alpOutputSchema sits on page 2.
       for (let step = 0; step < 30; step++) {
         harness.history.push({
           id: `a-step-${step}`,
@@ -2162,7 +2162,7 @@ describe("OpenCode v2 session lifecycle", () => {
               status: "completed",
               input: { value: { ok: true } },
               content: [{ type: "text", text: "ok" }],
-              metadata: { paseoStructuredOutput: { ok: true } },
+              metadata: { alpStructuredOutput: { ok: true } },
             },
           },
         ],

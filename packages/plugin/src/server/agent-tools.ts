@@ -1,10 +1,10 @@
-import type { PaseoApi } from "@alp/client";
+import type { AlpApi } from "@alp/client";
 import type { z } from "zod";
 import type { PluginHookAgent } from "./lifecycle.js";
 
 export interface AgentToolContext {
   agent: PluginHookAgent;
-  paseo: PaseoApi;
+  alp: AlpApi;
   signal: AbortSignal;
 }
 

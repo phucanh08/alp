@@ -7,12 +7,12 @@ import { resolveSpeechConfig } from "./speech-config-resolver.js";
 
 describe("resolveSpeechConfig", () => {
   test("resolves local-first defaults with voice mode off until turned on", () => {
-    const paseoHome = "/tmp/alp-home";
+    const alpHome = "/tmp/alp-home";
     const persisted = PersistedConfigSchema.parse({});
     const env = {} as NodeJS.ProcessEnv;
 
     const result = resolveSpeechConfig({
-      paseoHome,
+      alpHome,
       env,
       persisted,
     });
@@ -39,7 +39,7 @@ describe("resolveSpeechConfig", () => {
       enabled: false,
     });
     expect(result.speech.local).toEqual({
-      modelsDir: path.join(paseoHome, "models", "local-speech"),
+      modelsDir: path.join(alpHome, "models", "local-speech"),
       models: {
         dictationStt: "parakeet-tdt-0.6b-v2-int8",
         voiceStt: "parakeet-tdt-0.6b-v2-int8",
@@ -83,7 +83,7 @@ describe("resolveSpeechConfig", () => {
     } as NodeJS.ProcessEnv;
 
     const result = resolveSpeechConfig({
-      paseoHome: "/tmp/alp-home",
+      alpHome: "/tmp/alp-home",
       env,
       persisted,
     });
@@ -153,7 +153,7 @@ describe("resolveSpeechConfig", () => {
       });
 
       const result = resolveSpeechConfig({
-        paseoHome: "/tmp/alp-home",
+        alpHome: "/tmp/alp-home",
         env: {
           ALP_DICTATION_LANGUAGE: "es",
           ALP_VOICE_LANGUAGE: "  ",
@@ -181,7 +181,7 @@ describe("resolveSpeechConfig", () => {
     });
 
     const result = resolveSpeechConfig({
-      paseoHome: "/tmp/alp-home",
+      alpHome: "/tmp/alp-home",
       env: {} as NodeJS.ProcessEnv,
       persisted,
     });
@@ -237,7 +237,7 @@ describe("resolveSpeechConfig", () => {
     });
 
     const result = resolveSpeechConfig({
-      paseoHome: "/tmp/alp-home",
+      alpHome: "/tmp/alp-home",
       env: {} as NodeJS.ProcessEnv,
       persisted,
     });
@@ -271,7 +271,7 @@ describe("resolveSpeechConfig", () => {
     });
 
     const result = resolveSpeechConfig({
-      paseoHome: "/tmp/alp-home",
+      alpHome: "/tmp/alp-home",
       env: {} as NodeJS.ProcessEnv,
       persisted,
     });
@@ -293,7 +293,7 @@ describe("resolveSpeechConfig", () => {
     });
 
     const result = resolveSpeechConfig({
-      paseoHome: "/tmp/alp-home",
+      alpHome: "/tmp/alp-home",
       env: {} as NodeJS.ProcessEnv,
       persisted,
     });

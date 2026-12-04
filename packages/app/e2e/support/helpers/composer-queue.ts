@@ -134,7 +134,7 @@ export async function openSecondClient(
 ): Promise<{ page: Page; close(): Promise<void> }> {
   const context = await browser.newContext({ storageState: await page.context().storageState() });
   const second = await context.newPage();
-  await second.addInitScript(() => localStorage.removeItem("@paseo:client-id-v1"));
+  await second.addInitScript(() => localStorage.removeItem("@alp:client-id-v1"));
   await hideDeveloperToasts(second);
   await openAgentRoute(second, agent);
   return { page: second, close: () => context.close() };

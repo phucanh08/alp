@@ -29,7 +29,7 @@ import { askInputs, chooseTrigger, type HubRunPrompts } from "./internal/prompts
 
 export { terminalRunPrompts, type HubRunPrompts } from "./internal/prompts.js";
 
-const DEFAULT_ACTOR = "paseo-cli";
+const DEFAULT_ACTOR = "alp-cli";
 
 interface HubRunResult {
   origin: string;
@@ -131,7 +131,7 @@ export function addHubRunCommand(parent: Command, dependencies: HubRunDependenci
         .command("run")
         .description("Run a manual trigger")
         .argument("[trigger]", "Trigger name. Omit in a terminal to pick one")
-        .argument("[prompt]", "Text the trigger receives as ${{ paseo.prompt }}")
+        .argument("[prompt]", "Text the trigger receives as ${{ alp.prompt }}")
         .option(
           "-i, --input <name=value>",
           "Set a declared input (repeatable)",
@@ -142,13 +142,13 @@ export function addHubRunCommand(parent: Command, dependencies: HubRunDependenci
         .option("--actor <name>", "Name checked against filters.from_users", DEFAULT_ACTOR)
         .option("--delivery-key <key>", "Reuse on retry to avoid starting a second run")
         .option("-p, --project <slug>", "Run a trigger from a legacy project bundle")
-        .option("--hub <origin>", "Paseo Hub origin")
+        .option("--hub <origin>", "Alp Hub origin")
         .option("--api-key <secret>", "Organization API key")
         // An unquoted prompt must fail instead of silently losing every word after the first.
         .allowExcessArguments(false)
         .addHelpText(
           "after",
-          '\nExamples:\n  paseo hub run triage\n  paseo hub run deploy -i environment=staging "ship the hotfix"\n  RUN_ID=$(paseo hub run triage --prompt-file report.md --quiet)\n',
+          '\nExamples:\n  alp hub run triage\n  alp hub run deploy -i environment=staging "ship the hotfix"\n  RUN_ID=$(alp hub run triage --prompt-file report.md --quiet)\n',
         ),
     ),
   ).action(
@@ -256,6 +256,6 @@ async function readPrompt(
 function triggerRequired(): HubCommandError {
   return new HubCommandError(
     "HUB_TRIGGER_REQUIRED",
-    "Name the trigger to run: paseo hub run <trigger>",
+    "Name the trigger to run: alp hub run <trigger>",
   );
 }

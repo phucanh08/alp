@@ -1,5 +1,5 @@
 import { DaemonConfigStore } from "../../daemon-config-store.js";
-import type { PaseoServicePortAllocation } from "@alp/protocol/paseo-config-schema";
+import type { AlpServicePortAllocation } from "@alp/protocol/alp-config-schema";
 import { buildServiceTunnelExposureId } from "../../tunnels/index.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
@@ -69,7 +69,7 @@ interface BuildOptions {
   spawnThrows?: string;
   runtimeStore?: Pick<WorkspaceRuntimeStore, "get">;
   automationError?: Error;
-  getGlobalServicePorts?: () => Promise<PaseoServicePortAllocation | undefined>;
+  getGlobalServicePorts?: () => Promise<AlpServicePortAllocation | undefined>;
 }
 
 function buildService(options: BuildOptions = {}) {
@@ -163,7 +163,7 @@ describe("buildSnapshot", () => {
     ).toEqual([]);
   });
 
-  test("returns no scripts for a workspace without a paseo.json", async () => {
+  test("returns no scripts for a workspace without a alp.json", async () => {
     const dir = mkdtempSync(join(tmpdir(), "workspace-scripts-"));
     tempDirs.push(dir);
     const { service } = buildService();
@@ -176,7 +176,7 @@ describe("buildSnapshot", () => {
     const directory = mkdtempSync(join(tmpdir(), "workspace-scripts-"));
     tempDirs.push(directory);
     writeFileSync(
-      join(directory, "paseo.json"),
+      join(directory, "alp.json"),
       JSON.stringify({ scripts: { app: { type: "service", command: "npm run app", port: 3000 } } }),
     );
     const project = {
@@ -230,7 +230,7 @@ describe("stop", () => {
     const dir = mkdtempSync(join(tmpdir(), "workspace-scripts-"));
     tempDirs.push(dir);
     writeFileSync(
-      join(dir, "paseo.json"),
+      join(dir, "alp.json"),
       JSON.stringify({ scripts: { web: { type: "service", command: "npm run web", port: 3000 } } }),
     );
     const runtimeStore = new WorkspaceScriptRuntimeStore();
@@ -357,7 +357,7 @@ describe("tunnels", () => {
     const dir = mkdtempSync(join(tmpdir(), "workspace-scripts-"));
     tempDirs.push(dir);
     writeFileSync(
-      join(dir, "paseo.json"),
+      join(dir, "alp.json"),
       JSON.stringify({ scripts: { web: { type: "service", command: "npm run web", port } } }),
     );
     return dir;
@@ -431,7 +431,7 @@ describe("start", () => {
   test("refuses to start a script while repository automation is blocked", async () => {
     const { service, emitted, spawnCalls } = buildService({
       automationError: new Error(
-        "Scripts are blocked for PR #42 from contributor/paseo. Run setup to allow them.",
+        "Scripts are blocked for PR #42 from contributor/alp. Run setup to allow them.",
       ),
     });
 
@@ -445,7 +445,7 @@ describe("start", () => {
         workspaceId: "ws-1",
         scriptName: "app",
         terminalId: null,
-        error: "Scripts are blocked for PR #42 from contributor/paseo. Run setup to allow them.",
+        error: "Scripts are blocked for PR #42 from contributor/alp. Run setup to allow them.",
       },
     });
   });

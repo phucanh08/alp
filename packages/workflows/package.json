@@ -1,7 +1,7 @@
 {
   "name": "@alp/workflows",
   "version": "0.1.0",
-  "description": "Durable, subject-keyed workflow state machine, IR, DSL, and YAML compiler for Paseo",
+  "description": "Durable, subject-keyed workflow state machine, IR, DSL, and YAML compiler for Alp",
   "license": "Apache-2.0",
   "files": [
     "dist",

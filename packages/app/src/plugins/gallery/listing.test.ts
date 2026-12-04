@@ -30,7 +30,7 @@ function listing(id: string, overrides: Partial<PluginListing> = {}): PluginList
 function directory(plugins: PluginListing[], featured: string[] = []): PluginListingIndex {
   return {
     schemaVersion: 1,
-    registry: { name: "Paseo", url: "https://plugins.paseo.sh" },
+    registry: { name: "Alp", url: "https://plugins.paseo.sh" },
     categories: [{ slug: "git", label: "Git" }],
     plugins,
     featured,

@@ -58,7 +58,7 @@ async function createFakeTailscale(initial: {
   funnelPorts?: Record<string, string>;
   funnelStatusFails?: boolean;
 }): Promise<{ binary: string; readState: () => Promise<FakeTailscaleState> }> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "paseo-fake-tailscale-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "alp-fake-tailscale-"));
   tempDirs.push(dir);
   const configFile = path.join(dir, "config.json");
   const historyFile = path.join(dir, "history.jsonl");
@@ -73,7 +73,7 @@ async function createFakeTailscale(initial: {
     "utf8",
   );
   await writeFile(historyFile, "", "utf8");
-  // Ports configured outside Paseo stay in use for the whole test, so they belong to this process.
+  // Ports configured outside Alp stay in use for the whole test, so they belong to this process.
   for (const [port, target] of Object.entries(initial.funnelPorts ?? {})) {
     await writeFile(
       path.join(portsDir, port),
@@ -161,18 +161,18 @@ process.exit(1);
   };
 }
 
-const unusedPaseo = {} as never;
+const unusedAlp = {} as never;
 
 describe("tailscale-funnel built-in plugin", () => {
   it("reports unavailable when tailscale CLI is missing", async () => {
-    const emptyDir = await mkdtemp(path.join(os.tmpdir(), "paseo-empty-ts-path-"));
+    const emptyDir = await mkdtemp(path.join(os.tmpdir(), "alp-empty-ts-path-"));
     tempDirs.push(emptyDir);
     const provider = createTailscaleFunnelProvider({
       env: envWithPath(emptyDir),
     });
 
     const status = await provider.status({
-      paseo: unusedPaseo,
+      alp: unusedAlp,
       signal: new AbortController().signal,
     });
     expect(status).toEqual({
@@ -189,7 +189,7 @@ describe("tailscale-funnel built-in plugin", () => {
     });
     expect(
       await createTailscaleFunnelProvider({ binary: loggedOut.binary }).status({
-        paseo: unusedPaseo,
+        alp: unusedAlp,
         signal: new AbortController().signal,
       }),
     ).toMatchObject({
@@ -202,7 +202,7 @@ describe("tailscale-funnel built-in plugin", () => {
     });
     expect(
       await createTailscaleFunnelProvider({ binary: noMagicDns.binary }).status({
-        paseo: unusedPaseo,
+        alp: unusedAlp,
         signal: new AbortController().signal,
       }),
     ).toMatchObject({
@@ -218,7 +218,7 @@ describe("tailscale-funnel built-in plugin", () => {
     });
     expect(
       await createTailscaleFunnelProvider({ binary: noFunnel.binary }).status({
-        paseo: unusedPaseo,
+        alp: unusedAlp,
         signal: new AbortController().signal,
       }),
     ).toMatchObject({
@@ -241,7 +241,7 @@ describe("tailscale-funnel built-in plugin", () => {
     const provider = createTailscaleFunnelProvider({ binary: fake.binary });
     expect(
       await provider.status({
-        paseo: unusedPaseo,
+        alp: unusedAlp,
         signal: new AbortController().signal,
       }),
     ).toEqual({
@@ -259,7 +259,7 @@ describe("tailscale-funnel built-in plugin", () => {
       const done = provider.open(
         { id, host, port },
         {
-          paseo: unusedPaseo,
+          alp: unusedAlp,
           signal: controller.signal,
           report(event) {
             events.push(event);
@@ -288,7 +288,7 @@ describe("tailscale-funnel built-in plugin", () => {
       provider.open(
         { id: "e4", host: "127.0.0.1", port: 3004 },
         {
-          paseo: unusedPaseo,
+          alp: unusedAlp,
           signal: new AbortController().signal,
           report() {},
         },
@@ -341,7 +341,7 @@ describe("tailscale-funnel built-in plugin", () => {
     await expect(
       provider.open(
         { id: "e1", host: "127.0.0.1", port: 3001 },
-        { paseo: unusedPaseo, signal: new AbortController().signal, report() {} },
+        { alp: unusedAlp, signal: new AbortController().signal, report() {} },
       ),
     ).rejects.toThrow(/Could not read the current Tailscale Funnel configuration/);
 

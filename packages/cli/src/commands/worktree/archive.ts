@@ -63,7 +63,7 @@ export async function runArchiveCommandWithDeps(
     const error: CommandError = {
       code: "MISSING_WORKTREE_NAME",
       message: "Worktree name is required",
-      details: "Usage: paseo worktree archive <name>",
+      details: "Usage: alp worktree archive <name>",
     };
     throw error;
   }
@@ -77,14 +77,14 @@ export async function runArchiveCommandWithDeps(
     const error: CommandError = {
       code: "DAEMON_NOT_RUNNING",
       message: `Cannot connect to daemon at ${host}: ${message}`,
-      details: "Start the daemon with: paseo daemon start",
+      details: "Start the daemon with: alp daemon start",
     };
     throw error;
   }
 
   try {
     const worktreePath = await resolveWorktreePath(client, cwd, nameArg);
-    const response = await client.archivePaseoWorktree({
+    const response = await client.archiveAlpWorktree({
       worktreePath,
       scope: "worktree",
       force: options.force,
@@ -135,7 +135,7 @@ async function resolveWorktreePath(
 ): Promise<string> {
   if (path.posix.isAbsolute(name) || path.win32.isAbsolute(name)) return name;
 
-  const listResponse = await client.getPaseoWorktreeList({ cwd });
+  const listResponse = await client.getAlpWorktreeList({ cwd });
 
   if (listResponse.error) {
     const error: CommandError = {
@@ -153,7 +153,7 @@ async function resolveWorktreePath(
     const error: CommandError = {
       code: "WORKTREE_NOT_FOUND",
       message: `Worktree not found: ${name}`,
-      details: 'Use "paseo worktree ls" to list available worktrees',
+      details: 'Use "alp worktree ls" to list available worktrees',
     };
     throw error;
   }

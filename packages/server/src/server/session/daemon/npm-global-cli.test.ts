@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { DefaultNpmGlobalPaseoCli } from "./npm-global-cli.js";
+import { DefaultNpmGlobalAlpCli } from "./npm-global-cli.js";
 
 interface CommandCall {
   command: string;
@@ -20,7 +20,7 @@ interface GlobalInstall {
   npmLsJson: string;
 }
 
-describe("DefaultNpmGlobalPaseoCli", () => {
+describe("DefaultNpmGlobalAlpCli", () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -30,7 +30,7 @@ describe("DefaultNpmGlobalPaseoCli", () => {
   });
 
   function createGlobalInstall(options: { linked: boolean }): GlobalInstall {
-    const dir = mkdtempSync(path.join(tmpdir(), "paseo-npm-global-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "alp-npm-global-"));
     tempDirs.push(dir);
     const root = path.join(dir, "prefix", "lib");
     const packagePath = path.join(root, "node_modules", "@alp", "cli");
@@ -60,7 +60,7 @@ describe("DefaultNpmGlobalPaseoCli", () => {
 
   test("reports a global install linked to a local checkout as linked", async () => {
     const install = createGlobalInstall({ linked: true });
-    const cli = new DefaultNpmGlobalPaseoCli(async () => ({
+    const cli = new DefaultNpmGlobalAlpCli(async () => ({
       exitCode: 0,
       stdout: install.npmLsJson,
       stderr: "",
@@ -72,7 +72,7 @@ describe("DefaultNpmGlobalPaseoCli", () => {
   test("inspects the npm global cli install with npm -g ls", async () => {
     const install = createGlobalInstall({ linked: false });
     const calls: CommandCall[] = [];
-    const cli = new DefaultNpmGlobalPaseoCli(async (command, args, options) => {
+    const cli = new DefaultNpmGlobalAlpCli(async (command, args, options) => {
       calls.push({
         command,
         args,
@@ -100,7 +100,7 @@ describe("DefaultNpmGlobalPaseoCli", () => {
 
   test("runs the global install command for the latest cli", async () => {
     const calls: CommandCall[] = [];
-    const cli = new DefaultNpmGlobalPaseoCli(async (command, args, options) => {
+    const cli = new DefaultNpmGlobalAlpCli(async (command, args, options) => {
       calls.push({
         command,
         args,
@@ -126,7 +126,7 @@ describe("DefaultNpmGlobalPaseoCli", () => {
   });
 
   test("reports missing npm when npm exits without JSON", async () => {
-    const cli = new DefaultNpmGlobalPaseoCli(async () => ({
+    const cli = new DefaultNpmGlobalAlpCli(async () => ({
       exitCode: 127,
       stdout: "",
       stderr: "npm: command not found",
@@ -136,7 +136,7 @@ describe("DefaultNpmGlobalPaseoCli", () => {
   });
 
   test("reports missing global cli when npm output has no cli dependency", async () => {
-    const cli = new DefaultNpmGlobalPaseoCli(async () => ({
+    const cli = new DefaultNpmGlobalAlpCli(async () => ({
       exitCode: 1,
       stdout: JSON.stringify({ name: "lib", path: globalRoot, dependencies: {} }),
       stderr: "missing",

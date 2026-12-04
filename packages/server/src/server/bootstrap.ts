@@ -105,9 +105,9 @@ import { createChangeRequestRouter } from "../services/change-request-router.js"
 import { createForgeService } from "../services/forge-registry.js";
 import { createForgeResolver } from "../services/forge-resolver.js";
 import { createGitHubService } from "../services/github-service.js";
-import { createPaseoWorktree as createRegisteredPaseoWorktree } from "./paseo-worktree-service.js";
+import { createAlpWorktree as createRegisteredAlpWorktree } from "./alp-worktree-service.js";
 import { createWorkspaceProvisioningService } from "./session/workspace-provisioning/workspace-provisioning-service.js";
-import { createPaseoWorktreeWorkflow } from "./worktree-session.js";
+import { createAlpWorktreeWorkflow } from "./worktree-session.js";
 import { DownloadTokenStore } from "./file-download/token-store.js";
 import { formatAttachmentContentDisposition } from "./file-download/content-disposition.js";
 import type { OpenAiSpeechProviderConfig } from "./speech/providers/openai/config.js";
@@ -126,11 +126,11 @@ import { AgentStorage } from "./agent/agent-storage.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
 import {
-  createPaseoToolCatalog,
-  createPaseoAgentToolManifest,
-  type PaseoToolHostDependencies,
-} from "./agent/tools/paseo-tools.js";
-import type { PaseoToolRuntimeContext } from "./agent/tools/types.js";
+  createAlpToolCatalog,
+  createAlpAgentToolManifest,
+  type AlpToolHostDependencies,
+} from "./agent/tools/alp-tools.js";
+import type { AlpToolRuntimeContext } from "./agent/tools/types.js";
 import { createAgentProviderRuntime } from "./agent/provider-runtime.js";
 import { PROVIDER_BACKGROUND_REFRESH_INTERVAL_MS } from "./agent/provider-refresh-schedule.js";
 import { bootstrapWorkspaceRegistries } from "./workspace-registry-bootstrap.js";
@@ -155,7 +155,7 @@ import {
   type ResolvedDaemonSettings,
   type CliConfigOverrides,
 } from "./config.js";
-import { isPaseoToolPolicyEnabled, resolvePaseoToolPolicy } from "./agent/paseo-tool-policy.js";
+import { isAlpToolPolicyEnabled, resolveAlpToolPolicy } from "./agent/alp-tool-policy.js";
 import { BrowserToolsBroker } from "./browser-tools/broker.js";
 import { DaemonConfigBrowserToolsPolicy } from "./browser-tools/policy.js";
 import { WorkspaceGitServiceImpl } from "./workspace-git-service.js";
@@ -331,20 +331,20 @@ function describeMcpDebugPayload(value: unknown): Record<string, unknown> {
   };
 }
 
-export type PaseoOpenAIConfig = OpenAiSpeechProviderConfig;
-export type PaseoLocalSpeechConfig = LocalSpeechProviderConfig;
+export type AlpOpenAIConfig = OpenAiSpeechProviderConfig;
+export type AlpLocalSpeechConfig = LocalSpeechProviderConfig;
 
-export interface PaseoSpeechSttLanguages {
+export interface AlpSpeechSttLanguages {
   dictation: string;
   voice: string;
 }
 
-export interface PaseoSpeechConfig {
+export interface AlpSpeechConfig {
   providers: RequestedSpeechProviders;
   // Where local models live, whether or not a feature currently uses the local provider.
   localModelsDir: string;
-  sttLanguages?: PaseoSpeechSttLanguages;
-  local?: PaseoLocalSpeechConfig;
+  sttLanguages?: AlpSpeechSttLanguages;
+  local?: AlpLocalSpeechConfig;
 }
 
 export type DaemonLifecycleIntent =
@@ -363,9 +363,9 @@ export type DaemonLifecycleIntent =
       keepTerminals: boolean;
     };
 
-export interface PaseoDaemonConfig {
+export interface AlpDaemonConfig {
   listen: string;
-  paseoHome: string;
+  alpHome: string;
   daemonVersion?: string;
   desktopManaged?: boolean;
   worktreesRoot?: string;
@@ -411,8 +411,8 @@ export interface PaseoDaemonConfig {
   };
   appBaseUrl?: string;
   auth?: DaemonAuthConfig;
-  openai?: PaseoOpenAIConfig;
-  speech?: PaseoSpeechConfig;
+  openai?: AlpOpenAIConfig;
+  speech?: AlpSpeechConfig;
   voiceLlmProvider?: AgentProvider | null;
   voiceLlmProviderExplicit?: boolean;
   voiceLlmModel?: string | null;
@@ -446,8 +446,8 @@ export interface PaseoDaemonConfig {
   };
 }
 
-export interface PaseoDaemon {
-  config: PaseoDaemonConfig;
+export interface AlpDaemon {
+  config: AlpDaemonConfig;
   agentManager: AgentManager;
   agentStorage: AgentStorage;
   terminalManager: TerminalManager;
@@ -461,7 +461,7 @@ export interface PaseoDaemon {
   getServerId(): string;
 }
 
-export interface PaseoDaemonDependencies {
+export interface AlpDaemonDependencies {
   builtinPlugins?: BuiltinPluginLoader;
   lazyTerminalWorker?: boolean;
   speechService?: SpeechService;
@@ -476,12 +476,12 @@ export interface PaseoDaemonDependencies {
   };
 }
 
-function resolveBuiltinPluginLoader(dependencies: PaseoDaemonDependencies): BuiltinPluginLoader {
+function resolveBuiltinPluginLoader(dependencies: AlpDaemonDependencies): BuiltinPluginLoader {
   return dependencies.builtinPlugins ?? new BuiltinPluginLoader();
 }
 
 function createBootstrapManagedProcessRegistry(
-  config: Pick<PaseoDaemonConfig, "paseoHome" | "managedProcesses">,
+  config: Pick<AlpDaemonConfig, "alpHome" | "managedProcesses">,
   logger: Logger,
 ): ManagedProcessRegistry {
   if (config.managedProcesses) {
@@ -489,7 +489,7 @@ function createBootstrapManagedProcessRegistry(
   }
 
   return createManagedProcessRegistry({
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     processTable: createSystemManagedProcessTable(),
     terminateProcess: terminateWithTreeKill,
     logger,
@@ -506,7 +506,7 @@ async function reconcileManagedProcessLedger(
   }
 }
 
-function mountWebUi(app: express.Application, config: PaseoDaemonConfig, logger: Logger): void {
+function mountWebUi(app: express.Application, config: AlpDaemonConfig, logger: Logger): void {
   app.use(
     createWebUiMiddleware({
       enabled: config.webUi?.enabled ?? false,
@@ -517,7 +517,7 @@ function mountWebUi(app: express.Application, config: PaseoDaemonConfig, logger:
   );
 }
 
-function resolveExpressTrustProxySetting(config: PaseoDaemonConfig): true | string[] {
+function resolveExpressTrustProxySetting(config: AlpDaemonConfig): true | string[] {
   return config.trustedProxies ?? ["loopback"];
 }
 
@@ -538,11 +538,11 @@ function createInitialMetadataGenerationConfig(
   };
 }
 
-function resolveReloadEnv(config: PaseoDaemonConfig): NodeJS.ProcessEnv {
+function resolveReloadEnv(config: AlpDaemonConfig): NodeJS.ProcessEnv {
   return config.configReload?.env ?? process.env;
 }
 
-function isListenOverridden(config: PaseoDaemonConfig): boolean {
+function isListenOverridden(config: AlpDaemonConfig): boolean {
   return config.configReload?.overrideControlledPaths.includes("daemon.listen") === true;
 }
 
@@ -601,11 +601,11 @@ function createInitialMutableDaemonConfig(config: ResolvedDaemonSettings): Mutab
   return initialConfig;
 }
 
-export async function createPaseoDaemon(
-  config: PaseoDaemonConfig,
+export async function createAlpDaemon(
+  config: AlpDaemonConfig,
   rootLogger: Logger,
-  dependencies: PaseoDaemonDependencies = {},
-): Promise<PaseoDaemon> {
+  dependencies: AlpDaemonDependencies = {},
+): Promise<AlpDaemon> {
   // Start hardware detection at the beginning of bootstrap so it overlaps with disk/registry init
   // and does not hold up the listener when probes are slow.
   const hostMachineKindReady = primeHostMachineKind();
@@ -614,23 +614,23 @@ export async function createPaseoDaemon(
   for (const warning of config.deprecatedConfigWarnings ?? []) {
     logger.warn(warning);
   }
-  const obsoleteTimelineDirectory = path.join(config.paseoHome, "agent-timelines");
+  const obsoleteTimelineDirectory = path.join(config.alpHome, "agent-timelines");
   await rm(obsoleteTimelineDirectory, { recursive: true, force: true }).catch((error) => {
     logger.warn(
       { err: error, path: obsoleteTimelineDirectory },
       "Failed to remove obsolete agent timeline data",
     );
   });
-  await mkdir(config.paseoHome, { recursive: true });
+  await mkdir(config.alpHome, { recursive: true });
   const database = openDaemonDatabase({
-    path: path.join(config.paseoHome, "paseo.db"),
+    path: path.join(config.alpHome, "alp.db"),
     modules: [timelineSchema, agentMessageQueueSchema],
     logger: rootLogger.child({ module: "database" }),
   });
   const timeline = createStoredAgentTimeline(database);
   const agentMessageQueueStore = createSqliteAgentMessageQueueStore(database);
   try {
-    return await assemblePaseoDaemon({
+    return await assembleAlpDaemon({
       config,
       logger,
       dependencies,
@@ -646,18 +646,18 @@ export async function createPaseoDaemon(
   }
 }
 
-/** What `createPaseoDaemon` opens before assembling the daemon around it. */
-interface PaseoDaemonAssembly {
-  config: PaseoDaemonConfig;
+/** What `createAlpDaemon` opens before assembling the daemon around it. */
+interface AlpDaemonAssembly {
+  config: AlpDaemonConfig;
   logger: Logger;
-  dependencies: PaseoDaemonDependencies;
+  dependencies: AlpDaemonDependencies;
   hostMachineKindReady: Promise<HostMachineKind | null>;
   database: DaemonDatabase;
   timeline: AgentTimeline;
   agentMessageQueueStore: AgentMessageQueueStore;
 }
 
-async function assemblePaseoDaemon({
+async function assembleAlpDaemon({
   config,
   logger,
   dependencies,
@@ -665,7 +665,7 @@ async function assemblePaseoDaemon({
   database,
   timeline,
   agentMessageQueueStore,
-}: PaseoDaemonAssembly): Promise<PaseoDaemon> {
+}: AlpDaemonAssembly): Promise<AlpDaemon> {
   const bootstrapStart = performance.now();
   const elapsed = () => `${(performance.now() - bootstrapStart).toFixed(0)}ms`;
   const daemonVersion = config.daemonVersion ?? resolveDaemonVersion(import.meta.url);
@@ -678,11 +678,11 @@ async function assemblePaseoDaemon({
       speechConfig: config.speech,
     });
   logger.info({ elapsed: elapsed() }, "Speech service created");
-  const daemonConfigStore = new DaemonConfigStore(config.paseoHome, initialMutableConfig, logger, {
+  const daemonConfigStore = new DaemonConfigStore(config.alpHome, initialMutableConfig, logger, {
     relayEnabledMutable: config.relayEnabledMutable ?? true,
     startupPersisted: config.configReload?.startupPersisted,
     speech: createSpeechSettingsOwner({
-      paseoHome: config.paseoHome,
+      alpHome: config.alpHome,
       env: resolveReloadEnv(config),
       speechService,
     }),
@@ -720,16 +720,16 @@ async function assemblePaseoDaemon({
       isProviderActive: (provider, options) =>
         providerSnapshotManager.isProviderActiveForUsage(provider, options),
     },
-    managedSources: new ManagedPluginSources(config.paseoHome, {
+    managedSources: new ManagedPluginSources(config.alpHome, {
       registries: config.pluginRegistries,
       defaultUrl: config.pluginRegistryUrl,
     }),
     builtinPlugins: resolveBuiltinPluginLoader(dependencies),
-    settingsDirectory: path.join(config.paseoHome, "plugin-settings"),
+    settingsDirectory: path.join(config.alpHome, "plugin-settings"),
   });
 
-  const serverId = getOrCreateServerId(config.paseoHome, { logger });
-  const daemonKeyPair = await loadOrCreateDaemonKeyPair(config.paseoHome, logger);
+  const serverId = getOrCreateServerId(config.alpHome, { logger });
+  const daemonKeyPair = await loadOrCreateDaemonKeyPair(config.alpHome, logger);
   const managedProcesses = createBootstrapManagedProcessRegistry(config, logger);
   // Reconcile the helper-process ledger in the background so it never blocks the
   // daemon from coming up; terminating a live leftover can take a few seconds.
@@ -767,8 +767,8 @@ async function assemblePaseoDaemon({
   let workspaceRegistry: FileBackedWorkspaceRegistry | null = null;
   const terminalManager = withTerminalCreateHook(
     await startWorkerTerminalManager({
-      paseoHome: config.paseoHome,
-      paseoVersion: daemonVersion,
+      alpHome: config.alpHome,
+      alpVersion: daemonVersion,
       logger,
       getTerminalActivityUrl: () => loopbackAgentEndpoint?.getTerminalActivityUrl() ?? null,
       eagerLaunch: !dependencies.lazyTerminalWorker,
@@ -830,8 +830,8 @@ async function assemblePaseoDaemon({
 
   // CORS - allow same-origin + configured origins
   const fixedAllowedOrigins = [
-    // Packaged desktop renderers use the custom paseo:// protocol scheme.
-    "paseo://app",
+    // Packaged desktop renderers use the custom alp:// protocol scheme.
+    "alp://app",
     // For TCP, add localhost variants
     ...(listenTarget.type === "tcp"
       ? [
@@ -992,15 +992,15 @@ async function assemblePaseoDaemon({
 
   const agentStorage = new AgentStorage(config.agentStoragePath, logger);
   const projectRegistry = new FileBackedProjectRegistry(
-    path.join(config.paseoHome, "projects", "projects.json"),
+    path.join(config.alpHome, "projects", "projects.json"),
     logger,
   );
   workspaceRegistry = new FileBackedWorkspaceRegistry(
-    path.join(config.paseoHome, "projects", "workspaces.json"),
+    path.join(config.alpHome, "projects", "workspaces.json"),
     logger,
   );
   const workspaceLabelService = createWorkspaceLabelService({
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     workspaceRegistry,
   });
   const github = createGitHubService();
@@ -1009,7 +1009,7 @@ async function assemblePaseoDaemon({
   });
   const workspaceGitService = new WorkspaceGitServiceImpl({
     logger,
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     worktreesRoot: config.worktreesRoot,
     deps: {
       forgeResolver,
@@ -1049,7 +1049,7 @@ async function assemblePaseoDaemon({
     logger,
   });
   const agentProviderRuntime = await createAgentProviderRuntime({
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     logger,
     snapshotManager: {
       refreshTimeoutMs: config.providerCatalogRefreshTimeoutMs,
@@ -1090,8 +1090,8 @@ async function assemblePaseoDaemon({
     },
     mcpAuthToken: agentMcpAuthToken,
     hasActiveVoiceTools,
-    resolvePaseoToolPolicy: (provider) =>
-      resolvePaseoToolPolicy(provider, daemonConfigStore.get().providers),
+    resolveAlpToolPolicy: (provider) =>
+      resolveAlpToolPolicy(provider, daemonConfigStore.get().providers),
     resolveWorkspaceProjectResourceApproval: async (workspaceId, cwd) => {
       const workspace = await workspaceRegistry.get(workspaceId);
       return (
@@ -1147,7 +1147,7 @@ async function assemblePaseoDaemon({
   logger.info({ elapsed: elapsed() }, "Agent storage initialized");
   await bootstrapWorkspaceRegistries({
     serverId,
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     agentStorage,
     projectRegistry,
     workspaceRegistry,
@@ -1183,7 +1183,7 @@ async function assemblePaseoDaemon({
   });
   const checkoutDiffManager = new CheckoutDiffManager({
     logger,
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     workspaceGitService,
     workspaceRuntimeStore,
   });
@@ -1284,8 +1284,8 @@ async function assemblePaseoDaemon({
 
   setupAutoArchiveOnMerge({
     lifecycle: pluginRuntime,
-    paseoHome: config.paseoHome,
-    paseoWorktreesBaseRoot: config.worktreesRoot,
+    alpHome: config.alpHome,
+    alpWorktreesBaseRoot: config.worktreesRoot,
     worktreeManagers: pluginRuntime,
     workspaceArchiveOperations,
     daemonConfigStore,
@@ -1309,17 +1309,17 @@ async function assemblePaseoDaemon({
     emitWorkspaceUpdatesForWorkspaceIds: emitWorkspaceUpdatesExternal,
   });
 
-  const createPaseoWorktreeForTools = async (
-    input: Parameters<typeof createPaseoWorktreeWorkflow>[1],
-    serviceOptions?: Parameters<typeof createPaseoWorktreeWorkflow>[2],
+  const createAlpWorktreeForTools = async (
+    input: Parameters<typeof createAlpWorktreeWorkflow>[1],
+    serviceOptions?: Parameters<typeof createAlpWorktreeWorkflow>[2],
   ) => {
-    return createPaseoWorktreeWorkflow(
+    return createAlpWorktreeWorkflow(
       {
         lifecycle: pluginRuntime,
-        paseoHome: config.paseoHome,
+        alpHome: config.alpHome,
         worktreesRoot: config.worktreesRoot,
-        createPaseoWorktree: async (workflowInput, workflowOptions) => {
-          return createRegisteredPaseoWorktree(workflowInput, {
+        createAlpWorktree: async (workflowInput, workflowOptions) => {
+          return createRegisteredAlpWorktree(workflowInput, {
             lifecycle: pluginRuntime,
             worktreeManagers: pluginRuntime,
             github,
@@ -1366,11 +1366,11 @@ async function assemblePaseoDaemon({
     agentManager,
     agentStorage,
     logger,
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     worktreesRoot: config.worktreesRoot,
     terminalManager,
     providerSnapshotManager,
-    createPaseoWorktree: createPaseoWorktreeForTools,
+    createAlpWorktree: createAlpWorktreeForTools,
     ensureWorkspaceForCreate: ensureWorkspaceForCreateAndBroadcastExternal,
   };
   const createAgent = (input: Parameters<typeof createAgentCommand>[1]) =>
@@ -1379,8 +1379,8 @@ async function assemblePaseoDaemon({
     archiveByScope(
       {
         lifecycle: pluginRuntime,
-        paseoHome: config.paseoHome,
-        paseoWorktreesBaseRoot: config.worktreesRoot,
+        alpHome: config.alpHome,
+        alpWorktreesBaseRoot: config.worktreesRoot,
         worktreeManagers: pluginRuntime,
         workspaceArchiveOperations,
         github,
@@ -1407,7 +1407,7 @@ async function assemblePaseoDaemon({
     );
   const hubAgentLifecycle = new CreateAgentLifecycleDispatch({
     lifecycle: pluginRuntime,
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     worktreesRoot: config.worktreesRoot,
     worktreeManagers: pluginRuntime,
     workspaceArchiveOperations,
@@ -1419,7 +1419,7 @@ async function assemblePaseoDaemon({
     agentStorage,
     github,
     workspaceGitService,
-    createPaseoWorktreeWorkflow: createPaseoWorktreeForTools,
+    createAlpWorktreeWorkflow: createAlpWorktreeForTools,
     archiveAgentForClose: (agentId) =>
       archiveAgentCommand({ agentManager, agentStorage, logger }, agentId),
     findWorkspaceIdForCwd: findWorkspaceIdForCwdExternal,
@@ -1435,7 +1435,7 @@ async function assemblePaseoDaemon({
     logger,
   });
   const hubRelationships = new HubRelationshipController({
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     hostname: getHostName(),
     serverId,
     daemonPublicKey: daemonKeyPair.publicKeyB64,
@@ -1500,11 +1500,11 @@ async function assemblePaseoDaemon({
     await emitWorkspaceUpdatesExternal([workspace.workspaceId]);
     return workspace;
   };
-  const createSchedulePaseoWorktreeExternal = async (input: {
+  const createScheduleAlpWorktreeExternal = async (input: {
     cwd: string;
     firstAgentContext: FirstAgentContext;
   }) => {
-    const result = await createPaseoWorktreeForTools({
+    const result = await createAlpWorktreeForTools({
       cwd: input.cwd,
       firstAgentContext: input.firstAgentContext,
     });
@@ -1515,8 +1515,8 @@ async function assemblePaseoDaemon({
     await archiveByScope(
       {
         lifecycle: pluginRuntime,
-        paseoHome: config.paseoHome,
-        paseoWorktreesBaseRoot: config.worktreesRoot,
+        alpHome: config.alpHome,
+        alpWorktreesBaseRoot: config.worktreesRoot,
         worktreeManagers: pluginRuntime,
         workspaceArchiveOperations,
         github,
@@ -1552,13 +1552,13 @@ async function assemblePaseoDaemon({
     );
   };
   const scheduleService = new ScheduleService({
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     logger,
     agentManager,
     agentStorage,
     createAgent,
     createDirectoryWorkspace: createScheduleLocalWorkspaceExternal,
-    createPaseoWorktreeWorkspace: createSchedulePaseoWorktreeExternal,
+    createAlpWorktreeWorkspace: createScheduleAlpWorktreeExternal,
     archiveWorkspace: archiveScheduleWorkspaceExternal,
   });
   await scheduleService.start();
@@ -1566,7 +1566,7 @@ async function assemblePaseoDaemon({
   const changeRequestWatches = createChangeRequestWatches({
     router: createChangeRequestRouter({ forgeResolver }),
     backgroundWork: agentManager,
-    paseoHome: config.paseoHome,
+    alpHome: config.alpHome,
     logger,
     isActive: async (agentId) => {
       const record = await agentStorage.get(agentId);
@@ -1608,7 +1608,7 @@ async function assemblePaseoDaemon({
   logger.info({ elapsed: elapsed() }, "Preparing voice and MCP runtime");
 
   const finishSubscriptions = createFinishSubscriptions({
-    store: createJsonFinishSubscriptionStore(config.paseoHome),
+    store: createJsonFinishSubscriptionStore(config.alpHome),
     serverId,
     logger,
     messages: () => {
@@ -1671,8 +1671,8 @@ async function assemblePaseoDaemon({
   );
 
   const createAgentToolHostDependencies = (
-    runtime: PaseoToolRuntimeContext,
-  ): PaseoToolHostDependencies => ({
+    runtime: AlpToolRuntimeContext,
+  ): AlpToolHostDependencies => ({
     changeRequestWatches,
     finishSubscriptions: () => finishSubscriptions,
     agentMessages: () => {
@@ -1736,14 +1736,14 @@ async function assemblePaseoDaemon({
     markWorkspaceArchiving,
     clearWorkspaceArchiving,
     ensureWorkspaceForCreate: createAgentCommandDependencies.ensureWorkspaceForCreate,
-    createPaseoWorktree: createAgentCommandDependencies.createPaseoWorktree,
+    createAlpWorktree: createAgentCommandDependencies.createAlpWorktree,
     toolsConfig: getCurrentToolsConfig(),
     browserToolsEnabled: browserToolsPolicy.isEnabled(),
     browserToolsBroker,
-    paseoToolPolicy:
-      runtime.paseoToolPolicy ??
-      (runtime.callerAgentId ? agentManager.getPaseoToolPolicy(runtime.callerAgentId) : undefined),
-    paseoHome: config.paseoHome,
+    alpToolPolicy:
+      runtime.alpToolPolicy ??
+      (runtime.callerAgentId ? agentManager.getAlpToolPolicy(runtime.callerAgentId) : undefined),
+    alpHome: config.alpHome,
     worktreesRoot: config.worktreesRoot,
     callerAgentId: runtime.callerAgentId,
     enableVoiceTools: runtime.enableVoiceTools,
@@ -1752,19 +1752,19 @@ async function assemblePaseoDaemon({
     resolveCallerContext: (agentId) => wsServer?.resolveVoiceCallerContext(agentId) ?? null,
     logger,
   });
-  const createAgentToolCatalog = (runtime: PaseoToolRuntimeContext) =>
-    createPaseoToolCatalog(createAgentToolHostDependencies(runtime));
+  const createAgentToolCatalog = (runtime: AlpToolRuntimeContext) =>
+    createAlpToolCatalog(createAgentToolHostDependencies(runtime));
   const getCurrentToolsConfig = () => resolveDaemonToolsFromMutableConfig(daemonConfigStore.get());
   let mcpEnabled = config.mcpEnabled ?? true;
   const setAgentProviderToolsEnabled = (enabled: boolean) => {
-    agentProviderRuntime.setPaseoToolCatalogFactory(
-      enabled ? () => createPaseoAgentToolManifest(createAgentToolHostDependencies({})) : null,
+    agentProviderRuntime.setAlpToolCatalogFactory(
+      enabled ? () => createAlpAgentToolManifest(createAgentToolHostDependencies({})) : null,
     );
   };
-  agentManager.setPaseoToolCatalogFactory(createAgentToolCatalog);
+  agentManager.setAlpToolCatalogFactory(createAgentToolCatalog);
   const initialTools = getCurrentToolsConfig();
   const initialInject = mcpEnabled && initialTools.enabled;
-  agentManager.setPaseoToolsEnabled(initialInject);
+  agentManager.setAlpToolsEnabled(initialInject);
   setAgentProviderToolsEnabled(initialInject);
 
   {
@@ -1785,9 +1785,7 @@ async function assemblePaseoDaemon({
       const agentMcpServer = await createAgentMcpServer(
         createAgentToolHostDependencies({
           callerAgentId,
-          paseoToolPolicy: callerAgentId
-            ? agentManager.getPaseoToolPolicy(callerAgentId)
-            : undefined,
+          alpToolPolicy: callerAgentId ? agentManager.getAlpToolPolicy(callerAgentId) : undefined,
           voiceOnly: options?.voiceOnly,
         }),
       );
@@ -1861,10 +1859,10 @@ async function assemblePaseoDaemon({
           });
           return;
         }
-        const policy = callerAgentId ? agentManager.getPaseoToolPolicy(callerAgentId) : undefined;
-        const generalPaseoToolsEnabled =
-          mcpEnabled && agentManager.isPaseoToolsEnabled() && isPaseoToolPolicyEnabled(policy);
-        const voiceOnly = voiceActive && !generalPaseoToolsEnabled;
+        const policy = callerAgentId ? agentManager.getAlpToolPolicy(callerAgentId) : undefined;
+        const generalAlpToolsEnabled =
+          mcpEnabled && agentManager.isAlpToolsEnabled() && isAlpToolPolicyEnabled(policy);
+        const voiceOnly = voiceActive && !generalAlpToolsEnabled;
         const { handler } = await createAgentMcpSession(callerAgentId, { voiceOnly });
         try {
           // express.json() already consumed the stream, so hand the parsed body over.
@@ -1913,7 +1911,7 @@ async function assemblePaseoDaemon({
     try {
       let machineKindTimeout: ReturnType<typeof setTimeout> | null = null;
       const [nextLocalCredential] = await Promise.all([
-        writeLocalCredential(config.paseoHome),
+        writeLocalCredential(config.alpHome),
         Promise.race([
           hostMachineKindReady,
           new Promise<void>((resolve) => {
@@ -1956,7 +1954,7 @@ async function assemblePaseoDaemon({
             const syncAgentToolsState = () => {
               const currentTools = getCurrentToolsConfig();
               const inject = mcpEnabled && currentTools.enabled;
-              agentManager.setPaseoToolsEnabled(inject);
+              agentManager.setAlpToolsEnabled(inject);
               setAgentProviderToolsEnabled(inject);
             };
             syncAgentToolsState();
@@ -2013,7 +2011,7 @@ async function assemblePaseoDaemon({
               agentManager,
               agentStorage,
               downloadTokenStore,
-              config.paseoHome,
+              config.alpHome,
               daemonConfigStore,
               mcpBaseUrl,
               {
@@ -2087,7 +2085,7 @@ async function assemblePaseoDaemon({
               tunnelManager,
               agentMessageQueueStore,
             );
-            pluginRuntime.bindPaseoSessionHost(wsServer);
+            pluginRuntime.bindAlpSessionHost(wsServer);
             await pluginRuntime.start();
             providerSnapshotManager.settlePluginProviders();
             connectAgentMessageLifecycle(wsServer.agentMessages, wsServer.agentQueue);
@@ -2158,7 +2156,7 @@ async function assemblePaseoDaemon({
       scriptHealthMonitor.start();
     } catch (error) {
       localCredential = null;
-      await deleteLocalCredential(config.paseoHome);
+      await deleteLocalCredential(config.alpHome);
       unsubscribePluginProviders();
       unsubscribeServiceTunnelStatus();
       await tunnelManager.closeAll().catch(() => undefined);
@@ -2183,7 +2181,7 @@ async function assemblePaseoDaemon({
       const keepTerminals = options?.keepTerminals === true;
       let terminalShutdownError: unknown = null;
       localCredential = null;
-      await deleteLocalCredential(config.paseoHome);
+      await deleteLocalCredential(config.alpHome);
       // Stop tracking plugin provider registrations before anything tears plugins
       // down, so plugin shutdown cannot withdraw a provider from under an agent
       // that is still open. Plugins themselves are stopped once every session
@@ -2288,7 +2286,7 @@ async function assemblePaseoDaemon({
         throw terminalShutdownError;
       }
     } finally {
-      // A failed shutdown step must not leave paseo.db open for the next daemon.
+      // A failed shutdown step must not leave alp.db open for the next daemon.
       await timeline.close();
       database.close();
     }

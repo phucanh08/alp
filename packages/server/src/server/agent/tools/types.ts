@@ -1,11 +1,11 @@
 import type { z } from "zod";
 import type { BuiltInToolGroup, DaemonPermission } from "@alp/protocol/messages";
-import type { ProviderPaseoToolsPolicy } from "@alp/protocol/provider-config";
+import type { ProviderAlpToolsPolicy } from "@alp/protocol/provider-config";
 
-export type PaseoToolGroup = BuiltInToolGroup | "voice" | "plugin";
-export type PaseoToolScope = "agent" | "top-level" | "both";
+export type AlpToolGroup = BuiltInToolGroup | "voice" | "plugin";
+export type AlpToolScope = "agent" | "top-level" | "both";
 
-export class PaseoToolInputError extends Error {
+export class AlpToolInputError extends Error {
   readonly status = 400;
 
   constructor(
@@ -13,54 +13,54 @@ export class PaseoToolInputError extends Error {
     readonly issues?: z.ZodError["issues"],
   ) {
     super(message);
-    this.name = "PaseoToolInputError";
+    this.name = "AlpToolInputError";
   }
 }
 
-export interface PaseoToolExecutionContext {
+export interface AlpToolExecutionContext {
   signal?: AbortSignal;
-  sendUpdate?: (update: PaseoToolResult) => void;
+  sendUpdate?: (update: AlpToolResult) => void;
 }
 
-export interface PaseoToolResult {
+export interface AlpToolResult {
   content: Array<{ type: string; text?: string; [key: string]: unknown }>;
   structuredContent?: unknown;
   isError?: boolean;
 }
 
-export interface PaseoToolConfig {
+export interface AlpToolConfig {
   title?: string;
   description?: string;
   inputSchema?: z.ZodRawShape | z.ZodType;
   outputSchema?: z.ZodRawShape;
 }
 
-export interface PaseoToolDefinition extends PaseoToolConfig {
+export interface AlpToolDefinition extends AlpToolConfig {
   name: string;
   description: string;
-  group: PaseoToolGroup;
-  scope: PaseoToolScope;
+  group: AlpToolGroup;
+  scope: AlpToolScope;
   permission: DaemonPermission;
-  handler: (input: unknown, context: PaseoToolExecutionContext) => Promise<PaseoToolResult>;
+  handler: (input: unknown, context: AlpToolExecutionContext) => Promise<AlpToolResult>;
 }
 
-export interface PaseoToolCatalog {
-  tools: ReadonlyMap<string, PaseoToolDefinition>;
-  getTool(name: string): PaseoToolDefinition | undefined;
+export interface AlpToolCatalog {
+  tools: ReadonlyMap<string, AlpToolDefinition>;
+  getTool(name: string): AlpToolDefinition | undefined;
   executeTool(
     name: string,
     input: unknown,
-    context?: PaseoToolExecutionContext,
-  ): Promise<PaseoToolResult>;
+    context?: AlpToolExecutionContext,
+  ): Promise<AlpToolResult>;
 }
 
-export interface PaseoToolRuntimeContext {
+export interface AlpToolRuntimeContext {
   callerAgentId?: string;
-  paseoToolPolicy?: ProviderPaseoToolsPolicy;
+  alpToolPolicy?: ProviderAlpToolsPolicy;
   enableVoiceTools?: boolean;
   voiceOnly?: boolean;
 }
 
-export type PaseoToolCatalogFactory = (
-  context: PaseoToolRuntimeContext,
-) => PaseoToolCatalog | Promise<PaseoToolCatalog>;
+export type AlpToolCatalogFactory = (
+  context: AlpToolRuntimeContext,
+) => AlpToolCatalog | Promise<AlpToolCatalog>;

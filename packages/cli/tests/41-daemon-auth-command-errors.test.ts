@@ -1,7 +1,7 @@
 #!/usr/bin/env npx tsx
 
 import assert from "node:assert";
-import { runLocalPaseo } from "./helpers/local-cli.ts";
+import { runLocalAlp } from "./helpers/local-cli.ts";
 import { startTestDaemon } from "./helpers/test-daemon.ts";
 
 console.log("=== Daemon Auth Command Errors ===\n");
@@ -11,8 +11,8 @@ const daemon = await startTestDaemon({
 });
 
 async function lsError(password: string, remoteClient = false) {
-  const result = await runLocalPaseo(["ls", "--json"], {
-    ALP_HOME: remoteClient ? "" : daemon.paseoHome,
+  const result = await runLocalAlp(["ls", "--json"], {
+    ALP_HOME: remoteClient ? "" : daemon.alpHome,
     ALP_HOST: remoteClient ? `127.0.0.1:${daemon.port}` : "",
     ALP_PASSWORD: password,
   });

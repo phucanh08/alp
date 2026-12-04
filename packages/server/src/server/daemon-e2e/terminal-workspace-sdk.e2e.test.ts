@@ -3,21 +3,21 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { createPaseoClient, type PaseoClient } from "@alp/client";
+import { createAlpClient, type AlpClient } from "@alp/client";
 import { DaemonClient } from "../test-utils/daemon-client.js";
-import { createTestPaseoDaemon, type TestPaseoDaemon } from "../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
 
-let daemon: TestPaseoDaemon;
+let daemon: TestAlpDaemon;
 let client: DaemonClient;
 let cwd: string;
-let sdk: PaseoClient;
+let sdk: AlpClient;
 
 beforeEach(async () => {
   cwd = await mkdtemp(path.join(tmpdir(), "terminal-workspace-sdk-"));
-  daemon = await createTestPaseoDaemon();
+  daemon = await createTestAlpDaemon();
   client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
   await client.connect();
-  sdk = createPaseoClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
+  sdk = createAlpClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
   await sdk.connect();
 });
 
@@ -111,12 +111,12 @@ test("terminal creation rejects unknown and archived owners, including explicit 
   expect((await client.fetchWorkspaces()).entries).toEqual([]);
 });
 
-test("plugin handlers operate terminals through their host-owned Paseo API", async () => {
+test("plugin handlers operate terminals through their host-owned Alp API", async () => {
   const workspaceId = await createWorkspace("Plugin workspace");
   const pluginDirectory = path.join(cwd, "plugin");
   await mkdir(pluginDirectory);
   await writeFile(
-    path.join(pluginDirectory, "paseo-plugin.json"),
+    path.join(pluginDirectory, "alp-plugin.json"),
     JSON.stringify({
       id: "terminal-sdk",
       requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
@@ -138,8 +138,8 @@ async function waitForTerminalOutput(terminal, text) {
   throw new Error("Timed out waiting for plugin terminal output: " + text);
 }
 export default function contribute(server) {
-  server.handle(operate, async ({ workspaceId, command }, { paseo }) => {
-    const workspace = paseo.workspaces.ref(workspaceId);
+  server.handle(operate, async ({ workspaceId, command }, { alp }) => {
+    const workspace = alp.workspaces.ref(workspaceId);
     const terminal = await workspace.terminals.create({ command, args: ["-e", "process.stdin.setRawMode(true); process.stdin.resume(); console.log('PLUGIN READY'); let hex = ''; process.stdin.on('data', data => { hex += data.toString('hex'); console.log('PLUGIN:' + hex); });"] });
     try {
       await waitForTerminalOutput(terminal, "PLUGIN READY");
@@ -148,7 +148,7 @@ export default function contribute(server) {
       terminal.sendKeys(["Enter"]);
       const lines = await waitForTerminalOutput(terminal, "PLUGIN:456e7465720d");
       const listed = await workspace.terminals.list();
-      await paseo.terminals.ref(terminal.id).kill();
+      await alp.terminals.ref(terminal.id).kill();
       return { workspaceIds: listed.entries.map(entry => entry.workspaceId), lines, remaining: (await workspace.terminals.list()).entries.length };
     } finally {
       await terminal.kill();
@@ -197,7 +197,7 @@ test("listing by workspace ID keeps terminals in a shared directory separate", a
 
 test("script status started and stopped by one client reaches every subscribed client", async () => {
   await writeFile(
-    path.join(cwd, "paseo.json"),
+    path.join(cwd, "alp.json"),
     JSON.stringify({
       scripts: {
         sleeper: {
@@ -270,9 +270,9 @@ test.runIf(process.platform !== "win32")(
       sdk.terminals.create({
         workspaceId,
         name: "Missing command",
-        command: "paseo-test-absent-terminal-command",
+        command: "alp-test-absent-terminal-command",
       }),
-    ).rejects.toThrow("paseo-test-absent-terminal-command: command not found");
+    ).rejects.toThrow("alp-test-absent-terminal-command: command not found");
     expect((await sdk.terminals.list({ workspaceId })).entries).toEqual([]);
     const control = await sdk.terminals.create({
       workspaceId,
@@ -359,7 +359,7 @@ test("host-wide terminal observation tracks every workspace, metadata and releas
 
 test("terminal collection reports workspace script ownership after runtime registration", async () => {
   await writeFile(
-    path.join(cwd, "paseo.json"),
+    path.join(cwd, "alp.json"),
     JSON.stringify({
       scripts: {
         sleeper: {
@@ -436,10 +436,10 @@ async function observeWorkspaceScriptNames(
   return scriptNames;
 }
 
-test("editing paseo.json refreshes every subscribed client for each workspace sharing a directory", async () => {
+test("editing alp.json refreshes every subscribed client for each workspace sharing a directory", async () => {
   const first = await createWorkspace("First workspace");
   const second = await createWorkspace("Second workspace");
-  const registry = path.join(daemon.paseoHome, "projects", "workspaces.json");
+  const registry = path.join(daemon.alpHome, "projects", "workspaces.json");
   const originalRegistry = await readFile(registry, "utf8");
   const observer = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
   await observer.connect();
@@ -456,11 +456,11 @@ test("editing paseo.json refreshes every subscribed client for each workspace sh
         ]);
 
     await writeFile(
-      path.join(cwd, "paseo.json"),
+      path.join(cwd, "alp.json"),
       JSON.stringify({ scripts: { build: { command: "npm run build" } } }),
     );
     await expectScripts(["build"]);
-    await rm(path.join(cwd, "paseo.json"));
+    await rm(path.join(cwd, "alp.json"));
     await expectScripts([]);
     expect(await readFile(registry, "utf8")).toBe(originalRegistry);
     expect((await client.listTerminals()).terminals).toEqual([]);

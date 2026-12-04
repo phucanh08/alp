@@ -32,7 +32,7 @@
         "details": {
           "evidence": {
             "runId": "1bfdf3b3",
-            "cwd": "/tmp/paseo-edxeth-fixture/lean/workspace",
+            "cwd": "/tmp/alp-edxeth-fixture/lean/workspace",
             "activityFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl",
             "resultFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json"
           },
@@ -41,7 +41,7 @@
           "title": "Fixture marker verification",
           "task": "Return only ALP_EDXETH_LEAN_OK",
           "agent": "marker",
-          "sessionFile": "/tmp/paseo-edxeth-fixture/background/child-session.jsonl",
+          "sessionFile": "/tmp/alp-edxeth-fixture/background/child-session.jsonl",
           "noSession": false,
           "status": "started",
           "mode": "background",
@@ -58,12 +58,12 @@
       "message": {
         "role": "custom",
         "customType": "subagent_result",
-        "content": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_LEAN_OK\n\nSession: /tmp/paseo-edxeth-fixture/background/child-session.jsonl\nResume: pi --session /tmp/paseo-edxeth-fixture/background/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish.\n\nActivity: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl\nRun evidence: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json\nRead these on demand for progress or failure diagnosis; activity is evidence, not a completion verdict.",
+        "content": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_LEAN_OK\n\nSession: /tmp/alp-edxeth-fixture/background/child-session.jsonl\nResume: pi --session /tmp/alp-edxeth-fixture/background/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish.\n\nActivity: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl\nRun evidence: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json\nRead these on demand for progress or failure diagnosis; activity is evidence, not a completion verdict.",
         "display": true,
         "details": {
           "evidence": {
             "runId": "1bfdf3b3",
-            "cwd": "/tmp/paseo-edxeth-fixture/lean/workspace",
+            "cwd": "/tmp/alp-edxeth-fixture/lean/workspace",
             "activityFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl",
             "resultFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json",
             "finalized": true
@@ -82,7 +82,7 @@
           "outputTokens": 13,
           "contextTokens": 1775,
           "contextWindow": 372000,
-          "sessionFile": "/tmp/paseo-edxeth-fixture/background/child-session.jsonl"
+          "sessionFile": "/tmp/alp-edxeth-fixture/background/child-session.jsonl"
         },
         "timestamp": 1792587964414
       }
@@ -140,7 +140,7 @@
       "details": {
         "evidence": {
           "runId": "1bfdf3b3",
-          "cwd": "/tmp/paseo-edxeth-fixture/lean/workspace",
+          "cwd": "/tmp/alp-edxeth-fixture/lean/workspace",
           "activityFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl",
           "resultFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json",
           "finalized": true
@@ -150,7 +150,7 @@
         "title": "Fixture marker verification",
         "task": "Return only ALP_EDXETH_LEAN_OK",
         "agent": "marker",
-        "sessionFile": "/tmp/paseo-edxeth-fixture/background/child-session.jsonl",
+        "sessionFile": "/tmp/alp-edxeth-fixture/background/child-session.jsonl",
         "noSession": false,
         "status": "started",
         "mode": "background",
@@ -200,12 +200,12 @@
     {
       "role": "custom",
       "customType": "subagent_result",
-      "content": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_LEAN_OK\n\nSession: /tmp/paseo-edxeth-fixture/background/child-session.jsonl\nResume: pi --session /tmp/paseo-edxeth-fixture/background/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish.\n\nActivity: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl\nRun evidence: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json\nRead these on demand for progress or failure diagnosis; activity is evidence, not a completion verdict.",
+      "content": "Sub-agent \"fixture-marker\" completed (7s).\n\nALP_EDXETH_LEAN_OK\n\nSession: /tmp/alp-edxeth-fixture/background/child-session.jsonl\nResume: pi --session /tmp/alp-edxeth-fixture/background/child-session.jsonl\n\nSub-agent context: 2K/372K tokens (0%) used at finish.\n\nActivity: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl\nRun evidence: /home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json\nRead these on demand for progress or failure diagnosis; activity is evidence, not a completion verdict.",
       "display": true,
       "details": {
         "evidence": {
           "runId": "1bfdf3b3",
-          "cwd": "/tmp/paseo-edxeth-fixture/lean/workspace",
+          "cwd": "/tmp/alp-edxeth-fixture/lean/workspace",
           "activityFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/activity.jsonl",
           "resultFile": "/home/pi-user/.pi/history/workspace/artifacts/2026-10-21T13-05-57-380Z_db802a71-7bb32177-573971ee-535c/subagents/1bfdf3b3/result.json",
           "finalized": true
@@ -224,7 +224,7 @@
         "outputTokens": 13,
         "contextTokens": 1775,
         "contextWindow": 372000,
-        "sessionFile": "/tmp/paseo-edxeth-fixture/background/child-session.jsonl"
+        "sessionFile": "/tmp/alp-edxeth-fixture/background/child-session.jsonl"
       },
       "timestamp": 1792587964414
     },

@@ -19,12 +19,12 @@ import {
   windowsCommandLine,
   windowsCommandShell,
 } from "@alp/plugin/internal/windows-command";
-import { createExternalProcessEnv } from "../server/paseo-env.js";
+import { createExternalProcessEnv } from "../server/alp-env.js";
 import {
   resolveExternalProcessPath,
-  resolvePaseoCliBinDir,
-  resolvePaseoCliExecutablePath,
-} from "./paseo-cli-path.js";
+  resolveAlpCliBinDir,
+  resolveAlpCliExecutablePath,
+} from "./alp-cli-path.js";
 import { writePrivateFileAtomicSync } from "../server/private-files.js";
 import {
   findExecutable,
@@ -168,9 +168,9 @@ export interface CreateTerminalOptions {
   args?: string[];
   // Environment the terminal starts from instead of this process's own. A detached terminal
   // worker outlives the daemon that launched it, so each create carries the controlling
-  // daemon's environment and its resolved Paseo CLI path.
+  // daemon's environment and its resolved Alp CLI path.
   baseEnv?: Record<string, string>;
-  paseoCliPath?: string | null;
+  alpCliPath?: string | null;
 }
 
 function toTerminalActivity(snapshot: {
@@ -202,8 +202,8 @@ interface BuildTerminalEnvironmentInput {
   defaultColors?: TerminalDefaultColors;
   baseEnv?: Record<string, string>;
   zshShellIntegrationDir?: string;
-  paseoCliBinDir?: string | null;
-  paseoHookCliPath?: string | null;
+  alpCliBinDir?: string | null;
+  alpHookCliPath?: string | null;
 }
 
 interface EnsureNodePtySpawnHelperExecutableOptions {
@@ -351,7 +351,7 @@ export async function resolveTerminalSpawnCommand(
   return { command: resolved, args };
 }
 
-export { resolvePaseoCliBinDir, resolvePaseoCliExecutablePath };
+export { resolveAlpCliBinDir, resolveAlpCliExecutablePath };
 
 export function resolveZshShellIntegrationDir(): string {
   return fileURLToPath(new URL("./shell-integration/zsh", import.meta.url));
@@ -364,7 +364,7 @@ function resolveZshShellIntegrationRuntimeDir(): string {
   } catch {
     // keep fallback
   }
-  return join(tmpdir(), `${username}-paseo-zsh-${process.pid}`);
+  return join(tmpdir(), `${username}-alp-zsh-${process.pid}`);
 }
 
 function prepareZshShellIntegrationRuntimeDir(sourceDir = resolveZshShellIntegrationDir()): string {
@@ -377,8 +377,8 @@ function prepareZshShellIntegrationRuntimeDir(sourceDir = resolveZshShellIntegra
     readFileSync(join(readableSourceDir, ".zshenv")),
   );
   writePrivateFileAtomicSync(
-    join(runtimeDir, "paseo-integration.zsh"),
-    readFileSync(join(readableSourceDir, "paseo-integration.zsh")),
+    join(runtimeDir, "alp-integration.zsh"),
+    readFileSync(join(readableSourceDir, "alp-integration.zsh")),
   );
   return runtimeDir;
 }
@@ -401,13 +401,13 @@ export function buildTerminalEnvironment(
     input.env,
     terminalOverrides,
   );
-  const envWithAgentHooks = prependPaseoCliToPath(
+  const envWithAgentHooks = prependAlpCliToPath(
     baseEnv,
-    input.paseoCliBinDir === undefined ? resolvePaseoCliBinDir() : input.paseoCliBinDir,
+    input.alpCliBinDir === undefined ? resolveAlpCliBinDir() : input.alpCliBinDir,
   );
-  const envWithHookCli = injectPaseoHookCli(
+  const envWithHookCli = injectAlpHookCli(
     envWithAgentHooks,
-    input.paseoHookCliPath === undefined ? resolvePaseoCliExecutablePath() : input.paseoHookCliPath,
+    input.alpHookCliPath === undefined ? resolveAlpCliExecutablePath() : input.alpHookCliPath,
   );
 
   if (basename(input.shell) !== "zsh") {
@@ -422,7 +422,7 @@ export function buildTerminalEnvironment(
   };
 }
 
-function injectPaseoHookCli(
+function injectAlpHookCli(
   env: Record<string, string>,
   cliPath: string | null,
 ): Record<string, string> {
@@ -439,21 +439,19 @@ function injectPaseoHookCli(
 // The environment and CLI path a terminal starts from: the caller's when it sends them (the
 // daemon controlling a detached worker does), this process's otherwise.
 function resolveTerminalEnvironmentSource(
-  input: Pick<CreateTerminalOptions, "baseEnv" | "paseoCliPath">,
-): Pick<BuildTerminalEnvironmentInput, "baseEnv" | "paseoCliBinDir" | "paseoHookCliPath"> {
-  const source: Pick<
-    BuildTerminalEnvironmentInput,
-    "baseEnv" | "paseoCliBinDir" | "paseoHookCliPath"
-  > = {};
+  input: Pick<CreateTerminalOptions, "baseEnv" | "alpCliPath">,
+): Pick<BuildTerminalEnvironmentInput, "baseEnv" | "alpCliBinDir" | "alpHookCliPath"> {
+  const source: Pick<BuildTerminalEnvironmentInput, "baseEnv" | "alpCliBinDir" | "alpHookCliPath"> =
+    {};
   if (input.baseEnv) source.baseEnv = input.baseEnv;
-  if (input.paseoCliPath !== undefined) {
-    source.paseoCliBinDir = input.paseoCliPath ? dirname(input.paseoCliPath) : null;
-    source.paseoHookCliPath = input.paseoCliPath;
+  if (input.alpCliPath !== undefined) {
+    source.alpCliBinDir = input.alpCliPath ? dirname(input.alpCliPath) : null;
+    source.alpHookCliPath = input.alpCliPath;
   }
   return source;
 }
 
-function prependPaseoCliToPath(
+function prependAlpCliToPath(
   env: Record<string, string>,
   cliBinDir: string | null,
 ): Record<string, string> {
@@ -708,7 +706,7 @@ export async function createTerminal(
     command,
     args = [],
     baseEnv,
-    paseoCliPath,
+    alpCliPath,
   } = options;
   const resolvedShell = shell ?? resolveDefaultTerminalShell({ env: baseEnv });
 
@@ -762,7 +760,7 @@ export async function createTerminal(
       ALP_WORKSPACE_ID: workspaceId,
     },
     ...(defaultColors ? { defaultColors } : {}),
-    ...resolveTerminalEnvironmentSource({ baseEnv, paseoCliPath }),
+    ...resolveTerminalEnvironmentSource({ baseEnv, alpCliPath }),
   });
 
   await assertTerminalCommandCanStart({ command, cwd, env: terminalEnv });

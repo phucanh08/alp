@@ -7,7 +7,7 @@ ARG ALP_VERSION
 
 ENV ONNXRUNTIME_NODE_INSTALL=skip
 
-WORKDIR /tmp/paseo-src
+WORKDIR /tmp/alp-src
 COPY . .
 
 RUN set -eux; \
@@ -18,29 +18,29 @@ RUN set -eux; \
     npm ci
 
 RUN set -eux; \
-    mkdir -p /tmp/paseo-packs; \
-    npm pack --workspace=@alp/highlight --pack-destination /tmp/paseo-packs; \
-    npm pack --workspace=@alp/relay --pack-destination /tmp/paseo-packs; \
-    npm pack --workspace=@alp/protocol --pack-destination /tmp/paseo-packs; \
-    npm pack --workspace=@alp/client --pack-destination /tmp/paseo-packs; \
-    npm pack --workspace=@alp/plugin --pack-destination /tmp/paseo-packs; \
-    npm pack --workspace=@alp/server --pack-destination /tmp/paseo-packs; \
-    npm pack --workspace=@alp/cli --pack-destination /tmp/paseo-packs
+    mkdir -p /tmp/alp-packs; \
+    npm pack --workspace=@alp/highlight --pack-destination /tmp/alp-packs; \
+    npm pack --workspace=@alp/relay --pack-destination /tmp/alp-packs; \
+    npm pack --workspace=@alp/protocol --pack-destination /tmp/alp-packs; \
+    npm pack --workspace=@alp/client --pack-destination /tmp/alp-packs; \
+    npm pack --workspace=@alp/plugin --pack-destination /tmp/alp-packs; \
+    npm pack --workspace=@alp/server --pack-destination /tmp/alp-packs; \
+    npm pack --workspace=@alp/cli --pack-destination /tmp/alp-packs
 
 FROM ${NODE_IMAGE}
 
-ENV HOME=/home/paseo \
-    ALP_HOME=/home/paseo/.alp \
+ENV HOME=/home/alp \
+    ALP_HOME=/home/alp/.alp \
     ALP_LISTEN=0.0.0.0:6868 \
     ALP_WEB_UI_ENABLED=true \
     ALP_LOG_FORMAT=json \
     ALP_LOG_LEVEL=info \
-    CLAUDE_CONFIG_DIR=/home/paseo/.claude \
-    CODEX_HOME=/home/paseo/.codex \
-    XDG_CONFIG_HOME=/home/paseo/.config \
-    XDG_DATA_HOME=/home/paseo/.local/share \
-    XDG_STATE_HOME=/home/paseo/.local/state \
-    XDG_CACHE_HOME=/home/paseo/.cache \
+    CLAUDE_CONFIG_DIR=/home/alp/.claude \
+    CODEX_HOME=/home/alp/.codex \
+    XDG_CONFIG_HOME=/home/alp/.config \
+    XDG_DATA_HOME=/home/alp/.local/share \
+    XDG_STATE_HOME=/home/alp/.local/state \
+    XDG_CACHE_HOME=/home/alp/.cache \
     ONNXRUNTIME_NODE_INSTALL=skip
 
 RUN set -eux; \
@@ -57,28 +57,28 @@ RUN set -eux; \
       tini; \
     rm -rf /var/lib/apt/lists/*
 
-COPY --from=source-pack /tmp/paseo-packs /tmp/paseo-packs
+COPY --from=source-pack /tmp/alp-packs /tmp/alp-packs
 RUN set -eux; \
-	npm install -g /tmp/paseo-packs/*.tgz; \
-    rm -rf /tmp/paseo-packs; \
+	npm install -g /tmp/alp-packs/*.tgz; \
+    rm -rf /tmp/alp-packs; \
     npm cache clean --force; \
     server_entry="$(npm root -g)/@alp/server/dist/scripts/supervisor-entrypoint.js"; \
     test -f "$server_entry"; \
-    printf '%s\n' "$server_entry" > /etc/paseo-server-entry; \
+    printf '%s\n' "$server_entry" > /etc/alp-server-entry; \
     node --check "$server_entry"
 
 RUN set -eux; \
     existing_group="$(getent group 1000 | cut -d: -f1 || true)"; \
-    if [ -n "$existing_group" ] && [ "$existing_group" != "paseo" ]; then \
-      groupmod --new-name paseo "$existing_group"; \
+    if [ -n "$existing_group" ] && [ "$existing_group" != "alp" ]; then \
+      groupmod --new-name alp "$existing_group"; \
     elif [ -z "$existing_group" ]; then \
-      groupadd --gid 1000 paseo; \
+      groupadd --gid 1000 alp; \
     fi; \
     existing_user="$(getent passwd 1000 | cut -d: -f1 || true)"; \
-    if [ -n "$existing_user" ] && [ "$existing_user" != "paseo" ]; then \
-      usermod --login paseo --gid paseo --home /home/paseo --shell /bin/bash "$existing_user"; \
+    if [ -n "$existing_user" ] && [ "$existing_user" != "alp" ]; then \
+      usermod --login alp --gid alp --home /home/alp --shell /bin/bash "$existing_user"; \
     elif [ -z "$existing_user" ]; then \
-      useradd --uid 1000 --gid paseo --create-home --home-dir /home/paseo --shell /bin/bash paseo; \
+      useradd --uid 1000 --gid alp --create-home --home-dir /home/alp --shell /bin/bash alp; \
     fi; \
     mkdir -p \
       /workspace \
@@ -89,17 +89,17 @@ RUN set -eux; \
       "$XDG_DATA_HOME" \
       "$XDG_STATE_HOME" \
       "$XDG_CACHE_HOME"; \
-    chown -R paseo:paseo /home/paseo /workspace
+    chown -R alp:alp /home/alp /workspace
 
 COPY docker/base/rootfs/ /
-RUN chmod +x /usr/local/bin/paseo-docker-entrypoint
+RUN chmod +x /usr/local/bin/alp-docker-entrypoint
 
 WORKDIR /workspace
 
 EXPOSE 6868
-VOLUME ["/home/paseo"]
+VOLUME ["/home/alp"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "const listen=process.env.ALP_LISTEN||'0.0.0.0:6868'; const m=listen.match(/:(\\d+)$/); const port=m?Number(m[1]):6868; require('http').get({hostname:'127.0.0.1',port,path:'/api/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
 
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/paseo-docker-entrypoint"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/alp-docker-entrypoint"]

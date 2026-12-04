@@ -86,16 +86,16 @@ describe("service tunnels", () => {
       buildServiceTunnelSlug({
         scriptName: "dev",
         branchName: "main",
-        projectName: "paseo",
+        projectName: "alp",
       }),
-    ).toBe("dev--paseo");
+    ).toBe("dev--alp");
     expect(
       buildServiceTunnelSlug({
         scriptName: "dev",
         branchName: null,
-        projectName: "paseo",
+        projectName: "alp",
       }),
-    ).toBe("dev--paseo");
+    ).toBe("dev--alp");
 
     const longSlug = buildServiceTunnelSlug({
       scriptName: "very-long-service-name",
@@ -118,12 +118,12 @@ describe("service tunnels", () => {
         providerId: "fake",
         port,
         branchName: "feat/login",
-        projectName: "paseo",
+        projectName: "alp",
       });
 
       expect(exposure.id).toBe("service:wks_1:web");
       expect(targets).toEqual([
-        expect.objectContaining({ host, port, label: "web", slug: "web--feat-login--paseo" }),
+        expect.objectContaining({ host, port, label: "web", slug: "web--feat-login--alp" }),
       ]);
     },
   );
@@ -140,7 +140,7 @@ describe("service tunnels", () => {
         providerId: "fake",
         port,
         branchName: null,
-        projectName: "paseo",
+        projectName: "alp",
       }),
     ).rejects.toThrow(`Service 'web' is not accepting connections on port ${port}`);
     expect(targets).toEqual([]);

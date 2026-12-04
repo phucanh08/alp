@@ -11,7 +11,7 @@ export interface UpdateCommand {
   successMessage: string;
 }
 
-/** The success message for a CLI that Paseo starts once per agent. */
+/** The success message for a CLI that Alp starts once per agent. */
 export function updatedForNewAgents(name: string): string {
   return `${name} is updated. New agents use the new version; running agents keep theirs until restarted.`;
 }

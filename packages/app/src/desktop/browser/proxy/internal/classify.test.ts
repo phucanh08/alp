@@ -54,9 +54,9 @@ describe("classifyHostBrowserRouting", () => {
     endpoint: "127.0.0.1:6868",
   };
   const localSocket: HostConnection = {
-    id: "socket:/tmp/paseo.sock",
+    id: "socket:/tmp/alp.sock",
     type: "directSocket",
-    path: "/tmp/paseo.sock",
+    path: "/tmp/alp.sock",
   };
   const remoteSsh: HostConnection = {
     id: "ssh:devbox",
@@ -78,7 +78,7 @@ describe("classifyHostBrowserRouting", () => {
       classifyHostBrowserRouting({
         serverId: "local-1",
         connections: [localSocket],
-        activeConnection: { type: "directSocket", endpoint: "/tmp/paseo.sock", display: "socket" },
+        activeConnection: { type: "directSocket", endpoint: "/tmp/alp.sock", display: "socket" },
         activeConnectionId: localSocket.id,
         connectionStatus: "online",
         features: { networkTunnel: true },
@@ -254,9 +254,9 @@ describe("classifyHostBrowserRouting for routed hosts", () => {
   };
   const localSocketOrigin: BrowserRoutingHost = {
     serverId: "srv-a",
-    connections: [{ id: "socket:/tmp/paseo.sock", type: "directSocket", path: "/tmp/paseo.sock" }],
-    activeConnection: { type: "directSocket", endpoint: "/tmp/paseo.sock", display: "socket" },
-    activeConnectionId: "socket:/tmp/paseo.sock",
+    connections: [{ id: "socket:/tmp/alp.sock", type: "directSocket", path: "/tmp/alp.sock" }],
+    activeConnection: { type: "directSocket", endpoint: "/tmp/alp.sock", display: "socket" },
+    activeConnectionId: "socket:/tmp/alp.sock",
     connectionStatus: "online",
     features: capable,
   };
@@ -267,7 +267,7 @@ describe("classifyHostBrowserRouting for routed hosts", () => {
     expect(classify({}, localSocketOrigin)).toEqual({
       kind: "remote",
       support: "supported",
-      target: { via: "unix:///tmp/paseo.sock", serverId: "srv-b" },
+      target: { via: "unix:///tmp/alp.sock", serverId: "srv-b" },
     });
   });
 

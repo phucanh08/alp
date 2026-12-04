@@ -122,11 +122,11 @@ describe("Remote SSH desktop transport", () => {
   });
 
   it("strips AppImage runtime variables from the SSH child environment on Linux", () => {
-    const appDir = "/tmp/.mount_Paseo-ssh";
+    const appDir = "/tmp/.mount_Alp-ssh";
     const callerEnv: NodeJS.ProcessEnv = {
-      APPIMAGE: "/home/user/app/Paseo-x86_64.AppImage",
+      APPIMAGE: "/home/user/app/Alp-x86_64.AppImage",
       APPDIR: appDir,
-      ARGV0: "/home/user/app/Paseo-x86_64.AppImage",
+      ARGV0: "/home/user/app/Alp-x86_64.AppImage",
       OWD: "/home/user",
       APPIMAGE_LIBRARY_PATH: `${appDir}/usr/lib`,
       PATH: `${appDir}:/usr/bin`,
@@ -144,7 +144,7 @@ describe("Remote SSH desktop transport", () => {
     expect(sshEnv.PATH).toBe("/usr/bin");
     expect(sshEnv.LD_LIBRARY_PATH).toBe("/opt/lib");
     expect(sshEnv.HOME).toBe("/home/user");
-    expect(callerEnv.APPIMAGE).toBe("/home/user/app/Paseo-x86_64.AppImage");
+    expect(callerEnv.APPIMAGE).toBe("/home/user/app/Alp-x86_64.AppImage");
   });
 });
 

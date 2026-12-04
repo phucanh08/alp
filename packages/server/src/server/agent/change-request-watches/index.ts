@@ -41,7 +41,7 @@ interface Observation {
 }
 interface Dependencies {
   router: ChangeRequestRouter;
-  paseoHome: string;
+  alpHome: string;
   logger: Logger;
   isActive(agentId: string): Promise<boolean>;
   messages(): AgentMessageDelivery;
@@ -88,7 +88,7 @@ function describeUpdate(group: WatchGroup, next: ChangeRequestSnapshot) {
 export type ChangeRequestWatches = ReturnType<typeof createChangeRequestWatches>;
 
 export function createChangeRequestWatches(deps: Dependencies) {
-  const file = join(deps.paseoHome, "change-request-watches.json");
+  const file = join(deps.alpHome, "change-request-watches.json");
   const groups = new Map<string, WatchGroup>();
   const unrestored: WatchGroup[] = [];
   const observations = new Map<string, Observation>();
@@ -123,7 +123,7 @@ export function createChangeRequestWatches(deps: Dependencies) {
         .enqueue({
           recipientId,
           source: { kind: "change-request-update", url },
-          text: [`Paseo change request update for ${url}`, ...events].join("\n"),
+          text: [`Alp change request update for ${url}`, ...events].join("\n"),
           unarchive: false,
         })
         .catch((err) =>

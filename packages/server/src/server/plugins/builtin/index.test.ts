@@ -7,7 +7,7 @@ import { afterEach, expect, test } from "vitest";
 import { compilePlugin } from "../compiler.js";
 import { readPluginManifest } from "../manifest.js";
 import { DaemonClient } from "../../test-utils/daemon-client.js";
-import { createTestPaseoDaemon } from "../../test-utils/paseo-daemon.js";
+import { createTestAlpDaemon } from "../../test-utils/alp-daemon.js";
 import { BuiltinPluginLoader, builtinPlugins, resolveBuiltinPluginsRoot } from "./index.js";
 
 const roots: string[] = [];
@@ -19,7 +19,7 @@ async function fixture(root: string, id: string, client = false): Promise<string
   const directory = path.join(root, id);
   await mkdir(directory, { recursive: true });
   await writeFile(
-    path.join(directory, "paseo-plugin.json"),
+    path.join(directory, "alp-plugin.json"),
     JSON.stringify({ id, requirements: { paseo: ">=0.9.2" } }),
   );
   await writeFile(
@@ -56,11 +56,11 @@ test("listed built-ins resolve to matching manifests and compile", async () => {
 });
 
 test("listed client bundle is published while plugins are disabled; unlisted directory is inert", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-builtin-fixture-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-builtin-fixture-"));
   roots.push(root);
   await fixture(root, "listed", true);
   await fixture(root, "unlisted", true);
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.9.2",
     pluginsEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(root, ["listed"]),
@@ -79,7 +79,7 @@ test("listed client bundle is published while plugins are disabled; unlisted dir
 }, 60_000);
 
 test("a repeated catalog fetch leaves out the client bundle the client already holds", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-builtin-catalog-cache-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-builtin-catalog-cache-"));
   roots.push(root);
   const directory = await fixture(root, "large", true);
   // About the size of a real plugin client bundle.
@@ -88,7 +88,7 @@ test("a repeated catalog fetch leaves out the client bundle the client already h
     `const payload = ${JSON.stringify("x".repeat(1_000_000))};
 export default function contribute() { void payload; return () => {}; }`,
   );
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.9.2",
     pluginsEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(root, ["large"]),
@@ -118,12 +118,12 @@ export default function contribute() { void payload; return () => {}; }`,
 }, 60_000);
 
 test("directory, Git, and npm installs reject a reserved ID", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-builtin-install-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "alp-builtin-install-"));
   roots.push(root);
   const directory = await fixture(root, "reserved");
   const gitDirectory = await fixture(root, "git-source");
   await writeFile(
-    path.join(gitDirectory, "paseo-plugin.json"),
+    path.join(gitDirectory, "alp-plugin.json"),
     JSON.stringify({ id: "reserved", requirements: { paseo: ">=0.9.2" } }),
   );
   execFileSync("git", ["init", "-q", gitDirectory]);
@@ -131,9 +131,9 @@ test("directory, Git, and npm installs reject a reserved ID", async () => {
     "-C",
     gitDirectory,
     "-c",
-    "user.name=Paseo Tests",
+    "user.name=Alp Tests",
     "-c",
-    "user.email=paseo@example.test",
+    "user.email=alp@example.test",
     "add",
     ".",
   ]);
@@ -141,14 +141,14 @@ test("directory, Git, and npm installs reject a reserved ID", async () => {
     "-C",
     gitDirectory,
     "-c",
-    "user.name=Paseo Tests",
+    "user.name=Alp Tests",
     "-c",
-    "user.email=paseo@example.test",
+    "user.email=alp@example.test",
     "commit",
     "-qm",
     "fixture",
   ]);
-  const daemon = await createTestPaseoDaemon({
+  const daemon = await createTestAlpDaemon({
     daemonVersion: "0.9.2",
     pluginsEnabled: false,
     builtinPlugins: new BuiltinPluginLoader(root, ["reserved"]),
@@ -165,13 +165,13 @@ test("directory, Git, and npm installs reject a reserved ID", async () => {
     await expect(
       client.installPluginSource({ source: "npm:unused-fixture", id: "reserved" }),
     ).rejects.toThrow(/reserved for a built-in/);
-    // "paseo/<panel>" names Paseo's own panels, so no plugin can take the id.
-    await expect(client.installDirectoryPlugin(gitDirectory, "paseo")).rejects.toThrow(
-      /reserved for Paseo/,
+    // "alp/<panel>" names Alp's own panels, so no plugin can take the id.
+    await expect(client.installDirectoryPlugin(gitDirectory, "alp")).rejects.toThrow(
+      /reserved for Alp/,
     );
     await expect(
-      client.installPluginSource({ source: "npm:unused-fixture", id: "paseo" }),
-    ).rejects.toThrow(/reserved for Paseo/);
+      client.installPluginSource({ source: "npm:unused-fixture", id: "alp" }),
+    ).rejects.toThrow(/reserved for Alp/);
     expect(await client.listPlugins()).toEqual([]);
   } finally {
     await client.close();

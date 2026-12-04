@@ -49,7 +49,7 @@ interface Attachment {
 }
 
 /**
- * Owns what `agent.open.before` plugins attached to each live session: the tools Paseo serves to the agent, and the
+ * Owns what `agent.open.before` plugins attached to each live session: the tools Alp serves to the agent, and the
  * record of each plugin's contribution that decides whether a plugin change needs the session to reopen.
  *
  * A plugin restart gives it a new instance id. `refresh` reruns the open of only the plugins that changed for the

@@ -188,10 +188,10 @@ interface AgentLsClient {
 
 /**
  * Agent ls command semantics:
- * - `paseo agent ls`    → active non-archived agents
- * - `paseo agent ls -g` → global non-archived agents
- * - `paseo agent ls -a` → all agents, including archived and background
- * - `paseo agent ls -ag` → global agents, including archived
+ * - `alp agent ls`    → active non-archived agents
+ * - `alp agent ls -g` → global non-archived agents
+ * - `alp agent ls -a` → all agents, including archived and background
+ * - `alp agent ls -ag` → global agents, including archived
  */
 export async function runLsCommand(
   options: AgentLsOptions,

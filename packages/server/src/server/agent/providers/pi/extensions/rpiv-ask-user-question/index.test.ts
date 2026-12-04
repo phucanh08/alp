@@ -145,7 +145,7 @@ test("the Pi agent releases a deferred captured dialog when the form is answered
   const client = new PiRpcAgentClient({ logger: pino({ level: "silent" }), runtime: pi });
   const session = await client.createSession({
     provider: "pi",
-    cwd: "/tmp/paseo-pi-question-test",
+    cwd: "/tmp/alp-pi-question-test",
   });
   const runtime = pi.latestSession();
   runtime.emit(start);
@@ -175,7 +175,7 @@ test("honours selectedActionId on a single-question form and rejects unmatched o
   const client = new PiRpcAgentClient({ logger: pino({ level: "silent" }), runtime: pi });
   const session = await client.createSession({
     provider: "pi",
-    cwd: "/tmp/paseo-pi-rpiv-selected-action-test",
+    cwd: "/tmp/alp-pi-rpiv-selected-action-test",
   });
   const runtime = pi.latestSession();
 

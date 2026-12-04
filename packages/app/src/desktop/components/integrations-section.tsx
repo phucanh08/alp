@@ -45,7 +45,7 @@ export function IntegrationsSection() {
   );
 }
 
-/** The `paseo` CLI row: on means installed on this computer. */
+/** The `alp` CLI row: on means installed on this computer. */
 export function CommandLineRow({
   value,
   onValueChange,

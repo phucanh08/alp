@@ -27,7 +27,7 @@ describe("desktop opener", () => {
     for (const input of [
       "file:///private/data",
       "javascript:alert(1)",
-      "paseo://settings",
+      "alp://settings",
       "/docs",
       null,
     ]) {
@@ -43,7 +43,7 @@ describe("desktop opener", () => {
       url: "https://example.com/submit",
       postBody: {
         contentType: "application/x-www-form-urlencoded",
-        data: [{ type: "rawData" as const, bytes: Buffer.from("name=Paseo") }],
+        data: [{ type: "rawData" as const, bytes: Buffer.from("name=Alp") }],
       },
     },
     { scenario: "a non-web popup", url: "about:blank" },

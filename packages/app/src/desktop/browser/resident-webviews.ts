@@ -7,9 +7,9 @@ import { useBrowserStore, type BrowserViewport } from "@/desktop/browser/store";
 import { i18n } from "@/i18n/i18next";
 import { WEB_SURFACE_PLANE } from "@/lib/overlay-root";
 
-const RESIDENT_BROWSER_HOST_ID = "paseo-browser-resident-webviews";
-const BROWSER_ID_ATTRIBUTE = "data-paseo-browser-id";
-const BROWSER_SURFACE_ATTRIBUTE = "data-paseo-browser-surface";
+const RESIDENT_BROWSER_HOST_ID = "alp-browser-resident-webviews";
+const BROWSER_ID_ATTRIBUTE = "data-alp-browser-id";
+const BROWSER_SURFACE_ATTRIBUTE = "data-alp-browser-surface";
 const RESIDENT_VIEWPORT_WIDTH = 1280;
 const RESIDENT_VIEWPORT_HEIGHT = 800;
 
@@ -87,7 +87,7 @@ function registerBrowserWhenAttached(
         });
         if (isCurrent()) {
           webview.dataset.registeredPartition = identity.partition;
-          webview.dispatchEvent(new Event("paseo-profile-registered"));
+          webview.dispatchEvent(new Event("alp-profile-registered"));
         }
         return;
       }
@@ -337,7 +337,7 @@ export function prepareBrowserWebview(
   },
 ): void {
   const browser = getBrowserBridge(input.profileHost);
-  const targetPartition = input.partition ?? browser.profilePartition ?? "persist:paseo-browser";
+  const targetPartition = input.partition ?? browser.profilePartition ?? "persist:alp-browser";
   webview.setAttribute(BROWSER_ID_ATTRIBUTE, input.browserId);
   webview.setAttribute("partition", targetPartition);
   webview.setAttribute("allowpopups", "true");
@@ -380,7 +380,7 @@ export function ensureResidentBrowserWebview(input: {
   }
 
   const browser = getBrowserBridge(input.profileHost);
-  const desiredPartition = input.partition ?? browser.profilePartition ?? "persist:paseo-browser";
+  const desiredPartition = input.partition ?? browser.profilePartition ?? "persist:alp-browser";
 
   const resident = residentWebviewsByBrowserId.get(browserId) ?? null;
   if (resident?.isConnected) {

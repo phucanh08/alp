@@ -8,7 +8,7 @@ import {
   AgentTimelineItemPayloadSchema,
   SendAgentMessageRequestSchema,
   FileExplorerRequestSchema,
-  PaseoWorktreeArchiveRequestSchema,
+  AlpWorktreeArchiveRequestSchema,
   parseServerInfoStatusPayload,
   SessionInboundMessageSchema,
   SessionOutboundMessageSchema,
@@ -281,7 +281,7 @@ describe("diagnostics message contract", () => {
       type: "diagnostics.response",
       payload: {
         requestId: "diag-2",
-        diagnostic: "Paseo diagnostics\n  Status: ok",
+        diagnostic: "Alp diagnostics\n  Status: ok",
       },
     });
 
@@ -444,9 +444,9 @@ describe("file explorer request compatibility", () => {
   });
 });
 
-describe("paseo worktree archive request compatibility", () => {
+describe("alp worktree archive request compatibility", () => {
   test("omitted scope defaults to workspace", () => {
-    const parsed = PaseoWorktreeArchiveRequestSchema.parse({
+    const parsed = AlpWorktreeArchiveRequestSchema.parse({
       type: "paseo_worktree_archive_request",
       worktreePath: "/repo/app",
       requestId: "req-old-scope",
@@ -455,7 +455,7 @@ describe("paseo worktree archive request compatibility", () => {
   });
 
   test("scope worktree parses", () => {
-    const parsed = PaseoWorktreeArchiveRequestSchema.parse({
+    const parsed = AlpWorktreeArchiveRequestSchema.parse({
       type: "paseo_worktree_archive_request",
       worktreePath: "/repo/app",
       scope: "worktree",
@@ -465,7 +465,7 @@ describe("paseo worktree archive request compatibility", () => {
   });
 
   test("unknown extra field is still accepted", () => {
-    const parsed = PaseoWorktreeArchiveRequestSchema.parse({
+    const parsed = AlpWorktreeArchiveRequestSchema.parse({
       type: "paseo_worktree_archive_request",
       worktreePath: "/repo/app",
       requestId: "req-extra",

@@ -348,7 +348,7 @@ describe("claude tool-call mapper", () => {
       mapClaudeCompletedToolCall({
         callId: "claude-glob-1",
         name: "Glob",
-        input: { pattern: "**/.claude/commands/paseo*" },
+        input: { pattern: "**/.claude/commands/alp*" },
         output: {
           durationMs: 7,
           numFiles: 2,
@@ -363,7 +363,7 @@ describe("claude tool-call mapper", () => {
     expect(item.name).toBe("Glob");
     expect(item.detail).toEqual({
       type: "search",
-      query: "**/.claude/commands/paseo*",
+      query: "**/.claude/commands/alp*",
       toolName: "glob",
       filePaths: ["a.txt", "b.txt"],
       numFiles: 2,
@@ -379,7 +379,7 @@ describe("claude tool-call mapper", () => {
         name: "Grep",
         input: {
           pattern: '\\\\\\"cli\\\\\\""',
-          path: "/workspaces/paseo/packages/desktop/src",
+          path: "/workspaces/alp/packages/desktop/src",
           output_mode: "content",
           "-n": true,
         },
