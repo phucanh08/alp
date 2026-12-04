@@ -1,7 +1,7 @@
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import type { TerminalDefaultColors } from "@getpaseo/protocol/messages";
-import type { TerminalActivity } from "@getpaseo/protocol/terminal-activity";
+import type { TerminalDefaultColors } from "@alp/protocol/messages";
+import type { TerminalActivity } from "@alp/protocol/terminal-activity";
 import { connectDaemonClient } from "./daemon-client-loader";
 import { withProjectOwnership } from "./project-ownership";
 import { createTempDirectory, createTempGitRepo } from "./workspace";
@@ -30,13 +30,13 @@ interface SeedProjectDescriptor {
  */
 export interface SeedDaemonClient {
   patchDaemonConfig(
-    config: import("@getpaseo/protocol/messages").MutableDaemonConfigPatch,
-  ): Promise<{ config: import("@getpaseo/protocol/messages").MutableDaemonConfig }>;
-  getDaemonConfig(): Promise<{ config: import("@getpaseo/protocol/messages").MutableDaemonConfig }>;
+    config: import("@alp/protocol/messages").MutableDaemonConfigPatch,
+  ): Promise<{ config: import("@alp/protocol/messages").MutableDaemonConfig }>;
+  getDaemonConfig(): Promise<{ config: import("@alp/protocol/messages").MutableDaemonConfig }>;
   installDirectoryPlugin(
     directoryPath: string,
     id?: string,
-  ): Promise<import("@getpaseo/protocol/messages").PluginListItem>;
+  ): Promise<import("@alp/protocol/messages").PluginListItem>;
   removePlugin(pluginId: string): Promise<void>;
   invokePluginRpc(pluginId: string, method: string, input: unknown): Promise<unknown>;
   connect(): Promise<void>;
@@ -180,7 +180,7 @@ export interface SeedDaemonClient {
   ): Promise<void>;
   listAgentBackgroundWork(
     agentId: string,
-  ): Promise<import("@getpaseo/client").PaseoAgentBackgroundWorkItem[]>;
+  ): Promise<import("@alp/client").PaseoAgentBackgroundWorkItem[]>;
   waitForFinish(
     agentId: string,
     timeout?: number,

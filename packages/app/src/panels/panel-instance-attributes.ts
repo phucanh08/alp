@@ -1,4 +1,4 @@
-import type { PluginTab } from "@getpaseo/plugin/client";
+import type { PluginTab } from "@alp/plugin/client";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePaneContext } from "@/panels/pane-context";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";

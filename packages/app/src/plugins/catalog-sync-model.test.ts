@@ -2,13 +2,13 @@ import { getPluginClientApi } from "./client-state/api";
 import appPackage from "../../package.json";
 import { afterEach, expect, it } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
-import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { DaemonClient } from "@alp/client/internal/daemon-client";
 import type {
   GetProvidersSnapshotResponseMessage,
   SessionOutboundMessage,
-} from "@getpaseo/protocol/messages";
-import { compactProviderSnapshot } from "@getpaseo/protocol/provider-snapshot-codec";
-import { settingsRpc } from "@getpaseo/plugin";
+} from "@alp/protocol/messages";
+import { compactProviderSnapshot } from "@alp/protocol/provider-snapshot-codec";
+import { settingsRpc } from "@alp/plugin";
 import { providerSnapshotIcons, replaceProviderSnapshotIcons } from "@/data/provider-icons";
 import { syncPluginCatalog } from "./catalog-sync-model";
 import { createPluginHosts } from "./hosts";

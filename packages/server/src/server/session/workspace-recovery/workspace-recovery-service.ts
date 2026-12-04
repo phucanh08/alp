@@ -15,7 +15,7 @@ import {
   type WorktreeSource,
 } from "../../../utils/worktree.js";
 import type { PluginWorktreeManagerRuntime } from "../../plugins/runtime.js";
-import type { PluginWorktreeRestoreTarget } from "@getpaseo/plugin/server";
+import type { PluginWorktreeRestoreTarget } from "@alp/plugin/server";
 import { WorktreeRequestError, toWorktreeRequestError } from "../../worktree-errors.js";
 import {
   resolveWorkspaceDisplayName,

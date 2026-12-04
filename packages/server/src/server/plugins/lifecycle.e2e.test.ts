@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, onTestFinished, test } from "vitest";
-import { createPaseoClient } from "@getpaseo/client";
+import { createPaseoClient } from "@alp/client";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
 import { resolveDaemonVersion } from "../daemon-version.js";
 import { BuiltinPluginLoader } from "./builtin/index.js";
-import { createPaseoApi } from "@getpaseo/client";
+import { createPaseoApi } from "@alp/client";
 
 test("a plugin transforms workspace creation once across receipt replays and observes its committed lifecycle", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "paseo-lifecycle-"));
@@ -918,7 +918,7 @@ import type {
   ProviderEvent,
   ProviderInput,
   ProviderRegistration,
-} from "@getpaseo/plugin/server/provider";
+} from "@alp/plugin/server/provider";
 
 const CAPABILITIES = ["prompt.message", "session.persistence", "request.cancel"];
 const HANGING_CATALOG = ${JSON.stringify(options.hangingCatalog ?? null)};

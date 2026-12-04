@@ -34,7 +34,7 @@ async function createClosingProviderPlugin(root: string, mode: CloseMode): Promi
   ProviderEvent,
   ProviderInput,
   ProviderRegistration,
-} from "@getpaseo/plugin/server/provider";
+} from "@alp/plugin/server/provider";
 
 const CAPABILITIES = ["prompt.message", "session.persistence"];
 const MODE = ${JSON.stringify(mode)};

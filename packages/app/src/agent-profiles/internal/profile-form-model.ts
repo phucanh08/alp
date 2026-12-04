@@ -5,8 +5,8 @@ import type {
   AgentModelDefinition,
   AgentSelectOption,
   ProviderSnapshotEntry,
-} from "@getpaseo/protocol/agent-types";
-import type { AgentProfile } from "@getpaseo/protocol/messages";
+} from "@alp/protocol/agent-types";
+import type { AgentProfile } from "@alp/protocol/messages";
 import { withoutLostControls } from "@/agent-controls/lost-controls";
 import { formatAgentModeLabel, formatThinkingOptionLabel } from "@/agent-controls/labels";
 import { filterSelectableModels } from "@/provider-selection/model-catalog";

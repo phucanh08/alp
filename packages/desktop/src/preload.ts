@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { BrowserKeyboardPolicy } from "./features/browser-keyboard/index.js";
-import type { HostTransportSpec } from "@getpaseo/protocol/host-target";
+import type { HostTransportSpec } from "@alp/protocol/host-target";
 import type { BrowserProxyStatusSnapshot } from "./features/browser-proxy/index.js";
 import type { DesktopWindowChromeMode } from "./window/chrome.js";
 

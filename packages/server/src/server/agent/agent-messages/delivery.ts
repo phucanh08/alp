@@ -5,12 +5,12 @@ import {
   type PromptDispatchResult,
 } from "../agent-prompt.js";
 import { randomUUID } from "node:crypto";
-import type { UploadedImage } from "@getpaseo/protocol/agent-types";
+import type { UploadedImage } from "@alp/protocol/agent-types";
 import type {
   AgentAttachment,
   QueuedProviderSwitch,
   UploadedFileAttachment,
-} from "@getpaseo/protocol/messages";
+} from "@alp/protocol/messages";
 import type {
   AgentPromptContentBlock,
   AgentPromptInput,

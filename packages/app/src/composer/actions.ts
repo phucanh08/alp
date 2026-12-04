@@ -1,7 +1,7 @@
 import type { SelectedFile } from "@/attachments/selected-file";
 import { prepareImageAttachmentsForSend } from "@/attachments/service";
 import { FILE_UPLOAD_MAX_BYTES } from "@/attachments/upload-limit";
-import type { AgentProvider, ProviderOptions } from "@getpaseo/protocol/agent-types";
+import type { AgentProvider, ProviderOptions } from "@alp/protocol/agent-types";
 import { optimisticEnqueueAgentMessage } from "@/agent-queue";
 import type { SyncClient } from "@/sync";
 import type {
@@ -11,8 +11,8 @@ import type {
   AgentSnapshotPayload,
   ForgeSearchItem,
   UploadedFileAttachment,
-} from "@getpaseo/protocol/messages";
-import { AgentProviderSwitchError } from "@getpaseo/client/internal/daemon-client";
+} from "@alp/protocol/messages";
+import { AgentProviderSwitchError } from "@alp/client/internal/daemon-client";
 import type { StagedProviderSwitch } from "@/composer/provider-switch";
 import type {
   AttachmentMetadata,

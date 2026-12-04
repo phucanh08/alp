@@ -120,7 +120,7 @@ daemon 会在安装、运行准备命令或加载插件之前检查自己的版�
 
 插件、界面、侧边栏项、工作区面板、Command Center 项、附件来源和斜杠命令的 ID 以小写字母开头，只包含小写字母、数字或连字符。
 
-生成的 `package.json` 把 `@getpaseo/plugin` 和其他宿主模块安装为开发依赖，用于本地类型检查和测试。它们的运行时实例由 Paseo 提供。使用者在添加插件时不会安装它们。
+生成的 `package.json` 把 `@alp/plugin` 和其他宿主模块安装为开发依赖，用于本地类型检查和测试。它们的运行时实例由 Paseo 提供。使用者在添加插件时不会安装它们。
 
 其他每个模块都位于以下三个目录之一。在其中嵌套没有问题；位于插件根目录的模块会导致编译错误。
 
@@ -138,7 +138,7 @@ daemon 会在安装、运行准备命令或加载插件之前检查自己的版�
 
 ```ts
 // client/messages.ts
-import { defineTranslations } from "@getpaseo/plugin/client";
+import { defineTranslations } from "@alp/plugin/client";
 import en from "./locales/en.json";
 import zhCN from "./locales/zh-CN.json";
 
@@ -171,7 +171,7 @@ export const messages = defineTranslations({ resources: { en, "zh-CN": zhCN } })
 在 React UI 中使用插件的 hook：
 
 ```tsx
-import { useTranslation } from "@getpaseo/plugin/client";
+import { useTranslation } from "@alp/plugin/client";
 import { Text } from "react-native";
 import { messages } from "./messages";
 
@@ -207,22 +207,22 @@ RPC 返回与语言无关的结构化数据，在客户端翻译呈现内容。�
 
 Paseo 从对应的入口构建每个包。把 `client/` 导入 daemon 的包、把 `server/` 导入应用的包，或在应用的包中任何位置导入 Node 模块，都会导致编译错误。服务端导入 React、React Native 或客户端 SDK 入口也会失败。共享代码只能导入共享代码：不能导入 Node、React、特定运行时的 SDK 入口或特定运行时的类型。
 
-SDK 根入口（`@getpaseo/plugin`）只包含共享数据、schema 和与运行时无关的辅助函数。从 `/client` 导入客户端 context 和 hook，从 `/server` 导入服务端 context 和生命周期契约，从 `/client/ui` 导入 UI。这些规则同样适用于类型导入和传递依赖。`/client/host` 是应用宿主的私有模块；插件不能导入它。
+SDK 根入口（`@alp/plugin`）只包含共享数据、schema 和与运行时无关的辅助函数。从 `/client` 导入客户端 context 和 hook，从 `/server` 导入服务端 context 和生命周期契约，从 `/client/ui` 导入 UI。这些规则同样适用于类型导入和传递依赖。`/client/host` 是应用宿主的私有模块；插件不能导入它。
 
 ### 客户端运行时 {#client-runtime}
 
 Paseo 为客户端代码提供以下模块：
 
-| 模块                         | 用于                                                                                         |
-| ---------------------------- | -------------------------------------------------------------------------------------------- |
-| `@getpaseo/plugin`           | 共享数据、`defineRpc`、`defineSettings`、`defineAttachmentSource`、`RpcInput` 和 `RpcOutput` |
-| `@getpaseo/plugin/client/ui` | Paseo UI 组件和 UI hook                                                                      |
-| `@getpaseo/plugin/client`    | 客户端贡献 context、`usePaseo`、`useRpc`、`useSettings` 和数据 hook                          |
-| `@tanstack/react-query`      | 请求状态和缓存                                                                               |
-| `react`                      | 组件和 hook                                                                                  |
-| `react/jsx-runtime`          | 编译后的 JSX                                                                                 |
-| `react-native`               | 跨平台 UI                                                                                    |
-| `zod`                        | 共享 schema                                                                                  |
+| 模块                    | 用于                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `@alp/plugin`           | 共享数据、`defineRpc`、`defineSettings`、`defineAttachmentSource`、`RpcInput` 和 `RpcOutput` |
+| `@alp/plugin/client/ui` | Paseo UI 组件和 UI hook                                                                      |
+| `@alp/plugin/client`    | 客户端贡献 context、`usePaseo`、`useRpc`、`useSettings` 和数据 hook                          |
+| `@tanstack/react-query` | 请求状态和缓存                                                                               |
+| `react`                 | 组件和 hook                                                                                  |
+| `react/jsx-runtime`     | 编译后的 JSX                                                                                 |
+| `react-native`          | 跨平台 UI                                                                                    |
+| `zod`                   | 共享 schema                                                                                  |
 
 宿主拥有与之配套的 React 和渲染器版本。SDK 的 React peer 范围允许补丁版本差异，以便工具链和 Node 使用者使用；它不会改变应用固定的 React 版本，也不保证与其他宿主的渲染器兼容。
 
@@ -234,12 +234,12 @@ Paseo 为客户端代码提供以下模块：
 
 客户端代码通过 React Native Web 在 iOS、Android 和浏览器中运行。在浏览器中正常、在手机上崩溃的组件是最常见的插件 bug。规则如下：
 
-| 应该                                                                                                                                 | 不应该                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| 使用 `react-native` 中的 `View`、`Text`、`Pressable`、`TextInput`，以及 `@getpaseo/plugin/client/ui` 中的 `ScrollView` 和 `FlatList` | 使用 `<div>`、`<span>`、`<button>` 或任何 HTML 元素                        |
-| 使用由 `theme.colors` 和 `layout.compact` 构建的 `style` 对象                                                                        | 使用 `className`、CSS 字符串或写死的颜色                                   |
-| 使用 `onPress`                                                                                                                       | 使用 `onClick`、`onMouseEnter` 或其他 DOM 处理函数                         |
-| 使用 `Linking`、`Clipboard` 之类的 React Native API                                                                                  | 在组件中使用 `window`、`document`、`localStorage`、`navigator`、`location` |
+| 应该                                                                                                                            | 不应该                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 使用 `react-native` 中的 `View`、`Text`、`Pressable`、`TextInput`，以及 `@alp/plugin/client/ui` 中的 `ScrollView` 和 `FlatList` | 使用 `<div>`、`<span>`、`<button>` 或任何 HTML 元素                        |
+| 使用由 `theme.colors` 和 `layout.compact` 构建的 `style` 对象                                                                   | 使用 `className`、CSS 字符串或写死的颜色                                   |
+| 使用 `onPress`                                                                                                                  | 使用 `onClick`、`onMouseEnter` 或其他 DOM 处理函数                         |
+| 使用 `Linking`、`Clipboard` 之类的 React Native API                                                                             | 在组件中使用 `window`、`document`、`localStorage`、`navigator`、`location` |
 
 脚手架的 `tsconfig.json` 省略了 DOM 库。请让跨平台组件远离 DOM 全局对象；不要添加 `/// <reference lib="dom" />`，也不要在 `lib` 中加入 `"DOM"`。`layout.platform` 携带与 React Native 的 `Platform.OS` 相同的值，用于渲染决策。
 
@@ -268,7 +268,7 @@ promise 在播放结束时 resolve，在文件无效、播放失败或插件卸�
 使用 `ExternalLink` 在 Paseo 之外打开文档：
 
 ```tsx
-import { ExternalLink } from "@getpaseo/plugin/client/ui";
+import { ExternalLink } from "@alp/plugin/client/ui";
 
 export function DocumentationLink() {
   return <ExternalLink href="https://paseo.sh/docs">Open documentation</ExternalLink>;
@@ -278,7 +278,7 @@ export function DocumentationLink() {
 该组件具有无障碍的链接语义，并使用与 `openExternalUrl(url: string): Promise<void>` 相同的打开方式：
 
 ```ts
-import { openExternalUrl } from "@getpaseo/plugin/client";
+import { openExternalUrl } from "@alp/plugin/client";
 
 export async function openDocumentation() {
   await openExternalUrl("https://paseo.sh/docs");
@@ -308,8 +308,8 @@ export async function openDocumentation() {
 在界面或面板中使用 `navigation.openBrowser`。渲染该操作之前先检查它是否可用。下面这个工作区面板在其他平台上改用外部链接：
 
 ```tsx
-import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { ExternalLink } from "@getpaseo/plugin/client/ui";
+import type { PluginWorkspacePanelProps } from "@alp/plugin/client";
+import { ExternalLink } from "@alp/plugin/client/ui";
 import { Pressable, Text } from "react-native";
 
 export function DocumentationPanel({ navigation, workspaceId, theme }: PluginWorkspacePanelProps) {
@@ -359,13 +359,13 @@ openBrowser({ url, workspaceId: remoteWorkspaceId, serverId: remoteServerId });
 
 ### 服务端运行时 {#server-runtime}
 
-Paseo 为服务端代码提供 `@getpaseo/plugin`、`@getpaseo/plugin/server`、`@getpaseo/plugin/server/provider`、`@getpaseo/plugin/server/acp`、`@getpaseo/plugin/server/usage` 和 `zod`。后端贡献在 daemon 子进程中运行，可以通过 Node 访问宿主机器。请把文件系统、进程、凭据以及其他本机工作放在 `server/` 下。没有 `index.server.ts` 的插件不会启动子进程。
+Paseo 为服务端代码提供 `@alp/plugin`、`@alp/plugin/server`、`@alp/plugin/server/provider`、`@alp/plugin/server/acp`、`@alp/plugin/server/usage` 和 `zod`。后端贡献在 daemon 子进程中运行，可以通过 Node 访问宿主机器。请把文件系统、进程、凭据以及其他本机工作放在 `server/` 下。没有 `index.server.ts` 的插件不会启动子进程。
 
 ### Provider {#providers}
 
 直接实现和 ACP 实现、会话生命周期、选项控件、时间线渲染器、测试和分发，见[构建 Provider 插件](/docs/plugins/providers)。
 
-使用来自 `@getpaseo/plugin/server/provider` 的 `ProviderRegistration` 调用 `server.registerProvider()`。它的连接通过 `send()` 接收输入，并通过 `onEvent()` 发出完整的状态快照。`send()` 只报告是否接受；提示词的处理结果、轮次、配置、持久化、权限和失败都是事件。
+使用来自 `@alp/plugin/server/provider` 的 `ProviderRegistration` 调用 `server.registerProvider()`。它的连接通过 `send()` 接收输入，并通过 `onEvent()` 发出完整的状态快照。`send()` 只报告是否接受；提示词的处理结果、轮次、配置、持久化、权限和失败都是事件。
 
 消息、结构化命令、引导和命令副作用都使用同一个 `session.prompt` 输入。在实时的用户时间线条目上重复 `clientMessageId`，并恰好发布一个与之匹配的 `session.prompt_result`。把 Provider 创建的子会话发布为带有 `parentSessionId` 的会话。通过已完成的 `session.turn` 上的 `metrics` 和 `session.metrics` 报告测量数据，见[报告指标](/docs/plugins/providers#report-metrics)。
 
@@ -373,7 +373,7 @@ Provider 选项是一个记录，即 `session.open` 中的 `ProviderSessionConfi
 
 Paseo 刷新 Agent 的方式是关闭它当前的 Provider 会话，再用当前的配置和持久化值打开它。Provider 在 `session.open` 期间重新读取外部状态。
 
-使用 `@getpaseo/plugin/server/acp` 中的 `runAcpProvider()` 适配一个基于命令的 ACP。使用转换器钩子处理厂商特有的行为。参见[适配 ACP Agent](/docs/plugins/providers#adapt-an-acp-agent)。
+使用 `@alp/plugin/server/acp` 中的 `runAcpProvider()` 适配一个基于命令的 ACP。使用转换器钩子处理厂商特有的行为。参见[适配 ACP Agent](/docs/plugins/providers#adapt-an-acp-agent)。
 
 在 `discover` 和 `configure` 中，调用 `context.request(method, params)` 发送 ACP 扩展请求。
 Promise 返回 JSON 值，或以 Agent 的 JSON-RPC 错误拒绝。
@@ -391,7 +391,7 @@ Paseo 在会话就绪、收到配置通知或提交配置更改时调用此同�
 
 #### Provider 安装 {#provider-installation}
 
-**需要 Paseo 0.17**。较旧的版本会忽略 `installation`。`ProviderRegistration.installation` 填充 Provider 设置中的 **安装** 部分。每个成员都是可选的。`inspect` 和 `installUrl` 都没有声明时，Paseo 会隐藏这个部分。完整示例见[报告安装与更新](/docs/plugins/providers#report-installation-and-updates)。类型从 `@getpaseo/plugin/server/provider` 导入。
+**需要 Paseo 0.17**。较旧的版本会忽略 `installation`。`ProviderRegistration.installation` 填充 Provider 设置中的 **安装** 部分。每个成员都是可选的。`inspect` 和 `installUrl` 都没有声明时，Paseo 会隐藏这个部分。完整示例见[报告安装与更新](/docs/plugins/providers#report-installation-and-updates)。类型从 `@alp/plugin/server/provider` 导入。
 
 ```ts
 interface ProviderInstallation {
@@ -468,7 +468,7 @@ Paseo 每次检查 Provider 是否可用时都会调用 `status`，不只是在�
 
 ### 用量来源 {#usage-sources}
 
-**需要 Paseo 0.11**。在服务端入口中用 `server.registerUsageSource()` 注册一个来源。从 `@getpaseo/plugin/server/usage` 导入它的契约和辅助函数。
+**需要 Paseo 0.11**。在服务端入口中用 `server.registerUsageSource()` 注册一个来源。从 `@alp/plugin/server/usage` 导入它的契约和辅助函数。
 
 一个来源实现两个调用：
 
@@ -543,7 +543,7 @@ Claude 会排除 Bedrock、Vertex 以及使用其他 `ANTHROPIC_BASE_URL` 的会
 
 时间窗口的名称必须来自 Provider 的数据：显式的时长、具名的 API 字段（例如 `five_hour` 或 `weekly`），或 Provider 自己的周期名称。响应中的位置和重置倒计时并不能确定时长。当 Provider 省略时长时，请使用 “Rolling” 或 “Primary limit” 之类的中性名称，并在适配器旁说明缺失的元数据。
 
-对于数值形式的时长，请使用 `@getpaseo/plugin/server/usage` 中的 `windowFromReportedDuration()`（Paseo 0.11+）。传入报告的秒数或 `null`、一个中性的 `unknown` 标识和名称，以及可选的稳定配额 `scope`。该辅助函数会一并推导出 ID、标签和短标签；它不接受对时长标签的覆盖。对于具名的 API 周期，请使用 `windowFromUsedPct()`，并采用该字段所支持的名称。
+对于数值形式的时长，请使用 `@alp/plugin/server/usage` 中的 `windowFromReportedDuration()`（Paseo 0.11+）。传入报告的秒数或 `null`、一个中性的 `unknown` 标识和名称，以及可选的稳定配额 `scope`。该辅助函数会一并推导出 ID、标签和短标签；它不接受对时长标签的覆盖。对于具名的 API 周期，请使用 `windowFromUsedPct()`，并采用该字段所支持的名称。
 
 窗口 ID 标识的是配额范围和周期，而不是它在响应中的位置、使用率或重置时刻。对于特定于模型的配额，请以 Provider 稳定的功能 ID 作为范围；没有 ID 时退回到报告的限额名称。在位置移动和显示名称变化时保持 ID 不变。不要把旧的、有歧义的 ID 映射到另一个周期：已保存的固定项会在所有账号中按来源和窗口 ID 匹配，因此用户必须重新选择修正后的窗口。
 
@@ -555,8 +555,8 @@ Claude 会排除 Bedrock、Vertex 以及使用其他 `ANTHROPIC_BASE_URL` 的会
 
 ```ts
 import { z } from "zod";
-import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { hashAccountKey, unavailable } from "@getpaseo/plugin/server/usage";
+import type { PluginServerContext } from "@alp/plugin/server";
+import { hashAccountKey, unavailable } from "@alp/plugin/server/usage";
 import { findLoginStores, readLogin, readQuota } from "./server/logins";
 
 const input = z.object({ path: z.string() }).strict();
@@ -599,7 +599,7 @@ export default function contribute(server: PluginServerContext) {
 **需要 Paseo 0.17**。在服务端入口 `index.server.ts` 中调用 `server.registerWorktreeManager()`，可将 Git worktree 的创建、移除和恢复委托给 Worktrunk 等外部工具，而无需由 Paseo 直接运行 `git worktree add` 和 `git worktree remove`。
 
 ```ts
-import { execCommand, type PluginServerContext } from "@getpaseo/plugin/server";
+import { execCommand, type PluginServerContext } from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   return server.registerWorktreeManager({
@@ -682,7 +682,7 @@ import {
   spawnProcess,
   terminateProcess,
   type PluginServerContext,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   return server.registerTunnelProvider({
@@ -754,7 +754,7 @@ export default function contribute(server: PluginServerContext) {
 每个存在的入口都默认导出一个贡献函数，并返回清理函数。客户端入口接收 `PluginClientContext`；服务端入口接收 `PluginServerContext`。客户端注册方法返回幂等的移除函数，但标题栏按钮和 Composer 标签除外，它们返回 `{ update, remove }` 句柄。入口的清理函数会在 Paseo 移除剩余的注册之前运行。
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { Main } from "./client/main";
 
 export default function contribute(client: PluginClientContext) {
@@ -771,7 +771,7 @@ export default function contribute(client: PluginClientContext) {
 
 ```ts
 // index.server.ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   const unhook = server.addHook("agent.turn.after", async ({ agent, outcome }) => {
@@ -818,7 +818,7 @@ export default function contribute(server: PluginServerContext) {
 
 ```tsx
 // index.client.tsx
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 
 export default function contribute(client: PluginClientContext) {
   const unsub = client.onNotificationOpen(({ event, openScreen, navigation }) => {
@@ -852,7 +852,7 @@ export default function contribute(client: PluginClientContext) {
 `client/main.tsx`：
 
 ```tsx
-import type { PluginScreenProps } from "@getpaseo/plugin/client";
+import type { PluginScreenProps } from "@alp/plugin/client";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
 
@@ -881,8 +881,8 @@ export function Main({ theme, host, layout }: PluginScreenProps) {
 `index.client.tsx`：
 
 ```tsx
-import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import type { PluginClientContext, PluginSidebarItemProps } from "@alp/plugin/client";
+import { SidebarRow } from "@alp/plugin/client/ui";
 import { Main } from "./client/main";
 
 function MainItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
@@ -936,7 +936,7 @@ export default function contribute(client: PluginClientContext) {
 
 `Content` 接收 `theme`、`host`、`layout`、`close()` 和 `openScreen(input)`。打开界面会关闭弹出框。
 
-用 `@getpaseo/plugin/client/ui` 中的侧边栏组件渲染该项：
+用 `@alp/plugin/client/ui` 中的侧边栏组件渲染该项：
 
 | 组件               | 属性与行为                                                                                                                                                                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -946,8 +946,8 @@ export default function contribute(client: PluginClientContext) {
 弹出框锚定在被按下的那一行，无论按下的是行本身还是它的 `trailing` 内容，因此每行的“More”按钮会在它自己的行旁边打开弹出框。
 
 ```tsx
-import type { PluginSidebarItemProps, PluginPopoverProps } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import type { PluginSidebarItemProps, PluginPopoverProps } from "@alp/plugin/client";
+import { SidebarRow } from "@alp/plugin/client/ui";
 import { Pressable, Text } from "react-native";
 
 function SyncDetails({ theme, close, openScreen }: PluginPopoverProps) {
@@ -976,8 +976,8 @@ import type {
   PluginClientContext,
   PluginScreenProps,
   PluginSidebarItemProps,
-} from "@getpaseo/plugin/client";
-import { SidebarRow, SidebarSeparator } from "@getpaseo/plugin/client/ui";
+} from "@alp/plugin/client";
+import { SidebarRow, SidebarSeparator } from "@alp/plugin/client/ui";
 import { Text } from "react-native";
 import { botName, useBots } from "./client/bots";
 
@@ -1041,7 +1041,7 @@ function hideAlerts() {
 
 `addWorkspaceRowBadgeItem({ id, title, icon, Component })` 在侧边栏每个工作区标题下方的那一行中添加一项，位于该行自带的各项（主机、拉取请求、检查、服务、标签）之后。`title` 和 `icon` 用于标注该项在侧边栏 **Show** 菜单中的开关，插件开关位于分隔线下方的独立分组中。各项默认可见。
 
-`Component` 为插件所在主机上的每个工作区行渲染一次，并接收 `PluginWorkspaceRowBadgeItemProps`：`theme`、`host`、`layout` 和 `workspaceId`。渲染 `@getpaseo/plugin/client/ui` 中的 `WorkspaceRowBadge`；工作区没有需要说明的内容时返回 `null`：
+`Component` 为插件所在主机上的每个工作区行渲染一次，并接收 `PluginWorkspaceRowBadgeItemProps`：`theme`、`host`、`layout` 和 `workspaceId`。渲染 `@alp/plugin/client/ui` 中的 `WorkspaceRowBadge`；工作区没有需要说明的内容时返回 `null`：
 
 | 属性                 | 含义                                                                  |
 | -------------------- | --------------------------------------------------------------------- |
@@ -1053,9 +1053,9 @@ function hideAlerts() {
 该行不会在你的徽章周围添加分隔符，返回 `null` 不会留下空隙。可以渲染任意数量的徽章。每一行都会渲染该组件，所以请在各行之间共享一次查询，而不是为每个工作区单独获取：插件的 React Query 客户端由它在某台主机上的所有组件共享。
 
 ```tsx
-import type { PluginWorkspaceRowBadgeItemProps } from "@getpaseo/plugin/client";
-import { useRpc } from "@getpaseo/plugin/client";
-import { WorkspaceRowBadge } from "@getpaseo/plugin/client/ui";
+import type { PluginWorkspaceRowBadgeItemProps } from "@alp/plugin/client";
+import { useRpc } from "@alp/plugin/client";
+import { WorkspaceRowBadge } from "@alp/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 
 function ReviewState({ workspaceId }: PluginWorkspaceRowBadgeItemProps) {
@@ -1084,11 +1084,11 @@ client.addWorkspaceRowBadgeItem({
 
 ## 宿主 UI {#host-ui}
 
-在客户端代码中从 `@getpaseo/plugin/client/ui` 导入由 Paseo 提供的 UI。下面的示例会打开一个受控的弹窗、渲染一个宿主图标，并用 toast 确认操作：
+在客户端代码中从 `@alp/plugin/client/ui` 导入由 Paseo 提供的 UI。下面的示例会打开一个受控的弹窗、渲染一个宿主图标，并用 toast 确认操作：
 
 ```tsx
-import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { Icon, Modal, useToast } from "@getpaseo/plugin/client/ui";
+import type { PluginSurfaceProps } from "@alp/plugin/client";
+import { Icon, Modal, useToast } from "@alp/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -1129,11 +1129,11 @@ export function IssueActions({ theme }: PluginSurfaceProps) {
 
 ### Markdown {#markdown}
 
-从 `@getpaseo/plugin/client/ui` 导入 `Markdown`，即可在网页、iOS 和 Android 上
+从 `@alp/plugin/client/ui` 导入 `Markdown`，即可在网页、iOS 和 Android 上
 使用 Paseo 的 Markdown 样式渲染字符串：
 
 ```tsx
-import { Markdown } from "@getpaseo/plugin/client/ui";
+import { Markdown } from "@alp/plugin/client/ui";
 
 <Markdown>{"## Review\n\nThe checks **passed**."}</Markdown>;
 ```
@@ -1147,11 +1147,11 @@ import { Markdown } from "@getpaseo/plugin/client/ui";
 
 ### Agent 对话 {#agent-chat}
 
-从 `@getpaseo/plugin/client/ui` 导入 `AgentChat`，即可在屏幕、面板或弹窗中按 Agent 标签页的样子显示
+从 `@alp/plugin/client/ui` 导入 `AgentChat`，即可在屏幕、面板或弹窗中按 Agent 标签页的样子显示
 Agent 的对话，但不带标签页的标题栏。下面的屏幕左侧列出 Agent，右侧通过一个简单的消息框与选中的 Agent 对话：
 
 ```tsx
-import { AgentChat } from "@getpaseo/plugin/client/ui";
+import { AgentChat } from "@alp/plugin/client/ui";
 import { useState } from "react";
 import { View } from "react-native";
 import { AgentList } from "./agent-list";
@@ -1247,7 +1247,7 @@ export function Overseer() {
 
 ### 滚动 {#scrolling}
 
-当 React Native 的滚动组件会与 Paseo 的手势冲突时，请从 `@getpaseo/plugin/client/ui` 导入 `ScrollView` 和 `FlatList`。它们接受 React Native 的属性和 ref。
+当 React Native 的滚动组件会与 Paseo 的手势冲突时，请从 `@alp/plugin/client/ui` 导入 `ScrollView` 和 `FlatList`。它们接受 React Native 的属性和 ref。
 
 - **所有水平滚动区域**，无论位于哪个界面：标签页、标签条、宽表格、代码。设置 `horizontal` 后，从列表上开始的横向滑动会滚动列表。在手机上，它不会打开或关闭侧边面板；在底部面板中，它不会拖动底部面板。在 iOS 和 Android 上，`react-native` 的水平滚动组件可能会把这次滑动让给侧边面板。
 - **弹窗中的所有滚动区域。** 在紧凑布局的底部面板中，列表与底部面板共享拖动手势，详见下文。
@@ -1259,7 +1259,7 @@ export function Overseer() {
 默认主体和 SDK 列表都共享原生底部面板的手势：先向上拖动展开，再开始滚动；在列表顶部向下拖动会收起或关闭面板。`scrollable={false}` 会移除宿主的滚动容器，但不会改变这些手势。在使用 `scrollToEnd` 等列表方法之前，请先展开底部面板；在面板达到最大高度之前，它会锁定列表的偏移量。
 
 ```tsx
-import { FlatList, Modal } from "@getpaseo/plugin/client/ui";
+import { FlatList, Modal } from "@alp/plugin/client/ui";
 import { Text } from "react-native";
 
 // Inside your controlled Modal:
@@ -1286,7 +1286,7 @@ import { Text } from "react-native";
 `copyText(text): Promise<void>` 写入运行应用的设备的剪贴板。请在用户操作中调用它，并在报告成功之前 await 它。如果平台拒绝复制或剪贴板不可用，它会 reject；浏览器权限和安全上下文要求仍然适用。
 
 ```tsx
-import { copyText, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, useToast } from "@alp/plugin/client/ui";
 
 // Inside your component:
 const toast = useToast();
@@ -1300,7 +1300,7 @@ async function copyResult() {
 }
 ```
 
-以编程方式复制和原生文本选择是两种不同的交互。使用 `<Text selectable>` 支持长按选择和系统的复制。弹窗表单请从 `@getpaseo/plugin/client/ui` 导入 `TextInput`。它接受 React Native 的输入属性和 ref，支持系统粘贴，并向原生底部面板注册焦点，以便键盘能把表单顶上来。在底部面板之外，它使用普通的输入框。普通的 React Native 输入框也支持粘贴，但不会向底部面板注册焦点；键盘可能会遮住它。系统粘贴不需要任何读取剪贴板的 API。不要在原生插件中使用 DOM 剪贴板代码，也不要使用 `react-native` 中已弃用的 `Clipboard` 导出。
+以编程方式复制和原生文本选择是两种不同的交互。使用 `<Text selectable>` 支持长按选择和系统的复制。弹窗表单请从 `@alp/plugin/client/ui` 导入 `TextInput`。它接受 React Native 的输入属性和 ref，支持系统粘贴，并向原生底部面板注册焦点，以便键盘能把表单顶上来。在底部面板之外，它使用普通的输入框。普通的 React Native 输入框也支持粘贴，但不会向底部面板注册焦点；键盘可能会遮住它。系统粘贴不需要任何读取剪贴板的 API。不要在原生插件中使用 DOM 剪贴板代码，也不要使用 `react-native` 中已弃用的 `Clipboard` 导出。
 
 可运行的[弹窗 UI 示例](https://github.com/getpaseo/paseo/tree/main/plugin-examples/modal-ui)包含一个带内边距的表单、全宽的行、一个虚拟化列表、水平标签页和一个支持复制/粘贴的输入框。
 
@@ -1324,7 +1324,7 @@ async function copyResult() {
 
 ### 图标 {#icons}
 
-每个贡献的 `icon` 字段都接受以下三种形式之一，类型为 `@getpaseo/plugin/client` 中的 `PluginIcon`：
+每个贡献的 `icon` 字段都接受以下三种形式之一，类型为 `@alp/plugin/client` 中的 `PluginIcon`：
 
 | 形式        | 示例                        | 适用场景                                        |
 | ----------- | --------------------------- | ----------------------------------------------- |
@@ -1383,7 +1383,7 @@ client.addWorkspacePanel({ id: "review", title: "Review", icon: { svg: reviewIco
 
 #### 渲染图标 {#render-an-icon}
 
-`@getpaseo/plugin/client/ui` 中的 `Icon` 用于在你自己的 UI 中绘制图标。插件包不导入 `lucide-react-native` 或 `react-native-svg`。
+`@alp/plugin/client/ui` 中的 `Icon` 用于在你自己的 UI 中绘制图标。插件包不导入 `lucide-react-native` 或 `react-native-svg`。
 
 | 属性    | 类型         | 是否必填                | 行为                                                       |
 | ------- | ------------ | ----------------------- | ---------------------------------------------------------- |
@@ -1415,7 +1415,7 @@ client.addWorkspacePanel({ id: "review", title: "Review", icon: { svg: reviewIco
 插件可以用自己的数据和 React Native 渲染器替换 Agent 时间线中的条目。两项注册都是客户端贡献。Paseo 在构建渲染模型时应用转换器，包括每一次实时的流式更新。
 
 ```tsx
-import type { PluginClientContext, PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginTimelineItemProps } from "@alp/plugin/client";
 import { Text } from "react-native";
 import { z } from "zod";
 
@@ -1454,7 +1454,7 @@ export default function contribute(client: PluginClientContext) {
 
 `query.itemType` 是稳定的、粗粒度的选择器。请在 `transform` 中检查所选的条目，以识别特定的 Provider 或工具。返回 `undefined` 会保留原条目。返回 `items` 会替换它；空数组会移除它。条目的 `data` 必须兼容 JSON。对于实时的助手消息、运行中的工具调用和加载中的推理，`phase` 输入为 `"streaming"`；对于已提交或已获取的消息以及已完成的工具或推理，它为 `"complete"`。助手和推理回调在每次更新时都会收到完整的累计文本，包括段落分隔符。Paseo 会在拆分原生 Markdown 或在 Overview 中对工具分组之前调用转换器。被认领的助手消息在整个流式过程中始终是同一个来源条目；如果最初的文本不足以识别它，请在可以识别之前返回 `undefined`。每个替换项都可以设置一个可选的、插件内部的 `id`；否则 Paseo 使用它在该来源条目输出中的索引。
 
-渲染器接收 `agentId`、`item`、`timestamp`、`theme`、`host` 和 `layout`。Paseo 在渲染之前用注册的 schema 校验 `item.data`。请让转换器保持同步且确定。Paseo 按来源条目的引用缓存结果，并从来源行推导替换项的标识，因此对某个流式条目的更新不会重新挂载它的渲染器。要让纯文本像 Paseo 的助手行那样逐步显示，请渲染 `@getpaseo/plugin/client/ui` 中的 `<StreamedText text={item.data.text} phase={item.data.phase} />`。它接受 React Native `Text` 的属性（包括 `style`），默认使用助手消息的字体排版和前景色。完成后会立即显示全文；流式输出期间由宿主控制显示节奏。需要 Paseo 0.13 或更高版本。
+渲染器接收 `agentId`、`item`、`timestamp`、`theme`、`host` 和 `layout`。Paseo 在渲染之前用注册的 schema 校验 `item.data`。请让转换器保持同步且确定。Paseo 按来源条目的引用缓存结果，并从来源行推导替换项的标识，因此对某个流式条目的更新不会重新挂载它的渲染器。要让纯文本像 Paseo 的助手行那样逐步显示，请渲染 `@alp/plugin/client/ui` 中的 `<StreamedText text={item.data.text} phase={item.data.phase} />`。它接受 React Native `Text` 的属性（包括 `style`），默认使用助手消息的字体排版和前景色。完成后会立即显示全文；流式输出期间由宿主控制显示节奏。需要 Paseo 0.13 或更高版本。
 
 当查询同时匹配原始消息时，聊天查找（Ctrl 或 Cmd+F）会在替换行中查找并高亮文本。宿主会在原始提示词文本或去掉 Markdown 语法的助手回复中搜索，然后由应用在你的渲染器绘制的文本中统计匹配。只由你的渲染器添加的文本不会被单独索引。匹配不会跨越渲染出的块，查找会跳过按钮、图标以及任何带有 `aria-hidden="true"` 的内容。查找只在 Web 和桌面应用中可用。
 
@@ -1463,7 +1463,7 @@ export default function contribute(client: PluginClientContext) {
 服务端处理函数可以向标准历史记录中添加一行由插件拥有的内容：
 
 ```ts
-import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import type { PluginHandlerContext } from "@alp/plugin/server";
 
 async function publishReview(agentId: string, { paseo }: PluginHandlerContext) {
   await paseo.agents.ref(agentId).timeline.append({
@@ -1519,7 +1519,7 @@ daemon 会根据发起调用的插件会话写入 `pluginId`，并拒绝来自�
 `addTheme` 向 **设置 → 外观** 添加一个浅色或深色主题，按其 `name` 列在内置主题之下。主题是数据，因此不需要组件文件：
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 
 export default function contribute(client: PluginClientContext) {
   client.addTheme({
@@ -1586,11 +1586,11 @@ export default function contribute(client: PluginClientContext) {
 
 ### 具名 UI 组件 {#named-ui-components}
 
-从 `@getpaseo/plugin/client/ui` 导入设置组件。它们可以配合你自己的状态和 RPC 使用；不需要表单包装或存储绑定。
+从 `@alp/plugin/client/ui` 导入设置组件。它们可以配合你自己的状态和 RPC 使用；不需要表单包装或存储绑定。
 
 ```tsx
 import { useState } from "react";
-import { SettingsCard, SettingsSection, SettingsSwitch } from "@getpaseo/plugin/client/ui";
+import { SettingsCard, SettingsSection, SettingsSwitch } from "@alp/plugin/client/ui";
 
 export function DisplaySettings() {
   const [visible, setVisible] = useState(true);
@@ -1621,7 +1621,7 @@ export function DisplaySettings() {
 在 `shared/` 中定义一个设置文档：
 
 ```ts
-import { defineSettings } from "@getpaseo/plugin";
+import { defineSettings } from "@alp/plugin";
 import { z } from "zod";
 
 export const preferences = defineSettings({
@@ -1707,7 +1707,7 @@ if (current.status === "ready") {
 `client/review.tsx`：
 
 ```tsx
-import { type PluginAgentPanelProps, useAgent, useWorkspace } from "@getpaseo/plugin/client";
+import { type PluginAgentPanelProps, useAgent, useWorkspace } from "@alp/plugin/client";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
 
@@ -1738,7 +1738,7 @@ export function ReviewPanel({ theme, layout, workspaceId, params }: PluginAgentP
 `index.client.tsx`：
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { ReviewPanel } from "./client/review";
 
 export default function contribute(client: PluginClientContext) {
@@ -1804,7 +1804,7 @@ const [state, setState] = useTabState(tab, schema, { view: "preview" });
 // In an event handler, call setState({ view: "source" }).
 ```
 
-从 `@getpaseo/plugin/client` 导入 `useTabState`，从 `zod` 导入 `z`。setter 替换整个 JSON 值。
+从 `@alp/plugin/client` 导入 `useTabState`，从 `zod` 导入 `z`。setter 替换整个 JSON 值。
 标签页恢复和应用重新加载后，状态仍然保留。
 
 统一属性、`addAgentPanel` 和 `useTabState` 需要 Paseo 0.13.0 或更高版本。
@@ -2051,7 +2051,7 @@ async onSelect({ paseo, workspace, workspaceLayout }) {
 注册一个组件，把文件渲染为文件标签页的主体。组件会收到所选主机上该文件的句柄，远程主机也一样。由组件读取文件、显示自己的加载状态，并在用户编辑时写回文件。面板报告有未保存更改时，标签页会显示一个圆点。
 
 ```tsx
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { PdfPanel } from "./client/pdf-panel";
 
 export default function contribute(client: PluginClientContext) {
@@ -2117,11 +2117,11 @@ Paseo 在知道文件存在及其大小后就会挂载你的面板，不会先�
 | `useFileBytes(file)` | `{ status: "ready", bytes: Uint8Array }` |
 | `useFileUrl(file)`   | `{ status: "ready", url: string }`       |
 
-在第一次读取之前，每个 hook 还会返回 `{ status: "loading" }`；读取失败时返回 `{ status: "error", error }`。文件已删除时，`error` 是 `PluginFileDeletedError`。在内容显示到屏幕上之前，请显示 `@getpaseo/plugin/client/ui` 中的 `Loading`；它会填满面板，所以可以把它渲染在仍在布局的内容之上。
+在第一次读取之前，每个 hook 还会返回 `{ status: "loading" }`；读取失败时返回 `{ status: "error", error }`。文件已删除时，`error` 是 `PluginFileDeletedError`。在内容显示到屏幕上之前，请显示 `@alp/plugin/client/ui` 中的 `Loading`；它会填满面板，所以可以把它渲染在仍在布局的内容之上。
 
 ```tsx
-import { type PluginFilePanelProps, useFileUrl } from "@getpaseo/plugin/client";
-import { DocumentFrame, Loading } from "@getpaseo/plugin/client/ui";
+import { type PluginFilePanelProps, useFileUrl } from "@alp/plugin/client";
+import { DocumentFrame, Loading } from "@alp/plugin/client/ui";
 import { Text } from "react-native";
 
 export function PdfPanel({ file, theme }: PluginFilePanelProps) {
@@ -2159,7 +2159,7 @@ hook 的重新读取会采用磁盘上的版本，因此下一次写入会覆盖
 
 ### DocumentFrame {#documentframe}
 
-从 `@getpaseo/plugin/client/ui` 导入 `DocumentFrame`，用来显示 `file.url()` 或 `useFileUrl` 返回的本地文件 URL：
+从 `@alp/plugin/client/ui` 导入 `DocumentFrame`，用来显示 `file.url()` 或 `useFileUrl` 返回的本地文件 URL：
 
 | 属性     | 必填 | 含义                                                                 |
 | -------- | ---- | -------------------------------------------------------------------- |
@@ -2186,7 +2186,7 @@ hook 的重新读取会采用磁盘上的版本，因此下一次写入会覆盖
 注册一个操作，并在回调中打开一个面板：
 
 ```tsx
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 const refreshReview = defineRpc({
@@ -2310,11 +2310,11 @@ review.remove();
 
 ## Composer 项 {#composer-items}
 
-`client.addComposerItem({ id, Component })` 把一个组件放进 composer：Agent composer、为新 Agent 准备的草稿 composer，以及新建工作区界面上的 composer。`useComposer()` 读取并修改 composer 所配置的内容，`@getpaseo/plugin/client/ui` 中的 `Toggle`、`Select` 和 `Action` 负责绘制控件。
+`client.addComposerItem({ id, Component })` 把一个组件放进 composer：Agent composer、为新 Agent 准备的草稿 composer，以及新建工作区界面上的 composer。`useComposer()` 读取并修改 composer 所配置的内容，`@alp/plugin/client/ui` 中的 `Toggle`、`Select` 和 `Action` 负责绘制控件。
 
 ```tsx
-import { useComposer, type PluginClientContext } from "@getpaseo/plugin/client";
-import { Action, Select, Toggle } from "@getpaseo/plugin/client/ui";
+import { useComposer, type PluginClientContext } from "@alp/plugin/client";
+import { Action, Select, Toggle } from "@alp/plugin/client/ui";
 
 function ReviewFlag() {
   const composer = useComposer();
@@ -2396,7 +2396,7 @@ composer 无法获得焦点时 `focus()` 会被拒绝：Agent 已归档、其 co
 运行中的 Agent 无论标签页是否打开，都有自己的 composer。任意插件组件中的 `useComposers(selector)`、每个命令上下文中的 `composers(selector)`，以及客户端上下文中的 `client.composers(selector)`，都会返回与 `useComposer()` 给 composer 项的相同的 `PluginComposer`，对象可以是你指定的 Agent，也可以是当前聚焦的 Agent。在不接收上下文的回调中（例如[胶囊的 `onPress`](#composer-pills)）使用 `client.composers`：
 
 ```tsx
-import { useComposers, type PluginClientContext } from "@getpaseo/plugin/client";
+import { useComposers, type PluginClientContext } from "@alp/plugin/client";
 
 function InsertChecklist() {
   const [focused] = useComposers({ focused: true });
@@ -2448,11 +2448,11 @@ export default function contribute(client: PluginClientContext) {
 
 ## 新建工作区项 {#new-workspace-items}
 
-`client.addNewWorkspaceItem({ id, Component })` 在新建工作区界面上放置一个字段，位于项目、主机和分支选择器旁边。`useNewWorkspace()` 读取并修改界面将要创建的内容，`@getpaseo/plugin/client/ui` 中的 `Combobox`、`Select`、`Toggle` 和 `Action` 负责绘制字段。桌面端的项是设置行中的徽章；手机上是整行宽度的字段。
+`client.addNewWorkspaceItem({ id, Component })` 在新建工作区界面上放置一个字段，位于项目、主机和分支选择器旁边。`useNewWorkspace()` 读取并修改界面将要创建的内容，`@alp/plugin/client/ui` 中的 `Combobox`、`Select`、`Toggle` 和 `Action` 负责绘制字段。桌面端的项是设置行中的徽章；手机上是整行宽度的字段。
 
 ```tsx
-import { useNewWorkspace, useRpc, type PluginClientContext } from "@getpaseo/plugin/client";
-import { Combobox } from "@getpaseo/plugin/client/ui";
+import { useNewWorkspace, useRpc, type PluginClientContext } from "@alp/plugin/client";
+import { Combobox } from "@alp/plugin/client/ui";
 import { searchIssuesRpc } from "../shared/issues";
 
 function IssueField() {
@@ -2522,7 +2522,7 @@ Composer 上方的轨道与 Tasks、Subagents 并列显示胶囊，无论是否�
 
 `Content` 接收 `PluginPopoverProps`（`theme`、`host`、`layout`、`close()` 和 `openScreen(input)`）。打开界面会关闭弹出框。
 
-使用 `@getpaseo/plugin/client/ui` 中的 `ComposerPill` 渲染，或在无需显示时返回 `null`（返回 `null` 不会在轨道中留下空隙）。抛出错误的项不会渲染，轨道其余部分继续正常工作。
+使用 `@alp/plugin/client/ui` 中的 `ComposerPill` 渲染，或在无需显示时返回 `null`（返回 `null` 不会在轨道中留下空隙）。抛出错误的项不会渲染，轨道其余部分继续正常工作。
 
 | Prop       | 含义                                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -2537,8 +2537,8 @@ import type {
   PluginClientContext,
   PluginComposerPillItemProps,
   PluginPopoverProps,
-} from "@getpaseo/plugin/client";
-import { ComposerPill } from "@getpaseo/plugin/client/ui";
+} from "@alp/plugin/client";
+import { ComposerPill } from "@alp/plugin/client/ui";
 import { Text, View } from "react-native";
 
 function ReviewSummary({ theme }: PluginPopoverProps) {
@@ -2625,7 +2625,7 @@ const pill = client.addComposerPill({
 
 ## 按钮描述符 {#button-descriptor}
 
-这些契约从 `@getpaseo/plugin/client` 导出。
+这些契约从 `@alp/plugin/client` 导出。
 
 | 字段       | 是否必填 | 含义                                                               |
 | ---------- | -------- | ------------------------------------------------------------------ |
@@ -2724,7 +2724,7 @@ const behavior: PluginButtonBehavior = {
 并结束所有仍然打开的订阅。
 
 ```tsx
-import { usePaseo } from "@getpaseo/plugin/client";
+import { usePaseo } from "@alp/plugin/client";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
 
@@ -2741,7 +2741,7 @@ function ProjectChanges() {
 ```
 
 ```tsx
-import { type PluginSurfaceProps, usePaseo } from "@getpaseo/plugin/client";
+import { type PluginSurfaceProps, usePaseo } from "@alp/plugin/client";
 import { Pressable, Text } from "react-native";
 
 function PullRequestAction({ theme }: PluginSurfaceProps) {
@@ -2781,7 +2781,7 @@ function PullRequestAction({ theme }: PluginSurfaceProps) {
 执行 SDK 操作：
 
 ```tsx
-import { getPaseoClient, useHosts, type PluginSurfaceProps } from "@getpaseo/plugin/client";
+import { getPaseoClient, useHosts, type PluginSurfaceProps } from "@alp/plugin/client";
 import { useMemo, useState, type ReactElement } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -2857,7 +2857,7 @@ export function HostAgents({ theme }: Pick<PluginSurfaceProps, "theme">): ReactE
 `shared/greeting.ts`：
 
 ```ts
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 export const greeting = defineRpc({
@@ -2870,7 +2870,7 @@ export const greeting = defineRpc({
 `client/greeting.tsx`：
 
 ```tsx
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc } from "@alp/plugin/client";
 import { greeting } from "../shared/greeting";
 
 export function GreetingButton() {
@@ -2883,7 +2883,7 @@ export function GreetingButton() {
 `server/greeting.ts`：
 
 ```ts
-import type { RpcInput } from "@getpaseo/plugin";
+import type { RpcInput } from "@alp/plugin";
 import { greeting } from "../shared/greeting";
 
 export function createGreeting({ name }: RpcInput<typeof greeting>) {
@@ -2894,7 +2894,7 @@ export function createGreeting({ name }: RpcInput<typeof greeting>) {
 `index.client.tsx`：
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { GreetingButton } from "./client/greeting";
 
 export default function contribute(client: PluginClientContext) {
@@ -2906,7 +2906,7 @@ export default function contribute(client: PluginClientContext) {
 `index.server.ts`：
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { createGreeting } from "./server/greeting";
 import { greeting } from "./shared/greeting";
 
@@ -2928,7 +2928,7 @@ export default function contribute(server: PluginServerContext) {
 
 ```ts
 // shared/diff.ts
-import { defineSubscription } from "@getpaseo/plugin";
+import { defineSubscription } from "@alp/plugin";
 import { z } from "zod";
 
 export const diffWatch = defineSubscription({
@@ -3092,7 +3092,7 @@ Paseo 在内存中为每个插件最多保留 500 个条目和 256 KiB。单行�
 `shared/issues.ts`：
 
 ```ts
-import { defineAttachmentSource, defineRpc } from "@getpaseo/plugin";
+import { defineAttachmentSource, defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 export const searchIssues = defineRpc({
@@ -3126,7 +3126,7 @@ export const issues = defineAttachmentSource({
 `server/issues.ts`：
 
 ```ts
-import type { RpcInput } from "@getpaseo/plugin";
+import type { RpcInput } from "@alp/plugin";
 import { searchIssues } from "../shared/issues";
 
 export function search({ query }: RpcInput<typeof searchIssues>) {
@@ -3137,7 +3137,7 @@ export function search({ query }: RpcInput<typeof searchIssues>) {
 `index.client.tsx`：
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { issues } from "./shared/issues";
 
 export default function contribute(client: PluginClientContext) {
@@ -3149,7 +3149,7 @@ export default function contribute(client: PluginClientContext) {
 `index.server.ts`：
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { search } from "./server/issues";
 import { searchIssues } from "./shared/issues";
 

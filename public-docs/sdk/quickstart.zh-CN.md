@@ -7,7 +7,7 @@ nav: 快速开始
 # SDK 快速开始 {#sdk-quickstart}
 
 ```bash
-npm install @getpaseo/client
+npm install @alp/client
 ```
 
 需要 Node.js 22 或更高版本。
@@ -15,7 +15,7 @@ npm install @getpaseo/client
 ## 连接 {#connect}
 
 ```ts
-import { createPaseoClient } from "@getpaseo/client";
+import { createPaseoClient } from "@alp/client";
 
 const client = createPaseoClient({ url: "ws://127.0.0.1:6767/ws" });
 await client.connect();

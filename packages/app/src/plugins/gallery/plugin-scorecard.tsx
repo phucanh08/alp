@@ -17,7 +17,7 @@ import {
   type PluginListingDetail,
   type PluginMeterTone,
   type PluginReviewItem,
-} from "@getpaseo/protocol/plugin-registry";
+} from "@alp/protocol/plugin-registry";
 import { SettingsCard } from "@/components/settings";
 import { ExternalLink } from "@/components/ui/external-link";
 import { PressHighlight } from "@/components/ui/press-highlight";

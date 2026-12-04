@@ -20,7 +20,7 @@ import {
   SquarePen,
   SquareSlash,
 } from "lucide-react-native";
-import type { MatchRange } from "@getpaseo/protocol/search/text-match";
+import type { MatchRange } from "@alp/protocol/search/text-match";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import type { Theme } from "@/styles/theme";
 import { Button } from "./button";

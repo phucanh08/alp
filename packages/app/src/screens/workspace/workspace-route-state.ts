@@ -1,4 +1,4 @@
-import type { DaemonHelloRejection } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonHelloRejection } from "@alp/client/internal/daemon-client";
 import type { HostRuntimeConnectionStatus } from "@/runtime/host-runtime";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
 import type { WorkspaceRecoveryModel } from "@/workspace-recovery/model";

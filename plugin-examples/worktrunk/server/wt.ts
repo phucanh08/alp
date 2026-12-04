@@ -6,7 +6,7 @@ import {
   type PluginWorktreeCreateInput,
   type PluginWorktreeRemoveRequest,
   type PluginWorktreeRestoreRequest,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const CREATED_BRANCH_FILE = "paseo-worktrunk-created-branch";

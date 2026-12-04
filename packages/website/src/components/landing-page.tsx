@@ -880,7 +880,7 @@ function SdkAutomationExample() {
     <pre className="overflow-x-auto font-mono text-[11px] leading-5 text-white/60">
       <span className="text-purple-300">import</span> {"{"} createPaseoClient {"}"}{" "}
       <span className="text-purple-300">from</span>{" "}
-      <span className="text-emerald-300/80">{'"@getpaseo/client"'}</span>;{"\n\n"}
+      <span className="text-emerald-300/80">{'"@alp/client"'}</span>;{"\n\n"}
       <span className="text-purple-300">const</span> client ={" "}
       <span className="text-sky-300">createPaseoClient</span>({"{"}
       {"\n"} url: <span className="text-emerald-300/80">{'"ws://127.0.0.1:6767/ws"'}</span>,{"\n"}
@@ -1406,7 +1406,7 @@ function ServerInstallButton() {
       trigger={trigger}
       title={t("landing.getStarted.serverInstallTitle")}
       description={t("landing.getStarted.serverInstallDescription")}
-      command="npm install -g @getpaseo/cli && paseo"
+      command="npm install -g @alp/cli && paseo"
       footnote={footnote}
     />
   );

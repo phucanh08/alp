@@ -1,11 +1,11 @@
-import { requirePluginText } from "@getpaseo/plugin/client/host";
+import { requirePluginText } from "@alp/plugin/client/host";
 import type { createPluginHosts } from "./hosts";
 import { openExternalUrl } from "@/utils/open-external-url";
 import * as pluginUiRuntime from "./react-native/ui";
 import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
-import * as pluginSharedRuntime from "@getpaseo/plugin";
-import * as pluginClientRuntime from "@getpaseo/plugin/client";
+import * as pluginSharedRuntime from "@alp/plugin";
+import * as pluginClientRuntime from "@alp/plugin/client";
 import * as React from "react";
 import * as ReactJsxRuntime from "react/jsx-runtime";
 // eslint-disable-next-line no-restricted-imports -- plugin client runtime injects host ReactNative.
@@ -13,7 +13,7 @@ import * as ReactNative from "react-native";
 // eslint-disable-next-line no-restricted-imports -- plugin bundles receive TanStack's real runtime, not Paseo's query wrappers.
 import * as ReactQuery from "@tanstack/react-query";
 import * as Zod from "zod";
-import { type PluginCleanup } from "@getpaseo/plugin";
+import { type PluginCleanup } from "@alp/plugin";
 import {
   type PluginClientContext,
   type PluginAgentPanelContribution,
@@ -27,7 +27,7 @@ import {
   type PluginTimelineTransformerContribution,
   type PluginNotificationOpenHandler,
   type PluginButtonRegistration,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import type {
   EvaluatedPlugin,
   PluginSidebarSection,
@@ -87,7 +87,7 @@ function isComponentType(value: unknown): boolean {
   );
 }
 
-function normalizePluginText(text: import("@getpaseo/plugin/client").PluginText) {
+function normalizePluginText(text: import("@alp/plugin/client").PluginText) {
   return typeof text === "string" ? text.trim() : requirePluginText(text);
 }
 
@@ -675,16 +675,16 @@ export function runPluginClientBundle(
   };
   const runtimeRequire = (name: string): unknown => {
     // COMPAT(pluginReactNativeEntrypoint): added in v0.13.0, remove after 2027-04-20
-    if (name === "@getpaseo/plugin/client/react-native") return pluginReactNativeCompatRuntime;
-    if (name === "@getpaseo/plugin/client/ui") return pluginUiRuntime;
+    if (name === "@alp/plugin/client/react-native") return pluginReactNativeCompatRuntime;
+    if (name === "@alp/plugin/client/ui") return pluginUiRuntime;
     if (name === "react") return React;
     if (name === "react/jsx-runtime") return ReactJsxRuntime;
     if (name === "react-native") return pluginReactNativeRuntime;
-    if (name === "@getpaseo/plugin") return pluginSharedRuntime;
-    if (name === "@getpaseo/plugin/client")
+    if (name === "@alp/plugin") return pluginSharedRuntime;
+    if (name === "@alp/plugin/client")
       return {
         ...pluginClientRuntime,
-        useSettings: (definition: import("@getpaseo/plugin").SettingsDefinition) =>
+        useSettings: (definition: import("@alp/plugin").SettingsDefinition) =>
           useSettings(definition, id),
         openExternalUrl,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),

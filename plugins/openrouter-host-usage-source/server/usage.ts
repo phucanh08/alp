@@ -5,7 +5,7 @@ import {
   type UsageAccount,
   type UsageReport,
   type UsageScope,
-} from "@getpaseo/plugin/server/usage";
+} from "@alp/plugin/server/usage";
 import { z } from "zod";
 
 const meters = {

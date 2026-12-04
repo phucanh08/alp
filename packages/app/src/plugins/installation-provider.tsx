@@ -8,7 +8,7 @@ import {
   PluginTranslationProvider,
   PluginWorkspaceLayoutProvider,
   type PluginClientStateSource,
-} from "@getpaseo/plugin/client/host";
+} from "@alp/plugin/client/host";
 import React, { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { createPluginClientStateSource } from "./client-state/source";
 import { pluginComposersSource } from "./composer-items/source";

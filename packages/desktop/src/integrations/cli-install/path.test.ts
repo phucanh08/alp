@@ -60,8 +60,7 @@ describe("cli-install-path", () => {
 });
 
 describe("CLI executable selection", () => {
-  const resolveWorkspaceCli = () =>
-    createRequire(import.meta.url).resolve("@getpaseo/cli/bin/paseo");
+  const resolveWorkspaceCli = () => createRequire(import.meta.url).resolve("@alp/cli/bin/paseo");
 
   it("uses the workspace CLI for an unpackaged Electron launcher", () => {
     expect(

@@ -3,7 +3,7 @@ import {
   spawnProcess as spawnCli,
   execCommand as execCli,
   type SpawnProcessOptions as CliSpawnOptions,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 import {
   createExternalCommandProcessEnv,
   stripAppImageRuntimeEnv,

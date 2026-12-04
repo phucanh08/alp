@@ -141,7 +141,7 @@ With desktop dev running, verify the real BrowserWindow, titlebar clearance, ful
 transition, and 751-pixel settings split with:
 
 ```bash
-npm run verify:electron-cdp --workspace=@getpaseo/desktop
+npm run verify:electron-cdp --workspace=@alp/desktop
 ```
 
 The verifier reads the same `EXPO_PORT` and
@@ -201,7 +201,7 @@ web, keep a daemon available, then run:
 PASEO_PROFILE_SERVER_ID=<server-id> \
 PASEO_PROFILE_WORKSPACE_ID=<workspace-path> \
 PASEO_PROFILE_AGENT_ID=<agent-id> \
-  npm run profile:workspace-tabs --workspace=@getpaseo/app
+  npm run profile:workspace-tabs --workspace=@alp/app
 ```
 
 This script opens the app with `?renderProfile=1`, creates a temporary terminal
@@ -222,7 +222,7 @@ daemon state:
 
 ```bash
 PASEO_PROFILE_APP_URL=http://localhost:19010 \
-  npm run profile:workspace-switching --workspace=@getpaseo/app
+  npm run profile:workspace-switching --workspace=@alp/app
 ```
 
 The benchmark first warms `Cmd+1` through `Cmd+7`, then records a rapid seven-workspace
@@ -245,7 +245,7 @@ the scenario report. This mode wraps `HTMLElement.focus`, so use it only for dia
 For the desktop Explorer sidebar toggle, run the app against the root checkout's daemon and use:
 
 ```bash
-npm run profile:explorer-toggle --workspace=@getpaseo/app
+npm run profile:explorer-toggle --workspace=@alp/app
 ```
 
 The harness verifies port `6768`, opens the Paseo workspace, creates and warms the Explorer pane,
@@ -260,7 +260,7 @@ daemon:
 
 ```bash
 PASEO_PROFILE_APP_URL=http://localhost:19010 \
-  npm run profile:composer-typing --workspace=@getpaseo/app
+  npm run profile:composer-typing --workspace=@alp/app
 ```
 
 The benchmark opens the first workspace, preserves its existing draft, and dispatches 300 printable
@@ -344,7 +344,7 @@ Linux-only; macOS and Windows keep waiting for `ready-to-show`.
 Run the startup regression on Linux with an isolated display:
 
 ```bash
-xvfb-run -a npm run test:e2e:window-startup --workspace=@getpaseo/desktop
+xvfb-run -a npm run test:e2e:window-startup --workspace=@alp/desktop
 ```
 
 ### Daemon logs
@@ -384,7 +384,7 @@ semantics, and environment-variable overrides.
 Measure the MCP `tools/list` payload that Paseo injects into agents with:
 
 ```bash
-npm run measure:agent-tools --workspace=@getpaseo/server
+npm run measure:agent-tools --workspace=@alp/server
 ```
 
 The command reports compact JSON bytes, estimated tokens, field totals, largest
@@ -523,13 +523,13 @@ Measured bundle size for a standard Expo web export:
 
 `npm run build:desktop` runs the same `scripts/precompress-assets.mjs` over `packages/app/dist` before electron-builder copies it to `app-dist`, so the desktop-served UI also gets `.br`/`.gz` siblings.
 
-The desktop-managed daemon disables the bundled web UI by default (`PASEO_WEB_UI_ENABLED=false`) because the desktop app already ships the renderer as `app-dist`. Shipping the same assets again inside `@getpaseo/server` would duplicate the ~10.8 MiB install. Desktop packaging also excludes `node_modules/@getpaseo/server/dist/server/web-ui/**` from the packaged app.
+The desktop-managed daemon disables the bundled web UI by default (`PASEO_WEB_UI_ENABLED=false`) because the desktop app already ships the renderer as `app-dist`. Shipping the same assets again inside `@alp/server` would duplicate the ~10.8 MiB install. Desktop packaging also excludes `node_modules/@alp/server/dist/server/web-ui/**` from the packaged app.
 
 ## Built workspace packages
 
 Package imports resolve through package exports to compiled `dist/` output, not sibling `src/` files. This is true in local dev and in published packages: the app, daemon, CLI, and SDK consumers should all exercise the same runtime paths.
 
-`npm run dev:server` builds the server-side workspace packages once, then keeps `@getpaseo/protocol` and `@getpaseo/client` fresh with TypeScript watch builds while the daemon runs. If you change protocol schemas or client code outside that watch workflow, rebuild the producer before trusting runtime behavior.
+`npm run dev:server` builds the server-side workspace packages once, then keeps `@alp/protocol` and `@alp/client` fresh with TypeScript watch builds while the daemon runs. If you change protocol schemas or client code outside that watch workflow, rebuild the producer before trusting runtime behavior.
 
 Use the named root build targets instead of remembering workspace dependency chains:
 
@@ -700,7 +700,7 @@ Do NOT use browser history (back/forward). Always navigate by clicking UI elemen
 ## App web deploys
 
 `packages/app` exports a single-page Expo web app and deploys the `dist/`
-directory to Cloudflare Pages with `npm run deploy:web --workspace=@getpaseo/app`.
+directory to Cloudflare Pages with `npm run deploy:web --workspace=@alp/app`.
 
 PWA install metadata lives in `packages/app/public/manifest.json` and is linked
 from `packages/app/public/index.html`. Keep the install icons in `public/` so

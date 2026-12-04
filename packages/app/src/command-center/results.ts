@@ -3,7 +3,7 @@ import {
   scoreMatch,
   textFieldsMatchClass,
   tokenizeQuery,
-} from "@getpaseo/protocol/search/text-match";
+} from "@alp/protocol/search/text-match";
 import type { CommandCenterContribution } from "./contributions";
 import type { CommandCenterListMetrics } from "./list-metrics";
 

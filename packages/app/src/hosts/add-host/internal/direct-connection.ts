@@ -3,7 +3,7 @@ import {
   normalizeDirectConnectionHost,
   type DirectConnectionHostLabels,
 } from "@/components/direct-connection-host";
-import { parseConnectionOfferFromUrl } from "@getpaseo/protocol/connection-offer";
+import { parseConnectionOfferFromUrl } from "@alp/protocol/connection-offer";
 import {
   parseConnectionUri,
   parseRelayConnectionUri,

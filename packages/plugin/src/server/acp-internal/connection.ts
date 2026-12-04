@@ -29,11 +29,11 @@ import {
   type Stream,
 } from "@agentclientprotocol/sdk";
 import { z } from "zod";
-import type { JsonValue } from "@getpaseo/protocol/agent-types";
+import type { JsonValue } from "@alp/protocol/agent-types";
 import {
   createBoundedNdJsonStream,
   ProviderStreamLimitError,
-} from "@getpaseo/protocol/provider-line-reader";
+} from "@alp/protocol/provider-line-reader";
 import type {
   AcpConfigAccess,
   AcpConfigChange,

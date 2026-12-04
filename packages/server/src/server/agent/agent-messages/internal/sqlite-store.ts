@@ -1,4 +1,4 @@
-import type { AgentAttachment, QueuedProviderSwitch } from "@getpaseo/protocol/messages";
+import type { AgentAttachment, QueuedProviderSwitch } from "@alp/protocol/messages";
 import type { DaemonDatabase, SchemaModule, WriteSql } from "../../../database/index.js";
 import type { AgentPromptSource } from "../envelope.js";
 import {

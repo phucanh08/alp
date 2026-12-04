@@ -1,4 +1,4 @@
-import type { HelloClientInfo, HelloClientPlatform } from "@getpaseo/protocol/daemon-clients";
+import type { HelloClientInfo, HelloClientPlatform } from "@alp/protocol/daemon-clients";
 
 export interface AppClientIdentity {
   clientType: "mobile" | "browser";

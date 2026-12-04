@@ -5,7 +5,7 @@ import type {
   PluginHookContext,
   PluginSessionOpenRequest,
   PluginHookAgent,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 
 export const agentToolMetadataSchema = z

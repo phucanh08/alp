@@ -1,12 +1,12 @@
 ---
 title: SDK API 参考
-description: "@getpaseo/client 的公开配置、方法、句柄、结果、默认值和生命周期行为。"
+description: "@alp/client 的公开配置、方法、句柄、结果、默认值和生命周期行为。"
 nav: API 参考
 ---
 
 # SDK API 参考 {#sdk-api-reference}
 
-所有受支持的运行时值和 TypeScript 类型都从 `@getpaseo/client` 导入。
+所有受支持的运行时值和 TypeScript 类型都从 `@alp/client` 导入。
 
 ## `createPaseoClient(config)` {#createpaseoclientconfig}
 

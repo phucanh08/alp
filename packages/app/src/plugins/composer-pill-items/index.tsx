@@ -1,10 +1,10 @@
-import type { PluginTheme } from "@getpaseo/plugin";
+import type { PluginTheme } from "@alp/plugin";
 import type {
   PluginComposerPillItemProps,
   PluginHostProps,
   PluginOpenScreenInput,
   PluginPopoverProps,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import { router } from "expo-router";
 import { useCallback, useMemo, useState, type ComponentType, type RefObject } from "react";
 import type { View } from "react-native";

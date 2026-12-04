@@ -1,7 +1,4 @@
-import {
-  getPaseoToolLeafName,
-  normalizeToolName,
-} from "@getpaseo/protocol/tool-name-normalization";
+import { getPaseoToolLeafName, normalizeToolName } from "@alp/protocol/tool-name-normalization";
 import type { ToolCallTimelineItem } from "../../agent-sdk-types.js";
 
 export type FinishActivityEvent =

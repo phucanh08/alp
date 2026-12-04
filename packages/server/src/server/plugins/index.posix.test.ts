@@ -589,7 +589,7 @@ describe("PluginService", () => {
     roots.push(home);
     const directory = await createPlugin(
       "provider-launch-wrap",
-      `import { runAcpProvider } from "@getpaseo/plugin/server/acp";
+      `import { runAcpProvider } from "@alp/plugin/server/acp";
 export default function contribute(server) {
   server.registerProvider(runAcpProvider({ id: "wrapped-agent", label: "Wrapped", command: ["agent", "acp"] }));
   server.registerProvider(runAcpProvider({ id: "connector-agent", label: "Connector", connector() { throw new Error("not opened by this test"); } }));
@@ -968,9 +968,9 @@ export default function contribute(server) {
       );
       await writeFile(
         path.join(repository, pluginPath, "index.server.ts"),
-        `import { defineSettings } from "@getpaseo/plugin";
+        `import { defineSettings } from "@alp/plugin";
 import { z } from "zod";
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 export default function contribute(server: PluginServerContext) {
   server.registerSettings(defineSettings({ id: "preferences", scope: "host", version: 1, schema: z.object({ message: z.string().default("default") }) }));
   return () => {};
@@ -2005,7 +2005,7 @@ export default function contribute() {
       status: "running",
       installation: { currentRevision: "2.0.0" },
     });
-    expect(registry.requests).not.toContain("/@getpaseo/plugin");
+    expect(registry.requests).not.toContain("/@alp/plugin");
     await expect(service.installSource({ source: "npm:paseo-fixture-plugin" })).rejects.toThrow(
       "already configured",
     );

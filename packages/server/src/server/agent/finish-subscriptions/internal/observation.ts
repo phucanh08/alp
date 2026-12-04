@@ -6,7 +6,7 @@ import { serializeSnapshotWithMetadata } from "../../mcp-shared.js";
 import { createHostObservationResolver, type ToolHosts } from "../../host-operations/index.js";
 import { openFinishObservation } from "./observation-stream.js";
 import type { AgentStreamEvent } from "../../agent-sdk-types.js";
-import type { AgentSnapshotPayload } from "@getpaseo/protocol/messages";
+import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { FinishMessages, FinishObservation, PendingWork } from "../index.js";
 
 export function createFinishObservation(input: {

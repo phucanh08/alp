@@ -11,7 +11,7 @@ import {
 } from "../agent/agent-messages/index.js";
 import { openDaemonDatabase } from "../database/index.js";
 import { createDaemonTestContext, type DaemonTestContext } from "../test-utils/index.js";
-import type { PersistenceHandle } from "@getpaseo/protocol/messages";
+import type { PersistenceHandle } from "@alp/protocol/messages";
 
 function tmpCwd(): string {
   return mkdtempSync(path.join(tmpdir(), "daemon-restart-resume-"));

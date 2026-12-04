@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
 import { createAssistantImageAcquisitionCache } from "@/assistant-image/acquisition-cache";
 import { retainAttachmentForGarbageCollection } from "@/attachments/gc-retention";
 import { persistAttachmentFromBytes } from "@/attachments/service";

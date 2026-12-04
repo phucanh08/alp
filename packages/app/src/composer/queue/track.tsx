@@ -13,7 +13,7 @@ import {
   Pencil,
   X,
 } from "lucide-react-native";
-import type { PaseoAgentQueueItem } from "@getpaseo/client";
+import type { PaseoAgentQueueItem } from "@alp/client";
 import { useAgentQueue } from "@/agent-queue";
 import { Button } from "@/components/ui/button";
 import { mutedIconColorMapping } from "@/components/ui/icon-button-chrome";

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentProviderSwitchError } from "@getpaseo/client/internal/daemon-client";
-import type { AgentSnapshotPayload } from "@getpaseo/protocol/messages";
+import { AgentProviderSwitchError } from "@alp/client/internal/daemon-client";
+import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import { dispatchComposerAgentMessage } from "@/composer/actions";
 import { isPromptInActiveSegment } from "@/components/rewind/use-rewind-capabilities";
 import { collapseTurns } from "@/agent-stream/turn-collapse/model";
@@ -12,7 +12,7 @@ import { ReplicaCache } from "@/runtime/replica-cache";
 import type { ReplicaRow, ReplicaRowStore } from "@/runtime/replica-cache/row-store";
 import { HostRuntimeStore } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
 import {
   appendSubmittedUserMessage,
   createPendingProviderSwitchItem,

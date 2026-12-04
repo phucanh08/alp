@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Check } from "lucide-react-native";
-import { getModeVisuals, type AgentProviderDefinition } from "@getpaseo/protocol/provider-manifest";
-import type { AgentMode } from "@getpaseo/protocol/agent-types";
+import { getModeVisuals, type AgentProviderDefinition } from "@alp/protocol/provider-manifest";
+import type { AgentMode } from "@alp/protocol/agent-types";
 import { getAgentModeOptionIcon } from "@/agent-controls/icons";
 import { formatAgentModeLabel } from "@/agent-controls/labels";
 import {

@@ -1,7 +1,7 @@
 import { useVoiceAudioEngineOptional } from "@/contexts/voice-context";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
 import { useHostFeature, useHostFeatureAvailability } from "@/runtime/host-features";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { pluginExecutionApprovals } from "./execution-approval";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { AgentProfile } from "@getpaseo/protocol/messages";
+import type { AgentProfile } from "@alp/protocol/messages";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import { toErrorMessage } from "@/utils/error-messages";
 import {

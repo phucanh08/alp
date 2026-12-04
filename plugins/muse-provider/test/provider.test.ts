@@ -15,9 +15,9 @@ import {
   type ProviderRegistration,
   type ProviderLaunch,
   type ProviderInput,
-} from "@getpaseo/plugin/server/provider";
-import type { UsageSourceRegistration } from "@getpaseo/plugin/server";
-import { execCommand } from "@getpaseo/plugin/server";
+} from "@alp/plugin/server/provider";
+import type { UsageSourceRegistration } from "@alp/plugin/server";
+import { execCommand } from "@alp/plugin/server";
 import contribute from "../index.server.js";
 import { createMuseProvider } from "../server/provider.js";
 

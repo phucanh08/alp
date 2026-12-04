@@ -21,7 +21,7 @@ export {
   type ProviderOverrides,
   type ProviderProfileModel,
   type ProviderRuntimeSettings,
-} from "@getpaseo/protocol/provider-config";
+} from "@alp/protocol/provider-config";
 import {
   ProviderOverrideSchema,
   ProviderOverridesSchema,
@@ -30,7 +30,7 @@ import {
   type ProviderOverride,
   type ProviderOverrides,
   type ProviderRuntimeSettings,
-} from "@getpaseo/protocol/provider-config";
+} from "@alp/protocol/provider-config";
 
 export interface ProviderCommandPrefix {
   command: string;
@@ -356,7 +356,7 @@ export function buildProviderUsageLaunch(
   defaultBinary: string,
   runtimeSettings: ProviderRuntimeSettings | undefined,
   env: Record<string, string>,
-): import("@getpaseo/plugin/server/provider").ProviderLaunch {
+): import("@alp/plugin/server/provider").ProviderLaunch {
   const commandConfig = runtimeSettings?.command;
   if (commandConfig?.mode === "replace") {
     return {

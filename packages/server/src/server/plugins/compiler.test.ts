@@ -169,11 +169,11 @@ describe("plugin runtime entries", () => {
   }, 15_000);
 
   it.each([
-    'import type { AgentTimelineItem, ToolCallDetail } from "@getpaseo/protocol/agent-types"; export type Detail = ToolCallDetail; export type Item = AgentTimelineItem;',
-    'import { type AgentTimelineItem } from "@getpaseo/protocol/agent-types"; export type Item = AgentTimelineItem;',
-    'export type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";',
-    'export type Item = import("@getpaseo/protocol/agent-types").AgentTimelineItem;',
-    'export type { AgentAttachment } from "@getpaseo/protocol/messages";',
+    'import type { AgentTimelineItem, ToolCallDetail } from "@alp/protocol/agent-types"; export type Detail = ToolCallDetail; export type Item = AgentTimelineItem;',
+    'import { type AgentTimelineItem } from "@alp/protocol/agent-types"; export type Item = AgentTimelineItem;',
+    'export type { AgentTimelineItem } from "@alp/protocol/agent-types";',
+    'export type Item = import("@alp/protocol/agent-types").AgentTimelineItem;',
+    'export type { AgentAttachment } from "@alp/protocol/messages";',
   ])("compiles protocol types without local dependencies: %s", async (typeSource) => {
     const entries = await createSplitPlugin();
     await writeFile(
@@ -185,19 +185,19 @@ describe("plugin runtime entries", () => {
 
     expect(result.clientBundle).toContain("Client contribution");
     expect(result.serverBundle).toContain("Server contribution");
-    expect(result.clientBundle).not.toContain("@getpaseo/protocol");
-    expect(result.serverBundle).not.toContain("@getpaseo/protocol");
+    expect(result.clientBundle).not.toContain("@alp/protocol");
+    expect(result.serverBundle).not.toContain("@alp/protocol");
   });
 
   it("still requires local dependencies for protocol runtime imports", async () => {
     const entries = await createSplitPlugin();
     await writeFile(
       entries.server,
-      'import { TOOL_CALL_ICON_NAMES } from "@getpaseo/protocol/agent-types"; export default () => TOOL_CALL_ICON_NAMES;',
+      'import { TOOL_CALL_ICON_NAMES } from "@alp/protocol/agent-types"; export default () => TOOL_CALL_ICON_NAMES;',
     );
 
     await expect(compilePlugin(entries)).rejects.toThrow(
-      'Could not resolve "@getpaseo/protocol/agent-types"',
+      'Could not resolve "@alp/protocol/agent-types"',
     );
   });
 
@@ -217,8 +217,8 @@ describe("plugin runtime entries", () => {
     "react",
     "react/jsx-runtime",
     "react-native",
-    "@getpaseo/plugin/client",
-    "@getpaseo/plugin/client/ui",
+    "@alp/plugin/client",
+    "@alp/plugin/client/ui",
   ])("rejects %s from server code", async (specifier) => {
     const entries = await createSplitPlugin();
     await writeFile(
@@ -228,25 +228,24 @@ describe("plugin runtime entries", () => {
     await expect(compilePlugin(entries)).rejects.toThrow("client-only module");
   });
 
-  it.each([
-    "@getpaseo/plugin/server",
-    "@getpaseo/plugin/server/provider",
-    "@getpaseo/plugin/server/acp",
-  ])("rejects %s from client code", async (specifier) => {
-    const entries = await createSplitPlugin();
-    await writeFile(
-      entries.client,
-      `import * as value from "${specifier}"; export default function contribute() { return value; }`,
-    );
-    await expect(compilePlugin(entries)).rejects.toThrow("server-only module");
-  });
+  it.each(["@alp/plugin/server", "@alp/plugin/server/provider", "@alp/plugin/server/acp"])(
+    "rejects %s from client code",
+    async (specifier) => {
+      const entries = await createSplitPlugin();
+      await writeFile(
+        entries.client,
+        `import * as value from "${specifier}"; export default function contribute() { return value; }`,
+      );
+      await expect(compilePlugin(entries)).rejects.toThrow("server-only module");
+    },
+  );
 
   it.each([
     "react",
     "node:fs",
     "fs",
-    "@getpaseo/plugin/client",
-    "@getpaseo/plugin/server",
+    "@alp/plugin/client",
+    "@alp/plugin/server",
     "../client/surface",
     "../server/handler",
   ])("rejects %s from shared code", async (specifier) => {
@@ -261,7 +260,7 @@ describe("plugin runtime entries", () => {
   it.each([
     { target: "client", dependency: "react" },
     { target: "server", dependency: "node:fs" },
-    { target: "server", dependency: "@getpaseo/plugin/server/provider" },
+    { target: "server", dependency: "@alp/plugin/server/provider" },
   ] as const)(
     "rejects a shared dependency reaching $dependency in the $target bundle",
     async ({ target, dependency }) => {
@@ -287,10 +286,10 @@ describe("plugin runtime entries", () => {
   );
 
   it.each([
-    'import type { PluginClientContext } from "@getpaseo/plugin/client"; export type Context = PluginClientContext;',
-    'export type { PluginClientContext } from "@getpaseo/plugin/client";',
-    'export type Context = import("@getpaseo/plugin/client").PluginClientContext;',
-    'import { type PluginClientContext } from "@getpaseo/plugin/client"; export type Context = PluginClientContext;',
+    'import type { PluginClientContext } from "@alp/plugin/client"; export type Context = PluginClientContext;',
+    'export type { PluginClientContext } from "@alp/plugin/client";',
+    'export type Context = import("@alp/plugin/client").PluginClientContext;',
+    'import { type PluginClientContext } from "@alp/plugin/client"; export type Context = PluginClientContext;',
     'import type { ComponentType } from "react"; export type Component = ComponentType;',
   ])("rejects runtime-owned types in shared code: %s", async (typeSource) => {
     const entries = await createSplitPlugin();
@@ -401,7 +400,7 @@ export type Value = string;`,
       );
       await writeFile(
         referencedFile,
-        'export type { PluginClientContext } from "@getpaseo/plugin/client";',
+        'export type { PluginClientContext } from "@alp/plugin/client";',
       );
       await writeFile(
         path.join(entries.directory, "shared/labels.ts"),
@@ -492,16 +491,16 @@ export type Value = string;`,
     });
     await writeFile(
       path.join(entries.directory, "shared/types.ts"),
-      'export type { PluginClientContext as Value } from "@getpaseo/plugin/client";',
+      'export type { PluginClientContext as Value } from "@alp/plugin/client";',
     );
     await expect(compilePlugin(entries)).rejects.toThrow("plugin shared");
   });
 
   it.each([
-    { specifier: "@getpaseo/plugin/client", importKind: "import type" },
-    { specifier: "@getpaseo/plugin/server", importKind: "import type" },
-    { specifier: "@getpaseo/plugin/client", importKind: "import" },
-    { specifier: "@getpaseo/plugin/server", importKind: "import" },
+    { specifier: "@alp/plugin/client", importKind: "import type" },
+    { specifier: "@alp/plugin/server", importKind: "import type" },
+    { specifier: "@alp/plugin/client", importKind: "import" },
+    { specifier: "@alp/plugin/server", importKind: "import" },
   ])(
     "rejects transitive declaration dependencies on $specifier through $importKind",
     async ({ specifier, importKind }) => {
@@ -534,7 +533,7 @@ export type Value = string;`,
     const entries = await createSplitPlugin();
     await writeFile(
       path.join(entries.directory, "shared/types.ts"),
-      'export type { PluginClientContext } from "@getpaseo/plugin/client";',
+      'export type { PluginClientContext } from "@alp/plugin/client";',
     );
     await writeFile(
       path.join(entries.directory, "shared/labels.ts"),
@@ -545,11 +544,11 @@ export type Value = string;`,
 
   it.each([
     "@paseo/plugin",
-    "@getpaseo/plugin/react-native",
-    "@getpaseo/plugin/ui",
-    "@getpaseo/plugin/provider",
-    "@getpaseo/plugin/acp",
-    "@getpaseo/plugin/host",
+    "@alp/plugin/react-native",
+    "@alp/plugin/ui",
+    "@alp/plugin/provider",
+    "@alp/plugin/acp",
+    "@alp/plugin/host",
   ])("rejects retired entry %s", async (specifier) => {
     const entries = await createSplitPlugin();
     await writeFile(

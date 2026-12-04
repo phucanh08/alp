@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { WebSocket } from "ws";
-import { DaemonClient, type WebSocketLike } from "@getpaseo/client/internal/daemon-client";
-import { readDaemonInstance } from "@getpaseo/server/daemon-control";
+import { DaemonClient, type WebSocketLike } from "@alp/client/internal/daemon-client";
+import { readDaemonInstance } from "@alp/server/daemon-control";
 import { runLocalPaseo } from "./helpers/local-cli.ts";
 import { getAvailablePort } from "./helpers/network.ts";
 

@@ -1,6 +1,6 @@
 import appPackage from "../../package.json";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
 import { pluginExecutionApprovals } from "./execution-approval";
 import { pluginRegistry as registry } from "./registry";
 

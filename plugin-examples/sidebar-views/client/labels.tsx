@@ -7,7 +7,7 @@ import {
   useWorkspaces,
   type WorkspaceRef,
   type PluginSidebarViewProps,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import { folders } from "../shared/preferences";
 import { Heading, WorkspaceRow } from "./rows";
 interface Move {

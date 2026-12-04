@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
-import type { AgentProfile } from "@getpaseo/protocol/messages";
+import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
+import type { AgentProfile } from "@alp/protocol/messages";
 import { buildAgentProfileRosterSummary, formatShortModelLabel } from "./profile-summary";
 
 const formatFeatureCount = (count: number) => `${count} option${count === 1 ? "" : "s"}`;

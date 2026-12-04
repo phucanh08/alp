@@ -3,7 +3,7 @@ import type {
   PluginPanelLocation,
   PluginPanelTarget,
   PluginPanelTargetParams,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import {
   findPublicPanel,
   panelPublicReference,

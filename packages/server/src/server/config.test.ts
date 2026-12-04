@@ -247,7 +247,7 @@ describe("server config", () => {
             packageRoot,
             "app.asar",
             "node_modules",
-            "@getpaseo",
+            "@alp",
             "server",
             "dist",
             "server",

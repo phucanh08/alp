@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { createPaseoApi } from "@getpaseo/client";
-import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { createPaseoApi } from "@alp/client";
+import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { describeHookWorkspace, validateBeforeResult, PluginHookHandlers } from "./index.js";
 
 const paseo = createPaseoApi(

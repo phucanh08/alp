@@ -9,8 +9,8 @@ import {
   type DiffFrame,
   type DiffBegin,
   type DiffBody,
-} from "@getpaseo/protocol/binary-frames/index";
-import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
+} from "@alp/protocol/binary-frames/index";
+import type { ParsedDiffFile } from "@alp/protocol/messages";
 import {
   CHECKOUT_DIFF_MAX_STRUCTURED_BYTES,
   resolveCheckoutDiffBase,

@@ -1,5 +1,5 @@
-import type { AgentMetric, AgentTimelineItem } from "@getpaseo/protocol/agent-types";
-import type { AgentStreamEventPayload } from "@getpaseo/protocol/messages";
+import type { AgentMetric, AgentTimelineItem } from "@alp/protocol/agent-types";
+import type { AgentStreamEventPayload } from "@alp/protocol/messages";
 import { selectAgentTimelineState, useSessionStore } from "@/stores/session-store";
 import {
   advanceTimelinePosition,

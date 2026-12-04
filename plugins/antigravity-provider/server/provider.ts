@@ -1,11 +1,11 @@
 import { stat } from "node:fs/promises";
-import { execCommand } from "@getpaseo/plugin/server";
-import { runAcpProvider, type AcpTransformer } from "@getpaseo/plugin/server/acp";
+import { execCommand } from "@alp/plugin/server";
+import { runAcpProvider, type AcpTransformer } from "@alp/plugin/server/acp";
 import type {
   ProviderInstallationLaunch,
   ProviderLaunch,
   ProviderRegistration,
-} from "@getpaseo/plugin/server/provider";
+} from "@alp/plugin/server/provider";
 import { z } from "zod";
 import { mapToolCall } from "./tool-calls.js";
 

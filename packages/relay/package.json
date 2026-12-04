@@ -1,5 +1,5 @@
 {
-  "name": "@getpaseo/relay",
+  "name": "@alp/relay",
   "version": "0.19.1",
   "description": "Paseo relay for bridging daemon and client connections",
   "license": "Apache-2.0",

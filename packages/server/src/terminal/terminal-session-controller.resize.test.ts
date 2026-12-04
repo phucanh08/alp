@@ -4,14 +4,14 @@ import {
   TerminalStreamOpcode,
   encodeTerminalResizePayload,
   type TerminalStreamFrame,
-} from "@getpaseo/protocol/binary-frames/index";
+} from "@alp/protocol/binary-frames/index";
 import { SessionDelivery } from "../server/session/owned-subscriptions/index.js";
 import type {
   SessionInboundMessage,
   SessionOutboundMessage,
   TerminalDefaultColors,
   TerminalState,
-} from "@getpaseo/protocol/messages";
+} from "@alp/protocol/messages";
 import type pino from "pino";
 
 import { TerminalSessionController } from "./terminal-session-controller.js";

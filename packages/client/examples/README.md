@@ -3,7 +3,7 @@
 These examples use only the public SDK root:
 
 ```ts
-import { createPaseoClient, type PaseoClient } from "@getpaseo/client";
+import { createPaseoClient, type PaseoClient } from "@alp/client";
 ```
 
 Each example takes the daemon WebSocket URL as an argument. In worktree dev, read it

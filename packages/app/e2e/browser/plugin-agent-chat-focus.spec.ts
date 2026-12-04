@@ -29,7 +29,7 @@ interface EmbedComposer {
 function pluginSource(input: { agentIds: string[]; composer: EmbedComposer }): string {
   return `import { useCallback } from "react";
 import { Pressable, Text, View } from "react-native";
-import { AgentChat, Modal, SidebarRow } from "@getpaseo/plugin/client/ui";
+import { AgentChat, Modal, SidebarRow } from "@alp/plugin/client/ui";
 import { useState } from "react";
 
 const AGENT_IDS = ${JSON.stringify(input.agentIds)};

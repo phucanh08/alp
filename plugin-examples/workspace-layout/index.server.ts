@@ -1,4 +1,4 @@
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { listFindings, readOutline } from "./server/files";
 import { findingsRpc, outlineRpc } from "./shared/files";
 

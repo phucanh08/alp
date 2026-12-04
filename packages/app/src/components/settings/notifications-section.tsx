@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { normalizeNotificationPreferences } from "@getpaseo/protocol/notification-preferences";
+import { normalizeNotificationPreferences } from "@alp/protocol/notification-preferences";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
 import {
   collectNotificationPlugins,

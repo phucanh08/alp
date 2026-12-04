@@ -17,8 +17,8 @@ import type {
   ProviderPermissionResponse,
 } from "./provider.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JsonValue } from "@getpaseo/protocol/agent-types";
-import { AgentTimelineItemPayloadSchema } from "@getpaseo/protocol/messages";
+import type { JsonValue } from "@alp/protocol/agent-types";
+import { AgentTimelineItemPayloadSchema } from "@alp/protocol/messages";
 import {
   runAcpProvider,
   type AcpStreamMessage,

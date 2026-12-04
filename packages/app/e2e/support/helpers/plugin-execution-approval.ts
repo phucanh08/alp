@@ -33,7 +33,7 @@ export async function createClientProbePlugin(spec: ClientProbePluginSpec): Prom
     path.join(directory, "index.client.tsx"),
     `import React from "react";
 import { Text, View } from "react-native";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { SidebarRow } from "@alp/plugin/client/ui";
 
 const executed = (globalThis.__paseoPluginExecutions = globalThis.__paseoPluginExecutions || []);
 executed.push(${JSON.stringify(spec.markerKey)});

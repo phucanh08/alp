@@ -29,7 +29,7 @@ Provider 插件把一个编程 Agent 接入 Paseo，而无需把它加入 Paseo 
 
 ```ts
 // index.server.ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { createProvider } from "./server/provider";
 
 export default function contribute(server: PluginServerContext) {
@@ -44,7 +44,7 @@ export default function contribute(server: PluginServerContext) {
 import {
   negotiateProviderCapabilities,
   type ProviderRegistration,
-} from "@getpaseo/plugin/server/provider";
+} from "@alp/plugin/server/provider";
 
 const supported = ["prompt.message"] as const;
 
@@ -71,12 +71,12 @@ export function createProvider(): ProviderRegistration {
 
 ## 启动 Provider CLI {#launch-the-provider-cli}
 
-对于进程传输和 CLI 探测，请使用 `@getpaseo/plugin/server` 中的 `spawnProcess` 和 `execCommand`。两者都能处理 Windows 的 `.cmd`/`.bat` 启动器，并为 shell 参数加引号。原生的 Node `spawn` 和 `execFile` 在 Windows 上会拒绝这些启动器。
+对于进程传输和 CLI 探测，请使用 `@alp/plugin/server` 中的 `spawnProcess` 和 `execCommand`。两者都能处理 Windows 的 `.cmd`/`.bat` 启动器，并为 shell 参数加引号。原生的 Node `spawn` 和 `execFile` 在 Windows 上会拒绝这些启动器。
 
 daemon 在 `request.launch` 中提供解析后的命令、参数前缀和完整的环境变量。请显式传入这些环境变量；这些辅助函数不会应用 daemon 的环境策略。把进程生命周期和协议截止时间保留在你的 Provider 内部。正常关闭时结束 stdin；强制停止时使用 `terminateProcess(child)`。它在 Windows 上会结束整个进程树，包括命令脚本启动器背后的 CLI。为最后等待流关闭的过程设定上限。
 
 ```ts
-import { spawnProcess, execCommand } from "@getpaseo/plugin/server";
+import { spawnProcess, execCommand } from "@alp/plugin/server";
 
 const child = spawnProcess(launch.command, [...launch.args, "serve"], {
   env: launch.env,
@@ -384,7 +384,7 @@ emit({
 在 `index.client.tsx` 中单独注册渲染器：
 
 ```tsx
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { z } from "zod";
 import { ReviewVerdict } from "./client/review-verdict";
 
@@ -463,11 +463,8 @@ if (capabilities.includes("session.metrics")) {
 这个 `example-agent` 会打印自己的版本，用 `self-update --check --json` 查询其更新程序会安装的发布，并用 `self-update` 更新：
 
 ```ts
-import { execCommand, spawnProcess, terminateProcess } from "@getpaseo/plugin/server";
-import type {
-  ProviderInstallation,
-  ProviderInstallationLaunch,
-} from "@getpaseo/plugin/server/provider";
+import { execCommand, spawnProcess, terminateProcess } from "@alp/plugin/server";
+import type { ProviderInstallation, ProviderInstallationLaunch } from "@alp/plugin/server/provider";
 
 async function run(launch: ProviderInstallationLaunch, args: string[], signal: AbortSignal) {
   const { stdout } = await execCommand(launch.command, [...launch.args, ...args], {
@@ -575,8 +572,8 @@ export function createProvider(): ProviderRegistration {
 当 Agent 已经支持 ACP 时，使用 ACP 适配层：
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { runAcpProvider } from "@getpaseo/plugin/server/acp";
+import type { PluginServerContext } from "@alp/plugin/server";
+import { runAcpProvider } from "@alp/plugin/server/acp";
 
 export default function contribute(server: PluginServerContext) {
   server.registerProvider(
@@ -601,7 +598,7 @@ export default function contribute(server: PluginServerContext) {
 用 Zod 校验厂商负载，并让格式错误或无关的值保持不变：
 
 ```ts
-import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
+import type { AcpTransformer } from "@alp/plugin/server/acp";
 import { z } from "zod";
 
 const editSchema = z.object({
@@ -641,7 +638,7 @@ Paseo 根据每个调用的 ACP `kind` 生成标准工具卡片：`execute` 显�
 当 Agent 把失败写成普通回复文本、却仍返回成功的停止原因时，使用 `turnEnd`。它接收 ACP 的 `stopReason` 和 `lastAssistantMessage`，后者是结束这次回复的那条助手消息的文本。如果最后一条消息之后还有工具调用、工具调用更新、思考或计划，`lastAssistantMessage` 不存在。
 
 ```ts
-import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
+import type { AcpTransformer } from "@alp/plugin/server/acp";
 
 export const vendorFailures: AcpTransformer = {
   turnEnd({ stopReason, lastAssistantMessage }) {

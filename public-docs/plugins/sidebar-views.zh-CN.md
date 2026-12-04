@@ -11,12 +11,8 @@ nav: 侧边栏视图
 ## 注册视图 {#register-a-view}
 
 ```tsx
-import type {
-  PluginClientContext,
-  PluginSidebarViewProps,
-  WorkspaceRef,
-} from "@getpaseo/plugin/client";
-import { useWorkspaces, useWorkspace } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginSidebarViewProps, WorkspaceRef } from "@alp/plugin/client";
+import { useWorkspaces, useWorkspace } from "@alp/plugin/client";
 import { Pressable, ScrollView, Text } from "react-native";
 
 function WorkspaceRow({

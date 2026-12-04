@@ -159,7 +159,7 @@ old `index.ts` fails to load and points at the [migration guide](/docs/plugins/m
 Plugin, screen, sidebar-item, workspace-panel, Command Center item, attachment-source, and
 slash-command IDs start with a lowercase letter and contain lowercase letters, numbers, or hyphens.
 
-The generated `package.json` installs `@getpaseo/plugin` and the other host modules as development
+The generated `package.json` installs `@alp/plugin` and the other host modules as development
 dependencies for local typechecking and tests. Paseo supplies their runtime instances. Consumers do
 not install them when adding the plugin.
 
@@ -180,7 +180,7 @@ Ship JSON resources with your client bundle. English (`en`) is required; other k
 
 ```ts
 // client/messages.ts
-import { defineTranslations } from "@getpaseo/plugin/client";
+import { defineTranslations } from "@alp/plugin/client";
 import en from "./locales/en.json";
 import zhCN from "./locales/zh-CN.json";
 
@@ -213,7 +213,7 @@ Enable `resolveJsonModule` in your plugin's `tsconfig.json`. Paseo bundles these
 Call the plugin hook in React UI:
 
 ```tsx
-import { useTranslation } from "@getpaseo/plugin/client";
+import { useTranslation } from "@alp/plugin/client";
 import { Text } from "react-native";
 import { messages } from "./messages";
 
@@ -252,7 +252,7 @@ from `server/` into the app bundle, or of a Node module anywhere in the app bund
 error. Server imports of React, React Native, or client SDK entries also fail. Shared code imports
 only shared code: no Node, React, runtime-specific SDK entries, or runtime-specific types.
 
-The SDK root (`@getpaseo/plugin`) contains shared data, schemas, and runtime-neutral helpers only.
+The SDK root (`@alp/plugin`) contains shared data, schemas, and runtime-neutral helpers only.
 Import client contexts and hooks from `/client`, server contexts and lifecycle contracts from
 `/server`, and UI from `/client/ui`. These rules include type imports and transitive
 dependencies. `/client/host` is private to the app host; plugins cannot import it.
@@ -261,16 +261,16 @@ dependencies. `/client/host` is private to the app host; plugins cannot import i
 
 Paseo provides these modules to client code:
 
-| Module                       | Use it for                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| `@getpaseo/plugin`           | Shared data, `defineRpc`, `defineSettings`, `defineAttachmentSource`, `RpcInput`, and `RpcOutput` |
-| `@getpaseo/plugin/client/ui` | Paseo UI components and UI hooks                                                                  |
-| `@getpaseo/plugin/client`    | Client contribution contexts, `usePaseo`, `useRpc`, `useSettings`, and data hooks                 |
-| `@tanstack/react-query`      | Request state and caching                                                                         |
-| `react`                      | Components and hooks                                                                              |
-| `react/jsx-runtime`          | Compiled JSX                                                                                      |
-| `react-native`               | Cross-platform UI                                                                                 |
-| `zod`                        | Shared schemas                                                                                    |
+| Module                  | Use it for                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `@alp/plugin`           | Shared data, `defineRpc`, `defineSettings`, `defineAttachmentSource`, `RpcInput`, and `RpcOutput` |
+| `@alp/plugin/client/ui` | Paseo UI components and UI hooks                                                                  |
+| `@alp/plugin/client`    | Client contribution contexts, `usePaseo`, `useRpc`, `useSettings`, and data hooks                 |
+| `@tanstack/react-query` | Request state and caching                                                                         |
+| `react`                 | Components and hooks                                                                              |
+| `react/jsx-runtime`     | Compiled JSX                                                                                      |
+| `react-native`          | Cross-platform UI                                                                                 |
+| `zod`                   | Shared schemas                                                                                    |
 
 The host owns its paired React and renderer versions. The SDK's React peer range permits patch
 versions for tooling and Node consumers; it does not change the app's pinned React version or
@@ -285,12 +285,12 @@ Do not import `lucide-react-native`, `react-native-svg`, or DOM libraries. Use t
 Client code runs on iOS, Android, and in browsers through React Native Web. A component that works
 in your browser and crashes on a phone is the most common plugin bug. The rules:
 
-| Do                                                                                                                          | Do not                                                                      |
-| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `View`, `Text`, `Pressable`, `TextInput` from `react-native`; `ScrollView` and `FlatList` from `@getpaseo/plugin/client/ui` | `<div>`, `<span>`, `<button>`, or any HTML element                          |
-| `style` objects built from `theme.colors` and `layout.compact`                                                              | `className`, CSS strings, or hardcoded colors                               |
-| `onPress`                                                                                                                   | `onClick`, `onMouseEnter`, or other DOM handlers                            |
-| `Linking`, `Clipboard`-style React Native APIs                                                                              | `window`, `document`, `localStorage`, `navigator`, `location` in components |
+| Do                                                                                                                     | Do not                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `View`, `Text`, `Pressable`, `TextInput` from `react-native`; `ScrollView` and `FlatList` from `@alp/plugin/client/ui` | `<div>`, `<span>`, `<button>`, or any HTML element                          |
+| `style` objects built from `theme.colors` and `layout.compact`                                                         | `className`, CSS strings, or hardcoded colors                               |
+| `onPress`                                                                                                              | `onClick`, `onMouseEnter`, or other DOM handlers                            |
+| `Linking`, `Clipboard`-style React Native APIs                                                                         | `window`, `document`, `localStorage`, `navigator`, `location` in components |
 
 The scaffold's `tsconfig.json` omits the DOM library. Keep DOM globals out of cross-platform
 components; do not add `/// <reference lib="dom" />` or `"DOM"` to `lib`.
@@ -337,7 +337,7 @@ and does not promise delivery while the app is suspended or closed.
 Use `ExternalLink` to open documentation outside Paseo:
 
 ```tsx
-import { ExternalLink } from "@getpaseo/plugin/client/ui";
+import { ExternalLink } from "@alp/plugin/client/ui";
 
 export function DocumentationLink() {
   return <ExternalLink href="https://paseo.sh/docs">Open documentation</ExternalLink>;
@@ -348,7 +348,7 @@ The component has accessible link semantics and uses the same opener as
 `openExternalUrl(url: string): Promise<void>`:
 
 ```ts
-import { openExternalUrl } from "@getpaseo/plugin/client";
+import { openExternalUrl } from "@alp/plugin/client";
 
 export async function openDocumentation() {
   await openExternalUrl("https://paseo.sh/docs");
@@ -379,8 +379,8 @@ Use `navigation.openBrowser` from a surface or panel. Check availability before 
 the action. This workspace panel chooses an external link on other platforms:
 
 ```tsx
-import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { ExternalLink } from "@getpaseo/plugin/client/ui";
+import type { PluginWorkspacePanelProps } from "@alp/plugin/client";
+import { ExternalLink } from "@alp/plugin/client/ui";
 import { Pressable, Text } from "react-native";
 
 export function DocumentationPanel({ navigation, workspaceId, theme }: PluginWorkspacePanelProps) {
@@ -434,8 +434,8 @@ Use `openSettings` and `openScreen` for your own registered contributions, and t
 
 ### Server runtime
 
-Paseo provides `@getpaseo/plugin`, `@getpaseo/plugin/server`,
-`@getpaseo/plugin/server/provider`, `@getpaseo/plugin/server/acp`, `@getpaseo/plugin/server/usage`, and `zod` to server code. Backend
+Paseo provides `@alp/plugin`, `@alp/plugin/server`,
+`@alp/plugin/server/provider`, `@alp/plugin/server/acp`, `@alp/plugin/server/usage`, and `zod` to server code. Backend
 contributions run in a daemon subprocess with Node access to the host machine. Keep filesystem,
 process, credential, and other machine-local work under `server/`. A plugin without
 `index.server.ts` starts no subprocess.
@@ -446,7 +446,7 @@ Follow [Build a provider plugin](/docs/plugins/providers) for direct and ACP imp
 session lifecycle, option controls, timeline renderers, testing, and distribution.
 
 Call `server.registerProvider()` with a `ProviderRegistration` from
-`@getpaseo/plugin/server/provider`. Its connection accepts inputs with `send()` and emits complete state
+`@alp/plugin/server/provider`. Its connection accepts inputs with `send()` and emits complete state
 snapshots through `onEvent()`. `send()` reports acceptance only; prompt disposition, turns,
 configuration, persistence, permissions, and failures are events.
 
@@ -468,7 +468,7 @@ session config.
 Paseo refreshes an agent by closing its current provider session and opening it with current
 configuration and persistence. Providers re-read external state during `session.open`.
 
-Use `runAcpProvider()` from `@getpaseo/plugin/server/acp` to adapt a command-backed ACP. Add transformer
+Use `runAcpProvider()` from `@alp/plugin/server/acp` to adapt a command-backed ACP. Add transformer
 hooks for vendor behavior. See [Adapt an ACP agent](/docs/plugins/providers#adapt-an-acp-agent).
 
 In `discover` and `configure`, call `context.request(method, params)` to send an ACP extension
@@ -505,7 +505,7 @@ is never inline SVG or a URL.
 `ProviderRegistration.installation` fills the **Installation** section of the provider's settings.
 Every member is optional. Paseo hides the section when you declare neither `inspect` nor
 `installUrl`. [Report installation and updates](/docs/plugins/providers#report-installation-and-updates)
-has a complete example. Import the types from `@getpaseo/plugin/server/provider`.
+has a complete example. Import the types from `@alp/plugin/server/provider`.
 
 ```ts
 interface ProviderInstallation {
@@ -599,7 +599,7 @@ report. The report does not wrap lines, so write short rows.
 
 **Requires Paseo 0.11.** Register a source from your server entry with
 `server.registerUsageSource()`. Import its contract and helpers from
-`@getpaseo/plugin/server/usage`.
+`@alp/plugin/server/usage`.
 
 A source that needs its plugin's provider command may set `provider` to that provider's ID.
 The daemon supplies the resolved launch in `scope.launch` for global discovery and for that
@@ -735,7 +735,7 @@ do not establish duration. When the provider omits it, use a neutral name such a
 “Primary limit” and explain the missing metadata next to the adapter.
 
 For numeric durations, use `windowFromReportedDuration()` from
-`@getpaseo/plugin/server/usage` (Paseo 0.11+). Pass the reported seconds or `null`, a neutral
+`@alp/plugin/server/usage` (Paseo 0.11+). Pass the reported seconds or `null`, a neutral
 `unknown` identity and name, and an optional stable quota `scope`. The helper derives the ID,
 label, and short label together; it accepts no duration-label override. For named API periods,
 use `windowFromUsedPct()` with names justified by that field. Set `durationSeconds` when
@@ -767,8 +767,8 @@ field. For `no_quota`, `detail` is displayed verbatim.
 
 ```ts
 import { z } from "zod";
-import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { hashAccountKey, unavailable } from "@getpaseo/plugin/server/usage";
+import type { PluginServerContext } from "@alp/plugin/server";
+import { hashAccountKey, unavailable } from "@alp/plugin/server/usage";
 import { findLoginStores, readLogin, readQuota } from "./server/logins";
 
 const input = z.object({ path: z.string() }).strict();
@@ -826,7 +826,7 @@ removing, and restoring Git worktrees instead of Paseo running `git worktree add
 `git worktree remove` directly.
 
 ```ts
-import { execCommand, type PluginServerContext } from "@getpaseo/plugin/server";
+import { execCommand, type PluginServerContext } from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   return server.registerWorktreeManager({
@@ -939,7 +939,7 @@ import {
   spawnProcess,
   terminateProcess,
   type PluginServerContext,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   return server.registerTunnelProvider({
@@ -1017,7 +1017,7 @@ receive `PluginClientContext`; server entries receive `PluginServerContext`. Cli
 which return `{ update, remove }` handles. The entry cleanup runs before Paseo removes remaining registrations.
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { Main } from "./client/main";
 
 export default function contribute(client: PluginClientContext) {
@@ -1034,7 +1034,7 @@ Cleanup can be async. Release timers, watchers, sockets, and other resources cre
 
 ```ts
 // index.server.ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   const unhook = server.addHook("agent.turn.after", async ({ agent, outcome }) => {
@@ -1081,7 +1081,7 @@ Register `client.onNotificationOpen(handler)` in `index.client.tsx` when you nee
 
 ```tsx
 // index.client.tsx
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 
 export default function contribute(client: PluginClientContext) {
   const unsub = client.onNotificationOpen(({ event, openScreen, navigation }) => {
@@ -1119,7 +1119,7 @@ header or footer; it decides what a press does. Register the screen, then an ite
 `client/main.tsx`:
 
 ```tsx
-import type { PluginScreenProps } from "@getpaseo/plugin/client";
+import type { PluginScreenProps } from "@alp/plugin/client";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
 
@@ -1148,8 +1148,8 @@ export function Main({ theme, host, layout }: PluginScreenProps) {
 `index.client.tsx`:
 
 ```tsx
-import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import type { PluginClientContext, PluginSidebarItemProps } from "@alp/plugin/client";
+import { SidebarRow } from "@alp/plugin/client/ui";
 import { Main } from "./client/main";
 
 function MainItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
@@ -1228,7 +1228,7 @@ of its items, else the first host.
 `Content` receives `theme`, `host`, `layout`, `close()`, and `openScreen(input)`. Opening a screen
 closes the popover.
 
-Render the item with the sidebar kit from `@getpaseo/plugin/client/ui`:
+Render the item with the sidebar kit from `@alp/plugin/client/ui`:
 
 | Component          | Props and behavior                                                                                                                                                                                                                                                                                 |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1239,8 +1239,8 @@ A popover anchors to the row that was pressed, whether the press landed on the r
 `trailing` content, so a per-row "More" button opens its popover next to its own row.
 
 ```tsx
-import type { PluginSidebarItemProps, PluginPopoverProps } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import type { PluginSidebarItemProps, PluginPopoverProps } from "@alp/plugin/client";
+import { SidebarRow } from "@alp/plugin/client/ui";
 import { Pressable, Text } from "react-native";
 
 function SyncDetails({ theme, close, openScreen }: PluginPopoverProps) {
@@ -1271,8 +1271,8 @@ import type {
   PluginClientContext,
   PluginScreenProps,
   PluginSidebarItemProps,
-} from "@getpaseo/plugin/client";
-import { SidebarRow, SidebarSeparator } from "@getpaseo/plugin/client/ui";
+} from "@alp/plugin/client";
+import { SidebarRow, SidebarSeparator } from "@alp/plugin/client/ui";
 import { Text } from "react-native";
 import { botName, useBots } from "./client/bots";
 
@@ -1342,7 +1342,7 @@ below a separator. Items start visible.
 
 `Component` renders once per workspace row on the plugin's host and receives
 `PluginWorkspaceRowBadgeItemProps`: `theme`, `host`, `layout`, and `workspaceId`. Render
-`WorkspaceRowBadge` from `@getpaseo/plugin/client/ui`, or `null` when there is nothing to say about
+`WorkspaceRowBadge` from `@alp/plugin/client/ui`, or `null` when there is nothing to say about
 the workspace:
 
 | Prop                 | Meaning                                                                        |
@@ -1358,9 +1358,9 @@ renders the component, so share one query across rows instead of fetching per wo
 plugin's React Query client is shared by all of its components on a host.
 
 ```tsx
-import type { PluginWorkspaceRowBadgeItemProps } from "@getpaseo/plugin/client";
-import { useRpc } from "@getpaseo/plugin/client";
-import { WorkspaceRowBadge } from "@getpaseo/plugin/client/ui";
+import type { PluginWorkspaceRowBadgeItemProps } from "@alp/plugin/client";
+import { useRpc } from "@alp/plugin/client";
+import { WorkspaceRowBadge } from "@alp/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 
 function ReviewState({ workspaceId }: PluginWorkspaceRowBadgeItemProps) {
@@ -1389,12 +1389,12 @@ See the [workspace row badges example](https://github.com/getpaseo/paseo/tree/ma
 
 ## Host UI
 
-Import Paseo-owned UI from `@getpaseo/plugin/client/ui` in client code. This example
+Import Paseo-owned UI from `@alp/plugin/client/ui` in client code. This example
 opens a controlled modal, renders a host icon, and confirms the action with a toast:
 
 ```tsx
-import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { Icon, Modal, useToast } from "@getpaseo/plugin/client/ui";
+import type { PluginSurfaceProps } from "@alp/plugin/client";
+import { Icon, Modal, useToast } from "@alp/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -1435,11 +1435,11 @@ export function IssueActions({ theme }: PluginSurfaceProps) {
 
 ### Markdown
 
-Import `Markdown` from `@getpaseo/plugin/client/ui` to render a string with Paseo's
+Import `Markdown` from `@alp/plugin/client/ui` to render a string with Paseo's
 Markdown presentation on web, iOS, and Android:
 
 ```tsx
-import { Markdown } from "@getpaseo/plugin/client/ui";
+import { Markdown } from "@alp/plugin/client/ui";
 
 <Markdown>{"## Review\n\nThe checks **passed**."}</Markdown>;
 ```
@@ -1455,12 +1455,12 @@ to your plugin.
 
 ### Agent chat
 
-Import `AgentChat` from `@getpaseo/plugin/client/ui` to show an agent's conversation the way its
+Import `AgentChat` from `@alp/plugin/client/ui` to show an agent's conversation the way its
 tab shows it, inside a screen, panel, or modal, without the tab's header. This screen lists agents
 on the left and talks to the selected one on the right through a plain message box:
 
 ```tsx
-import { AgentChat } from "@getpaseo/plugin/client/ui";
+import { AgentChat } from "@alp/plugin/client/ui";
 import { useState } from "react";
 import { View } from "react-native";
 import { AgentList } from "./agent-list";
@@ -1572,7 +1572,7 @@ Modal children keep the plugin runtime context. `usePaseo`, `useRpc`, `useWorksp
 
 ### Scrolling
 
-Import `ScrollView` and `FlatList` from `@getpaseo/plugin/client/ui` where a React Native scroller
+Import `ScrollView` and `FlatList` from `@alp/plugin/client/ui` where a React Native scroller
 would fight Paseo's gestures. They accept React Native props and refs.
 
 - **Every horizontal scroller**, on any surface: tabs, chips, wide tables, code. With `horizontal`,
@@ -1595,7 +1595,7 @@ container without changing these gestures. Expand the sheet before using list me
 `scrollToEnd`; the sheet locks list offsets below its largest height.
 
 ```tsx
-import { FlatList, Modal } from "@getpaseo/plugin/client/ui";
+import { FlatList, Modal } from "@alp/plugin/client/ui";
 import { Text } from "react-native";
 
 // Inside your controlled Modal:
@@ -1625,7 +1625,7 @@ user action and await it before reporting success. It rejects if the platform de
 clipboard is unavailable; browser permissions and secure-context requirements still apply.
 
 ```tsx
-import { copyText, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, useToast } from "@alp/plugin/client/ui";
 
 // Inside your component:
 const toast = useToast();
@@ -1640,7 +1640,7 @@ async function copyResult() {
 ```
 
 Programmatic copying and native text selection are separate interactions. Use `<Text selectable>`
-for long-press selection and OS Copy. Import `TextInput` from `@getpaseo/plugin/client/ui` for modal forms. It accepts React Native
+for long-press selection and OS Copy. Import `TextInput` from `@alp/plugin/client/ui` for modal forms. It accepts React Native
 input props and refs, supports OS Paste, and registers focus with the native sheet so the keyboard
 can raise the form. Outside a sheet it uses the ordinary input. A plain React Native input supports
 Paste too, but does not register focus with the sheet; the keyboard can cover it. No clipboard read
@@ -1671,7 +1671,7 @@ Showing another toast replaces the currently visible toast. An empty message is 
 ### Icons
 
 Every contribution `icon` field takes one of three forms, typed `PluginIcon` in
-`@getpaseo/plugin/client`:
+`@alp/plugin/client`:
 
 | Form        | Example                     | Use it for                                          |
 | ----------- | --------------------------- | --------------------------------------------------- |
@@ -1735,7 +1735,7 @@ client.addWorkspacePanel({ id: "review", title: "Review", icon: { svg: reviewIco
 
 #### Render an icon
 
-`Icon` from `@getpaseo/plugin/client/ui` draws an icon in your own UI. Plugin bundles do
+`Icon` from `@alp/plugin/client/ui` draws an icon in your own UI. Plugin bundles do
 not import `lucide-react-native` or `react-native-svg`.
 
 | Prop    | Type         | Required         | Behavior                                                     |
@@ -1772,7 +1772,7 @@ registrations are client contributions. Paseo applies the transformer while buil
 model, including every live streaming update.
 
 ```tsx
-import type { PluginClientContext, PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginTimelineItemProps } from "@alp/plugin/client";
 import { Text } from "react-native";
 import { z } from "zod";
 
@@ -1833,7 +1833,7 @@ Renderers receive `agentId`, `item`, `timestamp`, `theme`, `host`, and `layout`.
 `item.data` with the registered schema before rendering. Keep transformers synchronous and
 deterministic. Paseo memoizes results by source-item reference and derives replacement identity from
 the source row, so updates to one streaming item do not remount its renderer. Render `<StreamedText text={item.data.text} phase={item.data.phase} />` from
-`@getpaseo/plugin/client/ui` for plain text paced like Paseo's assistant rows. It accepts React Native
+`@alp/plugin/client/ui` for plain text paced like Paseo's assistant rows. It accepts React Native
 `Text` props (including `style`) and supplies assistant typography and foreground color by default.
 Completion displays the full text immediately; the host owns pacing while streaming. Requires Paseo 0.13 or later.
 
@@ -1849,7 +1849,7 @@ the web and desktop apps.
 A server handler can add a plugin-owned row to canonical history:
 
 ```ts
-import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import type { PluginHandlerContext } from "@alp/plugin/server";
 
 async function publishReview(agentId: string, { paseo }: PluginHandlerContext) {
   await paseo.agents.ref(agentId).timeline.append({
@@ -1911,7 +1911,7 @@ Workspace and agent panels receive the same `theme`, `layout`, and optional `nav
 `name`. A theme is data, so it needs no component file:
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 
 export default function contribute(client: PluginClientContext) {
   client.addTheme({
@@ -1998,12 +1998,12 @@ A disabled or removed plugin leaves an unavailable screen with working Back navi
 
 ### Named UI components
 
-Import settings components from `@getpaseo/plugin/client/ui`. They work with your own state and RPCs;
+Import settings components from `@alp/plugin/client/ui`. They work with your own state and RPCs;
 no form wrapper or storage binding is required.
 
 ```tsx
 import { useState } from "react";
-import { SettingsCard, SettingsSection, SettingsSwitch } from "@getpaseo/plugin/client/ui";
+import { SettingsCard, SettingsSection, SettingsSwitch } from "@alp/plugin/client/ui";
 
 export function DisplaySettings() {
   const [visible, setVisible] = useState(true);
@@ -2037,7 +2037,7 @@ can sit beside or inside these components.
 Define a settings document in `shared/`:
 
 ```ts
-import { defineSettings } from "@getpaseo/plugin";
+import { defineSettings } from "@alp/plugin";
 import { z } from "zod";
 
 export const preferences = defineSettings({
@@ -2129,7 +2129,7 @@ Both receive the same panel contract as [file panels](#file-panels).
 `client/review.tsx`:
 
 ```tsx
-import { type PluginAgentPanelProps, useAgent, useWorkspace } from "@getpaseo/plugin/client";
+import { type PluginAgentPanelProps, useAgent, useWorkspace } from "@alp/plugin/client";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
 
@@ -2160,7 +2160,7 @@ export function ReviewPanel({ theme, layout, workspaceId, params }: PluginAgentP
 `index.client.tsx`:
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { ReviewPanel } from "./client/review";
 
 export default function contribute(client: PluginClientContext) {
@@ -2228,7 +2228,7 @@ const [state, setState] = useTabState(tab, schema, { view: "preview" });
 // In an event handler, call setState({ view: "source" }).
 ```
 
-Import `useTabState` from `@getpaseo/plugin/client` and `z` from `zod`. The setter replaces the
+Import `useTabState` from `@alp/plugin/client` and `z` from `zod`. The setter replaces the
 entire JSON value. State survives tab restoration and app reloads.
 
 The unified props, `addAgentPanel`, and `useTabState` require Paseo 0.13.0 or later.
@@ -2504,7 +2504,7 @@ loading state, and writes the file when the user edits it. The tab shows a dot w
 reports unsaved changes.
 
 ```tsx
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { PdfPanel } from "./client/pdf-panel";
 
 export default function contribute(client: PluginClientContext) {
@@ -2588,12 +2588,12 @@ disk, and keeps the current value during a re-read:
 | `useFileUrl(file)`   | `{ status: "ready", url: string }`       |
 
 Each also returns `{ status: "loading" }` before the first read and `{ status: "error", error }`
-when a read fails. For a deleted file, `error` is a `PluginFileDeletedError`. Show `Loading` from `@getpaseo/plugin/client/ui` until
+when a read fails. For a deleted file, `error` is a `PluginFileDeletedError`. Show `Loading` from `@alp/plugin/client/ui` until
 your content is on screen; it fills the panel, so render it over content that is still laying out.
 
 ```tsx
-import { type PluginFilePanelProps, useFileUrl } from "@getpaseo/plugin/client";
-import { DocumentFrame, Loading } from "@getpaseo/plugin/client/ui";
+import { type PluginFilePanelProps, useFileUrl } from "@alp/plugin/client";
+import { DocumentFrame, Loading } from "@alp/plugin/client/ui";
 import { Text } from "react-native";
 
 export function PdfPanel({ file, theme }: PluginFilePanelProps) {
@@ -2655,7 +2655,7 @@ have no Source panel.
 
 ### DocumentFrame
 
-Import `DocumentFrame` from `@getpaseo/plugin/client/ui` to display a local file URL from
+Import `DocumentFrame` from `@alp/plugin/client/ui` to display a local file URL from
 `file.url()` or `useFileUrl`:
 
 | Prop     | Required | Meaning                                                                          |
@@ -2691,7 +2691,7 @@ Open the Command Center with **⌘K** on macOS or **Ctrl+K** on Windows and Linu
 Register an action and open a panel from the callback:
 
 ```tsx
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 const refreshReview = defineRpc({
@@ -2823,11 +2823,11 @@ decisions.
 `client.addComposerItem({ id, Component })` puts a component in the composer: the agent composer,
 the draft composer for a new agent, and the composer on the New workspace screen. `useComposer()`
 reads and changes what the composer configures, and `Toggle`, `Select` and `Action` from
-`@getpaseo/plugin/client/ui` draw the controls.
+`@alp/plugin/client/ui` draw the controls.
 
 ```tsx
-import { useComposer, type PluginClientContext } from "@getpaseo/plugin/client";
-import { Action, Select, Toggle } from "@getpaseo/plugin/client/ui";
+import { useComposer, type PluginClientContext } from "@alp/plugin/client";
+import { Action, Select, Toggle } from "@alp/plugin/client/ui";
 
 function ReviewFlag() {
   const composer = useComposer();
@@ -2946,7 +2946,7 @@ name or for the focused one. Use `client.composers` in a callback that receives 
 [pill's `onPress`](#composer-pills):
 
 ```tsx
-import { useComposers, type PluginClientContext } from "@getpaseo/plugin/client";
+import { useComposers, type PluginClientContext } from "@alp/plugin/client";
 
 function InsertChecklist() {
   const [focused] = useComposers({ focused: true });
@@ -3009,12 +3009,12 @@ you reach from outside:
 
 `client.addNewWorkspaceItem({ id, Component })` puts a field on the New workspace screen, beside
 the project, host and branch pickers. `useNewWorkspace()` reads and changes what the screen will
-create, and `Combobox`, `Select`, `Toggle` and `Action` from `@getpaseo/plugin/client/ui` draw the
+create, and `Combobox`, `Select`, `Toggle` and `Action` from `@alp/plugin/client/ui` draw the
 fields. On desktop an item is a badge in the setup row; on a phone it is a full-width field.
 
 ```tsx
-import { useNewWorkspace, useRpc, type PluginClientContext } from "@getpaseo/plugin/client";
-import { Combobox } from "@getpaseo/plugin/client/ui";
+import { useNewWorkspace, useRpc, type PluginClientContext } from "@alp/plugin/client";
+import { Combobox } from "@alp/plugin/client/ui";
 import { searchIssuesRpc } from "../shared/issues";
 
 function IssueField() {
@@ -3096,7 +3096,7 @@ The track above the composer shows pills alongside Tasks and Subagents and keeps
 
 `Content` receives `PluginPopoverProps` (`theme`, `host`, `layout`, `close()`, and `openScreen(input)`). Opening a screen closes the popover.
 
-Render `ComposerPill` from `@getpaseo/plugin/client/ui`, or return `null` when there is nothing to show (returning `null` leaves no gap in the track). An item that throws renders nothing; the rest of the track keeps working.
+Render `ComposerPill` from `@alp/plugin/client/ui`, or return `null` when there is nothing to show (returning `null` leaves no gap in the track). An item that throws renders nothing; the rest of the track keeps working.
 
 | Prop       | Meaning                                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3111,8 +3111,8 @@ import type {
   PluginClientContext,
   PluginComposerPillItemProps,
   PluginPopoverProps,
-} from "@getpaseo/plugin/client";
-import { ComposerPill } from "@getpaseo/plugin/client/ui";
+} from "@alp/plugin/client";
+import { ComposerPill } from "@alp/plugin/client/ui";
 import { Text, View } from "react-native";
 
 function ReviewSummary({ theme }: PluginPopoverProps) {
@@ -3202,7 +3202,7 @@ replaces registrations on each snapshot and aborts the observation during entry 
 
 ## Button descriptor
 
-These contracts are exported from `@getpaseo/plugin/client`.
+These contracts are exported from `@alp/plugin/client`.
 
 | Field      | Required | Meaning                                                                 |
 | ---------- | -------- | ----------------------------------------------------------------------- |
@@ -3308,7 +3308,7 @@ every surface. Release what you subscribe to in your cleanup; when the plugin is
 or removed, or its host goes away, Paseo disposes the client and ends every subscription still open.
 
 ```tsx
-import { usePaseo } from "@getpaseo/plugin/client";
+import { usePaseo } from "@alp/plugin/client";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
 
@@ -3325,7 +3325,7 @@ function ProjectChanges() {
 ```
 
 ```tsx
-import { type PluginSurfaceProps, usePaseo } from "@getpaseo/plugin/client";
+import { type PluginSurfaceProps, usePaseo } from "@alp/plugin/client";
 import { Pressable, Text } from "react-native";
 
 function PullRequestAction({ theme }: PluginSurfaceProps) {
@@ -3365,7 +3365,7 @@ Use `useHosts()` to display configured hosts and `getPaseoClient(serverId)` in a
 to run SDK operations on one of them:
 
 ```tsx
-import { getPaseoClient, useHosts, type PluginSurfaceProps } from "@getpaseo/plugin/client";
+import { getPaseoClient, useHosts, type PluginSurfaceProps } from "@alp/plugin/client";
 import { useMemo, useState, type ReactElement } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -3444,7 +3444,7 @@ Define one contract with Zod, handle it in the subprocess, and call it from the 
 `shared/greeting.ts`:
 
 ```ts
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 export const greeting = defineRpc({
@@ -3457,7 +3457,7 @@ export const greeting = defineRpc({
 `client/greeting.tsx`:
 
 ```tsx
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc } from "@alp/plugin/client";
 import { greeting } from "../shared/greeting";
 
 export function GreetingButton() {
@@ -3470,7 +3470,7 @@ export function GreetingButton() {
 `server/greeting.ts`:
 
 ```ts
-import type { RpcInput } from "@getpaseo/plugin";
+import type { RpcInput } from "@alp/plugin";
 import { greeting } from "../shared/greeting";
 
 export function createGreeting({ name }: RpcInput<typeof greeting>) {
@@ -3481,7 +3481,7 @@ export function createGreeting({ name }: RpcInput<typeof greeting>) {
 `index.client.tsx`:
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { GreetingButton } from "./client/greeting";
 
 export default function contribute(client: PluginClientContext) {
@@ -3493,7 +3493,7 @@ export default function contribute(client: PluginClientContext) {
 `index.server.ts`:
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { createGreeting } from "./server/greeting";
 import { greeting } from "./shared/greeting";
 
@@ -3516,7 +3516,7 @@ Define the contract in `shared/`:
 
 ```ts
 // shared/diff.ts
-import { defineSubscription } from "@getpaseo/plugin";
+import { defineSubscription } from "@alp/plugin";
 import { z } from "zod";
 
 export const diffWatch = defineSubscription({
@@ -3709,7 +3709,7 @@ An attachment source searches external resources and returns a stable text snaps
 `shared/issues.ts`:
 
 ```ts
-import { defineAttachmentSource, defineRpc } from "@getpaseo/plugin";
+import { defineAttachmentSource, defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 export const searchIssues = defineRpc({
@@ -3743,7 +3743,7 @@ export const issues = defineAttachmentSource({
 `server/issues.ts`:
 
 ```ts
-import type { RpcInput } from "@getpaseo/plugin";
+import type { RpcInput } from "@alp/plugin";
 import { searchIssues } from "../shared/issues";
 
 export function search({ query }: RpcInput<typeof searchIssues>) {
@@ -3754,7 +3754,7 @@ export function search({ query }: RpcInput<typeof searchIssues>) {
 `index.client.tsx`:
 
 ```ts
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { issues } from "./shared/issues";
 
 export default function contribute(client: PluginClientContext) {
@@ -3766,7 +3766,7 @@ export default function contribute(client: PluginClientContext) {
 `index.server.ts`:
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { search } from "./server/issues";
 import { searchIssues } from "./shared/issues";
 

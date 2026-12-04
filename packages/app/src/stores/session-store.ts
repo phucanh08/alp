@@ -2,7 +2,7 @@ import equal from "fast-deep-equal";
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import { clearUnarchiveAgentPendingForServer } from "./unarchive-agent-store";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
 import type { ViewedTimelineOwner } from "@/timeline/viewed-timeline-sync";
 import type { AgentDirectoryEntry } from "@/types/agent-directory";
 import {
@@ -24,7 +24,7 @@ import {
   type MessageSubmissionRejectionOutcome,
 } from "@/composer/submission/model";
 import type { PendingPermission } from "@/types/shared";
-import type { AgentLifecycleStatus } from "@getpaseo/protocol/agent-lifecycle";
+import type { AgentLifecycleStatus } from "@alp/protocol/agent-lifecycle";
 import type {
   AgentPermissionRequest,
   AgentOptionControl,
@@ -36,7 +36,7 @@ import type {
   AgentUsage,
   AgentMetric,
   AgentPersistenceHandle,
-} from "@getpaseo/protocol/agent-types";
+} from "@alp/protocol/agent-types";
 import type {
   AgentBackgroundWorkSummary,
   ServerInfoStatusPayload,
@@ -44,7 +44,7 @@ import type {
   ServerCapabilities,
   WorkspaceDescriptorPayload,
   WorkspaceProjectDescriptorPayload,
-} from "@getpaseo/protocol/messages";
+} from "@alp/protocol/messages";
 import {
   normalizeWorkspaceOpaqueId,
   normalizeWorkspacePath,

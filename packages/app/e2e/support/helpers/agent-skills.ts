@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 import { expect, type Dialog, type Page } from "@playwright/test";
-import type { DaemonClient as InternalDaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { AgentSkillSelection } from "@getpaseo/protocol/messages";
+import type { DaemonClient as InternalDaemonClient } from "@alp/client/internal/daemon-client";
+import type { AgentSkillSelection } from "@alp/protocol/messages";
 import { buildOpenProjectRoute } from "@/utils/host-routes";
 import { gotoAppShell, openSettings } from "./app";
 import { connectDaemonClient } from "./daemon-client-loader";

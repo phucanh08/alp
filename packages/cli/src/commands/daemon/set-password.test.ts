@@ -3,9 +3,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 import type { Command } from "commander";
-import { readPersistedConfig } from "@getpaseo/server/configuration";
-import { readDaemonInstance } from "@getpaseo/server/daemon-control";
-import { isBearerTokenValidAsync } from "@getpaseo/server/auth";
+import { readPersistedConfig } from "@alp/server/configuration";
+import { readDaemonInstance } from "@alp/server/daemon-control";
+import { isBearerTokenValidAsync } from "@alp/server/auth";
 import {
   persistDaemonPasswordHash,
   runSetPasswordCommand,

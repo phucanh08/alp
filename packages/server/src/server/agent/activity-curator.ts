@@ -1,10 +1,10 @@
 import type { AgentTimelineItem, ToolCallTimelineItem } from "./agent-sdk-types.js";
-import type { AgentAttachment } from "@getpaseo/protocol/messages";
+import type { AgentAttachment } from "@alp/protocol/messages";
 import type { AgentTimelineRow } from "./agent-timeline-store-types.js";
-import { isLikelyExternalToolName } from "@getpaseo/protocol/tool-name-normalization";
-import { legacyAgentNotificationToolCall } from "@getpaseo/protocol/paseo-tool-presentation/index";
-import { isTimelineTurnTrigger } from "@getpaseo/protocol/timeline-turn";
-import { buildToolCallDisplayModel } from "@getpaseo/protocol/tool-call-display";
+import { isLikelyExternalToolName } from "@alp/protocol/tool-name-normalization";
+import { legacyAgentNotificationToolCall } from "@alp/protocol/paseo-tool-presentation/index";
+import { isTimelineTurnTrigger } from "@alp/protocol/timeline-turn";
+import { buildToolCallDisplayModel } from "@alp/protocol/tool-call-display";
 import { projectTimelineRows, selectItemsByProjectedLimit } from "./timeline-projection.js";
 
 const DEFAULT_MAX_ITEMS = 0;

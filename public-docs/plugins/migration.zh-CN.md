@@ -60,35 +60,35 @@ my-plugin/
 
 把下表作为完整的注册检查清单。
 
-| 旧的注册及位置                                                                                | 新的注册及位置                                                                                                                                     |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 旧根入口中的 `plugin.handle(contract, handler)`                                               | `index.server.ts` 中的 `server.handle(contract, handler)`                                                                                          |
-| 旧根入口中的 `plugin.addSurface(id, Component)`                                               | `index.client.tsx` 中的 `client.addScreen({ id, title, Component })`                                                                               |
-| 旧根入口中的 `plugin.addSidebarItem({ id, title, icon, surface })`                            | `index.client.tsx` 中的 `client.addSidebarHeaderItem({ id, title, Component })`；见[侧边栏项](reference#sidebar-items)                             |
-| 新的侧边栏底部贡献                                                                            | `index.client.tsx` 中的 `client.addSidebarFooterItem({ id, title, Component })`                                                                    |
-| 新的工作区行徽章贡献                                                                          | `index.client.tsx` 中的 `client.addWorkspaceRowBadgeItem({ id, title, icon, Component })`；见[工作区行徽章项](reference#workspace-row-badge-items) |
-| 新的文件面板贡献                                                                              | `index.client.tsx` 中的 `client.addFilePanel(panel)`                                                                                               |
-| 旧根入口中的 `plugin.addWorkspacePanel(panel)`                                                | `index.client.tsx` 中的 `client.addWorkspacePanel(panel)`                                                                                          |
-| 带有 `context: "agent"` 的 Agent 面板                                                         | `index.client.tsx` 中的 `client.addAgentPanel(panel)`；省略 `context`                                                                              |
-| 旧根入口中的 `plugin.addCommandCenterItem(item)`                                              | `index.client.tsx` 中的 `client.addCommandCenterItem(item)`                                                                                        |
-| 旧根入口中的 `plugin.addClientSlashCommand(command)`                                          | `index.client.tsx` 中的 `client.addSlashCommand(command)`                                                                                          |
-| 旧根入口中的 `plugin.addClientSide(fn)`                                                       | 删除这层包装，把 `fn` 的函数体移入默认的客户端入口函数                                                                                             |
-| 旧客户端回调中的 `client.addComposerPill(pill)`                                               | `index.client.tsx` 或被导入的 `client/` 函数中的 `client.addComposerPill(pill)`                                                                    |
-| 新的声明式 Composer 标签贡献                                                                  | `index.client.tsx` 中的 `client.addComposerPillItem({ id, title, Component })`；见 [Composer 标签](reference#composer-pills)                       |
-| 新的编辑器项贡献                                                                              | `index.client.tsx` 中的 `client.addComposerItem(item)`;见[编辑器项](reference#composer-items)                                                      |
-| 新的“新建工作区”项贡献                                                                        | `index.client.tsx` 中的 `client.addNewWorkspaceItem(item)`;见[新建工作区项](reference#new-workspace-items)                                         |
-| 新的标题栏贡献                                                                                | `client.addHeaderButton({ id, workspaceId, button })`                                                                                              |
-| 旧根入口中的 `plugin.addAttachmentSource(source)`                                             | `index.client.tsx` 中的 `client.addAttachmentSource(source)`                                                                                       |
-| 新的设置界面贡献                                                                              | `index.client.tsx` 中的 `client.addSettingsScreen(screen)`；见[设置界面](reference#settings-screens)                                               |
-| 旧根入口中的 `plugin.addTheme(theme)`                                                         | `index.client.tsx` 中的 `client.addTheme(theme)`                                                                                                   |
-| 旧根入口中的 `plugin.addTimelineTransformer(transformer)`                                     | `index.client.tsx` 中的 `client.addTimelineTransformer(transformer)`                                                                               |
-| 旧根入口中的 `plugin.addTimelineRenderer(renderer)`                                           | `index.client.tsx` 中的 `client.addTimelineRenderer(renderer)`                                                                                     |
-| shared 文件中的 `import { defineRpc, defineAttachmentSource } from "@getpaseo/plugin/server"` | `import { defineRpc, defineAttachmentSource } from "@getpaseo/plugin"`                                                                             |
-| 处理函数参数类型 `ZodOutput<typeof contract.input>`                                           | 来自 `@getpaseo/plugin` 的 `RpcInput<typeof contract>`；返回类型使用 `RpcOutput`                                                                   |
+| 旧的注册及位置                                                                           | 新的注册及位置                                                                                                                                     |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 旧根入口中的 `plugin.handle(contract, handler)`                                          | `index.server.ts` 中的 `server.handle(contract, handler)`                                                                                          |
+| 旧根入口中的 `plugin.addSurface(id, Component)`                                          | `index.client.tsx` 中的 `client.addScreen({ id, title, Component })`                                                                               |
+| 旧根入口中的 `plugin.addSidebarItem({ id, title, icon, surface })`                       | `index.client.tsx` 中的 `client.addSidebarHeaderItem({ id, title, Component })`；见[侧边栏项](reference#sidebar-items)                             |
+| 新的侧边栏底部贡献                                                                       | `index.client.tsx` 中的 `client.addSidebarFooterItem({ id, title, Component })`                                                                    |
+| 新的工作区行徽章贡献                                                                     | `index.client.tsx` 中的 `client.addWorkspaceRowBadgeItem({ id, title, icon, Component })`；见[工作区行徽章项](reference#workspace-row-badge-items) |
+| 新的文件面板贡献                                                                         | `index.client.tsx` 中的 `client.addFilePanel(panel)`                                                                                               |
+| 旧根入口中的 `plugin.addWorkspacePanel(panel)`                                           | `index.client.tsx` 中的 `client.addWorkspacePanel(panel)`                                                                                          |
+| 带有 `context: "agent"` 的 Agent 面板                                                    | `index.client.tsx` 中的 `client.addAgentPanel(panel)`；省略 `context`                                                                              |
+| 旧根入口中的 `plugin.addCommandCenterItem(item)`                                         | `index.client.tsx` 中的 `client.addCommandCenterItem(item)`                                                                                        |
+| 旧根入口中的 `plugin.addClientSlashCommand(command)`                                     | `index.client.tsx` 中的 `client.addSlashCommand(command)`                                                                                          |
+| 旧根入口中的 `plugin.addClientSide(fn)`                                                  | 删除这层包装，把 `fn` 的函数体移入默认的客户端入口函数                                                                                             |
+| 旧客户端回调中的 `client.addComposerPill(pill)`                                          | `index.client.tsx` 或被导入的 `client/` 函数中的 `client.addComposerPill(pill)`                                                                    |
+| 新的声明式 Composer 标签贡献                                                             | `index.client.tsx` 中的 `client.addComposerPillItem({ id, title, Component })`；见 [Composer 标签](reference#composer-pills)                       |
+| 新的编辑器项贡献                                                                         | `index.client.tsx` 中的 `client.addComposerItem(item)`;见[编辑器项](reference#composer-items)                                                      |
+| 新的“新建工作区”项贡献                                                                   | `index.client.tsx` 中的 `client.addNewWorkspaceItem(item)`;见[新建工作区项](reference#new-workspace-items)                                         |
+| 新的标题栏贡献                                                                           | `client.addHeaderButton({ id, workspaceId, button })`                                                                                              |
+| 旧根入口中的 `plugin.addAttachmentSource(source)`                                        | `index.client.tsx` 中的 `client.addAttachmentSource(source)`                                                                                       |
+| 新的设置界面贡献                                                                         | `index.client.tsx` 中的 `client.addSettingsScreen(screen)`；见[设置界面](reference#settings-screens)                                               |
+| 旧根入口中的 `plugin.addTheme(theme)`                                                    | `index.client.tsx` 中的 `client.addTheme(theme)`                                                                                                   |
+| 旧根入口中的 `plugin.addTimelineTransformer(transformer)`                                | `index.client.tsx` 中的 `client.addTimelineTransformer(transformer)`                                                                               |
+| 旧根入口中的 `plugin.addTimelineRenderer(renderer)`                                      | `index.client.tsx` 中的 `client.addTimelineRenderer(renderer)`                                                                                     |
+| shared 文件中的 `import { defineRpc, defineAttachmentSource } from "@alp/plugin/server"` | `import { defineRpc, defineAttachmentSource } from "@alp/plugin"`                                                                                  |
+| 处理函数参数类型 `ZodOutput<typeof contract.input>`                                      | 来自 `@alp/plugin` 的 `RpcInput<typeof contract>`；返回类型使用 `RpcOutput`                                                                        |
 
 用原 `addSidebarItem` 项的 `id` 注册替代它的界面，这样已保存的链接仍然有效。`/plugin/<plugin>/sidebar/<id>` 链接以及更早的 `/plugin/<plugin>/<id>` 链接，会打开具有该 `id` 的 `addSidebarItem`，否则打开具有该 `id` 的界面。
 
-从 `@getpaseo/plugin/client` 导入 `PluginClientContext`，从 `@getpaseo/plugin/server` 导入 `PluginServerContext`。删除对旧 context 类型的导入。客户端注册返回幂等的移除函数，但标题栏按钮和 Composer 标签除外，它们返回 `{ update, remove }` 句柄。保留插件在销毁之前调用的所有移除函数；入口的清理函数运行后，Paseo 会移除尚未移除的注册。
+从 `@alp/plugin/client` 导入 `PluginClientContext`，从 `@alp/plugin/server` 导入 `PluginServerContext`。删除对旧 context 类型的导入。客户端注册返回幂等的移除函数，但标题栏按钮和 Composer 标签除外，它们返回 `{ update, remove }` 句柄。保留插件在销毁之前调用的所有移除函数；入口的清理函数运行后，Paseo 会移除尚未移除的注册。
 
 ### 0.13 的面板属性 {#panel-props-in-013}
 
@@ -108,7 +108,7 @@ my-plugin/
 
 ### Composer 标签 {#composer-pills}
 
-更新插件项目的 `@getpaseo/plugin` 依赖，然后运行 `npm run typecheck`。旧的贡献缺少必需的 `button` 字段，`PluginComposerPillProps` 不再导出，并且把新的注册当作函数调用会产生 TypeScript 错误。固定在旧 SDK 上的项目仍然按旧的契约检查；安装或重新加载插件并不会运行 TypeScript 的类型检查器。
+更新插件项目的 `@alp/plugin` 依赖，然后运行 `npm run typecheck`。旧的贡献缺少必需的 `button` 字段，`PluginComposerPillProps` 不再导出，并且把新的注册当作函数调用会产生 TypeScript 错误。固定在旧 SDK 上的项目仍然按旧的契约检查；安装或重新加载插件并不会运行 TypeScript 的类型检查器。
 
 把标签的 `Component` 替换为 `button.icon` 和 `button.label`，把 `title` 移入 `button`，把 `onPress` 移入 `button.behavior`。清理方式从调用返回的函数改为调用它的 `.remove()` 方法。
 
@@ -134,17 +134,17 @@ pill.remove();
 
 ## 4. 拆分导入 {#4-separate-imports}
 
-把 hook（`usePaseo`、`useRpc`、`useSettings`、`useAgent`、`useWorkspace`）和客户端贡献类型从 `@getpaseo/plugin` 移到 `@getpaseo/plugin/client`。把 `Icon` 移到 `@getpaseo/plugin/client/ui`。从 `@getpaseo/plugin/server` 导入服务端 context 和生命周期契约。共享的辅助函数（`defineRpc`、`defineSettings`、`defineAttachmentSource`）、schema 和普通数据类型保留在根入口。这些规则同样适用于类型导入。完整的契约见[运行时模块](reference#runtime-modules)。
+把 hook（`usePaseo`、`useRpc`、`useSettings`、`useAgent`、`useWorkspace`）和客户端贡献类型从 `@alp/plugin` 移到 `@alp/plugin/client`。把 `Icon` 移到 `@alp/plugin/client/ui`。从 `@alp/plugin/server` 导入服务端 context 和生命周期契约。共享的辅助函数（`defineRpc`、`defineSettings`、`defineAttachmentSource`）、schema 和普通数据类型保留在根入口。这些规则同样适用于类型导入。完整的契约见[运行时模块](reference#runtime-modules)。
 
 把其余的 SDK 子路径移到它们所属的运行时下：
 
-| 旧入口                                 | 当前入口                           |
-| -------------------------------------- | ---------------------------------- |
-| `@getpaseo/plugin/react-native`        | `@getpaseo/plugin/client/ui`       |
-| `@getpaseo/plugin/client/react-native` | `@getpaseo/plugin/client/ui`       |
-| `@getpaseo/plugin/ui`                  | `@getpaseo/plugin/client/ui`       |
-| `@getpaseo/plugin/provider`            | `@getpaseo/plugin/server/provider` |
-| `@getpaseo/plugin/acp`                 | `@getpaseo/plugin/server/acp`      |
+| 旧入口                            | 当前入口                      |
+| --------------------------------- | ----------------------------- |
+| `@alp/plugin/react-native`        | `@alp/plugin/client/ui`       |
+| `@alp/plugin/client/react-native` | `@alp/plugin/client/ui`       |
+| `@alp/plugin/ui`                  | `@alp/plugin/client/ui`       |
+| `@alp/plugin/provider`            | `@alp/plugin/server/provider` |
+| `@alp/plugin/acp`                 | `@alp/plugin/server/acp`      |
 
 0.8 之前的入口和旧的 `@paseo/plugin` scope 已被移除。`/client/host` 是 Paseo 应用集成的私有模块，插件作者从不导入它。
 
@@ -230,7 +230,7 @@ local-plugin/
 
 ```ts
 // index.ts
-import type { PluginContext } from "@getpaseo/plugin";
+import type { PluginContext } from "@alp/plugin";
 import { contributeClient, ExamplePanel } from "./main.client";
 import { increment } from "./increment.server";
 import { incrementRpc } from "./increment.shared";
@@ -272,7 +272,7 @@ local-plugin/
 
 ```tsx
 // index.client.tsx
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { contributeClient, ExamplePanel } from "./client/main";
 
 export default function contribute(client: PluginClientContext) {
@@ -299,7 +299,7 @@ export default function contribute(client: PluginClientContext) {
 
 ```ts
 // index.server.ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { increment } from "./server/increment";
 import { incrementRpc } from "./shared/increment";
 
@@ -334,7 +334,7 @@ export default function contribute(server: PluginServerContext) {
 }
 ```
 
-保留你现有的 ID 和构建命令。缺少 `requirements.paseo` 表示 `<0.8.0`，因此即使文件已经移动，Paseo 0.8 及更高版本也会拒绝该插件。仅仅添加这个字段并不会迁移代码。请把本地的 `@getpaseo/plugin` 开发依赖更新到你的目标版本，并在类型检查之前重新安装依赖。
+保留你现有的 ID 和构建命令。缺少 `requirements.paseo` 表示 `<0.8.0`，因此即使文件已经移动，Paseo 0.8 及更高版本也会拒绝该插件。仅仅添加这个字段并不会迁移代码。请把本地的 `@alp/plugin` 开发依赖更新到你的目标版本，并在类型检查之前重新安装依赖。
 
 版本范围和预发布版本的语义见[版本要求](reference#requirements)。
 

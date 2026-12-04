@@ -3,12 +3,9 @@ import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import type { TFunction } from "i18next";
-import type {
-  DaemonClientsSnapshot,
-  DaemonSessionSummary,
-} from "@getpaseo/protocol/daemon-clients";
-import type { DaemonPermission } from "@getpaseo/protocol/messages";
-import type { HostDirectory, HostSummary } from "@getpaseo/protocol/hosts";
+import type { DaemonClientsSnapshot, DaemonSessionSummary } from "@alp/protocol/daemon-clients";
+import type { DaemonPermission } from "@alp/protocol/messages";
+import type { HostDirectory, HostSummary } from "@alp/protocol/hosts";
 import {
   SettingsCard,
   SettingsCollapsibleRow,

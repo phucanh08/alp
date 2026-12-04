@@ -21,7 +21,7 @@ const FORBIDDEN_PATTERNS = [
   /node_modules\/mime-db\//,
   /node_modules\/bcryptjs\//,
   /packages\/relay\//,
-  /@getpaseo\/relay/,
+  /@alp\/relay/,
   /node_modules\/chalk\//,
   /node_modules\/@clack\//,
   /persisted-config\.[jt]s$/,
@@ -70,8 +70,8 @@ async function analyzeEntryStaticGraph(entryRelPath: string): Promise<string[]> 
       {
         name: "external-server-except-daemon-files",
         setup(buildContext) {
-          buildContext.onResolve({ filter: /^@getpaseo\/server(\/.*)?$/ }, (args) => {
-            if (args.path === "@getpaseo/server/daemon-files") return null;
+          buildContext.onResolve({ filter: /^@alp\/server(\/.*)?$/ }, (args) => {
+            if (args.path === "@alp/server/daemon-files") return null;
             return { path: args.path, external: true };
           });
         },

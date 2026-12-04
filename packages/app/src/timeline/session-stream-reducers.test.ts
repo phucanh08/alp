@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AgentStreamEventPayload } from "@getpaseo/protocol/messages";
-import type { AgentTimelineItem, ToolCallDetail } from "@getpaseo/protocol/agent-types";
+import type { AgentStreamEventPayload } from "@alp/protocol/messages";
+import type { AgentTimelineItem, ToolCallDetail } from "@alp/protocol/agent-types";
 import {
   createUserMessage,
   hydrateStreamState,

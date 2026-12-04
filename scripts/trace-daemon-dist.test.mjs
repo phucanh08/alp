@@ -41,8 +41,8 @@ test("traced daemon closure ships runtime dependencies and OpenCode bridge plugi
       pathToFileURL(path.join(outRoot, sherpaEnvModule)).href
     );
     const runtimeEdges = [
-      [cliEntry, "@getpaseo/server"],
-      [terminalModule, "@getpaseo/cli/bin/paseo"],
+      [cliEntry, "@alp/server"],
+      [terminalModule, "@alp/cli/bin/paseo"],
       [terminalModule, "node-pty/package.json"],
       [sherpaModule, "sherpa-onnx-node"],
       [sherpaEnvModule, `${sherpaPlatformPackageName()}/package.json`],

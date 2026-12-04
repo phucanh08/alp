@@ -11,7 +11,7 @@ category: Plugins
 Use `server.addHook(name, handler)` in `index.server.ts`. Hooks run while the plugin is enabled, even with no app connected. `addHook` is available from Paseo 0.14; set `requirements.paseo` to the release you build against.
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   const remove = server.addHook("agent.open.before", async ({ request }) => ({
@@ -133,7 +133,7 @@ Metadata survives a daemon restart. Every hook payload carries it: `workspace.cr
 `agent.open.before`, `terminal.create.before`, and `command.run.before` can return `wrap: [executable, ...args]`, a `PluginLaunchWrap`. Paseo then starts the process as `[...wrap, command, ...args]`, for example under a sandbox:
 
 ```ts
-import type { PluginLaunchWrap } from "@getpaseo/plugin/server";
+import type { PluginLaunchWrap } from "@alp/plugin/server";
 
 const sandbox: PluginLaunchWrap = ["/usr/local/bin/sandbox-run", "--profile", "agent"];
 ```
@@ -495,7 +495,7 @@ This example gives `append_workspace_note` only to agents with the label `notes/
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
+import { defineAgentTool, type PluginServerContext } from "@alp/plugin/server";
 
 const appendWorkspaceNote = defineAgentTool({
   name: "append_workspace_note",
@@ -545,7 +545,7 @@ callbacks in that plugin; replace the array to add or remove tools. Returning `u
 the request. Tools are ignored for `purpose: "history"`.
 
 Import `defineAgentTool`, `AgentToolDefinition`, `AgentToolContext`, and `AgentToolResult` from
-`@getpaseo/plugin/server`. The helper infers the validated input from your Zod schema:
+`@alp/plugin/server`. The helper infers the validated input from your Zod schema:
 
 ```ts
 declare function defineAgentTool<Input extends z.ZodType>(tool: {
@@ -673,12 +673,12 @@ A live turn completes, fails, or is canceled. Receives `{ agent, turnId, outcome
 ### Send a follow-up when a turn ends
 
 Copy [server/inspect.ts](https://github.com/getpaseo/paseo/blob/main/plugin-examples/lifecycle-actions/server/inspect.ts)
-into your plugin. The helper imports types from `@getpaseo/protocol/agent-types`; add
-`@getpaseo/protocol` at the version matching your daemon to your development dependencies
+into your plugin. The helper imports types from `@alp/protocol/agent-types`; add
+`@alp/protocol` at the version matching your daemon to your development dependencies
 and install them before loading the plugin. `latestOutputText` joins text chunks after the latest user message.
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { latestOutputText } from "./server/inspect";
 
 export default function contribute(server: PluginServerContext) {
@@ -718,7 +718,7 @@ A permission or question becomes pending. Receives `{ agent, request }`; `reques
 Using `shellCommand` from the same [helper file](https://github.com/getpaseo/paseo/blob/main/plugin-examples/lifecycle-actions/server/inspect.ts):
 
 ```ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { shellCommand } from "./server/inspect";
 
 export default function contribute(server: PluginServerContext) {

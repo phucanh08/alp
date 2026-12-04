@@ -1,6 +1,6 @@
-import type { JsonValue } from "@getpaseo/protocol/agent-types";
+import type { JsonValue } from "@alp/protocol/agent-types";
 import { z } from "zod";
-import { safeParseSkippingUnknownVariants } from "@getpaseo/protocol/validation/unknown-variants";
+import { safeParseSkippingUnknownVariants } from "@alp/protocol/validation/unknown-variants";
 
 export const PROVIDER_PROTOCOL_VERSION = 1 as const;
 

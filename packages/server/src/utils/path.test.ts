@@ -30,14 +30,14 @@ describe("path equivalence", () => {
   });
 
   test("checks POSIX root containment without prefix false positives", () => {
-    expect(isPathInsideRoot("/opt/paseo", "/opt/paseo/node_modules/@getpaseo/server")).toBe(true);
+    expect(isPathInsideRoot("/opt/paseo", "/opt/paseo/node_modules/@alp/server")).toBe(true);
     expect(isPathInsideRoot("/opt/paseo", "/opt/paseo-other")).toBe(false);
   });
 
   test("checks Windows root containment case-insensitively", () => {
-    expect(
-      isPathInsideRoot("C:\\Paseo\\node_modules", "c:/paseo/node_modules/@getpaseo/server"),
-    ).toBe(true);
+    expect(isPathInsideRoot("C:\\Paseo\\node_modules", "c:/paseo/node_modules/@alp/server")).toBe(
+      true,
+    );
     expect(isPathInsideRoot("C:\\Paseo\\node_modules", "C:\\Paseo\\node_modules-other")).toBe(
       false,
     );

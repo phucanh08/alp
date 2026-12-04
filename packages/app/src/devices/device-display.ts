@@ -1,8 +1,5 @@
 import type { TFunction } from "i18next";
-import type {
-  DaemonSessionSummary,
-  DaemonSessionTransport,
-} from "@getpaseo/protocol/daemon-clients";
+import type { DaemonSessionSummary, DaemonSessionTransport } from "@alp/protocol/daemon-clients";
 
 function osNameFromPlatform(platform: string | null | undefined): string | null {
   switch (platform) {

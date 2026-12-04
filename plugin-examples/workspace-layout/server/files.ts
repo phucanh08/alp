@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { RpcInput } from "@getpaseo/plugin";
-import { execCommand } from "@getpaseo/plugin/server";
+import type { RpcInput } from "@alp/plugin";
+import { execCommand } from "@alp/plugin/server";
 import type { Finding, findingsRpc, Heading, outlineRpc } from "../shared/files";
 
 const MAX_FINDINGS = 50;

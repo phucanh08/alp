@@ -27,7 +27,7 @@ import {
   createMemoryAgentMessageQueueStore,
   createSqliteAgentMessageQueueStore,
 } from "../agent-messages/index.js";
-import type { WaitForFinishResult } from "@getpaseo/client/internal/daemon-client";
+import type { WaitForFinishResult } from "@alp/client/internal/daemon-client";
 import { buildStoredAgentPayload } from "../agent-projections.js";
 import { createTestLogger } from "../../../test-utils/test-logger.js";
 import {

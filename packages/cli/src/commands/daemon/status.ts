@@ -1,16 +1,16 @@
 import { Command } from "commander";
-import { DaemonConnectionError } from "@getpaseo/client/internal/daemon-client-core";
+import { DaemonConnectionError } from "@alp/client/internal/daemon-client-core";
 import {
   readDaemonInstance,
   daemonLogPath,
   isSameDaemonInstance,
   DaemonInstanceError,
-} from "@getpaseo/server/daemon-control";
+} from "@alp/server/daemon-control";
 import {
   readPersistedConfig,
   resolveConfigFromPersisted,
   getMainListenAddress,
-} from "@getpaseo/server/configuration";
+} from "@alp/server/configuration";
 import {
   connectToDaemon,
   defaultConnectTimeout,

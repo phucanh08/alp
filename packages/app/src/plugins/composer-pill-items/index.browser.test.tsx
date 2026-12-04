@@ -9,8 +9,8 @@ import React, {
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
-import { createPaseoApi } from "@getpaseo/client";
-import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { createPaseoApi } from "@alp/client";
+import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { QueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,8 +19,8 @@ import {
   useWorkspace,
   type PluginComposerPillItemProps,
   type PluginPopoverProps,
-} from "@getpaseo/plugin/client";
-import { PluginTranslationRuntime } from "@getpaseo/plugin/client/host";
+} from "@alp/plugin/client";
+import { PluginTranslationRuntime } from "@alp/plugin/client/host";
 import type { ToastApi } from "@/components/toast-host";
 import { ToastApiProvider } from "@/contexts/toast-api-context";
 import { useSessionStore } from "@/stores/session-store";

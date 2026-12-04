@@ -107,7 +107,7 @@ definition, no longer eligible to begin.
 - Gesture behavior comes from the explicit hooks in `mobile-panels/gestures.ts`.
 - A horizontal scroller keeps the touches that start on it: no panel opens or closes under it. Use
   `ScrollView` or `FlatList` from `components/ui/scroll-view` with `horizontal`; plugins get the same
-  components from `@getpaseo/plugin/client/ui`. An `Animated.ScrollView` puts
+  components from `@alp/plugin/client/ui`. An `Animated.ScrollView` puts
   `usePanelAwareHorizontalScrollGesture` on its own `GestureDetector`. The gesture blocks the
   provider's pans and the nearest explorer close pan. Browsers scroll an overflow container
   themselves and cancel the page's pointer stream, so the web `ScrollView` needs no gesture. The diff

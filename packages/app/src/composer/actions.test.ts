@@ -3,7 +3,7 @@ import type {
   AgentAttachment,
   ForgeSearchItem,
   UploadedFileAttachment,
-} from "@getpaseo/protocol/messages";
+} from "@alp/protocol/messages";
 import type {
   AttachmentMetadata,
   ComposerAttachment,

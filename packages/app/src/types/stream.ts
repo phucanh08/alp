@@ -1,4 +1,4 @@
-import type { AgentMessage } from "@getpaseo/protocol/agent-message";
+import type { AgentMessage } from "@alp/protocol/agent-message";
 import type {
   AgentMetric,
   AgentProvider,
@@ -7,9 +7,9 @@ import type {
   ProviderSwitchContextSummary,
   ToolCallDetail,
   UploadedImage,
-} from "@getpaseo/protocol/agent-types";
-import { timelineItemIdentity } from "@getpaseo/protocol/timeline-identity";
-import type { AgentAttachment, AgentStreamEventPayload } from "@getpaseo/protocol/messages";
+} from "@alp/protocol/agent-types";
+import { timelineItemIdentity } from "@alp/protocol/timeline-identity";
+import type { AgentAttachment, AgentStreamEventPayload } from "@alp/protocol/messages";
 import type { AttachmentMetadata } from "@/attachments/types";
 import type { OverviewSummary } from "@/tool-calls/detail-level/overview/model";
 import { stampCompletedTurnMetrics } from "@/timeline/turn-metrics";

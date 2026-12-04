@@ -1,5 +1,5 @@
-import type { DaemonClient, FileReadResult } from "@getpaseo/client/internal/daemon-client";
-import type { FileVersion } from "@getpaseo/protocol/messages";
+import type { DaemonClient, FileReadResult } from "@alp/client/internal/daemon-client";
+import type { FileVersion } from "@alp/protocol/messages";
 import {
   persistAttachmentFromBytes,
   releaseAttachmentPreviewUrl,

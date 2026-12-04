@@ -1,4 +1,4 @@
-import { useRpc, type PluginScreenProps } from "@getpaseo/plugin/client";
+import { useRpc, type PluginScreenProps } from "@alp/plugin/client";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { sendBuildAlert } from "../shared/alerts";

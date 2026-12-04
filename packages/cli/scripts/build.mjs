@@ -1,7 +1,7 @@
-// Bundles @getpaseo/cli into thin ESM entrypoints plus lazy code-split command chunks.
-// Keeps @getpaseo/server/daemon-files bundled for zero-Zod thin RPC startup while leaving
-// @getpaseo/server and its heavy subpaths external so daemon spawning and heavy commands
-// resolve from the installed @getpaseo/server package.
+// Bundles @alp/cli into thin ESM entrypoints plus lazy code-split command chunks.
+// Keeps @alp/server/daemon-files bundled for zero-Zod thin RPC startup while leaving
+// @alp/server and its heavy subpaths external so daemon spawning and heavy commands
+// resolve from the installed @alp/server package.
 
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -15,8 +15,8 @@ const pkg = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "u
 const externalServerExceptDaemonFiles = {
   name: "external-server-except-daemon-files",
   setup(buildContext) {
-    buildContext.onResolve({ filter: /^@getpaseo\/server(\/.*)?$/ }, (args) => {
-      if (args.path === "@getpaseo/server/daemon-files") {
+    buildContext.onResolve({ filter: /^@alp\/server(\/.*)?$/ }, (args) => {
+      if (args.path === "@alp/server/daemon-files") {
         return null;
       }
       return { path: args.path, external: true };

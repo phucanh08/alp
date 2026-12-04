@@ -1,4 +1,4 @@
-import type { AgentProfile } from "@getpaseo/protocol/messages";
+import type { AgentProfile } from "@alp/protocol/messages";
 
 export type AgentProfileListUpdater = (current: readonly AgentProfile[]) => AgentProfile[] | null;
 

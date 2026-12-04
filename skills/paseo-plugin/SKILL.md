@@ -35,7 +35,7 @@ If the docs and this skill disagree, follow the docs.
 
 A plugin usually combines several contributions. For example, a slash command calls an RPC, the RPC handler appends a timeline row, and a renderer draws the row.
 
-Build only on the registrations below. If no registration fits what the user wants, tell the user. Do not import Paseo internals or `@getpaseo/plugin/client/host`.
+Build only on the registrations below. If no registration fits what the user wants, tell the user. Do not import Paseo internals or `@alp/plugin/client/host`.
 
 ### Client contributions
 
@@ -63,7 +63,7 @@ Register these on `client` in `index.client.tsx`. Each returns a remover. `addHe
 
 Examples live in [`plugin-examples/`](https://github.com/getpaseo/paseo/tree/main/plugin-examples).
 
-The client context also has `paseo`, `rpc`, `subscribe`, `openScreen`, `workspaceLayout`, `openSettings`, `composers`, `playAudio`, and `i18n`. Import hooks such as `usePaseo`, `useRpc`, `useSubscription`, `useSettings`, `useWorkspace`, `useAgent`, and `useTabState` from `@getpaseo/plugin/client`.
+The client context also has `paseo`, `rpc`, `subscribe`, `openScreen`, `workspaceLayout`, `openSettings`, `composers`, `playAudio`, and `i18n`. Import hooks such as `usePaseo`, `useRpc`, `useSubscription`, `useSettings`, `useWorkspace`, `useAgent`, and `useTabState` from `@alp/plugin/client`.
 
 ### Server contributions
 
@@ -78,7 +78,7 @@ Register these on `server` in `index.server.ts`.
 | `registerUsageSource`       | Quota reports for the logins of a provider, with helpers from `/server/usage`                 | Reference > Usage sources                                                          |                                               |
 | `registerWorktreeManager`   | An outside tool, such as Worktrunk, that creates, removes, and restores Git worktrees         | Reference > Worktree managers                                                      | `worktrunk`                                   |
 
-Server handlers and hooks receive `{ paseo }`. Call `paseo.agents.ref(id).timeline.append(item)` to put a plugin-owned row in an agent timeline. `@getpaseo/plugin/server` also exports `defineAgentTool`, `execCommand`, `spawnProcess`, and `terminateProcess`.
+Server handlers and hooks receive `{ paseo }`. Call `paseo.agents.ref(id).timeline.append(item)` to put a plugin-owned row in an agent timeline. `@alp/plugin/server` also exports `defineAgentTool`, `execCommand`, `spawnProcess`, and `terminateProcess`.
 
 Do not write `server.on` or `server.before`. They are deprecated aliases. When you edit a plugin that uses them, move each one to `addHook`. The Renamed hooks table in Hooks gives the new name for each old name.
 
@@ -137,7 +137,7 @@ Paseo compiles each entry into its own bundle and rejects imports across the bou
 - Server code cannot import `client/`, React, or React Native.
 - `shared/` holds Zod contracts and plain values only.
 - Put every other code module in `client/`, `server/`, or `shared/`. A code module in the plugin root is a compile error.
-- Import shared helpers such as `defineRpc` from `@getpaseo/plugin`, client contexts and hooks from `/client`, Paseo UI from `/client/ui`, and server contexts from `/server`.
+- Import shared helpers such as `defineRpc` from `@alp/plugin`, client contexts and hooks from `/client`, Paseo UI from `/client/ui`, and server contexts from `/server`.
 
 These rules apply to type imports and to transitive imports too.
 
@@ -145,7 +145,7 @@ Each entry default-exports one function and returns cleanup:
 
 ```tsx
 // index.client.tsx
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 
 export default function contribute(client: PluginClientContext) {
   // Register client contributions here.
@@ -155,7 +155,7 @@ export default function contribute(client: PluginClientContext) {
 
 ```ts
 // index.server.ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   // Register handlers, hooks, and providers here.
@@ -200,7 +200,7 @@ import {
   type PluginClientContext,
   type PluginWorkspacePanelProps,
   useWorkspace,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import { useEffect, useMemo } from "react";
 import { Text, View } from "react-native";
 
@@ -253,7 +253,7 @@ Pass optional `params` (a Zod schema for flat `string | number | undefined` valu
 
 ```tsx
 // client/pr-panel.tsx
-import type { PluginClientContext, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginWorkspacePanelProps } from "@alp/plugin/client";
 import { Text, View } from "react-native";
 import { z } from "zod";
 
@@ -296,8 +296,8 @@ import type {
   PluginClientContext,
   PluginScreenProps,
   PluginSidebarItemProps,
-} from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+} from "@alp/plugin/client";
+import { SidebarRow } from "@alp/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -343,8 +343,8 @@ A composer item renders in the composer of a running agent, of a draft agent, an
 
 ```tsx
 // index.client.tsx
-import { type PluginClientContext, useComposer } from "@getpaseo/plugin/client";
-import { Action, Toggle } from "@getpaseo/plugin/client/ui";
+import { type PluginClientContext, useComposer } from "@alp/plugin/client";
+import { Action, Toggle } from "@alp/plugin/client/ui";
 
 function ReviewFlag() {
   const composer = useComposer();
@@ -385,7 +385,7 @@ Paseo places each control inline when the composer has room, and in the overflow
 
 ### Add a composer pill
 
-`addComposerPillItem` mounts a component above the composer for each visible agent tab. Render `ComposerPill` from `@getpaseo/plugin/client/ui`, or return `null` when there is nothing to show:
+`addComposerPillItem` mounts a component above the composer for each visible agent tab. Render `ComposerPill` from `@alp/plugin/client/ui`, or return `null` when there is nothing to show:
 
 ```tsx
 // index.client.tsx
@@ -393,8 +393,8 @@ import type {
   PluginClientContext,
   PluginComposerPillItemProps,
   PluginPopoverProps,
-} from "@getpaseo/plugin/client";
-import { ComposerPill } from "@getpaseo/plugin/client/ui";
+} from "@alp/plugin/client";
+import { ComposerPill } from "@alp/plugin/client/ui";
 import { Text } from "react-native";
 
 function StatusPopover({ theme }: PluginPopoverProps) {
@@ -416,7 +416,7 @@ Define one Zod contract in `shared/`, handle it in `index.server.ts`, and call i
 
 ```ts
 // shared/greeting.ts
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 export const greetingRpc = defineRpc({
@@ -428,7 +428,7 @@ export const greetingRpc = defineRpc({
 
 ```ts
 // server/greeting.ts
-import type { RpcInput } from "@getpaseo/plugin";
+import type { RpcInput } from "@alp/plugin";
 import type { greetingRpc } from "../shared/greeting";
 
 export async function createGreeting({ name }: RpcInput<typeof greetingRpc>) {
@@ -438,7 +438,7 @@ export async function createGreeting({ name }: RpcInput<typeof greetingRpc>) {
 
 ```ts
 // index.server.ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 import { createGreeting } from "./server/greeting";
 import { greetingRpc } from "./shared/greeting";
 
@@ -450,7 +450,7 @@ export default function contribute(server: PluginServerContext) {
 
 ```tsx
 // client/greeting.tsx
-import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
+import { type PluginScreenProps, useRpc } from "@alp/plugin/client";
 import { useMutation } from "@tanstack/react-query";
 import { Pressable, Text, View } from "react-native";
 import { greetingRpc } from "../shared/greeting";
@@ -485,7 +485,7 @@ Register an async handler with `server.addHook(name, handler)`. This plugin adds
 
 ```ts
 // index.server.ts
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@alp/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
   server.addHook("agent.open.before", async ({ request }) => {
@@ -631,7 +631,7 @@ If it fails, find the symptom:
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A sidebar item is missing                                | The host, the `running` status, Settings > Sidebar, and whether the component throws. A `SidebarRow` with an unknown Lucide name throws.                         |
 | A sidebar view does not show                             | The user must select it in Settings > Sidebar. Installation does not select it.                                                                                  |
-| A client module is not available                         | Client bundles can import only `@getpaseo/plugin`, its `/client` and `/client/ui` entries, `react`, `react-native`, `@tanstack/react-query`, and `zod`.          |
+| A client module is not available                         | Client bundles can import only `@alp/plugin`, its `/client` and `/client/ui` entries, `react`, `react-native`, `@tanstack/react-query`, and `zod`.               |
 | An RPC rejects                                           | The input or output failed its Zod schema, or the handler threw. Read `paseo plugin logs <id>`.                                                                  |
 | A hook fails an operation                                | The handler threw, returned invalid data, or ran longer than 30 seconds. Read `paseo plugin logs <id>`.                                                          |
 | The UI shows old code                                    | The source changed without `paseo plugin reload <id>`.                                                                                                           |

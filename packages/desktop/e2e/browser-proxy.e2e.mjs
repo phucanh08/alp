@@ -15,9 +15,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chromium } from "playwright";
 import { expect } from "@playwright/test";
 import { WebSocket, WebSocketServer } from "ws";
-import { createPaseoApi } from "@getpaseo/client";
-import { createHostClient } from "@getpaseo/client/node";
-import { exportPublicKey, generateKeyPair, openDaemonSecureChannel } from "@getpaseo/relay/e2ee";
+import { createPaseoApi } from "@alp/client";
+import { createHostClient } from "@alp/client/node";
+import { exportPublicKey, generateKeyPair, openDaemonSecureChannel } from "@alp/relay/e2ee";
 import { hideDeveloperToasts } from "../../app/e2e/support/developer-ui.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));

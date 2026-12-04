@@ -1,5 +1,5 @@
-import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { StreamedText } from "@getpaseo/plugin/client/ui";
+import type { PluginTimelineItemProps } from "@alp/plugin/client";
+import { StreamedText } from "@alp/plugin/client/ui";
 import { useMemo } from "react";
 import { z } from "zod";
 

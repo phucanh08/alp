@@ -14,7 +14,7 @@ import type { InlinePathTarget } from "./parse";
 import type { AssistantFileLinkContext, GetDirectorySuggestions } from "./resolver";
 
 export interface AssistantFileLinkDaemonClient {
-  readFile?: import("@getpaseo/client/internal/daemon-client").DaemonClient["readFile"];
+  readFile?: import("@alp/client/internal/daemon-client").DaemonClient["readFile"];
   getDirectorySuggestions: GetDirectorySuggestions;
   /** Without it, a link to a folder is taken for a file. */
   listDirectory?: (root: string, path: string) => Promise<unknown>;

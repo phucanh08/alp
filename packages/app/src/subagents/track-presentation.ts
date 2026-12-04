@@ -1,9 +1,9 @@
 import type { TFunction } from "i18next";
 import type { ComposerTrackPillSegment } from "@/composer/tracks";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
-import { isAgentRunning } from "@getpaseo/protocol/agent-state-bucket";
-import type { AgentBackgroundWorkSummary } from "@getpaseo/protocol/messages";
-import type { AgentLifecycleStatus } from "@getpaseo/protocol/agent-lifecycle";
+import { isAgentRunning } from "@alp/protocol/agent-state-bucket";
+import type { AgentBackgroundWorkSummary } from "@alp/protocol/messages";
+import type { AgentLifecycleStatus } from "@alp/protocol/agent-lifecycle";
 import { STATUS_BUCKET_ORDER } from "@/utils/sidebar-agent-state";
 import type { SubagentRow } from "./select";
 import { isFinishedSubagent } from "./archive-finished";

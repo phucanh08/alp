@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import { getOpenAgentTabLabel } from "@getpaseo/protocol/agent-labels";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
+import { getOpenAgentTabLabel } from "@alp/protocol/agent-labels";
 import { createStore } from "zustand/vanilla";
 import { getDesktopHost } from "@/desktop/host";
 import { removeResidentBrowserWebview } from "@/desktop/browser/resident-webviews";

@@ -14,7 +14,7 @@ import { createIdleRuntimeCleanup } from "./idle-runtime-cleanup/index.js";
 import { relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { runAcpProvider, type AcpStreamMessage } from "@getpaseo/plugin/server/acp";
+import { runAcpProvider, type AcpStreamMessage } from "@alp/plugin/server/acp";
 import type {
   ProviderCapability,
   ProviderConnection,
@@ -22,7 +22,7 @@ import type {
   ProviderEvent,
   ProviderInput,
   ProviderRegistration,
-} from "@getpaseo/plugin/server/provider";
+} from "@alp/plugin/server/provider";
 import { sendPreparedPromptToAgent, startAgentRun } from "./agent-prompt.js";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
@@ -35,7 +35,7 @@ import {
 import { toStoredAgentRecord } from "./agent-projections.js";
 import { AgentManager } from "./agent-manager.js";
 import { buildProviderRegistry } from "./provider-registry.js";
-import { ProviderOverrideSchema } from "@getpaseo/protocol/provider-config";
+import { ProviderOverrideSchema } from "@alp/protocol/provider-config";
 import { PluginAgentClientRegistry } from "./plugin-provider.js";
 import { ToolPolicyUnsupportedError } from "./provider-options.js";
 import { runProviderRefreshWithDeadline } from "./provider-refresh-deadline.js";

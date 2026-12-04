@@ -2,11 +2,7 @@ import { useCallback, useMemo, useRef, type ReactElement, type ReactNode } from 
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import type {
-  AgentOptionControl,
-  AgentProvider,
-  ProviderOptions,
-} from "@getpaseo/protocol/agent-types";
+import type { AgentOptionControl, AgentProvider, ProviderOptions } from "@alp/protocol/agent-types";
 import { readSelectOption, readToggleOption } from "@/agent-controls/option-controls";
 import { CombinedModelSelector } from "@/components/combined-model-selector";
 import {

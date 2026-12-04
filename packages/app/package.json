@@ -1,5 +1,5 @@
 {
-  "name": "@getpaseo/app",
+  "name": "@alp/app",
   "version": "0.19.1",
   "private": true,
   "main": "index.ts",
@@ -44,6 +44,11 @@
     "test:android": "expo prebuild --platform android --no-install && cd android && ./gradlew :paseo-native-trace:testReleaseUnitTest :paseo-hardware-keyboard:testReleaseUnitTest :expo-modules-core:testReleaseUnitTest --tests expo.modules.kotlin.activityresult.AppContextActivityResultRegistryRecreationTest :react-native-enriched-markdown:testReleaseUnitTest --tests '*InlineCodeFormattingTest' --tests '*ListRenderingTest' --tests '*TaskListInteractionTest' --tests '*ListBlockquoteMeasurementTest' --tests '*BlockquoteCopyTest' --tests '*CodeBlockCopyButtonConstructionTest' --tests '*LongPressSelectionInterceptTest' --no-daemon --max-workers=2 -Dorg.gradle.parallel=false"
   },
   "dependencies": {
+    "@alp/client": "*",
+    "@alp/expo-two-way-audio": "*",
+    "@alp/highlight": "*",
+    "@alp/plugin": "*",
+    "@alp/protocol": "*",
     "@codemirror/commands": "6.10.4",
     "@codemirror/language": "6.12.4",
     "@codemirror/search": "6.7.1",
@@ -53,11 +58,6 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@floating-ui/react-native": "^0.10.7",
-    "@getpaseo/client": "*",
-    "@getpaseo/expo-two-way-audio": "*",
-    "@getpaseo/highlight": "*",
-    "@getpaseo/plugin": "*",
-    "@getpaseo/protocol": "*",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@gorhom/portal": "^1.0.14",
     "@legendapp/list": "^3.7.1",

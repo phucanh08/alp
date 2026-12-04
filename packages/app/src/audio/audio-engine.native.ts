@@ -55,6 +55,6 @@ export function createAudioEngine(
   callbacks: AudioEngineCallbacks,
   options?: AudioEngineOptions,
 ): AudioEngine {
-  const native: NativeAudioEngineDeps["native"] = require("@getpaseo/expo-two-way-audio");
+  const native: NativeAudioEngineDeps["native"] = require("@alp/expo-two-way-audio");
   return createNativeAudioEngine({ native, playEncodedAudio }, callbacks, options);
 }

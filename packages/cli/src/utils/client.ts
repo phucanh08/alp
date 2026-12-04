@@ -3,21 +3,21 @@ import {
   createLeanHostClient,
   parseHostTarget,
   type DaemonClientCore,
-} from "@getpaseo/client/node/lean";
-import type { HelloClientInfo, HelloClientPlatform } from "@getpaseo/protocol/daemon-clients";
+} from "@alp/client/node/lean";
+import type { HelloClientInfo, HelloClientPlatform } from "@alp/protocol/daemon-clients";
 import {
   waitForDaemonReady,
   resolvePaseoHome,
   type DaemonInstance,
   readLocalCredentialForTarget,
-} from "@getpaseo/server/daemon-files";
+} from "@alp/server/daemon-files";
 import { describeDaemonTarget, type DaemonTarget } from "./daemon-target.js";
 export type { DaemonTarget } from "./daemon-target.js";
 import {
   buildDaemonWebSocketUrl,
   normalizeHostPort,
   parseConnectionUri,
-} from "@getpaseo/protocol/daemon-endpoints";
+} from "@alp/protocol/daemon-endpoints";
 import { getOrCreateCliClientId } from "./client-id.js";
 import { resolveCliVersion } from "../version.js";
 

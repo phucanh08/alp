@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createPaseoClient } from "@getpaseo/client";
+import { createPaseoClient } from "@alp/client";
 import { createE2ETestContext } from "./helpers/test-daemon.ts";
 
 const ctx = await createE2ETestContext();

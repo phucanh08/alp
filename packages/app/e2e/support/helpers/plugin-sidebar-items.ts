@@ -20,8 +20,8 @@ export const COMPACT = { width: 390, height: 844 };
 /** A plugin written against the current API: a screen, header and footer items, a command. */
 const SHOWCASE_SOURCE = `import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { useWorkspaces } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { useWorkspaces } from "@alp/plugin/client";
+import { SidebarRow } from "@alp/plugin/client/ui";
 
 function WorkspacesScreen({ theme }) {
   const workspaces = useWorkspaces();
@@ -98,8 +98,8 @@ export default function contribute(client) {
  */
 const BOTS_SOURCE = `import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { usePaseo } from "@getpaseo/plugin/client";
-import { SidebarRow, SidebarSeparator } from "@getpaseo/plugin/client/ui";
+import { usePaseo } from "@alp/plugin/client";
+import { SidebarRow, SidebarSeparator } from "@alp/plugin/client/ui";
 
 const BOTS = [
   { id: "bot-1", name: "Bot 1" },

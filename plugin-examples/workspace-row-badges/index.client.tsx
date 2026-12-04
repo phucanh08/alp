@@ -1,9 +1,6 @@
-import { useWorkspace } from "@getpaseo/plugin/client";
-import type {
-  PluginClientContext,
-  PluginWorkspaceRowBadgeItemProps,
-} from "@getpaseo/plugin/client";
-import { WorkspaceRowBadge } from "@getpaseo/plugin/client/ui";
+import { useWorkspace } from "@alp/plugin/client";
+import type { PluginClientContext, PluginWorkspaceRowBadgeItemProps } from "@alp/plugin/client";
+import { WorkspaceRowBadge } from "@alp/plugin/client/ui";
 
 function WorkspaceAttention({ workspaceId }: PluginWorkspaceRowBadgeItemProps) {
   const status = useWorkspace(workspaceId, (workspace) => workspace.status);

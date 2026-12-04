@@ -1,4 +1,4 @@
-import type { DaemonHelloRejection } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonHelloRejection } from "@alp/client/internal/daemon-client";
 import type { TFunction } from "i18next";
 
 export const SUPPORTED_CREDENTIAL_KINDS = ["password"] as const;

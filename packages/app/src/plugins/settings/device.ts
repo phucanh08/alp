@@ -1,9 +1,4 @@
-import {
-  settingsRpc,
-  type SettingsDefinition,
-  type RpcOutput,
-  type RpcInput,
-} from "@getpaseo/plugin";
+import { settingsRpc, type SettingsDefinition, type RpcOutput, type RpcInput } from "@alp/plugin";
 import { z } from "zod";
 
 interface DeviceStorage {

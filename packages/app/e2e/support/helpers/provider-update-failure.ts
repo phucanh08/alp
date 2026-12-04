@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { DaemonClient as InternalDaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonClient as InternalDaemonClient } from "@alp/client/internal/daemon-client";
 import { expect, test as base, type Page } from "../fixtures";
 import { gotoAppShell, openSettings } from "./app";
 import { connectDaemonClient } from "./daemon-client-loader";
@@ -15,7 +15,7 @@ const PROVIDER_NAME = "Update failure";
 const FAILURE = "The updater could not write to the install directory";
 
 /** The direct provider example with an installation whose updater always fails. */
-const SERVER_SOURCE = `import type { PluginServerContext } from "@getpaseo/plugin/server";
+const SERVER_SOURCE = `import type { PluginServerContext } from "@alp/plugin/server";
 import { createDirectExampleProvider } from "./server/provider";
 
 export default function contribute(server: PluginServerContext) {

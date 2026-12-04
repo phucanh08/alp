@@ -4,20 +4,17 @@ import {
   type DiffCompare,
   type DiffState,
 } from "./diff/index.js";
-import {
-  ChunkedTransport,
-  ChunkedTransportProtocolError,
-} from "@getpaseo/protocol/chunked-transport";
+import { ChunkedTransport, ChunkedTransportProtocolError } from "@alp/protocol/chunked-transport";
 import {
   HOST_ROUTE_OPCODE,
   encodeHostRouteFrame,
   decodeHostRouteFrame,
   type HostRouteFrame,
-} from "@getpaseo/protocol/binary-frames/host-route";
+} from "@alp/protocol/binary-frames/host-route";
 import { messageTooLargeError } from "./daemon-client-transport-utils.js";
-import type { HostAdd, HostUpdate, HostDirectory } from "@getpaseo/protocol/hosts";
-import type { DaemonClientsSnapshot, HelloClientInfo } from "@getpaseo/protocol/daemon-clients";
-import type { PluginListingDetail, PluginListingIndex } from "@getpaseo/protocol/plugin-registry";
+import type { HostAdd, HostUpdate, HostDirectory } from "@alp/protocol/hosts";
+import type { DaemonClientsSnapshot, HelloClientInfo } from "@alp/protocol/daemon-clients";
+import type { PluginListingDetail, PluginListingIndex } from "@alp/protocol/plugin-registry";
 import { legacyUsageIcon } from "./legacy-usage-icons.js";
 import { subscribeTimeline, type TimelineMessage } from "./timeline-subscription/index.js";
 import { ProviderSnapshotUpdates } from "./provider-snapshots/index.js";
@@ -28,8 +25,8 @@ import {
   type TimelineSubscription,
 } from "./connection/index.js";
 import { CreationClient } from "./creation/index.js";
-import type { CreationSnapshot, QueuedAgentMessagePayload } from "@getpaseo/protocol/messages";
-import { AgentQueueCollection } from "@getpaseo/protocol/sync/resources";
+import type { CreationSnapshot, QueuedAgentMessagePayload } from "@alp/protocol/messages";
+import { AgentQueueCollection } from "@alp/protocol/sync/resources";
 import {
   type CollectionState,
   SyncedStoreRegistry,
@@ -40,15 +37,15 @@ import {
   SyncRpcError,
   type SyncStore,
 } from "./sync/index.js";
-import type { JsonValue } from "@getpaseo/protocol/agent-types";
+import type { JsonValue } from "@alp/protocol/agent-types";
 import type { z } from "zod";
-import type { SessionEventSubscription, WSOutboundMessage } from "@getpaseo/protocol/messages";
-import type { WirePath } from "@getpaseo/protocol/validation/unknown-variants";
-import type { LocalSpeechModel } from "@getpaseo/protocol/speech/rpc-schemas";
-import { CLIENT_CAPS, type ClientCapability } from "@getpaseo/protocol/client-capabilities";
-import type { AgentAttentionNotificationPayload } from "@getpaseo/protocol/agent-attention-notification";
-import type { NotificationPreferences } from "@getpaseo/protocol/notification-preferences";
-import { MAX_WEBSOCKET_MESSAGE_BYTES } from "@getpaseo/protocol/websocket-message-limit";
+import type { SessionEventSubscription, WSOutboundMessage } from "@alp/protocol/messages";
+import type { WirePath } from "@alp/protocol/validation/unknown-variants";
+import type { LocalSpeechModel } from "@alp/protocol/speech/rpc-schemas";
+import { CLIENT_CAPS, type ClientCapability } from "@alp/protocol/client-capabilities";
+import type { AgentAttentionNotificationPayload } from "@alp/protocol/agent-attention-notification";
+import type { NotificationPreferences } from "@alp/protocol/notification-preferences";
+import { MAX_WEBSOCKET_MESSAGE_BYTES } from "@alp/protocol/websocket-message-limit";
 import type {
   AgentRefreshedStatusPayloadSchema,
   CheckoutRenameBranchResponseSchema,
@@ -60,7 +57,7 @@ import type {
   AgentActiveTurnBehavior,
   ServerInfoStatusPayload,
   TerminalDefaultColors,
-} from "@getpaseo/protocol/messages";
+} from "@alp/protocol/messages";
 import type { DaemonProtocolCodec, OutboundValidationResult } from "./daemon-protocol-codec.js";
 import { leanProtocolCodec } from "./daemon-protocol-codec-lean.js";
 import type {
@@ -170,7 +167,7 @@ import type {
   AgentSkillSelection,
   AgentSkillsStatus,
   AgentSkillsSaveResult,
-} from "@getpaseo/protocol/messages";
+} from "@alp/protocol/messages";
 import type {
   AgentOptionControl,
   AgentPermissionRequest,
@@ -179,31 +176,31 @@ import type {
   AgentProviderNotice,
   AgentProvider,
   AgentSessionConfig,
-} from "@getpaseo/protocol/agent-types";
+} from "@alp/protocol/agent-types";
 import type {
   AgentConfigApply,
   MutableDaemonConfig,
   MutableDaemonConfigPatch,
-} from "@getpaseo/protocol/messages";
-import { isRelayClientWebSocketUrl } from "@getpaseo/protocol/daemon-endpoints";
+} from "@alp/protocol/messages";
+import { isRelayClientWebSocketUrl } from "@alp/protocol/daemon-endpoints";
 import {
   asUint8Array,
   decodeTerminalStreamFrame,
   TerminalStreamOpcode,
-} from "@getpaseo/protocol/binary-frames/terminal-wire";
+} from "@alp/protocol/binary-frames/terminal-wire";
 import {
   decodeFileTransferFrame,
   encodeFileTransferFrame,
   FileTransferOpcode,
   type FileTransferFrame,
-} from "@getpaseo/protocol/binary-frames/file-transfer-wire";
+} from "@alp/protocol/binary-frames/file-transfer-wire";
 import {
   assertPluginWireValue,
   decodePluginFrame,
   encodePluginInputFrame,
   isPluginFrameOpcode,
   PluginFrameOpcode,
-} from "@getpaseo/protocol/binary-frames/plugin";
+} from "@alp/protocol/binary-frames/plugin";
 import {
   createRelayUpgradeTransportFactory,
   describeEndpointSecurityClose,
@@ -236,7 +233,7 @@ import { TerminalStreamRouter, type TerminalStreamEvent } from "./terminal-strea
 import type {
   BrowserAutomationExecuteRequest,
   BrowserAutomationExecuteResponse,
-} from "@getpaseo/protocol/browser-automation/rpc-schemas";
+} from "@alp/protocol/browser-automation/rpc-schemas";
 
 export interface Logger {
   debug(obj: object, msg?: string): void;
@@ -636,7 +633,7 @@ export interface DaemonClientConfig {
   /** Deliver compact bodies/hash references to a caller-owned snapshot cache.
    * The default keeps public SDK snapshot entries expanded. */
   providerSnapshots?: "wire";
-  sessionPermissions?: import("@getpaseo/protocol/messages").DaemonPermission[];
+  sessionPermissions?: import("@alp/protocol/messages").DaemonPermission[];
   url: string;
   clientId: string;
   /** Create one cache for the confirmed daemon identity, retained for this client lifetime. */
@@ -1966,7 +1963,7 @@ export class DaemonClientCore {
         if (!daemonPublicKeyB64) {
           throw new Error("daemonPublicKeyB64 is required for relay E2EE");
         }
-        // Load relay E2EE crypto lazily so non-E2EE clients never import @getpaseo/relay.
+        // Load relay E2EE crypto lazily so non-E2EE clients never import @alp/relay.
         const { createRelayE2eeTransportFactory } =
           await import("./daemon-client-relay-e2ee-transport.js");
         if (this.connectionAttempt !== attempt) return;
@@ -4437,7 +4434,7 @@ export class DaemonClientCore {
 
   async appendAgentTimelineItem(
     agentId: string,
-    item: Omit<import("@getpaseo/protocol/agent-types").PluginTimelineItem, "pluginId">,
+    item: Omit<import("@alp/protocol/agent-types").PluginTimelineItem, "pluginId">,
   ): Promise<{ seq: number; epoch: string }> {
     const requestId = this.createRequestId();
     const payload = await this.sendCorrelatedSessionRequest({

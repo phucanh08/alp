@@ -1,7 +1,7 @@
 import type { AgentStreamEvent } from "../agent-sdk-types.js";
-import type { JsonValue } from "@getpaseo/protocol/agent-types";
-import { parentAddressLabels } from "@getpaseo/protocol/agent-labels";
-import type { AgentActiveTurnBehavior, AgentSnapshotPayload } from "@getpaseo/protocol/messages";
+import type { JsonValue } from "@alp/protocol/agent-types";
+import { parentAddressLabels } from "@alp/protocol/agent-labels";
+import type { AgentActiveTurnBehavior, AgentSnapshotPayload } from "@alp/protocol/messages";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -9,9 +9,9 @@ import {
   DaemonConnectionError,
   type FetchWorkspacesEntry,
   type WaitForFinishResult,
-} from "@getpaseo/client/internal/daemon-client";
-import type { DaemonTransportFactory } from "@getpaseo/client/internal/daemon-client-transport-types";
-import type { HostDirectory } from "@getpaseo/protocol/hosts";
+} from "@alp/client/internal/daemon-client";
+import type { DaemonTransportFactory } from "@alp/client/internal/daemon-client-transport-types";
+import type { HostDirectory } from "@alp/protocol/hosts";
 import { OWNER_PERMISSIONS } from "../../authorization/index.js";
 import type { ConnectedHosts } from "../../connected-hosts/index.js";
 import { resolveRequiredProviderModel } from "../mcp-shared.js";

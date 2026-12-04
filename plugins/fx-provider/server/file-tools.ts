@@ -1,4 +1,4 @@
-import type { AcpToolCallSnapshot, AcpTransformer } from "@getpaseo/plugin/server/acp";
+import type { AcpToolCallSnapshot, AcpTransformer } from "@alp/plugin/server/acp";
 
 type ToolInput = AcpToolCallSnapshot["input"];
 

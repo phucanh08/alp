@@ -1,4 +1,4 @@
-import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import type { PluginWorkspacePanelProps } from "@alp/plugin/client";
 import { useMemo } from "react";
 import { StyleSheet } from "react-native";
 

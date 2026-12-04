@@ -1,4 +1,4 @@
-import type { UploadedFileAttachment } from "@getpaseo/protocol/messages";
+import type { UploadedFileAttachment } from "@alp/protocol/messages";
 import { collectRetainedAttachmentIds } from "@/attachments/gc-retention";
 import { getAttachmentStore } from "@/attachments/store";
 import type { AttachmentMetadata, SaveAttachmentInput } from "@/attachments/types";

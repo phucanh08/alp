@@ -3,7 +3,7 @@ import type {
   PluginOpenTabOptions,
   PluginTabLocation,
   PluginTabPlacement,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import {
   revealWorkspaceExplorerEntry,
   buildWorkspaceExplorerStateKey,

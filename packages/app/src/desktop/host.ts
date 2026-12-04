@@ -2,8 +2,8 @@ import { Platform } from "react-native";
 import { getElectronHost } from "@/desktop/electron/host";
 import type { BrowserKeyboardPolicy } from "@/keyboard";
 import type { IdentityColorName } from "@/styles/identity-colors";
-import type { HostTransportSpec } from "@getpaseo/protocol/host-target";
-import type { SessionInboundMessage, SessionOutboundMessage } from "@getpaseo/protocol/messages";
+import type { HostTransportSpec } from "@alp/protocol/host-target";
+import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
 
 type BrowserAutomationExecuteRequest = Extract<
   SessionOutboundMessage,

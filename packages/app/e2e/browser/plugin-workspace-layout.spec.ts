@@ -77,7 +77,7 @@ async function withPluginInstalled(directory: string, run: () => Promise<void>):
 }
 
 /** `/open-elsewhere <id>` opens a file in that workspace, then one where the command ran. */
-const OPEN_ELSEWHERE_ENTRY = `import type { PluginClientContext } from "@getpaseo/plugin/client";
+const OPEN_ELSEWHERE_ENTRY = `import type { PluginClientContext } from "@alp/plugin/client";
 
 export default function contribute(client: PluginClientContext) {
   client.addSlashCommand({
@@ -332,7 +332,7 @@ const PARAMS_AND_IDENTITY_ENTRY = `import {
   type PluginWorkspacePanelProps,
   useTabState,
   useWorkspaceLayout,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 

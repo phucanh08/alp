@@ -44,10 +44,9 @@ test("the published schema stays current with the daemon's configuration schema"
     io: "input",
   });
   generated.title = "PaseoConfigV1";
-  expect(
-    publishedSchema,
-    "Run npm run generate:config-schema --workspace=@getpaseo/server",
-  ).toEqual(generated);
+  expect(publishedSchema, "Run npm run generate:config-schema --workspace=@alp/server").toEqual(
+    generated,
+  );
 });
 
 test("editors retain trustedProxies help and mark deprecated serviceProxy fields", () => {

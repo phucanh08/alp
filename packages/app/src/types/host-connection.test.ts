@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultHostAppearance } from "@/hosts/appearance";
-import { parseHostTarget } from "@getpaseo/protocol/host-target";
+import { parseHostTarget } from "@alp/protocol/host-target";
 import {
   createRemoteSshHostConnection,
   hostConnectionUri,

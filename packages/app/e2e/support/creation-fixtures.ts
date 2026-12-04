@@ -168,7 +168,7 @@ export default function contribute(server) {
       );
       await writeFile(
         path.join(directory, "index.client.tsx"),
-        `import { useComposer } from "@getpaseo/plugin/client";
+        `import { useComposer } from "@alp/plugin/client";
 
 function Holder() {
   globalThis.metadataComposer = useComposer();

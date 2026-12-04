@@ -59,7 +59,7 @@ export function RemoteTerminalPane() {
         npm run dev
       </div>
       <div> </div>
-      <div className="text-mock-fg-muted">&gt; @getpaseo/website dev</div>
+      <div className="text-mock-fg-muted">&gt; @alp/website dev</div>
       <div className="text-mock-fg-muted">&gt; vite</div>
       <div> </div>
       <div>

@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { View, Text, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
-import type { HighlightToken } from "@getpaseo/highlight";
+import type { HighlightToken } from "@alp/highlight";
 import { BlockCopyButton } from "@/components/markdown/block-copy-button";
 import { isNative, isWeb } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -23,7 +23,7 @@ interface HighlightedCodeBlockProps {
 }
 
 // Fence info strings ("```ts", "```typescript", "```ts {1,3}") map to the
-// extension-based parser table in @getpaseo/highlight. Aliases here only
+// extension-based parser table in @alp/highlight. Aliases here only
 // cover names that don't already match an extension key in parsers.ts.
 const LANGUAGE_ALIASES: Record<string, string> = {
   typescript: "ts",

@@ -27,4 +27,4 @@ exec cross-env \
   APP_VARIANT=development \
   EXPO_PUBLIC_PASEO_DEV_BUILD_LABEL="$DEV_BUILD_LABEL" \
   EXPO_PUBLIC_LOCAL_DAEMON="$DAEMON_ENDPOINT" \
-  npm run start:expo --workspace=@getpaseo/app -- --port "$EXPO_PORT"
+  npm run start:expo --workspace=@alp/app -- --port "$EXPO_PORT"

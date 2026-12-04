@@ -6,8 +6,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationPreferences,
-} from "@getpaseo/protocol/notification-preferences";
-import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
+} from "@alp/protocol/notification-preferences";
+import type { SessionOutboundMessage } from "@alp/protocol/messages";
 import { PRESENCE_THRESHOLD_MS } from "../agent-attention-policy.js";
 import { resolveDaemonVersion } from "../daemon-version.js";
 import { createPushNotifications, type PushPayload } from "../push/index.js";
@@ -32,11 +32,11 @@ async function writeNotificationPlugin(pluginId: string): Promise<string> {
   );
   await writeFile(
     path.join(dir, "index.server.ts"),
-    `import { defineRpc } from "@getpaseo/plugin";
+    `import { defineRpc } from "@alp/plugin";
 import type {
   PluginNotificationSendInput,
   PluginServerContext,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 import { z } from "zod";
 
 const sendRpc = defineRpc({

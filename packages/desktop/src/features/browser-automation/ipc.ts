@@ -1,9 +1,9 @@
 import { ipcMain, nativeImage } from "electron";
-import { BrowserAutomationExecuteRequestSchema } from "@getpaseo/protocol/browser-automation/rpc-schemas";
+import { BrowserAutomationExecuteRequestSchema } from "@alp/protocol/browser-automation/rpc-schemas";
 import type {
   BrowserAutomationConsoleLogEntry,
   BrowserAutomationDialogEvent,
-} from "@getpaseo/protocol/browser-automation/rpc-schemas";
+} from "@alp/protocol/browser-automation/rpc-schemas";
 import type {
   AutomationExecutionContext,
   BrowserRegistry,

@@ -1,5 +1,5 @@
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
+import type { SessionOutboundMessage } from "@alp/protocol/messages";
 import type { QueryClient } from "@tanstack/react-query";
 import type { SettingsDeps } from "@/hooks/use-settings/storage";
 

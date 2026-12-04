@@ -1,6 +1,6 @@
-import type { PluginTheme } from "@getpaseo/plugin";
-import { type PluginScreenProps, usePaseo } from "@getpaseo/plugin/client";
-import { AgentChat, type AgentChatComposer } from "@getpaseo/plugin/client/ui";
+import type { PluginTheme } from "@alp/plugin";
+import { type PluginScreenProps, usePaseo } from "@alp/plugin/client";
+import { AgentChat, type AgentChatComposer } from "@alp/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";

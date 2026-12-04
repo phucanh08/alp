@@ -10,7 +10,7 @@ import { approveClientPluginsInUi } from "./plugin-execution-approval";
 import { pluginRequirements } from "./plugin-fixture";
 
 const id = "host-clients";
-const source = `import { useHosts, getPaseoClient, usePaseo } from "@getpaseo/plugin/client";
+const source = `import { useHosts, getPaseoClient, usePaseo } from "@alp/plugin/client";
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
 export default function contribute(plugin) {

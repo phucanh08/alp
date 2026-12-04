@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
-import type { JsonValue } from "@getpaseo/protocol/agent-types";
-import type { CheckoutWorktree } from "@getpaseo/protocol/messages";
+import type { JsonValue } from "@alp/protocol/agent-types";
+import type { CheckoutWorktree } from "@alp/protocol/messages";
 import { applyMetadataPatch } from "@/composer/draft/metadata";
 import {
   branchNameFromRef,

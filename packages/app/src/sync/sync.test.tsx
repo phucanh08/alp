@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { AgentQueueCollection } from "@getpaseo/client";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { AgentQueueCollection } from "@alp/client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, test } from "vitest";

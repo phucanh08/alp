@@ -207,8 +207,8 @@ function Download() {
           <PlatformRow icon={TerminalIcon} label="npm">
             <CodeBlock size="sm">
               {onBeta
-                ? "npm install -g @getpaseo/cli@beta && paseo"
-                : "npm install -g @getpaseo/cli && paseo"}
+                ? "npm install -g @alp/cli@beta && paseo"
+                : "npm install -g @alp/cli && paseo"}
             </CodeBlock>
           </PlatformRow>
 

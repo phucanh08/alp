@@ -1,6 +1,6 @@
-import { AgentQueueCollection, type PaseoAgentQueueItem, type SyncStatus } from "@getpaseo/client";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { ActiveTurnBehavior } from "@getpaseo/protocol/messages";
+import { AgentQueueCollection, type PaseoAgentQueueItem, type SyncStatus } from "@alp/client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
+import type { ActiveTurnBehavior } from "@alp/protocol/messages";
 import {
   createHostSyncStore,
   type HostSyncConnection,

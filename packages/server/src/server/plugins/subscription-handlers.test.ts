@@ -1,7 +1,7 @@
-import { defineSubscription } from "@getpaseo/plugin";
-import { subscribePluginRpc } from "@getpaseo/plugin/client/host";
-import type { PluginSubscriptionContext } from "@getpaseo/plugin/server";
-import type { PaseoApi } from "@getpaseo/client";
+import { defineSubscription } from "@alp/plugin";
+import { subscribePluginRpc } from "@alp/plugin/client/host";
+import type { PluginSubscriptionContext } from "@alp/plugin/server";
+import type { PaseoApi } from "@alp/client";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import type { PluginProcessMessage } from "./plugin-process-protocol.js";

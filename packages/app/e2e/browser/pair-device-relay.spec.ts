@@ -1,4 +1,4 @@
-import { createHostClient } from "@getpaseo/client/node";
+import { createHostClient } from "@alp/client/node";
 import { expect } from "@playwright/test";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
 import {

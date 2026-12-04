@@ -5,7 +5,7 @@
       "node ./scripts/seed-ios-native-cache.mjs",
       "node ./scripts/seed-worktree-dev-state.mjs",
       "npm run build:server",
-      "npm run build --workspace=@getpaseo/expo-two-way-audio"
+      "npm run build --workspace=@alp/expo-two-way-audio"
     ]
   },
   "scripts": {

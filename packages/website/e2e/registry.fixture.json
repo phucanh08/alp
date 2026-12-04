@@ -548,7 +548,7 @@
             "id": "cap.lifecycle",
             "label": "Workspace lifecycle hooks",
             "summary": "Hooks into Paseo branch-off worktree creation to verify clean base branches.",
-            "details": "Registers onBeforeWorktreeCreate via @getpaseo/plugin/server."
+            "details": "Registers onBeforeWorktreeCreate via @alp/plugin/server."
           }
         ]
       },

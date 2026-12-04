@@ -6,7 +6,7 @@ import net from "node:net";
 import { createHash } from "node:crypto";
 import stripAnsi from "strip-ansi";
 import pLimit from "p-limit";
-import { execCommand } from "@getpaseo/plugin/server";
+import { execCommand } from "@alp/plugin/server";
 import {
   buildStringCommandShellInvocation,
   createStringCommandShellEnv,
@@ -21,8 +21,8 @@ export {
   PaseoConfigSchema,
   type PaseoConfig,
   type PaseoConfigRaw,
-} from "@getpaseo/protocol/paseo-config-schema";
-import { type PaseoConfig } from "@getpaseo/protocol/paseo-config-schema";
+} from "@alp/protocol/paseo-config-schema";
+import { type PaseoConfig } from "@alp/protocol/paseo-config-schema";
 import {
   createPaseoWorktreeChangeRequestHint,
   hasPaseoWorktreeMetadata,
@@ -59,7 +59,7 @@ import { terminateWithTreeKill } from "./tree-kill.js";
 import { validateWorktreePath } from "./worktree-path.js";
 import type { PluginWorktreeManagerRuntime } from "../server/plugins/runtime.js";
 
-export { slugify, validateBranchSlug } from "@getpaseo/protocol/branch-slug";
+export { slugify, validateBranchSlug } from "@alp/protocol/branch-slug";
 
 const READ_ONLY_GIT_ENV = {
   GIT_OPTIONAL_LOCKS: "0",

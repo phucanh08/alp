@@ -11,8 +11,8 @@ import {
   NetworkTunnelCodecError,
   type DecodedNetworkTunnelFrame,
   type NetworkTunnelFrame,
-} from "@getpaseo/protocol/network-tunnel";
-import type { WSTunnelReadyMessage } from "@getpaseo/protocol/messages";
+} from "@alp/protocol/network-tunnel";
+import type { WSTunnelReadyMessage } from "@alp/protocol/messages";
 import { sendBoundedPhysicalFrame } from "../../websocket/physical-socket.js";
 import {
   resolveAndValidateTunnelDestination,

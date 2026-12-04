@@ -1,5 +1,5 @@
 import { readTerminalState } from "./test-utils/terminal-state.js";
-import type { TerminalState } from "@getpaseo/protocol/messages";
+import type { TerminalState } from "@alp/protocol/messages";
 // POSIX-only: node-pty + POSIX shell assertions
 /* eslint-disable max-nested-callbacks */
 import { describe, it, expect, afterEach } from "vitest";
@@ -739,7 +739,7 @@ describe.skipIf(isPlatform("win32"))("terminal POSIX-only", () => {
         fakeAppRoot,
         "app.asar",
         "node_modules",
-        "@getpaseo",
+        "@alp",
         "server",
         "dist",
         "server",
@@ -751,7 +751,7 @@ describe.skipIf(isPlatform("win32"))("terminal POSIX-only", () => {
         fakeAppRoot,
         "app.asar.unpacked",
         "node_modules",
-        "@getpaseo",
+        "@alp",
         "server",
         "dist",
         "server",

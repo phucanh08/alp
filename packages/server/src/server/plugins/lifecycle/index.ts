@@ -1,8 +1,5 @@
-import { validateBranchSlug } from "@getpaseo/protocol/branch-slug";
-import {
-  createLifecycleRegistration,
-  pluginHookRegistry,
-} from "@getpaseo/plugin/internal/lifecycle";
+import { validateBranchSlug } from "@alp/protocol/branch-slug";
+import { createLifecycleRegistration, pluginHookRegistry } from "@alp/plugin/internal/lifecycle";
 import { isAbsolute } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -11,24 +8,20 @@ import {
   type SessionOpenWireRequest,
   type PluginAgentTools,
 } from "../agent-tools.js";
-import type { AgentToolDefinition } from "@getpaseo/plugin/server";
+import type { AgentToolDefinition } from "@alp/plugin/server";
 import type { AgentStreamEvent } from "../../agent/agent-sdk-types.js";
 import { z } from "zod";
-import type { JsonValue } from "@getpaseo/protocol/agent-types";
-import { CreateAgentRequestMessageSchema } from "@getpaseo/protocol/messages";
+import type { JsonValue } from "@alp/protocol/agent-types";
+import { CreateAgentRequestMessageSchema } from "@alp/protocol/messages";
 import type {
   PluginHookAgent,
   PluginHookPayload,
   PluginHookContext,
   PluginLifecycleRegistration,
-} from "@getpaseo/plugin/server";
-import { PARENT_AGENT_ID_LABEL } from "@getpaseo/protocol/agent-labels";
-import type {
-  PluginHookRequests,
-  PluginHookWorkspace,
-  PluginHookEvents,
-} from "@getpaseo/plugin/server";
-import { WorkspaceCreateRequestSchema } from "@getpaseo/protocol/messages";
+} from "@alp/plugin/server";
+import { PARENT_AGENT_ID_LABEL } from "@alp/protocol/agent-labels";
+import type { PluginHookRequests, PluginHookWorkspace, PluginHookEvents } from "@alp/plugin/server";
+import { WorkspaceCreateRequestSchema } from "@alp/protocol/messages";
 import type { PersistedWorkspaceRecord } from "../../workspace-registry.js";
 
 export type PluginWireBeforeRequests = Omit<PluginHookRequests, "agent.open.before"> & {

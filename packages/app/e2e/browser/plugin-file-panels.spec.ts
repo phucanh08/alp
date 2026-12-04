@@ -24,9 +24,9 @@ import {
   useFileUrl,
   usePaseo,
   useWorkspace,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { DocumentFrame, Loading } from "@getpaseo/plugin/client/ui";
+import { DocumentFrame, Loading } from "@alp/plugin/client/ui";
 function FileDetailsScreen({ params }) {
   return <View><Text>File screen: {params.file}</Text></View>;
 }

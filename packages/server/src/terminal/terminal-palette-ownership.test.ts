@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { TerminalDefaultColors } from "@getpaseo/protocol/messages";
+import type { TerminalDefaultColors } from "@alp/protocol/messages";
 import type { ClientMessage, TerminalSession } from "./terminal.js";
 import {
   applyTerminalPalette,

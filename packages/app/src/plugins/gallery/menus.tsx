@@ -21,13 +21,13 @@ import {
   ShieldOff,
   Trash2,
 } from "lucide-react-native";
-import type { PluginListItem, PluginLogEntry } from "@getpaseo/protocol/messages";
+import type { PluginListItem, PluginLogEntry } from "@alp/protocol/messages";
 import {
   pluginReportBugUrl,
   pluginSafeHttpsUrl,
   pluginSafeLinks,
   type PluginListing,
-} from "@getpaseo/protocol/plugin-registry";
+} from "@alp/protocol/plugin-registry";
 import {
   AdaptiveModalSheet,
   SheetHeaderIconButton,

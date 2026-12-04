@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { supportsUsageReports } from "@getpaseo/client/internal/daemon-client";
+import { supportsUsageReports } from "@alp/client/internal/daemon-client";
 import { useCallback, useEffect, useMemo } from "react";
-import { UsageReportChangedStatusPayloadSchema } from "@getpaseo/protocol/messages";
+import { UsageReportChangedStatusPayloadSchema } from "@alp/protocol/messages";
 import {
   skipToken,
   useMutation,

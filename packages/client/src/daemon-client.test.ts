@@ -18,19 +18,19 @@ import {
   type PluginClientBundleStore,
 } from "./daemon-client";
 import { createHostChannelTransport } from "./hosts/index.js";
-import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
-import { ChunkedTransport } from "@getpaseo/protocol/chunked-transport";
-import { BROWSER_AUTOMATION_COMMAND_NAMES } from "@getpaseo/protocol/browser-automation/rpc-schemas";
+import { CLIENT_CAPS } from "@alp/protocol/client-capabilities";
+import { ChunkedTransport } from "@alp/protocol/chunked-transport";
+import { BROWSER_AUTOMATION_COMMAND_NAMES } from "@alp/protocol/browser-automation/rpc-schemas";
 import {
   decodeFileTransferFrame,
   encodeFileTransferFrame,
   FileTransferOpcode,
-} from "@getpaseo/protocol/binary-frames/index";
+} from "@alp/protocol/binary-frames/index";
 import {
   encodeTerminalSnapshotPayload,
   encodeTerminalStreamFrame,
   TerminalStreamOpcode,
-} from "@getpaseo/protocol/terminal-stream-protocol";
+} from "@alp/protocol/terminal-stream-protocol";
 
 expectTypeOf<"getGitDiff" extends keyof DaemonClient ? true : false>().toEqualTypeOf<false>();
 expectTypeOf<
@@ -10252,7 +10252,7 @@ import {
   openDaemonSecureChannel,
   type SecureChannel,
   type Transport as RelayWire,
-} from "@getpaseo/relay/e2ee";
+} from "@alp/relay/e2ee";
 
 /**
  * An in-memory socket pair: the client side is a DaemonTransport, the daemon

@@ -3,8 +3,8 @@ import { getPluginClientApi } from "./client-state/api";
 import { filePanelTitle } from "@/file-panels/choice/presentation";
 import { i18n } from "@/i18n/i18next";
 import { createPluginHosts } from "./hosts";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { PaseoApi } from "@getpaseo/client";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
+import type { PaseoApi } from "@alp/client";
 import { expect, test } from "vitest";
 import { PluginRegistry } from "./registry";
 
@@ -31,7 +31,7 @@ function observingClient() {
 }
 
 function registry(
-  localeSource: import("@getpaseo/plugin/client/host").PluginLocaleSource = {
+  localeSource: import("@alp/plugin/client/host").PluginLocaleSource = {
     getLocale: () => "en",
     subscribe: () => () => {},
   },
@@ -180,7 +180,7 @@ test("locale snapshots preserve installation state and observations, then releas
   const translated = {
     ...catalog("notes"),
     clientBundle: `(function(require) {
-    const {defineTranslations} = require("@getpaseo/plugin/client");
+    const {defineTranslations} = require("@alp/plugin/client");
     const messages = defineTranslations({resources:{en:{title:"Notes"},"zh-CN":{title:"笔记"}}});
     return {default(plugin) {
       plugin.paseo.observeEvents(["notes"]);
@@ -207,7 +207,7 @@ test("locale snapshots preserve installation state and observations, then releas
   expect(before.locale).toBe("en");
   expect(
     before.i18n.resolve(
-      before.surfaces[0].title as import("@getpaseo/plugin/client").PluginText,
+      before.surfaces[0].title as import("@alp/plugin/client").PluginText,
       before.locale,
     ),
   ).toBe("Notes");
@@ -220,7 +220,7 @@ test("locale snapshots preserve installation state and observations, then releas
   expect(after.filePanels[0].Component).toBe(before.filePanels[0].Component);
   expect(
     after.i18n.resolve(
-      after.surfaces[0].title as import("@getpaseo/plugin/client").PluginText,
+      after.surfaces[0].title as import("@alp/plugin/client").PluginText,
       after.locale,
     ),
   ).toBe("笔记");

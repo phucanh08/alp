@@ -1,6 +1,6 @@
-import type { AgentAddress } from "@getpaseo/protocol/addresses";
-import { getParentAddressFromLabels } from "@getpaseo/protocol/agent-labels";
-import type { ProviderOptions } from "@getpaseo/protocol/agent-types";
+import type { AgentAddress } from "@alp/protocol/addresses";
+import { getParentAddressFromLabels } from "@alp/protocol/agent-labels";
+import type { ProviderOptions } from "@alp/protocol/agent-types";
 
 import type { AgentManager, ManagedAgent } from "./agent-manager.js";
 import type { AgentMode, AgentOptionControl, AgentProvider } from "./agent-sdk-types.js";

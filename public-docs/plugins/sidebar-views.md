@@ -16,12 +16,8 @@ to try projects, task-based agents, nested agents and label folders.
 ## Register a view
 
 ```tsx
-import type {
-  PluginClientContext,
-  PluginSidebarViewProps,
-  WorkspaceRef,
-} from "@getpaseo/plugin/client";
-import { useWorkspaces, useWorkspace } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginSidebarViewProps, WorkspaceRef } from "@alp/plugin/client";
+import { useWorkspaces, useWorkspace } from "@alp/plugin/client";
 import { Pressable, ScrollView, Text } from "react-native";
 
 function WorkspaceRow({

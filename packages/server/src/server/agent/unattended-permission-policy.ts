@@ -1,4 +1,4 @@
-import { getParentAgentIdFromLabels } from "@getpaseo/protocol/agent-labels";
+import { getParentAgentIdFromLabels } from "@alp/protocol/agent-labels";
 import type { AgentOwner } from "./agent-owner.js";
 import type { AgentPermissionResponse } from "./agent-sdk-types.js";
 

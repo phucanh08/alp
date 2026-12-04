@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import type { z } from "zod";
-import { pluginOverviewUrl } from "@getpaseo/protocol/plugin-overview";
+import { pluginOverviewUrl } from "@alp/protocol/plugin-overview";
 import {
   pluginAuthorCount,
   pluginFundingLinks,
@@ -13,8 +13,8 @@ import {
   selectRelatedPlugins,
   type PublishedPluginDetailSchema,
   type PublishedPluginSchema,
-} from "@getpaseo/protocol/plugin-registry";
-import { scoreTextFields } from "@getpaseo/protocol/search/text-match";
+} from "@alp/protocol/plugin-registry";
+import { scoreTextFields } from "@alp/protocol/search/text-match";
 import { DEFAULT_LOCALE, type Locale } from "~/i18n";
 import type { LocalizedMarkdown } from "~/markdown-content";
 import { CATEGORIES, type CategorySlug } from "./categories";

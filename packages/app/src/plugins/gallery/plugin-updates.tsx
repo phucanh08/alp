@@ -13,7 +13,7 @@ import {
   type PluginListing,
   type PluginListingDetail,
   type PluginRevision,
-} from "@getpaseo/protocol/plugin-registry";
+} from "@alp/protocol/plugin-registry";
 import { SettingsCard } from "@/components/settings";
 import { ExternalLink } from "@/components/ui/external-link";
 import { mutedIconColorMapping } from "@/components/ui/icon-color";

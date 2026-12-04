@@ -1,4 +1,4 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 import { DiffPanel } from "./client/diff-panel";
 
 export default function contribute(client: PluginClientContext) {

@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import type { AgentProvider, ProviderOptions } from "@getpaseo/protocol/agent-types";
-import type { AgentConfigApply, QueuedProviderSwitch } from "@getpaseo/protocol/messages";
+import type { AgentProvider, ProviderOptions } from "@alp/protocol/agent-types";
+import type { AgentConfigApply, QueuedProviderSwitch } from "@alp/protocol/messages";
 
 export interface StagedProviderSwitch {
   provider: AgentProvider;

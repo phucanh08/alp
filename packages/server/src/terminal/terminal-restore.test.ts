@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import {
-  TerminalStreamOpcode,
-  decodeTerminalStreamFrame,
-} from "@getpaseo/protocol/binary-frames/index";
+import { TerminalStreamOpcode, decodeTerminalStreamFrame } from "@alp/protocol/binary-frames/index";
 import {
   createTerminalRestoreDelivery,
   encodeTerminalRestoreFrame,

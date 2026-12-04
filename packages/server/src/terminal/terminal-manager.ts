@@ -14,9 +14,9 @@ import { type CaptureTerminalLinesResult } from "./terminal-capture.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { resolve, sep } from "node:path";
 import { assertAbsolutePath, isSameOrDescendantPath } from "../server/path-utils.js";
-import type { TerminalDefaultColors } from "@getpaseo/protocol/messages";
-import type { TerminalActivity, TerminalActivityState } from "@getpaseo/protocol/terminal-activity";
-import { deriveTerminalActivityStatusBucket } from "@getpaseo/protocol/terminal-activity";
+import type { TerminalDefaultColors } from "@alp/protocol/messages";
+import type { TerminalActivity, TerminalActivityState } from "@alp/protocol/terminal-activity";
+import { deriveTerminalActivityStatusBucket } from "@alp/protocol/terminal-activity";
 
 export interface TerminalListItem {
   id: string;

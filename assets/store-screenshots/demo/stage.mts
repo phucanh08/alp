@@ -305,7 +305,7 @@ async function main(): Promise<void> {
           name: "Bash",
           detail: {
             type: "shell",
-            command: "npm run test --workspace=@getpaseo/app -- i18n",
+            command: "npm run test --workspace=@alp/app -- i18n",
             output: "Test Files  3 passed (3)\n     Tests  41 passed (41)\n",
             exitCode: 0,
           },

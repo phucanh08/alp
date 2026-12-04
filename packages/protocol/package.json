@@ -1,5 +1,5 @@
 {
-  "name": "@getpaseo/protocol",
+  "name": "@alp/protocol",
   "version": "0.19.1",
   "description": "Paseo shared protocol schemas and wire types",
   "license": "Apache-2.0",

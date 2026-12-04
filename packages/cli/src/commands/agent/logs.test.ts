@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
-import type {
-  DaemonClient,
-  FetchAgentTimelinePayload,
-} from "@getpaseo/client/internal/daemon-client";
+import type { AgentTimelineItem } from "@alp/protocol/agent-types";
+import type { DaemonClient, FetchAgentTimelinePayload } from "@alp/client/internal/daemon-client";
 import {
   createFollowJsonWriter,
   createFollowTranscriptWriter,

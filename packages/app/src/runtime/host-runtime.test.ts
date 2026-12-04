@@ -9,16 +9,16 @@ import type {
   ConnectionState,
   FetchAgentsEntry,
   FetchAgentsOptions,
-} from "@getpaseo/client/internal/daemon-client";
+} from "@alp/client/internal/daemon-client";
 import {
   DaemonAuthenticationError,
   DaemonHelloRejectedError,
   type DaemonHelloRejection,
-} from "@getpaseo/client/internal/daemon-client";
-import type { HostDirectory } from "@getpaseo/protocol/hosts";
-import type { ConnectionOffer } from "@getpaseo/protocol/connection-offer";
-import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
-import type { AgentPermissionRequest } from "@getpaseo/protocol/agent-types";
+} from "@alp/client/internal/daemon-client";
+import type { HostDirectory } from "@alp/protocol/hosts";
+import type { ConnectionOffer } from "@alp/protocol/connection-offer";
+import type { SessionOutboundMessage } from "@alp/protocol/messages";
+import type { AgentPermissionRequest } from "@alp/protocol/agent-types";
 import type { HostConnection, HostProfile } from "@/types/host-connection";
 import { defaultHostAppearance } from "@/hosts/appearance";
 import { useSessionStore, type Agent } from "@/stores/session-store";

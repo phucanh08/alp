@@ -18,8 +18,8 @@ const COMPACT = { width: 390, height: 844 };
 function pluginSource(workspaceId: string, agentId: string): string {
   return `import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { useWorkspace } from "@getpaseo/plugin/client";
-import { ComposerPill } from "@getpaseo/plugin/client/ui";
+import { useWorkspace } from "@alp/plugin/client";
+import { ComposerPill } from "@alp/plugin/client/ui";
 
 function InboxScreen({ theme, params }) {
   return (

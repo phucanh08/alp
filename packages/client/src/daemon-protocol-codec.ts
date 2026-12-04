@@ -11,8 +11,8 @@ import type {
   SessionInboundMessage,
   ShutdownRequestedStatusPayloadSchema,
   WSOutboundMessage,
-} from "@getpaseo/protocol/messages";
-import type { WirePath } from "@getpaseo/protocol/validation/unknown-variants";
+} from "@alp/protocol/messages";
+import type { WirePath } from "@alp/protocol/validation/unknown-variants";
 
 export type OutboundValidationResult =
   /** `skipped`: paths of list elements dropped because their variant is unknown to this client. */

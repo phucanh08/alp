@@ -45,16 +45,16 @@ import { formatDuration, formatMessageTimestamp } from "@/utils/time";
 import { resolveToolCallIcon } from "@/utils/tool-call-icon";
 import { useToolCallExpanded } from "@/tool-calls/expansion-context";
 import { useTargetAgentTitle } from "@/tool-calls/use-target-agent-title";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { AgentMessage } from "@getpaseo/protocol/agent-message";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
+import type { AgentMessage } from "@alp/protocol/agent-message";
 import type {
   AgentCapabilityFlags,
   AgentMetric,
   AgentProvider,
   ProviderSwitchContextSummary,
   ToolCallDetail,
-} from "@getpaseo/protocol/agent-types";
-import type { AgentAttachment } from "@getpaseo/protocol/messages";
+} from "@alp/protocol/agent-types";
+import type { AgentAttachment } from "@alp/protocol/messages";
 import {
   ArrowRightLeft,
   Check,

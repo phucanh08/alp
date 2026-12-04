@@ -1,4 +1,4 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext } from "@alp/plugin/client";
 
 /** `/aside <message>` asks a child agent, whose chat opens as a tab in the Explorer. */
 export function addAsideCommand(client: PluginClientContext) {

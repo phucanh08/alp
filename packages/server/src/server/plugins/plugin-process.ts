@@ -9,12 +9,12 @@ import {
   type PluginProcessRequest,
   type PluginTunnelProviderMetadata,
 } from "./plugin-process-protocol.js";
-import type { UsageSourceRegistration } from "@getpaseo/plugin/server/usage";
+import type { UsageSourceRegistration } from "@alp/plugin/server/usage";
 import type {
   SettingsDefinition,
   PluginRpcContract,
   PluginSubscriptionContract,
-} from "@getpaseo/plugin";
+} from "@alp/plugin";
 import type {
   PluginHandlerContext,
   PluginNotificationSendInput,
@@ -27,9 +27,9 @@ import type {
   PluginWorktreeRestoreRequest,
   TunnelProviderRegistration,
   WorktreeManagerRegistration,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 import { randomUUID } from "node:crypto";
-import { assertPluginWireValue } from "@getpaseo/protocol/binary-frames/index";
+import { assertPluginWireValue } from "@alp/protocol/binary-frames/index";
 import {
   PluginSubscriptionHandlers,
   type PluginSubscriptionHandler,
@@ -46,9 +46,9 @@ import {
   ProviderUpdateCheckSchema,
   ProviderUpdateReportSchema,
   ProviderUpdateResultSchema,
-} from "@getpaseo/plugin/server/provider";
-import { createPaseoApi, type PaseoApi } from "@getpaseo/client";
-import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+} from "@alp/plugin/server/provider";
+import { createPaseoApi, type PaseoApi } from "@alp/client";
+import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { createPluginDaemonTransportFactory } from "./daemon-transport.js";
 import { createPluginClientId } from "./plugin-session-identity.js";
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { WorkspaceDescriptorPayload } from "@getpaseo/protocol/messages";
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
+import type { WorkspaceDescriptorPayload } from "@alp/protocol/messages";
 
 import {
   normalizeWorkspaceDescriptor,

@@ -1,7 +1,4 @@
-import type {
-  PluginWorktreeCreateInput,
-  PluginWorktreeCreateRequest,
-} from "@getpaseo/plugin/server";
+import type { PluginWorktreeCreateInput, PluginWorktreeCreateRequest } from "@alp/plugin/server";
 import type { PluginLifecycle } from "./plugins/lifecycle/index.js";
 import type { PluginWorktreeManagerRuntime } from "./plugins/runtime.js";
 import { createNameId } from "mnemonic-id";
@@ -25,7 +22,7 @@ import {
   type WorktreeCreationIntent,
   worktreeUntrustedSource,
 } from "./resolve-worktree-creation-intent.js";
-import type { ChangeRequestCheckoutSource, FirstAgentContext } from "@getpaseo/protocol/messages";
+import type { ChangeRequestCheckoutSource, FirstAgentContext } from "@alp/protocol/messages";
 import type { WorkspaceGitService } from "./workspace-git-service.js";
 import { runWithRepositoryRoot } from "../utils/git-repository-discovery.js";
 import { runGitCommand, runWithGitCommandPriority } from "../utils/run-git-command.js";

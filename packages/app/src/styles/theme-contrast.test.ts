@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PluginThemeContribution } from "@getpaseo/plugin";
+import type { PluginThemeContribution } from "@alp/plugin";
 import { buildPluginTheme } from "@/plugins/themes";
 import { contrastRatio, mixHexColors } from "@/utils/color";
 import { THEME_OPTIONS, type Theme } from "./theme";

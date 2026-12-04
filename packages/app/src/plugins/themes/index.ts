@@ -1,8 +1,8 @@
-import type { PluginMessage } from "@getpaseo/plugin/client";
-import { isPluginMessage } from "@getpaseo/plugin/client/host";
+import type { PluginMessage } from "@alp/plugin/client";
+import { isPluginMessage } from "@alp/plugin/client/host";
 import { useMemo } from "react";
 import { z } from "zod";
-import { HexColorSchema } from "@getpaseo/protocol/messages";
+import { HexColorSchema } from "@alp/protocol/messages";
 import type { PluginThemeContribution } from "../types";
 import { useHostFeatureMap } from "@/runtime/host-features";
 import {

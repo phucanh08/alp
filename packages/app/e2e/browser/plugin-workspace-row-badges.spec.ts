@@ -17,7 +17,7 @@ import {
 const PLUGIN_ID = "row-badges-e2e";
 const TITLE = "Badge host workspace";
 
-const PLUGIN_SOURCE = `import { WorkspaceRowBadge } from "@getpaseo/plugin/client/ui";
+const PLUGIN_SOURCE = `import { WorkspaceRowBadge } from "@alp/plugin/client/ui";
 
 function Review() {
   return <WorkspaceRowBadge icon="Eye" label="In review" tone="warning" />;

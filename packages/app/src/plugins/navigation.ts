@@ -5,7 +5,7 @@ import type {
   PluginOpenScreenInput,
   PluginPanelLocation,
   PluginScreenParams,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { pluginScreensHostKey, rememberPluginContributionHost } from "./contribution-host";

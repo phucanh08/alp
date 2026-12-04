@@ -10,16 +10,16 @@ import type {
   ProviderSwitchContextSummary,
   ProviderSwitchTimelineItem,
   ToolPolicy,
-} from "@getpaseo/protocol/agent-types";
-import type { AgentMessage } from "@getpaseo/protocol/agent-message";
-import type { AgentAttachment, ProviderInstallationInspection } from "@getpaseo/protocol/messages";
+} from "@alp/protocol/agent-types";
+import type { AgentMessage } from "@alp/protocol/agent-message";
+import type { AgentAttachment, ProviderInstallationInspection } from "@alp/protocol/messages";
 import type {
   ProviderCatalogRefreshMode,
   ProviderInspection,
   ProviderUpdateCheck,
   ProviderUpdateReport,
   ProviderUpdateResult,
-} from "@getpaseo/plugin/server/provider";
+} from "@alp/plugin/server/provider";
 import type { PaseoToolCatalog } from "./tools/types.js";
 
 export type {
@@ -532,8 +532,8 @@ export type AgentStreamEvent =
       provider: AgentProvider;
       /** The usage source whose report the windows belong to. */
       sourceId: string;
-      windows: import("@getpaseo/plugin/server/usage").UsageWindow[];
-      balances?: import("@getpaseo/plugin/server/usage").UsageBalance[];
+      windows: import("@alp/plugin/server/usage").UsageWindow[];
+      balances?: import("@alp/plugin/server/usage").UsageBalance[];
       planLabel?: string;
     };
 
@@ -814,7 +814,7 @@ export interface AgentPermissionResult {
 }
 
 export interface AgentUsageSession {
-  launch?: import("@getpaseo/plugin/server/provider").ProviderLaunch;
+  launch?: import("@alp/plugin/server/provider").ProviderLaunch;
   provider: string;
   model?: string;
   env: Record<string, string>;
@@ -832,7 +832,7 @@ export interface ProviderUsageEnvironment {
   /** Keys explicitly configured in the provider's own `env` override, when known. */
   configuredEnvKeys?: readonly string[];
   /** Resolved command/args for the provider, used daemon-side to suppress wrapper disk fallback. */
-  launch?: Pick<import("@getpaseo/plugin/server/provider").ProviderLaunch, "command" | "args">;
+  launch?: Pick<import("@alp/plugin/server/provider").ProviderLaunch, "command" | "args">;
 }
 
 export interface AgentSession {
@@ -1008,9 +1008,7 @@ export type AgentClientAvailability =
   | { status: "error"; message: string };
 
 export interface AgentClient {
-  resolveUsageLaunch?(): Promise<
-    import("@getpaseo/plugin/server/provider").ProviderLaunch | undefined
-  >;
+  resolveUsageLaunch?(): Promise<import("@alp/plugin/server/provider").ProviderLaunch | undefined>;
   readonly provider: AgentProvider;
   readonly capabilities: AgentCapabilityFlags;
   /** How ProviderSnapshotManager schedules and caches catalog discovery for this client. */

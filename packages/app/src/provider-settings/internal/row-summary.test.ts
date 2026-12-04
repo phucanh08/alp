@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ProviderInstallationUpdate } from "@getpaseo/protocol/messages";
-import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import type { ProviderInstallationUpdate } from "@alp/protocol/messages";
+import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
 import type { ProviderInstallationRead } from "@/components/provider-installation";
 import { readRowSummary } from "./row-summary";
 

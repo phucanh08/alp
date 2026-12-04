@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
-import type { PluginIcon, PluginScreenParams, PluginScreenProps } from "@getpaseo/plugin/client";
-import type { PluginTheme } from "@getpaseo/plugin";
+import type { PluginIcon, PluginScreenParams, PluginScreenProps } from "@alp/plugin/client";
+import type { PluginTheme } from "@alp/plugin";
 import { X } from "lucide-react-native";
 import { useCallback, useMemo, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";

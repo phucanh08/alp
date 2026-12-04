@@ -1,5 +1,5 @@
 {
-  "name": "@getpaseo/builtin-plugins",
+  "name": "@alp/builtin-plugins",
   "version": "0.19.1",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@getpaseo/plugin": "*",
+    "@alp/plugin": "*",
     "zod": "^4.4.3"
   },
   "devDependencies": {

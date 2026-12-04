@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { AgentTimelineItemPayloadSchema } from "@getpaseo/protocol/messages";
-import { isTimelineTurnTrigger } from "@getpaseo/protocol/timeline-turn";
-import { buildToolCallDisplayModel } from "@getpaseo/protocol/tool-call-display";
+import { AgentTimelineItemPayloadSchema } from "@alp/protocol/messages";
+import { isTimelineTurnTrigger } from "@alp/protocol/timeline-turn";
+import { buildToolCallDisplayModel } from "@alp/protocol/tool-call-display";
 import { describe, expect, test } from "vitest";
 import type { AgentTimelineItem } from "../agent-sdk-types.js";
 import {

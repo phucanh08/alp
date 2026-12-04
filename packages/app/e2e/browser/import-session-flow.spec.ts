@@ -4,7 +4,7 @@ import { copyFile, mkdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TestInfo } from "@playwright/test";
-import type { FetchRecentProviderSessionsRequestMessage } from "@getpaseo/protocol/messages";
+import type { FetchRecentProviderSessionsRequestMessage } from "@alp/protocol/messages";
 import { expect, test, type Page } from "../support/fixtures";
 import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 import { addConnectedHostAndReload } from "../support/helpers/hosts";

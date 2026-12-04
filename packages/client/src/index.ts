@@ -1,11 +1,11 @@
-import { workspaceLabelKey } from "@getpaseo/protocol/workspace-labels";
+import { workspaceLabelKey } from "@alp/protocol/workspace-labels";
 export type { TerminalReplayEvent, TerminalStreamEvent } from "./terminal-stream-router.js";
-import type { AgentAddress } from "@getpaseo/protocol/addresses";
-import { parentAddressLabels } from "@getpaseo/protocol/agent-labels";
-export type { AgentAddress } from "@getpaseo/protocol/addresses";
+import type { AgentAddress } from "@alp/protocol/addresses";
+import { parentAddressLabels } from "@alp/protocol/agent-labels";
+export type { AgentAddress } from "@alp/protocol/addresses";
 import { createHostActions, type PaseoHostActions } from "./hosts/index.js";
 export type { PaseoHostActions } from "./hosts/index.js";
-export type { HostAdd, HostUpdate, HostSummary, HostDirectory } from "@getpaseo/protocol/hosts";
+export type { HostAdd, HostUpdate, HostSummary, HostDirectory } from "@alp/protocol/hosts";
 export type {
   DaemonClientsSnapshot,
   DaemonSessionSummary,
@@ -13,11 +13,11 @@ export type {
   HelloClientInfo,
   HelloClientPlatform,
   WSClientType,
-} from "@getpaseo/protocol/daemon-clients";
+} from "@alp/protocol/daemon-clients";
 import type { OwnedSubscription } from "./connection/index.js";
 export type { OwnedSubscription, SubscriptionObserver } from "./connection/index.js";
 import type { DaemonClientConfig } from "./daemon-client.js";
-import type { AgentPermissionResponse, JsonValue } from "@getpaseo/protocol/agent-types";
+import type { AgentPermissionResponse, JsonValue } from "@alp/protocol/agent-types";
 import type {
   ActiveTurnBehavior,
   AgentSnapshotPayload,
@@ -46,10 +46,10 @@ import type {
   SessionOutboundMessage,
   WorkspaceDescriptorPayload,
   WorkspaceCreateRequest,
-} from "@getpaseo/protocol/messages";
+} from "@alp/protocol/messages";
 import { DaemonClient, type CreateAgentRequestOptions } from "./daemon-client.js";
 export { DaemonRpcError } from "./daemon-client.js";
-export { AgentQueueCollection } from "@getpaseo/protocol/sync/resources";
+export { AgentQueueCollection } from "@alp/protocol/sync/resources";
 export type {
   SyncCollectionDescriptor,
   SyncCursor,
@@ -57,7 +57,7 @@ export type {
   SyncResponseMeta,
   SyncStreamDescriptor,
   SyncUpdatePayload,
-} from "@getpaseo/protocol/sync/descriptor";
+} from "@alp/protocol/sync/descriptor";
 export {
   type CollectionState,
   type PersistedSyncState,
@@ -90,7 +90,7 @@ export type {
   PaseoTerminalCaptureResult,
   PaseoWorkspaceTerminalActions,
 } from "./terminals/index.js";
-import type { PluginTimelineItem } from "@getpaseo/protocol/agent-types";
+import type { PluginTimelineItem } from "@alp/protocol/agent-types";
 import type {
   AgentBackgroundWorkItem,
   AgentQueueItem,

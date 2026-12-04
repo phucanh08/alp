@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { DaemonPermission } from "@getpaseo/protocol/messages";
-import type { ProviderPaseoToolsPolicy } from "@getpaseo/protocol/provider-config";
+import type { DaemonPermission } from "@alp/protocol/messages";
+import type { ProviderPaseoToolsPolicy } from "@alp/protocol/provider-config";
 import type { AgentManager } from "../agent-manager.js";
 import { isPaseoToolEnabled } from "../paseo-tool-policy.js";
 import type { PaseoToolDefinition } from "./types.js";

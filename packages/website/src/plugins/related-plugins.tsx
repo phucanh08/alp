@@ -2,7 +2,7 @@ import {
   pluginKnownReviewStatus,
   pluginReviewTone,
   type PluginMeterTone,
-} from "@getpaseo/protocol/plugin-registry";
+} from "@alp/protocol/plugin-registry";
 import { useTranslation } from "react-i18next";
 import { useLocale, useLocalizePath } from "~/i18n";
 import { InstallCount } from "./install-count";

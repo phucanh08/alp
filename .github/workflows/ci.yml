@@ -103,7 +103,7 @@ jobs:
 
       - name: Run relay tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.relay != 'false') }}
-        run: npm run test --workspace=@getpaseo/relay
+        run: npm run test --workspace=@alp/relay
 
       - name: Build client dependencies
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
@@ -115,19 +115,19 @@ jobs:
 
       - name: Run plugin SDK tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
-        run: npm run test --workspace=@getpaseo/plugin
+        run: npm run test --workspace=@alp/plugin
 
       - name: Run protocol tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
-        run: npm run test --workspace=@getpaseo/protocol
+        run: npm run test --workspace=@alp/protocol
 
       - name: Run client tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
-        run: npm run test --workspace=@getpaseo/client
+        run: npm run test --workspace=@alp/client
 
       - name: Run highlight tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
-        run: npm run test --workspace=@getpaseo/highlight
+        run: npm run test --workspace=@alp/highlight
 
       - name: Build workflows package
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
@@ -135,11 +135,11 @@ jobs:
 
       - name: Run workflows tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
-        run: npm run test --workspace=@getpaseo/workflows
+        run: npm run test --workspace=@alp/workflows
 
       - name: Typecheck client examples
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.full != 'false' || needs.changes.outputs.sdk != 'false') }}
-        run: npm run typecheck:examples --workspace=@getpaseo/client
+        run: npm run typecheck:examples --workspace=@alp/client
 
   # Plugin process launches and launch wraps quote for cmd.exe, which only real Windows checks.
   sdk-tests-windows:
@@ -162,7 +162,7 @@ jobs:
         run: npm run build:relay && npm run build:client && npm run build:plugin
 
       - name: Run plugin SDK tests
-        run: npm run test --workspace=@getpaseo/plugin
+        run: npm run test --workspace=@alp/plugin
 
   typecheck:
     name: typecheck
@@ -197,9 +197,9 @@ jobs:
 
       - name: Verify public package contents
         run: |
-          npm pack --dry-run --ignore-scripts --workspace=@getpaseo/protocol
-          npm pack --dry-run --ignore-scripts --workspace=@getpaseo/client
-          npm pack --dry-run --ignore-scripts --workspace=@getpaseo/server
+          npm pack --dry-run --ignore-scripts --workspace=@alp/protocol
+          npm pack --dry-run --ignore-scripts --workspace=@alp/client
+          npm pack --dry-run --ignore-scripts --workspace=@alp/server
 
   # The locked Playwright installers do not support ubuntu-latest's Ubuntu 26.04.
   website-tests:
@@ -249,7 +249,7 @@ jobs:
           fi
 
       - name: Run website E2E tests
-        run: npm run test:e2e --workspace=@getpaseo/website
+        run: npm run test:e2e --workspace=@alp/website
 
       - name: Upload website test artifacts
         uses: actions/upload-artifact@v4
@@ -304,7 +304,7 @@ jobs:
 
       - name: Run server tests
         if: ${{ needs.changes.outputs.full != 'false' || needs.changes.outputs.server != 'false' }}
-        run: npm run test --workspace=@getpaseo/server
+        run: npm run test --workspace=@alp/server
         env: &server_test_env
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -313,12 +313,12 @@ jobs:
       - &server_plugin_tests
         name: Run built-in plugin tests
         if: ${{ needs.changes.outputs.full != 'false' || needs.changes.outputs.server != 'false' }}
-        run: npm run test --workspace=@getpaseo/builtin-plugins
+        run: npm run test --workspace=@alp/builtin-plugins
 
       - &server_hub_contract
         name: Run Hub CLI/daemon contract
         if: ${{ needs.changes.outputs.full == 'false' && needs.changes.outputs.server == 'false' && needs.changes.outputs.hub != 'false' }}
-        run: npm run test:hub-cli-contract --workspace=@getpaseo/server
+        run: npm run test:hub-cli-contract --workspace=@alp/server
 
   server-tests-windows:
     name: server-tests (windows-latest)
@@ -336,7 +336,7 @@ jobs:
 
       - name: Run server unit tests
         if: ${{ needs.changes.outputs.full != 'false' || needs.changes.outputs.server != 'false' }}
-        run: npm run test:unit --workspace=@getpaseo/server
+        run: npm run test:unit --workspace=@alp/server
         env: *server_test_env
 
       - *server_plugin_tests
@@ -358,7 +358,7 @@ jobs:
       - *server_build
 
       - name: Run server integration tests
-        run: npm run test:integration --workspace=@getpaseo/server
+        run: npm run test:integration --workspace=@alp/server
         env: *server_test_env
 
   # Keep this job scoped to regressions reported on macOS.
@@ -383,7 +383,7 @@ jobs:
 
       - name: Run file observation tests
         run: |
-          npm run test:unit --workspace=@getpaseo/server -- \
+          npm run test:unit --workspace=@alp/server -- \
             src/server/file-observer \
             src/server/workspace-reconciliation-observation.test.ts \
             src/utils/checkout-git-identity.test.ts \
@@ -393,20 +393,20 @@ jobs:
 
       - name: Verify path casing on macOS
         run: |
-          npm run test:unit --workspace=@getpaseo/server -- \
+          npm run test:unit --workspace=@alp/server -- \
             src/server/agent/agent-storage.test.ts \
             src/utils/directory-suggestions.test.ts \
             --bail=1
 
       - name: Verify plugin compiler children are reaped
         run: |
-          npm run test:unit --workspace=@getpaseo/server -- \
+          npm run test:unit --workspace=@alp/server -- \
             src/server/plugins/index.posix.test.ts \
             -t "reaps compiler children" --bail=1
 
       - name: Verify plugin session sockets survive a dead plugin child
         run: |
-          npm run test:unit --workspace=@getpaseo/server -- \
+          npm run test:unit --workspace=@alp/server -- \
             src/server/plugins/session-socket.posix.test.ts --bail=1
 
   desktop-tests-ubuntu:
@@ -432,7 +432,7 @@ jobs:
         run: npm run build:server
 
       - name: Run desktop tests
-        run: npm run test --workspace=@getpaseo/desktop
+        run: npm run test --workspace=@alp/desktop
 
       - name: Install virtual display
         if: ${{ runner.os == 'Linux' }}
@@ -448,7 +448,7 @@ jobs:
 
       - name: Run desktop lifecycle E2E (Linux)
         if: ${{ runner.os == 'Linux' }}
-        run: xvfb-run -a --server-args="-screen 0 1280x800x24" npm run test:e2e:lifecycle --workspace=@getpaseo/desktop
+        run: xvfb-run -a --server-args="-screen 0 1280x800x24" npm run test:e2e:lifecycle --workspace=@alp/desktop
         env:
           PASEO_DESKTOP_LIFECYCLE_ARTIFACT_DIR: ${{ runner.temp }}/desktop-lifecycle
 
@@ -463,15 +463,15 @@ jobs:
 
       - name: Run desktop lifecycle E2E (Windows)
         if: ${{ runner.os == 'Windows' }}
-        run: npm run test:e2e:lifecycle --workspace=@getpaseo/desktop
+        run: npm run test:e2e:lifecycle --workspace=@alp/desktop
 
       - name: Run desktop renderer E2E
         if: ${{ runner.os == 'Linux' }}
-        run: npm run test:e2e:renderer --workspace=@getpaseo/desktop
+        run: npm run test:e2e:renderer --workspace=@alp/desktop
 
       - name: Run desktop browser E2E
         if: ${{ runner.os == 'Linux' }}
-        run: npm run test:e2e:browser-tabs --workspace=@getpaseo/desktop
+        run: npm run test:e2e:browser-tabs --workspace=@alp/desktop
         env:
           PASEO_DESKTOP_BROWSER_E2E_ARTIFACT_DIR: ${{ runner.temp }}/desktop-browser-e2e
 
@@ -518,7 +518,7 @@ jobs:
         run: npm run build:app-deps
 
       - name: Run app unit tests
-        run: npm run test --workspace=@getpaseo/app
+        run: npm run test --workspace=@alp/app
 
   playwright-1:
     name: playwright (shard 1/8)
@@ -551,13 +551,13 @@ jobs:
         run: npm run build:server
 
       - name: Build native app dependency
-        run: npm run build --workspace=@getpaseo/expo-two-way-audio
+        run: npm run build --workspace=@alp/expo-two-way-audio
 
       - name: Install agent CLIs for provider tests
         run: node scripts/npm-retry.mjs install -g @anthropic-ai/claude-code @openai/codex@0.105.0 opencode-ai
 
       - name: Run Playwright E2E tests
-        run: npm run test:e2e --workspace=@getpaseo/app -- --shard=${{ env.PLAYWRIGHT_SHARD }}
+        run: npm run test:e2e --workspace=@alp/app -- --shard=${{ env.PLAYWRIGHT_SHARD }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           E2E_WORKERS: "2"
@@ -673,13 +673,13 @@ jobs:
 
       # The local runner builds its dependencies and shards its own E2E files.
       - name: Run CLI E2E tests
-        run: npm run test:local --workspace=@getpaseo/cli
+        run: npm run test:local --workspace=@alp/cli
 
       # Source tests do not read PASEO_CLI_TEST_SHARD. Run them once, on the
       # shortest E2E shard, after its runner has built the server stack.
       - name: Run CLI source tests
         if: ${{ env.PASEO_CLI_TEST_SHARD == '2' }}
-        run: npm run test:unit --workspace=@getpaseo/cli
+        run: npm run test:unit --workspace=@alp/cli
 
       # The dependency watchers write build outputs, so run them after the parallel CLI tests.
       - name: Run dev watch shutdown regression

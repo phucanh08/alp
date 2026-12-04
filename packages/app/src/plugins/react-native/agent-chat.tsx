@@ -1,4 +1,4 @@
-import type { AgentChatProps } from "@getpaseo/plugin/client/ui";
+import type { AgentChatProps } from "@alp/plugin/client/ui";
 import { lazy, Suspense, useMemo } from "react";
 import type { EmbeddedComposer } from "@/agent-embed";
 import { FilePanelLoading } from "@/file-panels/loading";

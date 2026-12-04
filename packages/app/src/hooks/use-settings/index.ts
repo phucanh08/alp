@@ -58,7 +58,7 @@ import {
 export {
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationPreferences,
-} from "@getpaseo/protocol/notification-preferences";
+} from "@alp/protocol/notification-preferences";
 export {
   APP_SETTINGS_KEY,
   DEFAULT_APP_SETTINGS,

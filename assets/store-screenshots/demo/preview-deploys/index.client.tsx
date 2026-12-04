@@ -5,7 +5,7 @@ import type {
   PluginButtonContentProps,
   PluginButtonRegistration,
   PluginClientContext,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
 

@@ -36,7 +36,7 @@ The frame below is extracted without modification from that final RED trace whil
 Restore the production seed without changing the test files, then run:
 
 ```sh
-npm run test:e2e --workspace=@getpaseo/app -- \
+npm run test:e2e --workspace=@alp/app -- \
   e2e/browser/viewed-agent-timelines.spec.ts \
   --grep 'online connection replacement|visible chat reports updating until reconnect' \
   --workers=1

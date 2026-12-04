@@ -265,8 +265,7 @@ async function startRegistry(listing: Record<string, unknown>) {
           id: "cap.workspace",
           label: "Workspace panel",
           summary: "Renders a checklist tab inside Paseo workspaces.",
-          details:
-            "Registers a client workspace panel via @getpaseo/plugin/client in index.client.ts.",
+          details: "Registers a client workspace panel via @alp/plugin/client in index.client.ts.",
         },
         {
           id: "cap.storage",

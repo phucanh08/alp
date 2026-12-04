@@ -37,9 +37,9 @@ function pluginClientSource(input: {
 }): string {
   return `import React, { useRef } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Icon } from "@getpaseo/plugin/client/ui";
-import { useAgent, useWorkspace, openExternalUrl } from "@getpaseo/plugin/client";
-import { ExternalLink } from "@getpaseo/plugin/client/ui";
+import { Icon } from "@alp/plugin/client/ui";
+import { useAgent, useWorkspace, openExternalUrl } from "@alp/plugin/client";
+import { ExternalLink } from "@alp/plugin/client/ui";
 import { recordComposerOpen } from "./shared/rpc";
 
 function WorkspacePanel({ workspaceId, host, layout, openScreen }) {
@@ -165,7 +165,7 @@ export default function contribute(client) {
 }`;
 }
 
-const pluginSharedSource = `import { defineRpc } from "@getpaseo/plugin";
+const pluginSharedSource = `import { defineRpc } from "@alp/plugin";
 import { z } from "zod";
 
 export const recordComposerOpen = defineRpc({

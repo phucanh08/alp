@@ -20,7 +20,7 @@ import type {
   PluginClientContext,
   PluginFilePanelProps,
   PluginWorkspacePanelProps,
-} from "@getpaseo/plugin/client";
+} from "@alp/plugin/client";
 
 function TitleControls({
   prefix,

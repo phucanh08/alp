@@ -1,4 +1,4 @@
-import type { PluginFilePanelProps } from "@getpaseo/plugin/client";
+import type { PluginFilePanelProps } from "@alp/plugin/client";
 import { usePanelTab } from "@/panels/panel-instance-attributes";
 import { PluginInstallationProvider } from "@/plugins/installation-provider";
 import { usePluginOpenScreen } from "@/plugins/navigation";

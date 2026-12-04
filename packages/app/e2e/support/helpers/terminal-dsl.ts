@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import type { TerminalDefaultColors } from "@getpaseo/protocol/messages";
-import type { TerminalActivity, TerminalActivityState } from "@getpaseo/protocol/terminal-activity";
+import type { TerminalDefaultColors } from "@alp/protocol/messages";
+import type { TerminalActivity, TerminalActivityState } from "@alp/protocol/terminal-activity";
 import { createTempGitRepo } from "./workspace";
 import { navigateToTerminal, setupDeterministicPrompt } from "./terminal-perf";
 import { connectSeedClient, type SeedDaemonClient } from "./seed-client";

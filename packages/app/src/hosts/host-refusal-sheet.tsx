@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { AlertTriangle, Eye, EyeOff } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import type { DaemonHelloRejection } from "@getpaseo/client/internal/daemon-client";
+import type { DaemonHelloRejection } from "@alp/client/internal/daemon-client";
 import {
   AdaptiveModalSheet,
   SheetHeaderSubtitle,

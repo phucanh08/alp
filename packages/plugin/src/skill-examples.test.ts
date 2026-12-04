@@ -88,7 +88,7 @@ describe("plugin translation author types", () => {
     expect(
       typeErrors({
         "client/example.tsx": `
-      import { defineTranslations, useTranslation, type PluginClientContext } from "@getpaseo/plugin/client";
+      import { defineTranslations, useTranslation, type PluginClientContext } from "@alp/plugin/client";
       import en from "../../translations/client/locales/en.json";
       const json = defineTranslations({ resources: { en } });
       const literal = defineTranslations({ resources: { en: { greeting: "Hello {{name}}", value: "{{amount, number}}" } } });
@@ -122,9 +122,9 @@ it("keeps historical string descriptor helpers while accepting translated regist
   expect(
     typeErrors({
       "client/example.tsx": `
-    import { defineTranslations, type PluginText, type PluginFilePanelContribution, type PluginClientContext, type PluginScreenContribution, type PluginWorkspacePanelContribution, type PluginSettingsScreenContribution, type PluginSidebarItemContribution, type PluginSidebarContribution, type PluginCommandCenterItemContribution, type PluginClientSlashCommandContribution, type PluginButton, type PluginHeaderButtonContribution, type PluginComposerPillContribution, type PluginComposerPillItemContribution, type PluginButtonMenuEntry } from "@getpaseo/plugin/client";
+    import { defineTranslations, type PluginText, type PluginFilePanelContribution, type PluginClientContext, type PluginScreenContribution, type PluginWorkspacePanelContribution, type PluginSettingsScreenContribution, type PluginSidebarItemContribution, type PluginSidebarContribution, type PluginCommandCenterItemContribution, type PluginClientSlashCommandContribution, type PluginButton, type PluginHeaderButtonContribution, type PluginComposerPillContribution, type PluginComposerPillItemContribution, type PluginButtonMenuEntry } from "@alp/plugin/client";
     import { z } from "zod";
-    import { defineAttachmentSource, type PluginThemeContribution, type PluginAttachmentSourceContribution } from "@getpaseo/plugin";
+    import { defineAttachmentSource, type PluginThemeContribution, type PluginAttachmentSourceContribution } from "@alp/plugin";
     const messages = defineTranslations({ resources: { en: { title: "Notes" } } });
     const Component = () => null;
     function historicalScreen(screen: PluginScreenContribution) {

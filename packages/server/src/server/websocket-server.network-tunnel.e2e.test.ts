@@ -6,20 +6,20 @@ import {
 } from "node:net";
 import { afterEach, describe, expect, test } from "vitest";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
-import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import { buildRelayWebSocketUrl } from "@getpaseo/protocol/daemon-endpoints";
+import { DaemonClient } from "@alp/client/internal/daemon-client";
+import { buildRelayWebSocketUrl } from "@alp/protocol/daemon-endpoints";
 import {
   decodeNetworkTunnelFrame,
   encodeNetworkTunnelFrame,
   NetworkTunnelCloseReason,
   type DecodedNetworkTunnelFrame,
   type NetworkTunnelFrame,
-} from "@getpaseo/protocol/network-tunnel";
+} from "@alp/protocol/network-tunnel";
 import {
   openClientSecureChannel,
   type SecureChannel,
   type Transport as RelayClientTransport,
-} from "@getpaseo/relay/e2ee";
+} from "@alp/relay/e2ee";
 import { loadOrCreateDaemonKeyPair } from "./daemon-keypair.js";
 import {
   WSOutboundMessageSchema,

@@ -3,7 +3,7 @@ import {
   spawnProcess,
   terminateProcess,
   type TunnelProviderRegistration,
-} from "@getpaseo/plugin/server";
+} from "@alp/plugin/server";
 
 const URL_PATTERN = /https:\/\/[a-z0-9.-]+/i;
 

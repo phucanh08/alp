@@ -1,5 +1,5 @@
-import type { AcpToolCallSnapshot, AcpTransformer } from "@getpaseo/plugin/server/acp";
-import type { ProviderToolCallDetail } from "@getpaseo/plugin/server/provider";
+import type { AcpToolCallSnapshot, AcpTransformer } from "@alp/plugin/server/acp";
+import type { ProviderToolCallDetail } from "@alp/plugin/server/provider";
 import { z } from "zod";
 
 const shellInput = z.object({ CommandLine: z.string() });

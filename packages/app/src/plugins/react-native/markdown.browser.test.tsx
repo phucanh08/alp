@@ -1,7 +1,7 @@
 import React, { type ReactNode } from "react";
-import { PluginTranslationRuntime } from "@getpaseo/plugin/client/host";
-import { createPaseoApi } from "@getpaseo/client";
-import { DaemonClient, type FileReadResult } from "@getpaseo/client/internal/daemon-client";
+import { PluginTranslationRuntime } from "@alp/plugin/client/host";
+import { createPaseoApi } from "@alp/client";
+import { DaemonClient, type FileReadResult } from "@alp/client/internal/daemon-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
