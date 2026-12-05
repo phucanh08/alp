@@ -98,11 +98,14 @@ renaming plugin-facing names:
 | `context.paseo` on server and command contexts | The same object as `context.alp`                                  |
 | `usePaseo`, `getPaseoClient`                   | `useAlp`, `getAlpClient`                                          |
 | Panel ids `paseo/<panel>`                      | `alp/<panel>`. Reading a tab back returns `alp/<panel>`.          |
+| `PASEO_HOME` in the plugin process             | The daemon's `ALP_HOME`, replacing any inherited value            |
 
 The plugin ID `paseo` is reserved, like `alp`. Other packages a Paseo plugin imports, such as
 `@getpaseo/client`, are ordinary dependencies, as in Paseo: type-only imports are erased and
-runtime imports bundle from the plugin's own `node_modules`. Alp never sets `PASEO_HOME`, so a
-plugin that stores data under `PASEO_HOME` falls back to its own default, such as `~/.paseo`.
+runtime imports bundle from the plugin's own `node_modules`. Plugin processes and manifest
+`build` commands get `PASEO_HOME` so a Paseo plugin's data lands in Alp's home, such as
+`$ALP_HOME/plugin-data/<id>`, even when a Paseo agent started the daemon. Agents and terminals
+keep the `PASEO_HOME` they inherit. Built-in plugins run inside the daemon and get no override.
 
 ## Updates are off
 

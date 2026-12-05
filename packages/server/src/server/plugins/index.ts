@@ -85,6 +85,8 @@ interface PluginRuntimePort {
 }
 
 interface PluginServiceDependencies {
+  /** The daemon's home; plugin processes and build commands receive it as `PASEO_HOME`. */
+  alpHome?: string;
   usageAgents?: AgentUsageLookup;
   tunnelManager?: TunnelManager;
   settingsDirectory?: string;
@@ -148,6 +150,7 @@ export class PluginService {
     this.runtime =
       dependencies.runtime ??
       new PluginRuntime(logger, daemonVersion, {
+        alpHome: dependencies.alpHome,
         settingsDirectory: dependencies.settingsDirectory,
         onSettingsChanged: (pluginId, settingsId) => {
           for (const listener of this.settingsListeners) listener(pluginId, settingsId);
@@ -454,7 +457,12 @@ export class PluginService {
             `Plugin ID "${pluginId}" is already configured; choose another ID with --id`,
           );
         }
-        await runPluginBuild(candidate.directory, candidate.build, this.logger);
+        await runPluginBuild(
+          candidate.directory,
+          candidate.build,
+          this.logger,
+          this.dependencies.alpHome,
+        );
         candidate = await managedSources.place(pluginId, candidate);
         await this.validateCandidate(candidate);
         await managedSources.verifyCandidate(pluginId, candidate);
@@ -1027,7 +1035,12 @@ export class PluginService {
     let candidate = await managedSources.prepareUpdate(proposal, source.path);
     try {
       await this.checkRequirements(candidate.directory);
-      await runPluginBuild(candidate.directory, candidate.build, this.logger);
+      await runPluginBuild(
+        candidate.directory,
+        candidate.build,
+        this.logger,
+        this.dependencies.alpHome,
+      );
       candidate = await managedSources.place(pluginId, candidate);
       await this.validateCandidate(candidate);
       await managedSources.verifyCandidate(pluginId, candidate, proposal.target);

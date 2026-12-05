@@ -711,6 +711,7 @@ async function assembleAlpDaemon({
   const browserToolsBroker = new BrowserToolsBroker({});
   const tunnelManager = new TunnelManager({ logger });
   const pluginRuntime: PluginService = new PluginService(logger, daemonConfigStore, daemonVersion, {
+    alpHome: config.alpHome,
     tunnelManager,
     usageAgents: {
       hasAgent: (id) => agentManager.getAgent(id) !== null,

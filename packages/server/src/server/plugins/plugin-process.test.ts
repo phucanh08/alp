@@ -76,3 +76,15 @@ it("keeps a Paseo plugin's client SDK out of server code", async () => {
     "@alp/plugin/client is available only in plugin client code",
   );
 });
+
+it("gives plugin processes the daemon's home as PASEO_HOME over an inherited one", async () => {
+  const { pluginProcessEnvironment } = await import("./plugin-environment.js");
+  const parent = { PASEO_HOME: "/home/user/.paseo", PATH: "/usr/bin" };
+
+  expect(pluginProcessEnvironment("/home/user/.alp", parent)).toEqual({
+    PASEO_HOME: "/home/user/.alp",
+    PATH: "/usr/bin",
+  });
+  expect(pluginProcessEnvironment(undefined, parent)).toEqual({ PATH: "/usr/bin" });
+  expect(parent.PASEO_HOME).toBe("/home/user/.paseo");
+});

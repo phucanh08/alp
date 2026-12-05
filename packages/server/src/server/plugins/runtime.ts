@@ -66,6 +66,7 @@ import {
 } from "./runtime-subscription.js";
 import { PluginSessionSocket } from "./session-socket.js";
 import { InternalPluginChild } from "./internal-child.js";
+import { pluginProcessEnvironment } from "./plugin-environment.js";
 import { evaluateBundle } from "./bundle-evaluator.js";
 import { PluginNotificationDispatcher, type ValidatedPluginNotification } from "./notifications.js";
 
@@ -212,10 +213,12 @@ interface RemoteTunnelExposure {
 }
 
 interface PluginRuntimeDependencies {
+  /** The daemon's home; plugin processes receive it as `PASEO_HOME`. */
+  alpHome?: string;
   settingsDirectory?: string;
   onSettingsChanged?: (pluginId: string, settingsId: string) => void;
   onTunnelProvidersChanged?: (pluginId: string) => void;
-  spawnChild?: () => PluginChild;
+  spawnChild?: (environment: NodeJS.ProcessEnv) => PluginChild;
   sessionHost?: PluginAlpSessionHost;
 }
 
@@ -322,8 +325,9 @@ function resolveWorkerExecArgv(): string[] {
   ];
 }
 
-function spawnPluginChild(): PluginChild {
+function spawnPluginChild(environment: NodeJS.ProcessEnv): PluginChild {
   return fork(fileURLToPath(resolveWorkerUrl()), [], {
+    env: environment,
     execArgv: resolveWorkerExecArgv(),
     serialization: "advanced",
     stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -391,7 +395,7 @@ export class PluginRuntime {
   private readonly pendingEvents = new Set<Promise<void>>();
   private readonly logTails = new Map<string, PluginLogTail>();
   private readonly logger: pino.Logger;
-  private readonly spawnChild: () => PluginChild;
+  private readonly spawnChild: (environment: NodeJS.ProcessEnv) => PluginChild;
   private sessionHost: PluginAlpSessionHost | null;
   private readonly listeners = new Set<(pluginId: string, error?: string) => void>();
   private readonly notifications: PluginNotificationDispatcher;
@@ -1203,7 +1207,7 @@ export class PluginRuntime {
       pluginId,
       pluginDirectory: directory,
       requirements: manifest.requirements,
-      child: this.spawnChild(),
+      child: this.spawnChild(pluginProcessEnvironment(this.dependencies.alpHome)),
       bundle: serverBundle,
       clientBundle: bundles.clientBundle ?? "",
     });

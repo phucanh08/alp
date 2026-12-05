@@ -312,6 +312,57 @@ export default function contribute(server: PluginServerContext) {
   }
 }, 60_000);
 
+test("a plugin process sees the daemon's home as PASEO_HOME, not an inherited one", async () => {
+  const pluginDirectory = await mkdtemp(path.join(tmpdir(), "alp-paseo-home-plugin-"));
+  const inheritedPaseoHome = await mkdtemp(path.join(tmpdir(), "alp-inherited-paseo-home-"));
+  roots.push(pluginDirectory, inheritedPaseoHome);
+  await writeFile(
+    path.join(pluginDirectory, "paseo-plugin.json"),
+    JSON.stringify({
+      id: "paseo-home",
+      requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
+    }),
+  );
+  await writeFile(
+    path.join(pluginDirectory, "index.server.ts"),
+    `import { defineRpc } from "@getpaseo/plugin";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { z } from "zod";
+
+const home = defineRpc({
+  name: "home",
+  input: z.object({}),
+  output: z.object({ paseoHome: z.string().nullable() }),
+});
+
+export default function contribute(server: PluginServerContext) {
+  server.handle(home, () => ({ paseoHome: process.env.PASEO_HOME ?? null }));
+  return () => undefined;
+}`,
+  );
+
+  const previousPaseoHome = process.env.PASEO_HOME;
+  process.env.PASEO_HOME = inheritedPaseoHome;
+  const daemon = await createTestAlpDaemon({ mcpEnabled: false });
+  const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
+  try {
+    await client.connect();
+    await client.patchDaemonConfig({ pluginsEnabled: true });
+    await expect(client.installDirectoryPlugin(pluginDirectory)).resolves.toMatchObject({
+      id: "paseo-home",
+      status: "running",
+    });
+    await expect(client.invokePluginRpc("paseo-home", "home", {})).resolves.toEqual({
+      paseoHome: daemon.alpHome,
+    });
+  } finally {
+    if (previousPaseoHome === undefined) delete process.env.PASEO_HOME;
+    else process.env.PASEO_HOME = previousPaseoHome;
+    await client.close().catch(() => undefined);
+    await daemon.close();
+  }
+}, 60_000);
+
 test("password-protected config reload preserves startup auth and session construction does not read config", async () => {
   const home = await mkdtemp(path.join(tmpdir(), "alp-protected-config-reload-"));
   roots.push(home);
