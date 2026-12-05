@@ -22,13 +22,20 @@ import {
   useUtracodeAvailability,
   useUtracodeLibrary,
   useUtracodeRuns,
-  useUtracodeWorkspaceOptIn,
+  useUtracodeWorkspaceChoice,
+  workspaceChoice,
+  type WorkspaceChoice,
 } from "./use-utracode";
 
 const NS = { ns: "utracode" } as const;
 
-export function isWorkspaceOptedIn(workspace: Pick<WorkspaceDescriptor, "metadata">): boolean {
-  return workspace.metadata?.utracode === true;
+/** A workspace without its own flag follows the host default. */
+export function isWorkspaceOptedIn(
+  workspace: Pick<WorkspaceDescriptor, "metadata">,
+  enabledByDefault = false,
+): boolean {
+  const choice = workspaceChoice(workspace.metadata);
+  return choice === "inherit" ? enabledByDefault : choice === "on";
 }
 
 function useHostWorkspaces(serverId: string): WorkspaceDescriptor[] {
@@ -57,16 +64,38 @@ function UtracodeSectionBody({ serverId }: { serverId: string }) {
   const { t } = useTranslation("utracode");
   const workspaces = useHostWorkspaces(serverId);
   const cwd = workspaces[0]?.workspaceDirectory ?? null;
+  const { snapshot, apply } = useUtracodeLibrary(serverId, cwd);
+  // Absent on an older host, which has no default to set: it behaves as before (opt in per workspace).
+  const enabledByDefault = snapshot.data?.enabledByDefault;
+  const toggleDefault = useCallback(
+    (enabled: boolean) => apply.mutate({ op: "set_enabled_by_default", enabled }),
+    [apply],
+  );
   return (
     <View testID="host-utracode">
       <SettingsSection title={t("section")}>
         <SettingsCard testID="host-utracode-workspaces">
           <SettingsRow label={t("workspaces.title")} hint={t("workspaces.hint")} />
+          {enabledByDefault === undefined ? null : (
+            <SettingsSwitch
+              label={t("workspaces.default")}
+              hint={t("workspaces.defaultHint")}
+              value={enabledByDefault}
+              onValueChange={toggleDefault}
+              disabled={apply.isPending}
+              testID="utracode-default"
+            />
+          )}
           {workspaces.length === 0 ? (
             <SettingsRow label={t("workspaces.empty")} />
           ) : (
             workspaces.map((workspace) => (
-              <WorkspaceOptInRow key={workspace.id} serverId={serverId} workspace={workspace} />
+              <WorkspaceOptInRow
+                key={workspace.id}
+                serverId={serverId}
+                workspace={workspace}
+                enabledByDefault={enabledByDefault ?? false}
+              />
             ))
           )}
         </SettingsCard>
@@ -81,24 +110,38 @@ function UtracodeSectionBody({ serverId }: { serverId: string }) {
 function WorkspaceOptInRow({
   serverId,
   workspace,
+  enabledByDefault,
 }: {
   serverId: string;
   workspace: WorkspaceDescriptor;
+  enabledByDefault: boolean;
 }) {
   const { t } = useTranslation("utracode");
-  const optIn = useUtracodeWorkspaceOptIn(serverId);
+  const choose = useUtracodeWorkspaceChoice(serverId);
   const handleChange = useCallback(
-    (enabled: boolean) => optIn.mutate({ workspaceId: workspace.id, enabled }),
-    [optIn, workspace.id],
+    (choice: WorkspaceChoice) => choose.mutate({ workspaceId: workspace.id, choice }),
+    [choose, workspace.id],
+  );
+  const options = useMemo(
+    () => [
+      {
+        value: "inherit" as const,
+        label: t("workspaces.inherit", { state: enabledByDefault ? t("on") : t("off") }),
+      },
+      { value: "on" as const, label: t("on") },
+      { value: "off" as const, label: t("off") },
+    ],
+    [enabledByDefault, t],
   );
   return (
-    <SettingsSwitch
+    <SettingsSelect
       label={workspace.title ?? workspace.name}
       hint={workspace.workspaceDirectory}
-      value={isWorkspaceOptedIn(workspace)}
+      value={workspaceChoice(workspace.metadata)}
+      options={options}
       onValueChange={handleChange}
-      disabled={optIn.isPending}
-      error={optIn.isError ? t("workspaces.failed") : undefined}
+      disabled={choose.isPending}
+      error={choose.isError ? t("workspaces.failed") : undefined}
       testID={`utracode-workspace-${workspace.id}`}
     />
   );
@@ -255,7 +298,10 @@ function RunsCard({
   const { t } = useTranslation("utracode");
   const [selected, setSelected] = useState<string | null>(null);
   const workspaceId =
-    selected ?? workspaces.find(isWorkspaceOptedIn)?.id ?? workspaces[0]?.id ?? null;
+    selected ??
+    workspaces.find((w) => workspaceChoice(w.metadata) === "on")?.id ??
+    workspaces[0]?.id ??
+    null;
   const { runs, resume } = useUtracodeRuns(serverId, workspaceId);
   const options = useMemo(
     () => workspaces.map((w) => ({ value: w.id, label: w.title ?? w.name })),

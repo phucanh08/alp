@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
 import { experimental_createMCPClient } from "ai";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -1598,6 +1598,12 @@ describe("UtraCode on a daemon with the plugin host off", () => {
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
     const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
+    // The host default is ON; this test starts from OFF to prove the opt-in paths.
+    await mkdir(path.join(alpHome, "utracode"), { recursive: true });
+    await writeFile(
+      path.join(alpHome, "utracode", "settings.json"),
+      JSON.stringify({ enabledByDefault: false }),
+    );
     const port = await getAvailablePort();
     const daemon = await createAlpDaemon(
       {
@@ -1740,6 +1746,19 @@ describe("UtraCode on a daemon with the plugin host off", () => {
           expect.arrayContaining(["docs-init", "docs-update", "docs-migrate"]),
         );
         const plainId = createdIds[0] as string;
+        expect(
+          (await client.listCommands(plainId)).commands.some((c) => c.name === "docs-init"),
+        ).toBe(false);
+        // The host default turns the commands on for the plain agent, and off again.
+        expect(
+          (await client.applyUtracodeLibraryChange({ op: "set_enabled_by_default", enabled: true }))
+            .error,
+        ).toBeNull();
+        expect((await client.getUtracodeLibrarySnapshot(agentCwd)).enabledByDefault).toBe(true);
+        expect(
+          (await client.listCommands(plainId)).commands.some((c) => c.name === "docs-init"),
+        ).toBe(true);
+        await client.applyUtracodeLibraryChange({ op: "set_enabled_by_default", enabled: false });
         expect(
           (await client.listCommands(plainId)).commands.some((c) => c.name === "docs-init"),
         ).toBe(false);

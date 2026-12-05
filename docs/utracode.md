@@ -19,10 +19,13 @@ Code lives in `packages/server/src/server/utracode/`. The tools are registered i
 
 ## Opt-in
 
-UtraCode does nothing for an agent that did not choose it. An agent takes part when either holds:
+UtraCode is ON by default. A workspace opts out, not in. An agent takes part when one of these holds, checked in this order (`resolveTier`):
 
-- **Session:** the agent has the label `paseo.utracode=main`. Agents cannot write `paseo.*` labels, so only the user (for example `alp run --label`) or the daemon can set it.
-- **Workspace:** the workspace metadata has `utracode: true` (`update_workspace` with `metadata: { utracode: true }`).
+- **Session:** the agent has the label `paseo.utracode=main`. Agents cannot write `paseo.*` labels, so only the user (for example `alp run --label`) or the daemon can set it. It outranks a workspace that is off.
+- **Workspace:** the workspace metadata has `utracode: true` (on) or `utracode: false` (off). Explicit flags written before the default existed keep their meaning.
+- **Host default:** `enabledByDefault` in the host `settings.json` (see [Layers](#layers)), ON when absent. A workspace with no `utracode` key, old or new, follows it. Removing the key (`utracode: null` in `update_workspace`) returns the workspace to inheriting.
+
+Workers keep their depth label and are never affected by the default.
 
 The opt-in selects who uses UtraCode; it is not a security boundary. An agent can set workspace metadata itself, and the permission ceiling below is what bounds what it can create.
 
@@ -49,7 +52,7 @@ Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, 
 - **Where it runs:** the daemon (`utracode/workflow/`). `daemon-host.ts` is the only file that touches the agent manager; the runner talks to the `WorkflowHost` interface, which tests replace with a scripted host.
 - **Runs:** `<host root>/runs/<runId>/{run.json,steps.jsonl,result.json}` (host root as in [Layers](#layers)). A run left `running` by a stopped daemon is marked `interrupted` on first use. Old runs are pruned past 7 days, 50 runs or 200 MiB.
 - **Resume:** `resumeFromRunId` reruns the current script and reuses a step only when its prompt, options and the agent definition match. Only the run's creator or one of their ancestors can resume it, in the same workspace; a live run is aborted and archived before the new one starts. The cache key hashes the agent definition, so runs made by the old plugin do not resume natively.
-- **Differences from the plugin:** no provider quota check when picking a fallback model (the daemon exposes no quota data to this module; the 429 retry still switches model once); `outputSchema` is not passed to Codex, so schema answers rely on the prompt and the two correction rounds; `disabledProviders` is read from `<host root>/settings.json`, with no UI to edit it.
+- **Differences from the plugin:** no provider quota check when picking a fallback model (the daemon exposes no quota data to this module; the 429 retry still switches model once); `outputSchema` is not passed to Codex, so schema answers rely on the prompt and the two correction rounds; `disabledProviders` is read from `<host root>/settings.json`.
 
 ## Permissions
 
@@ -61,13 +64,13 @@ The daemon reports `server_info.features.utracode`. A client that surfaces UtraC
 
 ## Slash commands
 
-The three bundled commands (`assets/commands/*.md`, generated into `bundled.gen.ts`) are daemon-side. `list_commands_response` adds them for an agent that is a Main (session label or workspace opt-in) and for a draft whose `cwd` matches an opted-in workspace, so the composer shows them like any provider command. When a user message is exactly `/name [args]`, `handleSendAgentMessageRequest` sends the rendered template instead (`$ARGUMENTS`, or the command default when empty). Agent-to-agent messages, Workers and agents that did not opt in are never expanded. The text the user typed is replaced, not echoed, so the timeline shows the expanded prompt.
+The three bundled commands (`assets/commands/*.md`, generated into `bundled.gen.ts`) are daemon-side. `list_commands_response` adds them for an agent that resolves to Main and for a draft whose `cwd` matches a workspace that resolves to Main (a `cwd` with no workspace follows the host default), so the composer shows them like any provider command. They are added even when the provider's own listing fails or the agent cannot list commands; the response is an error only when nothing is left to show. When a user message is exactly `/name [args]`, `handleSendAgentMessageRequest` sends the rendered template instead (`$ARGUMENTS`, or the command default when empty). Agent-to-agent messages, Workers and agents that did not opt in are never expanded. The text the user typed is replaced, not echoed, so the timeline shows the expanded prompt.
 
 ## App
 
 `packages/app/src/utracode/` renders one section on the host settings page, gated by `useHostFeature(serverId, "utracode")`.
 
-- **Opt-in** is a switch per workspace that patches `workspace.metadata.utracode` through `workspace.metadata.update`. It is the only opt-in the UI writes.
+- **Default and opt-in:** one switch for the host default (`set_enabled_by_default`; shown only when the snapshot carries `enabledByDefault`, so an older host keeps per-workspace opt-in) and one choice per workspace: host default, On or Off. The choice patches `workspace.metadata.utracode` (`true`, `false`, or `null` to inherit) through `workspace.metadata.update`. Both writes invalidate the cached slash command lists so composers update at once; another client's change is picked up only when its cache goes stale (10 minutes) or the composer remounts.
 - **Providers** write `disabledProviders` to the host `settings.json` (`utracode.library.apply_change`, op `set_disabled_providers`).
 - **Library** lists agents, workflows and scripts with their layer. Editing a repo or bundled entry saves a host copy that overrides it; deleting a host copy restores the bundled one. The repo layer is never written.
 - **Runs** poll `utracode.runs.list` every 4 seconds for the chosen workspace. A run that ended asking for a decision shows its questions and an answer box; resume sends the answer as `decisions`. Run rows link to the caller and the last Worker.

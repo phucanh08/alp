@@ -8981,8 +8981,8 @@ describe("UtraCode create_worker MCP tool", () => {
     return { server, spies, register };
   }
 
-  it("refuses to delegate while neither the session nor the workspace opted in", async () => {
-    const { server, spies } = await serverFor({});
+  it("refuses to delegate while the workspace opted out and the session did not opt in", async () => {
+    const { server, spies } = await serverFor({}, { utracode: false });
     const response = await registeredTool(server, "create_worker").handler({
       title: "Review",
       task: "Review the diff",

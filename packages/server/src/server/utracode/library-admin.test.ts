@@ -189,6 +189,19 @@ describe("UtraCode library admin", () => {
     expect(await library.disabledProviders()).toEqual([]);
   });
 
+  it("defaults to on, stores the host default, and keeps other settings when either changes", async () => {
+    const { admin, library } = setup();
+    expect(await library.enabledByDefault()).toBe(true);
+    await admin.apply({ op: "set_disabled_providers", providers: ["codex"] }, repo);
+    await admin.apply({ op: "set_enabled_by_default", enabled: false }, repo);
+    expect(await library.enabledByDefault()).toBe(false);
+    expect(await library.disabledProviders()).toEqual(["codex"]);
+    await admin.apply({ op: "set_disabled_providers", providers: [] }, repo);
+    expect(await library.enabledByDefault()).toBe(false);
+    await admin.apply({ op: "set_enabled_by_default", enabled: true }, repo);
+    expect(await library.enabledByDefault()).toBe(true);
+  });
+
   it("keeps writing to the legacy plugin-data directory while it is the host layer", async () => {
     await mkdir(path.join(home, "plugin-data", "utracode"), { recursive: true });
     await writeFile(

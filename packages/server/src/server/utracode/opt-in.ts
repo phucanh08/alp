@@ -1,7 +1,8 @@
 /**
  * UtraCode is opt-in. An agent takes part when its session or its workspace chose it:
  * - session: label `paseo.utracode=main` (set by the user at creation; agents cannot write `paseo.*`)
- * - workspace: workspace metadata `utracode: true`
+ * - workspace: workspace metadata `utracode: true` (on) or `utracode: false` (off); without the key
+ *   the workspace inherits the host default (`enabledByDefault` in the host settings, ON unless set)
  * Workers created by `create_worker` carry a depth label and stay in the tier hierarchy.
  */
 export const UTRACODE_LABEL = "paseo.utracode";
@@ -22,9 +23,23 @@ export type UtracodeTier =
 export interface TierInput {
   labels: Readonly<Record<string, string>> | undefined;
   workspaceMetadata: Readonly<Record<string, unknown>> | undefined;
+  /** The host default for workspaces that carry no explicit `utracode` flag. */
+  enabledByDefault: boolean;
 }
 
-export function resolveTier({ labels, workspaceMetadata }: TierInput): UtracodeTier {
+/** `true` or `false` is an explicit workspace choice; anything else inherits the host default. */
+export function workspaceOptIn(
+  workspaceMetadata: Readonly<Record<string, unknown>> | undefined,
+): boolean | undefined {
+  const value = workspaceMetadata?.[UTRACODE_WORKSPACE_METADATA_KEY];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+export function resolveTier({
+  labels,
+  workspaceMetadata,
+  enabledByDefault,
+}: TierInput): UtracodeTier {
   const depthLabel = labels?.[UTRACODE_DEPTH_LABEL];
   if (depthLabel !== undefined) {
     const depth = Number(depthLabel);
@@ -33,11 +48,9 @@ export function resolveTier({ labels, workspaceMetadata }: TierInput): UtracodeT
       return { kind: "worker", depth, canDelegate: depth < MAX_WORKER_DEPTH && !noSubWorkers };
     }
   }
-  if (
-    labels?.[UTRACODE_LABEL] === "main" ||
-    workspaceMetadata?.[UTRACODE_WORKSPACE_METADATA_KEY] === true
-  ) {
-    return { kind: "main" };
-  }
-  return { kind: "off" };
+  // The session label is the user's own choice for this agent, so it outranks a workspace `false`.
+  if (labels?.[UTRACODE_LABEL] === "main") return { kind: "main" };
+  return (workspaceOptIn(workspaceMetadata) ?? enabledByDefault)
+    ? { kind: "main" }
+    : { kind: "off" };
 }

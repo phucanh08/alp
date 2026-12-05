@@ -52,7 +52,7 @@ export interface RegisterUtracodeToolsOptions {
 }
 
 const NOT_ENABLED =
-  "UtraCode is not enabled for this workspace or session. Ask the user to enable it (workspace metadata utracode=true, or agent label paseo.utracode=main).";
+  "UtraCode is not enabled for this workspace or session. Ask the user to enable it (host setting enabledByDefault, workspace metadata utracode=true, or agent label paseo.utracode=main).";
 
 function failure(text: string): AlpToolResult {
   return { content: [{ type: "text", text }], isError: true };
@@ -83,7 +83,11 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
     const workspaceMetadata = caller.workspaceId
       ? await options.workspaceMetadata(caller.workspaceId)
       : undefined;
-    const tier = resolveTier({ labels: caller.labels, workspaceMetadata });
+    const tier = resolveTier({
+      labels: caller.labels,
+      workspaceMetadata,
+      enabledByDefault: await library.enabledByDefault(),
+    });
     return tier.kind === "off" ? null : { caller, tier };
   }
 

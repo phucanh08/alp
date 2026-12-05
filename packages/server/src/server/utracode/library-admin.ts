@@ -304,10 +304,29 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     if (PROVIDERS.every((provider) => providers.includes(provider))) {
       throw new LibraryChangeError("At least one provider must stay on.");
     }
+    await writeSettings(root, { disabledProviders: providers });
+  }
+
+  async function setEnabledByDefault(root: string, enabled: boolean) {
+    await writeSettings(root, { enabledByDefault: enabled });
+  }
+
+  /** Merges into `settings.json` so one setting never erases another. */
+  async function writeSettings(root: string, patch: Record<string, unknown>) {
+    let current: Record<string, unknown> = {};
+    try {
+      const text = await readContainedFile(root, "settings.json");
+      const parsed: unknown = text === undefined ? undefined : JSON.parse(text);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        current = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // An unreadable file is replaced by the new value.
+    }
     await writeContained(
       root,
       ["settings.json"],
-      `${JSON.stringify({ disabledProviders: providers }, null, 2)}\n`,
+      `${JSON.stringify({ ...current, ...patch }, null, 2)}\n`,
       true,
       MAX_FILE_BYTES,
     );
@@ -326,6 +345,8 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
         return deleteEntry(root, change);
       case "set_disabled_providers":
         return setDisabledProviders(root, change.providers);
+      case "set_enabled_by_default":
+        return setEnabledByDefault(root, change.enabled);
     }
   }
 

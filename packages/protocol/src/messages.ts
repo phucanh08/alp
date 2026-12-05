@@ -1974,6 +1974,9 @@ export const UtracodeLibraryChangeSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("delete"), kind: UtracodeEntryKindSchema, id: z.string() }),
   z.object({ op: z.literal("set_disabled_providers"), providers: z.array(z.string()) }),
+  // COMPAT(utracodeDefault): added in v0.19.1, remove after 2027-06-01. Older daemons reject it;
+  // the app only offers the switch once a snapshot reports `enabledByDefault`.
+  z.object({ op: z.literal("set_enabled_by_default"), enabled: z.boolean() }),
 ]);
 export type UtracodeLibraryChange = z.infer<typeof UtracodeLibraryChangeSchema>;
 
@@ -8303,6 +8306,8 @@ export const UtracodeLibraryGetSnapshotResponseSchema = z.object({
     error: z.string().nullable(),
     entries: z.array(UtracodeEntrySummarySchema),
     disabledProviders: z.array(z.string()),
+    // COMPAT(utracodeDefault): added in v0.19.1, remove after 2027-06-01.
+    enabledByDefault: z.boolean().optional(),
     hostRoot: z.string(),
   }),
 });

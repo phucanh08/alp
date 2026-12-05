@@ -14,31 +14,58 @@ import {
 } from "./worker-plan.js";
 
 describe("resolveTier", () => {
-  it("is off without a session label or workspace metadata", () => {
-    expect(resolveTier({ labels: {}, workspaceMetadata: {} })).toEqual({ kind: "off" });
-    expect(resolveTier({ labels: undefined, workspaceMetadata: { utracode: "yes" } })).toEqual({
-      kind: "off",
-    });
+  it("is off without a session label or workspace flag when the host default is off", () => {
+    const off = { enabledByDefault: false };
+    expect(resolveTier({ labels: {}, workspaceMetadata: {}, ...off })).toEqual({ kind: "off" });
+    expect(
+      resolveTier({ labels: undefined, workspaceMetadata: { utracode: "yes" }, ...off }),
+    ).toEqual({ kind: "off" });
   });
   it("opts in through the session label or the workspace flag", () => {
+    const off = { enabledByDefault: false };
     expect(
-      resolveTier({ labels: { "paseo.utracode": "main" }, workspaceMetadata: undefined }),
+      resolveTier({ labels: { "paseo.utracode": "main" }, workspaceMetadata: undefined, ...off }),
     ).toEqual({ kind: "main" });
-    expect(resolveTier({ labels: {}, workspaceMetadata: { utracode: true } })).toEqual({
+    expect(resolveTier({ labels: {}, workspaceMetadata: { utracode: true }, ...off })).toEqual({
       kind: "main",
     });
   });
-  it("derives delegation rights from the worker depth labels", () => {
+  it("inherits the host default unless the workspace chose, and an explicit false wins", () => {
+    const on = { enabledByDefault: true };
+    expect(resolveTier({ labels: {}, workspaceMetadata: undefined, ...on })).toEqual({
+      kind: "main",
+    });
+    expect(resolveTier({ labels: {}, workspaceMetadata: { utracode: "yes" }, ...on })).toEqual({
+      kind: "main",
+    });
+    expect(resolveTier({ labels: {}, workspaceMetadata: { utracode: false }, ...on })).toEqual({
+      kind: "off",
+    });
     expect(
-      resolveTier({ labels: { "paseo.utracode.depth": "2" }, workspaceMetadata: undefined }),
+      resolveTier({ labels: {}, workspaceMetadata: { utracode: true }, enabledByDefault: false }),
+    ).toEqual({ kind: "main" });
+    // The session label is the user's choice for that agent and outranks a workspace off.
+    expect(
+      resolveTier({
+        labels: { "paseo.utracode": "main" },
+        workspaceMetadata: { utracode: false },
+        ...on,
+      }),
+    ).toEqual({ kind: "main" });
+  });
+  it("derives delegation rights from the worker depth labels", () => {
+    const on = { enabledByDefault: true };
+    expect(
+      resolveTier({ labels: { "paseo.utracode.depth": "2" }, workspaceMetadata: undefined, ...on }),
     ).toEqual({ kind: "worker", depth: 2, canDelegate: true });
     expect(
-      resolveTier({ labels: { "paseo.utracode.depth": "3" }, workspaceMetadata: undefined }),
+      resolveTier({ labels: { "paseo.utracode.depth": "3" }, workspaceMetadata: undefined, ...on }),
     ).toEqual({ kind: "worker", depth: 3, canDelegate: false });
     expect(
       resolveTier({
         labels: { "paseo.utracode.depth": "1", "paseo.utracode.no-sub-workers": "true" },
         workspaceMetadata: undefined,
+        ...on,
       }),
     ).toEqual({ kind: "worker", depth: 1, canDelegate: false });
   });

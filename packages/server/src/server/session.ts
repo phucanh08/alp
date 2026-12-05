@@ -25,7 +25,7 @@ import type {
   UsageReportEntry,
   ProviderUsage,
 } from "@alp/protocol/messages";
-import { relative } from "node:path";
+import { relative, resolve as resolvePath } from "node:path";
 import { isAbsolute } from "node:path";
 import { CreationService, type CreatedAgent } from "./creation/index.js";
 import type {
@@ -6128,16 +6128,19 @@ export class Session {
             })
           : null;
 
-      if (agent?.session?.listCommands) {
-        const commands = dedupeSlashCommands([
-          ...(await agent.session.listCommands()),
-          ...(await this.utracodeCommandsForAgent(agent)),
-        ]);
+      if (agent) {
+        const native = await this.utracodeCommandsForAgent(agent);
+        const listProvider = agent.session?.listCommands?.bind(agent.session);
+        const provider = listProvider
+          ? await this.providerCommandsOrEmpty(listProvider, { agentId })
+          : { commands: [], error: new Error("Agent does not support listing commands") };
+        // A provider failure is an error only when there is no daemon command to show.
+        if (provider.error && native.length === 0) throw provider.error;
         this.emit({
           type: "list_commands_response",
           payload: {
             agentId,
-            commands,
+            commands: dedupeSlashCommands([...provider.commands, ...native]),
             error: null,
             requestId,
           },
@@ -6156,15 +6159,17 @@ export class Session {
             : {}),
         };
 
-        const commands = dedupeSlashCommands([
-          ...(await this.agentManager.listDraftCommands(sessionConfig)),
-          ...(await this.utracodeCommandsForDirectory(sessionConfig.cwd)),
-        ]);
+        const native = await this.utracodeCommandsForDirectory(sessionConfig.cwd);
+        const provider = await this.providerCommandsOrEmpty(
+          () => this.agentManager.listDraftCommands(sessionConfig),
+          { agentId, draftConfig },
+        );
+        if (provider.error && native.length === 0) throw provider.error;
         this.emit({
           type: "list_commands_response",
           payload: {
             agentId,
-            commands,
+            commands: dedupeSlashCommands([...provider.commands, ...native]),
             error: null,
             requestId,
           },
@@ -10287,21 +10292,50 @@ export class Session {
     return [...images, ...(msg.attachments ?? [])];
   }
 
-  /** UtraCode slash commands are offered only where the session or workspace opted in as Main. */
+  private async utracodeEnabledByDefault(): Promise<boolean> {
+    return (await this.utracode?.enabledByDefault().catch(() => true)) ?? true;
+  }
+
+  /**
+   * UtraCode slash commands are offered to a Main: a session label, a workspace that opted in, or
+   * any workspace that inherits the host default (ON unless the host turned it off).
+   */
   private async utracodeCommandsForAgent(agent: {
     labels?: Record<string, string>;
     workspaceId?: string;
   }) {
     const record = agent.workspaceId ? await this.workspaceRegistry.get(agent.workspaceId) : null;
-    const tier = resolveTier({ labels: agent.labels, workspaceMetadata: record?.metadata });
+    const tier = resolveTier({
+      labels: agent.labels,
+      workspaceMetadata: record?.metadata,
+      enabledByDefault: await this.utracodeEnabledByDefault(),
+    });
     return tier.kind === "main" ? utracodeCommandListing() : [];
   }
 
   private async utracodeCommandsForDirectory(cwd: string) {
     const records = await this.workspaceRegistry.listActive();
-    const record = records.find((candidate) => candidate.cwd === cwd);
-    const tier = resolveTier({ labels: undefined, workspaceMetadata: record?.metadata });
+    const wanted = resolvePath(cwd);
+    const record = records.find((candidate) => resolvePath(candidate.cwd) === wanted);
+    const tier = resolveTier({
+      labels: undefined,
+      workspaceMetadata: record?.metadata,
+      enabledByDefault: await this.utracodeEnabledByDefault(),
+    });
     return tier.kind === "main" ? utracodeCommandListing() : [];
+  }
+
+  /** A provider that cannot list commands must not hide the daemon's own commands. */
+  private async providerCommandsOrEmpty<T>(
+    list: () => Promise<T[]>,
+    context: Record<string, unknown>,
+  ): Promise<{ commands: T[]; error: unknown }> {
+    try {
+      return { commands: await list(), error: null };
+    } catch (error) {
+      this.sessionLogger.warn({ err: error, ...context }, "Provider command listing failed");
+      return { commands: [], error };
+    }
   }
 
   /**

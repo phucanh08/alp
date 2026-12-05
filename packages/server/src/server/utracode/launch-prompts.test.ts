@@ -7,9 +7,16 @@ import {
 } from "./launch-prompts.js";
 import { MAIN_INSTRUCTIONS } from "./prompts.js";
 
-function setup(disabled: string[] = [], metadata?: Record<string, unknown>) {
+function setup(
+  disabled: string[] = [],
+  metadata?: Record<string, unknown>,
+  enabledByDefault = false,
+) {
   return createUtracodeLaunchPrompts({
-    library: { disabledProviders: async () => disabled },
+    library: {
+      disabledProviders: async () => disabled,
+      enabledByDefault: async () => enabledByDefault,
+    },
     workspaceMetadata: async () => metadata,
   });
 }
@@ -23,6 +30,11 @@ describe("native launch prompts", () => {
 
   it("opts a Main in through workspace metadata", async () => {
     expect((await setup([], { utracode: true })(base))?.prompts).toEqual([MAIN_INSTRUCTIONS]);
+  });
+
+  it("gives every workspace the Main instructions by default, except an explicit off", async () => {
+    expect((await setup([], undefined, true)(base))?.prompts).toEqual([MAIN_INSTRUCTIONS]);
+    expect(await setup([], { utracode: false }, true)(base)).toBeNull();
   });
 
   it("adds nothing for an agent that did not opt in or for a non-interactive open", async () => {

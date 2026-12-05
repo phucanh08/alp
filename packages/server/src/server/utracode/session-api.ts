@@ -21,6 +21,7 @@ export function createUtracodeSessionApi(input: {
       return {
         entries: await admin.summaries(cwd),
         disabledProviders: await library.disabledProviders(),
+        enabledByDefault: await library.enabledByDefault(),
         hostRoot: await library.hostRoot(),
       };
     },
@@ -33,6 +34,7 @@ export function createUtracodeSessionApi(input: {
     listRuns: (workspaceId: string) => workflows.listRuns(workspaceId),
     resume: (request: { workspaceId: string; runId: string; decisions?: unknown }) =>
       workflows.resume(request),
+    enabledByDefault: () => library.enabledByDefault(),
     errorText: message,
   };
 }

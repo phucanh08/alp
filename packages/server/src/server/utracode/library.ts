@@ -278,19 +278,31 @@ export function createUtracodeLibrary(input: { alpHome: string }) {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  /** Providers the user switched off in `<host>/settings.json`. Unreadable or all-off counts as none. */
-  async function disabledProviders(): Promise<string[]> {
+  /** The host `settings.json`; unreadable or malformed counts as empty. */
+  async function readSettings(): Promise<{
+    disabledProviders?: unknown;
+    enabledByDefault?: unknown;
+  }> {
     try {
       const text = await readContainedFile(await resolveHostRoot(input.alpHome), "settings.json");
       const parsed: unknown = text === undefined ? undefined : JSON.parse(text);
-      const list = (parsed as { disabledProviders?: unknown } | undefined)?.disabledProviders;
-      const names = Array.isArray(list)
-        ? list.filter((entry): entry is string => typeof entry === "string")
-        : [];
-      return names;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch {
-      return [];
+      return {};
     }
+  }
+
+  /** Providers the user switched off in `<host>/settings.json`. Unreadable or all-off counts as none. */
+  async function disabledProviders(): Promise<string[]> {
+    const list = (await readSettings()).disabledProviders;
+    return Array.isArray(list)
+      ? list.filter((entry): entry is string => typeof entry === "string")
+      : [];
+  }
+
+  /** Whether workspaces without their own `utracode` flag take part. ON unless the host turned it off. */
+  async function enabledByDefault(): Promise<boolean> {
+    return (await readSettings()).enabledByDefault !== false;
   }
 
   return {
@@ -303,6 +315,7 @@ export function createUtracodeLibrary(input: { alpHome: string }) {
     customScript,
     listScripts,
     disabledProviders,
+    enabledByDefault,
     hostRoot: () => resolveHostRoot(input.alpHome),
   };
 }

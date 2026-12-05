@@ -1,12 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { decisionQuestions, isWorkspaceOptedIn } from "./index";
 import { draftToChange } from "./entry-sheet";
+import { workspaceChoice, workspaceChoicePatch } from "./use-utracode";
 
 describe("utracode app helpers", () => {
-  it("reads opt-in only from workspace metadata set to true", () => {
+  it("resolves a workspace from its own flag, then the host default", () => {
     expect(isWorkspaceOptedIn({ metadata: { utracode: true } })).toBe(true);
     expect(isWorkspaceOptedIn({ metadata: { utracode: "yes" } })).toBe(false);
     expect(isWorkspaceOptedIn({})).toBe(false);
+    expect(isWorkspaceOptedIn({}, true)).toBe(true);
+    expect(isWorkspaceOptedIn({ metadata: { utracode: false } }, true)).toBe(false);
+    expect(isWorkspaceOptedIn({ metadata: { utracode: true } }, false)).toBe(true);
+  });
+
+  it("maps the three workspace choices to metadata and back, inherit removing the flag", () => {
+    expect(workspaceChoicePatch("on")).toEqual({ utracode: true });
+    expect(workspaceChoicePatch("off")).toEqual({ utracode: false });
+    expect(workspaceChoicePatch("inherit")).toEqual({ utracode: null });
+    expect(workspaceChoice({ utracode: true })).toBe("on");
+    expect(workspaceChoice({ utracode: false })).toBe("off");
+    expect(workspaceChoice({ utracode: "yes" })).toBe("inherit");
+    expect(workspaceChoice(undefined)).toBe("inherit");
   });
 
   it("extracts decision questions from strings and objects", () => {

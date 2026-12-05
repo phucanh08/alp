@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 # disallowedTools: Write, Edit   # tuỳ chọn, chỉ cần khi muốn cấm thêm công cụ ngoài danh sách tools
 mode: bypass
 # Mặc định chạy (tuỳ chọn). Có thì create_worker và agent() không cần truyền lại; người dùng yêu cầu model cụ thể hoặc bên gọi tự chọn thì ghi đè.
-# Model mặc định không dùng được (không tồn tại, hết quota, bị limit) thì plugin tự chọn model khác.
+# Model mặc định không dùng được (không tồn tại, hết quota, bị limit) thì daemon tự chọn model khác.
 provider: claude
 model: claude-sonnet-5-5
 effort: medium

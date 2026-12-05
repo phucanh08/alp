@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { JsonValue } from "@alp/protocol/agent-types";
 import type { UtracodeLibraryChange } from "@alp/protocol/messages";
+import { agentCommandsQueryRoot } from "@/agent-commands/cache";
 import { useFetchQuery } from "@/data/query";
 import { useHostFeature } from "@/runtime/host-features";
 import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
@@ -44,8 +45,11 @@ export function useUtracodeLibrary(serverId: string, cwd: string | null) {
   const apply = useMutation({
     mutationFn: async (change: UtracodeLibraryChange) =>
       unwrap(await requireClient(client).applyUtracodeLibraryChange(change)),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ["host", serverId, "utracode-library"] }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["host", serverId, "utracode-library"] });
+      // The host default decides which slash commands every composer offers.
+      return queryClient.invalidateQueries({ queryKey: agentCommandsQueryRoot(serverId) });
+    },
   });
   const loadEntry = useCallback(
     async (kind: "agent" | "guide" | "script", id: string) =>
@@ -87,13 +91,31 @@ export function useUtracodeRuns(serverId: string, workspaceId: string | null) {
   return { runs, resume };
 }
 
-/** Opt-in is workspace metadata, so a session or workspace picks orchestration. */
-export function useUtracodeWorkspaceOptIn(serverId: string) {
+export type WorkspaceChoice = "inherit" | "on" | "off";
+
+/** The workspace's own flag, or `inherit` when it carries none and follows the host default. */
+export function workspaceChoice(metadata: Record<string, unknown> | undefined): WorkspaceChoice {
+  const value = metadata?.utracode;
+  if (value === true) return "on";
+  if (value === false) return "off";
+  return "inherit";
+}
+
+/** `inherit` removes the flag; `on` and `off` are explicit and survive a change of host default. */
+export function workspaceChoicePatch(choice: WorkspaceChoice): Record<string, JsonValue> {
+  return { utracode: choice === "inherit" ? null : choice === "on" };
+}
+
+/** Opt-in is workspace metadata; the slash command lists depend on it, so refresh them on change. */
+export function useUtracodeWorkspaceChoice(serverId: string) {
   const { client } = useUtracodeAvailability(serverId);
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { workspaceId: string; enabled: boolean }) => {
-      const patch: Record<string, JsonValue> = { utracode: input.enabled ? true : null };
-      return requireClient(client).setWorkspaceMetadata(input.workspaceId, patch);
-    },
+    mutationFn: async (input: { workspaceId: string; choice: WorkspaceChoice }) =>
+      requireClient(client).setWorkspaceMetadata(
+        input.workspaceId,
+        workspaceChoicePatch(input.choice),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: agentCommandsQueryRoot(serverId) }),
   });
 }

@@ -38,7 +38,7 @@ export interface LaunchPromptContribution {
  * system prompt `create_worker` built, so it is not repeated here.
  */
 export function createUtracodeLaunchPrompts(deps: {
-  library: Pick<UtracodeLibrary, "disabledProviders">;
+  library: Pick<UtracodeLibrary, "disabledProviders" | "enabledByDefault">;
   workspaceMetadata: (workspaceId: string) => Promise<Record<string, unknown> | undefined>;
 }) {
   return async function launchPrompts(
@@ -48,7 +48,11 @@ export function createUtracodeLaunchPrompts(deps: {
     const metadata = input.workspaceId
       ? await deps.workspaceMetadata(input.workspaceId)
       : undefined;
-    const tier = resolveTier({ labels: input.labels, workspaceMetadata: metadata });
+    const tier = resolveTier({
+      labels: input.labels,
+      workspaceMetadata: metadata,
+      enabledByDefault: await deps.library.enabledByDefault().catch(() => true),
+    });
     if (tier.kind === "off") return null;
     const notice = disabledProvidersNotice(await deps.library.disabledProviders().catch(() => []));
     const prompts = [
