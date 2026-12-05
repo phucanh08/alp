@@ -97,12 +97,14 @@ describe("UtraCode library", () => {
     await expect(library.resolveAgent("bug-fixer", repo)).rejects.toThrow(/symbolic link/);
   });
 
-  it("keeps using plugin-data/utracode as the host layer until the native directory exists", async () => {
+  it("keeps using plugin-data/utracode until the native directory has host-layer content", async () => {
     await write(home, "plugin-data/utracode/workflows/custom.md", GUIDE);
     expect(await resolveHostRoot(home)).toBe(path.join(home, "plugin-data", "utracode"));
     const library = createUtracodeLibrary({ alpHome: home });
     expect((await library.resolveGuide("custom", repo))?.source).toBe("host");
-    await mkdir(path.join(home, "utracode"));
+    await mkdir(path.join(home, "utracode", "runs"), { recursive: true });
+    expect(await resolveHostRoot(home)).toBe(path.join(home, "plugin-data", "utracode"));
+    await write(home, "utracode/workflows/own.md", GUIDE);
     expect(await resolveHostRoot(home)).toBe(path.join(home, "utracode"));
   });
 

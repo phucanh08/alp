@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -305,6 +305,43 @@ describe("workflow service", () => {
     expect(meta.status).toBe("failed");
     expect(meta.error).toMatch(/provider khác reviewer/);
     expect(fake.children).toHaveLength(0);
+  });
+
+  it("keeps runs the old plugin stored: listed, intact, and not resumable from the UI", async () => {
+    const legacyRun = join(home, "plugin-data", "utracode", "runs", "legacy-run");
+    await mkdir(legacyRun, { recursive: true });
+    const meta = {
+      runId: "legacy-run",
+      workflow: "Old flow",
+      sourceHash: "abc",
+      callerId: "old-main",
+      workspaceId: "ws",
+      status: "done",
+      startedAt: Date.now() - 1000,
+      updatedAt: Date.now() - 500,
+      endedAt: Date.now() - 500,
+      agents: 2,
+      inputTokens: 0,
+      outputTokens: 0,
+    };
+    await writeFile(join(legacyRun, "run.json"), JSON.stringify(meta));
+    const { workflows } = service();
+    await writeScript("return 1;");
+    // A native run must not move the host root away from the legacy runs.
+    const started = await workflows.run({ caller: caller(), scriptPath: scriptFile() });
+    await result(started.runId);
+    const listed = await workflows.listRuns("ws");
+    expect(listed.map((run) => run.runId)).toEqual(
+      expect.arrayContaining(["legacy-run", started.runId]),
+    );
+    expect(listed.find((run) => run.runId === "legacy-run")).toMatchObject({
+      workflow: "Old flow",
+      resumable: false,
+    });
+    await expect(workflows.resume({ workspaceId: "ws", runId: "legacy-run" })).rejects.toThrow(
+      /không resume được/,
+    );
+    expect(JSON.parse(await readFile(join(legacyRun, "run.json"), "utf8"))).toEqual(meta);
   });
 
   it("lists a workspace's runs with their agents and pending decision, and resumes with the answer", async () => {

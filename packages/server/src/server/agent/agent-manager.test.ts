@@ -3352,6 +3352,33 @@ test("createAgent injects daemon append system prompt at runtime only", async ()
   expect(record?.config).not.toHaveProperty("daemonAppendSystemPrompt");
 });
 
+test("native launch prompts reach the provider config and replace superseded plugin prompts", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
+  const storage = new AgentStorage(join(workdir, "agents"), logger);
+  const client = new TestAgentClient();
+  const seen: unknown[] = [];
+  const manager = new AgentManager({
+    clients: { codex: client },
+    registry: storage,
+    logger,
+    launchPrompts: async (input) => {
+      seen.push(input);
+      return { prompts: ["native main"], supersedes: ["old plugin"] };
+    },
+    idFactory: () => "00000000-0000-4000-8000-000000000105",
+  });
+
+  await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
+    workspaceId: undefined,
+    labels: { "paseo.utracode": "main" },
+  });
+
+  expect(seen).toEqual([
+    { labels: { "paseo.utracode": "main" }, workspaceId: null, purpose: "interactive" },
+  ]);
+  expect(client.createdConfigs[0]?.pluginAppendSystemPrompt).toEqual(["native main"]);
+});
+
 test("daemon append system prompt is injected into Pi configs", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");

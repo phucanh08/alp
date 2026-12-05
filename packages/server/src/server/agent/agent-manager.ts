@@ -3,6 +3,7 @@ import type {
   PluginSessionsRuntime,
   SessionOpenAgentFacts,
 } from "../plugins/agent-tools.js";
+import { mergeLaunchPrompts } from "./merge-launch-prompts.js";
 import { LaunchWrapUnsupportedError, ProviderOptionsValidationError } from "./provider-options.js";
 import type { AgentToolResult } from "@alp/plugin/server";
 import type { RuntimeCleanupCandidate } from "./idle-runtime-cleanup/index.js";
@@ -577,6 +578,15 @@ export interface AgentManagerOptions {
   /** Resolve project-resource trust by opaque workspace ID. Missing/error is untrusted. */
   resolveWorkspaceProjectResourceApproval?: (workspaceId: string, cwd: string) => Promise<boolean>;
   appendSystemPrompt?: string;
+  /**
+   * Native prompts appended to an interactive session. `supersedes` lists prefixes of plugin prompts
+   * the native text replaces, so a session the plugin also opened does not get both.
+   */
+  launchPrompts?: (input: {
+    labels: Readonly<Record<string, string>> | undefined;
+    workspaceId: string | null | undefined;
+    purpose: string;
+  }) => Promise<{ prompts: string[]; supersedes: readonly string[] } | null>;
   agentStreamCoalesceWindowMs?: number;
   rescueTimeouts?: AgentManagerRescueTimeouts;
   beforeSteerUnavailableFallback?: (input: {
@@ -1290,6 +1300,7 @@ export class AgentManager {
     provider: AgentProvider,
   ) => ProviderAlpToolsPolicy | undefined;
   private appendSystemPrompt: string;
+  private readonly launchPrompts: AgentManagerOptions["launchPrompts"];
   private onAgentAttention?: AgentAttentionCallback;
   private onAgentArchived?: AgentArchivedCallback;
   private onWorkspaceStateMayHaveChanged?: (params: { cwd: string }) => void;
@@ -1316,6 +1327,7 @@ export class AgentManager {
     this.resolveAlpToolPolicy = options.resolveAlpToolPolicy ?? (() => undefined);
     this.resolveWorkspaceProjectResourceApproval = options.resolveWorkspaceProjectResourceApproval;
     this.appendSystemPrompt = options.appendSystemPrompt ?? "";
+    this.launchPrompts = options.launchPrompts;
     this.logger = options.logger.child({ module: "agent", component: "agent-manager" });
     this.rescueTimeouts = {
       reloadSessionCloseMs:
@@ -8309,6 +8321,14 @@ export class AgentManager {
       }
       // launchAgent discards this open when the wrap is refused, so a running session keeps its tools.
       if (wrap) await requireLaunchWrap(client);
+    }
+    const native = await this.launchPrompts?.({
+      labels: opening?.labels,
+      workspaceId: opening?.workspaceId,
+      purpose: opening?.purpose ?? "interactive",
+    });
+    if (native) {
+      appendSystemPrompt = mergeLaunchPrompts(appendSystemPrompt, native);
     }
     const context: AgentLaunchContext = {
       agentId,

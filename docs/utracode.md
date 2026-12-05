@@ -74,6 +74,12 @@ The three bundled commands (`assets/commands/*.md`, generated into `bundled.gen.
 
 The strings live in a separate `utracode` i18n namespace and ship in English only: `i18n/resources.test.ts` holds each locale to parity and a translated-string threshold, so the copy is translated in one pass later.
 
+## Session prompts
+
+`AgentManager` takes a `launchPrompts` callback (`utracode/launch-prompts.ts`) that runs on every interactive session open, so no plugin hook is involved. An opted-in Main gets `MAIN_INSTRUCTIONS`; every UtraCode tier gets the disabled-provider notice built from `settings.json`. Workers keep their tier text in the system prompt `create_worker` built.
+
 ## The old plugin
 
-If the UtraCode plugin is still installed, its agent tools named `create_worker`, `read_workflow` or `read_agent_reference` are skipped in favour of the native ones (`UTRACODE_NATIVE_TOOL_NAMES`), and its hooks still run. Remove the plugin when you switch, so only one implementation shapes prompts and tiers.
+If the UtraCode plugin is still installed, its agent tools named `create_worker`, `read_workflow` or `read_agent_reference` are skipped in favour of the native ones (`UTRACODE_NATIVE_TOOL_NAMES`). Its `agent.open.before` hook also appends Main, Worker-tier and provider-notice prompts. For a UtraCode session the daemon drops plugin prompts that start with the prefixes in `SUPERSEDED_PLUGIN_PROMPT_PREFIXES` and uses its own, so nothing repeats. Its other hooks still run. Remove the plugin when you switch.
+
+The plugin's data stays usable. `<home>/plugin-data/utracode` is the host root (overrides, `settings.json`, `runs/`) until `<home>/utracode` has its own `agents/`, `workflows/` or `settings.json`; a native directory that only holds `runs/` does not move the root. Old runs are listed in the UI. They have no stored request, so they cannot be resumed from the UI, and a native `resumeFromRunId` re-runs their steps because the cache keys differ.

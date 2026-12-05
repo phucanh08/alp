@@ -126,6 +126,7 @@ import { AgentStorage } from "./agent/agent-storage.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
 import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
+import { createUtracodeLaunchPrompts } from "./utracode/launch-prompts.js";
 import { createUtracodeLibrary } from "./utracode/library.js";
 import { createUtracodeSessionApi } from "./utracode/session-api.js";
 import {
@@ -1084,6 +1085,7 @@ async function assembleAlpDaemon({
     const git = daemonConfigStore.get().git;
     if (git) configureGitProcessPolicy(git);
   });
+  const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
   const hasActiveVoiceTools = (agentId: string): boolean =>
     wsServer?.resolveVoiceCallerContext(agentId)?.enableVoiceTools === true;
   const initialAgentManagerState = providerSnapshotManager.getAgentManagerProviderState();
@@ -1095,6 +1097,11 @@ async function assembleAlpDaemon({
     registry: agentStorage,
     timeline,
     appendSystemPrompt: config.appendSystemPrompt,
+    launchPrompts: createUtracodeLaunchPrompts({
+      library: utracodeLibrary,
+      workspaceMetadata: async (workspaceId) =>
+        (await workspaceRegistry.get(workspaceId))?.metadata,
+    }),
     onWorkspaceStateMayHaveChanged: ({ cwd }) => {
       workspaceGitService.onWorkspaceStateMayHaveChanged(cwd);
     },
@@ -1680,7 +1687,6 @@ async function assembleAlpDaemon({
     idleRuntimeCleanup,
   );
 
-  const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
   const utracodeShutdown = new AbortController();
   const utracodeModelCatalog = createDaemonModelCatalog(providerSnapshotManager);
   const utracodeModelResolver = createWorkerModelResolver({

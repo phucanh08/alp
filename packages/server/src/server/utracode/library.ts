@@ -55,8 +55,10 @@ const REPO_DIRECTORY = ".utracode";
 
 /**
  * Host overrides live in `<home>/utracode`. A daemon that ran UtraCode as a plugin keeps its data
- * in `<home>/plugin-data/utracode` with the same layout, so it stays the host layer until the
- * native directory exists.
+ * (overrides, settings and workflow runs) in `<home>/plugin-data/utracode` with the same layout.
+ * That directory stays the host root until the native one holds host-layer content of its own.
+ * A native directory that only has `runs/` does not count: the first native run must not hide the
+ * old overrides and runs.
  */
 export async function resolveHostRoot(alpHome: string): Promise<string> {
   const native = path.join(alpHome, "utracode");
@@ -66,7 +68,13 @@ export async function resolveHostRoot(alpHome: string): Promise<string> {
       () => true,
       () => false,
     );
-  return !(await exists(native)) && (await exists(legacy)) ? legacy : native;
+  if (!(await exists(legacy))) return native;
+  const nativeHasHostLayer = (
+    await Promise.all(
+      ["agents", "workflows", "settings.json"].map((name) => exists(path.join(native, name))),
+    )
+  ).some(Boolean);
+  return nativeHasHostLayer ? native : legacy;
 }
 
 function assertSlug(id: string, label: string): void {
