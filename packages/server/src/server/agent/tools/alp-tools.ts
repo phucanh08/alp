@@ -1,6 +1,9 @@
 import type { ChangeRequestWatches } from "../change-request-watches/index.js";
 import { changeRequestStatusSchema } from "../../../services/change-request-source.js";
 import { registerPluginTools } from "./plugin-tools.js";
+import { registerUtracodeTools } from "../../utracode/tools.js";
+import { UTRACODE_NATIVE_TOOL_NAMES } from "../../utracode/names.js";
+import type { UtracodeLibrary } from "../../utracode/library.js";
 import type { FinishSubscriptions, FinishRegistration } from "../finish-subscriptions/index.js";
 import type { AgentMessageDelivery } from "../agent-messages/index.js";
 import type { AgentMessageReceipt } from "../agent-messages/delivery.js";
@@ -140,6 +143,8 @@ import { isAlpToolEnabled } from "../alp-tool-policy.js";
 import { createAgentCallerPolicy } from "../agent-caller-policy.js";
 
 export interface AlpToolHostDependencies {
+  /** Native UtraCode orchestration. Absent on catalogs that never serve agents. */
+  utracode?: { library: UtracodeLibrary };
   agentMessages?: () => AgentMessageDelivery;
   changeRequestWatches?: ChangeRequestWatches;
   finishSubscriptions?: () => FinishSubscriptions;
@@ -1924,6 +1929,93 @@ function createToolCatalog(
       return response;
     },
   );
+
+  const utracode = utracodeForCaller(scope, options, callerAgentId);
+  if (utracode) {
+    const utracodeLibrary = utracode.library;
+    registerUtracodeTools({
+      registerTool,
+      library: utracodeLibrary,
+      resolveCaller: () => {
+        const caller = resolveCallerAgent();
+        return caller
+          ? {
+              id: caller.id,
+              cwd: caller.cwd,
+              workspaceId: caller.workspaceId,
+              labels: caller.labels,
+            }
+          : null;
+      },
+      workspaceMetadata: async (workspaceId) =>
+        (await options.workspaceRegistry?.get(workspaceId))?.metadata,
+      createWorkerAgent: async (plan) => {
+        const provider = resolveRequiredProviderModel(plan.providerModel).provider;
+        const createConfig = resolveCreateAgentConfig(provider, plan.systemPrompt);
+        await callerPolicy.assertWithinCeiling({
+          provider,
+          cwd: undefined,
+          modeId: plan.modeId,
+          inheritedProviderOptions: createConfig?.providerOptions,
+          providerOptions: undefined,
+          inheritFromSameProvider: true,
+        });
+        const { cwd, workspaceId } = await resolveCanonicalCreateAgentWorkspace(undefined, {
+          prompt: plan.prompt,
+        });
+        const { snapshot } = await createAgentCommand(
+          {
+            agentManager,
+            agentStorage,
+            finishSubscriptions: options.finishSubscriptions?.(),
+            logger: childLogger,
+            alpHome: options.alpHome,
+            worktreesRoot: options.worktreesRoot,
+            terminalManager,
+            providerSnapshotManager,
+            createAlpWorktree: options.createAlpWorktree,
+            ...(options.ensureWorkspaceForCreate
+              ? { ensureWorkspaceForCreate: options.ensureWorkspaceForCreate }
+              : {}),
+          },
+          {
+            kind: "mcp",
+            provider: plan.providerModel,
+            title: plan.title,
+            initialPrompt: plan.prompt,
+            config: createConfig,
+            cwd,
+            workspaceId,
+            thinking: plan.thinkingOptionId,
+            labels: {
+              ...plan.labels,
+              ...(options.serverId ? { "paseo.parent-server-id": options.serverId } : {}),
+            },
+            mode: plan.modeId,
+            promptFailure: "throw",
+            notifyOnFinish: true,
+            detached: false,
+            callerAgentId,
+            callerContext,
+          },
+        );
+        const created = agentManager.getAgent(snapshot.id) ?? snapshot;
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Created Worker ${created.id}. You will be notified when it finishes, errors or needs permission. Do not poll; end your turn or continue other work.`,
+            },
+          ],
+          structuredContent: ensureValidJson({
+            agentId: created.id,
+            status: created.lifecycle,
+            ...(created.workspaceId ? { workspaceId: created.workspaceId } : {}),
+          }),
+        };
+      },
+    });
+  }
 
   type ResolvedCreateAgentToolArgs =
     | {
@@ -3762,9 +3854,18 @@ function createToolCatalog(
     allowedPermissions: options.allowedPermissions,
     tools,
     builtinNames,
+    supersededNames: UTRACODE_NATIVE_TOOL_NAMES,
     policy: options.alpToolPolicy,
   });
   return toCatalog();
+}
+
+function utracodeForCaller(
+  scope: "agent" | "top-level",
+  options: AlpToolHostDependencies,
+  callerAgentId: string | undefined,
+): { library: UtracodeLibrary } | undefined {
+  return scope === "agent" && callerAgentId ? options.utracode : undefined;
 }
 
 interface ArchiveWorktreeCommandContext {

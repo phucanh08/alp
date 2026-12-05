@@ -34,7 +34,7 @@ relay or the LAN. Every machine-read string the daemon sends or accepts stays by
 - Fields: `isPaseoOwnedWorktree`, `paseoTools`, `paseoOnly`, `isPaseo`.
 - WebSocket auth subprotocol `paseo.bearer.<token>`.
 - Agent labels: `paseo.parent-server-id`, `paseo.parent-agent-id`, `paseo.open-agent-tab.*`,
-  `paseo.schedule-id`, `paseo.schedule-run`. The reserved caller label prefix stays `paseo.`.
+  `paseo.schedule-id`, `paseo.schedule-run`, `paseo.utracode*` ([utracode.md](utracode.md#opt-in)). The reserved caller label prefix stays `paseo.`.
 - Attachment MIME types: `application/paseo-review`, `application/paseo-forge-issue`,
   `application/paseo-forge-change-request`.
 - Timeline tool call ids: `paseo-agent-message:`, `paseo-change-request:`, `paseo-system:`.

@@ -270,4 +270,21 @@ describe("agent message queue protocol", () => {
       }).features?.agentMessageQueue,
     ).toBeUndefined();
   });
+
+  test("keeps server_info.features.utracode optional so an older daemon still parses", () => {
+    expect(
+      ServerInfoStatusPayloadSchema.parse({
+        status: "server_info",
+        serverId: "server-1",
+        features: {},
+      }).features?.utracode,
+    ).toBeUndefined();
+    expect(
+      ServerInfoStatusPayloadSchema.parse({
+        status: "server_info",
+        serverId: "server-1",
+        features: { utracode: true },
+      }).features?.utracode,
+    ).toBe(true);
+  });
 });

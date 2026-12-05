@@ -8,6 +8,7 @@ import type { ProviderSnapshotManager } from "../provider-snapshot-manager.js";
 import type { BrowserToolsBroker } from "../../browser-tools/broker.js";
 import type { ChangeRequestWatches } from "../change-request-watches/index.js";
 import { createAlpToolCatalog, type AlpToolHostDependencies } from "./alp-tools.js";
+import { createUtracodeLibrary } from "../../utracode/library.js";
 
 function createMinimalDeps(
   overrides: Partial<AlpToolHostDependencies> = {},
@@ -269,5 +270,54 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
     for (const tool of readOnlyTopLevel.tools.values()) {
       expect(["daemon.read", "workspace.read"]).toContain(tool.permission);
     }
+  });
+});
+
+describe("UtraCode tools", () => {
+  const toolsConfig = {
+    enabled: true,
+    groups: { orchestration: true, schedules: true, changeRequests: true, browser: true },
+  };
+
+  test("agent catalogs get the native tools only when the host provides the library", () => {
+    const without = createAlpToolCatalog(
+      createMinimalDeps({ callerAgentId: "agent-1", toolsConfig }),
+    );
+    expect(without.getTool("create_worker")).toBeUndefined();
+    const withLibrary = createAlpToolCatalog(
+      createMinimalDeps({
+        callerAgentId: "agent-1",
+        toolsConfig,
+        utracode: { library: createUtracodeLibrary({ alpHome: "/nonexistent-alp-home" }) },
+      }),
+    );
+    for (const name of ["create_worker", "read_workflow", "read_agent_reference"]) {
+      expect(withLibrary.getTool(name)).toMatchObject({ group: "orchestration", scope: "agent" });
+    }
+    expect(withLibrary.getTool("create_worker")?.permission).toBe("workspace.write");
+    expect(withLibrary.getTool("read_workflow")?.permission).toBe("workspace.read");
+  });
+
+  test("a plugin that shipped the same tool names earlier is skipped instead of breaking the catalog", () => {
+    const base = createMinimalDeps({ callerAgentId: "agent-1", toolsConfig });
+    const agentManager = {
+      ...(base.agentManager as unknown as Record<string, unknown>),
+      getPluginTools: () => [
+        {
+          pluginId: "utracode",
+          pluginInstanceId: "inst-2",
+          name: "create_worker",
+          title: "Old create_worker",
+          description: "from the plugin",
+          inputSchema: { type: "object", properties: {} },
+        },
+      ],
+    } as unknown as AlpToolHostDependencies["agentManager"];
+    const catalog = createAlpToolCatalog({
+      ...base,
+      agentManager,
+      utracode: { library: createUtracodeLibrary({ alpHome: "/nonexistent-alp-home" }) },
+    });
+    expect(catalog.getTool("create_worker")?.group).toBe("orchestration");
   });
 });

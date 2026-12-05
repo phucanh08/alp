@@ -1592,3 +1592,83 @@ describe("voice-only speak MCP delivery", () => {
     30_000,
   );
 });
+
+describe("UtraCode on a daemon with the plugin host off", () => {
+  test("an opted-in Main delegates through the native tools; an unmarked agent is refused", async () => {
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
+    const port = await getAvailablePort();
+    const daemon = await createAlpDaemon(
+      {
+        listen: `127.0.0.1:${port}`,
+        alpHome,
+        corsAllowedOrigins: [],
+        hostnames: true,
+        mcpEnabled: true,
+        pluginsEnabled: false,
+        staticDir,
+        mcpDebug: false,
+        agentClients: createTestAgentClients(),
+        agentStoragePath: path.join(alpHome, "agents"),
+      },
+      pino({ level: "silent" }),
+    );
+    await daemon.start();
+    const top = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
+    const createdIds: string[] = [];
+    const startMain = async (title: string, labels: Record<string, string>) => {
+      const result = await top.callTool({
+        name: "create_agent",
+        args: {
+          cwd: agentCwd,
+          title,
+          provider: "claude/claude-test-model",
+          mode: "bypassPermissions",
+          initialPrompt: "reply with done and stop",
+          labels,
+        },
+      });
+      const id = getStructuredContent(result)?.agentId;
+      if (typeof id !== "string") throw new Error("create_agent returned no agentId");
+      createdIds.push(id);
+      return await createMcpClient(`http://127.0.0.1:${port}/mcp/agents?callerAgentId=${id}`);
+    };
+    try {
+      const plain = await startMain("Plain agent", {});
+      const refused = await plain.callTool({
+        name: "create_worker",
+        args: { title: "Nope", task: "x", agent: "explorer" },
+      });
+      expect(refused.isError).toBe(true);
+      await plain.close();
+
+      const main = await startMain("Main", { "paseo.utracode": "main" });
+      const listing = await main.callTool({ name: "read_workflow", args: {} });
+      expect(JSON.stringify(listing)).toContain("implement-feature");
+      const created = await main.callTool({
+        name: "create_worker",
+        args: { title: "Explore", task: "Map the code", agent: "explorer" },
+      });
+      expect(created.isError).toBeFalsy();
+      const workerId = getStructuredContent(created)?.agentId;
+      expect(typeof workerId).toBe("string");
+      createdIds.push(workerId as string);
+      const status = await top.callTool({
+        name: "get_agent_status",
+        args: { agentId: workerId },
+      });
+      expect(JSON.stringify(status)).toContain("Explore");
+      await main.close();
+    } finally {
+      for (const agentId of createdIds) {
+        await top.callTool({ name: "kill_agent", args: { agentId } }).catch(() => undefined);
+      }
+      await top.close();
+      await daemon.stop();
+      await rm(alpHome, { recursive: true, force: true });
+      await rm(staticDir, { recursive: true, force: true });
+      await rm(agentCwd, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

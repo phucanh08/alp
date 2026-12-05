@@ -125,6 +125,7 @@ import { openDaemonDatabase, type DaemonDatabase } from "./database/index.js";
 import { AgentStorage } from "./agent/agent-storage.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
+import { createUtracodeLibrary } from "./utracode/library.js";
 import {
   createAlpToolCatalog,
   createAlpAgentToolManifest,
@@ -1671,9 +1672,11 @@ async function assembleAlpDaemon({
     idleRuntimeCleanup,
   );
 
+  const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
   const createAgentToolHostDependencies = (
     runtime: AlpToolRuntimeContext,
   ): AlpToolHostDependencies => ({
+    utracode: { library: utracodeLibrary },
     changeRequestWatches,
     finishSubscriptions: () => finishSubscriptions,
     agentMessages: () => {

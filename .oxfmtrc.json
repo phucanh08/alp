@@ -16,6 +16,7 @@
     "**/*.gen.ts",
     "**/*.gen.tsx",
     "**/*.icon/**",
+    "packages/server/src/server/utracode/assets/**",
     "packages/react-native-enriched-markdown/**"
   ]
 }
