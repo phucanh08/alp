@@ -7,3 +7,4 @@
 | [0003 — Namespace new WebSocket RPCs](0003-websocket-rpc-naming.md)                              | Accepted | Name a new session RPC and its replies.                     |
 | [0004 — Preserve Paseo compatibility at the Alp fork boundary](0004-alp-fork-identity.md)        | Accepted | Decide which identifiers a rename can touch.                |
 | [0005 — Run targeted tests locally](0005-targeted-local-tests.md)                                | Accepted | Choose local checks and reserve full suites for CI.         |
+| [0006 — Keep new UI off useUnistyles](0006-ban-new-use-unistyles-calls.md)                       | Accepted | Choose a theme-reactive styling pattern for new UI.         |

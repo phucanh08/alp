@@ -6,7 +6,7 @@ That model is powerful, but it has sharp edges. Use this note when adding theme-
 
 ## STOP — `useUnistyles()` Is Banned
 
-**Do not call `useUnistyles()`. Anywhere. New code MUST NOT add a call; existing call sites are tolerated only because nobody has rewritten them yet and will be converted as they are touched.** The library authors themselves [strongly advise against it](https://www.unistyl.es/v3/references/use-unistyles):
+**Do not add calls to `useUnistyles()`, including in files already on the lint exemption list. Convert existing calls as you touch them.** The library authors themselves [strongly advise against it](https://www.unistyl.es/v3/references/use-unistyles):
 
 > We strongly recommend **not using** this hook, as it will re-render your component on every change. This hook was created to simplify the migration process and should only be used when other methods fail.
 
@@ -82,7 +82,7 @@ Keep the entries separate so each retains its Unistyles metadata. If composition
 JSX, create the array inside the component or in a `useMemo` that first runs when the component
 mounts—never at module evaluation time.
 
-[`useUnistyles()`](https://www.unistyl.es/v3/references/use-unistyles) is different. It gives React access to the current theme/runtime and can make a component re-render when those values change. Use it for values that must be rendered through React props, such as icon colors or small escape hatches. Do not expect direct reads from `UnistylesRuntime` to re-render a component; [issue #817](https://github.com/jpudysz/react-native-unistyles/issues/817) is a useful reminder of that invariant.
+For theme-reactive React props, map the required values with `withUnistyles`. Reads from `UnistylesRuntime` do not subscribe a React component to updates. See [issue #817](https://github.com/jpudysz/react-native-unistyles/issues/817).
 
 ## Dynamic Pixel Styles On Web
 
@@ -180,18 +180,6 @@ In practice the wrapper-`View` pattern is the one we use. Across the app, `withU
 
 In principle, [`withUnistyles`](https://www.unistyl.es/v3/references/with-unistyles) can also wrap a `ScrollView` to make `contentContainerStyle` theme-reactive via its [auto-mapping behavior for `style` and `contentContainerStyle`](https://www.unistyl.es/v3/references/with-unistyles#auto-mapping-for-style-and-contentcontainerstyle-props). We previously did this on the welcome screen and hit the `> *` child-selector leak documented below; we have since moved the welcome screen to the wrapper-`View` pattern. If you find yourself reaching for `withUnistyles(ScrollView)`, treat it as a smell and check whether a wrapper view works first.
 
-The smallest escape hatch is to use `useUnistyles()` and pass an inline value through React:
-
-```tsx
-const { theme } = useUnistyles();
-
-<ScrollView
-  contentContainerStyle={[styles.contentContainer, { backgroundColor: theme.colors.surface0 }]}
-/>;
-```
-
-Use this sparingly. It works because React re-renders the prop, but it gives up the main Unistyles native-update path for that value.
-
 ## `withUnistyles` And The `> *` Child-Selector Leak
 
 `withUnistyles` on a component with a theme-dependent `style` prop works by wrapping the component in a `<div style={{display: 'contents'}} className={hash}>` and emitting the style under a `.hash > *` child selector so the styles cascade onto the wrapped component. This is how auto-mapping for `style` and `contentContainerStyle` works on web.
@@ -237,39 +225,13 @@ Avoid the bug by preferring the wrapper-`View` pattern from the previous section
 
 `@gorhom/bottom-sheet` can keep `BottomSheetModal` content mounted while the sheet is hidden. That matters during Alp's startup theme transition: a header node can be created under the initial adaptive theme, stay hidden, then appear later with stale native style values even though surrounding content has re-rendered correctly.
 
-We saw this in `AdaptiveModalSheet`: the body text and buttons were dark-theme-correct, but the shared sheet title opened with the initial light-theme text color on a dark sheet background. For tiny values in a reusable sheet header, prefer the inline escape hatch:
+In `AdaptiveModalSheet`, the shared title once kept its initial light-theme color on a dark sheet. Keep layout and typography in `StyleSheet.create`. If the title needs a theme-reactive React prop, map the value in a wrapped leaf.
 
-```tsx
-const { theme } = useUnistyles();
-
-<Text style={[styles.title, { color: theme.colors.foreground }]}>{title}</Text>;
-```
-
-Keep layout and typography in `StyleSheet.create`; move only the stale theme-dependent value through React. If a larger subtree shows the same behavior, consider remounting the sheet on theme changes or moving the themed paint onto a wrapper that is mounted with the visible content.
-
-The same rule applies to bottom-sheet component props such as `backgroundStyle` and `handleIndicatorStyle`: they are library props, not the direct React Native `style` prop Unistyles registers. Prefer a custom `backgroundComponent` that calls `useUnistyles()`, or pass a small inline object from the hook theme.
+For sheet backgrounds, use a `backgroundComponent` that renders a normal themed `View`, as `AdaptiveModalSheet` does. For other library-owned props such as `handleIndicatorStyle`, use explicit prop mapping when they need live theme values.
 
 ## Memoized Style Objects
 
-When a third-party library receives a plain style object, it is outside Unistyles' native tracking path. Make sure any memo that builds that style object depends on the actual theme values it reads.
-
-Avoid indirect keys like this:
-
-```tsx
-const { theme, rt } = useUnistyles();
-const markdownStyles = useMemo(() => createMarkdownStyles(theme), [rt.themeName]);
-```
-
-On adaptive system-theme changes, the hook can provide a light/dark theme update while an indirect runtime key is not the value that invalidates the memo. That leaves the library rendering stale colors. Assistant markdown hit this exact failure: the workspace shell switched to light, but assistant text and code spans kept the old dark-theme markdown style object.
-
-Prefer the hook theme itself, or explicit theme tokens, as the dependency:
-
-```tsx
-const { theme } = useUnistyles();
-const markdownStyles = useMemo(() => createMarkdownStyles(theme), [theme]);
-```
-
-If a style factory is cheap, skipping `useMemo` entirely is also fine.
+Compute third-party style objects from the theme values the library actually uses. An indirect key such as a theme name can leave colors stale during an adaptive appearance change. The [markdown renderer](../packages/app/src/components/markdown/renderer.tsx) passes a theme and breakpoint callback through `uniProps` on a component wrapped with `withUnistyles`.
 
 ## Static Theme Imports
 
@@ -290,34 +252,27 @@ const styles = StyleSheet.create((theme) => ({
 <ThemedChevronDown size={theme.iconSize.md} style={styles.icon} />;
 ```
 
-This is the dominant pattern in the app today (see `sidebar-workspace-list.tsx`, `message.tsx`, the workspace screens). Reserve `useUnistyles()` for the last-resort cases described at the top of this file. Importing `baseColors`, theme-name constants, or `type Theme` is fine when the value is intentionally static or type-only.
+This is the dominant pattern in the app today (see `sidebar-workspace-list.tsx`, `message.tsx`, the workspace screens). Importing `baseColors`, theme-name constants, or `type Theme` is fine when the value is intentionally static or type-only.
 
 ## Reanimated `Animated.View` + Dynamic Styles Crashes
 
 Do not apply `StyleSheet.create((theme) => ...)` styles to a Reanimated `Animated.View`. Unistyles wraps styled components in a `<UnistylesComponent>` and patches native view props from C++ via the ShadowRegistry. Reanimated also reaches into the same native node from its worklet runtime. When a theme change fires, both systems try to mutate the same node and the app crashes with `Unable to find node on an unmounted component.` This was a real iOS sidebar crash on theme toggle (commit `4896cfe9`).
 
-Fix: keep static positioning on the `Animated.View` in plain React Native `StyleSheet`, and pass theme-dependent values (e.g. `backgroundColor`) as inline style from `useUnistyles()` — the inline path is acceptable here because no other escape works:
+Keep positioning and motion on the animated wrapper. Paint the background on a regular child `View` that moves with it.
 
 ```tsx
-import { StyleSheet as RNStyleSheet } from "react-native";
-import Animated from "react-native-reanimated";
-import { useUnistyles } from "react-native-unistyles";
-
 const positionStyles = RNStyleSheet.create({
   sidebar: { position: "absolute", inset: 0, width: 280 },
 });
 
-function Sidebar() {
-  const { theme } = useUnistyles();
-  return (
-    <Animated.View
-      style={[positionStyles.sidebar, animatedStyle, { backgroundColor: theme.colors.surface1 }]}
-    />
-  );
-}
-```
+const styles = StyleSheet.create((theme) => ({
+  background: { flex: 1, backgroundColor: theme.colors.surface1 },
+}));
 
-This is one of the rare places `useUnistyles()` is the right tool: there is no `withUnistyles(Animated.View)` equivalent, the affected component is small, and the alternative is a crash.
+<Animated.View style={[positionStyles.sidebar, animatedStyle]}>
+  <View style={styles.background}>{children}</View>
+</Animated.View>;
+```
 
 ## Adaptive Themes And Persisted Settings
 

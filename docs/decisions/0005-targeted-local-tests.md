@@ -14,6 +14,6 @@ Run the relevant test files locally and use CI for full-suite verification.
 
 ## Consequences
 
-Apply the local scope in [Critical rules](../../CLAUDE.md#critical-rules) and use the existing jobs for broader coverage. See [Testing](../testing.md) for test design.
+Apply the local scope in [Critical rules](../../AGENTS.md#critical-rules) and use the existing jobs for broader coverage. See [Testing](../testing.md) for test design.
 
-Source: `CLAUDE.md:136–142` and `.github/workflows/ci.yml:106–138`.
+Source: `AGENTS.md:142–148` and `.github/workflows/ci.yml:106–138`.

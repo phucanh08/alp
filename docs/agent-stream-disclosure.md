@@ -193,7 +193,7 @@ Drop a hunk when the installed LegendList ships its fix.
 
 ### Scroll view corrections
 
-`modules/paseo-scroll` replaces React Native's scroll view on both platforms with a subclass:
+`packages/app/modules/paseo-scroll` replaces React Native's scroll view on both platforms with a subclass:
 Android's `PaseoScrollView` and iOS's `PaseoScrollViewComponentView`.
 `VisibleContentPositionClampTest` and `SelectableTextTouchTest` cover Android; iOS has no native
 test harness.

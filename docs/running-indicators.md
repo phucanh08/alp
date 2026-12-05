@@ -160,7 +160,7 @@ Do not apply Unistyles dynamic styles to these `Animated.View`s; see
 
 ## Measuring
 
-`e2e/browser/running-indicators.spec.ts` holds the web budgets: animation-frame callbacks, style
+`packages/app/e2e/browser/running-indicators.spec.ts` holds the web budgets: animation-frame callbacks, style
 recalculations, paints and main-thread commits per second on a quiet running turn, React renders of
 the indicator components, the loader's and the ring's cadence, the frames a ring draws beside an
 idle chat and beside a running tool call, whether the shimmer moves only on the ring's frames,

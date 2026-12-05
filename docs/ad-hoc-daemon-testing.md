@@ -3,7 +3,7 @@
 Spin up an isolated in-process daemon test harness without touching the main daemon on port 6868.
 
 This is for test code only. Executable daemon processes must start through
-`scripts/supervisor-entrypoint.ts` or `dist/scripts/supervisor-entrypoint.js`;
+`packages/server/scripts/supervisor-entrypoint.ts` or `packages/server/dist/scripts/supervisor-entrypoint.js`;
 do not use `createAlpDaemon` as a product launch path.
 
 ## Quick start

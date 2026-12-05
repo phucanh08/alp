@@ -16,4 +16,4 @@ Keep the wire contract compatible across versions. Gate new feature requirements
 
 Review schema changes in both version directions. Use the shim's removal condition to plan cleanup. See [Protocol compatibility](../protocol-compatibility.md) for the schema and feature rules.
 
-Source: `CLAUDE.md:153–156`, `docs/protocol-compatibility.md:131–145`, and `packages/client/src/daemon-client-core.ts:473`.
+Source: `AGENTS.md:159–162`, `docs/protocol-compatibility.md:131–145`, and `packages/client/src/daemon-client-core.ts:473`.
