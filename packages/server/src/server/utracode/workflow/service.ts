@@ -5,11 +5,14 @@ import type { UtracodeTier } from "../opt-in.js";
 import type { WorkflowHost } from "./host.js";
 import { registerRun, runWorkflow, splitsPair } from "./runner.js";
 import {
+  listRuns as listStoredRuns,
   markInterruptedRuns,
   pruneRuns,
   readResult,
   readRun,
   readSteps,
+  type RunMeta,
+  type RunRequest,
   type RunStep,
 } from "./run-store.js";
 import { loadWorkflow } from "./source.js";
@@ -57,6 +60,49 @@ interface ActiveRun {
 /** Only Main and tier 1 Workers run workflows; the agents a workflow starts cannot start more. */
 export function canRunWorkflow(tier: UtracodeTier): boolean {
   return tier.kind === "main" || (tier.kind === "worker" && tier.depth === 1);
+}
+
+const MAX_LISTED_RUNS = 30;
+
+export interface RunSummary {
+  runId: string;
+  workflow: string;
+  status: RunMeta["status"];
+  startedAt: number;
+  endedAt?: number;
+  agents: number;
+  callerId: string;
+  error?: string;
+  resumable: boolean;
+  /** The agents the run started that are still known to the daemon. */
+  agentIds: string[];
+  /** The questions of a run that ended asking for a decision. */
+  decision: unknown;
+}
+
+function storedRequest(request: RunWorkflowInput): RunRequest {
+  return {
+    name: request.name,
+    scriptPath: request.scriptPath,
+    args: request.args,
+    maxTokens: request.budget?.maxTokens,
+    cwd: request.caller.cwd,
+    callerTier: request.caller.tier.kind === "worker" ? request.caller.tier.depth : "main",
+  };
+}
+
+function summarize(meta: RunMeta) {
+  return {
+    runId: meta.runId,
+    workflow: meta.workflow,
+    status: meta.status,
+    startedAt: meta.startedAt,
+    ...(meta.endedAt === undefined ? {} : { endedAt: meta.endedAt }),
+    agents: meta.agents,
+    callerId: meta.callerId,
+    ...(meta.error === undefined ? {} : { error: meta.error }),
+    resumable: meta.request !== undefined,
+  };
 }
 
 export function createWorkflowService(input: {
@@ -166,7 +212,14 @@ export function createWorkflowService(input: {
     if (daemonSignal.aborted) throw new WorkflowToolError("Yêu cầu đã bị hủy.");
 
     // Storage errors (creating the directory, pruning) go back to the calling agent.
-    await registerRun({ runId, callerId: caller.id, workspaceId, workflow, dataDir });
+    await registerRun({
+      runId,
+      callerId: caller.id,
+      workspaceId,
+      workflow,
+      dataDir,
+      request: storedRequest(request),
+    });
     if (supersededCaller && resumeId) {
       await host
         .notify({
@@ -249,7 +302,70 @@ export function createWorkflowService(input: {
     };
   }
 
-  return { run, readWorkflowResult, whenReady, activeRunIds: () => [...active.keys()] };
+  async function listRuns(workspaceId: string): Promise<RunSummary[]> {
+    await whenReady();
+    const runs = (await listStoredRuns(await library.hostRoot())).filter(
+      (meta) => meta.workspaceId === workspaceId,
+    );
+    return await Promise.all(runs.slice(0, MAX_LISTED_RUNS).map(summarizeRun));
+  }
+
+  async function summarizeRun(meta: RunMeta): Promise<RunSummary> {
+    return {
+      ...summarize(meta),
+      agentIds: host.agentsOfRun(meta.runId),
+      decision: meta.status === "done" ? await pendingDecision(meta.runId) : undefined,
+    };
+  }
+
+  // A finished run whose script asked the user a question (status needs_decision).
+  async function pendingDecision(runId: string): Promise<unknown> {
+    const result = await readResult(runId, await library.hostRoot()).catch(() => undefined);
+    const value = result?.value as { status?: unknown; questions?: unknown } | null | undefined;
+    return value && typeof value === "object" && value.status === "needs_decision"
+      ? (value.questions ?? [])
+      : undefined;
+  }
+
+  /** The user resumes a run from the UI: it runs again as its original caller, with answers added to args. */
+  async function resume(request: { workspaceId: string; runId: string; decisions?: unknown }) {
+    if (!RUN_ID.test(request.runId)) throw new WorkflowToolError("runId không hợp lệ.");
+    const meta = await readRun(request.runId, await library.hostRoot());
+    if (!meta || meta.workspaceId !== request.workspaceId) {
+      throw new WorkflowToolError("Không tìm thấy run trong workspace hiện tại.");
+    }
+    const saved = meta.request;
+    if (!saved)
+      throw new WorkflowToolError(
+        "Run này không lưu yêu cầu gốc nên không resume được từ giao diện.",
+      );
+    const base =
+      saved.args !== null && typeof saved.args === "object" && !Array.isArray(saved.args)
+        ? saved.args
+        : {};
+    const tier: UtracodeTier =
+      saved.callerTier === "main"
+        ? { kind: "main" }
+        : { kind: "worker", depth: saved.callerTier, canDelegate: saved.callerTier < 3 };
+    return await run({
+      caller: { id: meta.callerId, cwd: saved.cwd, workspaceId: meta.workspaceId, tier },
+      name: saved.name,
+      scriptPath: saved.scriptPath,
+      args:
+        request.decisions === undefined ? saved.args : { ...base, decisions: request.decisions },
+      budget: saved.maxTokens === undefined ? undefined : { maxTokens: saved.maxTokens },
+      resumeFromRunId: request.runId,
+    });
+  }
+
+  return {
+    run,
+    resume,
+    listRuns,
+    readWorkflowResult,
+    whenReady,
+    activeRunIds: () => [...active.keys()],
+  };
 }
 
 export type WorkflowService = ReturnType<typeof createWorkflowService>;

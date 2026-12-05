@@ -10,6 +10,7 @@ import {
   realpath,
   rename,
   rm,
+  rmdir,
   unlink,
   writeFile,
 } from "node:fs/promises";
@@ -149,4 +150,22 @@ export async function writeContained(
     if (hasCode(error, "EEXIST")) throw new Error("A custom entry with this ID already exists.");
     throw error;
   }
+}
+
+export async function removeContained(root: string, segments: string[], removeDirectory = false) {
+  const path = containedPath(root, ...segments);
+  const directory = await realContained(root, dirname(path));
+  if (!directory) return false;
+  try {
+    await unlink(join(directory, basename(path)));
+  } catch (error) {
+    if (hasCode(error, "ENOENT")) return false;
+    throw error;
+  }
+  if (removeDirectory) {
+    await rmdir(directory).catch((error) => {
+      if (!hasCode(error, "ENOTEMPTY", "EEXIST", "ENOENT")) throw error;
+    });
+  }
+  return true;
 }

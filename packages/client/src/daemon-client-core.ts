@@ -166,6 +166,7 @@ import type {
   PluginUpdateResult,
   AgentSkillSelection,
   AgentSkillsStatus,
+  UtracodeLibraryChange,
   AgentSkillsSaveResult,
 } from "@alp/protocol/messages";
 import type {
@@ -7354,6 +7355,41 @@ export class DaemonClientCore {
       responseType: "plugin.logs.get.response",
     });
     return payload.entries;
+  }
+
+  async getUtracodeLibrarySnapshot(cwd: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.library.get_snapshot.response">({
+      message: { type: "utracode.library.get_snapshot.request", cwd },
+    });
+  }
+
+  async getUtracodeLibraryEntry(cwd: string, kind: "agent" | "guide" | "script", id: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.library.get_entry.response">({
+      message: { type: "utracode.library.get_entry.request", cwd, kind, id },
+    });
+  }
+
+  async applyUtracodeLibraryChange(change: UtracodeLibraryChange) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.library.apply_change.response">({
+      message: { type: "utracode.library.apply_change.request", change },
+    });
+  }
+
+  async listUtracodeRuns(workspaceId: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.runs.list.response">({
+      message: { type: "utracode.runs.list.request", workspaceId },
+    });
+  }
+
+  async resumeUtracodeRun(workspaceId: string, runId: string, decisions?: unknown) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.runs.resume.response">({
+      message: {
+        type: "utracode.runs.resume.request",
+        workspaceId,
+        runId,
+        ...(decisions === undefined ? {} : { decisions }),
+      },
+    });
   }
 
   async getAgentSkillsStatus(): Promise<AgentSkillsStatus> {

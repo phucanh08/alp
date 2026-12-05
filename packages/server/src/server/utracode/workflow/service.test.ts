@@ -306,4 +306,52 @@ describe("workflow service", () => {
     expect(meta.error).toMatch(/provider khác reviewer/);
     expect(fake.children).toHaveLength(0);
   });
+
+  it("lists a workspace's runs with their agents and pending decision, and resumes with the answer", async () => {
+    const { workflows, fake } = service();
+    await writeScript(
+      `const probe = await agent("probe", ${selection});
+       if (!args.decisions) return { status: "needs_decision", questions: ["Which branch?"], probe };
+       return { answered: args.decisions, probe };`,
+    );
+    const first = await workflows.run({
+      caller: caller(),
+      scriptPath: scriptFile(),
+      args: { scope: "x" },
+    });
+    await result(first.runId);
+    await until(
+      async () => (await workflows.listRuns("ws"))[0]?.decision !== undefined,
+      "decision",
+    );
+    const [listed] = await workflows.listRuns("ws");
+    expect(listed).toMatchObject({
+      runId: first.runId,
+      status: "done",
+      resumable: true,
+      decision: ["Which branch?"],
+      callerId: "caller",
+    });
+    expect(listed?.agentIds).toHaveLength(1);
+    expect(await workflows.listRuns("other-ws")).toEqual([]);
+
+    const resumed = await workflows.resume({
+      workspaceId: "ws",
+      runId: first.runId,
+      decisions: "main",
+    });
+    expect((await result(resumed.runId)).status).toBe("done");
+    // The finished agent step came from the cache, so no second agent was created.
+    expect(fake.children).toHaveLength(1);
+    const page = await workflows.readWorkflowResult({
+      workspaceId: "ws",
+      runId: resumed.runId,
+      offset: 0,
+      limit: 1000,
+    });
+    expect(JSON.parse(page.chunk)).toEqual({ answered: "main", probe: "probe" });
+    await expect(workflows.resume({ workspaceId: "other-ws", runId: first.runId })).rejects.toThrow(
+      /workspace hiện tại/,
+    );
+  });
 });

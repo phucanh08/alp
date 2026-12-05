@@ -59,4 +59,6 @@ export interface WorkflowHost extends ModelCatalog {
   archive(id: string): Promise<void>;
   notify(notice: WorkflowNotice): Promise<void>;
   lineage(agentId: string): Promise<AgentLineage | undefined>;
+  /** IDs of the live agents a run started, for linking from the UI. */
+  agentsOfRun(runId: string): string[];
 }

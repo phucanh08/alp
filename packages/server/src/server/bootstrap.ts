@@ -127,6 +127,7 @@ import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
 import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
 import { createUtracodeLibrary } from "./utracode/library.js";
+import { createUtracodeSessionApi } from "./utracode/session-api.js";
 import {
   createDaemonModelCatalog,
   createDaemonWorkflowHost,
@@ -1708,6 +1709,10 @@ async function assembleAlpDaemon({
         }),
     }),
   });
+  const utracodeSessionApi = createUtracodeSessionApi({
+    library: utracodeLibrary,
+    workflows: utracodeWorkflows,
+  });
   const createAgentToolHostDependencies = (
     runtime: AlpToolRuntimeContext,
   ): AlpToolHostDependencies => ({
@@ -2127,6 +2132,7 @@ async function assembleAlpDaemon({
               config.pushNotifications,
               tunnelManager,
               agentMessageQueueStore,
+              utracodeSessionApi,
             );
             pluginRuntime.bindAlpSessionHost(wsServer);
             await pluginRuntime.start();

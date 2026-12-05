@@ -655,6 +655,7 @@ export interface SessionOptions {
     listLegacyUsage(): Promise<{ fetchedAt: string; providers: ProviderUsage[] }>;
   };
   orchestrationSkills?: import("./orchestration-skills/index.js").OrchestrationSkills;
+  utracode?: import("./utracode/session-api.js").UtracodeSessionApi;
   mcpBaseUrl?: string | null;
   stt: Resolvable<SpeechToTextProvider | null>;
   sttLanguage?: string;
@@ -940,6 +941,7 @@ export class Session {
     return this.pluginRuntime ?? null;
   }
   private readonly orchestrationSkills: SessionOptions["orchestrationSkills"];
+  private readonly utracode: SessionOptions["utracode"];
   private unsubscribeAgentEvents: (() => void) | null = null;
   private unsubscribeProjectMutations: (() => void) | null = null;
   private unsubscribePluginChanges: (() => void) | null = null;
@@ -1049,6 +1051,7 @@ export class Session {
       daemonConfigStore,
       pluginRuntime,
       orchestrationSkills,
+      utracode,
       stt,
       sttLanguage,
       tts,
@@ -1113,6 +1116,7 @@ export class Session {
     });
     this.pluginRuntime = pluginRuntime;
     this.orchestrationSkills = orchestrationSkills;
+    this.utracode = utracode;
     this.sessionLogger = logger.child({
       module: "session",
       clientId: this.clientId,
@@ -2974,6 +2978,7 @@ export class Session {
       this.dispatchWorkspaceFileMessage(msg, source) ??
       this.dispatchProviderMessage(msg) ??
       this.dispatchOrchestrationSkillsMessage(msg) ??
+      this.dispatchUtracodeMessage(msg) ??
       this.dispatchPluginDirectoryMessage(msg) ??
       this.dispatchPluginMessage(msg) ??
       this.dispatchPluginRpcMessage(msg) ??
@@ -3017,6 +3022,97 @@ export class Session {
         return this.handleAgentMetadataUpdateRequest(msg);
       case "workspace.metadata.update.request":
         return this.handleWorkspaceMetadataUpdateRequest(msg);
+      default:
+        return undefined;
+    }
+  }
+
+  private async answerUtracode<T>(
+    work: Promise<T>,
+    ok: (value: T) => SessionOutboundMessage,
+    fail: (error: unknown) => SessionOutboundMessage,
+  ): Promise<void> {
+    try {
+      this.emit(ok(await work));
+    } catch (error) {
+      this.emit(fail(error));
+    }
+  }
+
+  private dispatchUtracodeMessage(msg: SessionInboundMessage): Promise<void> | undefined {
+    const api = this.utracode;
+    if (!api || !msg.type.startsWith("utracode.")) return undefined;
+    switch (msg.type) {
+      case "utracode.library.get_snapshot.request":
+        return this.answerUtracode(
+          api.snapshot(msg.cwd),
+          (snapshot) => ({
+            type: "utracode.library.get_snapshot.response",
+            payload: { requestId: msg.requestId, error: null, ...snapshot },
+          }),
+          (error) => ({
+            type: "utracode.library.get_snapshot.response",
+            payload: {
+              requestId: msg.requestId,
+              error: api.errorText(error),
+              entries: [],
+              disabledProviders: [],
+              hostRoot: "",
+            },
+          }),
+        );
+      case "utracode.library.get_entry.request":
+        return this.answerUtracode(
+          api.getEntry(msg.cwd, msg.kind, msg.id),
+          (entry) => ({
+            type: "utracode.library.get_entry.response",
+            payload: {
+              requestId: msg.requestId,
+              error: entry ? null : "Entry not found.",
+              ...entry,
+            },
+          }),
+          (error) => ({
+            type: "utracode.library.get_entry.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error) },
+          }),
+        );
+      case "utracode.library.apply_change.request":
+        return this.answerUtracode(
+          api.apply(msg.change),
+          () => ({
+            type: "utracode.library.apply_change.response",
+            payload: { requestId: msg.requestId, error: null },
+          }),
+          (error) => ({
+            type: "utracode.library.apply_change.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error) },
+          }),
+        );
+      case "utracode.runs.list.request":
+        return this.answerUtracode(
+          api.listRuns(msg.workspaceId),
+          (runs) => ({
+            type: "utracode.runs.list.response",
+            payload: { requestId: msg.requestId, error: null, runs },
+          }),
+          (error) => ({
+            type: "utracode.runs.list.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error), runs: [] },
+          }),
+        );
+      case "utracode.runs.resume.request":
+        return this.answerUtracode(
+          api.resume({ workspaceId: msg.workspaceId, runId: msg.runId, decisions: msg.decisions }),
+          ({ runId }) => ({
+            type: "utracode.runs.resume.response",
+            payload: { requestId: msg.requestId, error: null, runId },
+          }),
+          (error) => ({
+            type: "utracode.runs.resume.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error), runId: null },
+          }),
+        );
       default:
         return undefined;
     }

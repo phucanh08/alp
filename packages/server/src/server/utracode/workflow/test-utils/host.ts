@@ -97,6 +97,11 @@ export function createFakeHost(options: FakeHostOptions = {}) {
     async lineage(agentId) {
       return options.lineage?.(agentId);
     },
+    agentsOfRun(runId) {
+      return children
+        .filter((child) => child.request.labels["paseo.utracode.run"] === runId)
+        .map((child) => child.id);
+    },
     async listModels(provider) {
       return (options.models ?? WORKER_MODELS)[provider] ?? [];
     },

@@ -1915,6 +1915,112 @@ export const AgentSkillsSaveResultSchema = AgentSkillsStatusSchema.extend({
 });
 export type AgentSkillsSaveResult = z.infer<typeof AgentSkillsSaveResultSchema>;
 
+// UtraCode library and workflow runs. See docs/utracode.md.
+export const UtracodeSourceSchema = z.enum(["repo", "host", "bundled"]);
+export const UtracodeEntryKindSchema = z.enum(["agent", "guide", "script"]);
+export const UtracodeAgentModeSchema = z.enum(["default", "auto", "bypass"]);
+
+export const UtracodeEntrySummarySchema = z.object({
+  kind: UtracodeEntryKindSchema,
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  source: UtracodeSourceSchema,
+  /** The host copy overrides a bundled one, so it can be restored by deleting it. */
+  overridesBundled: z.boolean(),
+  error: z.string().optional(),
+});
+
+export const UtracodeAgentDefinitionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  notes: z.string(),
+  mode: UtracodeAgentModeSchema,
+  provider: z.enum(["codex", "claude"]).optional(),
+  model: z.string().optional(),
+  effort: z.string().optional(),
+  tools: z.array(z.string()),
+  disallowedTools: z.array(z.string()),
+  systemPrompt: z.string(),
+});
+
+export const UtracodeGuideDefinitionSchema = z.object({
+  id: z.string(),
+  description: z.string(),
+  agent: z.string(),
+  team: z.array(z.object({ agent: z.string(), role: z.string(), when: z.string() })),
+  content: z.string(),
+});
+
+export const UtracodeScriptDefinitionSchema = z.object({ id: z.string(), content: z.string() });
+
+export const UtracodeLibraryChangeSchema = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("save_agent"),
+    agent: UtracodeAgentDefinitionSchema,
+    overwrite: z.boolean(),
+  }),
+  z.object({
+    op: z.literal("save_guide"),
+    guide: UtracodeGuideDefinitionSchema,
+    overwrite: z.boolean(),
+  }),
+  z.object({
+    op: z.literal("save_script"),
+    script: UtracodeScriptDefinitionSchema,
+    overwrite: z.boolean(),
+  }),
+  z.object({ op: z.literal("delete"), kind: UtracodeEntryKindSchema, id: z.string() }),
+  z.object({ op: z.literal("set_disabled_providers"), providers: z.array(z.string()) }),
+]);
+export type UtracodeLibraryChange = z.infer<typeof UtracodeLibraryChangeSchema>;
+
+export const UtracodeRunSummarySchema = z.object({
+  runId: z.string(),
+  workflow: z.string(),
+  status: z.enum(["running", "done", "failed", "interrupted", "aborted"]),
+  startedAt: z.number(),
+  endedAt: z.number().optional(),
+  agents: z.number(),
+  callerId: z.string(),
+  error: z.string().optional(),
+  resumable: z.boolean(),
+  agentIds: z.array(z.string()),
+  /** Questions of a run that ended asking for a decision; absent otherwise. */
+  decision: z.unknown().optional(),
+});
+export type UtracodeRunSummary = z.infer<typeof UtracodeRunSummarySchema>;
+
+export const UtracodeLibraryGetSnapshotRequestSchema = z.object({
+  type: z.literal("utracode.library.get_snapshot.request"),
+  cwd: z.string(),
+  requestId: z.string(),
+});
+export const UtracodeLibraryGetEntryRequestSchema = z.object({
+  type: z.literal("utracode.library.get_entry.request"),
+  cwd: z.string(),
+  kind: UtracodeEntryKindSchema,
+  id: z.string(),
+  requestId: z.string(),
+});
+export const UtracodeLibraryApplyChangeRequestSchema = z.object({
+  type: z.literal("utracode.library.apply_change.request"),
+  change: UtracodeLibraryChangeSchema,
+  requestId: z.string(),
+});
+export const UtracodeRunsListRequestSchema = z.object({
+  type: z.literal("utracode.runs.list.request"),
+  workspaceId: z.string(),
+  requestId: z.string(),
+});
+export const UtracodeRunsResumeRequestSchema = z.object({
+  type: z.literal("utracode.runs.resume.request"),
+  workspaceId: z.string(),
+  runId: z.string(),
+  decisions: z.unknown().optional(),
+  requestId: z.string(),
+});
+
 function agentSkillsRequest<const Type extends string>(type: Type) {
   return z.object({ type: z.literal(type), requestId: z.string() });
 }
@@ -3928,6 +4034,11 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   AgentSkillsUninstallRequestSchema,
   AgentSkillsSaveSelectionRequestSchema,
   AgentSkillsImportLegacySelectionRequestSchema,
+  UtracodeLibraryGetSnapshotRequestSchema,
+  UtracodeLibraryGetEntryRequestSchema,
+  UtracodeLibraryApplyChangeRequestSchema,
+  UtracodeRunsListRequestSchema,
+  UtracodeRunsResumeRequestSchema,
   GetDaemonConfigRequestMessageSchema,
   SetDaemonConfigRequestMessageSchema,
   ReadProjectConfigRequestMessageSchema,
@@ -8183,6 +8294,48 @@ export const AgentTimelineAppendResponseSchema = z.object({
   }),
 });
 
+export const UtracodeLibraryGetSnapshotResponseSchema = z.object({
+  type: z.literal("utracode.library.get_snapshot.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    entries: z.array(UtracodeEntrySummarySchema),
+    disabledProviders: z.array(z.string()),
+    hostRoot: z.string(),
+  }),
+});
+export const UtracodeLibraryGetEntryResponseSchema = z.object({
+  type: z.literal("utracode.library.get_entry.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    source: UtracodeSourceSchema.optional(),
+    agent: UtracodeAgentDefinitionSchema.optional(),
+    guide: UtracodeGuideDefinitionSchema.optional(),
+    script: UtracodeScriptDefinitionSchema.optional(),
+  }),
+});
+export const UtracodeLibraryApplyChangeResponseSchema = z.object({
+  type: z.literal("utracode.library.apply_change.response"),
+  payload: z.object({ requestId: z.string(), error: z.string().nullable() }),
+});
+export const UtracodeRunsListResponseSchema = z.object({
+  type: z.literal("utracode.runs.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    runs: z.array(UtracodeRunSummarySchema),
+  }),
+});
+export const UtracodeRunsResumeResponseSchema = z.object({
+  type: z.literal("utracode.runs.resume.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    runId: z.string().nullable(),
+  }),
+});
+
 function agentSkillsStatusResponse<const Type extends string>(type: Type) {
   return z.object({
     type: z.literal(type),
@@ -8262,6 +8415,11 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   PluginRpcClosedSchema,
   AgentTimelineAppendResponseSchema,
   AgentSkillsGetStatusResponseSchema,
+  UtracodeLibraryGetSnapshotResponseSchema,
+  UtracodeLibraryGetEntryResponseSchema,
+  UtracodeLibraryApplyChangeResponseSchema,
+  UtracodeRunsListResponseSchema,
+  UtracodeRunsResumeResponseSchema,
   AgentSkillsReconcileResponseSchema,
   AgentSkillsUninstallResponseSchema,
   AgentSkillsSaveSelectionResponseSchema,

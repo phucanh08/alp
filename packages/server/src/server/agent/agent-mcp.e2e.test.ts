@@ -1692,6 +1692,50 @@ describe("UtraCode on a daemon with the plugin host off", () => {
         .poll(() => readResult(resumedId), { timeout: 20_000, interval: 100 })
         .toBe(first);
 
+      // The screens' RPCs against the same daemon: runs, library and settings.
+      const client = new DaemonClient({ url: `ws://127.0.0.1:${port}/ws`, appVersion: "0.1.70" });
+      await client.connect();
+      try {
+        const workspaceId = getStructuredContent(created)?.workspaceId as string;
+        const runs = await client.listUtracodeRuns(workspaceId);
+        expect(runs.error).toBeNull();
+        expect(runs.runs.map((run) => run.runId)).toEqual(
+          expect.arrayContaining([runId, resumedId]),
+        );
+        expect(runs.runs.find((run) => run.runId === runId)).toMatchObject({
+          status: "done",
+          workflow: "Smoke",
+          resumable: true,
+        });
+        const snapshot = await client.getUtracodeLibrarySnapshot(agentCwd);
+        expect(
+          snapshot.entries.some((entry) => entry.id === "review-verify" && entry.kind === "script"),
+        ).toBe(true);
+        const saved = await client.applyUtracodeLibraryChange({
+          op: "set_disabled_providers",
+          providers: ["codex"],
+        });
+        expect(saved.error).toBeNull();
+        expect((await client.getUtracodeLibrarySnapshot(agentCwd)).disabledProviders).toEqual([
+          "codex",
+        ]);
+        const allOff = await client.applyUtracodeLibraryChange({
+          op: "set_disabled_providers",
+          providers: ["codex", "claude"],
+        });
+        expect(allOff.error).toMatch(/At least one provider/);
+        const entry = await client.getUtracodeLibraryEntry(agentCwd, "agent", "explorer");
+        expect(entry.agent?.id).toBe("explorer");
+        const resumedFromUi = await client.resumeUtracodeRun(workspaceId, runId);
+        expect(resumedFromUi.error).toBeNull();
+        expect(resumedFromUi.runId).not.toBe(runId);
+        expect((await client.resumeUtracodeRun("other-workspace", runId)).error).toMatch(
+          /workspace/,
+        );
+      } finally {
+        await client.close();
+      }
+
       // An agent that did not opt in cannot read the result.
       const plain2 = await startMain("Plain reader", {});
       const denied = await plain2.callTool({ name: "read_workflow_result", args: { runId } });

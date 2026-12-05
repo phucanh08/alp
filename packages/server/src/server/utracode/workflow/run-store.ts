@@ -23,13 +23,26 @@ export interface RunMeta {
   inputTokens: number;
   outputTokens: number;
   error?: string;
+  /** What was asked, so a run can be resumed from the UI. Absent on runs older than this field. */
+  request?: RunRequest;
+}
+
+/** The inputs of run_workflow. Stored with the run in the host's private data directory. */
+export interface RunRequest {
+  name?: string;
+  scriptPath?: string;
+  args?: unknown;
+  maxTokens?: number;
+  cwd: string;
+  /** "main" or the depth of a Worker, to re-check who may run workflows. */
+  callerTier: "main" | number;
 }
 
 export type NewRun = Pick<
   RunMeta,
   "runId" | "workflow" | "sourceHash" | "callerId" | "workspaceId"
 > &
-  Partial<Pick<RunMeta, "agents" | "inputTokens" | "outputTokens">>;
+  Partial<Pick<RunMeta, "agents" | "inputTokens" | "outputTokens" | "request">>;
 
 // Một lời gọi agent() đã xong. `key` là cache key (P3), phần còn lại tuỳ ý nhưng phải serialize được JSON.
 export interface RunStep {
@@ -122,6 +135,7 @@ export async function createRun(
     agents: input.agents ?? 0,
     inputTokens: input.inputTokens ?? 0,
     outputTokens: input.outputTokens ?? 0,
+    ...(input.request ? { request: input.request } : {}),
   };
   await saveRun(meta, dataDir);
   return meta;

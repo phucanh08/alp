@@ -13,6 +13,7 @@ import type {
   WorkflowHost,
   WorkflowNotice,
 } from "./host.js";
+import { UTRACODE_RUN_LABEL } from "../opt-in.js";
 import type { ListedModel, ModelCatalog } from "./model-resolver.js";
 
 export interface DaemonWorkflowHostDependencies {
@@ -178,6 +179,12 @@ export function createDaemonWorkflowHost(deps: DaemonWorkflowHostDependencies): 
     notify,
     async archive(id) {
       await agentManager.archiveAgentForClient(id);
+    },
+    agentsOfRun(runId) {
+      return agentManager
+        .listAgents()
+        .filter((agent) => agent.labels?.[UTRACODE_RUN_LABEL] === runId)
+        .map((agent) => agent.id);
     },
     async lineage(agentId) {
       const live = agentManager.getAgent(agentId);

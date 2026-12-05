@@ -13,6 +13,7 @@ import {
   runsRoot,
   updateRun,
   writeResult,
+  type RunRequest,
 } from "./run-store.js";
 import type { WorkflowScript } from "./source.js";
 
@@ -198,7 +199,10 @@ export function registerRun({
   workspaceId,
   workflow,
   dataDir,
-}: Pick<RunOptions, "runId" | "callerId" | "workspaceId" | "workflow" | "dataDir">) {
+  request,
+}: Pick<RunOptions, "runId" | "callerId" | "workspaceId" | "workflow" | "dataDir"> & {
+  request?: RunRequest;
+}) {
   return createRun(
     {
       runId,
@@ -206,6 +210,7 @@ export function registerRun({
       workspaceId,
       workflow: workflow.meta.name,
       sourceHash: createHash("sha256").update(workflow.source).digest("hex"),
+      request,
     },
     dataDir,
   );
