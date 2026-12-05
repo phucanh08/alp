@@ -9,6 +9,9 @@ import type { BrowserToolsBroker } from "../../browser-tools/broker.js";
 import type { ChangeRequestWatches } from "../change-request-watches/index.js";
 import { createAlpToolCatalog, type AlpToolHostDependencies } from "./alp-tools.js";
 import { createUtracodeLibrary } from "../../utracode/library.js";
+import { createWorkerModelResolver } from "../../utracode/workflow/model-resolver.js";
+
+const noCatalog = { listModels: async () => [], availableProviders: async () => undefined };
 
 function createMinimalDeps(
   overrides: Partial<AlpToolHostDependencies> = {},
@@ -288,7 +291,10 @@ describe("UtraCode tools", () => {
       createMinimalDeps({
         callerAgentId: "agent-1",
         toolsConfig,
-        utracode: { library: createUtracodeLibrary({ alpHome: "/nonexistent-alp-home" }) },
+        utracode: {
+          library: createUtracodeLibrary({ alpHome: "/nonexistent-alp-home" }),
+          models: { catalog: noCatalog, resolve: createWorkerModelResolver() },
+        },
       }),
     );
     for (const name of ["create_worker", "read_workflow", "read_agent_reference"]) {
@@ -316,7 +322,10 @@ describe("UtraCode tools", () => {
     const catalog = createAlpToolCatalog({
       ...base,
       agentManager,
-      utracode: { library: createUtracodeLibrary({ alpHome: "/nonexistent-alp-home" }) },
+      utracode: {
+        library: createUtracodeLibrary({ alpHome: "/nonexistent-alp-home" }),
+        models: { catalog: noCatalog, resolve: createWorkerModelResolver() },
+      },
     });
     expect(catalog.getTool("create_worker")?.group).toBe("orchestration");
   });

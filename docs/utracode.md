@@ -6,15 +6,15 @@ Code lives in `packages/server/src/server/utracode/`. The tools are registered i
 
 ## What is native today
 
-| Piece                                                                                                                               | State                                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `create_worker`, `read_workflow`, `read_agent_reference`                                                                            | Native tools                                                                                      |
-| `run_workflow`, `read_workflow_result`, `resumeFromRunId`, the seven bundled scripts                                                | Native; see [Workflow scripts](#workflow-scripts)                                                 |
-| Repo layer (`.utracode/`), host layer, bundled layer                                                                                | Native                                                                                            |
-| Completion, error and permission notices to Main                                                                                    | Native `notifyOnFinish` of `create_agent` for Workers; the runner's own message for workflow runs |
-| `create_workflow_maker`, `fork`, and model validation with fallback for Workers made by `create_worker` (workflow agents have both) | Not ported                                                                                        |
-| Claude `disallowedTools` enforcement of an agent's `tools`                                                                          | Not ported; the allowlist is prompt text only                                                     |
-| Settings UI and slash commands                                                                                                      | Not ported                                                                                        |
+| Piece                                                                                           | State                                                                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `create_worker`, `read_workflow`, `read_agent_reference`                                        | Native tools                                                                                      |
+| `run_workflow`, `read_workflow_result`, `resumeFromRunId`, the seven bundled scripts            | Native; see [Workflow scripts](#workflow-scripts)                                                 |
+| Repo layer (`.utracode/`), host layer, bundled layer                                            | Native                                                                                            |
+| Completion, error and permission notices to Main                                                | Native `notifyOnFinish` of `create_agent` for Workers; the runner's own message for workflow runs |
+| `create_workflow_maker`, `fork`, model validation and default-model fallback in `create_worker` | Native                                                                                            |
+| Claude `disallowedTools` enforcement of an agent's `tools`                                      | Native for Claude (`roleProviderOptions`); Codex has no switch and gets the prompt note only      |
+| Settings UI and slash commands                                                                  | Not ported                                                                                        |
 
 ## Opt-in
 

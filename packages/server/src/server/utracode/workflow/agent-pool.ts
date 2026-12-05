@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import type { AgentDefinition } from "../definitions.js";
-import { MODE_IDS as modeIds } from "../definitions.js";
+import { MODE_IDS as modeIds, roleProviderOptions } from "../definitions.js";
 import {
   UTRACODE_DEPTH_LABEL,
   UTRACODE_LABEL,
@@ -282,6 +282,7 @@ export function createAgentPool(options: AgentPoolOptions) {
             providerModel: `${selection.provider}/${selection.model}`,
             thinkingOptionId: selection.thinkingOptionId,
             modeId: selection.modeId,
+            providerOptions: roleProviderOptions(selection.provider, role),
             labels: {
               [UTRACODE_LABEL]: "worker",
               [UTRACODE_DEPTH_LABEL]: String(MAX_WORKER_DEPTH),

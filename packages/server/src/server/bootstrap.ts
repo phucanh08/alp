@@ -127,7 +127,11 @@ import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
 import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
 import { createUtracodeLibrary } from "./utracode/library.js";
-import { createDaemonWorkflowHost } from "./utracode/workflow/daemon-host.js";
+import {
+  createDaemonModelCatalog,
+  createDaemonWorkflowHost,
+} from "./utracode/workflow/daemon-host.js";
+import { createWorkerModelResolver } from "./utracode/workflow/model-resolver.js";
 import { createWorkflowService } from "./utracode/workflow/service.js";
 import {
   createAlpToolCatalog,
@@ -1677,6 +1681,10 @@ async function assembleAlpDaemon({
 
   const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
   const utracodeShutdown = new AbortController();
+  const utracodeModelCatalog = createDaemonModelCatalog(providerSnapshotManager);
+  const utracodeModelResolver = createWorkerModelResolver({
+    disabledProviders: () => utracodeLibrary.disabledProviders(),
+  });
   const utracodeWorkflows = createWorkflowService({
     library: utracodeLibrary,
     signal: utracodeShutdown.signal,
@@ -1703,7 +1711,11 @@ async function assembleAlpDaemon({
   const createAgentToolHostDependencies = (
     runtime: AlpToolRuntimeContext,
   ): AlpToolHostDependencies => ({
-    utracode: { library: utracodeLibrary, workflows: utracodeWorkflows },
+    utracode: {
+      library: utracodeLibrary,
+      workflows: utracodeWorkflows,
+      models: { catalog: utracodeModelCatalog, resolve: utracodeModelResolver },
+    },
     changeRequestWatches,
     finishSubscriptions: () => finishSubscriptions,
     agentMessages: () => {

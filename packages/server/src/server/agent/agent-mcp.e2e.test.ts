@@ -1650,7 +1650,7 @@ describe("UtraCode on a daemon with the plugin host off", () => {
         name: "create_worker",
         args: { title: "Explore", task: "Map the code", agent: "explorer" },
       });
-      expect(created.isError).toBeFalsy();
+      expect(created.isError, JSON.stringify(created)).toBeFalsy();
       const workerId = getStructuredContent(created)?.agentId;
       expect(typeof workerId).toBe("string");
       createdIds.push(workerId as string);

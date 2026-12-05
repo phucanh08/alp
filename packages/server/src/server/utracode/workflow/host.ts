@@ -11,6 +11,8 @@ export interface ChildRequest {
   thinkingOptionId?: string;
   modeId?: string;
   labels: Record<string, string>;
+  /** Hard tool limits for the provider (Claude `disallowedTools`). */
+  providerOptions?: { disallowedTools: string[] };
 }
 
 export interface Usage {

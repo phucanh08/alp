@@ -153,3 +153,76 @@ export function parseGuideSource(id: string, source: string): GuideDefinition {
 export function guideBody(content: string): string {
   return splitFrontmatter(content)?.body ?? content;
 }
+
+/**
+ * Claude Code built-in tools. Claude blocks by a fixed list, so a new built-in must be added here
+ * or an agent with a `tools` allowlist keeps it. MCP tools (`mcp__*`) are never in this list.
+ */
+export const CLAUDE_BUILTIN_TOOLS = [
+  "Agent",
+  "Task",
+  "AskUserQuestion",
+  "Bash",
+  "Edit",
+  "Glob",
+  "Grep",
+  "Read",
+  "Write",
+  "NotebookEdit",
+  "WebFetch",
+  "WebSearch",
+  "Skill",
+  "ToolSearch",
+  "TaskCreate",
+  "TaskUpdate",
+  "TaskStop",
+  "KillShell",
+  "KillBash",
+  "Monitor",
+  "TodoWrite",
+  "ExitPlanMode",
+  "Workflow",
+  "ScheduleWakeup",
+  "ListAgents",
+  "ReportFindings",
+  "SendMessage",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "RemoteTrigger",
+  "EnterWorktree",
+  "ExitWorktree",
+  "EnterPlanMode",
+  "PushNotification",
+  "TaskGet",
+  "TaskList",
+  "TaskOutput",
+  "LSP",
+  "NotebookRead",
+] as const;
+
+// ToolSearch only loads MCP tool schemas (create_worker and friends); each tool still checks its
+// own permission. Blocking it would leave an agent with an allowlist unable to call any MCP tool.
+const ALWAYS_ALLOWED_TOOLS = new Set(["toolsearch"]);
+
+/**
+ * Hard tool limits for a role. Claude takes `disallowedTools` = (built-ins - tools - ToolSearch)
+ * plus the role's own list. Codex has no equivalent switch, so it only gets the prompt note.
+ */
+export function roleProviderOptions(
+  provider: string,
+  role: { tools?: readonly string[]; disallowedTools?: readonly string[] },
+): { disallowedTools: string[] } | undefined {
+  if (provider !== "claude") return undefined;
+  const { tools = [], disallowedTools = [] } = role;
+  if (!tools.length)
+    return disallowedTools.length ? { disallowedTools: [...disallowedTools] } : undefined;
+  const allowed = new Set(tools.map((tool) => tool.toLowerCase()));
+  const blocked = new Set<string>([
+    ...CLAUDE_BUILTIN_TOOLS.filter(
+      (tool) => !allowed.has(tool.toLowerCase()) && !ALWAYS_ALLOWED_TOOLS.has(tool.toLowerCase()),
+    ),
+    ...disallowedTools,
+  ]);
+  return { disallowedTools: [...blocked] };
+}

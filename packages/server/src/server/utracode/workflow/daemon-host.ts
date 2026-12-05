@@ -13,7 +13,7 @@ import type {
   WorkflowHost,
   WorkflowNotice,
 } from "./host.js";
-import type { ListedModel } from "./model-resolver.js";
+import type { ListedModel, ModelCatalog } from "./model-resolver.js";
 
 export interface DaemonWorkflowHostDependencies {
   serverId: string;
@@ -26,6 +26,30 @@ export interface DaemonWorkflowHostDependencies {
   ) => ReturnType<typeof createAgentCommand>;
   /** The permission policy of the agent that runs the workflow. */
   callerPolicy: (callerAgentId: string) => AgentCallerPolicy;
+}
+
+/** The daemon's provider catalog as the model resolver sees it. */
+export function createDaemonModelCatalog(
+  providerSnapshotManager: Pick<ProviderSnapshotManager, "getSnapshot" | "listModels">,
+): ModelCatalog {
+  return {
+    async listModels(provider): Promise<ListedModel[]> {
+      return await providerSnapshotManager.listModels({ provider, wait: true });
+    },
+    async availableProviders() {
+      const { records } = providerSnapshotManager.getSnapshot();
+      if (!records.length) return undefined;
+      return new Set(
+        records
+          // A provider still loading is not a problem; listModels waits for it.
+          .filter(
+            ({ entry }) =>
+              entry.enabled && entry.status !== "unavailable" && entry.status !== "error",
+          )
+          .map(({ entry }) => entry.provider),
+      );
+    },
+  };
 }
 
 /** Runs workflow agents on the daemon itself, with no plugin runtime involved. */
@@ -44,10 +68,10 @@ export function createDaemonWorkflowHost(deps: DaemonWorkflowHostDependencies): 
       inheritFromSameProvider: true,
     });
     const caller = agentManager.getAgent(request.parentId);
-    const inherited =
-      caller?.provider === provider && caller.config?.providerOptions
-        ? { providerOptions: caller.config.providerOptions }
-        : {};
+    const inheritedOptions =
+      caller?.provider === provider ? (caller.config?.providerOptions ?? {}) : {};
+    const providerOptions = { ...inheritedOptions, ...request.providerOptions };
+    const inherited = Object.keys(providerOptions).length ? { providerOptions } : {};
     const { snapshot } = await deps.createAgent({
       kind: "mcp",
       provider: request.providerModel,
@@ -163,17 +187,6 @@ export function createDaemonWorkflowHost(deps: DaemonWorkflowHostDependencies): 
       if (!live && !stored) return undefined;
       return { workspaceId, parentId: labels?.[PARENT_AGENT_ID_LABEL] };
     },
-    async listModels(provider): Promise<ListedModel[]> {
-      return await deps.providerSnapshotManager.listModels({ provider, wait: true });
-    },
-    async availableProviders() {
-      const { records } = deps.providerSnapshotManager.getSnapshot();
-      if (!records.length) return undefined;
-      return new Set(
-        records
-          .filter(({ entry }) => entry.enabled && entry.status === "ready")
-          .map(({ entry }) => entry.provider),
-      );
-    },
+    ...createDaemonModelCatalog(deps.providerSnapshotManager),
   };
 }

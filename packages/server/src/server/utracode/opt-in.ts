@@ -7,6 +7,8 @@
 export const UTRACODE_LABEL = "paseo.utracode";
 export const UTRACODE_DEPTH_LABEL = "paseo.utracode.depth";
 export const UTRACODE_NO_SUB_WORKERS_LABEL = "paseo.utracode.no-sub-workers";
+/** Marks the WorkFlow Maker agent. */
+export const UTRACODE_MAKER_LABEL = "paseo.utracode.maker";
 /** Run that created a workflow agent. */
 export const UTRACODE_RUN_LABEL = "paseo.utracode.run";
 export const UTRACODE_WORKSPACE_METADATA_KEY = "utracode";

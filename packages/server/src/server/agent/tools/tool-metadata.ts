@@ -89,6 +89,7 @@ export const BUILTIN_TOOL_METADATA = {
   read_workflow: { group: "orchestration", scope: "agent", permission: "workspace.read" },
   read_agent_reference: { group: "orchestration", scope: "agent", permission: "workspace.read" },
   create_worker: { group: "orchestration", scope: "agent", permission: "workspace.write" },
+  create_workflow_maker: { group: "orchestration", scope: "agent", permission: "workspace.write" },
   run_workflow: { group: "orchestration", scope: "agent", permission: "workspace.write" },
   read_workflow_result: { group: "orchestration", scope: "agent", permission: "workspace.read" },
 

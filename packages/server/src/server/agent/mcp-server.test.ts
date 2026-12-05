@@ -25,6 +25,8 @@ import { z } from "zod";
 import { createTestLogger } from "../../test-utils/test-logger.js";
 import { createAgentMcpServer as createAgentMcpServerWithDependencies } from "./mcp-server.js";
 import { createUtracodeLibrary } from "../utracode/library.js";
+import { createWorkerModelResolver } from "../utracode/workflow/model-resolver.js";
+import { WORKER_MODELS } from "../utracode/workflow/test-utils/host.js";
 import { AlpToolInputError } from "./tools/types.js";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { ensureAgentLoaded } from "./agent-loading.js";
@@ -8964,7 +8966,16 @@ describe("UtraCode create_worker MCP tool", () => {
       workspaceRegistry: {
         get: async () => ({ metadata: workspaceMetadata ?? {} }),
       } as never,
-      utracode: { library: createUtracodeLibrary({ alpHome }) },
+      utracode: {
+        library: createUtracodeLibrary({ alpHome }),
+        models: {
+          catalog: {
+            listModels: async (provider: string) => WORKER_MODELS[provider] ?? [],
+            availableProviders: async () => new Set(["codex", "claude"]),
+          },
+          resolve: createWorkerModelResolver(),
+        },
+      },
       logger,
     });
     return { server, spies, register };
@@ -9019,6 +9030,70 @@ describe("UtraCode create_worker MCP tool", () => {
       }),
     ).rejects.toThrow(/cannot set more permissive mode/);
     expect(spies.agentManager.createAgent).not.toHaveBeenCalled();
+  });
+
+  it("blocks the tools a Claude role does not list, through provider options", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode": "main" });
+    await registeredTool(server, "create_worker").handler({
+      title: "Explore",
+      task: "Map it",
+      agent: "explorer",
+    });
+    const [config] = spies.agentManager.createAgent.mock.calls[0];
+    expect(config.providerOptions.disallowedTools).toEqual(
+      expect.arrayContaining(["Write", "Edit"]),
+    );
+  });
+
+  it("forks the caller's conversation into the Worker prompt with secrets redacted", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode": "main" });
+    spies.agentManager.getTimeline.mockResolvedValue([
+      { type: "user_message", text: "fix the login, key sk-abcdefghijklmnopqrstuv" },
+      { type: "assistant_message", text: "On it." },
+    ]);
+    const response = await registeredTool(server, "create_worker").handler({
+      title: "Side",
+      task: "Continue",
+      fork: true,
+      provider: "claude",
+      model: "claude-haiku-5-5",
+      effort: "low",
+    });
+    expect(response.isError).toBeUndefined();
+    const sent = JSON.stringify(spies.agentManager.streamAgent.mock.calls[0]?.[1]);
+    expect(sent).toContain("Context fork từ agent cha");
+    expect(sent).toContain("[Người dùng] fix the login");
+    expect(sent).toContain("[REDACTED:api-key]");
+    expect(sent).not.toContain("sk-abcdefghijklmnopqrstuv");
+    const refused = await registeredTool(server, "create_worker").handler({
+      title: "Side",
+      task: "Continue",
+      fork: true,
+      agent: "explorer",
+    });
+    expect(refused.isError).toBe(true);
+  });
+
+  it("starts a WorkFlow Maker for Main only, and the Maker cannot delegate", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode": "main" });
+    const response = await registeredTool(server, "create_workflow_maker").handler({
+      task: "Pick a workflow for a review",
+      allowCreation: false,
+    });
+    expect(response.isError).toBeUndefined();
+    const [config, , options] = spies.agentManager.createAgent.mock.calls[0];
+    expect(config.title).toBe("WorkFlow Maker");
+    expect(options.labels).toMatchObject({
+      "paseo.utracode.maker": "true",
+      "paseo.utracode.depth": "3",
+    });
+    const worker = await serverFor({ "paseo.utracode.depth": "1" });
+    const refused = await registeredTool(worker.server, "create_workflow_maker").handler({
+      task: "x",
+      allowCreation: false,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toMatch(/Chỉ Main/);
   });
 
   it("opts in through workspace metadata too", async () => {

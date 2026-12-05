@@ -8,7 +8,15 @@ import type { BuiltInToolName } from "../agent/tools/tool-metadata.js";
 import type { UtracodeLibrary } from "./library.js";
 import { resolveTier, type UtracodeTier } from "./opt-in.js";
 import { MAIN_INSTRUCTIONS } from "./prompts.js";
-import { planWorker, WorkerPlanError, type WorkerPlan } from "./worker-plan.js";
+import {
+  planWorker,
+  planWorkflowMaker,
+  WorkerPlanError,
+  type ForkSource,
+  type WorkerModelResolver,
+  type WorkerPlan,
+} from "./worker-plan.js";
+import type { ModelCatalog } from "./workflow/model-resolver.js";
 import {
   canRunWorkflow,
   MAX_RESULT_PAGE_LENGTH,
@@ -33,6 +41,10 @@ export interface RegisterUtracodeToolsOptions {
   library: UtracodeLibrary;
   resolveCaller: () => UtracodeCaller | null;
   workspaceMetadata: (workspaceId: string) => Promise<Record<string, unknown> | undefined>;
+  /** Chooses and validates models, with the default-model fallback. */
+  models: { catalog: ModelCatalog; resolve: WorkerModelResolver };
+  /** The calling agent's recent conversation and model, for `fork: true`. */
+  forkSource: (callerId: string) => Promise<ForkSource>;
   /** Absent when the daemon cannot run workflows. */
   workflows?: WorkflowService;
   /** Creates the agent through the same path as `create_agent`. */
@@ -50,6 +62,15 @@ function success(text: string, structuredContent?: unknown): AlpToolResult {
   return {
     content: [{ type: "text", text }],
     ...(structuredContent === undefined ? {} : { structuredContent }),
+  };
+}
+
+function withNotice(result: AlpToolResult, notice: string | undefined): AlpToolResult {
+  if (!notice || result.isError) return result;
+  const [first, ...rest] = result.content;
+  return {
+    ...result,
+    content: [{ ...first, type: "text", text: `${first?.text ?? ""}\n${notice}` }, ...rest],
   };
 }
 
@@ -200,6 +221,12 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
           .describe("codex or claude. Defaults to the agent's."),
         model: z.string().trim().min(1).optional().describe("Model ID, optionally provider/model."),
         effort: z.string().trim().min(1).optional().describe("Reasoning effort of the model."),
+        fork: z
+          .boolean()
+          .optional()
+          .describe(
+            "The Worker also gets your recent conversation (secrets redacted, up to 100 KiB) and keeps your provider and model unless you pass others. Not with agent or workflow.",
+          ),
       },
     },
     async (
@@ -212,6 +239,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
         provider?: string;
         model?: string;
         effort?: string;
+        fork?: boolean;
       },
       context: AlpToolExecutionContext,
     ) => {
@@ -225,12 +253,66 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
           cwd: enabled.caller.cwd,
           caller: enabled.tier,
           request,
+          models: options.models,
+          fork: request.fork ? await options.forkSource(enabled.caller.id) : undefined,
         });
       } catch (error) {
         if (error instanceof WorkerPlanError) return failure(error.message);
         throw error;
       }
-      return options.createWorkerAgent(plan, context);
+      return withNotice(await options.createWorkerAgent(plan, context), plan.notice);
+    },
+  );
+
+  registerTool(
+    "create_workflow_maker",
+    {
+      title: "Create UtraCode WorkFlow Maker",
+      description:
+        "Start a WorkFlow Maker in your workspace to find (or, with allowCreation, write) the workflow for a task. You are notified when it finishes. Main only.",
+      inputSchema: {
+        task: z
+          .string()
+          .trim()
+          .min(1)
+          .describe("Objective, scope and context needed to choose a workflow"),
+        allowCreation: z
+          .boolean()
+          .default(false)
+          .describe("Only when the user allows saving a new workflow"),
+        provider: z.string().trim().min(1).optional(),
+        model: z.string().trim().min(1).optional(),
+        effort: z.string().trim().min(1).optional(),
+      },
+    },
+    async (
+      request: {
+        task: string;
+        allowCreation: boolean;
+        provider?: string;
+        model?: string;
+        effort?: string;
+      },
+      context: AlpToolExecutionContext,
+    ) => {
+      const enabled = await enabledCaller();
+      if (!enabled) return failure(NOT_ENABLED);
+      if (enabled.tier.kind !== "main") return failure("Chỉ Main được gọi WorkFlow Maker.");
+      let plan: WorkerPlan;
+      try {
+        plan = await planWorkflowMaker({
+          library,
+          cwd: enabled.caller.cwd,
+          task: request.task,
+          allowCreation: request.allowCreation,
+          request,
+          models: options.models,
+        });
+      } catch (error) {
+        if (error instanceof WorkerPlanError) return failure(error.message);
+        throw error;
+      }
+      return withNotice(await options.createWorkerAgent(plan, context), plan.notice);
     },
   );
 

@@ -5,6 +5,9 @@ import { registerUtracodeTools } from "../../utracode/tools.js";
 import { UTRACODE_NATIVE_TOOL_NAMES } from "../../utracode/names.js";
 import type { UtracodeLibrary } from "../../utracode/library.js";
 import type { WorkflowService } from "../../utracode/workflow/service.js";
+import { formatForkContext } from "../../utracode/fork.js";
+import type { ModelCatalog } from "../../utracode/workflow/model-resolver.js";
+import type { WorkerModelResolver } from "../../utracode/worker-plan.js";
 import type { FinishSubscriptions, FinishRegistration } from "../finish-subscriptions/index.js";
 import type { AgentMessageDelivery } from "../agent-messages/index.js";
 import type { AgentMessageReceipt } from "../agent-messages/delivery.js";
@@ -145,7 +148,11 @@ import { createAgentCallerPolicy } from "../agent-caller-policy.js";
 
 export interface AlpToolHostDependencies {
   /** Native UtraCode orchestration. Absent on catalogs that never serve agents. */
-  utracode?: { library: UtracodeLibrary; workflows?: WorkflowService };
+  utracode?: {
+    library: UtracodeLibrary;
+    workflows?: WorkflowService;
+    models: { catalog: ModelCatalog; resolve: WorkerModelResolver };
+  };
   agentMessages?: () => AgentMessageDelivery;
   changeRequestWatches?: ChangeRequestWatches;
   finishSubscriptions?: () => FinishSubscriptions;
@@ -1938,6 +1945,23 @@ function createToolCatalog(
       registerTool,
       library: utracodeLibrary,
       workflows: utracode.workflows,
+      models: utracode.models,
+      forkSource: async (callerId) => {
+        const caller = agentManager.getAgent(callerId);
+        const timeline = await agentManager.getTimeline(callerId);
+        const provider = caller?.provider;
+        return {
+          defaults:
+            provider === "codex" || provider === "claude"
+              ? {
+                  provider,
+                  model: caller?.config?.model ?? undefined,
+                  effort: caller?.config?.thinkingOptionId ?? undefined,
+                }
+              : undefined,
+          context: formatForkContext(timeline).text,
+        };
+      },
       resolveCaller: () => {
         const caller = resolveCallerAgent();
         return caller
@@ -1953,7 +1977,13 @@ function createToolCatalog(
         (await options.workspaceRegistry?.get(workspaceId))?.metadata,
       createWorkerAgent: async (plan) => {
         const provider = resolveRequiredProviderModel(plan.providerModel).provider;
-        const createConfig = resolveCreateAgentConfig(provider, plan.systemPrompt);
+        const baseConfig = resolveCreateAgentConfig(provider, plan.systemPrompt);
+        const createConfig = plan.providerOptions
+          ? {
+              ...baseConfig,
+              providerOptions: { ...baseConfig?.providerOptions, ...plan.providerOptions },
+            }
+          : baseConfig;
         await callerPolicy.assertWithinCeiling({
           provider,
           cwd: undefined,
@@ -3866,7 +3896,7 @@ function utracodeForCaller(
   scope: "agent" | "top-level",
   options: AlpToolHostDependencies,
   callerAgentId: string | undefined,
-): { library: UtracodeLibrary; workflows?: WorkflowService } | undefined {
+): AlpToolHostDependencies["utracode"] {
   return scope === "agent" && callerAgentId ? options.utracode : undefined;
 }
 
