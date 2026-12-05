@@ -210,6 +210,7 @@ function EntryFields(props: {
           />
         </SettingsCard>
         <SettingsTextAreaCard
+          style={styles.promptInput}
           accessibilityLabel={t("editor.prompt")}
           value={draft.value.systemPrompt}
           onChangeText={setPrompt}
@@ -234,6 +235,7 @@ function EntryFields(props: {
           />
         </SettingsCard>
         <SettingsTextAreaCard
+          style={styles.promptInput}
           accessibilityLabel={t("editor.content")}
           value={draft.value.content}
           onChangeText={setContent}
@@ -245,6 +247,7 @@ function EntryFields(props: {
     <>
       {idRow ? <SettingsCard>{idRow}</SettingsCard> : null}
       <SettingsTextAreaCard
+        style={styles.promptInput}
         accessibilityLabel={t("editor.content")}
         value={draft.value.content}
         onChangeText={setContent}
@@ -254,5 +257,6 @@ function EntryFields(props: {
 }
 
 const styles = StyleSheet.create((theme) => ({
+  promptInput: { minHeight: 220 },
   footer: { flexDirection: "row", gap: theme.spacing[2], justifyContent: "flex-end" },
 }));
