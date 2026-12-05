@@ -84,6 +84,26 @@ The iOS and Android apps are still Paseo. These are untouched:
   store icon. No script regenerates them; `assets/brand/build-alp-icons.mjs` covers only the
   alp wordmark for web, website and desktop. Re-creating a mobile icon means drawing it again.
 
+## Paseo plugins
+
+Alp loads plugins written for Paseo without changes, so one plugin package runs in both. Each shim
+is tagged `COMPAT(paseo-plugins)`; `rg "COMPAT\(paseo-plugins"` lists them. Keep these aliases when
+renaming plugin-facing names:
+
+| Paseo plugin uses                              | Alp serves                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| `paseo-plugin.json`                            | Read when `alp-plugin.json` is absent. `alp-plugin.json` wins.    |
+| `@getpaseo/plugin` and every subpath           | The matching `@alp/plugin` entry, with the same import boundaries |
+| `import type` from `@getpaseo/protocol`        | Skipped like `@alp/protocol` types; no local install needed       |
+| `context.paseo` on server and command contexts | The same object as `context.alp`                                  |
+| `usePaseo`, `getPaseoClient`                   | `useAlp`, `getAlpClient`                                          |
+| Panel ids `paseo/<panel>`                      | `alp/<panel>`. Reading a tab back returns `alp/<panel>`.          |
+
+The plugin ID `paseo` is reserved, like `alp`. Other packages a Paseo plugin imports, such as
+`@getpaseo/client`, are ordinary dependencies, as in Paseo: type-only imports are erased and
+runtime imports bundle from the plugin's own `node_modules`. Alp never sets `PASEO_HOME`, so a
+plugin that stores data under `PASEO_HOME` falls back to its own default, such as `~/.paseo`.
+
 ## Updates are off
 
 - Desktop: `electron-builder.yml` has `publish: null`, so builds carry no update feed and never

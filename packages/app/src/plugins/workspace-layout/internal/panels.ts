@@ -21,6 +21,9 @@ import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { pluginRegistry } from "../../registry";
 
 const ALP_NAMESPACE = "alp";
+// COMPAT(paseo-plugins): Alp is a fork that loads plugins written for Paseo unchanged. Those
+// plugins open Alp's own panels as "paseo/<panel>". Permanent while Alp accepts Paseo plugins.
+const PASEO_NAMESPACE = "paseo";
 
 export interface ResolvedPanel extends PanelOpenRequest {
   /** Always qualified. */
@@ -32,9 +35,12 @@ export function resolvePanel(
   caller: { serverId: string; pluginId: string },
   input: PluginPanelTarget,
 ): ResolvedPanel {
-  const panelId = input.panelId.includes("/")
+  const qualifiedId = input.panelId.includes("/")
     ? input.panelId
     : `${caller.pluginId}/${input.panelId}`;
+  const panelId = qualifiedId.startsWith(`${PASEO_NAMESPACE}/`)
+    ? `${ALP_NAMESPACE}${qualifiedId.slice(PASEO_NAMESPACE.length)}`
+    : qualifiedId;
   const separator = panelId.indexOf("/");
   const namespace = panelId.slice(0, separator);
   const params = input.params ?? {};

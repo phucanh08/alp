@@ -257,6 +257,61 @@ export default function contribute(server: PluginServerContext) {
   }
 }, 60_000);
 
+test("a plugin written for Paseo runs unchanged against its Paseo API", async () => {
+  const pluginDirectory = await mkdtemp(path.join(tmpdir(), "alp-paseo-plugin-"));
+  roots.push(pluginDirectory);
+  await writeFile(
+    path.join(pluginDirectory, "paseo-plugin.json"),
+    JSON.stringify({
+      id: "paseo-api",
+      requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
+    }),
+  );
+  await writeFile(
+    path.join(pluginDirectory, "index.server.ts"),
+    `import { defineRpc } from "@getpaseo/plugin";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
+import { z } from "zod";
+
+const probe = defineRpc({
+  name: "probe",
+  input: z.object({}),
+  output: z.object({ sameApi: z.boolean(), agentCount: z.number(), itemType: z.string() }),
+});
+
+export default function contribute(server: PluginServerContext) {
+  server.handle(probe, async (_input, context) => {
+    const { paseo, alp } = context as typeof context & { paseo: typeof alp };
+    const result = await paseo.agents.list({ page: { limit: 100 } });
+    const item: Pick<AgentTimelineItem, "type"> = { type: "user_message" };
+    return { sameApi: paseo === alp, agentCount: result.entries.length, itemType: item.type };
+  });
+  return () => undefined;
+}`,
+  );
+
+  const daemon = await createTestAlpDaemon({ mcpEnabled: false });
+  const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
+
+  try {
+    await client.connect();
+    await client.patchDaemonConfig({ pluginsEnabled: true });
+    await expect(client.installDirectoryPlugin(pluginDirectory)).resolves.toMatchObject({
+      id: "paseo-api",
+      status: "running",
+    });
+    await expect(client.invokePluginRpc("paseo-api", "probe", {})).resolves.toEqual({
+      sameApi: true,
+      agentCount: expect.any(Number),
+      itemType: "user_message",
+    });
+  } finally {
+    await client.close().catch(() => undefined);
+    await daemon.close();
+  }
+}, 60_000);
+
 test("password-protected config reload preserves startup auth and session construction does not read config", async () => {
   const home = await mkdtemp(path.join(tmpdir(), "alp-protected-config-reload-"));
   roots.push(home);

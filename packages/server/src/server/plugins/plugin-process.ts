@@ -55,6 +55,7 @@ import { createPluginClientId } from "./plugin-session-identity.js";
 import { PluginSettingsStore } from "./settings/index.js";
 import { readPluginProviderIcon } from "./provider-icon.js";
 import { initializeEnvironmentProxy } from "../network/index.js";
+import { withPaseoAlias } from "./paseo-plugin-context.js";
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -965,7 +966,7 @@ export function createPluginWorker(options: {
       .parseAsync(message.input)
       .then((input) => {
         if (!alp) throw new Error("Plugin Alp API is unavailable");
-        return registered.handler(input, { alp });
+        return registered.handler(input, withPaseoAlias({ alp }));
       })
       .then((output: unknown) => {
         assertPluginWireValue(output, "output");
@@ -1056,7 +1057,7 @@ export function createPluginWorker(options: {
     }
     const controller = new AbortController();
     worktreeRequests.set(message.requestId, controller);
-    const context = { alp, signal: controller.signal };
+    const context = withPaseoAlias({ alp, signal: controller.signal });
     void (async () => {
       if (message.type === "worktree.create") {
         return (
@@ -1166,7 +1167,7 @@ export function createPluginWorker(options: {
       const controller = new AbortController();
       tunnelStatusRequests.set(message.requestId, controller);
       void Promise.resolve()
-        .then(() => provider.status({ alp: alp!, signal: controller.signal }))
+        .then(() => provider.status(withPaseoAlias({ alp: alp!, signal: controller.signal })))
         .then((raw) => {
           const parsed = TunnelProviderStatusSchema.parse(jsonTransportValue(raw));
           if (
@@ -1220,11 +1221,10 @@ export function createPluginWorker(options: {
     };
     const done = Promise.resolve()
       .then(() =>
-        provider.open(structuredClone(message.target), {
-          alp: alp!,
-          signal: controller.signal,
-          report,
-        }),
+        provider.open(
+          structuredClone(message.target),
+          withPaseoAlias({ alp: alp!, signal: controller.signal, report }),
+        ),
       )
       .then(
         () => {

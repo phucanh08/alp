@@ -3,6 +3,7 @@ import type { PluginSubscriptionContext } from "@alp/plugin/server";
 import type { AlpApi } from "@alp/client";
 import { assertPluginWireValue } from "@alp/protocol/binary-frames/index";
 import type { PluginProcessMessage, PluginProcessRequest } from "./plugin-process-protocol.js";
+import { withPaseoAlias } from "./paseo-plugin-context.js";
 
 export type PluginSubscriptionHandler = (
   input: unknown,
@@ -88,7 +89,7 @@ export class PluginSubscriptionHandlers {
     this.active.set(subscriptionId, { controller });
     let result: unknown;
     try {
-      result = registered.handler(parsed.data, { alp, push, signal });
+      result = registered.handler(parsed.data, withPaseoAlias({ alp, push, signal }));
     } catch (error) {
       this.active.delete(subscriptionId);
       controller.abort();

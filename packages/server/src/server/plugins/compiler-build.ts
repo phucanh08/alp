@@ -7,9 +7,11 @@ import path from "node:path";
 import { createPluginImportReader, type PluginImportKind } from "./compiler-imports.js";
 import type { Metafile, OnResolveResult, Plugin } from "esbuild";
 import {
+  canonicalPluginSdkSpecifier,
   isPluginClientOnlySdkSpecifier,
+  isPluginSdkSpecifier,
   isPluginServerOnlySdkSpecifier,
-  PLUGIN_SDK_SPECIFIERS,
+  PLUGIN_HOST_SDK_SPECIFIERS,
 } from "./plugin-sdk-specifiers.js";
 
 import { loadEsbuild, SERVER_HOST_MODULES } from "./compiler-esbuild.js";
@@ -206,10 +208,15 @@ function createRuntimeBoundaryPlugin(target: PluginBuildTarget, pluginDirectory:
           // Protocol types are shared host contracts, also exposed by the SDK's peer
           // dependency during development. Erased imports need no plugin-local install;
           // runtime imports still go through normal dependency resolution below.
-          if (typeOnly && specifier.startsWith("@alp/protocol/")) continue;
+          // COMPAT(paseo-plugins): Paseo plugins import the same contracts as @getpaseo/protocol.
+          if (
+            typeOnly &&
+            (specifier.startsWith("@alp/protocol/") || specifier.startsWith("@getpaseo/protocol/"))
+          )
+            continue;
           // Host modules have separately enforced SDK boundaries and need no local installation.
           if (
-            (PLUGIN_SDK_SPECIFIERS as readonly string[]).includes(specifier) ||
+            isPluginSdkSpecifier(specifier) ||
             /^(zod|react|react-native|@tanstack\/react-query)(\/|$)/.test(specifier) ||
             isNodeSpecifier(specifier) ||
             packageSpecifier === "@types/node"
@@ -293,14 +300,17 @@ function runtimeSpecifierError(
   target: PluginBuildTarget | "shared",
   importer: string,
 ): OnResolveResult | null {
+  // COMPAT(paseo-plugins): @getpaseo/plugin* follows the same boundaries as @alp/plugin*.
+  const sdkSpecifier = canonicalPluginSdkSpecifier(specifier);
   let kind: string | null = null;
-  if (specifier === "@alp/plugin/client/host") kind = "host-private";
+  if (sdkSpecifier === "@alp/plugin/client/host") kind = "host-private";
   else if (
-    (specifier === "@alp/plugin" ||
-      specifier.startsWith("@alp/plugin/") ||
-      specifier === "@alp/plugin" ||
-      specifier.startsWith("@alp/plugin/")) &&
-    !(PLUGIN_SDK_SPECIFIERS as readonly string[]).includes(specifier)
+    (sdkSpecifier === "@alp/plugin" ||
+      sdkSpecifier.startsWith("@alp/plugin/") ||
+      // The SDK's retired pre-release scope.
+      sdkSpecifier === "@paseo/plugin" ||
+      sdkSpecifier.startsWith("@paseo/plugin/")) &&
+    !isPluginSdkSpecifier(sdkSpecifier)
   )
     kind = "Unknown SDK";
   else if (target !== "server" && isNodeSpecifier(specifier)) kind = "Node";
@@ -383,7 +393,7 @@ async function compileTarget(entryPath: string, target: PluginBuildTarget): Prom
     external:
       target === "client"
         ? [
-            ...PLUGIN_SDK_SPECIFIERS,
+            ...PLUGIN_HOST_SDK_SPECIFIERS,
             "@tanstack/react-query",
             "react",
             "react/jsx-runtime",

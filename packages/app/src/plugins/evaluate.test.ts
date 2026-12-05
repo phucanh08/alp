@@ -75,6 +75,37 @@ describe("evaluatePluginClientBundle", () => {
     await plugin.cleanup();
     expect(plugin.sidebarViews).toEqual([]);
   });
+  it("serves the Alp runtime to a Paseo plugin's @getpaseo/plugin requires", () => {
+    evaluatePluginClientBundle(
+      "paseo-plugin",
+      bundle(`
+        globalThis.__paseoRuntime = {
+          shared: [require("@getpaseo/plugin"), require("@alp/plugin")],
+          client: [require("@getpaseo/plugin/client"), require("@alp/plugin/client")],
+          ui: [require("@getpaseo/plugin/client/ui"), require("@alp/plugin/client/ui")],
+        };
+      `),
+    );
+    const loaded = Reflect.get(globalThis, "__paseoRuntime") as Record<
+      "shared" | "client" | "ui",
+      [Record<string, unknown>, Record<string, unknown>]
+    >;
+    Reflect.deleteProperty(globalThis, "__paseoRuntime");
+    expect(loaded.shared[0]).toBe(loaded.shared[1]);
+    expect(loaded.ui[0]).toBe(loaded.ui[1]);
+    const [paseoClient, alpClient] = loaded.client;
+    expect(paseoClient.useRpc).toBe(alpClient.useRpc);
+    expect(typeof alpClient.useAlp).toBe("function");
+    expect(paseoClient.usePaseo).toBe(alpClient.useAlp);
+    expect(typeof paseoClient.getPaseoClient).toBe("function");
+  });
+
+  it("names a Paseo plugin's missing module as it was required", () => {
+    expect(() =>
+      evaluatePluginClientBundle("paseo-plugin", bundle(`require("@getpaseo/plugin/server")`)),
+    ).toThrow('Module "@getpaseo/plugin/server" is not available in plugin client code');
+  });
+
   it("rejects duplicate sidebar view ids", () => {
     expect(() =>
       evaluatePluginClientBundle(
@@ -935,7 +966,8 @@ describe("evaluatePluginClientBundle", () => {
     "@alp/plugin/react-native",
     "@alp/plugin/ui",
     "@alp/plugin/host",
-    "@alp/plugin",
+    "@paseo/plugin",
+    "@getpaseo/plugin/host",
   ])("rejects %s in the client loader", (specifier) => {
     expect(() =>
       evaluatePluginClientBundle(

@@ -23,6 +23,7 @@ import { PARENT_AGENT_ID_LABEL } from "@alp/protocol/agent-labels";
 import type { PluginHookRequests, PluginHookWorkspace, PluginHookEvents } from "@alp/plugin/server";
 import { WorkspaceCreateRequestSchema } from "@alp/protocol/messages";
 import type { PersistedWorkspaceRecord } from "../../workspace-registry.js";
+import { withPaseoAlias } from "../paseo-plugin-context.js";
 
 export type PluginWireBeforeRequests = Omit<PluginHookRequests, "agent.open.before"> & {
   "agent.open.before": SessionOpenWireRequest;
@@ -433,14 +434,14 @@ export class PluginHookHandlers implements PluginLifecycleRegistration {
       if (Object.hasOwn(beforeSchemas, name)) {
         const hookName = name as keyof PluginHookRequests;
         if (hookName === "agent.open.before") {
-          return await this.openSession(input, { alp, signal: controller.signal });
+          return await this.openSession(input, withPaseoAlias({ alp, signal: controller.signal }));
         }
         let request = validateBeforeRequest(hookName, input);
         for (const handler of this.handlers.get(name) ?? []) {
           controller.signal.throwIfAborted();
           const result = await handler(
             { request: structuredClone(request) },
-            { alp, signal: controller.signal },
+            withPaseoAlias({ alp, signal: controller.signal }),
           );
           if (result !== undefined) request = await validateBeforeResult(hookName, request, result);
         }
@@ -449,7 +450,7 @@ export class PluginHookHandlers implements PluginLifecycleRegistration {
       for (const handler of this.handlers.get(name) ?? []) {
         controller.signal.throwIfAborted();
         try {
-          await handler(structuredClone(input), { alp, signal: controller.signal });
+          await handler(structuredClone(input), withPaseoAlias({ alp, signal: controller.signal }));
         } catch (error) {
           if (
             Object.hasOwn(pluginHookRegistry, name) &&

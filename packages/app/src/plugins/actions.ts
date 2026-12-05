@@ -14,6 +14,7 @@ import { buildPluginPanelTarget } from "./workspace-panels/resolution";
 import { parsePluginOpenScreenInput } from "./surface-contribution";
 import type { InstalledPlugin } from "./types";
 import { pluginWorkspaceLayoutSource } from "./workspace-layout";
+import { withPaseoAlias } from "./paseo-compat";
 
 export interface PluginPanelOpenPayload {
   params?: Record<string, string | number>;
@@ -79,7 +80,7 @@ export function createPluginCapabilities(
     const { screenId, params } = parsePluginOpenScreenInput(plugin, input);
     navigation.openSurface(plugin.id, screenId, params);
   }
-  return {
+  const capabilities: PluginCommandCapabilities = {
     alp: getPluginClientApi(plugin).alp,
     rpc: (contract, input) => callPluginRpc(contract, plugin.invoke, input),
     openSettings(screenId) {
@@ -92,6 +93,7 @@ export function createPluginCapabilities(
     // COMPAT(pluginSidebarAliases): added in v0.11.0, remove after 2027-03-29
     openSurface: (screenId) => openScreen({ screenId }),
   };
+  return withPaseoAlias(capabilities);
 }
 
 export function createPluginAgentActionContext(input: {

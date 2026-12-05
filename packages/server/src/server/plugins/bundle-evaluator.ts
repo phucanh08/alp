@@ -6,11 +6,16 @@ import * as pluginUsageRuntime from "@alp/plugin/server/usage";
 import * as pluginServerRuntime from "@alp/plugin/server";
 import type { PluginServerContribution } from "@alp/plugin/server";
 import * as zod from "zod";
-import { isPluginClientOnlySdkSpecifier } from "./plugin-sdk-specifiers.js";
+import {
+  canonicalPluginSdkSpecifier,
+  isPluginClientOnlySdkSpecifier,
+} from "./plugin-sdk-specifiers.js";
 
 const nodeRequire = createRequire(import.meta.url);
 
-function runtimeRequire(name: string): unknown {
+function runtimeRequire(specifier: string): unknown {
+  // COMPAT(paseo-plugins): Paseo plugins require @getpaseo/plugin*; serve the Alp runtime.
+  const name = canonicalPluginSdkSpecifier(specifier);
   if (isPluginClientOnlySdkSpecifier(name)) {
     throw new Error(`${name} is available only in plugin client code`);
   }
@@ -21,7 +26,7 @@ function runtimeRequire(name: string): unknown {
   if (name === "@alp/plugin/server/usage") return pluginUsageRuntime;
   if (name === "zod") return zod;
   if (name === "@alp/plugin/client/host") throw new Error(`${name} is private to the app host`);
-  return nodeRequire(name);
+  return nodeRequire(specifier);
 }
 
 export function evaluateBundle(bundle: string): PluginServerContribution {

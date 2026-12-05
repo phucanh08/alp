@@ -51,6 +51,9 @@ dependency; shared types must not refer to React components, hooks, Node APIs, o
 | `@alp/plugin/client/ui`                      | Host-provided UI components                                                | Shared and client code |
 | `@alp/plugin/client/host`                    | App-owned rendering integration; not a plugin-author entry                 | Shared and client code |
 
+Paseo plugins import these entries as `@getpaseo/plugin*`; the compiler and both runtimes treat
+each one as its `@alp/plugin` entry. See [fork-identity.md](fork-identity.md#paseo-plugins).
+
 Server code imports shared helpers from the root and server capabilities from `/server`. Client
 code imports shared helpers from the root and client capabilities from `/client`. Neither runtime
 imports the other. Re-exports follow the same rule; tree shaking does not establish a boundary.

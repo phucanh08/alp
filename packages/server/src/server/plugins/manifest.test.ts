@@ -24,6 +24,38 @@ describe("plugin manifest", () => {
     });
   });
 
+  it("reads a Paseo plugin's paseo-plugin.json when alp-plugin.json is absent", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-manifest-"));
+    directories.push(directory);
+    await writeFile(
+      path.join(directory, "paseo-plugin.json"),
+      JSON.stringify({ id: "paseo-tools", requirements: { paseo: ">=0.19.0" } }),
+    );
+    await expect(readPluginManifest(directory)).resolves.toEqual({
+      id: "paseo-tools",
+      requirements: { paseo: ">=0.19.0" },
+    });
+  });
+
+  it("prefers alp-plugin.json when a package ships both manifests", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-manifest-"));
+    directories.push(directory);
+    await writeFile(path.join(directory, "alp-plugin.json"), JSON.stringify({ id: "alp-tools" }));
+    await writeFile(
+      path.join(directory, "paseo-plugin.json"),
+      JSON.stringify({ id: "paseo-tools" }),
+    );
+    await expect(readPluginManifest(directory)).resolves.toEqual({ id: "alp-tools" });
+  });
+
+  it("names alp-plugin.json when neither manifest exists", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-manifest-"));
+    directories.push(directory);
+    await expect(readPluginManifest(directory)).rejects.toThrow(
+      `Plugin manifest is missing: ${path.join(directory, "alp-plugin.json")}`,
+    );
+  });
+
   it("reads display metadata and ignores future top-level fields", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "alp-plugin-manifest-"));
     directories.push(directory);

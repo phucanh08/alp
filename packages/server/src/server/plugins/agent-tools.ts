@@ -7,6 +7,7 @@ import type {
   PluginHookAgent,
 } from "@alp/plugin/server";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
+import { withPaseoAlias } from "./paseo-plugin-context.js";
 
 export const agentToolMetadataSchema = z
   .object({
@@ -133,7 +134,10 @@ export class PluginAgentTools {
       if (!tool) throw new Error(`Agent tool not attached: ${name}`);
       const parsed = await tool.input.parseAsync(input);
       controller.signal.throwIfAborted();
-      const result = await tool.execute(parsed, { agent, alp, signal: controller.signal });
+      const result = await tool.execute(
+        parsed,
+        withPaseoAlias({ agent, alp, signal: controller.signal }),
+      );
       controller.signal.throwIfAborted();
       return result;
     } catch (error) {

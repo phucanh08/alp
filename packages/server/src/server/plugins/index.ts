@@ -386,7 +386,8 @@ export class PluginService {
 
   private assertPluginIdNotReserved(pluginId: string): void {
     // "alp/<panel>" names Alp's own panels to plugins.
-    if (pluginId === "alp") {
+    // COMPAT(paseo-plugins): Paseo plugins open Alp's panels as "paseo/<panel>".
+    if (pluginId === "alp" || pluginId === "paseo") {
       throw new Error(`Plugin ID "${pluginId}" is reserved for Alp`);
     }
     if (this.builtinPluginIds.has(pluginId)) {

@@ -174,6 +174,7 @@ describe("plugin runtime entries", () => {
     'export type { AgentTimelineItem } from "@alp/protocol/agent-types";',
     'export type Item = import("@alp/protocol/agent-types").AgentTimelineItem;',
     'export type { AgentAttachment } from "@alp/protocol/messages";',
+    'import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types"; export type Item = AgentTimelineItem;',
   ])("compiles protocol types without local dependencies: %s", async (typeSource) => {
     const entries = await createSplitPlugin();
     await writeFile(
@@ -188,6 +189,59 @@ describe("plugin runtime entries", () => {
     expect(result.clientBundle).not.toContain("@alp/protocol");
     expect(result.serverBundle).not.toContain("@alp/protocol");
   });
+
+  it("keeps a Paseo plugin's @getpaseo/plugin imports external like @alp/plugin", async () => {
+    const entries = await createSplitPlugin();
+    await Promise.all([
+      writeFile(
+        path.join(entries.directory, "shared", "labels.ts"),
+        `import { defineRpc } from "@getpaseo/plugin";
+export const probe = defineRpc;
+export const clientLabel = "Client contribution"; export const serverLabel = "Server contribution";`,
+      ),
+      writeFile(
+        entries.client,
+        `import { usePaseo } from "@getpaseo/plugin/client";
+import { Button } from "@getpaseo/plugin/client/ui";
+import { clientLabel, probe } from "./shared/labels";
+export default function contribute(client) {
+  client.addSurface("main", () => [usePaseo, Button, clientLabel, probe]);
+  return () => undefined;
+}`,
+      ),
+      writeFile(
+        entries.server,
+        `import { defineAgentTool } from "@getpaseo/plugin/server";
+import { serverLabel, probe } from "./shared/labels";
+export default function contribute() { return [defineAgentTool, serverLabel, probe]; }`,
+      ),
+    ]);
+
+    const result = await compilePlugin(entries);
+
+    expect(result.clientBundle).toContain('require("@getpaseo/plugin/client")');
+    expect(result.clientBundle).toContain('require("@getpaseo/plugin/client/ui")');
+    expect(result.clientBundle).toContain('require("@getpaseo/plugin")');
+    expect(result.serverBundle).toContain('require("@getpaseo/plugin/server")');
+    expect(result.serverBundle).toContain('require("@getpaseo/plugin")');
+  });
+
+  it.each([
+    { target: "client", specifier: "@getpaseo/plugin/server", error: "server-only module" },
+    { target: "server", specifier: "@getpaseo/plugin/client", error: "client-only module" },
+    { target: "client", specifier: "@getpaseo/plugin/client/host", error: "host-private module" },
+    { target: "server", specifier: "@getpaseo/plugin/unknown", error: "Unknown SDK module" },
+  ] as const)(
+    "applies Alp's SDK boundaries to $specifier in the $target bundle",
+    async ({ target, specifier, error }) => {
+      const entries = await createSplitPlugin();
+      await writeFile(
+        target === "client" ? entries.client : entries.server,
+        `import * as value from "${specifier}"; export default function contribute() { return value; }`,
+      );
+      await expect(compilePlugin(entries)).rejects.toThrow(error);
+    },
+  );
 
   it("still requires local dependencies for protocol runtime imports", async () => {
     const entries = await createSplitPlugin();
@@ -543,7 +597,9 @@ export type Value = string;`,
   });
 
   it.each([
-    "@alp/plugin",
+    "@paseo/plugin",
+    "@getpaseo/plugin/react-native",
+    "@getpaseo/plugin/host",
     "@alp/plugin/react-native",
     "@alp/plugin/ui",
     "@alp/plugin/provider",

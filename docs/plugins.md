@@ -70,7 +70,9 @@ runtime modules, so consumers do not install these packages when adding the plug
 
 Declare the supported Alp range and keep it current when adopting newer APIs. See the
 [requirements contract](../public-docs/plugins/reference.md#requirements), including legacy
-manifests and prerelease matching.
+manifests and prerelease matching. A directory without `alp-plugin.json` loads its
+`paseo-plugin.json`, so plugins written for Paseo install unchanged; see
+[fork-identity.md](fork-identity.md#paseo-plugins).
 
 The config key is the runtime plugin ID. The manifest ID is the default selected during install;
 `--id` overrides it. Existing configuration is not renamed when the manifest changes, and the

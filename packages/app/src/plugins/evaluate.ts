@@ -44,6 +44,7 @@ import type {
 } from "./types";
 import type { ComponentType } from "react";
 import { parsePluginIcon, parseSerializablePluginIcon } from "./icons";
+import { canonicalPluginSdkSpecifier } from "./paseo-compat";
 import { parsePluginThemeContribution } from "./themes";
 import { evaluatePluginSource } from "./uncaught-errors";
 
@@ -673,7 +674,9 @@ export function runPluginClientBundle(
       return trackButton(runtime.addHeaderButton(contribution));
     },
   };
-  const runtimeRequire = (name: string): unknown => {
+  const runtimeRequire = (specifier: string): unknown => {
+    // COMPAT(paseo-plugins): Paseo plugins require @getpaseo/plugin*; serve the Alp runtime.
+    const name = canonicalPluginSdkSpecifier(specifier);
     // COMPAT(pluginReactNativeEntrypoint): added in v0.13.0, remove after 2027-04-20
     if (name === "@alp/plugin/client/react-native") return pluginReactNativeCompatRuntime;
     if (name === "@alp/plugin/client/ui") return pluginUiRuntime;
@@ -688,6 +691,9 @@ export function runPluginClientBundle(
           useSettings(definition, id),
         openExternalUrl,
         getAlpClient: (serverId: string) => runtime.hosts.getAlpClient(serverId),
+        // COMPAT(paseo-plugins): the Paseo names of useAlp and getAlpClient.
+        usePaseo: pluginClientRuntime.useAlp,
+        getPaseoClient: (serverId: string) => runtime.hosts.getAlpClient(serverId),
         useHosts: () =>
           React.useSyncExternalStore(
             runtime.hosts.subscribe,
@@ -697,7 +703,7 @@ export function runPluginClientBundle(
       };
     if (name === "@tanstack/react-query") return ReactQuery;
     if (name === "zod") return Zod;
-    throw new Error(`Module "${name}" is not available in plugin client code`);
+    throw new Error(`Module "${specifier}" is not available in plugin client code`);
   };
   const factory = evaluatePluginSource(bundle, installation);
   if (typeof factory !== "function")

@@ -19,10 +19,39 @@ export const PLUGIN_SDK_SPECIFIERS = [
   ...PLUGIN_CLIENT_ONLY_SDK_SPECIFIERS,
 ] as const;
 
+// COMPAT(paseo-plugins): Alp is a fork that loads plugins written for Paseo unchanged.
+// Paseo plugins import the SDK as @getpaseo/plugin; the host serves Alp's runtime for it.
+// Permanent while Alp accepts Paseo plugins.
+const PASEO_PLUGIN_SDK_PREFIX = "@getpaseo/plugin";
+const ALP_PLUGIN_SDK_PREFIX = "@alp/plugin";
+
+/** Maps a Paseo SDK specifier to the Alp entry that serves it. Other specifiers pass through. */
+export function canonicalPluginSdkSpecifier(specifier: string): string {
+  if (specifier === PASEO_PLUGIN_SDK_PREFIX || specifier.startsWith(`${PASEO_PLUGIN_SDK_PREFIX}/`))
+    return ALP_PLUGIN_SDK_PREFIX + specifier.slice(PASEO_PLUGIN_SDK_PREFIX.length);
+  return specifier;
+}
+
+// COMPAT(paseo-plugins): every SDK entry under both scopes stays external in author bundles.
+export const PLUGIN_HOST_SDK_SPECIFIERS = [
+  ...PLUGIN_SDK_SPECIFIERS,
+  ...PLUGIN_SDK_SPECIFIERS.map(
+    (specifier) => PASEO_PLUGIN_SDK_PREFIX + specifier.slice(ALP_PLUGIN_SDK_PREFIX.length),
+  ),
+];
+
+export function isPluginSdkSpecifier(name: string): boolean {
+  return (PLUGIN_SDK_SPECIFIERS as readonly string[]).includes(canonicalPluginSdkSpecifier(name));
+}
+
 export function isPluginClientOnlySdkSpecifier(name: string): boolean {
-  return (PLUGIN_CLIENT_ONLY_SDK_SPECIFIERS as readonly string[]).includes(name);
+  return (PLUGIN_CLIENT_ONLY_SDK_SPECIFIERS as readonly string[]).includes(
+    canonicalPluginSdkSpecifier(name),
+  );
 }
 
 export function isPluginServerOnlySdkSpecifier(name: string): boolean {
-  return (PLUGIN_SERVER_ONLY_SDK_SPECIFIERS as readonly string[]).includes(name);
+  return (PLUGIN_SERVER_ONLY_SDK_SPECIFIERS as readonly string[]).includes(
+    canonicalPluginSdkSpecifier(name),
+  );
 }

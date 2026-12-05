@@ -765,6 +765,14 @@ describe("panels", () => {
     expect(tab(layout, tabId)).toMatchObject({ panelId, params: readBack });
   });
 
+  it("opens Alp's panel when a Paseo plugin names it paseo/<panel>", () => {
+    const layout = handle();
+
+    const { tabId } = layout.open({ panelId: "paseo/agent", params: { agentId: "a1" } });
+
+    expect(tab(layout, tabId)).toMatchObject({ panelId: "alp/agent", params: { agentId: "a1" } });
+  });
+
   it("reveals a path in the Files tree", async () => {
     const layout = handle();
 

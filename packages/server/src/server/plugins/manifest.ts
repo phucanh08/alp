@@ -5,6 +5,10 @@ import { PluginIdSchema, PluginRequirementsSchema } from "@alp/protocol/messages
 import { validatePluginRequirements } from "@alp/protocol/plugin-requirements";
 
 const MANIFEST_FILENAME = "alp-plugin.json";
+// COMPAT(paseo-plugins): Alp is a fork that loads plugins written for Paseo unchanged, so a
+// package without alp-plugin.json falls back to Paseo's manifest. Permanent while Alp accepts
+// Paseo plugins.
+const PASEO_MANIFEST_FILENAME = "paseo-plugin.json";
 const PluginBuildCommandSchema = z
   .array(z.string().refine((argument) => argument.trim().length > 0))
   .min(1);
@@ -38,10 +42,22 @@ const PluginManifestSchema = z.object({
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 
-export async function readPluginManifest(directory: string): Promise<PluginManifest> {
+async function isFile(filePath: string): Promise<boolean> {
+  const info = await stat(filePath).catch(() => null);
+  return info?.isFile() ?? false;
+}
+
+/** alp-plugin.json wins when a package ships both manifests. */
+async function findManifestPath(directory: string): Promise<string> {
   const manifestPath = path.join(directory, MANIFEST_FILENAME);
-  const info = await stat(manifestPath).catch(() => null);
-  if (!info?.isFile()) throw new Error(`Plugin manifest is missing: ${manifestPath}`);
+  if (await isFile(manifestPath)) return manifestPath;
+  const paseoManifestPath = path.join(directory, PASEO_MANIFEST_FILENAME);
+  if (await isFile(paseoManifestPath)) return paseoManifestPath;
+  throw new Error(`Plugin manifest is missing: ${manifestPath}`);
+}
+
+export async function readPluginManifest(directory: string): Promise<PluginManifest> {
+  const manifestPath = await findManifestPath(directory);
   const manifest = PluginManifestSchema.parse(JSON.parse(await readFile(manifestPath, "utf8")));
   validatePluginRequirements(manifest.requirements);
   return manifest;
