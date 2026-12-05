@@ -4,9 +4,9 @@
 import type * as React from "react";
 import hubLockupSvg from "../../../../assets/brand/lockups/hub-white.svg?raw";
 import alpHubLockupSvg from "../../../../assets/brand/lockups/paseo-hub-white.svg?raw";
-import alpLockupSvg from "../../../../assets/brand/lockups/paseo-white.svg?raw";
+import alpLockupSvg from "../../../../assets/brand/lockups/alp-white.svg?raw";
 import alpHubMarkSvg from "../../../../assets/brand/marks/paseo-hub-white.svg?raw";
-import alpMarkSvg from "../../../../assets/brand/marks/paseo-white.svg?raw";
+import alpMarkSvg from "../../../../assets/brand/marks/alp-white.svg?raw";
 
 interface ParsedMark {
   width: number;
@@ -56,6 +56,15 @@ function parseMark(svg: string, source: string): ParsedMark {
   };
 }
 
+// The Alp wordmark SVGs carry one filled path (see assets/brand/build-alp-icons.mjs).
+function parseWordmark(svg: string, source: string): ParsedMark {
+  const { width, height, viewBox, paths } = parseSvgHeader(svg, source);
+  if (paths.length !== 1) {
+    throw new Error(`Expected 1 path in brand wordmark SVG (${source}), found ${paths.length}`);
+  }
+  return { width, height, viewBox, path: readAttr(paths[0], "d", source), strokeWidth: 0 };
+}
+
 function parseLockup(svg: string, source: string): ParsedLockup {
   const { width, height, viewBox, paths } = parseSvgHeader(svg, source);
   if (paths.length !== 2) {
@@ -71,9 +80,9 @@ function parseLockup(svg: string, source: string): ParsedLockup {
   };
 }
 
-const ALP_MARK = parseMark(alpMarkSvg, "marks/paseo-white.svg");
+const ALP_MARK = parseWordmark(alpMarkSvg, "marks/alp-white.svg");
 const ALP_HUB_MARK = parseMark(alpHubMarkSvg, "marks/paseo-hub-white.svg");
-const ALP_LOCKUP = parseLockup(alpLockupSvg, "lockups/paseo-white.svg");
+const ALP_LOCKUP = parseWordmark(alpLockupSvg, "lockups/alp-white.svg");
 const ALP_HUB_LOCKUP = parseLockup(alpHubLockupSvg, "lockups/paseo-hub-white.svg");
 const HUB_LOCKUP = parseLockup(hubLockupSvg, "lockups/hub-white.svg");
 
@@ -112,6 +121,28 @@ export interface BrandLockupProps extends React.SVGProps<SVGSVGElement> {
   size?: "default" | "display";
 }
 
+function WordmarkSvg({
+  asset,
+  props,
+}: {
+  asset: ParsedMark;
+  props: React.SVGProps<SVGSVGElement>;
+}) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={asset.width}
+      height={asset.height}
+      viewBox={asset.viewBox}
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d={asset.path} fill="currentColor" />
+    </svg>
+  );
+}
+
 function BrandLockup({ asset, props }: { asset: ParsedLockup; props: BrandLockupProps }) {
   const { size = "default", ...svgProps } = props;
   const tighten = size === "display" ? DISPLAY_GAP_TIGHTEN_UNITS : 0;
@@ -144,9 +175,9 @@ function BrandLockup({ asset, props }: { asset: ParsedLockup; props: BrandLockup
   );
 }
 
-/** Canonical Alp butterfly mark (700x700 viewBox, stroked with currentColor). */
+/** Canonical Alp mark: the lowercase "alp" wordmark (700x700 viewBox, filled with currentColor). */
 export function AlpMark(props: React.SVGProps<SVGSVGElement>) {
-  return <BrandMark asset={ALP_MARK} props={props} />;
+  return <WordmarkSvg asset={ALP_MARK} props={props} />;
 }
 
 /** Canonical Alp Hub five-petal flower mark (700x700 viewBox, stroked with currentColor). */
@@ -154,9 +185,9 @@ export function AlpHubMark(props: React.SVGProps<SVGSVGElement>) {
   return <BrandMark asset={ALP_HUB_MARK} props={props} />;
 }
 
-/** Canonical Alp lockup (butterfly mark at 94% optical scale + Plus Jakarta Sans SemiBold). */
-export function AlpLockup(props: BrandLockupProps) {
-  return <BrandLockup asset={ALP_LOCKUP} props={props} />;
+/** Canonical Alp lockup: the "alp" wordmark at the shared 144-unit lockup height. */
+export function AlpLockup({ size: _size, ...props }: BrandLockupProps) {
+  return <WordmarkSvg asset={ALP_LOCKUP} props={props} />;
 }
 
 /** Canonical Alp Hub lockup (flower mark + Plus Jakarta Sans SemiBold). */

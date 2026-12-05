@@ -32,7 +32,7 @@ const TILE_TONE = {
   teal: "bg-mock-tile-teal",
 } as const;
 
-/** The Alp project tile — white butterfly on the black app plate. */
+/** The Alp project tile — white wordmark on the black app plate. */
 export function AlpTile() {
   return (
     <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] bg-black text-white">

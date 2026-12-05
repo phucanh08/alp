@@ -118,7 +118,7 @@ export function MoAvatar({
 }
 
 /**
- * Alp bot avatar using the canonical Alp butterfly mark (`AlpMark`).
+ * Alp bot avatar using the canonical Alp wordmark (`AlpMark`).
  * Used consistently for `alp-bot` across Slack, GitHub, Linear, Discord, Schedules, and Webhooks.
  */
 export function AlpBotAvatar({

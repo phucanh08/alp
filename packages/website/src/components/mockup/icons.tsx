@@ -3,7 +3,7 @@
 import { OpenCodeIcon as OpenCodeBrandIcon, PiIcon as PiBrandIcon } from "../agent-icons";
 import { AlpMark as CanonicalAlpMark } from "../alp-brand";
 
-/** The Alp butterfly mark, drawn as a small sidebar avatar or tool-call mark. */
+/** The Alp wordmark, drawn as a small sidebar avatar or tool-call mark. */
 export function AlpMark({ size = 13, className }: { size?: number; className?: string }) {
   return <CanonicalAlpMark width={size} height={size} className={className} />;
 }

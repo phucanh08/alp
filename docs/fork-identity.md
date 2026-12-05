@@ -79,6 +79,10 @@ The iOS and Android apps are still Paseo. These are untouched:
 - Build env read by the mobile config: `PASEO_FDROID_BUILD`, `PASEO_WATCHDOG_BUILD`,
   `PASEO_PROFILE_BUILD`, `PASEO_DIAGNOSTIC_REVISION`, `PASEO_DIAGNOSTIC_BUILD_TIME`.
 - Brand assets in `assets/brand/` and `packages/app/assets/` (`Paseo.icon`, `paseo-*.svg`).
+- The committed mobile icons keep the Paseo butterfly: `packages/app/assets/images/icon.png`,
+  `android-icon-*`, `notification-icon.png`, `splash-icon.png`, `Paseo.icon` and the F-Droid
+  store icon. No script regenerates them; `assets/brand/build-alp-icons.mjs` covers only the
+  alp wordmark for web, website and desktop. Re-creating a mobile icon means drawing it again.
 
 ## Updates are off
 

@@ -16,12 +16,12 @@ describe("alp brand assets", () => {
   it("renders canonical Alp and Alp Hub marks with currentColor", () => {
     const alpHtml = renderToStaticMarkup(<AlpMark className="h-6 w-6" />);
     const hubHtml = renderToStaticMarkup(<AlpHubMark className="h-6 w-6" />);
-    const canonicalAlp = readFileSync(path.join(BRAND_ROOT, "marks/paseo-white.svg"), "utf8");
+    const canonicalAlp = readFileSync(path.join(BRAND_ROOT, "marks/alp-white.svg"), "utf8");
     const canonicalHub = readFileSync(path.join(BRAND_ROOT, "marks/paseo-hub-white.svg"), "utf8");
 
     expect(alpHtml).toContain('viewBox="0 0 700 700"');
-    expect(alpHtml).toContain('stroke="currentColor"');
-    expect(alpHtml).toContain('stroke-width="50"');
+    expect(alpHtml).toContain('fill="currentColor"');
+    expect(alpHtml).not.toContain("stroke");
     expect(extractPathData(alpHtml)).toEqual(extractPathData(canonicalAlp));
 
     expect(hubHtml).toContain('viewBox="0 0 700 700"');
@@ -32,7 +32,6 @@ describe("alp brand assets", () => {
 
   it("renders canonical Alp, Alp Hub, and Hub lockups at shared 144-unit height", () => {
     const cases = [
-      { Component: AlpLockup, file: "lockups/paseo-white.svg", width: 580 },
       { Component: AlpHubLockup, file: "lockups/paseo-hub-white.svg", width: 842 },
       { Component: HubLockup, file: "lockups/hub-white.svg", width: 461 },
     ];
@@ -50,6 +49,17 @@ describe("alp brand assets", () => {
     }
   });
 
+  it("renders the Alp wordmark lockup at the shared 144-unit height", () => {
+    const html = renderToStaticMarkup(<AlpLockup className="h-6 w-auto" />);
+    const canonical = readFileSync(path.join(BRAND_ROOT, "lockups/alp-white.svg"), "utf8");
+    const width = canonical.match(/<svg width="(\d+)" height="144"/)?.[1];
+
+    expect(width).toBeDefined();
+    expect(html).toContain(`viewBox="0 0 ${width} 144"`);
+    expect(html).toContain('fill="currentColor"');
+    expect(extractPathData(html)).toEqual(extractPathData(canonical));
+  });
+
   it("tightens symbol-to-wordmark spacing for display-scale lockups while keeping canonical paths", () => {
     const html = renderToStaticMarkup(<AlpHubLockup size="display" className="h-12 w-auto" />);
     const canonical = readFileSync(path.join(BRAND_ROOT, "lockups/paseo-hub-white.svg"), "utf8");
@@ -61,13 +71,18 @@ describe("alp brand assets", () => {
   });
 
   it("keeps public/logo.svg and public/favicon.svg aligned with assets/brand", () => {
-    const canonicalAlp = readFileSync(path.join(BRAND_ROOT, "marks/paseo-white.svg"), "utf8");
+    const canonicalAlp = readFileSync(path.join(BRAND_ROOT, "marks/alp-white.svg"), "utf8");
     const publicLogo = readFileSync(path.join(WEBSITE_PUBLIC, "logo.svg"), "utf8");
     const publicFavicon = readFileSync(path.join(WEBSITE_PUBLIC, "favicon.svg"), "utf8");
 
     expect(publicLogo).toBe(canonicalAlp);
-    expect(publicFavicon).toContain('<rect width="700" height="700" rx="156" fill="#000000"');
-    expect(extractPathData(publicFavicon)).toEqual(extractPathData(canonicalAlp));
+    const appFavicon = readFileSync(
+      path.join(REPO_ROOT, "packages/app/assets/images/favicon-light.svg"),
+      "utf8",
+    );
+
+    expect(publicFavicon).toBe(appFavicon);
+    expect(publicFavicon).toContain('<rect width="700" height="700" rx="156" fill="#000"');
   });
 
   it("ships a multi-size favicon.ico with 48, 32, and 16px entries", () => {

@@ -1,11 +1,12 @@
 // Generates the Alp wordmark ("alp", lowercase, JetBrains Mono Bold, SIL OFL 1.1) and every asset
-// that carries it: the master SVG, the in-app logo path, the web favicons and the desktop icons.
+// that carries it: the master SVG, the in-app logo path, the web favicons, the PWA icons, the
+// website logo, favicon and Open Graph image, and the desktop icons.
 //
 //   node assets/brand/build-alp-icons.mjs
 //
 // Glyphs are converted to <path> so no SVG depends on an installed font. Mobile (iOS/Android)
 // assets keep the Paseo butterfly because the Paseo store apps still ship there; this script never
-// writes them. sharp and opentype.js resolve from the workspace root.
+// writes them, and nothing regenerates them. sharp and opentype.js resolve from the workspace root.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -39,6 +40,16 @@ const DEV = wordmark("dev", 150, BOX / 2, 590);
 // Shifted up a touch in the dev icon to leave room for the label.
 const ALP_DEV = wordmark("alp", 440, BOX / 2, 330);
 
+// Path data for `text`, scaled so its ink is `inkHeight` tall, centred in a `width` x `height` box.
+function wordmarkByHeight(text, inkHeight, width, height) {
+  const probe = font.getPath(text, 0, 0, 1000);
+  const box = probe.getBoundingBox();
+  const scale = inkHeight / (box.y2 - box.y1);
+  const x = width / 2 - ((box.x1 + box.x2) / 2) * scale;
+  const y = height / 2 - ((box.y1 + box.y2) / 2) * scale;
+  return font.getPath(text, x, y, 1000 * scale).toPathData(2);
+}
+
 const tile = (radius, fill) => `<rect width="700" height="700" rx="${radius}" fill="${fill}"/>`;
 const svg = (size, body, defs = "") =>
   `<svg width="${size}" height="${size}" viewBox="0 0 700 700" fill="none" xmlns="http://www.w3.org/2000/svg">${defs}${body}</svg>\n`;
@@ -48,6 +59,32 @@ const write = (file, data) => {
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, data);
 };
+// Opaque PNG: flatten onto black so a square tile never carries an alpha channel.
+const opaque = async (source, size) =>
+  sharp(await png(source, size))
+    .flatten({ background: "#000" })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+
+// ICO: directory of PNG entries (size byte 0 = 256).
+function ico(entries) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(entries.length, 4);
+  let offset = 6 + entries.length * 16;
+  const dir = entries.map(({ size, data }) => {
+    const e = Buffer.alloc(16);
+    e[0] = size === 256 ? 0 : size;
+    e[1] = size === 256 ? 0 : size;
+    e.writeUInt16LE(1, 4);
+    e.writeUInt16LE(32, 6);
+    e.writeUInt32LE(data.length, 8);
+    e.writeUInt32LE(offset, 12);
+    offset += data.length;
+    return e;
+  });
+  return Buffer.concat([header, ...dir, ...entries.map((e) => e.data)]);
+}
 const png = (source, size) =>
   sharp(Buffer.from(source), { density: 300 })
     .resize(size, size)
@@ -84,25 +121,11 @@ for (const [file, size] of [
 }
 write(`${assets}/icon-dev.png`, await png(onCanvas(devSvg, 824 / 1024), 1024));
 
-// ICO: directory of PNG entries (size byte 0 = 256).
-const entries = [];
-for (const size of [32, 16, 24, 48, 64, 256]) entries.push({ size, data: await png(flat, size) });
-const header = Buffer.alloc(6);
-header.writeUInt16LE(1, 2);
-header.writeUInt16LE(entries.length, 4);
-let offset = 6 + entries.length * 16;
-const dir = entries.map(({ size, data }) => {
-  const e = Buffer.alloc(16);
-  e[0] = size === 256 ? 0 : size;
-  e[1] = size === 256 ? 0 : size;
-  e.writeUInt16LE(1, 4);
-  e.writeUInt16LE(32, 6);
-  e.writeUInt32LE(data.length, 8);
-  e.writeUInt32LE(offset, 12);
-  offset += data.length;
-  return e;
-});
-write(`${assets}/icon.ico`, Buffer.concat([header, ...dir, ...entries.map((e) => e.data)]));
+const desktopEntries = [];
+for (const size of [32, 16, 24, 48, 64, 256]) {
+  desktopEntries.push({ size, data: await png(flat, size) });
+}
+write(`${assets}/icon.ico`, ico(desktopEntries));
 
 // ICNS via macOS iconutil.
 const work = mkdtempSync(path.join(os.tmpdir(), "alp-iconset-"));
@@ -145,9 +168,13 @@ write(
 );
 
 // --- web favicons ----------------------------------------------------------------------------
-// Light and dark share the same black tile, as before. Running/attention add a status dot.
+// Light and dark share the same black tile, as before. Running/attention add a status dot in the
+// top-right corner: the bottom-right is taken by the descender of the "p", while the area above
+// the "p" (its x-height top is at y=268) is empty. The wordmark stays put across variants so the
+// tab icon does not jump when the status changes.
+const DOT = { cx: 566, cy: 134, r: 96 };
 const faviconBody = (dot) =>
-  `${tile(156, "#000")}<path d="${ALP}" fill="#fff"/>${dot ? `<circle cx="570" cy="570" r="130" fill="${dot}"/>` : ""}`;
+  `${tile(156, "#000")}<path d="${ALP}" fill="#fff"/>${dot ? `<circle cx="${DOT.cx}" cy="${DOT.cy}" r="${DOT.r}" fill="${dot}"/>` : ""}`;
 const images = "packages/app/assets/images";
 const variants = { "": null, "-running": "#3b82f6", "-attention": "#22c55e" };
 for (const scheme of ["light", "dark"]) {
@@ -157,7 +184,72 @@ for (const scheme of ["light", "dark"]) {
     write(`${images}/favicon-${scheme}${suffix}.png`, await png(source, 48));
   }
 }
-write(`${images}/favicon.png`, await png(svg(48, faviconBody(null)), 48));
+const faviconSvg = svg(48, faviconBody(null));
+write(`${images}/favicon.png`, await png(faviconSvg, 48));
+
+// --- web PWA icons ---------------------------------------------------------------------------
+// The manifest lists `any` (rounded, transparent corners) and `maskable` (full-bleed opaque, ink
+// inside the central 80% safe circle, radius 280 in the 700 box) icons. The 440-wide wordmark has
+// its bounding-box corners ~251 from the centre, inside that circle.
+const pwa = "packages/app/public";
+const squareTile = (ink) =>
+  svg(512, `${tile(0, "#000")}<path d="${wordmark("alp", ink)}" fill="#fff"/>`);
+const roundedTile = svg(512, faviconBody(null));
+write(`${pwa}/apple-touch-icon.png`, await opaque(squareTile(470), 180));
+write(`${pwa}/pwa-icon-192.png`, await png(roundedTile, 192));
+write(`${pwa}/pwa-icon-512.png`, await png(roundedTile, 512));
+write(`${pwa}/pwa-icon-maskable-192.png`, await opaque(squareTile(440), 192));
+write(`${pwa}/pwa-icon-maskable-512.png`, await opaque(squareTile(440), 512));
+
+// --- website ---------------------------------------------------------------------------------
+// The site renders `marks/alp-white.svg` and `lockups/alp-white.svg` through
+// packages/website/src/components/alp-brand.tsx, so the page logo, favicon and Open Graph image
+// all share this wordmark.
+const markSvg = `<svg width="700" height="700" viewBox="0 0 700 700" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <path d="${ALP_LOGO}" fill="#FFFFFF"/>\n</svg>\n`;
+const LOCKUP_H = 144;
+const LOCKUP_INK_H = 120;
+const alpBox = font.getPath("alp", 0, 0, 1000).getBoundingBox();
+const lockupInkW = Math.round(((alpBox.x2 - alpBox.x1) / (alpBox.y2 - alpBox.y1)) * LOCKUP_INK_H);
+const LOCKUP_W = lockupInkW + 24;
+const lockupSvg = `<svg width="${LOCKUP_W}" height="${LOCKUP_H}" viewBox="0 0 ${LOCKUP_W} ${LOCKUP_H}" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <path d="${wordmarkByHeight("alp", LOCKUP_INK_H, LOCKUP_W, LOCKUP_H)}" fill="#FFFFFF"/>\n</svg>\n`;
+write("assets/brand/marks/alp-white.svg", markSvg);
+write("assets/brand/lockups/alp-white.svg", lockupSvg);
+write("packages/website/public/logo.svg", markSvg);
+write("packages/website/public/favicon.svg", faviconSvg);
+
+const site = [];
+for (const size of [48, 32, 16]) site.push({ size, data: await png(faviconSvg, size) });
+write("packages/website/public/favicon.ico", ico(site));
+
+// Open Graph image: a screenshot with the logo in the top band. Paint that band over with the
+// background gradient (each row interpolated between clean pixels either side of the old logo),
+// then draw the wordmark. Re-running is safe: the band is repainted from its own edges.
+const ogFile = path.join(repoRoot, "packages/website/public/og-image.png");
+const { data: ogPixels, info: ogInfo } = await sharp(ogFile)
+  .removeAlpha()
+  .raw()
+  .toBuffer({ resolveWithObject: true });
+const BAND = { x1: 470, x2: 730, y1: 36, y2: 112 };
+for (let y = BAND.y1; y < BAND.y2; y++) {
+  const at = (x, c) => ogPixels[(y * ogInfo.width + x) * 3 + c];
+  for (let x = BAND.x1; x < BAND.x2; x++) {
+    const t = (x - BAND.x1) / (BAND.x2 - BAND.x1);
+    for (let c = 0; c < 3; c++) {
+      ogPixels[(y * ogInfo.width + x) * 3 + c] = Math.round(
+        at(BAND.x1 - 1, c) * (1 - t) + at(BAND.x2, c) * t,
+      );
+    }
+  }
+}
+const OG_INK_H = 46;
+const ogMark = `<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg"><path d="${wordmarkByHeight("alp", OG_INK_H, 1200, 630)}" fill="#fff" transform="translate(0 ${72 - 315})"/></svg>`;
+write(
+  "packages/website/public/og-image.png",
+  await sharp(ogPixels, { raw: { width: ogInfo.width, height: ogInfo.height, channels: 3 } })
+    .composite([{ input: Buffer.from(ogMark), density: 72 }])
+    .png({ compressionLevel: 9 })
+    .toBuffer(),
+);
 
 // --- in-app logo path ------------------------------------------------------------------------
 const logoFile = path.join(repoRoot, "packages/app/src/components/icons/alp-logo.tsx");
