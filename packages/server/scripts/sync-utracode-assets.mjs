@@ -42,6 +42,10 @@ for (const [path, text] of Object.entries(await walk(new URL("workflows/", asset
   if (path.endsWith(".workflow.js")) scripts[path.slice(0, -".workflow.js".length)] = text;
   else if (path.endsWith(".md")) workflows[path.slice(0, -3)] = text;
 }
+const commands = {};
+for (const [path, text] of Object.entries(await walk(new URL("commands/", assets)))) {
+  if (path.endsWith(".md")) commands[path.slice(0, -3)] = text;
+}
 const sandboxChild = await readFile(new URL("sandbox-child.cjs", assets), "utf8");
 
 const source =
@@ -50,6 +54,7 @@ const source =
   `export const bundledAgentReferences: Record<string, Record<string, string>> = ${JSON.stringify(references, null, 2)};\n\n` +
   `export const bundledWorkflowSources: Record<string, string> = ${JSON.stringify(workflows, null, 2)};\n\n` +
   `export const bundledWorkflowScripts: Record<string, string> = ${JSON.stringify(scripts, null, 2)};\n\n` +
+  `export const bundledCommandSources: Record<string, string> = ${JSON.stringify(commands, null, 2)};\n\n` +
   `export const sandboxChildSource: string = ${JSON.stringify(sandboxChild)};\n`;
 
 if (process.argv.includes("--check")) {

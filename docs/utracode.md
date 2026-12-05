@@ -15,7 +15,7 @@ Code lives in `packages/server/src/server/utracode/`. The tools are registered i
 | `create_workflow_maker`, `fork`, model validation and default-model fallback in `create_worker` | Native                                                                                            |
 | Claude `disallowedTools` enforcement of an agent's `tools`                                      | Native for Claude (`roleProviderOptions`); Codex has no switch and gets the prompt note only      |
 | Host settings page (opt-in, providers, library, runs and resume)                                | Native; see [App](#app)                                                                           |
-| Slash commands                                                                                  | Not ported                                                                                        |
+| Slash commands `/docs-init`, `/docs-update`, `/docs-migrate`                                    | Native; see [Slash commands](#slash-commands)                                                     |
 
 ## Opt-in
 
@@ -58,6 +58,10 @@ Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, 
 ## Version drift
 
 The daemon reports `server_info.features.utracode`. A client that surfaces UtraCode must check it and tell the user to update the host when it is absent; it never falls back. The host settings page does exactly that.
+
+## Slash commands
+
+The three bundled commands (`assets/commands/*.md`, generated into `bundled.gen.ts`) are daemon-side. `list_commands_response` adds them for an agent that is a Main (session label or workspace opt-in) and for a draft whose `cwd` matches an opted-in workspace, so the composer shows them like any provider command. When a user message is exactly `/name [args]`, `handleSendAgentMessageRequest` sends the rendered template instead (`$ARGUMENTS`, or the command default when empty). Agent-to-agent messages, Workers and agents that did not opt in are never expanded. The text the user typed is replaced, not echoed, so the timeline shows the expanded prompt.
 
 ## App
 

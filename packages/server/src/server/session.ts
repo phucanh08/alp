@@ -1,4 +1,6 @@
 import { DiffSession } from "./diff/index.js";
+import { expandUtracodeCommand, utracodeCommandListing } from "./utracode/commands.js";
+import { resolveTier } from "./utracode/opt-in.js";
 import { type WorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import type { AgentMessageBehavior, AgentMessageDelivery } from "./agent/agent-messages/index.js";
 import { AgentDirectory, type BackgroundVisibility } from "./agent/directory.js";
@@ -6127,7 +6129,10 @@ export class Session {
           : null;
 
       if (agent?.session?.listCommands) {
-        const commands = dedupeSlashCommands(await agent.session.listCommands());
+        const commands = dedupeSlashCommands([
+          ...(await agent.session.listCommands()),
+          ...(await this.utracodeCommandsForAgent(agent)),
+        ]);
         this.emit({
           type: "list_commands_response",
           payload: {
@@ -6151,9 +6156,10 @@ export class Session {
             : {}),
         };
 
-        const commands = dedupeSlashCommands(
-          await this.agentManager.listDraftCommands(sessionConfig),
-        );
+        const commands = dedupeSlashCommands([
+          ...(await this.agentManager.listDraftCommands(sessionConfig)),
+          ...(await this.utracodeCommandsForDirectory(sessionConfig.cwd)),
+        ]);
         this.emit({
           type: "list_commands_response",
           payload: {
@@ -10281,6 +10287,39 @@ export class Session {
     return [...images, ...(msg.attachments ?? [])];
   }
 
+  /** UtraCode slash commands are offered only where the session or workspace opted in as Main. */
+  private async utracodeCommandsForAgent(agent: {
+    labels?: Record<string, string>;
+    workspaceId?: string;
+  }) {
+    const record = agent.workspaceId ? await this.workspaceRegistry.get(agent.workspaceId) : null;
+    const tier = resolveTier({ labels: agent.labels, workspaceMetadata: record?.metadata });
+    return tier.kind === "main" ? utracodeCommandListing() : [];
+  }
+
+  private async utracodeCommandsForDirectory(cwd: string) {
+    const records = await this.workspaceRegistry.listActive();
+    const record = records.find((candidate) => candidate.cwd === cwd);
+    const tier = resolveTier({ labels: undefined, workspaceMetadata: record?.metadata });
+    return tier.kind === "main" ? utracodeCommandListing() : [];
+  }
+
+  /**
+   * A user message that is exactly a bundled UtraCode command becomes its prompt. Agent-to-agent
+   * messages and agents that did not opt in keep the text untouched.
+   */
+  private async expandUtracodeSlashCommand(
+    agentId: string,
+    msg: { text: string; sourceAgentId?: string },
+  ): Promise<string> {
+    if (msg.sourceAgentId) return msg.text;
+    const expanded = expandUtracodeCommand(msg.text);
+    if (expanded === null) return msg.text;
+    const agent = this.agentManager.getAgent(agentId);
+    if (!agent) return msg.text;
+    return (await this.utracodeCommandsForAgent(agent)).length > 0 ? expanded : msg.text;
+  }
+
   private async handleSendAgentMessageRequest(
     msg: Extract<SessionInboundMessage, { type: "send_agent_message_request" }>,
   ): Promise<void> {
@@ -10301,9 +10340,10 @@ export class Session {
     try {
       const agentId = resolved.agentId;
 
+      const text = await this.expandUtracodeSlashCommand(agentId, msg);
       const { prompt, uploadedImages } = await resolveAgentPrompt({
         alpHome: this.alpHome,
-        text: msg.text,
+        text,
         images: msg.images,
         attachments: msg.attachments,
         logger: this.sessionLogger,
@@ -10336,7 +10376,7 @@ export class Session {
           recipientId: agentId,
           messageId: msg.messageId,
           fingerprint,
-          text: msg.text,
+          text,
           attachments: await this.queuedAttachments(msg),
           ...(msg.sourceAgentId
             ? {

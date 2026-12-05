@@ -1732,6 +1732,26 @@ describe("UtraCode on a daemon with the plugin host off", () => {
         expect((await client.resumeUtracodeRun("other-workspace", runId)).error).toMatch(
           /workspace/,
         );
+
+        // Slash commands: offered to the opted-in Main only, expanded when the user sends one.
+        const mainId = createdIds[1] as string;
+        const offered = await client.listCommands(mainId);
+        expect(offered.commands.map((command) => command.name)).toEqual(
+          expect.arrayContaining(["docs-init", "docs-update", "docs-migrate"]),
+        );
+        const plainId = createdIds[0] as string;
+        expect(
+          (await client.listCommands(plainId)).commands.some((c) => c.name === "docs-init"),
+        ).toBe(false);
+        const sent = await client.sendAgentMessage(mainId, "/docs-update only the server package");
+        expect(sent).toBeDefined();
+        await expect
+          .poll(
+            async () =>
+              JSON.stringify((await client.fetchAgentTimeline(mainId, { limit: 50 })).entries),
+            { timeout: 15_000, interval: 200 },
+          )
+          .toContain("only the server package");
       } finally {
         await client.close();
       }
