@@ -1952,6 +1952,8 @@ export const UtracodeGuideDefinitionSchema = z.object({
   content: z.string(),
 });
 
+export type UtracodeAgentDefinition = z.infer<typeof UtracodeAgentDefinitionSchema>;
+export type UtracodeGuideDefinition = z.infer<typeof UtracodeGuideDefinitionSchema>;
 export const UtracodeScriptDefinitionSchema = z.object({ id: z.string(), content: z.string() });
 
 export const UtracodeLibraryChangeSchema = z.discriminatedUnion("op", [

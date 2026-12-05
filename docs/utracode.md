@@ -14,7 +14,8 @@ Code lives in `packages/server/src/server/utracode/`. The tools are registered i
 | Completion, error and permission notices to Main                                                | Native `notifyOnFinish` of `create_agent` for Workers; the runner's own message for workflow runs |
 | `create_workflow_maker`, `fork`, model validation and default-model fallback in `create_worker` | Native                                                                                            |
 | Claude `disallowedTools` enforcement of an agent's `tools`                                      | Native for Claude (`roleProviderOptions`); Codex has no switch and gets the prompt note only      |
-| Settings UI and slash commands                                                                  | Not ported                                                                                        |
+| Host settings page (opt-in, providers, library, runs and resume)                                | Native; see [App](#app)                                                                           |
+| Slash commands                                                                                  | Not ported                                                                                        |
 
 ## Opt-in
 
@@ -56,7 +57,18 @@ Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, 
 
 ## Version drift
 
-The daemon reports `server_info.features.utracode`. A client that surfaces UtraCode must check it and tell the user to update the host when it is absent; it never falls back. No client surface exists yet.
+The daemon reports `server_info.features.utracode`. A client that surfaces UtraCode must check it and tell the user to update the host when it is absent; it never falls back. The host settings page does exactly that.
+
+## App
+
+`packages/app/src/utracode/` renders one section on the host settings page, gated by `useHostFeature(serverId, "utracode")`.
+
+- **Opt-in** is a switch per workspace that patches `workspace.metadata.utracode` through `workspace.metadata.update`. It is the only opt-in the UI writes.
+- **Providers** write `disabledProviders` to the host `settings.json` (`utracode.library.apply_change`, op `set_disabled_providers`).
+- **Library** lists agents, workflows and scripts with their layer. Editing a repo or bundled entry saves a host copy that overrides it; deleting a host copy restores the bundled one. The repo layer is never written.
+- **Runs** poll `utracode.runs.list` every 4 seconds for the chosen workspace. A run that ended asking for a decision shows its questions and an answer box; resume sends the answer as `decisions`. Run rows link to the caller and the last Worker.
+
+The strings live in a separate `utracode` i18n namespace and ship in English only: `i18n/resources.test.ts` holds each locale to parity and a translated-string threshold, so the copy is translated in one pass later.
 
 ## The old plugin
 

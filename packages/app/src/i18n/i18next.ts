@@ -2,6 +2,7 @@ import { createInstance, type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { observeI18nInit } from "./init";
 import { en } from "./resources/en";
+import { utracodeEn } from "./resources/utracode";
 
 // Literal requires keep every locale bundled for offline use, while evaluating
 // its resource module only when selected. Synchronous reads preserve the language
@@ -9,7 +10,11 @@ import { en } from "./resources/en";
 const bundledTranslations: BackendModule = {
   type: "backend",
   init() {},
-  read(language, _namespace, callback) {
+  read(language, namespace, callback) {
+    if (namespace === "utracode") {
+      callback(null, utracodeEn);
+      return;
+    }
     switch (language) {
       case "en":
         callback(null, en);
@@ -56,7 +61,7 @@ observeI18nInit(
       lng: "en",
       partialBundledLanguages: true,
       resources: {
-        en: { translation: en },
+        en: { translation: en, utracode: utracodeEn },
       },
       interpolation: {
         escapeValue: false,

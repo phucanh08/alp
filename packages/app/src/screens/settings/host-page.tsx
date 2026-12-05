@@ -20,6 +20,7 @@ import type { TerminalProfile } from "@alp/protocol/messages";
 import { getTerminalProfileIcon, DEFAULT_TERMINAL_PROFILES } from "@alp/protocol/terminal-profiles";
 import { AgentProfilesPage, type AgentProfilesBeforeLeaveGuard } from "@/agent-profiles";
 import { AgentSkillsSection } from "@/agent-skills";
+import { UtracodeSection } from "@/utracode";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { PageLayout } from "@/components/page-layout";
 import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
@@ -289,6 +290,7 @@ export function HostToolsPage({ serverId }: { serverId: string }) {
         </View>
       )}
       <AgentSkillsSection serverId={serverId} />
+      <UtracodeSection serverId={serverId} />
     </View>
   );
 }
