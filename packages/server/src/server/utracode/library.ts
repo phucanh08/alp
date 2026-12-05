@@ -15,7 +15,13 @@ import {
   type AgentDefinition,
   type GuideDefinition,
 } from "./definitions.js";
-import { listContainedFiles, listMarkdownNames, readContainedFile } from "./files.js";
+import {
+  listContainedFiles,
+  listFileNames,
+  listMarkdownNames,
+  readContainedFile,
+} from "./files.js";
+import { bundledWorkflowScripts } from "./bundled.gen.js";
 
 export type LibrarySource = "repo" | "host" | "bundled";
 
@@ -237,7 +243,60 @@ export function createUtracodeLibrary(input: { alpHome: string }) {
     );
   }
 
-  return { resolveAgent, resolveGuide, listGuides, attachWorkflow, references, readReference };
+  /** Host override script `workflows/<id>.workflow.js`; undefined when there is none. */
+  async function customScript(id: string): Promise<string | undefined> {
+    assertSlug(id, "Workflow ID");
+    try {
+      return await readContainedFile(await layerRoot("host", ""), "workflows", `${id}.workflow.js`);
+    } catch (error) {
+      throw layerError("host", `script ${id}`, error);
+    }
+  }
+
+  async function listScripts(cwd: string): Promise<{ id: string; source: LibrarySource }[]> {
+    const byId = new Map<string, LibrarySource>();
+    for (const id of Object.keys(bundledWorkflowScripts)) byId.set(id, "bundled");
+    const layers: [LibrarySource, string][] = [
+      ["host", path.join(await layerRoot("host", cwd), "workflows")],
+      ["repo", path.join(cwd, REPO_DIRECTORY, "workflows")],
+    ];
+    for (const [source, directory] of layers) {
+      for (const name of await listFileNames(directory, ".workflow.js")) {
+        if (SLUG_PATTERN.test(name)) byId.set(name, source);
+      }
+    }
+    return [...byId]
+      .map(([id, source]) => ({ id, source }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /** Providers the user switched off in `<host>/settings.json`. Unreadable or all-off counts as none. */
+  async function disabledProviders(): Promise<string[]> {
+    try {
+      const text = await readContainedFile(await resolveHostRoot(input.alpHome), "settings.json");
+      const parsed: unknown = text === undefined ? undefined : JSON.parse(text);
+      const list = (parsed as { disabledProviders?: unknown } | undefined)?.disabledProviders;
+      const names = Array.isArray(list)
+        ? list.filter((entry): entry is string => typeof entry === "string")
+        : [];
+      return names;
+    } catch {
+      return [];
+    }
+  }
+
+  return {
+    resolveAgent,
+    resolveGuide,
+    listGuides,
+    attachWorkflow,
+    references,
+    readReference,
+    customScript,
+    listScripts,
+    disabledProviders,
+    hostRoot: () => resolveHostRoot(input.alpHome),
+  };
 }
 
 export type UtracodeLibrary = ReturnType<typeof createUtracodeLibrary>;

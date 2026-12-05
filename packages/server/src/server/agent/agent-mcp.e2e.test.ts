@@ -1659,6 +1659,44 @@ describe("UtraCode on a daemon with the plugin host off", () => {
         args: { agentId: workerId },
       });
       expect(JSON.stringify(status)).toContain("Explore");
+
+      // Workflow script through the same daemon: sandbox, run store and read_workflow_result.
+      const script = path.join(agentCwd, "smoke.workflow.js");
+      await writeFile(
+        script,
+        `export const meta = { name: "Smoke", description: "daemon smoke", phases: [] };
+         return await agent("say hello", { agentType: "worker", provider: "claude", model: "sonnet", effort: "low" });`,
+        "utf8",
+      );
+      const started = await main.callTool({ name: "run_workflow", args: { scriptPath: script } });
+      expect(started.isError).toBeFalsy();
+      const runId = getStructuredContent(started)?.runId as string;
+      expect(typeof runId).toBe("string");
+      const readResult = async (id: string) => {
+        const page = await main.callTool({ name: "read_workflow_result", args: { runId: id } });
+        return page.isError ? null : (getStructuredContent(page)?.chunk as string);
+      };
+      await expect.poll(() => readResult(runId), { timeout: 20_000, interval: 100 }).not.toBeNull();
+      const first = await readResult(runId);
+      expect(typeof first).toBe("string");
+
+      // Resume starts a new run that ends with the same result (cache behaviour is covered in runner.test.ts).
+      const resumed = await main.callTool({
+        name: "run_workflow",
+        args: { scriptPath: script, resumeFromRunId: runId },
+      });
+      expect(resumed.isError).toBeFalsy();
+      const resumedId = getStructuredContent(resumed)?.runId as string;
+      expect(resumedId).not.toBe(runId);
+      await expect
+        .poll(() => readResult(resumedId), { timeout: 20_000, interval: 100 })
+        .toBe(first);
+
+      // An agent that did not opt in cannot read the result.
+      const plain2 = await startMain("Plain reader", {});
+      const denied = await plain2.callTool({ name: "read_workflow_result", args: { runId } });
+      expect(denied.isError).toBe(true);
+      await plain2.close();
       await main.close();
     } finally {
       for (const agentId of createdIds) {

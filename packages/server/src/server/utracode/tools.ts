@@ -9,6 +9,12 @@ import type { UtracodeLibrary } from "./library.js";
 import { resolveTier, type UtracodeTier } from "./opt-in.js";
 import { MAIN_INSTRUCTIONS } from "./prompts.js";
 import { planWorker, WorkerPlanError, type WorkerPlan } from "./worker-plan.js";
+import {
+  canRunWorkflow,
+  MAX_RESULT_PAGE_LENGTH,
+  WorkflowToolError,
+  type WorkflowService,
+} from "./workflow/service.js";
 
 export interface UtracodeCaller {
   id: string;
@@ -27,6 +33,8 @@ export interface RegisterUtracodeToolsOptions {
   library: UtracodeLibrary;
   resolveCaller: () => UtracodeCaller | null;
   workspaceMetadata: (workspaceId: string) => Promise<Record<string, unknown> | undefined>;
+  /** Absent when the daemon cannot run workflows. */
+  workflows?: WorkflowService;
   /** Creates the agent through the same path as `create_agent`. */
   createWorkerAgent: (plan: WorkerPlan, context: AlpToolExecutionContext) => Promise<AlpToolResult>;
 }
@@ -78,16 +86,23 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
       if (!enabled) return failure(NOT_ENABLED);
       try {
         if (id === undefined) {
-          const guides = await library.listGuides(enabled.caller.cwd);
-          return success(
-            guides
-              .map((guide) =>
-                guide.error
-                  ? `- ${guide.id} [${guide.source}] — invalid: ${guide.error}`
-                  : `- ${guide.id} [${guide.source}] — ${guide.description}`,
-              )
-              .join("\n"),
+          const [guides, scripts] = await Promise.all([
+            library.listGuides(enabled.caller.cwd),
+            library.listScripts(enabled.caller.cwd),
+          ]);
+          const lines = guides.map((guide) =>
+            guide.error
+              ? `- ${guide.id} [${guide.source}] — invalid: ${guide.error}`
+              : `- ${guide.id} [${guide.source}] — ${guide.description}`,
           );
+          if (scripts.length) {
+            lines.push(
+              "",
+              "Scripts, run with run_workflow:",
+              ...scripts.map((script) => `- utracode:${script.id} [${script.source}]`),
+            );
+          }
+          return success(lines.join("\n"));
         }
         const found = await library.resolveGuide(id, enabled.caller.cwd);
         if (!found)
@@ -216,6 +231,109 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
         throw error;
       }
       return options.createWorkerAgent(plan, context);
+    },
+  );
+
+  const { workflows } = options;
+  if (!workflows) return;
+
+  registerTool(
+    "run_workflow",
+    {
+      title: "Run UtraCode workflow script",
+      description:
+        "Run a workflow script that orchestrates agents in a sandbox. Bundled: utracode:review-verify, fix-bug, security-audit, plan-redteam, predict-change, implement-verify, optimize-metric (read_workflow lists them). You get the result as a message when the run ends; do not poll. Only Main and tier 1 Workers can run workflows.",
+      inputSchema: {
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe("Script in .utracode/workflows, a host script, or utracode:<name>"),
+        scriptPath: z.string().trim().min(1).optional().describe("Path to a .workflow.js file"),
+        args: z.json().optional().describe("JSON value passed to the script (max 128 KiB)"),
+        resumeFromRunId: z
+          .string()
+          .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
+          .optional()
+          .describe(
+            "Run the script again reusing the finished steps of that earlier run. The cache is keyed by prompt, options and agent definition, so a changed step runs again; cached steps cost 0 tokens, so budget.spent() branches may differ.",
+          ),
+        budget: z
+          .strictObject({
+            maxTokens: z
+              .number()
+              .int()
+              .nonnegative()
+              .optional()
+              .describe("Token budget, default 2 million"),
+          })
+          .optional(),
+      },
+    },
+    async (request: {
+      name?: string;
+      scriptPath?: string;
+      args?: unknown;
+      resumeFromRunId?: string;
+      budget?: { maxTokens?: number };
+    }) => {
+      const enabled = await enabledCaller();
+      if (!enabled) return failure(NOT_ENABLED);
+      if (!canRunWorkflow(enabled.tier))
+        return failure("Chỉ Main và Worker tầng 1 được chạy workflow.");
+      try {
+        const accepted = await workflows.run({
+          ...request,
+          caller: {
+            id: enabled.caller.id,
+            cwd: enabled.caller.cwd,
+            workspaceId: enabled.caller.workspaceId,
+            tier: enabled.tier,
+          },
+        });
+        return success(
+          `Đã nhận workflow "${accepted.workflow}" (run ${accepted.runId}). Kết quả sẽ được gửi tới bạn khi run xong; không cần polling.`,
+          accepted,
+        );
+      } catch (error) {
+        if (error instanceof WorkflowToolError) return failure(error.message);
+        return failure(`Không chạy được workflow. ${String(error)}`);
+      }
+    },
+  );
+
+  registerTool(
+    "read_workflow_result",
+    {
+      title: "Read UtraCode workflow result",
+      description:
+        "Read one chunk of the JSON result of a finished workflow run in this workspace. Use nextOffset to read on.",
+      inputSchema: {
+        runId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/),
+        offset: z
+          .number()
+          .int()
+          .nonnegative()
+          .default(0)
+          .describe("Start position in UTF-16 units, from 0"),
+        limit: z.number().int().min(1).max(MAX_RESULT_PAGE_LENGTH).default(MAX_RESULT_PAGE_LENGTH),
+      },
+    },
+    async (request: { runId: string; offset: number; limit: number }) => {
+      const enabled = await enabledCaller();
+      if (!enabled) return failure(NOT_ENABLED);
+      try {
+        const page = await workflows.readWorkflowResult({
+          ...request,
+          workspaceId: enabled.caller.workspaceId,
+        });
+        // Clients read structuredContent first, so the chunk lives there too; the text keeps text-only clients working.
+        return success(page.chunk, page);
+      } catch (error) {
+        if (error instanceof WorkflowToolError) return failure(error.message);
+        return failure(`Không đọc được kết quả workflow. ${String(error)}`);
+      }
     },
   );
 }

@@ -125,7 +125,10 @@ import { openDaemonDatabase, type DaemonDatabase } from "./database/index.js";
 import { AgentStorage } from "./agent/agent-storage.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
+import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
 import { createUtracodeLibrary } from "./utracode/library.js";
+import { createDaemonWorkflowHost } from "./utracode/workflow/daemon-host.js";
+import { createWorkflowService } from "./utracode/workflow/service.js";
 import {
   createAlpToolCatalog,
   createAlpAgentToolManifest,
@@ -1673,10 +1676,34 @@ async function assembleAlpDaemon({
   );
 
   const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
+  const utracodeShutdown = new AbortController();
+  const utracodeWorkflows = createWorkflowService({
+    library: utracodeLibrary,
+    signal: utracodeShutdown.signal,
+    host: createDaemonWorkflowHost({
+      serverId,
+      agentManager,
+      agentStorage,
+      providerSnapshotManager,
+      agentMessages: () => {
+        if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+        return wsServer.agentMessages;
+      },
+      createAgent,
+      callerPolicy: (callerAgentId) =>
+        createAgentCallerPolicy({
+          callerAgentId,
+          serverId,
+          agentManager,
+          agentStorage,
+          providerSnapshotManager,
+        }),
+    }),
+  });
   const createAgentToolHostDependencies = (
     runtime: AlpToolRuntimeContext,
   ): AlpToolHostDependencies => ({
-    utracode: { library: utracodeLibrary },
+    utracode: { library: utracodeLibrary, workflows: utracodeWorkflows },
     changeRequestWatches,
     finishSubscriptions: () => finishSubscriptions,
     agentMessages: () => {
@@ -2191,6 +2218,8 @@ async function assembleAlpDaemon({
       // that is still open. Plugins themselves are stopped once every session
       // they serve has been closed, further down.
       unsubscribePluginProviders();
+      // Stop workflow runs before their parent agents and the sandbox children go away.
+      utracodeShutdown.abort();
       unsubscribeObservedUsage();
       unsubscribeServiceTunnelStatus();
       await hubRelationships.stop();

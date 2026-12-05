@@ -4,6 +4,7 @@ import { registerPluginTools } from "./plugin-tools.js";
 import { registerUtracodeTools } from "../../utracode/tools.js";
 import { UTRACODE_NATIVE_TOOL_NAMES } from "../../utracode/names.js";
 import type { UtracodeLibrary } from "../../utracode/library.js";
+import type { WorkflowService } from "../../utracode/workflow/service.js";
 import type { FinishSubscriptions, FinishRegistration } from "../finish-subscriptions/index.js";
 import type { AgentMessageDelivery } from "../agent-messages/index.js";
 import type { AgentMessageReceipt } from "../agent-messages/delivery.js";
@@ -144,7 +145,7 @@ import { createAgentCallerPolicy } from "../agent-caller-policy.js";
 
 export interface AlpToolHostDependencies {
   /** Native UtraCode orchestration. Absent on catalogs that never serve agents. */
-  utracode?: { library: UtracodeLibrary };
+  utracode?: { library: UtracodeLibrary; workflows?: WorkflowService };
   agentMessages?: () => AgentMessageDelivery;
   changeRequestWatches?: ChangeRequestWatches;
   finishSubscriptions?: () => FinishSubscriptions;
@@ -1936,6 +1937,7 @@ function createToolCatalog(
     registerUtracodeTools({
       registerTool,
       library: utracodeLibrary,
+      workflows: utracode.workflows,
       resolveCaller: () => {
         const caller = resolveCallerAgent();
         return caller
@@ -3864,7 +3866,7 @@ function utracodeForCaller(
   scope: "agent" | "top-level",
   options: AlpToolHostDependencies,
   callerAgentId: string | undefined,
-): { library: UtracodeLibrary } | undefined {
+): { library: UtracodeLibrary; workflows?: WorkflowService } | undefined {
   return scope === "agent" && callerAgentId ? options.utracode : undefined;
 }
 

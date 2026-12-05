@@ -3,7 +3,11 @@
   "options": {
     "typeAware": false
   },
-  "ignorePatterns": [".dev/**", "packages/react-native-enriched-markdown/**"],
+  "ignorePatterns": [
+    ".dev/**",
+    "packages/react-native-enriched-markdown/**",
+    "packages/server/src/server/utracode/assets/**"
+  ],
   "plugins": ["react", "react-perf", "unicorn", "typescript", "oxc", "import", "promise"],
   "jsPlugins": ["./scripts/oxlint/alp-plugin.mjs"],
   "categories": {

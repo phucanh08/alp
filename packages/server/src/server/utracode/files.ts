@@ -66,11 +66,16 @@ export async function listContainedFiles(root: string, ...segments: string[]): P
 }
 
 export async function listMarkdownNames(directory: string): Promise<string[]> {
+  return listFileNames(directory, ".md");
+}
+
+/** Names (without the suffix) of the regular files in `directory` that end with `suffix`. */
+export async function listFileNames(directory: string, suffix: string): Promise<string[]> {
   try {
     const entries = await readdir(directory, { withFileTypes: true });
     return entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-      .map((entry) => entry.name.slice(0, -3))
+      .filter((entry) => entry.isFile() && entry.name.endsWith(suffix))
+      .map((entry) => entry.name.slice(0, -suffix.length))
       .sort();
   } catch (error) {
     if (isMissing(error)) return [];

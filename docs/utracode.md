@@ -6,15 +6,15 @@ Code lives in `packages/server/src/server/utracode/`. The tools are registered i
 
 ## What is native today
 
-| Piece                                                                | State                                                          |
-| -------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `create_worker`, `read_workflow`, `read_agent_reference`             | Native tools                                                   |
-| Repo layer (`.utracode/`), host layer, bundled layer                 | Native                                                         |
-| Completion, error and permission notices to Main                     | Native `notifyOnFinish` of `create_agent`; no UtraCode watcher |
-| Script workflows (`run_workflow`), resume, `read_workflow_result`    | Not ported                                                     |
-| `create_workflow_maker`, model fallback, `disabledProviders`, `fork` | Not ported                                                     |
-| Claude `disallowedTools` enforcement of an agent's `tools`           | Not ported; the allowlist is prompt text only                  |
-| Settings UI and slash commands                                       | Not ported                                                     |
+| Piece                                                                                                                               | State                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `create_worker`, `read_workflow`, `read_agent_reference`                                                                            | Native tools                                                                                      |
+| `run_workflow`, `read_workflow_result`, `resumeFromRunId`, the seven bundled scripts                                                | Native; see [Workflow scripts](#workflow-scripts)                                                 |
+| Repo layer (`.utracode/`), host layer, bundled layer                                                                                | Native                                                                                            |
+| Completion, error and permission notices to Main                                                                                    | Native `notifyOnFinish` of `create_agent` for Workers; the runner's own message for workflow runs |
+| `create_workflow_maker`, `fork`, and model validation with fallback for Workers made by `create_worker` (workflow agents have both) | Not ported                                                                                        |
+| Claude `disallowedTools` enforcement of an agent's `tools`                                                                          | Not ported; the allowlist is prompt text only                                                     |
+| Settings UI and slash commands                                                                                                      | Not ported                                                                                        |
 
 ## Opt-in
 
@@ -40,9 +40,19 @@ Workers carry `paseo.utracode.depth` (1 to 3) and optionally `paseo.utracode.no-
 
 Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, then run `npm run sync:utracode` in `packages/server`; `bundled.gen.ts` is generated and a test fails when it is stale.
 
+## Workflow scripts
+
+`run_workflow` runs a `.workflow.js` script in a Node child process started with `--permission` and a 64 MB heap, so the script has no filesystem, network or child-process access; it reaches the daemon only through `agent()`, `parallel()`, `pipeline()` and the other host calls, over IPC. The sandbox, runner and the bundled scripts are the plugin's, unchanged except where the host differs.
+
+- **Who can run one:** Main and tier 1 Workers. The agents a workflow starts are tier 3 and carry `paseo.utracode.run=<runId>`.
+- **Where it runs:** the daemon (`utracode/workflow/`). `daemon-host.ts` is the only file that touches the agent manager; the runner talks to the `WorkflowHost` interface, which tests replace with a scripted host.
+- **Runs:** `<host root>/runs/<runId>/{run.json,steps.jsonl,result.json}` (host root as in [Layers](#layers)). A run left `running` by a stopped daemon is marked `interrupted` on first use. Old runs are pruned past 7 days, 50 runs or 200 MiB.
+- **Resume:** `resumeFromRunId` reruns the current script and reuses a step only when its prompt, options and the agent definition match. Only the run's creator or one of their ancestors can resume it, in the same workspace; a live run is aborted and archived before the new one starts. The cache key hashes the agent definition, so runs made by the old plugin do not resume natively.
+- **Differences from the plugin:** no provider quota check when picking a fallback model (the daemon exposes no quota data to this module; the 429 retry still switches model once); `outputSchema` is not passed to Codex, so schema answers rely on the prompt and the two correction rounds; `disabledProviders` is read from `<host root>/settings.json`, with no UI to edit it.
+
 ## Permissions
 
-`create_worker` goes through the same `assertWithinCeiling` as `create_agent`, so a Worker cannot be more permissive than its creator. A Main in `default` mode cannot create a Worker whose agent mode maps to `auto` (Claude) or `auto-review` (Codex). Start Main in a mode at least as permissive as the Workers you want.
+`create_worker` and every workflow agent go through the same `assertWithinCeiling` as `create_agent`, so a Worker cannot be more permissive than its creator. A Main in `default` mode cannot create a Worker whose agent mode maps to `auto` (Claude) or `auto-review` (Codex). Start Main in a mode at least as permissive as the Workers you want.
 
 ## Version drift
 
