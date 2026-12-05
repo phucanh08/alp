@@ -48,20 +48,21 @@ export function UsageWindowBar({
   const shownPct = displayPercent(window, displayAs);
   const now = useRelativeTimeTick({ enabled: window.runsOutAt != null || window.resetsAt != null });
   const pace = usagePace(window, forecastAt, now);
-  const forecast = formatPace(pace, now, t);
+  const forecast = formatPaceLabel(pace, now, t);
   const countdown = formatResetLabel(window.resetsAt, retained, now, t);
   const exactTime = formatResetTime(window.resetsAt, now, t);
 
   const value =
     shownPct != null ? formatDisplayPct(shownPct, displayAs, i18n.resolvedLanguage, t) : "—";
   const accessibilityState = useMemo(() => ({ checked: pinned }), [pinned]);
-  const datapoints = [countdown, exactTime, forecast?.label ?? null];
+  const datapoints = [countdown, exactTime, forecast];
   const content = {
     label: formatProviderUsageLabel(window.id, window.label, t),
     value,
     datapoints,
     percent: shownPct ?? 0,
-    tone: forecast?.tone ?? windowTone(window),
+    // The bar shows how much is used. The pace forecast stays a datapoint ("Runs out Tue").
+    tone: windowTone(window),
     pinned,
   };
 
@@ -127,30 +128,20 @@ function WindowRowContent({
   );
 }
 
-interface PaceDisplay {
-  label: string | null;
-  tone: UsageTone;
-}
-
-function formatPace(
+function formatPaceLabel(
   pace: ReturnType<typeof usagePace>,
   now: number,
   t: TFunction,
-): PaceDisplay | null {
+): string | null {
   switch (pace.kind) {
     case "reached":
-      return { label: t("providerUsage.timing.limitReached"), tone: "danger" };
-    case "runsOut": {
-      const label =
-        Date.parse(pace.at) <= now
-          ? t("providerUsage.timing.mayHaveRunOut")
-          : formatRunsOutLabel(pace.at, now, t);
-      return label ? { label, tone: "danger" } : null;
-    }
+      return t("providerUsage.timing.limitReached");
+    case "runsOut":
+      return Date.parse(pace.at) <= now
+        ? t("providerUsage.timing.mayHaveRunOut")
+        : formatRunsOutLabel(pace.at, now, t);
     case "tight":
-      return { label: null, tone: "warning" };
     case "onTrack":
-      return { label: null, tone: "default" };
     case "unknown":
       return null;
   }
