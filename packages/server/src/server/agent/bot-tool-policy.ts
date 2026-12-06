@@ -8,7 +8,7 @@ export const BOT_METADATA_VALUE = "personal-assistant";
 
 /**
  * The Alp tools the Bot runs without asking: the read-only ones it uses to look up the user's
- * sessions. Every state-changing tool (create, prompt, archive, kill, update, schedules,
+ * sessions, on this host and on connected hosts (`list_hosts` gives their `serverId`). Every state-changing tool (create, prompt, archive, kill, update, schedules,
  * workspaces, terminals, browser) is absent on purpose and keeps prompting.
  *
  * Trust model: the Bot is identified only by its agent metadata, so any client that can create
@@ -20,6 +20,7 @@ export const BOT_PREAPPROVED_ALP_TOOLS: readonly string[] = [
   "get_agent_status",
   "get_agent_activity",
   "list_workspaces",
+  "list_hosts",
 ];
 
 export function isBotAgentMetadata(metadata: Record<string, unknown> | undefined): boolean {

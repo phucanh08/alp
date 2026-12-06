@@ -128,6 +128,8 @@ describe("startBotAgent", () => {
     const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
     expect(prompt).toContain("list_agents");
     expect(prompt).toContain("get_agent_status");
+    expect(prompt).toContain("list_hosts");
+    expect(prompt).toContain("serverId");
     expect(prompt).toContain("projects/<name>.md");
     expect(prompt).toMatch(/Never start, message, stop, archive/);
     expect(prompt).toMatch(/unless the user explicitly asks/);

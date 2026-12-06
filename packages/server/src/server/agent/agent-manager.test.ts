@@ -18965,7 +18965,7 @@ describe("Bot read-tool preapproval at launch", () => {
     return { client, storage, snapshot };
   }
 
-  test("a Bot agent launches with exactly the four read tools preapproved on the paseo server", async () => {
+  test("a Bot agent launches with exactly the five read tools preapproved on the paseo server", async () => {
     const { client } = await launch({ provider: "claude", metadata: BOT_METADATA });
     expect(client.lastConfig?.toolPolicy).toEqual({
       preapproved: [
@@ -18973,6 +18973,7 @@ describe("Bot read-tool preapproval at launch", () => {
         { kind: "mcp", server: "paseo", tool: "get_agent_status" },
         { kind: "mcp", server: "paseo", tool: "get_agent_activity" },
         { kind: "mcp", server: "paseo", tool: "list_workspaces" },
+        { kind: "mcp", server: "paseo", tool: "list_hosts" },
       ],
     });
   });
