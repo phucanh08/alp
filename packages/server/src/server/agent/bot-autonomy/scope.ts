@@ -83,6 +83,9 @@ export interface PathScopeInput {
 
 export async function isCandidateInGrant(input: PathScopeInput): Promise<boolean> {
   if (input.local) {
+    // The tool resolves a relative or `~` path against the Bot's cwd and home, this process does
+    // not, so only an absolute path can be judged here.
+    if (!nodePath.isAbsolute(input.candidate)) return false;
     try {
       return isPathWithin(
         await resolveLocalPath(input.grantDirectory),

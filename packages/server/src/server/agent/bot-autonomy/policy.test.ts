@@ -149,6 +149,14 @@ describe("decideBotCall: create_workspace", () => {
     ).toBe(false);
   });
 
+  it("prompts for a relative or home-relative path the tool would resolve elsewhere", async () => {
+    for (const path of ["demo", "~/secret-repo", "./demo"]) {
+      expect((await decide(world(), "create_workspace", { ...base, path })).allow, path).toBe(
+        false,
+      );
+    }
+  });
+
   it("prompts with no grant", async () => {
     expect((await decide(world(), "create_workspace", base, [])).allow).toBe(false);
   });
@@ -252,6 +260,17 @@ describe("decideBotCall: respond_to_permission", () => {
     expect(
       (await respond({ response: { behavior: "allow", updatedPermissions: [{}] } })).allow,
     ).toBe(false);
+  });
+
+  it("prompts when the approval picks an action such as always-allow", async () => {
+    expect(
+      (await respond({ response: { behavior: "allow", selectedActionId: "always" } })).allow,
+    ).toBe(false);
+  });
+
+  it("records what was approved in the audit detail", async () => {
+    const result = await respond({});
+    expect(result.allow && result.detail).toMatchObject({ approved: "git status" });
   });
 
   it("prompts for a sibling, an unknown request id and a missing response", async () => {

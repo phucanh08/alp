@@ -134,6 +134,22 @@ describe("BotAutonomyGate", () => {
     });
   });
 
+  it("does not approve when the grant is revoked while the checks are running", async () => {
+    const grant = await store.create({ serverId: LOCAL, directory: "/work/demo", createdBy: "c" });
+    const slow = new BotAutonomyGate({
+      store,
+      resolvers: {
+        ...resolvers,
+        workspace: async (_server, id) => {
+          await store.revoke(grant.id, "client:app");
+          return id === "ws1" ? { kind: "worktree", projectRootPath: "/work/demo" } : null;
+        },
+      },
+      logger,
+    });
+    expect((await slow.evaluate(bot(), request({ workspaceId: "ws1" }))).approve).toBe(false);
+  });
+
   it("never approves a non-tool request or fails open on a resolver error", async () => {
     await store.create({ serverId: LOCAL, directory: "/work/demo", createdBy: "c" });
     expect(

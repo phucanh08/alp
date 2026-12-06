@@ -7,6 +7,16 @@ import type { AgentPermissionRequest } from "../agent-sdk-types.js";
 import { decideBotCall, type AutonomyResolvers } from "./policy.js";
 import type { BotAutonomyStore } from "./store.js";
 
+const DECISION_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("autonomy check timed out")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export interface BotCandidate {
   id: string;
   labels: Record<string, string>;
@@ -50,13 +60,23 @@ export class BotAutonomyGate {
     const botId = botIdOf(bot.metadata);
     try {
       const grants = await this.deps.store.list(botId);
-      const decision = await decideBotCall({
-        botAgentId: bot.id,
-        grants,
-        permissionName: request.name,
-        input: (request.input ?? {}) as Record<string, unknown>,
-        resolvers: this.deps.resolvers,
-      });
+      const decision = await withTimeout(
+        decideBotCall({
+          botAgentId: bot.id,
+          grants,
+          permissionName: request.name,
+          input: (request.input ?? {}) as Record<string, unknown>,
+          resolvers: this.deps.resolvers,
+        }),
+        DECISION_TIMEOUT_MS,
+      );
+      // A revoke or expiry during the (possibly remote) checks above must still win.
+      if (
+        decision.allow &&
+        !(await this.deps.store.list(botId)).some((g) => g.id === decision.grant.id)
+      ) {
+        return { approve: false };
+      }
       if (!decision.allow) {
         if (grants.length > 0) {
           await this.deps.store.audit({

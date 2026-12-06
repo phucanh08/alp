@@ -91,12 +91,14 @@ export class BotAutonomyStore {
     await writeJsonFileAtomic(this.grantsPath, { version: 1, grants });
   }
 
+  private async appendAudit(entry: Omit<AuditEntry, "at">): Promise<void> {
+    await mkdir(path.dirname(this.auditPath), { recursive: true });
+    const line: AuditEntry = { at: this.now().toISOString(), ...entry };
+    await appendFile(this.auditPath, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+  }
+
   async audit(entry: Omit<AuditEntry, "at">): Promise<void> {
-    await this.serialize(async () => {
-      await mkdir(path.dirname(this.auditPath), { recursive: true });
-      const line: AuditEntry = { at: this.now().toISOString(), ...entry };
-      await appendFile(this.auditPath, `${JSON.stringify(line)}\n`, { mode: 0o600 });
-    });
+    await this.serialize(() => this.appendAudit(entry));
   }
 
   /** Active grants for a Bot. An expired grant is dropped on the next write and never matches. */
@@ -130,15 +132,20 @@ export class BotAutonomyStore {
             g.directory === created.directory
           ),
       );
+      // Audit first: a grant that cannot be recorded is not created.
+      await this.appendAudit({
+        event: "grant.created",
+        botId: created.botId,
+        initiator: input.createdBy,
+        grantId: created.id,
+        detail: {
+          serverId: created.serverId,
+          directory: created.directory,
+          expiresAt: created.expiresAt,
+        },
+      });
       await this.writeAll([...kept, created]);
       return created;
-    });
-    await this.audit({
-      event: "grant.created",
-      botId: grant.botId,
-      initiator: input.createdBy,
-      grantId: grant.id,
-      detail: { serverId: grant.serverId, directory: grant.directory, expiresAt: grant.expiresAt },
     });
     return grant;
   }
@@ -149,17 +156,15 @@ export class BotAutonomyStore {
       const target = all.find((g) => g.id === grantId) ?? null;
       if (!target) return null;
       await this.writeAll(all.filter((g) => g.id !== grantId && this.isActive(g)));
+      await this.appendAudit({
+        event: "grant.revoked",
+        botId: target.botId,
+        initiator: revokedBy,
+        grantId: target.id,
+        detail: { serverId: target.serverId, directory: target.directory },
+      });
       return target;
     });
-    if (removed) {
-      await this.audit({
-        event: "grant.revoked",
-        botId: removed.botId,
-        initiator: revokedBy,
-        grantId: removed.id,
-        detail: { serverId: removed.serverId, directory: removed.directory },
-      });
-    }
     return removed;
   }
 }

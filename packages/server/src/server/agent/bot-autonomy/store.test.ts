@@ -79,6 +79,17 @@ describe("BotAutonomyStore", () => {
     expect(await store.list()).toEqual([second]);
   });
 
+  it("does not create a grant it cannot audit", async () => {
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(home, "bot-autonomy"), { recursive: true });
+    // A directory where the audit file should be makes the append fail.
+    mkdirSync(join(home, "bot-autonomy", "audit.jsonl"));
+    await expect(
+      store.create({ serverId: "s", directory: "/work/demo", createdBy: "c" }),
+    ).rejects.toThrow();
+    expect(await store.list()).toEqual([]);
+  });
+
   it("treats an unreadable grants file as no grants", async () => {
     await store.create({ serverId: "s", directory: "/work/demo", createdBy: "c" });
     const { writeFileSync } = await import("node:fs");

@@ -13,7 +13,10 @@ describe("classifyBashCommand", () => {
     "git checkout -b feature/x",
     "npm test",
     "npm run lint",
-    "npm run typecheck -- --noEmit",
+    "npm run typecheck",
+    "git log --oneline -5",
+    'git commit -am "fix: x"',
+    "rg --files src",
     "npx vitest run src/a.test.ts",
     "ls -la src",
     "rg foo src",
@@ -53,6 +56,25 @@ describe("classifyBashCommand", () => {
     "git commit -m 'x' --amend --force",
     "/bin/rm file",
     "stripe charges create",
+    "git log -1 --format=%x65 --output=/Users/u/.zshrc",
+    "git diff --output=out.txt",
+    "git show --output=/tmp/x HEAD",
+    "git diff --no-index /Users/u/.ssh/id_rsa /dev/null",
+    "git commit -F /etc/passwd",
+    "git commit --template=/etc/passwd",
+    "git status --ext-diff",
+    "rg --pre=/usr/bin/python3 x evil.py",
+    "rg --pre /bin/rm x .",
+    "grep --file=/etc/passwd x",
+    "grep -f /etc/passwd x",
+    "npx vitest --config=/tmp/evil.mjs",
+    "npx vitest run --config /tmp/evil.mjs",
+    "npm run test --prefix=/other",
+    "npm run test -- --foo",
+    "find . -exec rm {} +",
+    "find . -fprint /tmp/x",
+    "tail -f log",
+    "echo hi",
   ])("prompts for %s", (command) => {
     expect(classifyBashCommand(command, ROOT).allow).toBe(false);
   });
@@ -67,6 +89,34 @@ describe("classifyWorkerRequest", () => {
     expect(edit("/work/demo/src/a.ts").allow).toBe(false);
     expect(edit(`${ROOT}/../other/a.ts`).allow).toBe(false);
     expect(edit(`${ROOT}/.git/hooks/pre-commit`).allow).toBe(false);
+  });
+
+  it("prompts when the request runs in another directory", () => {
+    const run = (cwd: string) =>
+      classifyWorkerRequest(
+        { name: "Bash", kind: "tool", input: { command: "git status", cwd } },
+        ROOT,
+      ).allow;
+    expect(run(`${ROOT}/pkg`)).toBe(true);
+    expect(run("/Users/u/other-repo")).toBe(false);
+  });
+
+  it("treats .git case-insensitively and never approves a multi-file patch request", () => {
+    const edit = (path: string) =>
+      classifyWorkerRequest({ name: "Write", kind: "tool", input: { file_path: path } }, ROOT)
+        .allow;
+    expect(edit(`${ROOT}/.GIT/config`)).toBe(false);
+    expect(edit(`${ROOT}/.Git/hooks/x`)).toBe(false);
+    expect(
+      classifyWorkerRequest(
+        {
+          name: "CodexFileChange",
+          kind: "tool",
+          detail: { type: "edit", filePath: `${ROOT}/src/a.ts` },
+        },
+        ROOT,
+      ).allow,
+    ).toBe(false);
   });
 
   it("prompts for plans, questions, unknown tools and web access", () => {

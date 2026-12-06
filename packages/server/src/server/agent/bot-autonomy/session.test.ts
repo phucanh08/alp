@@ -73,6 +73,8 @@ describe("BotAutonomySession", () => {
     ["a remote relative path", { serverId: "srv_remote", directory: "demo" }],
     ["a remote path with ..", { serverId: "srv_remote", directory: "/srv/demo/../etc" }],
     ["a remote root", { serverId: "srv_remote", directory: "/" }],
+    ["a remote home directory", { serverId: "srv_remote", directory: "/home/u" }],
+    ["a remote mac home", { serverId: "srv_remote", directory: "/Users/u" }],
   ])("rejects %s", async (_name, over) => {
     await create(over);
     const response = sent[0] as Extract<

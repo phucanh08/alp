@@ -16,7 +16,13 @@ export interface BotAutonomySessionHost {
 async function validateDirectory(input: { directory: string; local: boolean }): Promise<string> {
   if (!input.local) {
     const normalized = normalizeRemotePath(input.directory);
-    if (!normalized || /^(\/|[A-Za-z]:\\?)$/.test(normalized)) {
+    // Roots and home directories (`/`, `/home/u`, `/Users/u`, `C:\\Users\\u`) are never a project.
+    const tooBroad =
+      !normalized ||
+      /^(\/|[A-Za-z]:\\?)$/.test(normalized) ||
+      /^\/(home|Users|root)(\/[^/]+)?$/.test(normalized) ||
+      /^[A-Za-z]:\\Users(\\[^\\]+)?$/i.test(normalized);
+    if (!normalized || tooBroad) {
       throw new Error("Grant directory must be an absolute project path without '..'");
     }
     return normalized;

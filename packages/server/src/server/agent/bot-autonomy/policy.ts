@@ -152,16 +152,36 @@ async function decideOwnedAgent(
   if (response.behavior === "deny") {
     return { allow: true, ...base, detail: { ...base.detail, requestId, behavior: "deny" } };
   }
-  if (response.updatedInput !== undefined || response.updatedPermissions !== undefined) {
-    return deny("an approval that rewrites input or permission rules is not auto-approved");
+  if (
+    response.updatedInput !== undefined ||
+    response.updatedPermissions !== undefined ||
+    response.selectedActionId !== undefined
+  ) {
+    // A selected action can be "always allow" (OpenCode, ACP), which outlives this one request.
+    return deny("an approval that rewrites input or picks an action is not auto-approved");
   }
   const verdict = classifyWorkerRequest(pending, target.cwd);
   if (!verdict.allow) return deny(`worker request: ${verdict.reason}`);
   return {
     allow: true,
     ...base,
-    detail: { ...base.detail, requestId, behavior: "allow", request: pending.name },
+    detail: {
+      ...base.detail,
+      requestId,
+      behavior: "allow",
+      request: pending.name,
+      approved: summarizeRequest(pending),
+    },
   };
+}
+
+function summarizeRequest(request: WorkerPermissionRequest): string {
+  const value =
+    request.detail?.command ??
+    request.input?.command ??
+    request.detail?.filePath ??
+    request.input?.file_path;
+  return typeof value === "string" ? value.slice(0, 300) : request.name;
 }
 
 /** Decides one permission request raised by the Bot agent. The caller has already proven it is the Bot. */
