@@ -6,9 +6,31 @@ import { findBotAgent } from "./bot-agent";
 import { resolveBotDirectoryByHost } from "./bot-workspace-filter";
 import { pickBotHost } from "./bot-host";
 import { syncBotProfile, type BotMemoryClient } from "./bot-host-memory";
+import { shouldRefreshBotMemory } from "./bot-memory-refresh";
 import { BOT_DIRECTORY_NAME, ensureBotDirectory, type BotAgentClient } from "./start-bot-agent";
 
 const SEPARATOR = "\u0000";
+
+/** Hosts whose memory is being read right now, shared by every mounted sync hook. */
+const inFlight = new Set<string>();
+
+type HostClient = NonNullable<ReturnType<ReturnType<typeof getHostRuntimeStore>["getClient"]>>;
+
+/** Reads the Bot's memory on one host into this profile; local identity fills an unnamed host. */
+async function loadBotProfile(target: string, client: HostClient): Promise<void> {
+  const directory = await ensureBotDirectory({
+    client: client as Pick<BotAgentClient, "createProjectDirectory">,
+    remembered: useBotProfileStore.getState().directoryByHost[target] ?? null,
+    remember: (path) => useBotProfileStore.getState().setDirectory(target, path),
+  });
+  const local = useBotProfileStore.getState();
+  const result = await syncBotProfile({
+    client: client as BotMemoryClient,
+    directory,
+    local: { name: local.name, icon: local.icon, iconDecided: local.iconDecided },
+  });
+  if (result.source === "host") useBotProfileStore.getState().applyHostProfile(result.profile);
+}
 
 function basename(path: string): string {
   return (
@@ -75,31 +97,40 @@ export function useBotHostSync(options: { explicit: boolean }): { pending: boole
     if (status === "failed" && attempted.current.has(target)) return;
     const client = runtime.getClient(target);
     if (!client) return;
+    if (inFlight.has(target)) return;
+    if (useBotProfileStore.getState().hostSync[target] === "loading") return;
     attempted.current.add(target);
-    const store = useBotProfileStore.getState();
-    store.setHostSync(target, "loading");
-    void (async () => {
-      try {
-        const directory = await ensureBotDirectory({
-          client: client as Pick<BotAgentClient, "createProjectDirectory">,
-          remembered: useBotProfileStore.getState().directoryByHost[target] ?? null,
-          remember: (path) => useBotProfileStore.getState().setDirectory(target, path),
-        });
-        const local = useBotProfileStore.getState();
-        const result = await syncBotProfile({
-          client: client as BotMemoryClient,
-          directory,
-          local: { name: local.name, icon: local.icon, iconDecided: local.iconDecided },
-        });
-        if (result.source === "host")
-          useBotProfileStore.getState().applyHostProfile(result.profile);
-        useBotProfileStore.getState().setHostSync(target, "ready");
-      } catch (error) {
+    inFlight.add(target);
+    useBotProfileStore.getState().setHostSync(target, "loading");
+    void loadBotProfile(target, client)
+      .then(() => useBotProfileStore.getState().setHostSync(target, "ready"))
+      .catch((error: unknown) => {
         console.warn("[Bot] Could not sync the Bot's memory", error);
         useBotProfileStore.getState().setHostSync(target, "failed");
-      }
-    })();
+      })
+      .finally(() => inFlight.delete(target));
   }, [runtime, status, target]);
+
+  // The Bot edits MEMORY.md itself (a rename, a new icon), so re-read it when a Bot turn ends.
+  // The refresh keeps the "ready" status: the screen must not fall back to its loading state.
+  const botStatus = useSessionStore((state) => {
+    if (!target) return null;
+    const agents = state.sessions[target]?.agents;
+    return agents ? (findBotAgent(agents.values())?.status ?? null) : null;
+  });
+  const previousBotStatus = useRef(botStatus);
+  useEffect(() => {
+    const previous = previousBotStatus.current;
+    previousBotStatus.current = botStatus;
+    if (!target || status !== "ready" || !shouldRefreshBotMemory(previous, botStatus)) return;
+    if (inFlight.has(target)) return;
+    const client = runtime.getClient(target);
+    if (!client) return;
+    inFlight.add(target);
+    void loadBotProfile(target, client)
+      .catch((error: unknown) => console.warn("[Bot] Could not refresh the Bot's memory", error))
+      .finally(() => inFlight.delete(target));
+  }, [botStatus, runtime, status, target]);
 
   // Pending covers the beat before the effect starts, so a screen never flashes onboarding.
   return { pending: target !== null && status !== "ready" && status !== "failed" };
