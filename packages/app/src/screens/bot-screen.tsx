@@ -9,7 +9,6 @@ import {
   type ReactElement,
 } from "react";
 import { ScrollView, View } from "react-native";
-import * as Localization from "expo-localization";
 import { useIsFocused } from "expo-router/react-navigation";
 import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
@@ -20,8 +19,6 @@ import {
   type EditingTextInputHandle,
 } from "@/components/ui/text-input";
 import { FilePanelLoading } from "@/file-panels/loading";
-import { isWeb } from "@/constants/platform";
-import { useAppSettings } from "@/hooks/use-settings";
 import { useAddHost } from "@/hosts/add-host";
 import { findBotAgent } from "@/bot/bot-agent";
 import {
@@ -30,7 +27,8 @@ import {
   resolveBotSubmit,
   type BotHostAvailability,
 } from "@/bot/bot-conversation";
-import { getBotCopy, resolveBotLocale, type BotCopy } from "@/bot/bot-copy";
+import type { BotCopy } from "@/bot/bot-copy";
+import { useBotCopy } from "@/bot/use-bot-copy";
 import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
@@ -58,18 +56,6 @@ function useExistingBotAgent(): BotAgentRef | null {
     const [serverId, agentId] = key.split("\u0000");
     return { serverId, agentId };
   }, [key]);
-}
-
-function useBotCopy(): BotCopy {
-  const { settings } = useAppSettings();
-  const systemLocales = useMemo(
-    () =>
-      isWeb && typeof navigator !== "undefined" && navigator.languages.length > 0
-        ? [...navigator.languages]
-        : Localization.getLocales().map((locale) => locale.languageTag),
-    [],
-  );
-  return getBotCopy(resolveBotLocale(settings.language, systemLocales));
 }
 
 function useHostAvailability(): BotHostAvailability[] {
@@ -102,6 +88,7 @@ export function BotScreen(): ReactElement {
 function BotScreenContent(): ReactElement {
   const copy = useBotCopy();
   const hydrated = useBotProfileHydrated();
+  const name = useBotProfileStore((state) => state.name);
   const existing = useExistingBotAgent();
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const agent = existing ?? created;
@@ -132,7 +119,7 @@ function BotScreenContent(): ReactElement {
 
   return (
     <View style={styles.container} testID="bot-screen">
-      <MenuHeader title={copy.title} />
+      <MenuHeader title={name ?? copy.title} />
       {body}
     </View>
   );
@@ -153,7 +140,11 @@ function BotIntroConversation({
   onCreated: (agent: BotAgentRef) => void;
 }): ReactElement {
   const name = useBotProfileStore((state) => state.name);
+  const icon = useBotProfileStore((state) => state.icon);
+  const iconDecided = useBotProfileStore((state) => state.iconDecided);
   const setName = useBotProfileStore((state) => state.setName);
+  const setIcon = useBotProfileStore((state) => state.setIcon);
+  const skipIcon = useBotProfileStore((state) => state.skipIcon);
   const hosts = useHostAvailability();
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
@@ -164,7 +155,10 @@ function BotIntroConversation({
     inputRef.current?.replaceText("");
     setDraft("");
   }, []);
-  const lines = useMemo(() => buildBotLines(copy, name), [copy, name]);
+  const lines = useMemo(
+    () => buildBotLines(copy, { name, icon, iconDecided }),
+    [copy, name, icon, iconDecided],
+  );
   const addHost = useAddHost({ onAdded: () => setNotice({ kind: "none" }) });
 
   const sendMessage = useCallback(
@@ -207,7 +201,7 @@ function BotIntroConversation({
 
   const submit = useCallback(() => {
     if (busyRef.current) return;
-    const action = resolveBotSubmit(copy, name, draft);
+    const action = resolveBotSubmit(copy, { name, iconDecided }, draft);
     if (action.kind === "ignore") return;
     if (action.kind === "error") return setNotice({ kind: "error", message: action.message });
     if (action.kind === "name") {
@@ -217,8 +211,25 @@ function BotIntroConversation({
       }
       return;
     }
+    if (action.kind === "icon") {
+      if (setIcon(action.icon)) {
+        clearDraft();
+        setNotice({ kind: "none" });
+      }
+      return;
+    }
     void sendMessage(action.text);
-  }, [clearDraft, copy, draft, name, sendMessage, setName]);
+  }, [clearDraft, copy, draft, iconDecided, name, sendMessage, setIcon, setName]);
+
+  const skip = useCallback(() => {
+    skipIcon();
+    clearDraft();
+    setNotice({ kind: "none" });
+  }, [clearDraft, skipIcon]);
+  const askingIcon = name !== null && !iconDecided;
+  let placeholder = copy.messagePlaceholder;
+  if (name === null) placeholder = copy.namePlaceholder;
+  else if (askingIcon) placeholder = copy.iconPlaceholder;
 
   return (
     <View style={styles.body}>
@@ -240,13 +251,18 @@ function BotIntroConversation({
           ref={inputRef}
           onChangeText={setDraft}
           onSubmitEditing={submit}
-          placeholder={name === null ? copy.namePlaceholder : copy.messagePlaceholder}
+          placeholder={placeholder}
           autoFocus
           returnKeyType="send"
           blurOnSubmit={false}
           editable={!busy}
           testID="bot-input"
         />
+        {askingIcon ? (
+          <Button variant="outline" onPress={skip} disabled={busy} testID="bot-skip-icon">
+            {copy.skipIcon}
+          </Button>
+        ) : null}
         <Button onPress={submit} disabled={busy || draft.trim().length === 0} testID="bot-send">
           {busy ? copy.starting : copy.send}
         </Button>

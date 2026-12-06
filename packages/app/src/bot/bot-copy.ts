@@ -13,6 +13,14 @@ export interface BotCopy {
   introduction: string;
   askName: string;
   acknowledgeName: (name: string) => string;
+  askIcon: () => string;
+  iconPlaceholder: string;
+  iconInvalid: string;
+  skipIcon: string;
+  skippedIcon: string;
+  settingsTitle: string;
+  nameLabel: string;
+  iconLabel: string;
   nameEmpty: string;
   nameTooLong: string;
   nameInvalid: string;
@@ -38,6 +46,15 @@ const en: BotCopy = {
   introduction: "I live here, outside any project, so you can ask me things whenever you like.",
   askName: "What would you like to call me?",
   acknowledgeName: (name) => `${name} it is. Nice to meet you! What can I help you with?`,
+  askIcon: () =>
+    "Nice to meet you! Pick an emoji for me, like ☕ for Cafe. Or skip and I'll use the first letter of my name.",
+  iconPlaceholder: "Pick an emoji",
+  iconInvalid: "Please use a single emoji.",
+  skipIcon: "Skip",
+  skippedIcon: "Skip",
+  settingsTitle: "Bot",
+  nameLabel: "Name",
+  iconLabel: "Icon (emoji)",
   nameEmpty: "Type a name for me first.",
   nameTooLong: `Keep it to ${MAX} characters or fewer.`,
   nameInvalid: "That name has characters I can't use. Try letters, numbers or emoji.",
@@ -63,6 +80,15 @@ const vi: BotCopy = {
   askName: "Bạn muốn đặt tên cho mình là gì?",
   acknowledgeName: (name) =>
     `Vậy mình là ${name} nhé. Rất vui được gặp bạn! Mình giúp gì được cho bạn?`,
+  askIcon: () =>
+    "Rất vui được gặp bạn! Bạn chọn cho mình một emoji nhé, ví dụ ☕ cho Cafe. Hoặc bỏ qua, mình sẽ dùng chữ cái đầu của tên.",
+  iconPlaceholder: "Chọn một emoji",
+  iconInvalid: "Bạn chỉ nhập một emoji thôi nhé.",
+  skipIcon: "Bỏ qua",
+  skippedIcon: "Bỏ qua",
+  settingsTitle: "Bot",
+  nameLabel: "Tên",
+  iconLabel: "Biểu tượng (emoji)",
   nameEmpty: "Bạn nhập tên cho mình trước nhé.",
   nameTooLong: `Tên tối đa ${MAX} ký tự thôi nhé.`,
   nameInvalid: "Tên này có ký tự mình không dùng được. Bạn thử chữ, số hoặc emoji nhé.",
@@ -88,6 +114,15 @@ const es: BotCopy = {
   introduction: "Vivo aquí, fuera de cualquier proyecto, para que me preguntes cuando quieras.",
   askName: "¿Cómo quieres llamarme?",
   acknowledgeName: (name) => `Entonces soy ${name}. ¡Encantado de conocerte! ¿En qué te ayudo?`,
+  askIcon: () =>
+    "¡Encantado de conocerte! Elige un emoji para mí, como ☕ para Cafe. O sáltalo y usaré la primera letra de mi nombre.",
+  iconPlaceholder: "Elige un emoji",
+  iconInvalid: "Usa un solo emoji.",
+  skipIcon: "Omitir",
+  skippedIcon: "Omitir",
+  settingsTitle: "Bot",
+  nameLabel: "Nombre",
+  iconLabel: "Icono (emoji)",
   nameEmpty: "Escribe primero un nombre para mí.",
   nameTooLong: `Máximo ${MAX} caracteres.`,
   nameInvalid: "Ese nombre tiene caracteres que no puedo usar. Prueba con letras, números o emoji.",
@@ -116,6 +151,15 @@ const fr: BotCopy = {
   askName: "Comment voulez-vous m'appeler ?",
   acknowledgeName: (name) =>
     `Va pour ${name}. Ravi de vous rencontrer ! En quoi puis-je vous aider ?`,
+  askIcon: () =>
+    "Ravi de vous rencontrer ! Choisissez un emoji pour moi, comme ☕ pour Cafe. Ou passez, et j'utiliserai la première lettre de mon nom.",
+  iconPlaceholder: "Choisissez un emoji",
+  iconInvalid: "Utilisez un seul emoji.",
+  skipIcon: "Passer",
+  skippedIcon: "Passer",
+  settingsTitle: "Bot",
+  nameLabel: "Nom",
+  iconLabel: "Icône (emoji)",
   nameEmpty: "Donnez-moi d'abord un nom.",
   nameTooLong: `${MAX} caractères maximum.`,
   nameInvalid:
@@ -144,6 +188,15 @@ const ptBR: BotCopy = {
     "Moro aqui, fora de qualquer projeto, para você me perguntar o que quiser quando quiser.",
   askName: "Como você quer me chamar?",
   acknowledgeName: (name) => `Então sou ${name}. Prazer em conhecer você! Em que posso ajudar?`,
+  askIcon: () =>
+    "Prazer em conhecer você! Escolha um emoji para mim, como ☕ para Cafe. Ou pule e eu uso a primeira letra do meu nome.",
+  iconPlaceholder: "Escolha um emoji",
+  iconInvalid: "Use um único emoji.",
+  skipIcon: "Pular",
+  skippedIcon: "Pular",
+  settingsTitle: "Bot",
+  nameLabel: "Nome",
+  iconLabel: "Ícone (emoji)",
   nameEmpty: "Digite um nome para mim primeiro.",
   nameTooLong: `No máximo ${MAX} caracteres.`,
   nameInvalid: "Esse nome tem caracteres que não posso usar. Tente letras, números ou emoji.",
@@ -170,6 +223,15 @@ const ru: BotCopy = {
   introduction: "Я живу здесь, вне любых проектов, так что спрашивайте меня когда угодно.",
   askName: "Как вы хотите меня назвать?",
   acknowledgeName: (name) => `Значит, я ${name}. Рад познакомиться! Чем могу помочь?`,
+  askIcon: () =>
+    "Рад знакомству! Выберите для меня эмодзи, например ☕ для Cafe. Или пропустите, и я возьму первую букву имени.",
+  iconPlaceholder: "Выберите эмодзи",
+  iconInvalid: "Используйте один эмодзи.",
+  skipIcon: "Пропустить",
+  skippedIcon: "Пропустить",
+  settingsTitle: "Bot",
+  nameLabel: "Имя",
+  iconLabel: "Значок (эмодзи)",
   nameEmpty: "Сначала введите имя для меня.",
   nameTooLong: `Не больше ${MAX} символов.`,
   nameInvalid:
@@ -196,6 +258,15 @@ const zhCN: BotCopy = {
   introduction: "我不属于任何项目，随时都可以问我。",
   askName: "你想给我起什么名字？",
   acknowledgeName: (name) => `好的，我就叫${name}。很高兴认识你！有什么可以帮你？`,
+  askIcon: () =>
+    "很高兴认识你！请为我选一个表情符号，比如 Cafe 可以用 ☕。也可以跳过，我会用名字的首字母。",
+  iconPlaceholder: "选一个表情符号",
+  iconInvalid: "请只使用一个表情符号。",
+  skipIcon: "跳过",
+  skippedIcon: "跳过",
+  settingsTitle: "Bot",
+  nameLabel: "名称",
+  iconLabel: "图标（表情符号）",
   nameEmpty: "请先给我起个名字。",
   nameTooLong: `最多 ${MAX} 个字符。`,
   nameInvalid: "这个名字包含我无法使用的字符，请使用文字、数字或表情符号。",
@@ -219,6 +290,15 @@ const ja: BotCopy = {
   introduction: "どのプロジェクトにも属さず、いつでも質問できる場所にいます。",
   askName: "私のことは何と呼びたいですか？",
   acknowledgeName: (name) => `${name}ですね。よろしくお願いします！何をお手伝いしましょう？`,
+  askIcon: () =>
+    "はじめまして！私のアイコンに絵文字を選んでください。たとえば Cafe なら ☕ です。スキップすると名前の頭文字になります。",
+  iconPlaceholder: "絵文字を選んでください",
+  iconInvalid: "絵文字は1つだけにしてください。",
+  skipIcon: "スキップ",
+  skippedIcon: "スキップ",
+  settingsTitle: "Bot",
+  nameLabel: "名前",
+  iconLabel: "アイコン（絵文字）",
   nameEmpty: "まず名前を入力してください。",
   nameTooLong: `${MAX}文字以内にしてください。`,
   nameInvalid: "使えない文字が含まれています。文字、数字、絵文字をお試しください。",
@@ -244,6 +324,15 @@ const ko: BotCopy = {
   introduction: "저는 어떤 프로젝트에도 속하지 않으니 언제든 편하게 물어보세요.",
   askName: "저를 뭐라고 부르고 싶으세요?",
   acknowledgeName: (name) => `${name}(으)로 할게요. 만나서 반가워요! 무엇을 도와드릴까요?`,
+  askIcon: () =>
+    "만나서 반가워요! 저를 나타낼 이모지를 골라 주세요. 예를 들어 Cafe는 ☕ 같은 거요. 건너뛰면 이름의 첫 글자를 쓸게요.",
+  iconPlaceholder: "이모지를 골라 주세요",
+  iconInvalid: "이모지는 하나만 입력해 주세요.",
+  skipIcon: "건너뛰기",
+  skippedIcon: "건너뛰기",
+  settingsTitle: "Bot",
+  nameLabel: "이름",
+  iconLabel: "아이콘(이모지)",
   nameEmpty: "먼저 제 이름을 입력해 주세요.",
   nameTooLong: `${MAX}자 이하로 입력해 주세요.`,
   nameInvalid: "사용할 수 없는 문자가 있어요. 글자, 숫자, 이모지를 사용해 보세요.",
@@ -269,6 +358,15 @@ const ar: BotCopy = {
   introduction: "أنا هنا خارج أي مشروع، لذا يمكنك أن تسألني في أي وقت.",
   askName: "ماذا تحب أن تسميني؟",
   acknowledgeName: (name) => `إذن اسمي ${name}. سعيد بلقائك! كيف أساعدك؟`,
+  askIcon: () =>
+    "سعيد بلقائك! اختر لي رمزًا تعبيريًا، مثل ☕ لـ Cafe. أو تخطَّ وسأستخدم أول حرف من اسمي.",
+  iconPlaceholder: "اختر رمزًا تعبيريًا",
+  iconInvalid: "استخدم رمزًا تعبيريًا واحدًا فقط.",
+  skipIcon: "تخطٍّ",
+  skippedIcon: "تخطٍّ",
+  settingsTitle: "Bot",
+  nameLabel: "الاسم",
+  iconLabel: "الأيقونة (رمز تعبيري)",
   nameEmpty: "اكتب لي اسمًا أولًا.",
   nameTooLong: `الحد الأقصى ${MAX} حرفًا.`,
   nameInvalid: "يحتوي هذا الاسم على أحرف لا أستطيع استخدامها. جرّب حروفًا أو أرقامًا أو رموزًا تعبيرية.",

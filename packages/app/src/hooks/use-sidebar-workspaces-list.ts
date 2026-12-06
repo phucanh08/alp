@@ -1,6 +1,8 @@
 import { useHostFeatureAvailabilityMap } from "@/runtime/host-features";
 import { useCallback, useEffect, useMemo } from "react";
 import { useStoreWithEqualityFn } from "zustand/traditional";
+import { hideBotWorkspaces } from "@/bot/bot-workspace-filter";
+import { useBotProfileStore } from "@/stores/bot-profile-store";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceDirectoryServerIds } from "@/stores/session-store-hooks";
@@ -157,12 +159,31 @@ export function useSidebarWorkspacesList(options?: {
     [hostProjects, selectPlacements],
   );
 
-  const projects = sidebarModel.projects.length > 0 ? sidebarModel.projects : EMPTY_PROJECTS;
+  // The Bot's own project is reachable only through its sidebar row, never as a workspace.
+  const botDirectoryByHost = useBotProfileStore((state) => state.directoryByHost);
+  const visibleModel = useMemo(() => {
+    const visibleProjects = hideBotWorkspaces(sidebarModel.projects, botDirectoryByHost);
+    if (
+      visibleProjects.length === sidebarModel.projects.length &&
+      visibleProjects.every((project, index) => project === sidebarModel.projects[index])
+    ) {
+      return sidebarModel;
+    }
+    return {
+      projects: visibleProjects,
+      workspaces: visibleProjects.flatMap((project) => project.workspaces),
+      projectNamesByViewKey: new Map(
+        visibleProjects.map((project) => [project.viewKey, project.projectName]),
+      ),
+    };
+  }, [sidebarModel, botDirectoryByHost]);
+
+  const projects = visibleModel.projects.length > 0 ? visibleModel.projects : EMPTY_PROJECTS;
   const workspacePlacements =
-    sidebarModel.workspaces.length > 0 ? sidebarModel.workspaces : EMPTY_WORKSPACES;
+    visibleModel.workspaces.length > 0 ? visibleModel.workspaces : EMPTY_WORKSPACES;
   const projectNamesByViewKey =
-    sidebarModel.projectNamesByViewKey.size > 0
-      ? sidebarModel.projectNamesByViewKey
+    visibleModel.projectNamesByViewKey.size > 0
+      ? visibleModel.projectNamesByViewKey
       : EMPTY_PROJECT_NAMES;
 
   useEffect(() => {

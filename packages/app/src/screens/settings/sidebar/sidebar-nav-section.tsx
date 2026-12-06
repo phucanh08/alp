@@ -1,3 +1,4 @@
+import { BotProfileSection } from "@/screens/settings/sidebar/bot-profile-section";
 import { SidebarViewPicker } from "@/plugins/sidebar-view";
 import { useCallback, useMemo, type ComponentType, type ReactElement } from "react";
 import { Text, View } from "react-native";
@@ -189,6 +190,7 @@ export function SidebarNavSection(): ReactElement {
       <SidebarViewPicker />
       <SidebarItemsCard section="header" />
       <SidebarItemsCard section="footer" />
+      <BotProfileSection />
     </>
   );
 }

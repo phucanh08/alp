@@ -1,6 +1,6 @@
 import { PressHighlight as Pressable } from "@/components/ui/press-highlight";
 import { useCallback, useState, type ComponentType, type ReactNode, type Ref } from "react";
-import { Text, View } from "react-native";
+import { Text, View, type ViewStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { HEADER_INNER_HEIGHT, HEADER_INNER_HEIGHT_MOBILE } from "@/constants/layout";
 import { DensityIcon } from "@/components/ui/density-icon";
@@ -14,6 +14,8 @@ export type SidebarRowIcon = ComponentType<{ size: number; color: string }>;
 
 interface SidebarHeaderRowProps {
   icon: SidebarRowIcon | null;
+  /** Replaces `icon` when the glyph is not a themed icon, such as an emoji or a letter tile. */
+  leading?: ReactNode;
   label: string;
   onPress: () => void;
   isActive?: boolean;
@@ -41,6 +43,7 @@ interface SidebarHeaderRowProps {
 
 export function SidebarHeaderRow({
   icon,
+  leading,
   label,
   onPress,
   isActive = false,
@@ -87,15 +90,13 @@ export function SidebarHeaderRow({
           aria-selected={isActive}
           style={styles.button}
         >
-          {icon ? (
-            <DensityIcon
-              icon={icon}
-              size={iconSize}
-              color={isHighlighted ? "foreground" : "foregroundMuted"}
-            />
-          ) : (
-            <View style={variant === "header" ? styles.iconSpacer : styles.iconSpacerCompact} />
-          )}
+          <RowLeading
+            leading={leading}
+            icon={icon}
+            iconSize={iconSize}
+            highlighted={isHighlighted}
+            spacerStyle={variant === "header" ? styles.iconSpacer : styles.iconSpacerCompact}
+          />
           <Text style={[styles.label, isHighlighted && styles.labelHighlighted]}>{label}</Text>
         </Pressable>
         {right === null ? null : (
@@ -112,6 +113,30 @@ export function SidebarHeaderRow({
         )}
       </View>
     </View>
+  );
+}
+
+function RowLeading({
+  leading,
+  icon,
+  iconSize,
+  highlighted,
+  spacerStyle,
+}: {
+  leading: ReactNode;
+  icon: SidebarRowIcon | null;
+  iconSize: "md" | "sm";
+  highlighted: boolean;
+  spacerStyle: ViewStyle;
+}): ReactNode {
+  if (leading) return leading;
+  if (!icon) return <View style={spacerStyle} />;
+  return (
+    <DensityIcon
+      icon={icon}
+      size={iconSize}
+      color={highlighted ? "foreground" : "foregroundMuted"}
+    />
   );
 }
 
