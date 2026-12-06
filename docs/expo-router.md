@@ -114,7 +114,9 @@ Do not collapse this topology with a catch-all, `getId`, or
 `/bot` is a root-stack route like `/schedules`, but it renders without
 `HostRouteBootstrapBoundary`: the Bot works with no host and no workspace, so it
 must not wait on host bootstrap or redirect to `/welcome`. Open it with
-`buildBotRoute()`; never route it through a workspace or host leaf.
+`buildBotRoute()`; never route it through a workspace or host leaf. A new
+host-free root route also needs its path in `shouldShowAppChrome`
+(`packages/app/src/app/_layout.tsx`), or it renders without the sidebar.
 
 ## Agent Targets
 
