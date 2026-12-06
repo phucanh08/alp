@@ -146,6 +146,7 @@ import {
 } from "./agent-messages/index.js";
 import { isStaleProviderSessionError } from "./stale-provider-session-error.js";
 import { attachBotToolPreapproval } from "./bot-tool-policy.js";
+import { CWD_PIN_ENV, pinsBashWorkingDirectory } from "./bot-autonomy/cwd-pin.js";
 import { ToolPolicyUnsupportedError } from "./provider-options.js";
 import {
   ALP_MCP_SERVER_NAME,
@@ -961,16 +962,21 @@ function agentIdentityEnv({
   agentId,
   cwd,
   opening,
+  provider,
 }: {
   agentId: string;
   cwd: string;
-  opening: { workspaceId?: string | null } | undefined;
+  opening: { workspaceId?: string | null; labels?: Record<string, string> } | undefined;
+  provider: string;
 }): Record<string, string> {
   const workspaceId = opening?.workspaceId;
   return {
     ALP_AGENT_ID: agentId,
     ALP_AGENT_CWD: cwd,
     ...(workspaceId ? { ALP_WORKSPACE_ID: workspaceId } : {}),
+    // Added last in the launch env, so neither a plugin nor provider settings can unpin a worker
+    // the Bot may answer (see bot-autonomy/cwd-pin.ts).
+    ...(pinsBashWorkingDirectory({ provider, labels: opening?.labels }) ? CWD_PIN_ENV : {}),
   };
 }
 
@@ -8375,7 +8381,7 @@ export class AgentManager {
       mcpServerOwners,
       env: {
         ...env,
-        ...agentIdentityEnv({ agentId, cwd, opening }),
+        ...agentIdentityEnv({ agentId, cwd, opening, provider: client.provider }),
       },
     };
     await this.attachLaunchAlpTools(context, agentId, client, alpToolPolicy);

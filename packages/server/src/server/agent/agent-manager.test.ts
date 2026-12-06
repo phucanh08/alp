@@ -4146,6 +4146,43 @@ test("listProviderAvailability uses registered client keys, including custom pro
   ]);
 });
 
+test("a Claude agent another agent created is launched with its Bash cwd pinned, no other agent is", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-pin-"));
+  const storage = new AgentStorage(join(workdir, "agents"), logger);
+  const contexts = new Map<string, AgentLaunchContext | undefined>();
+
+  class CaptureClient extends TestAgentClient {
+    override async createSession(
+      config: AgentSessionConfig,
+      launchContext?: AgentLaunchContext,
+    ): Promise<AgentSession> {
+      contexts.set(`${this.provider}:${config.title ?? ""}`, launchContext);
+      return new TestAgentSession(config);
+    }
+  }
+  const manager = new AgentManager({
+    clients: { claude: new CaptureClient("claude"), codex: new CaptureClient("codex") },
+    registry: storage,
+    logger,
+  });
+  const create = (provider: "claude" | "codex", title: string, labels?: Record<string, string>) =>
+    manager.createAgent({ provider, cwd: workdir, title }, undefined, {
+      workspaceId: undefined,
+      ...(labels ? { labels } : {}),
+    });
+  const PIN = "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR";
+
+  await create("claude", "child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
+  await create("claude", "top");
+  await create("codex", "codex-child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
+
+  expect(contexts.get("claude:child")?.env?.[PIN]).toBe("1");
+  expect(contexts.get("claude:top")?.env?.[PIN]).toBeUndefined();
+  expect(contexts.get("codex:codex-child")?.env?.[PIN]).toBeUndefined();
+  await manager.flush();
+  rmSync(workdir, { recursive: true, force: true });
+});
+
 test("createAgent passes daemon launch env through the provider launch context", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");

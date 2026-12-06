@@ -83,7 +83,12 @@ describe("classifyBashCommand", () => {
 describe("classifyWorkerRequest", () => {
   it("approves an edit inside the worktree and refuses one outside or in .git", () => {
     const edit = (path: string) =>
-      classifyWorkerRequest({ name: "Edit", kind: "tool", input: { file_path: path } }, ROOT);
+      classifyWorkerRequest(
+        { name: "Edit", kind: "tool", input: { file_path: path } },
+        ROOT,
+        ROOT,
+        true,
+      );
     expect(edit(`${ROOT}/src/a.ts`).allow).toBe(true);
     expect(edit("src/a.ts").allow).toBe(true);
     expect(edit("/work/demo/src/a.ts").allow).toBe(false);
@@ -240,7 +245,7 @@ describe("script names", () => {
 
 describe("edit path fields", () => {
   const write = (input: Record<string, unknown>, detail?: { type: string; filePath: string }) =>
-    classifyWorkerRequest({ name: "Write", kind: "tool", input, detail }, ROOT).allow;
+    classifyWorkerRequest({ name: "Write", kind: "tool", input, detail }, ROOT, ROOT, true).allow;
 
   it("prompts when any field names a path outside the worktree", () => {
     expect(write({ file_path: "/Users/u/.zshrc", path: "src/a.ts" })).toBe(false);
@@ -273,6 +278,7 @@ describe("relative operands resolve in the directory the command runs in", () =>
       { name: "Write", kind: "tool", input: { file_path: "a.ts" } },
       ROOT,
       `${ROOT}/sub`,
+      true,
     );
     expect(edit).toMatchObject({ allow: true, paths: [`${ROOT}/sub/a.ts`] });
   });
@@ -330,5 +336,35 @@ describe("a provider's command preview", () => {
       ).allow;
     expect(request("git status", "git status")).toBe(true);
     expect(request("git status", "git push")).toBe(false);
+  });
+});
+
+describe("an unpinned shell", () => {
+  const edit = (path: string, pinned: boolean) =>
+    classifyWorkerRequest(
+      { name: "Write", kind: "tool", input: { file_path: path } },
+      ROOT,
+      ROOT,
+      pinned,
+    ).allow;
+  const bash = (command: string, extra: Record<string, unknown> = {}) =>
+    classifyWorkerRequest({ name: "Bash", kind: "tool", input: { command, ...extra } }, ROOT).allow;
+
+  it("prompts for a relative operand but keeps absolute paths inside the worktree", () => {
+    expect(bash("cat AUTO.md")).toBe(false);
+    expect(bash(`cat ${ROOT}/AUTO.md`)).toBe(true);
+    expect(bash(`git add ${ROOT}/AUTO.md && git commit -m x`)).toBe(true);
+    expect(bash("git status && git log -1")).toBe(true);
+    expect(bash("cat /etc/passwd")).toBe(false);
+  });
+
+  it("prompts for a relative edit path unless pinned", () => {
+    expect(edit("src/a.ts", false)).toBe(false);
+    expect(edit(`${ROOT}/src/a.ts`, false)).toBe(true);
+    expect(edit("src/a.ts", true)).toBe(true);
+  });
+
+  it("trusts a relative operand when the request names its own cwd", () => {
+    expect(bash("cat AUTO.md", { cwd: `${ROOT}/pkg` })).toBe(true);
   });
 });

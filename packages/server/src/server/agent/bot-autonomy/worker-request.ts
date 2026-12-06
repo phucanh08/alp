@@ -116,15 +116,18 @@ interface Scope {
   root: string;
   /** Where relative operands resolve: the directory the command actually runs in. */
   base: string;
+  /** False when the shell's cwd may differ from `base`: a relative operand then cannot be judged. */
+  relativeOk: boolean;
   paths: string[];
   contains(absolute: string): boolean;
 }
 
-function makeScope(root: string, base: string): Scope {
+function makeScope(root: string, base: string, relativeOk: boolean): Scope {
   const paths: string[] = [];
   return {
     root,
     base,
+    relativeOk,
     paths,
     contains(absolute) {
       paths.push(absolute);
@@ -278,6 +281,7 @@ function tokenize(command: string): string[][] | null {
 
 /** Only called on operands the parser has already told apart from flags, `-draft` after `--` included. */
 function pathInScope(scope: Scope, value: string): boolean {
+  if (!nodePath.isAbsolute(value) && !scope.relativeOk) return false;
   return scope.contains(nodePath.resolve(scope.base, value));
 }
 
@@ -438,8 +442,9 @@ export function classifyBashCommand(
   command: string,
   root: string,
   base: string = root,
+  relativeOk = true,
 ): WorkerRequestDecision {
-  const scope = makeScope(root, base);
+  const scope = makeScope(root, base, relativeOk);
   return finish(classifyBashCommand_(command, scope), scope);
 }
 
@@ -472,6 +477,7 @@ function classifyEdit(request: WorkerPermissionRequest, scope: Scope): InternalD
   if (paths.length === 0) return prompt("no path to classify");
   // Every field that could be the one the provider writes must be inside the worktree.
   for (const target of paths) {
+    if (!nodePath.isAbsolute(target) && !scope.relativeOk) return prompt("relative edit path");
     const resolved = nodePath.resolve(scope.base, target);
     if (!scope.contains(resolved)) return prompt("edit outside the worktree");
     const relative = nodePath.relative(scope.root, resolved).split(nodePath.sep);
@@ -489,6 +495,7 @@ function classifyRequest(request: WorkerPermissionRequest, scope: Scope): Intern
   const cwd = requestCwd(request);
   if (cwd !== null) {
     scope.base = nodePath.resolve(scope.base, cwd);
+    scope.relativeOk = true;
     if (!scope.contains(scope.base)) return prompt("command runs outside the worktree");
   }
   if (request.name === "Bash" || request.detail?.type === "shell") {
@@ -513,7 +520,12 @@ export function classifyWorkerRequest(
   root: string,
   /** The worker's own working directory; relative operands resolve here. Defaults to `root`. */
   base: string = root,
+  /**
+   * True when the worker's shell is known to start every command in `base` (a pinned Claude
+   * worker). Otherwise a relative operand prompts, as it may resolve in a directory a `cd` chose.
+   */
+  cwdPinned = false,
 ): WorkerRequestDecision {
-  const scope = makeScope(root, base);
+  const scope = makeScope(root, base, cwdPinned);
   return finish(classifyRequest(request, scope), scope);
 }

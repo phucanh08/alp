@@ -54,6 +54,7 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
       return {
         id: live.id,
         cwd: live.cwd,
+        provider: live.provider,
         workspaceId: live.workspaceId,
         labels: live.labels ?? {},
         pendingPermissions: Array.from(live.pendingPermissions.values()),
@@ -64,6 +65,7 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
     return {
       id: stored.id,
       cwd: stored.cwd,
+      provider: stored.provider,
       workspaceId: stored.workspaceId,
       labels: stored.labels,
       pendingPermissions: [],
@@ -94,6 +96,7 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
         return {
           id: agent.id,
           cwd: agent.cwd,
+          provider: agent.provider,
           workspaceId: agent.workspaceId ?? undefined,
           labels: agent.labels,
           pendingPermissions: agent.pendingPermissions,

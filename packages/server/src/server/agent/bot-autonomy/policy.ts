@@ -3,6 +3,7 @@ import type { AgentAddress } from "@alp/protocol/addresses";
 import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
 
 import { ALP_MCP_SERVER_NAME } from "../runtime-mcp-config.js";
+import { pinsBashWorkingDirectory } from "./cwd-pin.js";
 import { isCandidateInGrant } from "./scope.js";
 import { classifyWorkerRequest, type WorkerPermissionRequest } from "./worker-request.js";
 
@@ -17,6 +18,7 @@ export interface AutonomyWorkspace {
 export interface AutonomyAgent {
   id: string;
   cwd: string;
+  provider: string;
   workspaceId?: string;
   labels: Record<string, string>;
   pendingPermissions: Array<WorkerPermissionRequest & { id: string }>;
@@ -175,7 +177,9 @@ async function decideOwnedAgent(
     // A selected action can be "always allow" (OpenCode, ACP), which outlives this one request.
     return deny("an approval that rewrites input or picks an action is not auto-approved");
   }
-  const verdict = classifyWorkerRequest(pending, workspaceRoot, target.cwd);
+  // Relative operands are judged only for a worker this daemon launched with its shell cwd pinned.
+  const pinned = local && pinsBashWorkingDirectory(target);
+  const verdict = classifyWorkerRequest(pending, workspaceRoot, target.cwd, pinned);
   if (!verdict.allow) return deny(`worker request: ${verdict.reason}`);
   // The classifier read paths as text. On the Bot's own host, resolve symlinks so a link inside
   // the worktree that points outside it cannot carry an edit or a read out.

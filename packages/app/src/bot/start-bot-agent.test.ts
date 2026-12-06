@@ -176,6 +176,13 @@ describe("startBotAgent", () => {
     expect(prompt).not.toMatch(/that mode does not exist yet/);
   });
 
+  it("asks workers for absolute paths and plain && chains so a grant can cover their requests", () => {
+    const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
+    expect(prompt).toMatch(/run every command from the worktree root without cd/);
+    expect(prompt).toMatch(/use absolute paths inside its worktree/);
+    expect(prompt).toMatch(/chain commands only with &&/);
+  });
+
   it("writes the worker brief as a handoff and reports back without polling", () => {
     const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
     for (const part of [
