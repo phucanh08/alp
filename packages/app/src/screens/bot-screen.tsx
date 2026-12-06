@@ -100,7 +100,7 @@ function BotScreenContent(): ReactElement {
   const hydrated = useBotProfileHydrated();
   const name = useBotProfileStore((state) => state.name);
   const iconDecided = useBotProfileStore((state) => state.iconDecided);
-  const { pending } = useBotHostSync({ explicit: true });
+  const { pending, serverId: botHostId } = useBotHostSync({ explicit: true });
   const existing = useExistingBotAgent();
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);
@@ -113,7 +113,7 @@ function BotScreenContent(): ReactElement {
     setCleared(false);
     setCreated(ref);
   }, []);
-  const autonomy = useBotAutonomy(agent?.serverId ?? null);
+  const autonomy = useBotAutonomy(agent?.serverId ?? botHostId);
   const autonomyProjects = useAutonomyProjects();
   const needsYouRows = useNeedsYouRows(copy);
   const workingRows = useWorkingRows(copy);
@@ -160,7 +160,7 @@ function BotScreenContent(): ReactElement {
       <MenuHeader title={name ?? copy.title} />
       <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openAgentRow} />
       <WorkingSection rows={workingRows} copy={copy.working} onOpen={openAgentRow} />
-      {agent && autonomy.supported ? (
+      {autonomy.supported ? (
         <AutonomySection
           rows={autonomy.rows}
           projects={autonomyProjects}

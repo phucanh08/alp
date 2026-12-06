@@ -37,6 +37,15 @@ export function normalizeRemotePath(value: string): string | null {
   return `/${kept.join("/")}`;
 }
 
+/**
+ * macOS keeps /tmp, /var and /etc as symlinks into /private. A host that is not ours cannot be
+ * resolved, so these three well-known aliases are folded on both sides of a remote comparison.
+ * Folding is symmetric, so it relates two spellings of one directory and widens nothing else.
+ */
+export function foldWellKnownAliases(value: string): string {
+  return value.replace(/^\/private(?=\/(tmp|var|etc)(\/|$))/, "");
+}
+
 export function isPathWithin(root: string, candidate: string): boolean {
   const windows = looksWindows(root) || looksWindows(candidate);
   const normalize = (value: string) => {
@@ -97,5 +106,9 @@ export async function isCandidateInGrant(input: PathScopeInput): Promise<boolean
   }
   const root = normalizeRemotePath(input.grantDirectory);
   const candidate = normalizeRemotePath(input.candidate);
-  return root !== null && candidate !== null && isPathWithin(root, candidate);
+  return (
+    root !== null &&
+    candidate !== null &&
+    isPathWithin(foldWellKnownAliases(root), foldWellKnownAliases(candidate))
+  );
 }

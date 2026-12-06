@@ -16,7 +16,9 @@ const BOT_METADATA = { "alp.bot": "personal-assistant" };
 const resolvers: AutonomyResolvers = {
   localServerId: LOCAL,
   async workspace(_server, id) {
-    return id === "ws1" ? { kind: "worktree", projectRootPath: "/work/demo" } : null;
+    return id === "ws1"
+      ? { kind: "worktree", projectRootPath: "/work/demo", directory: "/wt/demo-1" }
+      : null;
   },
   async agent() {
     return null;
@@ -142,7 +144,9 @@ describe("BotAutonomyGate", () => {
         ...resolvers,
         workspace: async (_server, id) => {
           await store.revoke(grant.id, "client:app");
-          return id === "ws1" ? { kind: "worktree", projectRootPath: "/work/demo" } : null;
+          return id === "ws1"
+            ? { kind: "worktree", projectRootPath: "/work/demo", directory: "/wt/demo-1" }
+            : null;
         },
       },
       logger,

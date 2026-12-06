@@ -22,7 +22,7 @@ describe("classifyBashCommand", () => {
     "rg foo src",
     "mkdir -p src/new",
   ])("auto-approves %s", (command) => {
-    expect(classifyBashCommand(command, ROOT)).toEqual({ allow: true });
+    expect(classifyBashCommand(command, ROOT).allow).toBe(true);
   });
 
   it.each([
@@ -143,5 +143,121 @@ describe("classifyWorkerRequest", () => {
         ROOT,
       ).allow,
     ).toBe(true);
+  });
+});
+
+describe("&& sequences", () => {
+  const chain =
+    'cat AUTO.md && git add AUTO.md && git commit -q -m "Add AUTO.md" -m "Co-Authored-By: Claude <noreply@anthropic.com>" && git log -1 --stat && git status --short && git rev-parse HEAD';
+
+  it("approves a chain when every command passes on its own", () => {
+    expect(classifyBashCommand(chain, ROOT).allow).toBe(true);
+    expect(classifyBashCommand("git add -A && git commit -m x", ROOT).allow).toBe(true);
+  });
+
+  it.each([
+    "git status && git push",
+    "git push origin main && git status",
+    "git push origin main; echo done",
+    "git status; git push",
+    "git status || git push",
+    "git status | sh",
+    "git status & git push",
+    "git status &&& git log",
+    "git status &&",
+    "&& git status",
+    "git status && && git log",
+    "git status && echo $(git push)",
+    "git status && cat x > /etc/passwd",
+    "git status && cd /tmp",
+    "git status && rm -rf src",
+    'git commit -m "$(git push)"',
+    'git commit -m "`git push`"',
+  ])("prompts for %s", (command) => {
+    expect(classifyBashCommand(command, ROOT).allow).toBe(false);
+  });
+
+  it("keeps shell characters inside single and double quotes as plain text", () => {
+    expect(classifyBashCommand("git commit -m 'a; b | c > d && e'", ROOT).allow).toBe(true);
+    expect(classifyBashCommand('git commit -m "a; b | c > d && e"', ROOT).allow).toBe(true);
+  });
+});
+
+describe("git value flags", () => {
+  it.each([
+    "git diff -U --output=/Users/u/outside",
+    "git diff -U --ext-diff",
+    "git diff -U /abs/path --output=x",
+    "git log -n --output=/tmp/x",
+    "git blame -L --output=/tmp/x f",
+  ])("prompts for %s", (command) => {
+    expect(classifyBashCommand(command, ROOT).allow).toBe(false);
+  });
+
+  it("accepts the attached and detached forms git really takes", () => {
+    expect(classifyBashCommand("git diff -U3", ROOT).allow).toBe(true);
+    expect(classifyBashCommand("git log -n 5", ROOT).allow).toBe(true);
+    expect(classifyBashCommand("git blame -L 1,5 src/a.ts", ROOT).allow).toBe(true);
+  });
+});
+
+describe("glob escapes", () => {
+  it.each([
+    "cat .[.]/.[.]/.ssh/id_ed25519",
+    "touch .[.]/.[.]/x",
+    "grep -r s .[.]/.[.]",
+    "ls .[.]",
+    "ls *",
+    "cat ../../.s?h/id",
+    "git add *.ts",
+    "ls {a,b}",
+  ])("prompts for %s", (command) => {
+    expect(classifyBashCommand(command, ROOT).allow).toBe(false);
+  });
+
+  it("allows a quoted pattern, which the shell passes through unexpanded", () => {
+    expect(classifyBashCommand('rg "foo.*bar" src', ROOT).allow).toBe(true);
+  });
+});
+
+describe("script names", () => {
+  it.each([
+    "npm run build:deploy",
+    "npm run test:publish",
+    "npm run check:release-push",
+    "yarn lint-deploy",
+  ])("prompts for %s", (command) => {
+    expect(classifyBashCommand(command, ROOT).allow).toBe(false);
+  });
+  it("allows plain script names", () => {
+    expect(classifyBashCommand("npm run build:apk", ROOT).allow).toBe(true);
+    expect(classifyBashCommand("npm run test:unit", ROOT).allow).toBe(true);
+  });
+});
+
+describe("edit path fields", () => {
+  const write = (input: Record<string, unknown>, detail?: { type: string; filePath: string }) =>
+    classifyWorkerRequest({ name: "Write", kind: "tool", input, detail }, ROOT).allow;
+
+  it("prompts when any field names a path outside the worktree", () => {
+    expect(write({ file_path: "/Users/u/.zshrc", path: "src/a.ts" })).toBe(false);
+    expect(write({ file_path: "src/a.ts", path: "/Users/u/.zshrc" })).toBe(false);
+    expect(write({ file_path: "src/a.ts" }, { type: "write", filePath: "/Users/u/.zshrc" })).toBe(
+      false,
+    );
+    expect(write({ file_path: "src/a.ts", path: "src/a.ts" })).toBe(true);
+  });
+});
+
+describe("ACP approval options", () => {
+  const request = (kinds: string[]) => ({
+    name: "Bash",
+    kind: "tool",
+    input: { command: "git status" },
+    metadata: { options: kinds.map((kind) => ({ kind, optionId: kind })) },
+  });
+  it("prompts when no one-time allow option exists", () => {
+    expect(classifyWorkerRequest(request(["allow_always", "reject_once"]), ROOT).allow).toBe(false);
+    expect(classifyWorkerRequest(request(["allow_once", "allow_always"]), ROOT).allow).toBe(true);
   });
 });

@@ -65,7 +65,11 @@ function useHostsWithBot(): string[] {
  * identity shows. `explicit` is the Bot screen, which reads the memory even on a host that has no
  * Bot yet so onboarding can tell "unnamed" from "not loaded"; `pending` is true until it can.
  */
-export function useBotHostSync(options: { explicit: boolean }): { pending: boolean } {
+export function useBotHostSync(options: { explicit: boolean }): {
+  pending: boolean;
+  /** The host the Bot lives on, with or without a live Bot agent; null when none is connected. */
+  serverId: string | null;
+} {
   const hosts = useHosts();
   const runtime = getHostRuntimeStore();
   const withBot = useHostsWithBot();
@@ -133,7 +137,10 @@ export function useBotHostSync(options: { explicit: boolean }): { pending: boole
   }, [botStatus, runtime, status, target]);
 
   // Pending covers the beat before the effect starts, so a screen never flashes onboarding.
-  return { pending: target !== null && status !== "ready" && status !== "failed" };
+  return {
+    pending: target !== null && status !== "ready" && status !== "failed",
+    serverId: target,
+  };
 }
 
 /**

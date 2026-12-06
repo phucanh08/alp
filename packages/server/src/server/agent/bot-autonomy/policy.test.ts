@@ -75,10 +75,18 @@ async function decide(
 
 const world = (): World => ({
   workspaces: {
-    [`${LOCAL}:ws1`]: { kind: "worktree", projectRootPath: "/work/demo" },
-    [`${LOCAL}:local-ws`]: { kind: "local_checkout", projectRootPath: "/work/demo" },
-    [`${LOCAL}:other-ws`]: { kind: "worktree", projectRootPath: "/work/demo2" },
-    [`${REMOTE}:rws`]: { kind: "worktree", projectRootPath: "/srv/demo" },
+    [`${LOCAL}:ws1`]: { kind: "worktree", projectRootPath: "/work/demo", directory: "/wt/demo-1" },
+    [`${LOCAL}:local-ws`]: {
+      kind: "local_checkout",
+      projectRootPath: "/work/demo",
+      directory: "/work/demo",
+    },
+    [`${LOCAL}:other-ws`]: {
+      kind: "worktree",
+      projectRootPath: "/work/demo2",
+      directory: "/wt/demo2",
+    },
+    [`${REMOTE}:rws`]: { kind: "worktree", projectRootPath: "/srv/demo", directory: "/srv/wt" },
   },
   agents: {
     [`${LOCAL}:w1`]: worker(),
@@ -280,6 +288,48 @@ describe("decideBotCall: respond_to_permission", () => {
   });
 });
 
+describe("decideBotCall: alias and workspace directory", () => {
+  it("accepts a /tmp spelling of a /private/tmp grant on a remote host", async () => {
+    const remote = grant({ serverId: REMOTE, directory: "/private/tmp/bot-demo" });
+    const input = { isolation: "worktree", path: "/tmp/bot-demo", serverId: REMOTE };
+    expect((await decide(world(), "create_workspace", input, [remote])).allow).toBe(true);
+    expect(
+      (await decide(world(), "create_workspace", { ...input, path: "/tmp/bot-demo2" }, [remote]))
+        .allow,
+    ).toBe(false);
+  });
+
+  it("prompts when the worker's cwd is outside its workspace directory", async () => {
+    const w = world();
+    w.agents[`${LOCAL}:w1`] = worker({ cwd: "/" });
+    const result = await decide(w, "respond_to_permission", {
+      agentId: "w1",
+      requestId: "r1",
+      response: { behavior: "allow" },
+    });
+    expect(result.allow).toBe(false);
+    expect(!result.allow && result.reason).toMatch(/outside its workspace directory/);
+    expect((await decide(w, "send_agent_prompt", { agentId: "w1", prompt: "x" })).allow).toBe(
+      false,
+    );
+  });
+
+  it("judges worker edits against the workspace directory, not the agent cwd", async () => {
+    const w = world();
+    w.agents[`${LOCAL}:w1`] = worker({
+      pendingPermissions: [
+        { id: "r1", name: "Write", kind: "tool", input: { file_path: "/home/u/.bashrc" } },
+      ],
+    });
+    const result = await decide(w, "respond_to_permission", {
+      agentId: "w1",
+      requestId: "r1",
+      response: { behavior: "allow" },
+    });
+    expect(result.allow).toBe(false);
+  });
+});
+
 describe("decideBotCall: everything else", () => {
   it.each([
     "archive_agent",
@@ -337,5 +387,54 @@ describe("symlink escape on the local host", () => {
         )
       ).allow,
     ).toBe(true);
+  });
+});
+
+describe("symlinks inside the worker's worktree on the Bot's own host", () => {
+  let base: string;
+  let wt: string;
+  beforeEach(() => {
+    base = realpathSync(mkdtempSync(join(tmpdir(), "bot-links-")));
+    wt = join(base, "wt");
+    mkdirSync(wt);
+    mkdirSync(join(base, "secret"));
+    symlinkSync(join(base, "secret"), join(wt, "link"));
+  });
+  afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+  async function respondWith(request: { name: string; input: Record<string, unknown> }) {
+    const w = world();
+    w.workspaces[`${LOCAL}:ws1`] = {
+      kind: "worktree",
+      projectRootPath: "/work/demo",
+      directory: wt,
+    };
+    w.agents[`${LOCAL}:w1`] = worker({
+      cwd: wt,
+      pendingPermissions: [{ id: "r1", kind: "tool", ...request }],
+    });
+    return decide(w, "respond_to_permission", {
+      agentId: "w1",
+      requestId: "r1",
+      response: { behavior: "allow" },
+    });
+  }
+
+  it("refuses an edit or a read that leaves the worktree through a link", async () => {
+    expect(
+      (await respondWith({ name: "Write", input: { file_path: join(wt, "link", "x") } })).allow,
+    ).toBe(false);
+    expect((await respondWith({ name: "Bash", input: { command: "cat link/id_rsa" } })).allow).toBe(
+      false,
+    );
+  });
+
+  it("still approves ordinary paths in the same worktree", async () => {
+    expect(
+      (await respondWith({ name: "Write", input: { file_path: join(wt, "src", "a.ts") } })).allow,
+    ).toBe(true);
+    expect((await respondWith({ name: "Bash", input: { command: "cat src/a.ts" } })).allow).toBe(
+      true,
+    );
   });
 });

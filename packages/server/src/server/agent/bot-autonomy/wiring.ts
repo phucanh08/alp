@@ -27,7 +27,9 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
     const workspace = await deps.workspaceRegistry.get(workspaceId);
     if (!workspace) return null;
     const project = await deps.projectRegistry.get(workspace.projectId);
-    return project ? { kind: workspace.kind, projectRootPath: project.rootPath } : null;
+    return project
+      ? { kind: workspace.kind, projectRootPath: project.rootPath, directory: workspace.cwd }
+      : null;
   }
 
   async function localAgent(agentId: string): Promise<AutonomyAgent | null> {
@@ -58,7 +60,13 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
       if (serverId === localServerId) return localWorkspace(workspaceId);
       return deps.hosts().use(serverId, async (client) => {
         const entry = await client.findWorkspace(workspaceId);
-        return entry ? { kind: entry.workspaceKind, projectRootPath: entry.projectRootPath } : null;
+        return entry
+          ? {
+              kind: entry.workspaceKind,
+              projectRootPath: entry.projectRootPath,
+              directory: entry.workspaceDirectory ?? entry.projectRootPath,
+            }
+          : null;
       });
     },
     async agent(serverId, agentId) {

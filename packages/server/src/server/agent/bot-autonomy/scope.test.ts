@@ -35,6 +35,21 @@ describe("normalizeRemotePath", () => {
   });
 });
 
+describe("remote aliases", () => {
+  it("relates /tmp, /var and /etc to their /private spellings and nothing wider", async () => {
+    const grant = (grantDirectory: string, candidate: string) =>
+      isCandidateInGrant({ local: false, grantDirectory, candidate });
+    expect(await grant("/private/tmp/demo", "/tmp/demo/x")).toBe(true);
+    expect(await grant("/tmp/demo", "/private/tmp/demo/x")).toBe(true);
+    expect(await grant("/private/var/work/demo", "/var/work/demo")).toBe(true);
+    expect(await grant("/private/tmp/demo", "/tmp/demo2")).toBe(false);
+    expect(await grant("/private/tmp/demo", "/tmp")).toBe(false);
+    expect(await grant("/private/tmp/demo", "/private/demo")).toBe(false);
+    expect(await grant("/private/home/demo", "/home/demo")).toBe(false);
+    expect(await grant("/private/tmp/demo", "/tmp/demo/../other")).toBe(false);
+  });
+});
+
 describe("isCandidateInGrant", () => {
   let base: string;
   let project: string;

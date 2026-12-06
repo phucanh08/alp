@@ -9,6 +9,8 @@ import { classifyWorkerRequest, type WorkerPermissionRequest } from "./worker-re
 export interface AutonomyWorkspace {
   kind: string;
   projectRootPath: string;
+  /** The workspace's own directory (its worktree). A worker's edits are judged inside it. */
+  directory: string;
 }
 
 export interface AutonomyAgent {
@@ -97,7 +99,7 @@ async function grantForWorkspace(
   serverId: string,
   workspaceId: string | undefined,
   requireWorktree: boolean,
-): Promise<{ grant: BotAutonomyGrant } | { reason: string }> {
+): Promise<{ grant: BotAutonomyGrant; workspace: AutonomyWorkspace } | { reason: string }> {
   if (!workspaceId) return { reason: "no workspace to check" };
   const workspace = await input.resolvers.workspace(serverId, workspaceId);
   if (!workspace) return { reason: "workspace not found on that host" };
@@ -105,7 +107,9 @@ async function grantForWorkspace(
     return { reason: "workers run only in worktree workspaces" };
   }
   const grant = await firstGrantContaining(input, serverId, workspace.projectRootPath);
-  return grant ? { grant } : { reason: "workspace project is outside every grant on that host" };
+  return grant
+    ? { grant, workspace }
+    : { reason: "workspace project is outside every grant on that host" };
 }
 
 async function decideAgentCreate(input: DecideInput, serverId: string): Promise<AutonomyDecision> {
@@ -141,6 +145,15 @@ async function decideOwnedAgent(
   if (lineage !== "descendant") return deny("agent is not a descendant of the Bot");
   const found = await grantForWorkspace(input, serverId, target.workspaceId, false);
   if ("reason" in found) return deny(found.reason);
+  // The agent may have been created with a cwd of its own (an existing workspace plus a cwd);
+  // only the workspace directory is known to belong to the project.
+  const local = serverId === input.resolvers.localServerId;
+  const workspaceRoot = found.workspace.directory;
+  if (
+    !(await isCandidateInGrant({ local, grantDirectory: workspaceRoot, candidate: target.cwd }))
+  ) {
+    return deny("agent runs outside its workspace directory");
+  }
   const base = { grant: found.grant, action, detail: { serverId, agentId: target.id } };
   if (action === "send_agent_prompt") return { allow: true, ...base };
 
@@ -160,8 +173,15 @@ async function decideOwnedAgent(
     // A selected action can be "always allow" (OpenCode, ACP), which outlives this one request.
     return deny("an approval that rewrites input or picks an action is not auto-approved");
   }
-  const verdict = classifyWorkerRequest(pending, target.cwd);
+  const verdict = classifyWorkerRequest(pending, workspaceRoot);
   if (!verdict.allow) return deny(`worker request: ${verdict.reason}`);
+  // The classifier read paths as text. On the Bot's own host, resolve symlinks so a link inside
+  // the worktree that points outside it cannot carry an edit or a read out.
+  for (const candidate of verdict.paths) {
+    if (!(await isCandidateInGrant({ local, grantDirectory: workspaceRoot, candidate }))) {
+      return deny("worker request: a path leaves the worktree");
+    }
+  }
   return {
     allow: true,
     ...base,

@@ -1,15 +1,15 @@
 import nodePath from "node:path";
 
-import { isPathWithin } from "./scope.js";
+import { foldWellKnownAliases, isPathWithin } from "./scope.js";
 
 /**
  * Classifies a worker's pending permission request for auto-approval under a grant.
  *
  * This is an allow-list, not a deny-list: only a short set of edits and commands is ever approved,
- * and everything else prompts the user. A deny scan runs on top for push, deploy, delete and spend
- * words, so an allow-listed command that still names one of them prompts. It is best-effort: the
- * shell is not parsed, so anything with metacharacters prompts instead of being analysed, and a
- * package script the worker edited can still do anything its repo lets it.
+ * and everything else prompts the user. A command is read by a quote-aware tokenizer that accepts
+ * plain words and `&&` between commands, each of which must pass on its own; every other piece of
+ * shell syntax prompts. A deny scan on top turns push, deploy, delete and spend words into a prompt.
+ * It is best-effort: a package script the worker edited can still do anything its repo lets it.
  */
 
 export interface WorkerPermissionRequest {
@@ -17,12 +17,27 @@ export interface WorkerPermissionRequest {
   kind: string;
   input?: Record<string, unknown>;
   detail?: { type: string; command?: string; filePath?: string; cwd?: string };
+  metadata?: Record<string, unknown>;
 }
 
-export type WorkerRequestDecision = { allow: true } | { allow: false; reason: string };
+export type WorkerRequestDecision =
+  | {
+      allow: true;
+      /**
+       * Absolute paths the verdict relied on, judged here by text only. The caller resolves
+       * symlinks on the Bot's own host and requires each to stay inside the worktree.
+       */
+      paths: string[];
+    }
+  | { allow: false; reason: string };
 
-const prompt = (reason: string): WorkerRequestDecision => ({ allow: false, reason });
-const allow: WorkerRequestDecision = { allow: true };
+interface InternalDecision {
+  allow: boolean;
+  reason?: string;
+}
+
+const prompt = (reason: string): InternalDecision => ({ allow: false, reason });
+const allow: InternalDecision = { allow: true };
 
 const DENY_WORDS = new Set([
   "push",
@@ -86,41 +101,87 @@ const DENY_WORDS = new Set([
 
 const DENY_FLAG = /^--?(force|force-with-lease|hard|delete|delete-after|remove|prune|yes|y)$/i;
 
-const SHELL_METACHARACTERS = /[;|&<>`$(){}\\\n\r~]/;
+/** Never accepted outside quotes: expansion, redirection, pipes, subshells, globs, `~`, comments. */
+const FORBIDDEN_UNQUOTED = new Set(";|<>`$(){}\\~*?[]!#\n\r".split(""));
+/** Never accepted inside double quotes: they still expand. */
+const FORBIDDEN_DOUBLE_QUOTED = new Set("$`\\".split(""));
+const MAX_SEGMENTS = 8;
 
 const SCRIPT_NAME = /^(test|lint|typecheck|build|format|check)(:[a-z0-9:_-]+)?$/i;
 const PACKAGE_RUNNERS = new Set(["npm", "pnpm", "yarn", "bun"]);
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 
+/** The worker's worktree, judged by text; every path it accepts is recorded for the caller. */
+interface Scope {
+  root: string;
+  paths: string[];
+  contains(absolute: string): boolean;
+}
+
+function makeScope(root: string): Scope {
+  const folded = foldWellKnownAliases(root);
+  const paths: string[] = [];
+  return {
+    root,
+    paths,
+    contains(absolute) {
+      paths.push(absolute);
+      return isPathWithin(folded, foldWellKnownAliases(absolute));
+    },
+  };
+}
+
 /**
- * Every flag is allow-listed per command, and a flag with `=` or an unknown flag prompts. Flags
- * such as `--output`, `--pre`, `--file`, `--no-index`, `--config` write, run programs or read
- * outside the worktree, so nothing is accepted by default.
+ * Every flag is allow-listed per command. A flag that is not listed, any `--opt=value`, and a value
+ * attached or detached the way git does not accept, all prompt: `--output`, `--pre`, `--file`,
+ * `--no-index`, `--config` write, run programs or read outside the worktree.
  */
 const BUNDLE = /^-[a-zA-Z]+$/;
 const NUMBER_FLAG = /^-\d+$/;
-const GIT_FLAGS: Record<string, ReadonlySet<string>> = {
-  status: new Set(["-s", "--short", "-b", "--branch", "--porcelain"]),
-  diff: new Set([
-    "--stat",
-    "--shortstat",
-    "--name-only",
-    "--name-status",
-    "--cached",
-    "--staged",
-    "--no-color",
-    "-p",
-    "-U",
-  ]),
-  log: new Set(["--oneline", "--stat", "--name-only", "--no-color", "--graph", "-p", "-n"]),
-  show: new Set(["--stat", "--name-only", "--no-color", "-p", "--oneline"]),
-  "ls-files": new Set(["--others", "--cached", "-o", "-c"]),
-  "rev-parse": new Set(["--short", "--abbrev-ref", "--show-toplevel", "--git-dir"]),
-  blame: new Set(["-L", "--no-color"]),
-  add: new Set(["-A", "--all", "-u", "-N"]),
-  commit: new Set(["-m", "--message", "-a", "-am", "--allow-empty"]),
+
+interface FlagSpec {
+  flags: ReadonlySet<string>;
+  /** Flags that take the next token; null accepts any text, a pattern restricts it. */
+  values?: Record<string, RegExp | null>;
+  /** Flags that only exist in the attached form, such as `-U3`. */
+  attached?: readonly RegExp[];
+}
+
+const set = (...items: string[]) => new Set(items);
+const GIT_SPECS: Record<string, FlagSpec> = {
+  status: { flags: set("-s", "--short", "-b", "--branch", "--porcelain") },
+  diff: {
+    flags: set(
+      "--stat",
+      "--shortstat",
+      "--name-only",
+      "--name-status",
+      "--cached",
+      "--staged",
+      "--no-color",
+      "-p",
+    ),
+    attached: [/^-U\d+$/],
+  },
+  log: {
+    flags: set("--oneline", "--stat", "--name-only", "--no-color", "--graph", "-p"),
+    values: { "-n": /^\d+$/ },
+    attached: [/^-U\d+$/],
+  },
+  show: {
+    flags: set("--stat", "--name-only", "--no-color", "-p", "--oneline"),
+    attached: [/^-U\d+$/],
+  },
+  "ls-files": { flags: set("--others", "--cached", "-o", "-c") },
+  "rev-parse": { flags: set("--short", "--abbrev-ref", "--show-toplevel", "--git-dir") },
+  blame: { flags: set("--no-color"), values: { "-L": /^\d+(,\d+)?$/ } },
+  add: { flags: set("-A", "--all", "-u", "-N") },
+  commit: {
+    flags: set("-a", "--allow-empty", "-q", "--quiet"),
+    values: { "-m": null, "-am": null, "--message": null },
+  },
 };
-const GIT_READ = new Set(["status", "diff", "log", "show", "ls-files", "rev-parse", "blame"]);
+const GIT_PATHLESS = new Set(["commit"]);
 const SHORT_FLAG_BANS: Record<string, string> = {
   grep: "ef",
   rg: "efj",
@@ -134,7 +195,7 @@ const SHORT_FLAG_BANS: Record<string, string> = {
   touch: "r",
 };
 const LONG_FLAGS: Record<string, ReadonlySet<string>> = {
-  rg: new Set([
+  rg: set(
     "--files",
     "--ignore-case",
     "--line-number",
@@ -144,8 +205,8 @@ const LONG_FLAGS: Record<string, ReadonlySet<string>> = {
     "--fixed-strings",
     "--no-heading",
     "--hidden",
-  ]),
-  grep: new Set([
+  ),
+  grep: set(
     "--ignore-case",
     "--line-number",
     "--files-with-matches",
@@ -153,51 +214,68 @@ const LONG_FLAGS: Record<string, ReadonlySet<string>> = {
     "--word-regexp",
     "--fixed-strings",
     "--recursive",
-  ]),
-  find: new Set(["-name", "-iname", "-type", "-maxdepth", "-mindepth", "-path"]),
-  ls: new Set(),
-  cat: new Set(),
-  head: new Set(),
-  tail: new Set(),
-  wc: new Set(),
-  mkdir: new Set(),
-  touch: new Set(),
+  ),
+  find: set("-name", "-iname", "-type", "-maxdepth", "-mindepth", "-path"),
+  ls: set(),
+  cat: set(),
+  head: set(),
+  tail: set(),
+  wc: set(),
+  mkdir: set(),
+  touch: set(),
 };
 
-function splitCommand(command: string): string[] | null {
-  if (SHELL_METACHARACTERS.test(command)) return null;
-  const tokens: string[] = [];
+/** Splits on `&&` outside quotes. Null on any other syntax the classifier does not model. */
+function tokenize(command: string): string[][] | null {
+  const segments: string[][] = [];
+  let tokens: string[] = [];
   let current = "";
-  let quote: '"' | "'" | null = null;
   let started = false;
-  for (const char of command) {
+  let quote: '"' | "'" | null = null;
+  const endToken = () => {
+    if (started) tokens.push(current);
+    current = "";
+    started = false;
+  };
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index]!;
     if (quote) {
       if (char === quote) quote = null;
+      else if (quote === '"' && FORBIDDEN_DOUBLE_QUOTED.has(char)) return null;
       else current += char;
     } else if (char === '"' || char === "'") {
       quote = char;
       started = true;
     } else if (char === " " || char === "\t") {
-      if (started) tokens.push(current);
-      current = "";
-      started = false;
+      endToken();
+    } else if (char === "&") {
+      if (command[index + 1] !== "&" || command[index + 2] === "&") return null;
+      endToken();
+      if (tokens.length === 0) return null;
+      segments.push(tokens);
+      tokens = [];
+      index += 1;
+    } else if (FORBIDDEN_UNQUOTED.has(char)) {
+      return null;
     } else {
       current += char;
       started = true;
     }
   }
   if (quote) return null;
-  if (started) tokens.push(current);
-  return tokens;
+  endToken();
+  if (tokens.length === 0) return null;
+  segments.push(tokens);
+  return segments.length <= MAX_SEGMENTS ? segments : null;
 }
 
-function pathInScope(root: string, value: string): boolean {
+function pathInScope(scope: Scope, value: string): boolean {
   if (value.startsWith("-")) return true;
-  return isPathWithin(root, nodePath.resolve(root, value));
+  return scope.contains(nodePath.resolve(scope.root, value));
 }
 
-function allArgsInScope(root: string, args: string[]): boolean {
-  return args.every((arg) => pathInScope(root, arg));
+function allArgsInScope(scope: Scope, args: string[]): boolean {
+  return args.every((arg) => pathInScope(scope, arg));
 }
 
 function denyScan(tokens: string[]): string | null {
@@ -211,22 +289,15 @@ function denyScan(tokens: string[]): string | null {
       skipNext = true;
       continue;
     }
-    const lowered = token.toLowerCase();
-    if (DENY_WORDS.has(lowered) || DENY_FLAG.test(token)) return token;
+    if (DENY_WORDS.has(token.toLowerCase()) || DENY_FLAG.test(token)) return token;
   }
   return null;
 }
 
-/** Splits flags from positionals; returns null when a flag is not allow-listed. Values of -m skip. */
+/** Splits flags from positionals; null when a flag is not allow-listed. */
 function parseArgs(
   args: string[],
-  input: {
-    allowed: ReadonlySet<string> | undefined;
-    bannedShortLetters: string;
-    /** Short bundles like `-rn` (never for find, whose `-exec` looks like one). */
-    bundles?: boolean;
-    valueFlags?: ReadonlySet<string>;
-  },
+  input: FlagSpec & { bannedShortLetters?: string; bundles?: boolean },
 ): string[] | null {
   const positionals: string[] = [];
   let afterDoubleDash = false;
@@ -236,8 +307,13 @@ function parseArgs(
       positionals.push(arg);
     } else if (arg === "--") {
       afterDoubleDash = true;
-    } else if (input.allowed?.has(arg)) {
-      if (input.valueFlags?.has(arg)) index += 1;
+    } else if (input.values && arg in input.values) {
+      const pattern = input.values[arg];
+      const value = args[index + 1];
+      if (value === undefined || (pattern && !pattern.test(value))) return null;
+      index += 1;
+    } else if (input.flags.has(arg) || input.attached?.some((pattern) => pattern.test(arg))) {
+      continue;
     } else if (NUMBER_FLAG.test(arg)) {
       continue;
     } else if (
@@ -246,7 +322,7 @@ function parseArgs(
       !arg
         .slice(1)
         .split("")
-        .some((letter) => input.bannedShortLetters.includes(letter))
+        .some((letter) => (input.bannedShortLetters ?? "").includes(letter))
     ) {
       continue;
     } else {
@@ -256,7 +332,7 @@ function parseArgs(
   return positionals;
 }
 
-function classifyGit(tokens: string[], root: string): WorkerRequestDecision {
+function classifyGit(tokens: string[], scope: Scope): InternalDecision {
   const sub = tokens[1];
   if (!sub || sub.startsWith("-")) return prompt("git global options are not auto-approved");
   const rest = tokens.slice(2);
@@ -265,71 +341,107 @@ function classifyGit(tokens: string[], root: string): WorkerRequestDecision {
     if (rest.length === 2 && rest[0] === createFlag && !rest[1]!.startsWith("-")) return allow;
     return prompt("only creating a new branch is auto-approved");
   }
-  const flags = GIT_FLAGS[sub];
-  if (!flags) return prompt(`git ${sub} is not auto-approved`);
-  const valueFlags = new Set(["-m", "-am", "--message", "-n", "-U", "-L"]);
-  const positionals = parseArgs(rest, { allowed: flags, bannedShortLetters: "", valueFlags });
+  const spec = GIT_SPECS[sub];
+  if (!spec) return prompt(`git ${sub} is not auto-approved`);
+  const positionals = parseArgs(rest, spec);
   if (!positionals) return prompt(`git ${sub} flag is not auto-approved`);
-  if (sub === "commit" && positionals.length > 0) return prompt("git commit takes no paths");
-  if (sub !== "commit" && !allArgsInScope(root, positionals)) {
-    return prompt("path outside the worktree");
+  if (GIT_PATHLESS.has(sub)) {
+    return positionals.length === 0 ? allow : prompt(`git ${sub} takes no paths`);
   }
-  return GIT_READ.has(sub) || sub === "add" || sub === "commit" ? allow : prompt("not allowed");
+  return allArgsInScope(scope, positionals) ? allow : prompt("path outside the worktree");
 }
 
-function classifyPackageRunner(tokens: string[]): WorkerRequestDecision {
+function classifyPackageRunner(tokens: string[]): InternalDecision {
   const sub = tokens[1];
-  if (tokens.length === 2 && (sub === "test" || sub === "t")) return allow;
-  if (tokens.length === 3 && sub === "run" && SCRIPT_NAME.test(tokens[2]!)) return allow;
-  if (tokens[0] === "yarn" && tokens.length === 2 && sub && SCRIPT_NAME.test(sub)) return allow;
-  return prompt(`${tokens[0]} ${sub ?? ""} is not auto-approved with these arguments`);
+  let script: string | undefined;
+  if (sub === "run") script = tokens[2];
+  else if (tokens[0] === "yarn") script = sub;
+  const bare = tokens.length === 2 && (sub === "test" || sub === "t");
+  const named =
+    script !== undefined && SCRIPT_NAME.test(script) && tokens.length === (sub === "run" ? 3 : 2);
+  if (!bare && !named) {
+    return prompt(`${tokens[0]} ${sub ?? ""} is not auto-approved with these arguments`);
+  }
+  // build:deploy and test:publish are still a deploy and a publish.
+  const hit = script
+    ?.toLowerCase()
+    .split(/[:_-]/)
+    .find((part) => DENY_WORDS.has(part));
+  return hit ? prompt(`script name mentions "${hit}"`) : allow;
 }
 
-function classifyVitest(args: string[], root: string): WorkerRequestDecision {
+function classifyVitest(args: string[], scope: Scope): InternalDecision {
   // Positional test paths only: no config, reporter or plugin flags that load other code.
   if (args[0] !== "vitest" || args[1] !== "run") return prompt("npx is not auto-approved");
   const rest = args.slice(2);
-  return rest.every((arg) => !arg.startsWith("-")) && allArgsInScope(root, rest)
+  return rest.every((arg) => !arg.startsWith("-")) && allArgsInScope(scope, rest)
     ? allow
     : prompt("vitest arguments are not auto-approved");
 }
 
-function classifyFileUtility(program: string, args: string[], root: string): WorkerRequestDecision {
+function classifyFileUtility(program: string, args: string[], scope: Scope): InternalDecision {
   const positionals = parseArgs(args, {
-    allowed: LONG_FLAGS[program],
-    bannedShortLetters: SHORT_FLAG_BANS[program]!,
+    flags: LONG_FLAGS[program]!,
+    values:
+      program === "find"
+        ? Object.fromEntries([...LONG_FLAGS.find!].map((flag) => [flag, null]))
+        : undefined,
+    bannedShortLetters: SHORT_FLAG_BANS[program],
     bundles: program !== "find",
-    valueFlags: program === "find" ? LONG_FLAGS.find : undefined,
   });
   if (!positionals) return prompt(`${program} flag is not auto-approved`);
   // The first operand of grep and rg is the pattern, unless rg only lists files.
   const hasPattern = (program === "grep" || program === "rg") && !args.includes("--files");
-  return allArgsInScope(root, hasPattern ? positionals.slice(1) : positionals)
+  return allArgsInScope(scope, hasPattern ? positionals.slice(1) : positionals)
     ? allow
     : prompt("path outside the worktree");
 }
 
-export function classifyBashCommand(command: string, root: string): WorkerRequestDecision {
-  const tokens = splitCommand(command);
-  if (!tokens || tokens.length === 0) return prompt("command uses shell syntax");
+function classifySegment(tokens: string[], scope: Scope): InternalDecision {
   const program = tokens[0]!;
   if (!/^[a-z][a-z0-9_-]*$/.test(program)) return prompt("command is not a plain program name");
   const denied = denyScan(tokens);
   if (denied) return prompt(`"${denied}" is outside the grant`);
   const args = tokens.slice(1);
-  if (program === "git") return classifyGit(tokens, root);
+  if (program === "git") return classifyGit(tokens, scope);
   if (PACKAGE_RUNNERS.has(program)) return classifyPackageRunner(tokens);
-  if (program === "npx") return classifyVitest(args, root);
+  if (program === "npx") return classifyVitest(args, scope);
   if (program === "pwd") return args.length === 0 ? allow : prompt("pwd takes no arguments");
-  if (program in SHORT_FLAG_BANS) return classifyFileUtility(program, args, root);
+  if (program in SHORT_FLAG_BANS) return classifyFileUtility(program, args, scope);
   return prompt(`${program} is not auto-approved`);
 }
 
-function editPath(request: WorkerPermissionRequest): string | null {
-  const detailPath = request.detail?.filePath;
-  if (typeof detailPath === "string") return detailPath;
-  const inputPath = request.input?.file_path ?? request.input?.path ?? request.input?.notebook_path;
-  return typeof inputPath === "string" ? inputPath : null;
+function classifyBashCommand_(command: string, scope: Scope): InternalDecision {
+  const segments = tokenize(command);
+  if (!segments) return prompt("command uses shell syntax");
+  for (const tokens of segments) {
+    const verdict = classifySegment(tokens, scope);
+    if (!verdict.allow) return verdict;
+  }
+  return allow;
+}
+
+function finish(verdict: InternalDecision, scope: Scope): WorkerRequestDecision {
+  return verdict.allow
+    ? { allow: true, paths: scope.paths }
+    : { allow: false, reason: verdict.reason ?? "not auto-approved" };
+}
+
+export function classifyBashCommand(command: string, root: string): WorkerRequestDecision {
+  const scope = makeScope(root);
+  return finish(classifyBashCommand_(command, scope), scope);
+}
+
+function editPaths(request: WorkerPermissionRequest): string[] {
+  const candidates = [
+    request.input?.file_path,
+    request.input?.path,
+    request.input?.notebook_path,
+    request.detail?.filePath,
+  ];
+  return candidates.filter(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
 }
 
 function requestCwd(request: WorkerPermissionRequest): string | null {
@@ -337,33 +449,49 @@ function requestCwd(request: WorkerPermissionRequest): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-/** `root` is the worker's working directory (its worktree). */
-export function classifyWorkerRequest(
-  request: WorkerPermissionRequest,
-  root: string,
-): WorkerRequestDecision {
+/** ACP can map a plain "allow" to allow_always when no allow_once option is offered. */
+function offersOnlyPersistentApproval(request: WorkerPermissionRequest): boolean {
+  const options = request.metadata?.options;
+  if (!Array.isArray(options)) return false;
+  return !options.some((option) => (option as { kind?: unknown } | null)?.kind === "allow_once");
+}
+
+function classifyRequest(request: WorkerPermissionRequest, scope: Scope): InternalDecision {
   if (request.kind !== "tool") return prompt(`${request.kind} requests always prompt`);
+  if (offersOnlyPersistentApproval(request))
+    return prompt("the provider offers no one-time approval");
   const cwd = requestCwd(request);
-  if (cwd !== null && !isPathWithin(root, nodePath.resolve(root, cwd))) {
+  if (cwd !== null && !scope.contains(nodePath.resolve(scope.root, cwd))) {
     return prompt("command runs outside the worktree");
   }
-  const isShell = request.name === "Bash" || request.detail?.type === "shell";
-  if (isShell) {
+  if (request.name === "Bash" || request.detail?.type === "shell") {
     const command = request.detail?.command ?? request.input?.command;
     if (typeof command !== "string") return prompt("no command to classify");
-    return classifyBashCommand(command, root);
+    return classifyBashCommand_(command, scope);
   }
   // Only Claude's single-file edit tools: another provider's patch request lists several files and
   // its detail carries only the first, so it cannot be checked and prompts.
   if (EDIT_TOOLS.has(request.name)) {
-    const target = editPath(request);
-    if (!target) return prompt("no path to classify");
-    const resolved = nodePath.resolve(root, target);
-    if (!isPathWithin(root, resolved)) return prompt("edit outside the worktree");
-    const relative = nodePath.relative(root, resolved).split(nodePath.sep);
-    if (relative.some((segment) => segment.toLowerCase() === ".git"))
-      return prompt("edit inside .git");
+    const paths = editPaths(request);
+    if (paths.length === 0) return prompt("no path to classify");
+    // Every field that could be the one the provider writes must be inside the worktree.
+    for (const target of paths) {
+      const resolved = nodePath.resolve(scope.root, target);
+      if (!scope.contains(resolved)) return prompt("edit outside the worktree");
+      const relative = nodePath.relative(scope.root, resolved).split(nodePath.sep);
+      if (relative.some((segment) => segment.toLowerCase() === ".git"))
+        return prompt("edit inside .git");
+    }
     return allow;
   }
   return prompt(`${request.name} is not auto-approved`);
+}
+
+/** `root` is the worker's workspace directory. */
+export function classifyWorkerRequest(
+  request: WorkerPermissionRequest,
+  root: string,
+): WorkerRequestDecision {
+  const scope = makeScope(root);
+  return finish(classifyRequest(request, scope), scope);
 }
