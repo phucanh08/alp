@@ -14,7 +14,7 @@ export function buildBotMetadata(): Record<string, JsonValue> {
   return { [BOT_METADATA_KEY]: BOT_METADATA_VALUE };
 }
 
-function isBotAgent(agent: Agent): boolean {
+export function isBotAgent(agent: Agent): boolean {
   return agent.metadata?.[BOT_METADATA_KEY] === BOT_METADATA_VALUE && !agent.archivedAt;
 }
 

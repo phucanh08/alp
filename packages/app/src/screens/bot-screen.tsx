@@ -9,6 +9,7 @@ import {
   type ReactElement,
 } from "react";
 import { ScrollView, View } from "react-native";
+import { useShallow } from "zustand/shallow";
 import { useIsFocused } from "expo-router/react-navigation";
 import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
@@ -30,6 +31,9 @@ import {
 import type { BotCopy } from "@/bot/bot-copy";
 import { useBotCopy } from "@/bot/use-bot-copy";
 import { useBotHostSync } from "@/bot/use-bot-host-sync";
+import { selectNeedsYouRows, type NeedsYouRow } from "@/bot/bot-needs-you";
+import { NeedsYouSection } from "@/components/bot/needs-you-section";
+import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { saveBotProfileToHost } from "@/bot/save-bot-profile";
 import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
@@ -81,6 +85,32 @@ function useHostAvailability(): BotHostAvailability[] {
   );
 }
 
+type SessionsSnapshot = Parameters<typeof selectNeedsYouRows>[0]["sessions"];
+
+/** The agents on every host that wait for the user, from the data the session store already holds. */
+function useNeedsYouRows(copy: BotCopy): NeedsYouRow[] {
+  const hosts = useHosts();
+  const sessions = useSessionStore(
+    useShallow((state) => {
+      const result: Record<string, SessionsSnapshot[string]> = {};
+      for (const [serverId, session] of Object.entries(state.sessions)) {
+        result[serverId] = { agents: session.agents, workspaces: session.workspaces };
+      }
+      return result;
+    }),
+  );
+  const untitled = copy.needsYou.untitled;
+  return useMemo(
+    () =>
+      selectNeedsYouRows({
+        sessions,
+        hostLabels: new Map(hosts.map((host) => [host.serverId, host.label])),
+        untitled,
+      }),
+    [hosts, sessions, untitled],
+  );
+}
+
 export function BotScreen(): ReactElement {
   const isFocused = useIsFocused();
   if (!isFocused) return <View style={styles.container} />;
@@ -104,6 +134,14 @@ function BotScreenContent(): ReactElement {
   const handleCreated = useCallback((ref: BotAgentRef) => {
     setCleared(false);
     setCreated(ref);
+  }, []);
+  const needsYouRows = useNeedsYouRows(copy);
+  const openNeedsYou = useCallback((row: NeedsYouRow) => {
+    navigateToAgent({
+      serverId: row.serverId,
+      agentId: row.agentId,
+      ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
+    });
   }, []);
   const embedComposer = useMemo(
     () => ({
@@ -139,6 +177,7 @@ function BotScreenContent(): ReactElement {
   return (
     <View style={styles.container} testID="bot-screen">
       <MenuHeader title={name ?? copy.title} />
+      <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openNeedsYou} />
       {body}
     </View>
   );

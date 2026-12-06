@@ -38,6 +38,18 @@ export interface BotCopy {
   starting: string;
   /** Shown after `/clear`: the conversation is gone, the memory is not. */
   cleared: string;
+  /** The "Needs you" list at the top of the Bot screen. */
+  needsYou: {
+    title: string;
+    untitled: string;
+    reasonPermission: string;
+    reasonError: string;
+    reasonFinished: string;
+    showAll: (count: number) => string;
+    showLess: string;
+    expand: string;
+    collapse: string;
+  };
 }
 
 const MAX = BOT_NAME_MAX_LENGTH;
@@ -74,6 +86,17 @@ const en: BotCopy = {
   startFailed: (message) => `I couldn't start: ${message}`,
   starting: "Getting ready…",
   cleared: "Conversation cleared. I still remember everything you've told me.",
+  needsYou: {
+    title: "Needs you",
+    untitled: "Untitled agent",
+    reasonPermission: "Waiting for permission",
+    reasonError: "Error",
+    reasonFinished: "Done",
+    showAll: (count) => `Show all (${count})`,
+    showLess: "Show less",
+    expand: "Show the list",
+    collapse: "Hide the list",
+  },
 };
 
 const vi: BotCopy = {
@@ -110,6 +133,17 @@ const vi: BotCopy = {
   startFailed: (message) => `Mình chưa khởi động được: ${message}`,
   starting: "Đang chuẩn bị…",
   cleared: "Đã xóa cuộc trò chuyện. Mình vẫn nhớ những gì bạn đã kể.",
+  needsYou: {
+    title: "Cần anh",
+    untitled: "Agent chưa đặt tên",
+    reasonPermission: "Chờ cấp quyền",
+    reasonError: "Lỗi",
+    reasonFinished: "Đã xong",
+    showAll: (count) => `Xem tất cả (${count})`,
+    showLess: "Thu gọn",
+    expand: "Mở danh sách",
+    collapse: "Ẩn danh sách",
+  },
 };
 
 const es: BotCopy = {
@@ -146,6 +180,17 @@ const es: BotCopy = {
   startFailed: (message) => `No pude arrancar: ${message}`,
   starting: "Preparándome…",
   cleared: "Conversación borrada. Sigo recordando todo lo que me has contado.",
+  needsYou: {
+    title: "Te necesitan",
+    untitled: "Agente sin título",
+    reasonPermission: "Esperando permiso",
+    reasonError: "Error",
+    reasonFinished: "Terminado",
+    showAll: (count) => `Ver todo (${count})`,
+    showLess: "Ver menos",
+    expand: "Mostrar la lista",
+    collapse: "Ocultar la lista",
+  },
 };
 
 const fr: BotCopy = {
@@ -185,6 +230,17 @@ const fr: BotCopy = {
   startFailed: (message) => `Je n'ai pas pu démarrer : ${message}`,
   starting: "Préparation…",
   cleared: "Conversation effacée. Je me souviens toujours de tout ce que vous m'avez dit.",
+  needsYou: {
+    title: "Besoin de vous",
+    untitled: "Agent sans titre",
+    reasonPermission: "En attente d'autorisation",
+    reasonError: "Erreur",
+    reasonFinished: "Terminé",
+    showAll: (count) => `Tout afficher (${count})`,
+    showLess: "Afficher moins",
+    expand: "Afficher la liste",
+    collapse: "Masquer la liste",
+  },
 };
 
 const ptBR: BotCopy = {
@@ -222,6 +278,17 @@ const ptBR: BotCopy = {
   startFailed: (message) => `Não consegui iniciar: ${message}`,
   starting: "Preparando…",
   cleared: "Conversa limpa. Eu ainda lembro de tudo o que você me contou.",
+  needsYou: {
+    title: "Precisam de você",
+    untitled: "Agente sem título",
+    reasonPermission: "Aguardando permissão",
+    reasonError: "Erro",
+    reasonFinished: "Concluído",
+    showAll: (count) => `Ver tudo (${count})`,
+    showLess: "Ver menos",
+    expand: "Mostrar a lista",
+    collapse: "Ocultar a lista",
+  },
 };
 
 const ru: BotCopy = {
@@ -258,6 +325,17 @@ const ru: BotCopy = {
   startFailed: (message) => `Не удалось запуститься: ${message}`,
   starting: "Готовлюсь…",
   cleared: "Разговор очищен. Я по-прежнему помню всё, что вы мне рассказали.",
+  needsYou: {
+    title: "Нужны вы",
+    untitled: "Агент без названия",
+    reasonPermission: "Ждёт разрешения",
+    reasonError: "Ошибка",
+    reasonFinished: "Готово",
+    showAll: (count) => `Показать все (${count})`,
+    showLess: "Свернуть",
+    expand: "Показать список",
+    collapse: "Скрыть список",
+  },
 };
 
 const zhCN: BotCopy = {
@@ -291,6 +369,17 @@ const zhCN: BotCopy = {
   startFailed: (message) => `我没能启动：${message}`,
   starting: "准备中…",
   cleared: "对话已清除。你告诉过我的一切我都还记得。",
+  needsYou: {
+    title: "需要你",
+    untitled: "未命名智能体",
+    reasonPermission: "等待授权",
+    reasonError: "出错",
+    reasonFinished: "已完成",
+    showAll: (count) => `显示全部（${count}）`,
+    showLess: "收起",
+    expand: "展开列表",
+    collapse: "隐藏列表",
+  },
 };
 
 const ja: BotCopy = {
@@ -326,6 +415,17 @@ const ja: BotCopy = {
   startFailed: (message) => `起動できませんでした: ${message}`,
   starting: "準備中…",
   cleared: "会話を消去しました。教えてもらったことはちゃんと覚えています。",
+  needsYou: {
+    title: "あなたの確認待ち",
+    untitled: "名前のないエージェント",
+    reasonPermission: "許可待ち",
+    reasonError: "エラー",
+    reasonFinished: "完了",
+    showAll: (count) => `すべて表示（${count}）`,
+    showLess: "一部のみ表示",
+    expand: "一覧を表示",
+    collapse: "一覧を隠す",
+  },
 };
 
 const ko: BotCopy = {
@@ -361,6 +461,17 @@ const ko: BotCopy = {
   startFailed: (message) => `시작하지 못했어요: ${message}`,
   starting: "준비 중…",
   cleared: "대화를 지웠어요. 알려주신 내용은 계속 기억하고 있어요.",
+  needsYou: {
+    title: "확인이 필요해요",
+    untitled: "이름 없는 에이전트",
+    reasonPermission: "권한 대기 중",
+    reasonError: "오류",
+    reasonFinished: "완료",
+    showAll: (count) => `모두 보기 (${count})`,
+    showLess: "간단히 보기",
+    expand: "목록 보기",
+    collapse: "목록 숨기기",
+  },
 };
 
 const ar: BotCopy = {
@@ -394,6 +505,17 @@ const ar: BotCopy = {
   startFailed: (message) => `تعذّر البدء: ${message}`,
   starting: "جارٍ التحضير…",
   cleared: "تم مسح المحادثة. ما زلت أتذكر كل ما أخبرتني به.",
+  needsYou: {
+    title: "بحاجة إليك",
+    untitled: "وكيل بلا عنوان",
+    reasonPermission: "بانتظار الإذن",
+    reasonError: "خطأ",
+    reasonFinished: "اكتمل",
+    showAll: (count) => `عرض الكل (${count})`,
+    showLess: "عرض أقل",
+    expand: "إظهار القائمة",
+    collapse: "إخفاء القائمة",
+  },
 };
 
 const COPY: Record<BotLocale, BotCopy> = {
