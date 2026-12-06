@@ -58,6 +58,8 @@ Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, 
 
 `create_worker` and every workflow agent go through the same `assertWithinCeiling` as `create_agent`, so a Worker cannot be more permissive than its creator. A Main in `default` mode cannot create a Worker whose agent mode maps to `auto` (Claude) or `auto-review` (Codex). Start Main in a mode at least as permissive as the Workers you want.
 
+The Bot ([bot.md](bot.md#delegation)) is an agent that gets the Main instructions by default. It creates project workers with `create_workspace` and `create_agent` rather than `create_worker`, which only places a Worker in the caller's own workspace.
+
 ## Version drift
 
 The daemon reports `server_info.features.utracode`. A client that surfaces UtraCode must check it and tell the user to update the host when it is absent; it never falls back. The host settings page does exactly that.

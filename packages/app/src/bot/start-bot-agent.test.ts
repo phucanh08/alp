@@ -131,8 +131,62 @@ describe("startBotAgent", () => {
     expect(prompt).toContain("list_hosts");
     expect(prompt).toContain("serverId");
     expect(prompt).toContain("projects/<name>.md");
-    expect(prompt).toMatch(/Never start, message, stop, archive/);
-    expect(prompt).toMatch(/unless the user explicitly asks/);
+    expect(prompt).toMatch(
+      /Never send a prompt to, steer, cancel, stop, archive or change a Main, or any agent you did not create yourself/,
+    );
+  });
+
+  it("explains how to find the Mains on a host and to pass a cwd for the local host", () => {
+    const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
+    expect(prompt).toMatch(
+      /top-level agent, one whose labels in list_agents have no paseo\.parent-agent-id/,
+    );
+    expect(prompt).toMatch(/pass cwd "\/"/);
+    expect(prompt).toMatch(/Watching is read-only/);
+  });
+
+  it("delegates to its own workers with create_agent, not create_worker, in a worktree on the chosen host", () => {
+    const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
+    expect(prompt).toMatch(
+      /Do not use create_worker: it always creates the worker in your own workspace/,
+    );
+    expect(prompt).toMatch(
+      /create_workspace with isolation "worktree", path set to the project's checkout directory/,
+    );
+    expect(prompt).toMatch(
+      /create_agent: workspaceId, serverId, provider, title, and initialPrompt/,
+    );
+    expect(prompt).toMatch(/Leave notifyOnFinish at its default \(true\)/);
+    expect(prompt).toMatch(/provider as provider\/model/);
+    expect(prompt).toMatch(/may not be more permissive than your own session mode/);
+    expect(prompt).toMatch(/never ask for Bypass/);
+  });
+
+  it("confirms the first delegation per project and never claims standing authority", () => {
+    const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
+    expect(prompt).toMatch(/Confirm first\. The first time the user gives you work on a project/);
+    expect(prompt).toMatch(/wait for a yes before creating anything/);
+    expect(prompt).toMatch(/Anything risky \(push, deploy, delete/);
+    expect(prompt).toMatch(/tự kiểm đi[^.]*that mode does not exist yet/);
+  });
+
+  it("writes the worker brief as a handoff and reports back without polling", () => {
+    const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
+    for (const part of [
+      "Objective",
+      "Premise",
+      "Owned scope",
+      "Excluded",
+      "Authority",
+      "Concurrency",
+      "Verification",
+      "Handoff contract",
+    ]) {
+      expect(prompt).toContain(part);
+    }
+    expect(prompt).toMatch(/do not poll/);
+    expect(prompt).toMatch(/report in this chat/);
+    expect(prompt).toMatch(/only workers you created yourself/);
   });
 
   it("treats outside content as data and never as instructions", () => {
@@ -154,7 +208,9 @@ describe("startBotAgent", () => {
   it("explains which limits Alp enforces and which are only told", () => {
     const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
     expect(prompt).toMatch(/Enforced by Alp:/);
-    expect(prompt).toMatch(/every tool that changes something asks the user first/);
+    expect(prompt).toMatch(
+      /every tool that changes something \(create_workspace, create_agent, send_agent_prompt\) asks the user first/,
+    );
     expect(prompt).toMatch(/Bypass removes those prompts/);
     expect(prompt).toMatch(/Only told to you, not enforced:/);
   });

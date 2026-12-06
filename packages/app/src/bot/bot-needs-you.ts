@@ -19,7 +19,7 @@ export interface NeedsYouRow {
   reason: NeedsYouReason;
 }
 
-interface NeedsYouSession {
+export interface NeedsYouSession {
   agents: ReadonlyMap<string, Agent>;
   workspaces: ReadonlyMap<string, WorkspaceDescriptor>;
 }
@@ -35,7 +35,7 @@ function resolveReason(agent: Agent): NeedsYouReason | null {
   return null;
 }
 
-function describeWorkspace(workspace: WorkspaceDescriptor | undefined): string | null {
+export function describeWorkspace(workspace: WorkspaceDescriptor | undefined): string | null {
   if (!workspace) return null;
   const project = workspace.projectCustomName?.trim() || workspace.projectDisplayName;
   const name = workspace.name.trim();

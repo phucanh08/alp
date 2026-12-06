@@ -50,6 +50,19 @@ export interface BotCopy {
     expand: string;
     collapse: string;
   };
+  /** The "Working" list: workers the Bot started, under "Needs you". */
+  working: {
+    title: string;
+    untitled: string;
+    statusWaiting: string;
+    statusRunning: string;
+    statusDone: string;
+    statusError: string;
+    showAll: (count: number) => string;
+    showLess: string;
+    expand: string;
+    collapse: string;
+  };
 }
 
 const MAX = BOT_NAME_MAX_LENGTH;
@@ -97,6 +110,18 @@ const en: BotCopy = {
     expand: "Show the list",
     collapse: "Hide the list",
   },
+  working: {
+    title: "Working",
+    untitled: "Untitled worker",
+    statusWaiting: "Waiting for you",
+    statusRunning: "Running",
+    statusDone: "Done",
+    statusError: "Error",
+    showAll: (count) => `Show all (${count})`,
+    showLess: "Show less",
+    expand: "Show the list",
+    collapse: "Hide the list",
+  },
 };
 
 const vi: BotCopy = {
@@ -139,6 +164,18 @@ const vi: BotCopy = {
     reasonPermission: "Chờ cấp quyền",
     reasonError: "Lỗi",
     reasonFinished: "Đã xong",
+    showAll: (count) => `Xem tất cả (${count})`,
+    showLess: "Thu gọn",
+    expand: "Mở danh sách",
+    collapse: "Ẩn danh sách",
+  },
+  working: {
+    title: "Đang làm",
+    untitled: "Worker chưa đặt tên",
+    statusWaiting: "Chờ anh",
+    statusRunning: "Đang chạy",
+    statusDone: "Đã xong",
+    statusError: "Lỗi",
     showAll: (count) => `Xem tất cả (${count})`,
     showLess: "Thu gọn",
     expand: "Mở danh sách",

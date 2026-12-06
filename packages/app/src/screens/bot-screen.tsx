@@ -30,8 +30,11 @@ import {
 import type { BotCopy } from "@/bot/bot-copy";
 import { useBotCopy } from "@/bot/use-bot-copy";
 import { useBotHostSync } from "@/bot/use-bot-host-sync";
-import { selectNeedsYouRows, type NeedsYouRow } from "@/bot/bot-needs-you";
+import type { NeedsYouRow } from "@/bot/bot-needs-you";
+import type { WorkingRow } from "@/bot/bot-working";
+import { useNeedsYouRows, useWorkingRows } from "@/bot/use-bot-rows";
 import { NeedsYouSection } from "@/components/bot/needs-you-section";
+import { WorkingSection } from "@/components/bot/working-section";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { saveBotProfileToHost } from "@/bot/save-bot-profile";
 import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
@@ -84,26 +87,6 @@ function useHostAvailability(): BotHostAvailability[] {
   );
 }
 
-type SessionsSnapshot = Parameters<typeof selectNeedsYouRows>[0]["sessions"];
-
-/** The agents on every host that wait for the user, from the data the session store already holds. */
-function useNeedsYouRows(copy: BotCopy): NeedsYouRow[] {
-  const hosts = useHosts();
-  // Select the store's own record: a selector that builds new per-host objects never compares
-  // equal (even under useShallow) and loops the render.
-  const sessions: SessionsSnapshot = useSessionStore((state) => state.sessions);
-  const untitled = copy.needsYou.untitled;
-  return useMemo(
-    () =>
-      selectNeedsYouRows({
-        sessions,
-        hostLabels: new Map(hosts.map((host) => [host.serverId, host.label])),
-        untitled,
-      }),
-    [hosts, sessions, untitled],
-  );
-}
-
 export function BotScreen(): ReactElement {
   const isFocused = useIsFocused();
   if (!isFocused) return <View style={styles.container} />;
@@ -129,7 +112,8 @@ function BotScreenContent(): ReactElement {
     setCreated(ref);
   }, []);
   const needsYouRows = useNeedsYouRows(copy);
-  const openNeedsYou = useCallback((row: NeedsYouRow) => {
+  const workingRows = useWorkingRows(copy);
+  const openAgentRow = useCallback((row: NeedsYouRow | WorkingRow) => {
     navigateToAgent({
       serverId: row.serverId,
       agentId: row.agentId,
@@ -170,7 +154,8 @@ function BotScreenContent(): ReactElement {
   return (
     <View style={styles.container} testID="bot-screen">
       <MenuHeader title={name ?? copy.title} />
-      <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openNeedsYou} />
+      <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openAgentRow} />
+      <WorkingSection rows={workingRows} copy={copy.working} onOpen={openAgentRow} />
       {body}
     </View>
   );
