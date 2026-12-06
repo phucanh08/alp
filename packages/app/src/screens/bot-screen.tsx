@@ -9,7 +9,6 @@ import {
   type ReactElement,
 } from "react";
 import { ScrollView, View } from "react-native";
-import { useShallow } from "zustand/shallow";
 import { useIsFocused } from "expo-router/react-navigation";
 import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
@@ -90,15 +89,9 @@ type SessionsSnapshot = Parameters<typeof selectNeedsYouRows>[0]["sessions"];
 /** The agents on every host that wait for the user, from the data the session store already holds. */
 function useNeedsYouRows(copy: BotCopy): NeedsYouRow[] {
   const hosts = useHosts();
-  const sessions = useSessionStore(
-    useShallow((state) => {
-      const result: Record<string, SessionsSnapshot[string]> = {};
-      for (const [serverId, session] of Object.entries(state.sessions)) {
-        result[serverId] = { agents: session.agents, workspaces: session.workspaces };
-      }
-      return result;
-    }),
-  );
+  // Select the store's own record: a selector that builds new per-host objects never compares
+  // equal (even under useShallow) and loops the render.
+  const sessions: SessionsSnapshot = useSessionStore((state) => state.sessions);
   const untitled = copy.needsYou.untitled;
   return useMemo(
     () =>
