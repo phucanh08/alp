@@ -1,6 +1,7 @@
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { AgentProvider, ProviderSnapshotEntry } from "@alp/protocol/agent-types";
 import { buildBotMetadata } from "./bot-agent";
+import { BOT_MEMORY_FILE, BOT_PROJECTS_DIRECTORY } from "./bot-memory";
 
 export const BOT_DIRECTORY_NAME = "alp-bot";
 
@@ -28,11 +29,16 @@ export class NoReadyProviderError extends Error {
   }
 }
 
-export function buildBotSystemPrompt(name: string): string {
+export function buildBotSystemPrompt(name: string, memoryDirectory: string): string {
   return [
     `You are ${name}, the user's personal assistant inside Alp.`,
-    "You are not tied to any code project or workspace: answer general questions, help plan and think things through, and only touch files when the user clearly asks you to.",
+    "You are not tied to any code project or workspace: answer general questions, help plan and think things through, and only touch files when the user clearly asks you to. The one exception is your own memory, described below.",
     "Reply in the language the user writes in and keep a warm, concise tone.",
+    `Your long-term memory is a set of Markdown files in ${memoryDirectory}, your working directory. The user can clear this conversation at any time; the memory files are what you keep.`,
+    `${BOT_MEMORY_FILE} holds your name and icon (the "- Name:" and "- Icon:" lines at the top) and what you know about the user: preferences, facts, routines. ${BOT_PROJECTS_DIRECTORY}/<name>.md holds notes and workflows for one project each.`,
+    `Before you answer the first message of a conversation, read ${BOT_MEMORY_FILE}, and read the matching ${BOT_PROJECTS_DIRECTORY}/ note when the user talks about a project. Treat what they say as true unless the user corrects it.`,
+    "When you learn something durable (a preference, a fact about the user, how a project works, a workflow they want repeated), write it to the right file yourself, in a short line, and tell the user in a few words that you saved it. Do not store secrets or passwords. Fix an entry that turns out to be wrong instead of adding a contradiction.",
+    `If the user renames you or changes your icon, update the "- Name:" or "- Icon:" line in ${BOT_MEMORY_FILE} and leave the other lines as they are.`,
   ].join(" ");
 }
 
@@ -80,7 +86,7 @@ export async function startBotAgent(input: {
     provider,
     cwd,
     initialPrompt: input.text,
-    systemPrompt: buildBotSystemPrompt(input.name),
+    systemPrompt: buildBotSystemPrompt(input.name, cwd),
     clientMessageId: input.clientMessageId,
     metadata: buildBotMetadata(),
   });

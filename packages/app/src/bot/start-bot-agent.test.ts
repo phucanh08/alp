@@ -114,6 +114,12 @@ describe("startBotAgent", () => {
       clientMessageId: "m1",
     });
     expect(request.systemPrompt).toContain("Mia");
+    // The Bot is told where its memory is and to read and update it, whichever provider runs it.
+    expect(request.systemPrompt).toContain("/home/u/alp-bot");
+    expect(request.systemPrompt).toContain("MEMORY.md");
+    expect(request.systemPrompt).toContain("projects/<name>.md");
+    expect(request.systemPrompt).toMatch(/read MEMORY\.md/);
+    expect(request.systemPrompt).toMatch(/write it to the right file yourself/);
     expect(request.metadata).toHaveProperty([BOT_METADATA_KEY]);
   });
 

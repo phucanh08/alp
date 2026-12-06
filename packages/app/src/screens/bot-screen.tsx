@@ -22,13 +22,15 @@ import { FilePanelLoading } from "@/file-panels/loading";
 import { useAddHost } from "@/hosts/add-host";
 import { findBotAgent } from "@/bot/bot-agent";
 import {
-  buildBotLines,
+  buildBotScreenLines,
   resolveBotSendTarget,
   resolveBotSubmit,
   type BotHostAvailability,
 } from "@/bot/bot-conversation";
 import type { BotCopy } from "@/bot/bot-copy";
 import { useBotCopy } from "@/bot/use-bot-copy";
+import { useBotHostSync } from "@/bot/use-bot-host-sync";
+import { saveBotProfileToHost } from "@/bot/save-bot-profile";
 import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
@@ -89,18 +91,35 @@ function BotScreenContent(): ReactElement {
   const copy = useBotCopy();
   const hydrated = useBotProfileHydrated();
   const name = useBotProfileStore((state) => state.name);
+  const iconDecided = useBotProfileStore((state) => state.iconDecided);
+  const { pending } = useBotHostSync({ explicit: true });
   const existing = useExistingBotAgent();
   const [created, setCreated] = useState<BotAgentRef | null>(null);
+  const [cleared, setCleared] = useState(false);
   const agent = existing ?? created;
+  const handleClear = useCallback(() => {
+    setCreated(null);
+    setCleared(true);
+  }, []);
+  const handleCreated = useCallback((ref: BotAgentRef) => {
+    setCleared(false);
+    setCreated(ref);
+  }, []);
   const embedComposer = useMemo(
-    () => ({ inputMode: "chat" as const, placeholder: copy.messagePlaceholder }),
-    [copy.messagePlaceholder],
+    () => ({
+      inputMode: "chat" as const,
+      placeholder: copy.messagePlaceholder,
+      onClear: handleClear,
+    }),
+    [copy.messagePlaceholder, handleClear],
   );
 
+  // Until the host's memory has been read, an unnamed Bot may just be one this device has not
+  // heard about; asking for a name now would overwrite it.
   let body: ReactElement;
-  if (!hydrated) {
+  if (!hydrated || pending) {
     body = <View style={styles.body} />;
-  } else if (agent) {
+  } else if (agent && name !== null && iconDecided) {
     body = (
       <View style={styles.body} testID="bot-chat">
         <Suspense fallback={LOADING}>
@@ -114,7 +133,7 @@ function BotScreenContent(): ReactElement {
       </View>
     );
   } else {
-    body = <BotIntroConversation copy={copy} onCreated={setCreated} />;
+    body = <BotIntroConversation copy={copy} cleared={cleared} onCreated={handleCreated} />;
   }
 
   return (
@@ -134,9 +153,11 @@ type Notice =
 
 function BotIntroConversation({
   copy,
+  cleared,
   onCreated,
 }: {
   copy: BotCopy;
+  cleared: boolean;
   onCreated: (agent: BotAgentRef) => void;
 }): ReactElement {
   const name = useBotProfileStore((state) => state.name);
@@ -149,6 +170,7 @@ function BotIntroConversation({
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
   const [busy, setBusy] = useState(false);
+  const [onboardedHere, setOnboardedHere] = useState(false);
   const busyRef = useRef(false);
   const inputRef = useRef<EditingTextInputHandle>(null);
   const clearDraft = useCallback(() => {
@@ -156,8 +178,8 @@ function BotIntroConversation({
     setDraft("");
   }, []);
   const lines = useMemo(
-    () => buildBotLines(copy, { name, icon, iconDecided }),
-    [copy, name, icon, iconDecided],
+    () => buildBotScreenLines(copy, { name, icon, iconDecided }, { onboardedHere, cleared }),
+    [copy, name, icon, iconDecided, onboardedHere, cleared],
   );
   const addHost = useAddHost({ onAdded: () => setNotice({ kind: "none" }) });
 
@@ -206,6 +228,8 @@ function BotIntroConversation({
     if (action.kind === "error") return setNotice({ kind: "error", message: action.message });
     if (action.kind === "name") {
       if (setName(action.name)) {
+        setOnboardedHere(true);
+        saveBotProfileToHost();
         clearDraft();
         setNotice({ kind: "none" });
       }
@@ -213,6 +237,7 @@ function BotIntroConversation({
     }
     if (action.kind === "icon") {
       if (setIcon(action.icon)) {
+        saveBotProfileToHost();
         clearDraft();
         setNotice({ kind: "none" });
       }
@@ -223,6 +248,7 @@ function BotIntroConversation({
 
   const skip = useCallback(() => {
     skipIcon();
+    saveBotProfileToHost();
     clearDraft();
     setNotice({ kind: "none" });
   }, [clearDraft, skipIcon]);

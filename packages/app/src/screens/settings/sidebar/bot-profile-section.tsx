@@ -3,14 +3,25 @@ import { SettingsCard, SettingsInput, SettingsSection } from "@/components/setti
 import { describeNameError } from "@/bot/bot-conversation";
 import { validateBotIcon } from "@/bot/bot-icon";
 import { validateBotName } from "@/bot/bot-name";
+import { saveBotProfileToHost } from "@/bot/save-bot-profile";
 import { useBotCopy } from "@/bot/use-bot-copy";
+import { useBotHostSync } from "@/bot/use-bot-host-sync";
 import { useBotProfileStore } from "@/stores/bot-profile-store";
 
+const SAVE_DELAY_MS = 500;
+
 /**
- * Settings > Sidebar > Bot: the name and emoji the sidebar row and the /bot header show. Each
- * field saves as you type once its value is valid, so an invalid edit keeps the last good one.
+ * Settings > Sidebar > Bot: the name and emoji the sidebar row and the /bot header show. They live
+ * in the Bot's memory on the host, so an edit is written there. Each field saves as you type once
+ * its value is valid, so an invalid edit keeps the last good one.
  */
-export function BotProfileSection(): ReactElement {
+export function BotProfileSection(): ReactElement | null {
+  // The fields start from the cache, so wait for the host's name to land in it first.
+  const { pending } = useBotHostSync({ explicit: false });
+  return pending ? null : <BotProfileFields />;
+}
+
+function BotProfileFields(): ReactElement {
   const copy = useBotCopy();
   const [initialName] = useState(() => useBotProfileStore.getState().name ?? "");
   const [initialIcon] = useState(() => useBotProfileStore.getState().icon ?? "");
@@ -25,7 +36,9 @@ export function BotProfileSection(): ReactElement {
         return;
       }
       setNameError(null);
-      useBotProfileStore.getState().setName(result.name);
+      if (useBotProfileStore.getState().setName(result.name)) {
+        saveBotProfileToHost({ debounceMs: SAVE_DELAY_MS });
+      }
     },
     [copy],
   );
@@ -37,7 +50,9 @@ export function BotProfileSection(): ReactElement {
         return;
       }
       setIconError(null);
-      useBotProfileStore.getState().setIcon(text);
+      if (useBotProfileStore.getState().setIcon(text)) {
+        saveBotProfileToHost({ debounceMs: SAVE_DELAY_MS });
+      }
     },
     [copy],
   );

@@ -24,6 +24,16 @@ describe("bot profile store", () => {
     expect(useBotProfileStore.getState().name).toBe("Mia");
   });
 
+  it("replaces the cached identity with the host's memory", () => {
+    useBotProfileStore.getState().setName("Local");
+    useBotProfileStore.getState().applyHostProfile({ name: "Cafe", icon: "☕", iconDecided: true });
+    expect(useBotProfileStore.getState()).toMatchObject({
+      name: "Cafe",
+      icon: "☕",
+      iconDecided: true,
+    });
+  });
+
   it("remembers the Bot directory per host", () => {
     useBotProfileStore.getState().setDirectory("a", "/home/u/alp-bot");
     useBotProfileStore.getState().setDirectory("b", "/srv/alp-bot");

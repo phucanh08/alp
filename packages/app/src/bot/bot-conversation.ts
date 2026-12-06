@@ -100,3 +100,19 @@ export function resolveBotSendTarget(hosts: readonly BotHostAvailability[]): Bot
   if (connected) return { kind: "host", serverId: connected.serverId };
   return { kind: "offline", label: hosts[0].label };
 }
+
+/**
+ * What the Bot screen shows before its agent exists. Onboarding replays its transcript only on
+ * the visit that ran it; a Bot the host already named opens to an empty chat, so a new device is
+ * not asked to name it again. After `/clear` the one line says the conversation is gone.
+ */
+export function buildBotScreenLines(
+  copy: BotCopy,
+  profile: BotProfileProgress,
+  state: { onboardedHere: boolean; cleared: boolean },
+): BotLine[] {
+  const complete = profile.name !== null && profile.iconDecided;
+  const lines = complete && !state.onboardedHere ? [] : buildBotLines(copy, profile);
+  if (!state.cleared) return lines;
+  return [...lines, { id: "cleared", role: "assistant", text: copy.cleared }];
+}

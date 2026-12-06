@@ -2,7 +2,7 @@ import { useHostFeatureAvailabilityMap } from "@/runtime/host-features";
 import { useCallback, useEffect, useMemo } from "react";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { hideBotWorkspaces } from "@/bot/bot-workspace-filter";
-import { useBotProfileStore } from "@/stores/bot-profile-store";
+import { useBotDirectoryByHost, useBotHostSync } from "@/bot/use-bot-host-sync";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceDirectoryServerIds } from "@/stores/session-store-hooks";
@@ -160,7 +160,8 @@ export function useSidebarWorkspacesList(options?: {
   );
 
   // The Bot's own project is reachable only through its sidebar row, never as a workspace.
-  const botDirectoryByHost = useBotProfileStore((state) => state.directoryByHost);
+  useBotHostSync({ explicit: false });
+  const botDirectoryByHost = useBotDirectoryByHost();
   const visibleModel = useMemo(() => {
     const visibleProjects = hideBotWorkspaces(sidebarModel.projects, botDirectoryByHost);
     if (

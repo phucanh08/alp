@@ -68,6 +68,7 @@ import {
   useAgentScreenStateMachine,
   type AgentScreenReadySyncState,
 } from "@/hooks/use-agent-screen-state-machine";
+import { clearBotConversation } from "@/bot/bot-clear";
 import { useArchiveAgent } from "@/hooks/use-archive-agent";
 import { useWorkspaceArchiveUndoRestoringAgent } from "@/workspace/archive-undo";
 import { useStableEvent } from "@/hooks/use-stable-event";
@@ -373,6 +374,12 @@ export interface EmbeddedComposer {
   inputMode: Extract<ComposerInputMode, "chat" | "message">;
   /** Replaces the default placeholder. */
   placeholder: string | undefined;
+  /**
+   * When set, `/clear` and `/exit` archive the agent and call this instead of opening a fresh
+   * draft in the agent's workspace, so a screen without workspaces (the Bot) handles its own
+   * empty state. The command is handled here and never reaches the provider.
+   */
+  onClear?: () => void;
 }
 
 /**
@@ -2016,6 +2023,13 @@ function EmbeddedAgentComposer({
       if (!agent) {
         throw new Error("Agent not found");
       }
+      if (options.onClear) {
+        await clearBotConversation({
+          archive: () => archiveAgent({ serverId, agentId }),
+          onCleared: options.onClear,
+        });
+        return;
+      }
       if (command.kind === "replace-agent-with-draft") {
         if (!agent.workspaceId) {
           throw new Error("This agent has no workspace to start a draft in");
@@ -2028,7 +2042,7 @@ function EmbeddedAgentComposer({
       }
       await archiveAgent({ serverId, agentId });
     },
-    [agentId, archiveAgent, serverId],
+    [agentId, archiveAgent, options, serverId],
   );
 
   return (

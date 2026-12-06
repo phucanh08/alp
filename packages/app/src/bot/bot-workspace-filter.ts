@@ -59,3 +59,14 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
   }
   return result;
 }
+
+/**
+ * The Bot directory per host from what the host holds. A live Bot agent's working directory wins
+ * over the path this profile remembered, so a device that never opened the Bot still hides it.
+ */
+export function resolveBotDirectoryByHost(
+  remembered: BotDirectoryByHost,
+  agentDirectoryByHost: BotDirectoryByHost,
+): BotDirectoryByHost {
+  return { ...remembered, ...agentDirectoryByHost };
+}

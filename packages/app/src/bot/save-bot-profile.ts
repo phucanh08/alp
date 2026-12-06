@@ -1,0 +1,51 @@
+import { getHostRuntimeStore, isHostRuntimeConnected } from "@/runtime/host-runtime";
+import { useBotProfileStore } from "@/stores/bot-profile-store";
+import { pickBotHost } from "./bot-host";
+import { writeBotProfile, type BotMemoryClient } from "./bot-host-memory";
+import { ensureBotDirectory, type BotAgentClient } from "./start-bot-agent";
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+let queue: Promise<void> = Promise.resolve();
+
+async function saveNow(): Promise<void> {
+  const runtime = getHostRuntimeStore();
+  const state = useBotProfileStore.getState();
+  const target = pickBotHost({
+    hosts: runtime.getHosts().map((host) => ({
+      serverId: host.serverId,
+      connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
+    })),
+    knownServerIds: Object.keys(state.directoryByHost),
+    explicit: true,
+  });
+  const client = target ? runtime.getClient(target) : null;
+  if (!target || !client) return;
+  const directory = await ensureBotDirectory({
+    client: client as Pick<BotAgentClient, "createProjectDirectory">,
+    remembered: state.directoryByHost[target] ?? null,
+    remember: (path) => useBotProfileStore.getState().setDirectory(target, path),
+  });
+  const latest = useBotProfileStore.getState();
+  await writeBotProfile(client as BotMemoryClient, directory, {
+    name: latest.name,
+    icon: latest.icon,
+    iconDecided: latest.iconDecided,
+  });
+}
+
+/**
+ * Writes the app's current Bot name and icon into the host's memory. The local profile has
+ * already changed; a host that is offline or fails keeps the edit locally and the next sync with
+ * a host that has no name pushes it. `debounceMs` batches the keystrokes of a settings field.
+ */
+export function saveBotProfileToHost(options: { debounceMs?: number } = {}): void {
+  if (timer) clearTimeout(timer);
+  const run = () => {
+    timer = null;
+    queue = queue.then(saveNow).catch((error) => {
+      console.warn("[Bot] Could not save the Bot's memory", error);
+    });
+  };
+  if (options.debounceMs) timer = setTimeout(run, options.debounceMs);
+  else run();
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hideBotWorkspaces } from "./bot-workspace-filter";
+import { hideBotWorkspaces, resolveBotDirectoryByHost } from "./bot-workspace-filter";
 
 function project(input: {
   key: string;
@@ -57,5 +57,18 @@ describe("hideBotWorkspaces", () => {
   it("changes nothing before the Bot has a directory", () => {
     const bot = project({ key: "bot", root: "/home/u/alp-bot" });
     expect(hideBotWorkspaces([bot], {})).toEqual([bot]);
+  });
+});
+
+describe("resolveBotDirectoryByHost", () => {
+  it("hides the Bot directory on a device that remembers nothing, from the host's Bot agent", () => {
+    const bot = project({ key: "bot", root: "/home/u/alp-bot" });
+    const mine = project({ key: "mine", root: "/home/u/repo" });
+    const dirs = resolveBotDirectoryByHost({}, { a: "/home/u/alp-bot" });
+    expect(hideBotWorkspaces([bot, mine], dirs)).toEqual([mine]);
+  });
+
+  it("prefers the host's agent directory over a remembered one", () => {
+    expect(resolveBotDirectoryByHost({ a: "/old" }, { a: "/new" })).toEqual({ a: "/new" });
   });
 });

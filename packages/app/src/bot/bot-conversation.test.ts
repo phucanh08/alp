@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { getBotCopy, resolveBotLocale } from "./bot-copy";
-import { buildBotLines, resolveBotSendTarget, resolveBotSubmit } from "./bot-conversation";
+import {
+  buildBotLines,
+  buildBotScreenLines,
+  resolveBotSendTarget,
+  resolveBotSubmit,
+} from "./bot-conversation";
 
 const en = getBotCopy("en");
 
@@ -105,5 +110,30 @@ describe("resolveBotLocale", () => {
 
   it("uses a supported system locale", () => {
     expect(resolveBotLocale("system", ["ja-JP"])).toBe("ja");
+  });
+});
+
+describe("buildBotScreenLines", () => {
+  const named = { name: "Cafe", icon: "☕", iconDecided: true };
+  const idle = { onboardedHere: false, cleared: false };
+
+  it("opens to an empty chat for a Bot the host already named", () => {
+    expect(buildBotScreenLines(en, named, idle)).toEqual([]);
+  });
+
+  it("runs onboarding when the host has no name", () => {
+    const lines = buildBotScreenLines(en, { name: null, icon: null, iconDecided: false }, idle);
+    expect(lines[lines.length - 1].text).toBe(en.askName);
+  });
+
+  it("replays the transcript on the visit that onboarded", () => {
+    const lines = buildBotScreenLines(en, named, { ...idle, onboardedHere: true });
+    expect(lines[lines.length - 1].id).toBe("acknowledge");
+  });
+
+  it("confirms a cleared conversation with a single line", () => {
+    expect(buildBotScreenLines(en, named, { ...idle, cleared: true })).toEqual([
+      { id: "cleared", role: "assistant", text: en.cleared },
+    ]);
   });
 });

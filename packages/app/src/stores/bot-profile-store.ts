@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { z } from "zod";
 import { validateBotIcon } from "@/bot/bot-icon";
+import type { BotMemoryProfile } from "@/bot/bot-memory";
 import { validateBotName } from "@/bot/bot-name";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
 
@@ -26,6 +27,11 @@ interface BotProfileState {
   iconDecided: boolean;
   /** The Bot's own working directory on each host, so the daemon never needs a workspace. */
   directoryByHost: Record<string, string>;
+  /**
+   * Where each host's memory read stands this session (not persisted). The name and icon above
+   * are a cache of the host's `MEMORY.md`; a screen must not ask for a name while a read is out.
+   */
+  hostSync: Record<string, BotHostSyncStatus>;
   /** Stores only a name that passes `validateBotName`; returns whether it was accepted. */
   setName: (raw: string) => boolean;
   /** Stores a single emoji; a blank value clears the icon. Returns whether it was accepted. */
@@ -33,7 +39,12 @@ interface BotProfileState {
   /** Settles the icon question with no icon, so the row shows the name's first letter. */
   skipIcon: () => void;
   setDirectory: (serverId: string, directory: string) => void;
+  /** Replaces the cached identity with what the host's memory says. */
+  applyHostProfile: (profile: BotMemoryProfile) => void;
+  setHostSync: (serverId: string, status: BotHostSyncStatus) => void;
 }
+
+export type BotHostSyncStatus = "loading" | "ready" | "failed";
 
 export const useBotProfileStore = create<BotProfileState>()(
   persist(
@@ -42,6 +53,7 @@ export const useBotProfileStore = create<BotProfileState>()(
       icon: null,
       iconDecided: false,
       directoryByHost: {},
+      hostSync: {},
       setName: (raw) => {
         const result = validateBotName(raw);
         if (!result.ok) return false;
@@ -61,6 +73,10 @@ export const useBotProfileStore = create<BotProfileState>()(
       skipIcon: () => set({ icon: null, iconDecided: true }),
       setDirectory: (serverId, directory) =>
         set((state) => ({ directoryByHost: { ...state.directoryByHost, [serverId]: directory } })),
+      applyHostProfile: (profile) =>
+        set({ name: profile.name, icon: profile.icon, iconDecided: profile.iconDecided }),
+      setHostSync: (serverId, status) =>
+        set((state) => ({ hostSync: { ...state.hostSync, [serverId]: status } })),
     }),
     {
       name: BOT_PROFILE_STORAGE_KEY,
