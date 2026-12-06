@@ -330,6 +330,33 @@ describe("decideBotCall: alias and workspace directory", () => {
   });
 });
 
+describe("decideBotCall: remote workspace directory", () => {
+  const remoteGrant = grant({ serverId: REMOTE, directory: "/srv/demo" });
+  const respond = (w: World) =>
+    decide(
+      w,
+      "respond_to_permission",
+      { agentId: "rw1", requestId: "r1", serverId: REMOTE, response: { behavior: "allow" } },
+      [remoteGrant],
+    );
+
+  it("approves when the host reported the worktree directory", async () => {
+    expect((await respond(world())).allow).toBe(true);
+  });
+
+  it("prompts when the host did not report it", async () => {
+    const w = world();
+    w.workspaces[`${REMOTE}:rws`] = {
+      kind: "worktree",
+      projectRootPath: "/srv/demo",
+      directory: null,
+    };
+    const result = await respond(w);
+    expect(result.allow).toBe(false);
+    expect(!result.allow && result.reason).toMatch(/did not report/);
+  });
+});
+
 describe("decideBotCall: everything else", () => {
   it.each([
     "archive_agent",
@@ -427,6 +454,32 @@ describe("symlinks inside the worker's worktree on the Bot's own host", () => {
     expect((await respondWith({ name: "Bash", input: { command: "cat link/id_rsa" } })).allow).toBe(
       false,
     );
+  });
+
+  it("resolves a relative operand in the worker's own subdirectory, not the workspace root", async () => {
+    mkdirSync(join(wt, "sub"));
+    symlinkSync(join(base, "secret"), join(wt, "sub", "note"));
+    const w = world();
+    w.workspaces[`${LOCAL}:ws1`] = {
+      kind: "worktree",
+      projectRootPath: "/work/demo",
+      directory: wt,
+    };
+    w.agents[`${LOCAL}:w1`] = worker({
+      cwd: join(wt, "sub"),
+      pendingPermissions: [
+        { id: "r1", kind: "tool", name: "Bash", input: { command: "cat note" } },
+      ],
+    });
+    const input = { agentId: "w1", requestId: "r1", response: { behavior: "allow" } };
+    expect((await decide(w, "respond_to_permission", input)).allow).toBe(false);
+  });
+
+  it("refuses a write through a dangling symlink that points outside", async () => {
+    symlinkSync(join(base, "secret", "new-file"), join(wt, "dangling"));
+    expect(
+      (await respondWith({ name: "Write", input: { file_path: join(wt, "dangling") } })).allow,
+    ).toBe(false);
   });
 
   it("still approves ordinary paths in the same worktree", async () => {

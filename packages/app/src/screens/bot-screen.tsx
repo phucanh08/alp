@@ -100,7 +100,7 @@ function BotScreenContent(): ReactElement {
   const hydrated = useBotProfileHydrated();
   const name = useBotProfileStore((state) => state.name);
   const iconDecided = useBotProfileStore((state) => state.iconDecided);
-  const { pending, serverId: botHostId } = useBotHostSync({ explicit: true });
+  const { pending, ownerServerId: botHostId } = useBotHostSync({ explicit: true });
   const existing = useExistingBotAgent();
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);

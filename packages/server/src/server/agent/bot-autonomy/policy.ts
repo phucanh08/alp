@@ -10,7 +10,8 @@ export interface AutonomyWorkspace {
   kind: string;
   projectRootPath: string;
   /** The workspace's own directory (its worktree). A worker's edits are judged inside it. */
-  directory: string;
+  /** Null when the host did not report it; nothing is approved for such a workspace. */
+  directory: string | null;
 }
 
 export interface AutonomyAgent {
@@ -149,6 +150,7 @@ async function decideOwnedAgent(
   // only the workspace directory is known to belong to the project.
   const local = serverId === input.resolvers.localServerId;
   const workspaceRoot = found.workspace.directory;
+  if (workspaceRoot === null) return deny("the host did not report the workspace directory");
   if (
     !(await isCandidateInGrant({ local, grantDirectory: workspaceRoot, candidate: target.cwd }))
   ) {
@@ -173,7 +175,7 @@ async function decideOwnedAgent(
     // A selected action can be "always allow" (OpenCode, ACP), which outlives this one request.
     return deny("an approval that rewrites input or picks an action is not auto-approved");
   }
-  const verdict = classifyWorkerRequest(pending, workspaceRoot);
+  const verdict = classifyWorkerRequest(pending, workspaceRoot, target.cwd);
   if (!verdict.allow) return deny(`worker request: ${verdict.reason}`);
   // The classifier read paths as text. On the Bot's own host, resolve symlinks so a link inside
   // the worktree that points outside it cannot carry an edit or a read out.

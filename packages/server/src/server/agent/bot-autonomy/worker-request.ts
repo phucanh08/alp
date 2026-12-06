@@ -1,6 +1,6 @@
 import nodePath from "node:path";
 
-import { foldWellKnownAliases, isPathWithin } from "./scope.js";
+import { foldCandidateAlias, isPathWithin } from "./scope.js";
 
 /**
  * Classifies a worker's pending permission request for auto-approval under a grant.
@@ -114,19 +114,21 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 /** The worker's worktree, judged by text; every path it accepts is recorded for the caller. */
 interface Scope {
   root: string;
+  /** Where relative operands resolve: the directory the command actually runs in. */
+  base: string;
   paths: string[];
   contains(absolute: string): boolean;
 }
 
-function makeScope(root: string): Scope {
-  const folded = foldWellKnownAliases(root);
+function makeScope(root: string, base: string): Scope {
   const paths: string[] = [];
   return {
     root,
+    base,
     paths,
     contains(absolute) {
       paths.push(absolute);
-      return isPathWithin(folded, foldWellKnownAliases(absolute));
+      return isPathWithin(root, foldCandidateAlias(root, absolute));
     },
   };
 }
@@ -182,17 +184,21 @@ const GIT_SPECS: Record<string, FlagSpec> = {
   },
 };
 const GIT_PATHLESS = new Set(["commit"]);
-const SHORT_FLAG_BANS: Record<string, string> = {
-  grep: "ef",
-  rg: "efj",
+/**
+ * Short flags each utility may bundle (`-rn`). Anything else prompts: `rg -L` follows symlinks,
+ * `grep -R` and `ls -R` walk them, `tail -f` never ends, `mkdir -m` and `touch -r` take values.
+ */
+const SHORT_FLAG_LETTERS: Record<string, string> = {
+  grep: "rnilwcvFEHhsI",
+  rg: "nilwcvFHsS",
   find: "",
-  ls: "",
-  cat: "",
-  head: "",
-  tail: "f",
-  wc: "",
-  mkdir: "m",
-  touch: "r",
+  ls: "lah1",
+  cat: "nbsA",
+  head: "nc",
+  tail: "nc",
+  wc: "lwcm",
+  mkdir: "p",
+  touch: "",
 };
 const LONG_FLAGS: Record<string, ReadonlySet<string>> = {
   rg: set(
@@ -269,9 +275,9 @@ function tokenize(command: string): string[][] | null {
   return segments.length <= MAX_SEGMENTS ? segments : null;
 }
 
+/** Only called on operands the parser has already told apart from flags, `-draft` after `--` included. */
 function pathInScope(scope: Scope, value: string): boolean {
-  if (value.startsWith("-")) return true;
-  return scope.contains(nodePath.resolve(scope.root, value));
+  return scope.contains(nodePath.resolve(scope.base, value));
 }
 
 function allArgsInScope(scope: Scope, args: string[]): boolean {
@@ -297,7 +303,7 @@ function denyScan(tokens: string[]): string | null {
 /** Splits flags from positionals; null when a flag is not allow-listed. */
 function parseArgs(
   args: string[],
-  input: FlagSpec & { bannedShortLetters?: string; bundles?: boolean },
+  input: FlagSpec & { allowedShortLetters?: string; bundles?: boolean },
 ): string[] | null {
   const positionals: string[] = [];
   let afterDoubleDash = false;
@@ -319,10 +325,10 @@ function parseArgs(
     } else if (
       input.bundles &&
       BUNDLE.test(arg) &&
-      !arg
+      arg
         .slice(1)
         .split("")
-        .some((letter) => (input.bannedShortLetters ?? "").includes(letter))
+        .every((letter) => (input.allowedShortLetters ?? "").includes(letter))
     ) {
       continue;
     } else {
@@ -386,7 +392,7 @@ function classifyFileUtility(program: string, args: string[], scope: Scope): Int
       program === "find"
         ? Object.fromEntries([...LONG_FLAGS.find!].map((flag) => [flag, null]))
         : undefined,
-    bannedShortLetters: SHORT_FLAG_BANS[program],
+    allowedShortLetters: SHORT_FLAG_LETTERS[program],
     bundles: program !== "find",
   });
   if (!positionals) return prompt(`${program} flag is not auto-approved`);
@@ -407,7 +413,7 @@ function classifySegment(tokens: string[], scope: Scope): InternalDecision {
   if (PACKAGE_RUNNERS.has(program)) return classifyPackageRunner(tokens);
   if (program === "npx") return classifyVitest(args, scope);
   if (program === "pwd") return args.length === 0 ? allow : prompt("pwd takes no arguments");
-  if (program in SHORT_FLAG_BANS) return classifyFileUtility(program, args, scope);
+  if (program in SHORT_FLAG_LETTERS) return classifyFileUtility(program, args, scope);
   return prompt(`${program} is not auto-approved`);
 }
 
@@ -427,8 +433,12 @@ function finish(verdict: InternalDecision, scope: Scope): WorkerRequestDecision 
     : { allow: false, reason: verdict.reason ?? "not auto-approved" };
 }
 
-export function classifyBashCommand(command: string, root: string): WorkerRequestDecision {
-  const scope = makeScope(root);
+export function classifyBashCommand(
+  command: string,
+  root: string,
+  base: string = root,
+): WorkerRequestDecision {
+  const scope = makeScope(root, base);
   return finish(classifyBashCommand_(command, scope), scope);
 }
 
@@ -456,34 +466,43 @@ function offersOnlyPersistentApproval(request: WorkerPermissionRequest): boolean
   return !options.some((option) => (option as { kind?: unknown } | null)?.kind === "allow_once");
 }
 
+function classifyEdit(request: WorkerPermissionRequest, scope: Scope): InternalDecision {
+  const paths = editPaths(request);
+  if (paths.length === 0) return prompt("no path to classify");
+  // Every field that could be the one the provider writes must be inside the worktree.
+  for (const target of paths) {
+    const resolved = nodePath.resolve(scope.base, target);
+    if (!scope.contains(resolved)) return prompt("edit outside the worktree");
+    const relative = nodePath.relative(scope.root, resolved).split(nodePath.sep);
+    if (relative.some((segment) => segment.toLowerCase() === ".git")) {
+      return prompt("edit inside .git");
+    }
+  }
+  return allow;
+}
+
 function classifyRequest(request: WorkerPermissionRequest, scope: Scope): InternalDecision {
   if (request.kind !== "tool") return prompt(`${request.kind} requests always prompt`);
   if (offersOnlyPersistentApproval(request))
     return prompt("the provider offers no one-time approval");
   const cwd = requestCwd(request);
-  if (cwd !== null && !scope.contains(nodePath.resolve(scope.root, cwd))) {
-    return prompt("command runs outside the worktree");
+  if (cwd !== null) {
+    scope.base = nodePath.resolve(scope.base, cwd);
+    if (!scope.contains(scope.base)) return prompt("command runs outside the worktree");
   }
   if (request.name === "Bash" || request.detail?.type === "shell") {
     const command = request.detail?.command ?? request.input?.command;
     if (typeof command !== "string") return prompt("no command to classify");
+    // A provider's preview of the command must be the command it runs.
+    const [shown, run] = [request.detail?.command, request.input?.command];
+    if (typeof shown === "string" && typeof run === "string" && shown !== run) {
+      return prompt("the shown command differs from the command that runs");
+    }
     return classifyBashCommand_(command, scope);
   }
   // Only Claude's single-file edit tools: another provider's patch request lists several files and
   // its detail carries only the first, so it cannot be checked and prompts.
-  if (EDIT_TOOLS.has(request.name)) {
-    const paths = editPaths(request);
-    if (paths.length === 0) return prompt("no path to classify");
-    // Every field that could be the one the provider writes must be inside the worktree.
-    for (const target of paths) {
-      const resolved = nodePath.resolve(scope.root, target);
-      if (!scope.contains(resolved)) return prompt("edit outside the worktree");
-      const relative = nodePath.relative(scope.root, resolved).split(nodePath.sep);
-      if (relative.some((segment) => segment.toLowerCase() === ".git"))
-        return prompt("edit inside .git");
-    }
-    return allow;
-  }
+  if (EDIT_TOOLS.has(request.name)) return classifyEdit(request, scope);
   return prompt(`${request.name} is not auto-approved`);
 }
 
@@ -491,7 +510,9 @@ function classifyRequest(request: WorkerPermissionRequest, scope: Scope): Intern
 export function classifyWorkerRequest(
   request: WorkerPermissionRequest,
   root: string,
+  /** The worker's own working directory; relative operands resolve here. Defaults to `root`. */
+  base: string = root,
 ): WorkerRequestDecision {
-  const scope = makeScope(root);
+  const scope = makeScope(root, base);
   return finish(classifyRequest(request, scope), scope);
 }

@@ -20,6 +20,22 @@ export interface BotAutonomyDependencies {
   logger: Logger;
 }
 
+/**
+ * The client schema fills a missing `workspaceDirectory` with the project root, and an older host
+ * omits it. A worktree is never the project root, so that value is not a real report.
+ */
+function reportedDirectory(entry: {
+  workspaceKind: string;
+  workspaceDirectory?: string;
+  projectRootPath: string;
+}): string | null {
+  if (!entry.workspaceDirectory) return null;
+  if (entry.workspaceKind === "worktree" && entry.workspaceDirectory === entry.projectRootPath) {
+    return null;
+  }
+  return entry.workspaceDirectory;
+}
+
 export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): AutonomyResolvers {
   const localServerId = deps.serverId;
 
@@ -64,7 +80,7 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
           ? {
               kind: entry.workspaceKind,
               projectRootPath: entry.projectRootPath,
-              directory: entry.workspaceDirectory ?? entry.projectRootPath,
+              directory: reportedDirectory(entry),
             }
           : null;
       });

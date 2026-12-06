@@ -261,3 +261,71 @@ describe("ACP approval options", () => {
     expect(classifyWorkerRequest(request(["allow_once", "allow_always"]), ROOT).allow).toBe(true);
   });
 });
+
+describe("relative operands resolve in the directory the command runs in", () => {
+  it("records the file the command really opens", () => {
+    const verdict = classifyBashCommand("cat note", ROOT, `${ROOT}/sub`);
+    expect(verdict).toMatchObject({ allow: true, paths: [`${ROOT}/sub/note`] });
+    const edit = classifyWorkerRequest(
+      { name: "Write", kind: "tool", input: { file_path: "a.ts" } },
+      ROOT,
+      `${ROOT}/sub`,
+    );
+    expect(edit).toMatchObject({ allow: true, paths: [`${ROOT}/sub/a.ts`] });
+  });
+
+  it("uses the request's own cwd and refuses one outside the root", () => {
+    const run = (cwd: string) =>
+      classifyWorkerRequest({ name: "Bash", kind: "tool", input: { command: "cat n", cwd } }, ROOT);
+    expect(run("pkg")).toMatchObject({ allow: true, paths: [`${ROOT}/pkg`, `${ROOT}/pkg/n`] });
+    expect(run("../other").allow).toBe(false);
+  });
+
+  it("records an operand that starts with a dash after --", () => {
+    expect(classifyBashCommand("cat -- -draft", ROOT)).toMatchObject({
+      allow: true,
+      paths: [`${ROOT}/-draft`],
+    });
+  });
+});
+
+describe("short flags are an allow-list", () => {
+  it.each([
+    "rg -L word .",
+    "rg -uu x",
+    "grep -R x .",
+    "grep -rL x .",
+    "ls -R",
+    "ls -lR",
+    "tail -f x",
+    "mkdir -m 777 x",
+    "touch -r ref x",
+    "cat -v x",
+  ])("prompts for %s", (command) => {
+    expect(classifyBashCommand(command, ROOT).allow).toBe(false);
+  });
+
+  it.each(["rg -in word src", "grep -rn x src", "ls -la", "head -n 2 note", "mkdir -p a/b"])(
+    "accepts %s",
+    (command) => {
+      expect(classifyBashCommand(command, ROOT).allow).toBe(true);
+    },
+  );
+});
+
+describe("a provider's command preview", () => {
+  it("prompts when the shown command differs from the command that runs", () => {
+    const request = (shown: string, run: string) =>
+      classifyWorkerRequest(
+        {
+          name: "shell",
+          kind: "tool",
+          detail: { type: "shell", command: shown },
+          input: { command: run },
+        },
+        ROOT,
+      ).allow;
+    expect(request("git status", "git status")).toBe(true);
+    expect(request("git status", "git push")).toBe(false);
+  });
+});

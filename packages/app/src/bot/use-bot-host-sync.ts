@@ -69,6 +69,8 @@ export function useBotHostSync(options: { explicit: boolean }): {
   pending: boolean;
   /** The host the Bot lives on, with or without a live Bot agent; null when none is connected. */
   serverId: string | null;
+  /** The host that holds the Bot (and its grants) even while it is offline; never another host. */
+  ownerServerId: string | null;
 } {
   const hosts = useHosts();
   const runtime = getHostRuntimeStore();
@@ -140,6 +142,7 @@ export function useBotHostSync(options: { explicit: boolean }): {
   return {
     pending: target !== null && status !== "ready" && status !== "failed",
     serverId: target,
+    ownerServerId: withBot[0] ?? Object.keys(remembered)[0] ?? target,
   };
 }
 

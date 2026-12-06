@@ -11,15 +11,22 @@ import { useBotHostSync } from "./use-bot-host-sync";
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: vi.fn(async () => null), setItem: vi.fn(), removeItem: vi.fn() },
 }));
+const mocks = vi.hoisted(() => ({
+  hosts: [{ serverId: "s1", label: "Laptop" }] as { serverId: string; label: string }[],
+  offline: new Set<string>(),
+}));
 vi.mock("@/runtime/host-runtime", () => ({
-  useHosts: () => HOSTS,
-  getHostRuntimeStore: () => ({ getSnapshot: () => ({}), getClient: () => null }),
-  isHostRuntimeConnected: () => true,
+  useHosts: () => mocks.hosts,
+  getHostRuntimeStore: () => ({
+    getSnapshot: (serverId: string) => ({ serverId }),
+    getClient: () => null,
+  }),
+  isHostRuntimeConnected: (snapshot: { serverId: string }) => !mocks.offline.has(snapshot.serverId),
 }));
 
-const HOSTS = [{ serverId: "s1", label: "Laptop" }];
-
 afterEach(() => {
+  mocks.hosts = [{ serverId: "s1", label: "Laptop" }];
+  mocks.offline.clear();
   useSessionStore.getState().clearSession("s1");
   useBotProfileStore.setState({ directoryByHost: {} });
 });
@@ -35,5 +42,18 @@ describe("useBotHostSync serverId", () => {
   it("names the first connected host on the Bot screen when nothing is known yet", () => {
     const { result } = renderHook(() => useBotHostSync({ explicit: true }));
     expect(result.current.serverId).toBe("s1");
+  });
+
+  it("keeps the owner host while it is offline, even when another host is online", () => {
+    mocks.hosts = [
+      { serverId: "s1", label: "Laptop" },
+      { serverId: "s2", label: "Server" },
+    ];
+    mocks.offline.add("s1");
+    useBotProfileStore.setState({ directoryByHost: { s1: "/home/u/alp-bot" } });
+    const { result } = renderHook(() => useBotHostSync({ explicit: true }));
+    // The Bot screen may talk to s2, but the grants live on s1: never show or change s2's.
+    expect(result.current.serverId).toBe("s2");
+    expect(result.current.ownerServerId).toBe("s1");
   });
 });

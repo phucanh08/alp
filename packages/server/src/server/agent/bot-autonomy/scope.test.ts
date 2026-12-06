@@ -36,17 +36,22 @@ describe("normalizeRemotePath", () => {
 });
 
 describe("remote aliases", () => {
-  it("relates /tmp, /var and /etc to their /private spellings and nothing wider", async () => {
-    const grant = (grantDirectory: string, candidate: string) =>
-      isCandidateInGrant({ local: false, grantDirectory, candidate });
+  const grant = (grantDirectory: string, candidate: string) =>
+    isCandidateInGrant({ local: false, grantDirectory, candidate });
+
+  it("reads /tmp, /var and /etc as /private only when the grant itself is spelled /private", async () => {
     expect(await grant("/private/tmp/demo", "/tmp/demo/x")).toBe(true);
-    expect(await grant("/tmp/demo", "/private/tmp/demo/x")).toBe(true);
     expect(await grant("/private/var/work/demo", "/var/work/demo")).toBe(true);
     expect(await grant("/private/tmp/demo", "/tmp/demo2")).toBe(false);
     expect(await grant("/private/tmp/demo", "/tmp")).toBe(false);
     expect(await grant("/private/tmp/demo", "/private/demo")).toBe(false);
-    expect(await grant("/private/home/demo", "/home/demo")).toBe(false);
     expect(await grant("/private/tmp/demo", "/tmp/demo/../other")).toBe(false);
+  });
+
+  it("never lets a /tmp grant reach /private/tmp, which may be a different directory", async () => {
+    expect(await grant("/tmp/demo", "/private/tmp/demo")).toBe(false);
+    expect(await grant("/home/demo", "/private/home/demo")).toBe(false);
+    expect(await grant("/srv/demo", "/tmp/demo")).toBe(false);
   });
 });
 
@@ -63,6 +68,25 @@ describe("isCandidateInGrant", () => {
   });
 
   afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+  it("sees through a dangling symlink whose target is outside the project", async () => {
+    symlinkSync(join(base, "outside", "not-yet"), join(project, "dangling"));
+    await expect(
+      isCandidateInGrant({
+        local: true,
+        grantDirectory: project,
+        candidate: join(project, "dangling"),
+      }),
+    ).resolves.toBe(false);
+    symlinkSync(join(project, "inside-not-yet"), join(project, "ok-dangling"));
+    await expect(
+      isCandidateInGrant({
+        local: true,
+        grantDirectory: project,
+        candidate: join(project, "ok-dangling"),
+      }),
+    ).resolves.toBe(true);
+  });
 
   it("accepts a path that does not exist yet below the project", async () => {
     await expect(

@@ -39,11 +39,14 @@ export function normalizeRemotePath(value: string): string | null {
 
 /**
  * macOS keeps /tmp, /var and /etc as symlinks into /private. A host that is not ours cannot be
- * resolved, so these three well-known aliases are folded on both sides of a remote comparison.
- * Folding is symmetric, so it relates two spellings of one directory and widens nothing else.
+ * resolved, so the one direction the user's own grant vouches for is folded: when the granted
+ * directory is spelled /private/tmp/..., a candidate spelled /tmp/... is read as /private/tmp/....
+ * A grant spelled /tmp/... never admits /private/tmp/..., and a host whose grant is not under
+ * /private gets no folding at all.
  */
-export function foldWellKnownAliases(value: string): string {
-  return value.replace(/^\/private(?=\/(tmp|var|etc)(\/|$))/, "");
+export function foldCandidateAlias(grantDirectory: string, candidate: string): string {
+  if (!/^\/private\/(tmp|var|etc)(\/|$)/.test(grantDirectory)) return candidate;
+  return /^\/(tmp|var|etc)(\/|$)/.test(candidate) ? `/private${candidate}` : candidate;
 }
 
 export function isPathWithin(root: string, candidate: string): boolean {
@@ -65,18 +68,25 @@ export function isPathWithin(root: string, candidate: string): boolean {
  * exist yet (a worktree about to be created) still resolves through any symlinked parent.
  */
 export async function resolveLocalPath(value: string): Promise<string> {
-  const absolute = nodePath.resolve(value);
   const missing: string[] = [];
-  let current = absolute;
+  let current = nodePath.resolve(value);
+  let hops = 0;
   for (;;) {
     try {
       const real = await fs.realpath(current);
       return missing.length > 0 ? nodePath.join(real, ...missing.toReversed()) : real;
     } catch (error) {
-      const parent = nodePath.dirname(current);
-      if (parent === current || (error as NodeJS.ErrnoException).code === "EACCES") {
-        throw error;
+      if ((error as NodeJS.ErrnoException).code === "EACCES") throw error;
+      // A dangling symlink is not a missing name: a write through it creates its target.
+      const link = await fs.readlink(current).catch(() => null);
+      if (link !== null) {
+        hops += 1;
+        if (hops > 40) throw error;
+        current = nodePath.resolve(nodePath.dirname(current), link);
+        continue;
       }
+      const parent = nodePath.dirname(current);
+      if (parent === current) throw error;
       missing.push(nodePath.basename(current));
       current = parent;
     }
@@ -107,8 +117,6 @@ export async function isCandidateInGrant(input: PathScopeInput): Promise<boolean
   const root = normalizeRemotePath(input.grantDirectory);
   const candidate = normalizeRemotePath(input.candidate);
   return (
-    root !== null &&
-    candidate !== null &&
-    isPathWithin(foldWellKnownAliases(root), foldWellKnownAliases(candidate))
+    root !== null && candidate !== null && isPathWithin(root, foldCandidateAlias(root, candidate))
   );
 }
