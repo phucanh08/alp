@@ -5,7 +5,9 @@ import {
   formatAgentMessage,
   formatSystemNotificationPrompt,
 } from "./agent-messages/index.js";
-import { expect, test, vi, onTestFinished } from "vitest";
+import { describe, expect, test, vi, onTestFinished } from "vitest";
+import type { ToolPolicy } from "@alp/protocol/agent-types";
+import { ToolPolicyUnsupportedError } from "./provider-options.js";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18910,4 +18912,85 @@ test("initialTimeline preserves outer providerMessageId across split bundled use
     await manager.closeAgent(agent.id);
     rmSync(workdir, { recursive: true, force: true });
   }
+});
+
+describe("Bot read-tool preapproval at launch", () => {
+  const BOT_METADATA = { "alp.bot": "personal-assistant" };
+
+  async function launch(input: {
+    provider: "claude" | "copilot";
+    metadata?: Record<string, string>;
+    withDefinition?: boolean;
+  }) {
+    const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
+    const storage = new AgentStorage(join(workdir, "agents"), logger);
+    class CaptureClient extends TestAgentClient {
+      lastConfig: AgentSessionConfig | null = null;
+      override async createSession(config: AgentSessionConfig): Promise<AgentSession> {
+        this.lastConfig = config;
+        return new McpCapableTestAgentSession(config);
+      }
+    }
+    const client = new CaptureClient();
+    const manager = new AgentManager({
+      clients: { [input.provider]: client as unknown as AgentClient },
+      providerDefinitions: {
+        [input.provider]: {
+          enabled: true,
+          ...(input.withDefinition === false
+            ? {}
+            : {
+                applyToolPolicy: (
+                  config: AgentSessionConfig,
+                  toolPolicy: ToolPolicy | undefined,
+                ) => {
+                  if (toolPolicy && input.provider === "copilot") {
+                    throw new ToolPolicyUnsupportedError("copilot");
+                  }
+                  return { ...config, toolPolicy };
+                },
+              }),
+        },
+      },
+      registry: storage,
+      logger,
+      mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
+      idFactory: () => "00000000-0000-4000-8000-000000000199",
+    });
+    const snapshot = await manager.createAgent(
+      { provider: input.provider, cwd: workdir },
+      undefined,
+      { workspaceId: undefined, metadata: input.metadata },
+    );
+    return { client, storage, snapshot };
+  }
+
+  test("a Bot agent launches with exactly the four read tools preapproved on the paseo server", async () => {
+    const { client } = await launch({ provider: "claude", metadata: BOT_METADATA });
+    expect(client.lastConfig?.toolPolicy).toEqual({
+      preapproved: [
+        { kind: "mcp", server: "paseo", tool: "list_agents" },
+        { kind: "mcp", server: "paseo", tool: "get_agent_status" },
+        { kind: "mcp", server: "paseo", tool: "get_agent_activity" },
+        { kind: "mcp", server: "paseo", tool: "list_workspaces" },
+      ],
+    });
+  });
+
+  test("the grants are launch-only and never stored", async () => {
+    const { storage, snapshot } = await launch({ provider: "claude", metadata: BOT_METADATA });
+    expect((await storage.get(snapshot.id))?.config?.toolPolicy).toBeUndefined();
+  });
+
+  test("an agent without the Bot metadata gets no preapproval", async () => {
+    const plain = await launch({ provider: "claude" });
+    expect(plain.client.lastConfig?.toolPolicy).toBeUndefined();
+    const other = await launch({ provider: "claude", metadata: { "alp.bot": "something-else" } });
+    expect(other.client.lastConfig?.toolPolicy).toBeUndefined();
+  });
+
+  test("a provider that cannot preapprove exact tools keeps asking", async () => {
+    const { client } = await launch({ provider: "copilot", metadata: BOT_METADATA });
+    expect(client.lastConfig?.toolPolicy).toBeUndefined();
+  });
 });

@@ -777,6 +777,11 @@ export interface AgentLaunchContext {
    * AgentSessionConfig; providers may adapt it to their native tool surface.
    */
   paseoTools?: AlpToolCatalog;
+  /**
+   * Runtime-only grants that let this launch run exact Alp tools without asking. Derived from the
+   * agent's metadata at every launch, never persisted.
+   */
+  preapprovedAlpTools?: ToolPolicy;
   /** True while Alp voice mode is active for this session launch (never persisted). */
   voiceToolsEnabled?: boolean;
 }

@@ -1,0 +1,76 @@
+import { describe, expect, test } from "vitest";
+import { BOT_PREAPPROVED_ALP_TOOLS, botToolPolicyFor } from "./bot-tool-policy.js";
+import { applyClaudeToolPolicy } from "./providers/claude/options.js";
+import { applyCodexToolPolicy } from "./providers/codex/options.js";
+import { permissionRules } from "./providers/opencode/v2/configuration.js";
+
+const BOT = { "alp.bot": "personal-assistant" };
+
+describe("Bot tool policy", () => {
+  test("the allow-list is exactly the four read-only session tools", () => {
+    expect([...BOT_PREAPPROVED_ALP_TOOLS]).toEqual([
+      "list_agents",
+      "get_agent_status",
+      "get_agent_activity",
+      "list_workspaces",
+    ]);
+  });
+
+  test("no state-changing tool is ever in the allow-list", () => {
+    const mutating = [
+      "create_agent",
+      "send_agent_prompt",
+      "archive_agent",
+      "kill_agent",
+      "update_agent",
+      "set_agent_mode",
+      "cancel_agent",
+      "create_schedule",
+      "create_workspace",
+      "archive_workspace",
+      "create_terminal",
+      "send_terminal_keys",
+      "browser_click",
+      "respond_to_permission",
+    ];
+    for (const tool of mutating) expect(BOT_PREAPPROVED_ALP_TOOLS).not.toContain(tool);
+  });
+
+  test("only an agent tagged as the Bot gets grants", () => {
+    expect(botToolPolicyFor(undefined)).toBeNull();
+    expect(botToolPolicyFor({})).toBeNull();
+    expect(botToolPolicyFor({ "alp.bot": "other" })).toBeNull();
+    expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(4);
+  });
+
+  const policy = botToolPolicyFor(BOT);
+  if (!policy) throw new Error("expected a policy");
+
+  test("Claude (MCP paseo): grants become allowedTools for exactly the four tools", () => {
+    expect(applyClaudeToolPolicy({}, policy).allowedTools).toEqual([
+      "mcp__paseo__list_agents",
+      "mcp__paseo__get_agent_status",
+      "mcp__paseo__get_agent_activity",
+      "mcp__paseo__list_workspaces",
+    ]);
+  });
+
+  test("Codex (MCP paseo): the four tools are approved; the server exposes only those tools", () => {
+    const config = applyCodexToolPolicy({}, policy);
+    expect(config["mcp_servers.paseo.enabled_tools"]).toEqual([...BOT_PREAPPROVED_ALP_TOOLS]);
+    expect(config["mcp_servers.paseo.default_tools_approval_mode"]).toBe("prompt");
+    expect(config["mcp_servers.paseo.tools"]).toEqual(
+      Object.fromEntries(BOT_PREAPPROVED_ALP_TOOLS.map((t) => [t, { approval_mode: "approve" }])),
+    );
+  });
+
+  test("OpenCode (native paseo_* tools): exactly four allow rules, nothing else", () => {
+    expect(permissionRules({ provider: "opencode", cwd: "/tmp", toolPolicy: policy })).toEqual(
+      BOT_PREAPPROVED_ALP_TOOLS.map((tool) => ({
+        action: `paseo_${tool}`,
+        resource: "*",
+        effect: "allow",
+      })),
+    );
+  });
+});

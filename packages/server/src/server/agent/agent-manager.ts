@@ -145,6 +145,8 @@ import {
   projectAgentMessages,
 } from "./agent-messages/index.js";
 import { isStaleProviderSessionError } from "./stale-provider-session-error.js";
+import { attachBotToolPreapproval } from "./bot-tool-policy.js";
+import { ToolPolicyUnsupportedError } from "./provider-options.js";
 import {
   ALP_MCP_SERVER_NAME,
   stripInternalAlpMcpServer,
@@ -8342,6 +8344,7 @@ export class AgentManager {
       },
     };
     await this.attachLaunchAlpTools(context, agentId, client, alpToolPolicy);
+    attachBotToolPreapproval(context, opening?.metadata);
     await this.attachProjectResourceApproval(context, cwd, opening);
     return context;
   }
@@ -8415,7 +8418,28 @@ export class AgentManager {
             mcpServers: { ...launchConfig.mcpServers, ...launchContext.mcpServers },
           }
         : launchConfig;
-    return launchContext.paseoTools ? stripInternalAlpMcpServer(merged) : merged;
+    const resolved = launchContext.paseoTools ? stripInternalAlpMcpServer(merged) : merged;
+    return this.withLaunchToolPolicy(resolved, launchContext);
+  }
+
+  /**
+   * Adds the launch's preapproved Alp tools for providers that can honour exact grants; the rest
+   * keep asking. Applied to the provider launch config only, so it is never stored.
+   */
+  private withLaunchToolPolicy(
+    config: AgentSessionConfig,
+    launchContext: AgentLaunchContext,
+  ): AgentSessionConfig {
+    const policy = launchContext.preapprovedAlpTools;
+    const applyToolPolicy = this.providerDefinitions.get(config.provider)?.applyToolPolicy;
+    if (!policy || !applyToolPolicy) return config;
+    try {
+      const existing = config.toolPolicy?.preapproved ?? [];
+      return applyToolPolicy(config, { preapproved: [...existing, ...policy.preapproved] });
+    } catch (error) {
+      if (error instanceof ToolPolicyUnsupportedError) return config;
+      throw error;
+    }
   }
 
   private async requireAvailableClient(options: { provider: AgentProvider }): Promise<AgentClient> {
