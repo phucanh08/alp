@@ -70,7 +70,7 @@ export function isPathWithin(root: string, candidate: string): boolean {
 /** Walks a link target one segment at a time so `..` applies to the real directory, as in the kernel. */
 async function followLinkTarget(directory: string, link: string): Promise<string> {
   let cursor = nodePath.isAbsolute(link) ? nodePath.parse(link).root : await fs.realpath(directory);
-  for (const segment of link.split(/[\\/]+/)) {
+  for (const segment of link.split(nodePath.sep === "\\" ? /[\\/]+/ : /\/+/)) {
     if (segment === "" || segment === ".") continue;
     if (segment === "..") {
       cursor = nodePath.dirname(cursor);

@@ -1,5 +1,6 @@
 import {
   lazy,
+  useEffect,
   Suspense,
   useCallback,
   useMemo,
@@ -113,7 +114,12 @@ function BotScreenContent(): ReactElement {
     setCleared(false);
     setCreated(ref);
   }, []);
-  const autonomy = useBotAutonomy(agent?.serverId ?? botHostId);
+  const agentServerId = agent?.serverId ?? null;
+  useEffect(() => {
+    // The host that holds the Bot keeps its grants through `/clear`, when there is no agent.
+    if (agentServerId) useBotProfileStore.getState().setBotHost(agentServerId);
+  }, [agentServerId]);
+  const autonomy = useBotAutonomy(agentServerId ?? botHostId);
   const autonomyProjects = useAutonomyProjects();
   const needsYouRows = useNeedsYouRows(copy);
   const workingRows = useWorkingRows(copy);

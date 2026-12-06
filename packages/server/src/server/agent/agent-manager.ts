@@ -1311,6 +1311,7 @@ export class AgentManager {
   private readonly launchPrompts: AgentManagerOptions["launchPrompts"];
   private onAgentAttention?: AgentAttentionCallback;
   private onAgentArchived?: AgentArchivedCallback;
+  private readonly pinnedBashCwdAgents = new Set<string>();
   private permissionAutoApprover:
     | ((agent: ManagedAgent, request: AgentPermissionRequest) => Promise<boolean>)
     | null = null;
@@ -8317,6 +8318,34 @@ export class AgentManager {
       : next;
   }
 
+  /**
+   * Whether the running session was launched with its Bash cwd pinned. Labels can change after a
+   * launch while the process keeps its env, so this records what the launch actually did.
+   */
+  isBashCwdPinned(agentId: string): boolean {
+    return this.pinnedBashCwdAgents.has(agentId);
+  }
+
+  private launchEnv(input: {
+    base: Record<string, string> | undefined;
+    agentId: string;
+    cwd: string;
+    opening: { workspaceId?: string | null; labels?: Record<string, string> } | undefined;
+    provider: string;
+  }): Record<string, string> {
+    this.recordBashCwdPin(input.agentId, input.provider, input.opening?.labels);
+    return { ...input.base, ...agentIdentityEnv(input) };
+  }
+
+  private recordBashCwdPin(
+    agentId: string,
+    provider: string,
+    labels: Record<string, string> | undefined,
+  ): void {
+    if (pinsBashWorkingDirectory({ provider, labels })) this.pinnedBashCwdAgents.add(agentId);
+    else this.pinnedBashCwdAgents.delete(agentId);
+  }
+
   private async buildLaunchContext(
     agentId: string,
     client: AgentClient,
@@ -8379,10 +8408,7 @@ export class AgentManager {
       ...pluginPromptContext(appendSystemPrompt),
       mcpServers,
       mcpServerOwners,
-      env: {
-        ...env,
-        ...agentIdentityEnv({ agentId, cwd, opening, provider: client.provider }),
-      },
+      env: this.launchEnv({ base: env, agentId, cwd, opening, provider: client.provider }),
     };
     await this.attachLaunchAlpTools(context, agentId, client, alpToolPolicy);
     attachBotToolPreapproval(context, opening?.metadata);

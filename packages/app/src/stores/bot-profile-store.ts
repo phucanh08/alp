@@ -16,6 +16,8 @@ const BotProfilePersistedStateSchema = z.object({
   icon: z.string().nullable().optional(),
   iconDecided: z.boolean().optional(),
   directoryByHost: z.record(z.string(), z.string()),
+  // Added later: absent in an older profile.
+  botHostId: z.string().nullable().optional(),
 });
 
 interface BotProfileState {
@@ -27,6 +29,8 @@ interface BotProfileState {
   iconDecided: boolean;
   /** The Bot's own working directory on each host, so the daemon never needs a workspace. */
   directoryByHost: Record<string, string>;
+  /** The host that last held a live Bot agent; its autonomy grants live there, even after `/clear`. */
+  botHostId: string | null;
   /**
    * Where each host's memory read stands this session (not persisted). The name and icon above
    * are a cache of the host's `MEMORY.md`; a screen must not ask for a name while a read is out.
@@ -39,6 +43,7 @@ interface BotProfileState {
   /** Settles the icon question with no icon, so the row shows the name's first letter. */
   skipIcon: () => void;
   setDirectory: (serverId: string, directory: string) => void;
+  setBotHost: (serverId: string) => void;
   /** Replaces the cached identity with what the host's memory says. */
   applyHostProfile: (profile: BotMemoryProfile) => void;
   setHostSync: (serverId: string, status: BotHostSyncStatus) => void;
@@ -53,6 +58,7 @@ export const useBotProfileStore = create<BotProfileState>()(
       icon: null,
       iconDecided: false,
       directoryByHost: {},
+      botHostId: null,
       hostSync: {},
       setName: (raw) => {
         const result = validateBotName(raw);
@@ -73,6 +79,8 @@ export const useBotProfileStore = create<BotProfileState>()(
       skipIcon: () => set({ icon: null, iconDecided: true }),
       setDirectory: (serverId, directory) =>
         set((state) => ({ directoryByHost: { ...state.directoryByHost, [serverId]: directory } })),
+      setBotHost: (serverId) =>
+        set((state) => (state.botHostId === serverId ? state : { botHostId: serverId })),
       applyHostProfile: (profile) =>
         set({ name: profile.name, icon: profile.icon, iconDecided: profile.iconDecided }),
       setHostSync: (serverId, status) =>
@@ -87,6 +95,7 @@ export const useBotProfileStore = create<BotProfileState>()(
         icon: state.icon,
         iconDecided: state.iconDecided,
         directoryByHost: state.directoryByHost,
+        botHostId: state.botHostId,
       }),
     },
   ),

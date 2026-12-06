@@ -76,6 +76,7 @@ export function useBotHostSync(options: { explicit: boolean }): {
   const runtime = getHostRuntimeStore();
   const withBot = useHostsWithBot();
   const remembered = useBotProfileStore((state) => state.directoryByHost);
+  const botHostId = useBotProfileStore((state) => state.botHostId);
   const hostSync = useBotProfileStore((state) => state.hostSync);
   const attempted = useRef(new Set<string>());
   const connection = hosts
@@ -143,7 +144,7 @@ export function useBotHostSync(options: { explicit: boolean }): {
     pending: target !== null && status !== "ready" && status !== "failed",
     serverId: target,
     // A host this profile remembered as the Bot's outranks one that merely has a similar directory.
-    ownerServerId: Object.keys(remembered)[0] ?? withBot[0] ?? target,
+    ownerServerId: botHostId ?? Object.keys(remembered)[0] ?? withBot[0] ?? target,
   };
 }
 

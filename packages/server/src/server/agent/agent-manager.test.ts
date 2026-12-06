@@ -4172,13 +4172,20 @@ test("a Claude agent another agent created is launched with its Bash cwd pinned,
     });
   const PIN = "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR";
 
-  await create("claude", "child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
-  await create("claude", "top");
-  await create("codex", "codex-child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
+  const child = await create("claude", "child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
+  const top = await create("claude", "top");
+  const codexChild = await create("codex", "codex-child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
 
   expect(contexts.get("claude:child")?.env?.[PIN]).toBe("1");
   expect(contexts.get("claude:top")?.env?.[PIN]).toBeUndefined();
   expect(contexts.get("codex:codex-child")?.env?.[PIN]).toBeUndefined();
+  expect(manager.isBashCwdPinned(child.id)).toBe(true);
+  expect(manager.isBashCwdPinned(top.id)).toBe(false);
+  expect(manager.isBashCwdPinned(codexChild.id)).toBe(false);
+
+  // A parent label added after the launch does not pin a process that never received the env.
+  await manager.updateAgentMetadata(top.id, { labels: { [PARENT_AGENT_ID_LABEL]: "bot-1" } });
+  expect(manager.isBashCwdPinned(top.id)).toBe(false);
   await manager.flush();
   rmSync(workdir, { recursive: true, force: true });
 });

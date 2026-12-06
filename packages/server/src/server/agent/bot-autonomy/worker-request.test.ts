@@ -146,6 +146,8 @@ describe("classifyWorkerRequest", () => {
       classifyWorkerRequest(
         { name: "shell", kind: "tool", detail: { type: "shell", command: "git status" } },
         ROOT,
+        ROOT,
+        true,
       ).allow,
     ).toBe(true);
   });
@@ -266,7 +268,9 @@ describe("ACP approval options", () => {
   });
   it("prompts when no one-time allow option exists", () => {
     expect(classifyWorkerRequest(request(["allow_always", "reject_once"]), ROOT).allow).toBe(false);
-    expect(classifyWorkerRequest(request(["allow_once", "allow_always"]), ROOT).allow).toBe(true);
+    expect(
+      classifyWorkerRequest(request(["allow_once", "allow_always"]), ROOT, ROOT, true).allow,
+    ).toBe(true);
   });
 });
 
@@ -286,8 +290,13 @@ describe("relative operands resolve in the directory the command runs in", () =>
   it("uses the request's own cwd and refuses one outside the root", () => {
     const run = (cwd: string) =>
       classifyWorkerRequest({ name: "Bash", kind: "tool", input: { command: "cat n", cwd } }, ROOT);
-    expect(run("pkg")).toMatchObject({ allow: true, paths: [`${ROOT}/pkg`, `${ROOT}/pkg/n`] });
+    expect(run(`${ROOT}/pkg`)).toMatchObject({
+      allow: true,
+      paths: [`${ROOT}/pkg`, `${ROOT}/pkg/n`],
+    });
     expect(run("../other").allow).toBe(false);
+    expect(run("pkg").allow).toBe(false);
+    expect(run("/Users/u/elsewhere").allow).toBe(false);
   });
 
   it("records an operand that starts with a dash after --", () => {
@@ -333,9 +342,12 @@ describe("a provider's command preview", () => {
           input: { command: run },
         },
         ROOT,
+        ROOT,
+        true,
       ).allow;
     expect(request("git status", "git status")).toBe(true);
     expect(request("git status", "git push")).toBe(false);
+    expect(request("git push", "git status")).toBe(false);
   });
 });
 
@@ -353,9 +365,37 @@ describe("an unpinned shell", () => {
   it("prompts for a relative operand but keeps absolute paths inside the worktree", () => {
     expect(bash("cat AUTO.md")).toBe(false);
     expect(bash(`cat ${ROOT}/AUTO.md`)).toBe(true);
-    expect(bash(`git add ${ROOT}/AUTO.md && git commit -m x`)).toBe(true);
-    expect(bash("git status && git log -1")).toBe(true);
+    expect(bash(`git add ${ROOT}/AUTO.md`)).toBe(true);
     expect(bash("cat /etc/passwd")).toBe(false);
+  });
+
+  it("prompts for a command with no path operand, which acts on whatever directory the shell is in", () => {
+    for (const command of [
+      "git status",
+      "git add -A",
+      "git commit -m x",
+      "npm test",
+      "ls",
+      "rg pat",
+    ]) {
+      expect(bash(command), command).toBe(false);
+    }
+    // One absolute operand does not excuse the other segments of the chain.
+    expect(bash(`cat ${ROOT}/a && git status`)).toBe(false);
+  });
+
+  it("applies Windows path rules to a Windows worktree, whatever the Bot's own host is", () => {
+    const win = (input: Record<string, unknown>) =>
+      classifyWorkerRequest(
+        { name: "Write", kind: "tool", input },
+        "C:/project",
+        "C:/project",
+        false,
+      );
+    expect(win({ file_path: "C:/project/note" }).allow).toBe(true);
+    expect(win({ file_path: "C:\\project\\sub\\note" }).allow).toBe(true);
+    expect(win({ file_path: "note" }).allow).toBe(false);
+    expect(win({ file_path: "C:/other/note" }).allow).toBe(false);
   });
 
   it("prompts for a relative edit path unless pinned", () => {
@@ -364,7 +404,24 @@ describe("an unpinned shell", () => {
     expect(edit("src/a.ts", true)).toBe(true);
   });
 
-  it("trusts a relative operand when the request names its own cwd", () => {
+  it("trusts a relative operand when the request names one absolute cwd", () => {
     expect(bash("cat AUTO.md", { cwd: `${ROOT}/pkg` })).toBe(true);
+    expect(bash("git status", { cwd: `${ROOT}/pkg` })).toBe(true);
+  });
+
+  it("prompts when the request's cwd fields disagree or are relative", () => {
+    const run = (input: Record<string, unknown>, detailCwd?: string) =>
+      classifyWorkerRequest(
+        {
+          name: "Bash",
+          kind: "tool",
+          input: { command: "cat AUTO.md", ...input },
+          detail: { type: "shell", command: "cat AUTO.md", cwd: detailCwd },
+        },
+        ROOT,
+      ).allow;
+    expect(run({ cwd: `${ROOT}/a` }, `${ROOT}/a`)).toBe(true);
+    expect(run({ cwd: `${ROOT}/a` }, `${ROOT}/b`)).toBe(false);
+    expect(run({ cwd: "." })).toBe(false);
   });
 });

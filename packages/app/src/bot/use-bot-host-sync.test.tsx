@@ -28,7 +28,7 @@ afterEach(() => {
   mocks.hosts = [{ serverId: "s1", label: "Laptop" }];
   mocks.offline.clear();
   useSessionStore.getState().clearSession("s1");
-  useBotProfileStore.setState({ directoryByHost: {} });
+  useBotProfileStore.setState({ directoryByHost: {}, botHostId: null });
 });
 
 describe("useBotHostSync serverId", () => {
@@ -74,5 +74,18 @@ describe("useBotHostSync serverId", () => {
     const { result } = renderHook(() => useBotHostSync({ explicit: true }));
     expect(result.current.ownerServerId).toBe("s1");
     useSessionStore.getState().clearSession("s2");
+  });
+
+  it("keeps the host the Bot last ran on when several hosts are remembered", () => {
+    mocks.hosts = [
+      { serverId: "A", label: "A" },
+      { serverId: "B", label: "B" },
+    ];
+    useBotProfileStore.setState({
+      directoryByHost: { A: "/a/alp-bot", B: "/b/alp-bot" },
+      botHostId: "B",
+    });
+    const { result } = renderHook(() => useBotHostSync({ explicit: true }));
+    expect(result.current.ownerServerId).toBe("B");
   });
 });

@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { isCandidateInGrant, isPathWithin, normalizeRemotePath } from "./scope.js";
+import {
+  isCandidateInGrant,
+  isPathWithin,
+  normalizeRemotePath,
+  resolveLocalPath,
+} from "./scope.js";
 
 describe("isPathWithin", () => {
   it("accepts the directory itself and descendants", () => {
@@ -100,6 +105,14 @@ describe("isCandidateInGrant", () => {
       }),
     ).resolves.toBe(false);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a backslash in a link target as part of the name on POSIX",
+    async () => {
+      symlinkSync("a\\b", join(project, "odd"));
+      expect(await resolveLocalPath(join(project, "odd"))).toBe(join(project, "a\\b"));
+    },
+  );
 
   it("accepts a path that does not exist yet below the project", async () => {
     await expect(

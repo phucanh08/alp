@@ -52,7 +52,7 @@ function resolvers(world: World): AutonomyResolvers {
 const worker = (over: Partial<AutonomyAgent> = {}): AutonomyAgent => ({
   id: "w1",
   cwd: "/wt/demo-1",
-  provider: "claude",
+  cwdPinned: true,
   workspaceId: "ws1",
   labels: { "paseo.parent-agent-id": BOT },
   pendingPermissions: [{ id: "r1", name: "Bash", kind: "tool", input: { command: "git status" } }],
@@ -342,7 +342,17 @@ describe("decideBotCall: remote workspace directory", () => {
     );
 
   it("approves when the host reported the worktree directory", async () => {
-    expect((await respond(world())).allow).toBe(true);
+    const w = world();
+    w.agents[`${REMOTE}:rw1`] = worker({
+      id: "rw1",
+      workspaceId: "rws",
+      cwd: "/srv/wt",
+      labels: { "paseo.parent-agent-id": BOT, "paseo.parent-server-id": LOCAL },
+      pendingPermissions: [
+        { id: "r1", name: "Bash", kind: "tool", input: { command: "cat /srv/wt/note" } },
+      ],
+    });
+    expect((await respond(w)).allow).toBe(true);
   });
 
   it("prompts when the host did not report it", async () => {
@@ -515,18 +525,22 @@ describe("relative operands need a pinned shell cwd", () => {
     expect((await ask("cat AUTO.md && git add AUTO.md", {})).allow).toBe(true);
   });
 
-  it("prompts for a relative path when the worker is not Claude, even on this host", async () => {
-    expect((await ask("cat AUTO.md", { provider: "codex" })).allow).toBe(false);
-    expect((await ask("git status", { provider: "codex" })).allow).toBe(true);
-    expect((await ask("cat /wt/demo-1/AUTO.md", { provider: "codex" })).allow).toBe(true);
+  it("prompts for a relative path, and a command with no path, when the worker was not launched pinned", async () => {
+    expect((await ask("cat AUTO.md", { cwdPinned: false })).allow).toBe(false);
+    expect((await ask("git status", { cwdPinned: false })).allow).toBe(false);
+    expect((await ask("cat /wt/demo-1/AUTO.md", { cwdPinned: false })).allow).toBe(true);
+    expect((await ask("git status", {})).allow).toBe(true);
   });
 
   it("prompts for a relative path for a worker on another host, which this daemon cannot pin", async () => {
-    expect((await ask("cat AUTO.md", {}, REMOTE, "rw1")).allow).toBe(false);
-    expect((await ask("cat /srv/wt/AUTO.md", {}, REMOTE, "rw1")).allow).toBe(true);
+    expect((await ask("cat AUTO.md", { cwdPinned: false }, REMOTE, "rw1")).allow).toBe(false);
+    expect((await ask("cat /srv/wt/AUTO.md", { cwdPinned: false }, REMOTE, "rw1")).allow).toBe(
+      true,
+    );
   });
 
-  it("does not take the pin from anything the worker says: no parent label, no pin", async () => {
-    expect((await ask("cat AUTO.md", { labels: {} })).allow).toBe(false);
+  it("takes the pin from the launch, not from labels that can change afterwards", async () => {
+    // Labels name a Bot parent, but the live session was launched without the pin.
+    expect((await ask("cat AUTO.md", { cwdPinned: false })).allow).toBe(false);
   });
 });

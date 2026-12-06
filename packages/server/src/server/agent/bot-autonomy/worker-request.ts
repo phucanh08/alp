@@ -113,6 +113,8 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 
 /** The worker's worktree, judged by text; every path it accepts is recorded for the caller. */
 interface Scope {
+  /** Path rules of the worker's host, which may not be the Bot's own (a Windows worktree). */
+  path: nodePath.PlatformPath;
   root: string;
   /** Where relative operands resolve: the directory the command actually runs in. */
   base: string;
@@ -125,6 +127,7 @@ interface Scope {
 function makeScope(root: string, base: string, relativeOk: boolean): Scope {
   const paths: string[] = [];
   return {
+    path: /^[A-Za-z]:[\\/]|^\\\\/.test(root) ? nodePath.win32 : nodePath.posix,
     root,
     base,
     relativeOk,
@@ -281,8 +284,8 @@ function tokenize(command: string): string[][] | null {
 
 /** Only called on operands the parser has already told apart from flags, `-draft` after `--` included. */
 function pathInScope(scope: Scope, value: string): boolean {
-  if (!nodePath.isAbsolute(value) && !scope.relativeOk) return false;
-  return scope.contains(nodePath.resolve(scope.base, value));
+  if (!scope.path.isAbsolute(value) && !scope.relativeOk) return false;
+  return scope.contains(scope.path.resolve(scope.base, value));
 }
 
 function allArgsInScope(scope: Scope, args: string[]): boolean {
@@ -409,6 +412,17 @@ function classifyFileUtility(program: string, args: string[], scope: Scope): Int
 }
 
 function classifySegment(tokens: string[], scope: Scope): InternalDecision {
+  const before = scope.paths.length;
+  const verdict = classifySegmentInner(tokens, scope);
+  // Without a known cwd, a command with no path operand (`git status`, `git add -A`) still acts on
+  // whatever directory the shell is in. It needs an absolute path to say where.
+  if (verdict.allow && !scope.relativeOk && scope.paths.length === before) {
+    return prompt("the command depends on the shell's working directory");
+  }
+  return verdict;
+}
+
+function classifySegmentInner(tokens: string[], scope: Scope): InternalDecision {
   const program = tokens[0]!;
   if (!/^[a-z][a-z0-9_-]*$/.test(program)) return prompt("command is not a plain program name");
   const denied = denyScan(tokens);
@@ -460,9 +474,10 @@ function editPaths(request: WorkerPermissionRequest): string[] {
   );
 }
 
-function requestCwd(request: WorkerPermissionRequest): string | null {
-  const value = request.input?.cwd ?? request.detail?.cwd;
-  return typeof value === "string" && value.length > 0 ? value : null;
+function requestCwds(request: WorkerPermissionRequest): string[] {
+  return [request.input?.cwd, request.detail?.cwd].filter(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
 }
 
 /** ACP can map a plain "allow" to allow_always when no allow_once option is offered. */
@@ -477,10 +492,10 @@ function classifyEdit(request: WorkerPermissionRequest, scope: Scope): InternalD
   if (paths.length === 0) return prompt("no path to classify");
   // Every field that could be the one the provider writes must be inside the worktree.
   for (const target of paths) {
-    if (!nodePath.isAbsolute(target) && !scope.relativeOk) return prompt("relative edit path");
-    const resolved = nodePath.resolve(scope.base, target);
+    if (!scope.path.isAbsolute(target) && !scope.relativeOk) return prompt("relative edit path");
+    const resolved = scope.path.resolve(scope.base, target);
     if (!scope.contains(resolved)) return prompt("edit outside the worktree");
-    const relative = nodePath.relative(scope.root, resolved).split(nodePath.sep);
+    const relative = scope.path.relative(scope.root, resolved).split(scope.path.sep);
     if (relative.some((segment) => segment.toLowerCase() === ".git")) {
       return prompt("edit inside .git");
     }
@@ -492,9 +507,14 @@ function classifyRequest(request: WorkerPermissionRequest, scope: Scope): Intern
   if (request.kind !== "tool") return prompt(`${request.kind} requests always prompt`);
   if (offersOnlyPersistentApproval(request))
     return prompt("the provider offers no one-time approval");
-  const cwd = requestCwd(request);
-  if (cwd !== null) {
-    scope.base = nodePath.resolve(scope.base, cwd);
+  const cwds = requestCwds(request);
+  if (cwds.length > 0) {
+    // Only an absolute cwd that every field of the request agrees on is evidence of where it runs.
+    const [cwd] = cwds;
+    if (cwds.some((other) => other !== cwd) || !scope.path.isAbsolute(cwd!)) {
+      return prompt("the request's working directory is not a single absolute path");
+    }
+    scope.base = scope.path.resolve(cwd!);
     scope.relativeOk = true;
     if (!scope.contains(scope.base)) return prompt("command runs outside the worktree");
   }
