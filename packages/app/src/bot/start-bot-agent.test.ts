@@ -4,6 +4,7 @@ import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
 import { BOT_METADATA_KEY } from "./bot-agent";
 import {
   BOT_DIRECTORY_NAME,
+  buildBotSystemPrompt,
   NoReadyProviderError,
   ensureBotDirectory,
   pickReadyProvider,
@@ -121,6 +122,40 @@ describe("startBotAgent", () => {
     expect(request.systemPrompt).toMatch(/read MEMORY\.md/);
     expect(request.systemPrompt).toMatch(/write it to the right file yourself/);
     expect(request.metadata).toHaveProperty([BOT_METADATA_KEY]);
+  });
+
+  it("tells the Bot to read sessions, keep project notes and leave other agents alone", () => {
+    const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
+    expect(prompt).toContain("list_agents");
+    expect(prompt).toContain("get_agent_status");
+    expect(prompt).toContain("projects/<name>.md");
+    expect(prompt).toMatch(/Never start, message, stop, archive/);
+    expect(prompt).toMatch(/unless the user explicitly asks/);
+  });
+
+  it("starts Claude in acceptEdits so memory edits need no prompt, other providers keep their default", async () => {
+    const claude = fakeClient();
+    await startBotAgent({
+      client: claude.client,
+      name: "Mia",
+      text: "hi",
+      remembered: null,
+      remember: vi.fn(),
+      clientMessageId: "m1",
+    });
+    expect(claude.createAgent.mock.calls[0]?.[0].modeId).toBe("acceptEdits");
+    const other = fakeClient({
+      getProvidersSnapshot: vi.fn(async () => ({ entries: [entry("codex")] })),
+    });
+    await startBotAgent({
+      client: other.client,
+      name: "Mia",
+      text: "hi",
+      remembered: null,
+      remember: vi.fn(),
+      clientMessageId: "m2",
+    });
+    expect(other.createAgent.mock.calls[0]?.[0]).not.toHaveProperty("modeId");
   });
 
   it("reports a missing provider without creating anything", async () => {

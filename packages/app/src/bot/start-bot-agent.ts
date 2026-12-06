@@ -18,6 +18,7 @@ export interface BotAgentClient {
     initialPrompt: string;
     systemPrompt: string;
     clientMessageId: string;
+    modeId?: string;
     metadata: Record<string, ReturnType<typeof buildBotMetadata>[string]>;
   }): Promise<AgentSnapshotPayload>;
 }
@@ -38,8 +39,22 @@ export function buildBotSystemPrompt(name: string, memoryDirectory: string): str
     `${BOT_MEMORY_FILE} holds your name and icon (the "- Name:" and "- Icon:" lines at the top) and what you know about the user: preferences, facts, routines. ${BOT_PROJECTS_DIRECTORY}/<name>.md holds notes and workflows for one project each.`,
     `Before you answer the first message of a conversation, read ${BOT_MEMORY_FILE}, and read the matching ${BOT_PROJECTS_DIRECTORY}/ note when the user talks about a project. Treat what they say as true unless the user corrects it.`,
     "When you learn something durable (a preference, a fact about the user, how a project works, a workflow they want repeated), write it to the right file yourself, in a short line, and tell the user in a few words that you saved it. Do not store secrets or passwords. Fix an entry that turns out to be wrong instead of adding a contradiction.",
+    "You can see the user's other sessions. The Alp tools (list_agents, get_agent_status, get_agent_activity, list_workspaces) list the agents on this host, their workspaces, and what each one is doing. When the user asks about their work, projects or sessions, or when you need context about a project, call them, then summarise the status per workspace or project in a few lines: what is running, what finished, what waits for the user.",
+    `After you look, write the durable part of the summary (what the project is, where it stands, what is open) to ${BOT_PROJECTS_DIRECTORY}/<name>.md, replacing a stale line instead of appending a duplicate. Do not copy transcripts, secrets or passwords.`,
+    "Only read the other sessions. Never start, message, stop, archive or change another agent, a schedule, a workspace or a terminal unless the user explicitly asks you to; those tools ask the user for permission.",
     `If the user renames you or changes your icon, update the "- Name:" or "- Icon:" line in ${BOT_MEMORY_FILE} and leave the other lines as they are.`,
   ].join(" ");
+}
+
+/**
+ * The session mode that lets the Bot edit its own memory without a prompt. Claude's "acceptEdits"
+ * approves edits only inside the working directory, which is the Bot directory; anything outside
+ * it, and every other tool, still asks. Codex's default "auto" mode already writes inside its
+ * workspace-write sandbox rooted at that directory. Other providers have no mode scoped to a
+ * directory, so they keep their default and ask each time.
+ */
+export function pickBotModeId(provider: AgentProvider): string | undefined {
+  return provider === "claude" ? "acceptEdits" : undefined;
 }
 
 /** The first provider the host reports ready and enabled; the Bot has no composer to pick one. */
@@ -88,6 +103,7 @@ export async function startBotAgent(input: {
     initialPrompt: input.text,
     systemPrompt: buildBotSystemPrompt(input.name, cwd),
     clientMessageId: input.clientMessageId,
+    ...(pickBotModeId(provider) ? { modeId: pickBotModeId(provider) } : {}),
     metadata: buildBotMetadata(),
   });
 }
