@@ -13,9 +13,10 @@ export const BOT_METADATA_VALUE = "personal-assistant";
  * only reads provider state and draft controls, it creates nothing). Every state-changing tool (create, prompt, archive, kill, update, schedules,
  * workspaces, terminals, browser) is absent on purpose and keeps prompting.
  *
- * Trust model: the Bot is identified only by its agent metadata, so any client that can create
- * agents can tag one as the Bot. What that unlocks is read-only session information the client
- * could already list through the daemon API.
+ * Trust model: the Bot is identified by its agent metadata, so any client that can create agents can
+ * tag one as the Bot. What that unlocks here is read-only session information the client could
+ * already list through the daemon API. A user grant adds more (`bot-autonomy/`, docs/bot.md), so
+ * its gate also requires the Bot to have no parent and no Alp tool can set agent metadata.
  */
 export const BOT_PREAPPROVED_ALP_TOOLS: readonly string[] = [
   "list_agents",

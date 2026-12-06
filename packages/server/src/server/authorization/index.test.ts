@@ -194,4 +194,24 @@ describe("SessionAuthorization", () => {
     expect(both.allowsInbound(inboundMessage("daemon.auth.password.set.request"))).toBe(true);
     expect(both.allowsOutbound(outboundMessage("daemon.auth.password.set.response"))).toBe(true);
   });
+  test("only access.manage can create or revoke a Bot autonomy grant; daemon.read can list", () => {
+    for (const type of [
+      "bot.autonomy.grant.create.request",
+      "bot.autonomy.grant.revoke.request",
+    ] as const) {
+      expect(
+        new SessionAuthorization([
+          "workspace.write",
+          "workspace.manage",
+          "daemon.manage",
+        ]).allowsInbound(inboundMessage(type)),
+      ).toBe(false);
+      expect(new SessionAuthorization(["access.manage"]).allowsInbound(inboundMessage(type))).toBe(
+        true,
+      );
+    }
+    const reader = new SessionAuthorization(["daemon.read"]);
+    expect(reader.allowsInbound(inboundMessage("bot.autonomy.grants.list.request"))).toBe(true);
+    expect(reader.allowsInbound(inboundMessage("bot.autonomy.grant.create.request"))).toBe(false);
+  });
 });

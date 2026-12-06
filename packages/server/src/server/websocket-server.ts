@@ -15,6 +15,8 @@ import {
 import { runQueuedProviderSwitch } from "./agent/provider-switch-turn.js";
 import { loadAgentHistory } from "./agent/agent-loading.js";
 import { createToolHosts } from "./agent/host-operations/index.js";
+import { createBotAutonomy } from "./agent/bot-autonomy/wiring.js";
+import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
 import { HOST_ROUTE_OPCODE } from "@alp/protocol/binary-frames/index";
 import { DaemonLinkEndpoint, VirtualHostSocket } from "./connected-hosts/index.js";
 import { ConnectedHosts } from "./connected-hosts/index.js";
@@ -739,6 +741,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly downloadTokenStore: DownloadTokenStore;
   private readonly alpHome: string;
   private readonly connectedHosts: ConnectedHosts;
+  private readonly botAutonomyStore: BotAutonomyStore;
   private readonly connectedClientsNotifier = createConnectedClientsNotifier();
 
   toolHosts() {
@@ -1015,6 +1018,16 @@ export class VoiceAssistantWebSocketServer {
       label: getHostName(),
       version: this.daemonVersion,
     });
+    this.botAutonomyStore = createBotAutonomy({
+      alpHome,
+      serverId,
+      agentManager,
+      agentStorage,
+      workspaceRegistry: this.workspaceRegistry,
+      projectRegistry: this.projectRegistry,
+      hosts: () => this.toolHosts(),
+      logger: this.logger,
+    }).store;
     this.passwordStore = this.resolvePasswordStore(auth, daemonConfigStore);
     this.daemonConfigStore = daemonConfigStore;
     this.unsubscribePasswordChange = this.bindPasswordReloadListener();
@@ -2016,6 +2029,7 @@ export class VoiceAssistantWebSocketServer {
       workspaceLabelService: this.workspaceLabelService ?? undefined,
       directorySync: this.directorySync,
       scheduleService: this.scheduleService,
+      botAutonomyStore: this.botAutonomyStore,
       checkoutDiffManager: this.checkoutDiffManager,
       github: this.github,
       workspaceGitService: this.workspaceGitService,
@@ -2646,6 +2660,8 @@ export class VoiceAssistantWebSocketServer {
         providerSubagentNesting: true,
         // COMPAT(workspacePinning): added in v0.1.107, remove gate after 2027-01-12.
         workspacePinning: true,
+        // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
+        botAutonomy: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,
         // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.

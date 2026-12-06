@@ -18264,6 +18264,53 @@ describe("unattended Hub execution permission auto-deny", () => {
     };
   }
 
+  test("a permission auto-approver answers a request without showing it to the user", async () => {
+    const h = createPermissionPromptHarness();
+    try {
+      const bot = await h.manager.createAgent({ provider: "codex", cwd: h.workdir }, undefined, {
+        workspaceId: undefined,
+        metadata: { "alp.bot": "personal-assistant" },
+      });
+      const seen: string[] = [];
+      h.manager.setPermissionAutoApprover(async (agent, request) => {
+        seen.push(`${agent.id}:${request.name}`);
+        return true;
+      });
+      const result = await h.manager.runAgent(bot.id, "git status");
+      expect(result.finalText).toContain("Command approved and executed.");
+      expect(seen).toEqual([`${bot.id}:Bash`]);
+      expect(h.sessions.get(bot.id)?.receivedResponses).toEqual([
+        { requestId: expect.any(String), response: { behavior: "allow" } },
+      ]);
+      expect(h.manager.getAgent(bot.id)?.pendingPermissions.size).toBe(0);
+      expect(h.attentionReasons.filter((entry) => entry.reason === "permission")).toEqual([]);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  test("a permission auto-approver that declines or throws leaves the request for the user", async () => {
+    for (const approver of [async () => false, async () => Promise.reject(new Error("boom"))]) {
+      const h = createPermissionPromptHarness();
+      try {
+        const bot = await h.manager.createAgent({ provider: "codex", cwd: h.workdir }, undefined, {
+          workspaceId: undefined,
+        });
+        h.manager.setPermissionAutoApprover(approver);
+        const run = h.manager.runAgent(bot.id, "git push");
+        await vi.waitFor(() => {
+          expect(h.manager.getAgent(bot.id)?.pendingPermissions.size).toBe(1);
+        });
+        expect(h.sessions.get(bot.id)?.receivedResponses).toEqual([]);
+        const [requestId] = [...h.manager.getAgent(bot.id)!.pendingPermissions.keys()];
+        await h.manager.respondToPermission(bot.id, requestId!, { behavior: "deny" });
+        await run;
+      } finally {
+        await h.cleanup();
+      }
+    }
+  });
+
   test("auto-denies permission requests on a root Hub-dispatched agent and lets the turn complete", async () => {
     const h = createPermissionPromptHarness();
     try {
@@ -18965,7 +19012,7 @@ describe("Bot read-tool preapproval at launch", () => {
     return { client, storage, snapshot };
   }
 
-  test("a Bot agent launches with exactly the five read tools preapproved on the paseo server", async () => {
+  test("a Bot agent launches with exactly the eight read tools preapproved on the paseo server", async () => {
     const { client } = await launch({ provider: "claude", metadata: BOT_METADATA });
     expect(client.lastConfig?.toolPolicy).toEqual({
       preapproved: [
@@ -18974,6 +19021,9 @@ describe("Bot read-tool preapproval at launch", () => {
         { kind: "mcp", server: "paseo", tool: "get_agent_activity" },
         { kind: "mcp", server: "paseo", tool: "list_workspaces" },
         { kind: "mcp", server: "paseo", tool: "list_hosts" },
+        { kind: "mcp", server: "paseo", tool: "list_providers" },
+        { kind: "mcp", server: "paseo", tool: "list_models" },
+        { kind: "mcp", server: "paseo", tool: "inspect_provider" },
       ],
     });
   });

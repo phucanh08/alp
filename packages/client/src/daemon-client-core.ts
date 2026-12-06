@@ -4,6 +4,7 @@ import {
   type DiffCompare,
   type DiffState,
 } from "./diff/index.js";
+import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
 import { ChunkedTransport, ChunkedTransportProtocolError } from "@alp/protocol/chunked-transport";
 import {
   HOST_ROUTE_OPCODE,
@@ -4222,6 +4223,51 @@ export class DaemonClientCore {
       throw new Error(payload.error ?? "setWorkspacePinned rejected");
     }
     return { pinnedAt: payload.pinnedAt };
+  }
+
+  supportsBotAutonomy(): boolean {
+    return this.lastServerInfoMessage?.features?.botAutonomy === true;
+  }
+
+  async listBotAutonomyGrants(options?: {
+    botId?: string;
+    requestId?: string;
+  }): Promise<BotAutonomyGrant[]> {
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.autonomy.grants.list.response">({
+        requestId: options?.requestId,
+        message: { type: "bot.autonomy.grants.list.request", botId: options?.botId },
+      });
+    if (payload.error) throw new Error(payload.error);
+    return payload.grants;
+  }
+
+  async createBotAutonomyGrant(options: {
+    serverId: string;
+    directory: string;
+    botId?: string;
+    /** Milliseconds from now; omit or null for until revoked. */
+    expiresInMs?: number | null;
+    requestId?: string;
+  }): Promise<BotAutonomyGrant> {
+    const { requestId, ...fields } = options;
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.autonomy.grant.create.response">({
+        requestId,
+        message: { type: "bot.autonomy.grant.create.request", ...fields },
+      });
+    if (!payload.grant) throw new Error(payload.error ?? "Granting autonomy failed");
+    return payload.grant;
+  }
+
+  async revokeBotAutonomyGrant(grantId: string, requestId?: string): Promise<boolean> {
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.autonomy.grant.revoke.response">({
+        requestId,
+        message: { type: "bot.autonomy.grant.revoke.request", grantId },
+      });
+    if (payload.error) throw new Error(payload.error);
+    return payload.revoked;
   }
 
   async setWorkspaceBaseBranch(options: {

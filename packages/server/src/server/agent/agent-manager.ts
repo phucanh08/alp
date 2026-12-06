@@ -1305,6 +1305,9 @@ export class AgentManager {
   private readonly launchPrompts: AgentManagerOptions["launchPrompts"];
   private onAgentAttention?: AgentAttentionCallback;
   private onAgentArchived?: AgentArchivedCallback;
+  private permissionAutoApprover:
+    | ((agent: ManagedAgent, request: AgentPermissionRequest) => Promise<boolean>)
+    | null = null;
   private onWorkspaceStateMayHaveChanged?: (params: { cwd: string }) => void;
   private logger: Logger;
   private readonly rescueTimeouts: Required<AgentManagerRescueTimeouts>;
@@ -1406,6 +1409,16 @@ export class AgentManager {
 
   setAgentAttentionCallback(callback: AgentAttentionCallback): void {
     this.onAgentAttention = callback;
+  }
+
+  /**
+   * Lets the daemon answer a permission request without the user (the Bot's autonomy grant). A
+   * thrown error or a `false` leaves the request pending for the user.
+   */
+  setPermissionAutoApprover(
+    approver: ((agent: ManagedAgent, request: AgentPermissionRequest) => Promise<boolean>) | null,
+  ): void {
+    this.permissionAutoApprover = approver;
   }
 
   setAgentArchivedCallback(callback: AgentArchivedCallback): void {
@@ -7527,6 +7540,28 @@ export class AgentManager {
           flags.shouldDispatchEvent = false;
           flags.shouldNotifyWaiters = false;
           return;
+        }
+      }
+    }
+
+    if (!options?.fromHistory && this.permissionAutoApprover) {
+      const approved = await this.permissionAutoApprover(agent, event.request).catch(() => false);
+      if (approved) {
+        try {
+          await this.respondToPermission(agent.id, event.request.id, { behavior: "allow" });
+          flags.shouldDispatchEvent = false;
+          flags.shouldNotifyWaiters = false;
+          return;
+        } catch (error) {
+          this.logger.warn(
+            { err: error, agentId: agent.id, requestId: event.request.id },
+            "Failed to auto-approve a granted permission request; leaving it for the user",
+          );
+          if (this.agents.get(agent.id) !== agent) {
+            flags.shouldDispatchEvent = false;
+            flags.shouldNotifyWaiters = false;
+            return;
+          }
         }
       }
     }

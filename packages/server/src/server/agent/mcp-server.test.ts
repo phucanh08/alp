@@ -9118,3 +9118,57 @@ describe("UtraCode create_worker MCP tool", () => {
     expect(spies.agentManager.createAgent).not.toHaveBeenCalled();
   });
 });
+
+describe("Bot marker cannot be forged through agent tools", () => {
+  const logger = createTestLogger();
+  const forged = { "alp.bot": "personal-assistant" };
+
+  it.each([
+    ["top level", undefined],
+    ["agent scoped", "agent-1"],
+  ])(
+    "create_agent (%s) rejects agent metadata, so no tool can tag a Bot",
+    async (_name, callerAgentId) => {
+      const { agentManager, agentStorage, spies } = createTestDeps();
+      const server = await createAgentMcpServer({
+        agentManager,
+        agentStorage,
+        providerSnapshotManager: createOpenCodeManager().manager,
+        ...(callerAgentId ? { callerAgentId } : {}),
+        logger,
+      });
+      const tool = registeredTool(server, "create_agent");
+      await expect(
+        tool.handler({
+          title: "Forged",
+          provider: "codex/gpt-5.4",
+          initialPrompt: "hi",
+          metadata: forged,
+        }),
+      ).rejects.toThrow(/Unrecognized key/);
+      expect(spies.agentManager.createAgent).not.toHaveBeenCalled();
+    },
+  );
+
+  it("update_agent rejects agent metadata and reserved labels", async () => {
+    const { agentManager, agentStorage, spies } = createTestDeps();
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      callerAgentId: "agent-1",
+      logger,
+    });
+    const tool = registeredTool(server, "update_agent");
+    const withMetadata = await tool.inputSchema.safeParseAsync({
+      agentId: "agent-1",
+      metadata: forged,
+    });
+    const stripped = withMetadata.success ? (withMetadata.data as Record<string, unknown>) : {};
+    expect(stripped.metadata).toBeUndefined();
+    await expect(
+      tool.handler({ agentId: "agent-1", labels: { "paseo.parent-agent-id": "x" } }),
+    ).rejects.toThrow(/reserved/i);
+    expect(spies.agentManager.updateAgentMetadata).not.toHaveBeenCalled();
+  });
+});

@@ -83,6 +83,7 @@ export {
   type NotificationPreferencesInput,
 } from "./notification-preferences.js";
 import { z } from "zod";
+import { BotAutonomyGrantSchema } from "./bot-autonomy.js";
 import { defineSyncCollectionSchemas } from "./sync/schemas.js";
 import { TerminalActivitySchema } from "./terminal-activity.js";
 import { CLIENT_CAPS } from "./client-capabilities.js";
@@ -1226,6 +1227,28 @@ export const WorkspaceMetadataUpdateRequestSchema = z.object({
   workspaceId: z.string(),
   // Top-level keys replace; null removes the key.
   patch: EntityMetadataSchema,
+  requestId: z.string(),
+});
+
+export const BotAutonomyGrantsListRequestSchema = z.object({
+  type: z.literal("bot.autonomy.grants.list.request"),
+  botId: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotAutonomyGrantCreateRequestSchema = z.object({
+  type: z.literal("bot.autonomy.grant.create.request"),
+  botId: z.string().optional(),
+  serverId: z.string(),
+  directory: z.string(),
+  // Milliseconds from now; null or omitted means until revoked.
+  expiresInMs: z.number().int().positive().nullable().optional(),
+  requestId: z.string(),
+});
+
+export const BotAutonomyGrantRevokeRequestSchema = z.object({
+  type: z.literal("bot.autonomy.grant.revoke.request"),
+  grantId: z.string(),
   requestId: z.string(),
 });
 
@@ -2709,6 +2732,33 @@ export const WorkspaceMetadataUpdateResponseSchema = z.object({
   }),
 });
 
+export const BotAutonomyGrantsListResponseSchema = z.object({
+  type: z.literal("bot.autonomy.grants.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    grants: z.array(BotAutonomyGrantSchema),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotAutonomyGrantCreateResponseSchema = z.object({
+  type: z.literal("bot.autonomy.grant.create.response"),
+  payload: z.object({
+    requestId: z.string(),
+    grant: BotAutonomyGrantSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotAutonomyGrantRevokeResponseSchema = z.object({
+  type: z.literal("bot.autonomy.grant.revoke.response"),
+  payload: z.object({
+    requestId: z.string(),
+    revoked: z.boolean(),
+    error: z.string().nullable(),
+  }),
+});
+
 export const WorkspacePinSetResponsePayloadSchema = z.object({
   requestId: z.string(),
   workspaceId: z.string(),
@@ -3992,6 +4042,9 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   AgentMetadataUpdateRequestSchema,
   WorkspaceMetadataUpdateRequestSchema,
   WorkspacePinSetRequestSchema,
+  BotAutonomyGrantsListRequestSchema,
+  BotAutonomyGrantCreateRequestSchema,
+  BotAutonomyGrantRevokeRequestSchema,
   WorkspaceBaseBranchSetRequestSchema,
   WorkspaceLabelListRequestSchema,
   WorkspaceLabelAssignmentSetRequestSchema,
@@ -4573,6 +4626,8 @@ export const ServerInfoStatusPayloadSchema = z
         providerSubagentNesting: z.boolean().optional(),
         // COMPAT(workspacePinning): added in v0.1.107, remove gate after 2027-01-12.
         workspacePinning: z.boolean().optional(),
+        // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
+        botAutonomy: z.boolean().optional(),
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: z.boolean().optional(),
         // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.
@@ -8542,6 +8597,9 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   AgentMetadataUpdateResponseSchema,
   WorkspaceMetadataUpdateResponseSchema,
   WorkspacePinSetResponseSchema,
+  BotAutonomyGrantsListResponseSchema,
+  BotAutonomyGrantCreateResponseSchema,
+  BotAutonomyGrantRevokeResponseSchema,
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceRecoveryInspectResponseSchema,
   WorkspaceRecoveryRestoreResponseSchema,
@@ -8769,6 +8827,9 @@ export type WorkspaceTitleSetResponse = z.infer<typeof WorkspaceTitleSetResponse
 export type WorkspaceTitleSetResponsePayload = z.infer<
   typeof WorkspaceTitleSetResponsePayloadSchema
 >;
+export type BotAutonomyGrantsListResponse = z.infer<typeof BotAutonomyGrantsListResponseSchema>;
+export type BotAutonomyGrantCreateResponse = z.infer<typeof BotAutonomyGrantCreateResponseSchema>;
+export type BotAutonomyGrantRevokeResponse = z.infer<typeof BotAutonomyGrantRevokeResponseSchema>;
 export type WorkspacePinSetResponse = z.infer<typeof WorkspacePinSetResponseSchema>;
 export type WorkspacePinSetResponsePayload = z.infer<typeof WorkspacePinSetResponsePayloadSchema>;
 export type WorkspaceRecoveryState = z.infer<typeof WorkspaceRecoveryStateSchema>;
