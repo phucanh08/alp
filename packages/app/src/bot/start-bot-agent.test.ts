@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from "vitest";
+import type { AgentSnapshotPayload } from "@alp/protocol/messages";
+import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
+import { BOT_METADATA_KEY } from "./bot-agent";
+import {
+  BOT_DIRECTORY_NAME,
+  NoReadyProviderError,
+  ensureBotDirectory,
+  pickReadyProvider,
+  startBotAgent,
+  type BotAgentClient,
+} from "./start-bot-agent";
+
+function entry(provider: string, overrides: Partial<ProviderSnapshotEntry> = {}) {
+  return { provider, status: "ready", enabled: true, ...overrides } as ProviderSnapshotEntry;
+}
+
+function fakeClient(overrides: Partial<BotAgentClient> = {}) {
+  const createAgent = vi.fn(
+    async (_options: Parameters<BotAgentClient["createAgent"]>[0]) =>
+      ({ id: "agent-1" }) as AgentSnapshotPayload,
+  );
+  const client: BotAgentClient = {
+    createProjectDirectory: vi.fn(async () => ({ directoryPath: "/home/u/alp-bot" })),
+    getProvidersSnapshot: vi.fn(async () => ({ entries: [entry("claude")] })),
+    createAgent,
+    ...overrides,
+  };
+  return { client, createAgent };
+}
+
+describe("pickReadyProvider", () => {
+  it("skips disabled and not-ready providers", () => {
+    expect(
+      pickReadyProvider([
+        entry("a", { enabled: false }),
+        entry("b", { status: "error" }),
+        entry("c"),
+      ]),
+    ).toBe("c");
+  });
+
+  it("returns null when none is ready", () => {
+    expect(pickReadyProvider([entry("a", { status: "unavailable" })])).toBeNull();
+  });
+});
+
+describe("ensureBotDirectory", () => {
+  it("reuses the remembered directory without asking the host", async () => {
+    const { client } = fakeClient();
+    const remember = vi.fn();
+    await expect(ensureBotDirectory({ client, remembered: "/x/alp-bot", remember })).resolves.toBe(
+      "/x/alp-bot",
+    );
+    expect(client.createProjectDirectory).not.toHaveBeenCalled();
+  });
+
+  it("creates it in the home directory and remembers it", async () => {
+    const { client } = fakeClient();
+    const remember = vi.fn();
+    await ensureBotDirectory({ client, remembered: null, remember });
+    expect(client.createProjectDirectory).toHaveBeenCalledWith({
+      parentPath: "~",
+      name: BOT_DIRECTORY_NAME,
+    });
+    expect(remember).toHaveBeenCalledWith("/home/u/alp-bot");
+  });
+
+  it("adopts a directory that already exists", async () => {
+    const { client } = fakeClient({
+      createProjectDirectory: vi.fn(async () => ({
+        directoryPath: "/home/u/alp-bot",
+        errorCode: "directory_exists",
+        error: "exists",
+      })),
+    });
+    const remember = vi.fn();
+    await expect(ensureBotDirectory({ client, remembered: null, remember })).resolves.toBe(
+      "/home/u/alp-bot",
+    );
+  });
+
+  it("fails on any other error", async () => {
+    const { client } = fakeClient({
+      createProjectDirectory: vi.fn(async () => ({
+        directoryPath: null,
+        errorCode: "permission_denied",
+        error: "denied",
+      })),
+    });
+    await expect(
+      ensureBotDirectory({ client, remembered: null, remember: vi.fn() }),
+    ).rejects.toThrow("denied");
+  });
+});
+
+describe("startBotAgent", () => {
+  it("creates a tagged agent in the Bot directory carrying the name and the message", async () => {
+    const { client, createAgent } = fakeClient();
+    await startBotAgent({
+      client,
+      name: "Mia",
+      text: "hello",
+      remembered: null,
+      remember: vi.fn(),
+      clientMessageId: "m1",
+    });
+    const request = createAgent.mock.calls[0]?.[0];
+    if (!request) throw new Error("createAgent was not called");
+    expect(request).toMatchObject({
+      provider: "claude",
+      cwd: "/home/u/alp-bot",
+      initialPrompt: "hello",
+      clientMessageId: "m1",
+    });
+    expect(request.systemPrompt).toContain("Mia");
+    expect(request.metadata).toHaveProperty([BOT_METADATA_KEY]);
+  });
+
+  it("reports a missing provider without creating anything", async () => {
+    const { client, createAgent } = fakeClient({
+      getProvidersSnapshot: vi.fn(async () => ({ entries: [] })),
+    });
+    await expect(
+      startBotAgent({
+        client,
+        name: "Mia",
+        text: "hi",
+        remembered: null,
+        remember: vi.fn(),
+        clientMessageId: "m1",
+      }),
+    ).rejects.toBeInstanceOf(NoReadyProviderError);
+    expect(createAgent).not.toHaveBeenCalled();
+  });
+});
