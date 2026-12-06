@@ -517,11 +517,11 @@ describe("Codex active-turn steering admission", () => {
       }),
       "turn/steer": () => ({ turn: { id: "native-A" } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     try {
       await expect(
         session.steerActiveTurn!("Answer briefly. /marker-skill", {
-          expectedTurnId: paseoTurnId,
+          expectedTurnId: alpTurnId,
         }),
       ).resolves.toEqual({ status: "unavailable" });
       expect(appServer.requests().filter((request) => request.method === "turn/steer")).toEqual([]);
@@ -550,7 +550,7 @@ describe("Codex active-turn steering admission", () => {
       }),
       "turn/steer": () => ({ turn: { id: "native-A" } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     try {
       await expect(
         session.steerActiveTurn!(
@@ -563,7 +563,7 @@ describe("Codex active-turn steering admission", () => {
             },
             { type: "text", text: "Check this with /marker-skill." },
           ],
-          { expectedTurnId: paseoTurnId },
+          { expectedTurnId: alpTurnId },
         ),
       ).resolves.toEqual({ status: "unavailable" });
       expect(appServer.requests().filter((request) => request.method === "turn/steer")).toEqual([]);
@@ -592,14 +592,14 @@ describe("Codex active-turn steering admission", () => {
       }),
       "turn/steer": () => ({ turn: { id: "native-A" } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     const skillListsBeforeSteer = appServer
       .requests()
       .filter((request) => request.method === "skills/list").length;
     try {
       await expect(
         session.steerActiveTurn!("Check /docs/api.md next", {
-          expectedTurnId: paseoTurnId,
+          expectedTurnId: alpTurnId,
         }),
       ).resolves.toEqual({ status: "accepted" });
       expect(
@@ -632,11 +632,11 @@ describe("Codex active-turn steering admission", () => {
       },
       "turn/steer": () => ({ turn: { id: "native-B" } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     holdSkillLookup = true;
     try {
       const steer = session.steerActiveTurn!("Check /unknown-token", {
-        expectedTurnId: paseoTurnId,
+        expectedTurnId: alpTurnId,
         clientMessageId: "steer-skill-race",
       });
       await skillLookupEntered.promise;
@@ -650,7 +650,7 @@ describe("Codex active-turn steering admission", () => {
       skillLookup.resolve({ data: [] });
 
       await expect(steer).resolves.toEqual({ status: "unavailable" });
-      expect(startedB.turnId).not.toBe(paseoTurnId);
+      expect(startedB.turnId).not.toBe(alpTurnId);
       expect(appServer.requests().filter((request) => request.method === "turn/steer")).toEqual([]);
       appServer.assertNoErrors();
     } finally {
@@ -662,10 +662,10 @@ describe("Codex active-turn steering admission", () => {
     const appServer = createFakeCodexAppServer({
       "turn/steer": () => ({ turn: { id: "native-A" } }),
     });
-    const { session, paseoTurnId } = await startPublicSteeringSession(appServer);
+    const { session, alpTurnId } = await startPublicSteeringSession(appServer);
     try {
       await expect(
-        session.steerActiveTurn!("/compact", { expectedTurnId: paseoTurnId }),
+        session.steerActiveTurn!("/compact", { expectedTurnId: alpTurnId }),
       ).resolves.toEqual({ status: "unavailable" });
       expect(appServer.requests().filter((request) => request.method === "turn/steer")).toEqual([]);
       appServer.assertNoErrors();
