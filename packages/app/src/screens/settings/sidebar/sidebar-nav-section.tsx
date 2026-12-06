@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowUp,
   Blocks,
+  Bot,
   CalendarClock,
   Gauge,
   History,
@@ -45,6 +46,7 @@ const BUILTIN_ICONS: Record<BuiltinSidebarItemId, LucideIcon> = {
   history: History,
   search: Search,
   schedules: CalendarClock,
+  bot: Bot,
   usage: Gauge,
 };
 

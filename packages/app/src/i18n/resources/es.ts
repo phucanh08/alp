@@ -1450,6 +1450,7 @@ export const es: TranslationResources = {
       sessions: "Historial",
       search: "Buscar",
       schedules: "Horarios",
+      bot: "Bot",
     },
     worktreeSetup: {
       title: "Configurar secuencias de comandos del árbol de trabajo",
