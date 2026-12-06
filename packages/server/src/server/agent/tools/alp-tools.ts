@@ -869,6 +869,7 @@ function createToolCatalog(
     ["list_workspaces", "listWorkspaces"],
     ["update_workspace", "updateWorkspace"],
     ["send_agent_prompt", "sendPrompt"],
+    ["respond_to_permission", "respondToPermission"],
     ["get_agent_status", "getStatus"],
     ["get_agent_activity", "getActivity"],
     ["list_agents", "listAgents"],
@@ -891,6 +892,8 @@ function createToolCatalog(
       updateWorkspace: (args, context) =>
         localHostOperations.get("update_workspace")!(args, context),
       sendPrompt: (args, context) => localHostOperations.get("send_agent_prompt")!(args, context),
+      respondToPermission: (args, context) =>
+        localHostOperations.get("respond_to_permission")!(args, context),
       getStatus: (args, context) => localHostOperations.get("get_agent_status")!(args, context),
       getActivity: (args, context) => localHostOperations.get("get_agent_activity")!(args, context),
       listAgents: (args, context) => localHostOperations.get("list_agents")!(args, context),

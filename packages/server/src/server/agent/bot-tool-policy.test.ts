@@ -7,13 +7,16 @@ import { permissionRules } from "./providers/opencode/v2/configuration.js";
 const BOT = { "alp.bot": "personal-assistant" };
 
 describe("Bot tool policy", () => {
-  test("the allow-list is exactly the five read-only session tools", () => {
+  test("the allow-list is exactly the read-only session and provider tools", () => {
     expect([...BOT_PREAPPROVED_ALP_TOOLS]).toEqual([
       "list_agents",
       "get_agent_status",
       "get_agent_activity",
       "list_workspaces",
       "list_hosts",
+      "list_providers",
+      "list_models",
+      "inspect_provider",
     ]);
   });
 
@@ -41,23 +44,26 @@ describe("Bot tool policy", () => {
     expect(botToolPolicyFor(undefined)).toBeNull();
     expect(botToolPolicyFor({})).toBeNull();
     expect(botToolPolicyFor({ "alp.bot": "other" })).toBeNull();
-    expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(5);
+    expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(8);
   });
 
   const policy = botToolPolicyFor(BOT);
   if (!policy) throw new Error("expected a policy");
 
-  test("Claude (MCP paseo): grants become allowedTools for exactly the five tools", () => {
+  test("Claude (MCP paseo): grants become allowedTools for exactly the preapproved tools", () => {
     expect(applyClaudeToolPolicy({}, policy).allowedTools).toEqual([
       "mcp__paseo__list_agents",
       "mcp__paseo__get_agent_status",
       "mcp__paseo__get_agent_activity",
       "mcp__paseo__list_workspaces",
       "mcp__paseo__list_hosts",
+      "mcp__paseo__list_providers",
+      "mcp__paseo__list_models",
+      "mcp__paseo__inspect_provider",
     ]);
   });
 
-  test("Codex (MCP paseo): the five tools are approved; the server exposes only those tools", () => {
+  test("Codex (MCP paseo): the preapproved tools are approved; the server exposes only those tools", () => {
     const config = applyCodexToolPolicy({}, policy);
     expect(config["mcp_servers.paseo.enabled_tools"]).toEqual([...BOT_PREAPPROVED_ALP_TOOLS]);
     expect(config["mcp_servers.paseo.default_tools_approval_mode"]).toBe("prompt");
@@ -66,7 +72,7 @@ describe("Bot tool policy", () => {
     );
   });
 
-  test("OpenCode (native paseo_* tools): exactly five allow rules, nothing else", () => {
+  test("OpenCode (native paseo_* tools): exactly the allow rules, nothing else", () => {
     expect(permissionRules({ provider: "opencode", cwd: "/tmp", toolPolicy: policy })).toEqual(
       BOT_PREAPPROVED_ALP_TOOLS.map((tool) => ({
         action: `paseo_${tool}`,

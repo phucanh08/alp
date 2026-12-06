@@ -1,6 +1,8 @@
 import type { AgentStreamEvent } from "../agent-sdk-types.js";
 import type { JsonValue } from "@alp/protocol/agent-types";
 import { parentAddressLabels } from "@alp/protocol/agent-labels";
+import type { AgentAddress } from "@alp/protocol/addresses";
+import type { AgentPermissionResponse } from "../agent-sdk-types.js";
 import type { AgentActiveTurnBehavior, AgentSnapshotPayload } from "@alp/protocol/messages";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -56,6 +58,7 @@ export interface HostOperations {
   listWorkspaces: HostOperation;
   updateWorkspace: HostOperation;
   sendPrompt: HostOperation;
+  respondToPermission: HostOperation;
   getStatus: HostOperation;
   getActivity: HostOperation;
   listAgents: HostOperation;
@@ -232,8 +235,22 @@ export function createHostResolver(input: {
       if (destination === input.serverId) return action(input.local);
       if (input.lockedCwd)
         throw new Error("This caller is restricted to its local working directory");
-      return input.hosts().use(destination, async (client) =>
-        action({
+      return input.hosts().use(destination, async (client) => {
+        const remoteLineageTarget = (agent: { id: string; labels: Record<string, string> }) => ({
+          agentId: agent.id,
+          serverId: destination,
+          labels: agent.labels,
+          lookupLabels: async ({ serverId: parentServerId, agentId: id }: AgentAddress) => {
+            if (parentServerId === destination) {
+              return (await client.fetchAgent(id))?.agent.labels;
+            }
+            return input
+              .hosts()
+              .use(parentServerId, async (other) => (await other.fetchAgent(id))?.agent.labels)
+              .catch(() => undefined);
+          },
+        });
+        return action({
           async createAgent(args) {
             const parsed = remoteCreate.parse(args);
             const { provider, model } = resolveRequiredProviderModel(parsed.provider);
@@ -296,23 +313,7 @@ export function createHostResolver(input: {
               throw new HostOperationRejectedError(new Error(`Agent ${requestedId} not found`));
             if (input.callerAgentId && args.sessionMode !== undefined) {
               await input.callerPolicy.assertLineage(
-                {
-                  agentId: agent.id,
-                  serverId: destination,
-                  labels: agent.labels,
-                  lookupLabels: async ({ serverId: parentServerId, agentId: id }) => {
-                    if (parentServerId === destination) {
-                      return (await client.fetchAgent(id))?.agent.labels;
-                    }
-                    return input
-                      .hosts()
-                      .use(
-                        parentServerId,
-                        async (other) => (await other.fetchAgent(id))?.agent.labels,
-                      )
-                      .catch(() => undefined);
-                  },
-                },
+                remoteLineageTarget(agent),
                 "descendant",
                 "change the mode of",
               );
@@ -358,6 +359,24 @@ export function createHostResolver(input: {
                     } You will get notified when the prompted agent finishes, errors, or needs permission unless notifyOnFinish is false.`
                   : "Dispatch acknowledged. Observe completion using get_agent_status/get_agent_activity or SDK/RPC subscriptions and wait APIs.",
             });
+          },
+          async respondToPermission(args) {
+            const requestedId = args.agentId as string;
+            const agent = (await client.fetchAgent(requestedId))?.agent;
+            if (!agent) throw new Error(`Agent ${requestedId} not found`);
+            // The destination admits this under the link's authority and does not check lineage,
+            // so the caller's daemon proves the target is the caller's own descendant first.
+            await input.callerPolicy.assertLineage(
+              remoteLineageTarget(agent),
+              "descendant",
+              "respond to permissions for",
+            );
+            await client.respondToPermissionAndWait(
+              agent.id,
+              args.requestId as string,
+              args.response as AgentPermissionResponse,
+            );
+            return result({ success: true });
           },
           async getStatus(args) {
             const agent = (await client.fetchAgent(args.agentId as string))?.agent;
@@ -475,8 +494,8 @@ export function createHostResolver(input: {
             if (!updated) throw new AlpToolInputError(`Workspace ${workspaceId} not found`);
             return result(workspaceSummary(updated));
           },
-        }),
-      );
+        });
+      });
     },
   };
 }

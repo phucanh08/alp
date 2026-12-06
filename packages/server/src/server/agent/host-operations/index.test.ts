@@ -1,6 +1,7 @@
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { afterEach, expect, test } from "vitest";
 
+import { createAgentCallerPolicy } from "../agent-caller-policy.js";
 import { createHostResolver, type HostOperations } from "./index.js";
 
 type Handler = ((event?: unknown) => void) | null;
@@ -423,4 +424,99 @@ test("remote createWorkspace strips null metadata keys before forwarding", async
     metadata?: Record<string, unknown>;
   };
   expect(request.metadata).toEqual({ issues: ["#1"] });
+});
+
+// Cross-host permission relay: the destination does not check lineage, so the caller's daemon does.
+interface RemoteAgent {
+  id: string;
+  labels: Record<string, string>;
+}
+
+function permissionRelay(agents: RemoteAgent[]) {
+  const responded: Array<{ agentId: string; requestId: string }> = [];
+  const client = {
+    async fetchAgent(id: string) {
+      const agent = agents.find((candidate) => candidate.id === id);
+      return agent ? { agent } : null;
+    },
+    async respondToPermissionAndWait(agentId: string, requestId: string) {
+      responded.push({ agentId, requestId });
+    },
+  };
+  const resolver = createHostResolver({
+    serverId: "origin",
+    callerAgentId: "bot",
+    caller: () => null,
+    callerPolicy: createAgentCallerPolicy({
+      callerAgentId: "bot",
+      serverId: "origin",
+      agentManager: { getAgent: () => undefined, effectiveOptionsFor: () => ({}) },
+      agentStorage: { get: async () => null },
+      providerSnapshotManager: {} as never,
+    }),
+    local: {} as HostOperations,
+    hosts: () => ({
+      directory: async () => ({ self: { serverId: "origin", label: "Origin" }, hosts: [] }),
+      use: (_serverId, action) => action(client as never),
+    }),
+  });
+  const respond = (agentId: string) =>
+    resolver.use("srv_remote", (host) =>
+      host.respondToPermission(
+        { agentId, requestId: "req-1", response: { behavior: "allow" } },
+        {} as never,
+      ),
+    );
+  return { respond, responded };
+}
+
+const parentOf = (agentId: string, serverId = "origin") => ({
+  "paseo.parent-agent-id": agentId,
+  "paseo.parent-server-id": serverId,
+});
+
+test("the caller answers a permission of its own remote child", async () => {
+  const { respond, responded } = permissionRelay([{ id: "worker", labels: parentOf("bot") }]);
+  await respond("worker");
+  expect(responded).toEqual([{ agentId: "worker", requestId: "req-1" }]);
+});
+
+test("the caller answers a permission of its remote grandchild", async () => {
+  const { respond, responded } = permissionRelay([
+    { id: "worker", labels: parentOf("bot") },
+    { id: "grandchild", labels: parentOf("worker", "srv_remote") },
+  ]);
+  await respond("grandchild");
+  expect(responded).toHaveLength(1);
+});
+
+test("a remote agent the caller did not create is refused", async () => {
+  const { respond, responded } = permissionRelay([{ id: "stranger", labels: {} }]);
+  await expect(respond("stranger")).rejects.toThrow("target must be a descendant agent");
+  expect(responded).toEqual([]);
+});
+
+test("a remote child of another agent, a sibling, is refused", async () => {
+  const { respond, responded } = permissionRelay([
+    { id: "sibling", labels: parentOf("other-agent") },
+  ]);
+  await expect(respond("sibling")).rejects.toThrow("target must be a descendant agent");
+  expect(responded).toEqual([]);
+});
+
+test("a parent claimed by a label on another server is not the caller", async () => {
+  const { respond, responded } = permissionRelay([
+    { id: "spoof", labels: parentOf("bot", "srv_elsewhere") },
+  ]);
+  await expect(respond("spoof")).rejects.toThrow("target must be a descendant agent");
+  expect(responded).toEqual([]);
+});
+
+test("the caller's remote parent is refused", async () => {
+  const { respond, responded } = permissionRelay([
+    { id: "parent", labels: {} },
+    { id: "bot", labels: parentOf("parent", "srv_remote") },
+  ]);
+  await expect(respond("parent")).rejects.toThrow("target must be a descendant agent");
+  expect(responded).toEqual([]);
 });
