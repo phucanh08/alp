@@ -35,6 +35,8 @@ import type { WorkingRow } from "@/bot/bot-working";
 import { useNeedsYouRows, useWorkingRows } from "@/bot/use-bot-rows";
 import { NeedsYouSection } from "@/components/bot/needs-you-section";
 import { WorkingSection } from "@/components/bot/working-section";
+import { AutonomySection } from "@/components/bot/autonomy-section";
+import { useAutonomyProjects, useBotAutonomy } from "@/bot/use-bot-autonomy";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { saveBotProfileToHost } from "@/bot/save-bot-profile";
 import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
@@ -111,6 +113,8 @@ function BotScreenContent(): ReactElement {
     setCleared(false);
     setCreated(ref);
   }, []);
+  const autonomy = useBotAutonomy(agent?.serverId ?? null);
+  const autonomyProjects = useAutonomyProjects();
   const needsYouRows = useNeedsYouRows(copy);
   const workingRows = useWorkingRows(copy);
   const openAgentRow = useCallback((row: NeedsYouRow | WorkingRow) => {
@@ -156,6 +160,16 @@ function BotScreenContent(): ReactElement {
       <MenuHeader title={name ?? copy.title} />
       <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openAgentRow} />
       <WorkingSection rows={workingRows} copy={copy.working} onOpen={openAgentRow} />
+      {agent && autonomy.supported ? (
+        <AutonomySection
+          rows={autonomy.rows}
+          projects={autonomyProjects}
+          copy={copy.autonomy}
+          error={autonomy.error}
+          onGrant={autonomy.grant}
+          onRevoke={autonomy.revoke}
+        />
+      ) : null}
       {body}
     </View>
   );

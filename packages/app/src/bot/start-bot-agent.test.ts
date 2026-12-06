@@ -167,7 +167,13 @@ describe("startBotAgent", () => {
     expect(prompt).toMatch(/Confirm first\. The first time the user gives you work on a project/);
     expect(prompt).toMatch(/wait for a yes before creating anything/);
     expect(prompt).toMatch(/Anything risky \(push, deploy, delete/);
-    expect(prompt).toMatch(/tự kiểm đi[^.]*that mode does not exist yet/);
+    expect(prompt).toMatch(/you can never grant it to yourself and have no tool for it/);
+    expect(prompt).toMatch(/Grant autonomy button in the Autonomy area/);
+    expect(prompt).toMatch(/never claim you have one and never promise to skip a confirmation/);
+    expect(prompt).toMatch(
+      /push, deploy, delete and spending money; those also wait for an explicit yes in this chat, grant or no grant/,
+    );
+    expect(prompt).not.toMatch(/that mode does not exist yet/);
   });
 
   it("writes the worker brief as a handoff and reports back without polling", () => {
@@ -209,8 +215,9 @@ describe("startBotAgent", () => {
     const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
     expect(prompt).toMatch(/Enforced by Alp:/);
     expect(prompt).toMatch(
-      /every tool that changes something \(create_workspace, create_agent, send_agent_prompt\) asks the user first/,
+      /every tool that changes something \(create_workspace, create_agent, send_agent_prompt, respond_to_permission\) asks the user first, except inside a project the user granted autonomy to/,
     );
+    expect(prompt).toMatch(/only the user's tap creates it/);
     expect(prompt).toMatch(/Bypass removes those prompts/);
     expect(prompt).toMatch(/Only told to you, not enforced:/);
   });

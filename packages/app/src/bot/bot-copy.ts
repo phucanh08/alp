@@ -63,6 +63,31 @@ export interface BotCopy {
     expand: string;
     collapse: string;
   };
+  /** The "Autonomy" area: projects the user lets the Bot handle without a prompt per step. */
+  autonomy: {
+    title: string;
+    intro: string;
+    grant: string;
+    revoke: string;
+    revoking: string;
+    since: (date: string) => string;
+    expires: (date: string | null) => string;
+    dialogTitle: string;
+    dialogIntro: string;
+    projectLabel: string;
+    noProjects: string;
+    durationLabel: string;
+    durationWeek: string;
+    durationDay: string;
+    durationNever: string;
+    allowedTitle: string;
+    allowed: string[];
+    excludedTitle: string;
+    excluded: string[];
+    confirm: string;
+    cancel: string;
+    failed: (message: string) => string;
+  };
 }
 
 const MAX = BOT_NAME_MAX_LENGTH;
@@ -122,6 +147,41 @@ const en: BotCopy = {
     expand: "Show the list",
     collapse: "Hide the list",
   },
+  autonomy: {
+    title: "Autonomy",
+    intro:
+      "The Bot asks before it acts. Grant a project to let it handle that project without a prompt for each step.",
+    grant: "Grant autonomy",
+    revoke: "Revoke",
+    revoking: "Revoking…",
+    since: (date) => `since ${date}`,
+    expires: (date) => (date ? `until ${date}` : "until revoked"),
+    dialogTitle: "Grant autonomy",
+    dialogIntro:
+      "Only you can do this. The Bot cannot grant it to itself, and you can revoke it at any time.",
+    projectLabel: "Project",
+    noProjects: "No git project found on a connected host.",
+    durationLabel: "How long",
+    durationWeek: "7 days",
+    durationDay: "24 hours",
+    durationNever: "Until I revoke it",
+    allowedTitle: "Without asking, in this project on this host",
+    allowed: [
+      "Create worktree workspaces",
+      "Start its own workers",
+      "Send prompts to its own workers",
+      "Approve its workers' edits inside their worktree, git add and commit, tests, lint and build",
+    ],
+    excludedTitle: "Still asks",
+    excluded: [
+      "Push, deploy, delete, spending money",
+      "Any other command a worker asks for",
+      "Anything outside this project, on another host, or on an agent the Bot did not create",
+    ],
+    confirm: "Grant",
+    cancel: "Cancel",
+    failed: (message) => `Could not change autonomy: ${message}`,
+  },
 };
 
 const vi: BotCopy = {
@@ -180,6 +240,41 @@ const vi: BotCopy = {
     showLess: "Thu gọn",
     expand: "Mở danh sách",
     collapse: "Ẩn danh sách",
+  },
+  autonomy: {
+    title: "Tự kiểm",
+    intro:
+      "Bot luôn hỏi trước khi làm. Cấp quyền cho một dự án để Bot tự xử lý dự án đó, không hỏi từng bước.",
+    grant: "Cấp quyền tự kiểm",
+    revoke: "Thu hồi",
+    revoking: "Đang thu hồi…",
+    since: (date) => `từ ${date}`,
+    expires: (date) => (date ? `đến ${date}` : "đến khi thu hồi"),
+    dialogTitle: "Cấp quyền tự kiểm",
+    dialogIntro:
+      "Chỉ anh mới cấp được. Bot không tự cấp cho mình, và anh thu hồi được bất cứ lúc nào.",
+    projectLabel: "Dự án",
+    noProjects: "Không có dự án git nào trên host đang kết nối.",
+    durationLabel: "Trong bao lâu",
+    durationWeek: "7 ngày",
+    durationDay: "24 giờ",
+    durationNever: "Đến khi anh thu hồi",
+    allowedTitle: "Không hỏi, trong dự án này trên host này",
+    allowed: [
+      "Tạo workspace worktree",
+      "Tạo worker của chính Bot",
+      "Gửi prompt cho worker của chính Bot",
+      "Duyệt việc worker sửa file trong worktree của nó, git add và commit, chạy test, lint, build",
+    ],
+    excludedTitle: "Vẫn hỏi",
+    excluded: [
+      "Push, deploy, xoá, tiêu tiền",
+      "Mọi lệnh khác mà worker xin",
+      "Mọi thứ ngoài dự án này, trên host khác, hoặc trên agent Bot không tạo",
+    ],
+    confirm: "Cấp quyền",
+    cancel: "Huỷ",
+    failed: (message) => `Không đổi được quyền tự kiểm: ${message}`,
   },
 };
 
