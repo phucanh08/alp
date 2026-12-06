@@ -211,6 +211,9 @@ describe("glob escapes", () => {
     "cat ../../.s?h/id",
     "git add *.ts",
     "ls {a,b}",
+    "cat =ls",
+    "touch =node",
+    "rg --files =ls",
   ])("prompts for %s", (command) => {
     expect(classifyBashCommand(command, ROOT).allow).toBe(false);
   });

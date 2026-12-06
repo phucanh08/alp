@@ -261,7 +261,8 @@ function tokenize(command: string): string[][] | null {
       segments.push(tokens);
       tokens = [];
       index += 1;
-    } else if (FORBIDDEN_UNQUOTED.has(char)) {
+    } else if (FORBIDDEN_UNQUOTED.has(char) || (char === "=" && !started)) {
+      // A leading `=` is zsh's `=cmd` path expansion.
       return null;
     } else {
       current += char;

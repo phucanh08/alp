@@ -56,4 +56,23 @@ describe("useBotHostSync serverId", () => {
     expect(result.current.serverId).toBe("s2");
     expect(result.current.ownerServerId).toBe("s1");
   });
+
+  it("prefers the remembered Bot host over a host that only has a similarly named directory", () => {
+    mocks.hosts = [
+      { serverId: "s1", label: "Laptop" },
+      { serverId: "s2", label: "Server" },
+    ];
+    mocks.offline.add("s1");
+    useBotProfileStore.setState({ directoryByHost: { s1: "/home/u/alp-bot" } });
+    useSessionStore.getState().initializeSession("s2", null as unknown as DaemonClient);
+    useSessionStore
+      .getState()
+      .setWorkspaces(
+        "s2",
+        new Map([["w", { id: "w", workspaceDirectory: "/srv/alp-bot" }]]) as never,
+      );
+    const { result } = renderHook(() => useBotHostSync({ explicit: true }));
+    expect(result.current.ownerServerId).toBe("s1");
+    useSessionStore.getState().clearSession("s2");
+  });
 });

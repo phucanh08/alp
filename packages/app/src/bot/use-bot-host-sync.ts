@@ -142,7 +142,8 @@ export function useBotHostSync(options: { explicit: boolean }): {
   return {
     pending: target !== null && status !== "ready" && status !== "failed",
     serverId: target,
-    ownerServerId: withBot[0] ?? Object.keys(remembered)[0] ?? target,
+    // A host this profile remembered as the Bot's outranks one that merely has a similar directory.
+    ownerServerId: Object.keys(remembered)[0] ?? withBot[0] ?? target,
   };
 }
 

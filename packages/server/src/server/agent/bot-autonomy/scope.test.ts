@@ -88,6 +88,19 @@ describe("isCandidateInGrant", () => {
     ).resolves.toBe(true);
   });
 
+  it("applies .. in a dangling link's target after following links in its directory", async () => {
+    mkdirSync(join(base, "outside", "a", "b"), { recursive: true });
+    symlinkSync(join(base, "outside", "a", "b"), join(project, "sublink"));
+    symlinkSync("sublink/../newfile", join(project, "dangling"));
+    await expect(
+      isCandidateInGrant({
+        local: true,
+        grantDirectory: project,
+        candidate: join(project, "dangling"),
+      }),
+    ).resolves.toBe(false);
+  });
+
   it("accepts a path that does not exist yet below the project", async () => {
     await expect(
       isCandidateInGrant({ local: true, grantDirectory: project, candidate: join(project, "new") }),

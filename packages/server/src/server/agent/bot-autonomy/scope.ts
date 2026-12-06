@@ -67,6 +67,21 @@ export function isPathWithin(root: string, candidate: string): boolean {
  * Resolves symlinks on the nearest existing ancestor and appends the rest, so a path that does not
  * exist yet (a worktree about to be created) still resolves through any symlinked parent.
  */
+/** Walks a link target one segment at a time so `..` applies to the real directory, as in the kernel. */
+async function followLinkTarget(directory: string, link: string): Promise<string> {
+  let cursor = nodePath.isAbsolute(link) ? nodePath.parse(link).root : await fs.realpath(directory);
+  for (const segment of link.split(/[\\/]+/)) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      cursor = nodePath.dirname(cursor);
+      continue;
+    }
+    const next = nodePath.join(cursor, segment);
+    cursor = await fs.realpath(next).catch(() => next);
+  }
+  return cursor;
+}
+
 export async function resolveLocalPath(value: string): Promise<string> {
   const missing: string[] = [];
   let current = nodePath.resolve(value);
@@ -82,7 +97,10 @@ export async function resolveLocalPath(value: string): Promise<string> {
       if (link !== null) {
         hops += 1;
         if (hops > 40) throw error;
-        current = nodePath.resolve(nodePath.dirname(current), link);
+        // The kernel follows each link component before it applies a following `..`.
+        const target = await followLinkTarget(nodePath.dirname(current), link).catch(() => null);
+        if (target === null) throw error;
+        current = target;
         continue;
       }
       const parent = nodePath.dirname(current);
