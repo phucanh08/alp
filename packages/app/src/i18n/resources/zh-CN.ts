@@ -1391,6 +1391,7 @@ export const zhCN: TranslationResources = {
     },
     actions: {
       addProject: "添加 project",
+      new: "新建",
       newWorkspace: "新建工作区",
       hosts: "Hosts",
       settings: "设置",
@@ -1416,6 +1417,8 @@ export const zhCN: TranslationResources = {
       search: "搜索",
       schedules: "计划",
       bot: "机器人",
+      workspaces: "工作区",
+      recents: "最近",
     },
     worktreeSetup: {
       title: "设置 worktree scripts",
@@ -2987,6 +2990,7 @@ export const zhCN: TranslationResources = {
           ko: "한국어",
           ptBR: "Português brasileiro",
           ru: "Русский",
+          vi: "越南语",
           zhCN: "简体中文",
         },
       },

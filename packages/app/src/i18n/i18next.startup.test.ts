@@ -97,6 +97,7 @@ describe("bundled translation startup", () => {
     ["ko", "취소"],
     ["pt-BR", "Cancelar"],
     ["ru", "Отмена"],
+    ["vi", "Hủy"],
     ["zh-CN", "取消"],
   ])("loads %s on selection and reuses it", (locale, cancel) => {
     const result = runStartupProbe(`

@@ -1436,6 +1436,7 @@ export const es: TranslationResources = {
     },
     actions: {
       addProject: "Agregar proyecto",
+      new: "Nuevo",
       newWorkspace: "Nuevo espacio de trabajo",
       hosts: "Hosts",
       settings: "Ajustes",
@@ -1461,6 +1462,8 @@ export const es: TranslationResources = {
       search: "Buscar",
       schedules: "Horarios",
       bot: "Bot",
+      workspaces: "Espacios de trabajo",
+      recents: "Recientes",
     },
     worktreeSetup: {
       title: "Configurar secuencias de comandos del árbol de trabajo",
@@ -3089,6 +3092,7 @@ export const es: TranslationResources = {
           ko: "한국어",
           ptBR: "Português brasileiro",
           ru: "Русский",
+          vi: "Vietnamita",
           zhCN: "中文",
         },
       },
