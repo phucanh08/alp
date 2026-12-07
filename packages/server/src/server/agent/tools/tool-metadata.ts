@@ -106,6 +106,12 @@ export const BUILTIN_TOOL_METADATA = {
   schedule_logs: { group: "schedules", scope: "both", permission: "automation.manage" },
   run_schedule_once: { group: "schedules", scope: "both", permission: "automation.manage" },
 
+  // Project memory (.alp/memory in the project root; see server/project-memory)
+  list_project_memory: { group: "memory", scope: "agent", permission: "workspace.read" },
+  read_project_memory: { group: "memory", scope: "agent", permission: "workspace.read" },
+  write_project_memory: { group: "memory", scope: "agent", permission: "workspace.write" },
+  delete_project_memory: { group: "memory", scope: "agent", permission: "workspace.write" },
+
   // Change request watching (PR/MR subscriptions)
   subscribe_change_request: {
     group: "changeRequests",

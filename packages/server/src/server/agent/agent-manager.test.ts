@@ -3378,7 +3378,12 @@ test("native launch prompts reach the provider config and replace superseded plu
   });
 
   expect(seen).toEqual([
-    { labels: { "paseo.utracode": "main" }, workspaceId: null, purpose: "interactive" },
+    {
+      labels: { "paseo.utracode": "main" },
+      workspaceId: null,
+      purpose: "interactive",
+      metadata: {},
+    },
   ]);
   expect(client.createdConfigs[0]?.pluginAppendSystemPrompt).toEqual(["native main"]);
 });

@@ -2,7 +2,8 @@ import type { z } from "zod";
 import type { BuiltInToolGroup, DaemonPermission } from "@alp/protocol/messages";
 import type { ProviderAlpToolsPolicy } from "@alp/protocol/provider-config";
 
-export type AlpToolGroup = BuiltInToolGroup | "voice" | "plugin";
+// "memory" is not a configurable group: project memory tools follow the agent tool switch alone.
+export type AlpToolGroup = BuiltInToolGroup | "voice" | "plugin" | "memory";
 export type AlpToolScope = "agent" | "top-level" | "both";
 
 export class AlpToolInputError extends Error {
