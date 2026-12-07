@@ -1,11 +1,13 @@
 # Changelog
 
-## 0.20.0-beta.2 - 2026-12-07
+## 0.20.0-beta.3 - 2026-12-07
 
 - **个人机器人助手**：新增可自定义名称的 **机器人**，它会记住你和你的项目，并显示各主机上哪些 Agent 需要你处理。([#444](https://github.com/phucanh08/alp/pull/444))
 - **机器人分派工作**：向机器人交代项目工作后，它会在独立的 worktree 中运行自己的 Agent。
 - **按项目授予自主权**：在应用中授权后，常规的分派操作无需逐次批准，直到你撤销为止；机器人被要求在推送、部署、删除或花钱前先询问。
 - **UtraCode Agent 协作**：Claude Code 和 Codex Agent 现在可以将工作分给多个 Worker Agent 并运行 workflow，默认开启。
+- **项目记忆**：同一项目中的 Agent 共享项目根目录下 `.alp/memory/` 中的记忆。让某个 Agent 记住一件事后，该项目之后启动的每个 Agent（包括 worktree 中的）都会带上它。项目记忆随 UtraCode 开关启用，不会进入 git。 ([#461](https://github.com/phucanh08/alp/pull/461))
+- **重新设计的定时任务**：可以从模板开始，按日期和时间设置重复频率，筛选和排序列表，并打开定时任务查看其运行记录。 ([#461](https://github.com/phucanh08/alp/pull/461))
 - **Alp 桌面应用**：Alp 使用独立的名称和图标，可与 Paseo 同时运行。Paseo 的数据不会迁移，新版本需要自行安装。
 - **最近工作区切换**：在桌面端按住 Ctrl+Tab，或在网页端按住 Alt+`，即可在最近使用的工作区之间切换。 ([ecbc36004](https://github.com/phucanh08/alp/commit/ecbc36004517d4c4bc8cbb5fe2d2ab6d6c968463))
 - **中继流量更少**：大型时间线页面、diff 和文件会被压缩，受保护的中继会话改用二进制帧传输密文。 ([7f0d9e7e8](https://github.com/phucanh08/alp/commit/7f0d9e7e80498c2e442f45506756091a6d1fec58), [1925dba3c](https://github.com/phucanh08/alp/commit/1925dba3ceb28371ee49b35b7f7bdd22460d4640))
@@ -26,6 +28,7 @@
 - 新增在配置档案列表中显示账号用量 ([094975ab0](https://github.com/phucanh08/alp/commit/094975ab0c42ee8a2bc9691f2547cda198fb3bf9))
 - 新增读取 `omp usage` 的 Oh My Pi 用量来源，包括通过认证代理登录的账号 ([de1b414c2](https://github.com/phucanh08/alp/commit/de1b414c254ad617a2533f7da9c3721ffed05fdc))
 - 新增在对话中显示 Oh My Pi 浏览器截图 ([bf8a35771](https://github.com/phucanh08/alp/commit/bf8a3577175cda9823a95e15ac8d36f4faea0bae))
+- 新增越南语作为应用语言 ([#461](https://github.com/phucanh08/alp/pull/461))
 
 ### 改进
 
@@ -42,6 +45,7 @@
 - 用量条颜色改为按已用量显示，而不是按预测值
 - 新工作区改为基于仓库默认分支创建并与其比较 ([459b1123f](https://github.com/phucanh08/alp/commit/459b1123f44021ba36a418d85ab18436c6545b96))
 - 模型和配置档案不再出现在 Command Center 顶层搜索中，在工作区上按 Enter 不会再切换 Agent 的模型 ([3bc717555](https://github.com/phucanh08/alp/commit/3bc71755594cf56b197c13d533934432cbb9f2f9))
+- 侧边栏默认按状态分组工作区，并显示在“最近”标题下 ([#461](https://github.com/phucanh08/alp/pull/461))
 
 ### 插件
 

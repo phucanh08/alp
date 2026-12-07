@@ -1,11 +1,13 @@
 # Changelog
 
-## 0.20.0-beta.2 - 2026-12-07
+## 0.20.0-beta.3 - 2026-12-07
 
 - **Personal Bot assistant:** A new Bot with its own name remembers you and your projects, and shows which agents on your hosts need you. ([#444](https://github.com/phucanh08/alp/pull/444))
 - **Bot delegates work:** Ask the Bot for project work and it runs its own agents in separate worktrees.
 - **Per-project Bot autonomy:** Grant it in the app to skip routine delegation approvals until you revoke it, while the Bot is instructed to ask before pushing, deploying, deleting or spending money.
 - **Agent teams with UtraCode:** Claude Code and Codex agents can now split work among worker agents and run workflows, on by default.
+- **Project memory:** Agents in a project share a memory in `.alp/memory/` at the project root. Ask an agent to remember something and every later agent in that project, worktrees included, starts with it. It follows the UtraCode switch and stays out of git. ([#461](https://github.com/phucanh08/alp/pull/461))
+- **Redesigned Schedules:** Start from a template, set how often a schedule repeats by day and time, filter and sort the list, and open a schedule to see its runs. ([#461](https://github.com/phucanh08/alp/pull/461))
 - **Alp desktop app:** Alp has its own name and icon and runs beside Paseo. It does not carry over Paseo data, and you install new versions yourself.
 - **Recent workspace switcher:** Hold Ctrl+Tab on desktop, or Alt+` on web, to flip between the workspaces you used last. ([ecbc36004](https://github.com/phucanh08/alp/commit/ecbc36004517d4c4bc8cbb5fe2d2ab6d6c968463))
 - **Less data over the relay:** Large timeline pages, diffs and files are compressed, and protected relay sessions send ciphertext as binary frames. ([7f0d9e7e8](https://github.com/phucanh08/alp/commit/7f0d9e7e80498c2e442f45506756091a6d1fec58), [1925dba3c](https://github.com/phucanh08/alp/commit/1925dba3ceb28371ee49b35b7f7bdd22460d4640))
@@ -26,6 +28,7 @@
 - Added account usage to profile listings ([094975ab0](https://github.com/phucanh08/alp/commit/094975ab0c42ee8a2bc9691f2547cda198fb3bf9))
 - Added an Oh My Pi usage source that reads `omp usage`, including accounts behind an auth broker ([de1b414c2](https://github.com/phucanh08/alp/commit/de1b414c254ad617a2533f7da9c3721ffed05fdc))
 - Added Oh My Pi browser screenshots to conversations ([bf8a35771](https://github.com/phucanh08/alp/commit/bf8a3577175cda9823a95e15ac8d36f4faea0bae))
+- Added Vietnamese as an app language ([#461](https://github.com/phucanh08/alp/pull/461))
 
 ### Improved
 
@@ -42,6 +45,7 @@
 - Changed usage bar colors to follow the amount used instead of the forecast
 - Changed new workspaces to start from and compare against the repository's default branch ([459b1123f](https://github.com/phucanh08/alp/commit/459b1123f44021ba36a418d85ab18436c6545b96))
 - Moved models and profiles out of top-level Command Center search, so Enter on a workspace no longer switches the agent's model ([3bc717555](https://github.com/phucanh08/alp/commit/3bc71755594cf56b197c13d533934432cbb9f2f9))
+- Changed the sidebar to group workspaces by status by default, under a Recents heading ([#461](https://github.com/phucanh08/alp/pull/461))
 
 ### Plugins
 
