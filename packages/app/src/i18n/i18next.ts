@@ -16,6 +16,7 @@ const localeLoaders: Record<Exclude<SupportedLocale, "en">, () => Promise<object
   ko: async () => (await import("./resources/ko")).ko,
   "pt-BR": async () => (await import("./resources/pt-BR")).ptBR,
   ru: async () => (await import("./resources/ru")).ru,
+  vi: async () => (await import("./resources/vi")).vi,
   "zh-CN": async () => (await import("./resources/zh-CN")).zhCN,
 };
 

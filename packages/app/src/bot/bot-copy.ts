@@ -1,11 +1,8 @@
 import { resolveSupportedLocale, type AppLanguage, type SupportedLocale } from "@/i18n/locales";
 import { BOT_NAME_MAX_LENGTH } from "./bot-name";
 
-/**
- * The Bot talks in its own first-use lines, so they live here instead of in the i18n resources.
- * Vietnamese is not an app locale yet; the Bot still greets a Vietnamese system in Vietnamese.
- */
-export type BotLocale = SupportedLocale | "vi";
+/** The Bot talks in its own first-use lines, so they live here instead of in the i18n resources. */
+export type BotLocale = SupportedLocale;
 
 export interface BotCopy {
   title: string;
@@ -663,21 +660,10 @@ const COPY: Record<BotLocale, BotCopy> = {
   ar,
 };
 
-/**
- * An explicit app language wins. Under "system" a Vietnamese system gets Vietnamese even though
- * the app has no Vietnamese locale.
- */
 export function resolveBotLocale(
   language: AppLanguage,
   systemLocales: readonly string[],
 ): BotLocale {
-  if (language === "system") {
-    for (const locale of systemLocales) {
-      const base = locale.toLowerCase().split("-", 1)[0];
-      if (base === "vi") return "vi";
-      if (resolveSupportedLocale("system", [locale]) !== "en" || base === "en") break;
-    }
-  }
   return resolveSupportedLocale(language, systemLocales);
 }
 

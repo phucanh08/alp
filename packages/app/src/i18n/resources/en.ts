@@ -1410,6 +1410,7 @@ export const en = {
     },
     actions: {
       addProject: "Add project",
+      new: "New",
       newWorkspace: "New workspace",
       hosts: "Hosts",
       settings: "Settings",
@@ -1435,6 +1436,8 @@ export const en = {
       search: "Search",
       schedules: "Schedules",
       bot: "Bot",
+      workspaces: "Workspaces",
+      recents: "Recents",
     },
     worktreeSetup: {
       title: "Set up worktree scripts",
@@ -3175,6 +3178,7 @@ export const en = {
           ko: "Korean",
           ptBR: "Brazilian Portuguese",
           ru: "Russian",
+          vi: "Vietnamese",
           zhCN: "Simplified Chinese",
         },
       },

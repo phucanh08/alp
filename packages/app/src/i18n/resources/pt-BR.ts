@@ -1426,6 +1426,7 @@ export const ptBR: TranslationResources = {
     },
     actions: {
       addProject: "Adicionar projeto",
+      new: "Novo",
       newWorkspace: "Novo workspace",
       hosts: "Hosts",
       settings: "Configurações",
@@ -1451,6 +1452,8 @@ export const ptBR: TranslationResources = {
       search: "Buscar",
       schedules: "Agendamentos",
       bot: "Bot",
+      workspaces: "Espaços de trabalho",
+      recents: "Recentes",
     },
     worktreeSetup: {
       title: "Configurar scripts de worktree",
@@ -3071,6 +3074,7 @@ export const ptBR: TranslationResources = {
           ko: "Coreano",
           ptBR: "Português brasileiro",
           ru: "Russo",
+          vi: "Vietnamita",
           zhCN: "Chinês simplificado",
         },
       },

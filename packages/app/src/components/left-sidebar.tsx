@@ -954,8 +954,12 @@ function DesktopSidebar({
 }
 
 function WorkspacesSectionHeader() {
+  const { t } = useTranslation();
+  const groupMode = useSidebarViewStore((state) => state.groupMode);
   return (
-    <SidebarSectionHeader title="Workspaces">
+    <SidebarSectionHeader
+      title={t(groupMode === "status" ? "sidebar.sections.recents" : "sidebar.sections.workspaces")}
+    >
       <Tooltip delayDuration={300}>
         <TooltipTrigger asChild>
           <View>
@@ -971,7 +975,7 @@ function WorkspacesSectionHeader() {
 }
 
 // Stable element so the sidebar list's listHeaderComponent prop keeps identity across
-// renders (WorkspacesSectionHeader takes no props).
+// renders (WorkspacesSectionHeader takes no props and reads the group mode from the store).
 const workspacesSectionHeaderElement = <WorkspacesSectionHeader />;
 
 // Static styles for Animated.Views — must NOT use Unistyles dynamic theme to

@@ -9,8 +9,10 @@ import {
 describe("parseAppLanguage", () => {
   it("accepts system and all supported language locales", () => {
     expect(
-      ["system", "ar", "en", "es", "fr", "ja", "ko", "pt-BR", "ru", "zh-CN"].map(parseAppLanguage),
-    ).toEqual(["system", "ar", "en", "es", "fr", "ja", "ko", "pt-BR", "ru", "zh-CN"]);
+      ["system", "ar", "en", "es", "fr", "ja", "ko", "pt-BR", "ru", "vi", "zh-CN"].map(
+        parseAppLanguage,
+      ),
+    ).toEqual(["system", "ar", "en", "es", "fr", "ja", "ko", "pt-BR", "ru", "vi", "zh-CN"]);
   });
 
   it("returns null for unknown values", () => {
@@ -29,6 +31,7 @@ describe("parseAppLanguage", () => {
       "ko",
       "pt-BR",
       "ru",
+      "vi",
       "zh-CN",
     ]);
   });
@@ -84,6 +87,15 @@ describe("formatLanguageOptionLabel", () => {
     expect(formatLanguageOptionLabel(portuguese!, "pt-BR", "Sistema")).toBe("Português brasileiro");
   });
 
+  it("shows the native language name and Vietnamese name in Vietnamese UI", () => {
+    const english = LANGUAGE_OPTIONS.find((option) => option.value === "en");
+    const vietnamese = LANGUAGE_OPTIONS.find((option) => option.value === "vi");
+
+    expect(formatLanguageOptionLabel(english!, "vi", "Hệ thống")).toBe("English - Tiếng Anh");
+    expect(formatLanguageOptionLabel(vietnamese!, "vi", "Hệ thống")).toBe("Tiếng Việt");
+    expect(formatLanguageOptionLabel(vietnamese!, "en", "System")).toBe("Tiếng Việt - Vietnamese");
+  });
+
   it("uses the active-language name for System", () => {
     const system = LANGUAGE_OPTIONS.find((option) => option.value === "system");
 
@@ -101,6 +113,7 @@ describe("resolveSupportedLocale", () => {
     expect(resolveSupportedLocale("ko", ["en-US"])).toBe("ko");
     expect(resolveSupportedLocale("pt-BR", ["en-US"])).toBe("pt-BR");
     expect(resolveSupportedLocale("ru", ["en-US"])).toBe("ru");
+    expect(resolveSupportedLocale("vi", ["en-US"])).toBe("vi");
     expect(resolveSupportedLocale("zh-CN", ["en-US"])).toBe("zh-CN");
   });
 
@@ -114,6 +127,7 @@ describe("resolveSupportedLocale", () => {
     expect(resolveSupportedLocale("system", ["pt-BR"])).toBe("pt-BR");
     expect(resolveSupportedLocale("system", ["pt"])).toBe("pt-BR");
     expect(resolveSupportedLocale("system", ["ru-RU"])).toBe("ru");
+    expect(resolveSupportedLocale("system", ["vi-VN"])).toBe("vi");
   });
 
   it("maps Korean system locales to Korean", () => {

@@ -1414,6 +1414,7 @@ export const ja: TranslationResources = {
     },
     actions: {
       addProject: "プロジェクトを追加",
+      new: "新規",
       newWorkspace: "新しいワークスペース",
       hosts: "ホスト",
       settings: "設定",
@@ -1439,6 +1440,8 @@ export const ja: TranslationResources = {
       search: "検索",
       schedules: "スケジュール",
       bot: "ボット",
+      workspaces: "ワークスペース",
+      recents: "最近",
     },
     worktreeSetup: {
       title: "ワークツリースクリプトを設定",
@@ -3050,6 +3053,7 @@ export const ja: TranslationResources = {
           ko: "韓国語",
           ptBR: "ブラジルポルトガル語",
           ru: "ロシア語",
+          vi: "ベトナム語",
           zhCN: "簡体字中国語",
         },
       },
