@@ -1328,23 +1328,17 @@ async function assembleAlpDaemon({
 
   const createAlpWorktreeForTools = async (
     input: Parameters<typeof createAlpWorktreeWorkflow>[1],
-    serviceOptions?: Parameters<typeof createAlpWorktreeWorkflow>[2],
   ) => {
     return createAlpWorktreeWorkflow(
       {
         lifecycle: pluginRuntime,
         alpHome: config.alpHome,
         worktreesRoot: config.worktreesRoot,
-        createAlpWorktree: async (workflowInput, workflowOptions) => {
+        createAlpWorktree: async (workflowInput) => {
           return createRegisteredAlpWorktree(workflowInput, {
             lifecycle: pluginRuntime,
             worktreeManagers: pluginRuntime,
             github,
-            ...(workflowOptions?.resolveDefaultBranch
-              ? {
-                  resolveDefaultBranch: workflowOptions.resolveDefaultBranch,
-                }
-              : {}),
             workspaceGitService,
             workspaceProvisioning,
           });
@@ -1375,7 +1369,6 @@ async function assembleAlpDaemon({
         onScriptsChanged: null,
       },
       input,
-      serviceOptions,
     );
   };
 
@@ -1745,6 +1738,16 @@ async function assembleAlpDaemon({
     scheduleService,
     providerSnapshotManager,
     daemonConfigStore,
+    resolveTargetUsageReports: async (targets) => {
+      if (daemonConfigStore.get().usage?.enabled === false) return targets.map(() => []);
+      const scopes = targets.map((target) =>
+        providerSnapshotManager.resolveTargetUsageScope(target).catch((err) => {
+          logger.warn({ err, provider: target.provider }, "Failed to resolve target usage scope");
+          return null;
+        }),
+      );
+      return pluginRuntime.resolveTargetUsageReports(scopes, { maxWaitMs: 1500 });
+    },
     github,
     workspaceGitService,
     worktreeManagers: pluginRuntime,

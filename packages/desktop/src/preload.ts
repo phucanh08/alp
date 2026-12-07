@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { BrowserKeyboardPolicy } from "./features/browser-keyboard/index.js";
 import type { HostTransportSpec } from "@alp/protocol/host-target";
+import type { AlpInternalLinkTarget } from "@alp/protocol/internal-link";
 import type { BrowserProxyStatusSnapshot } from "./features/browser-proxy/index.js";
 import type { DesktopWindowChromeMode } from "./window/chrome.js";
 
@@ -50,10 +51,7 @@ contextBridge.exposeInMainWorld("alpDesktop", {
     ipcRenderer.invoke("alp:get-pending-open-project") as Promise<string | null>,
   agentNavigation: {
     ready: () =>
-      ipcRenderer.invoke("alp:agent-navigation:ready") as Promise<{
-        serverId: string;
-        agentId: string;
-      } | null>,
+      ipcRenderer.invoke("alp:agent-navigation:ready") as Promise<AlpInternalLinkTarget | null>,
   },
   events: {
     on: (event: string, handler: EventHandler): Promise<() => void> => {
@@ -105,6 +103,10 @@ contextBridge.exposeInMainWorld("alpDesktop", {
   },
   opener: {
     openUrl: (url: string) => ipcRenderer.invoke("alp:opener:openUrl", url),
+    listAllowedProtocols: () =>
+      ipcRenderer.invoke("alp:opener:listAllowedProtocols") as Promise<string[]>,
+    resetAllowedProtocols: () =>
+      ipcRenderer.invoke("alp:opener:resetAllowedProtocols") as Promise<void>,
   },
   editor: {
     listTargets: (input?: { workspacePath?: string }) =>

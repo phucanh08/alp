@@ -1,8 +1,12 @@
-const BLOCKS = ["p", "pre", "li", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6"]
-  .flatMap((tag) => [tag, `[data-alp-markdown-tag="${tag}"]`])
-  .join(",");
+const BLOCKS = [
+  ...["p", "pre", "li", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6"].flatMap((tag) => [
+    tag,
+    `[data-alp-markdown-tag="${tag}"]`,
+  ]),
+  '[role="math"][data-display="block"]',
+].join(",");
 const IGNORED =
-  '[data-alp-markdown-ignore="true"], [aria-hidden="true"], button, [role="button"], svg, script, style';
+  '[data-alp-markdown-ignore="true"], [aria-hidden="true"], .katex-mathml, annotation, annotation-xml, button, [role="button"], svg, script, style';
 
 /** Rendered rows carrying a source message identity, in reading order. */
 export function findMessageRows(root: HTMLElement | null, messageId: string): HTMLElement[] {

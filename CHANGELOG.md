@@ -75,6 +75,12 @@
 - Fixed Space not toggling Use SSL in the direct host form ([80bcbdc93](https://github.com/phucanh08/alp/commit/80bcbdc931119ae10b450b4531519939a3ae918e) by [@suniceman](https://github.com/suniceman))
 - Fixed usage disappearing when Claude Code or Codex launch with extra flags ([b947c229c](https://github.com/phucanh08/alp/commit/b947c229c68e6345d53bea3d6c9e6323a9d5c371))
 
+## 0.19.3 - 2026-12-06
+
+### Fixed
+
+- Fixed agents repeatedly waking each other with finish notifications when both wait for each other to finish ([#11969](https://github.com/getpaseo/paseo/pull/11969))
+
 ## 0.19.2 - 2026-12-05
 
 ### Fixed

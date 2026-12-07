@@ -527,7 +527,6 @@ function resolveChildAgentCwd(params: {
 interface CreateMcpWorktreeOptions {
   input: CreateAlpWorktreeInput;
   createAlpWorktree: CreateAlpWorktreeWorkflowFn | undefined;
-  resolveDefaultBranch?: (repoRoot: string) => Promise<string>;
 }
 
 async function createMcpWorktree(
@@ -537,10 +536,7 @@ async function createMcpWorktree(
     if (!options.createAlpWorktree) {
       throw new Error("Alp worktree service is not configured");
     }
-    return await options.createAlpWorktree(
-      options.input,
-      options.resolveDefaultBranch ? { resolveDefaultBranch: options.resolveDefaultBranch } : {},
-    );
+    return await options.createAlpWorktree(options.input);
   } catch (error) {
     throw toWorktreeRequestError(error);
   }
@@ -576,7 +572,6 @@ async function resolveMcpCwd(params: {
   ) {
     throw new Error("baseBranch is required when creating a worktree");
   }
-  const baseBranch = worktree.baseBranch;
   const createdWorktree = await createMcpWorktree({
     input: {
       cwd: params.cwd,
@@ -584,6 +579,7 @@ async function resolveMcpCwd(params: {
       worktreeSlug: worktree.worktreeName,
       branchName: worktree.branchName,
       refName: worktree.refName,
+      baseBranch: worktree.baseBranch,
       action: worktree.action,
       githubPrNumber: worktree.githubPrNumber,
       firstAgentContext: { prompt: params.initialPrompt },
@@ -592,7 +588,6 @@ async function resolveMcpCwd(params: {
       worktreesRoot: dependencies.worktreesRoot,
     },
     createAlpWorktree: dependencies.createAlpWorktree,
-    resolveDefaultBranch: baseBranch ? async () => baseBranch : undefined,
   });
   return {
     resolvedCwd: createdWorktree.workspace.cwd,

@@ -1,4 +1,4 @@
-import { stripAppImageRuntimeEnv } from "./alp-env.js";
+import { stripLinuxDesktopRuntimeEnv } from "./alp-env.js";
 
 // Daemon configuration inputs. General provider credentials and executable/runtime
 // controls remain available to managed launches and their agent processes.
@@ -90,7 +90,7 @@ export function daemonLaunchEnvironment(input: {
   }
   delete env.ALP_HOST;
   delete env.ALP_DESKTOP_MANAGED;
-  stripAppImageRuntimeEnv(env, { platform: input.platform });
+  stripLinuxDesktopRuntimeEnv(env, { platform: input.platform });
   env.ALP_HOME = input.home;
   if (input.desktopManaged) env.ALP_DESKTOP_MANAGED = "1";
   return env;

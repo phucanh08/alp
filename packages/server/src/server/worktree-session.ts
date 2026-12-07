@@ -64,12 +64,7 @@ interface CreateAlpWorktreeInBackgroundDependencies {
 }
 
 interface CreateAlpWorktreeWorkflowDependencies extends CreateAlpWorktreeInBackgroundDependencies {
-  createAlpWorktree: (
-    input: CreateAlpWorktreeInput,
-    options?: {
-      resolveDefaultBranch?: (repoRoot: string) => Promise<string>;
-    },
-  ) => Promise<CreateAlpWorktreeResult>;
+  createAlpWorktree: (input: CreateAlpWorktreeInput) => Promise<CreateAlpWorktreeResult>;
   warmWorkspaceGitData: (workspace: PersistedWorkspaceRecord) => Promise<void>;
   autoNameWorkspaceBranchForFirstAgent: (input: {
     workspace: PersistedWorkspaceRecord;
@@ -83,9 +78,6 @@ export type CreateAlpWorktreeWorkflowResult = CreateAlpWorktreeResult;
 
 export type CreateAlpWorktreeWorkflowFn = (
   input: CreateAlpWorktreeInput,
-  options?: {
-    resolveDefaultBranch?: (repoRoot: string) => Promise<string>;
-  },
 ) => Promise<CreateAlpWorktreeWorkflowResult>;
 
 interface HandleWorkspaceSetupStatusRequestDependencies {
@@ -340,21 +332,13 @@ export async function handleCreateAlpWorktreeRequest(
 export async function createAlpWorktreeWorkflow(
   dependencies: CreateAlpWorktreeWorkflowDependencies,
   input: CreateAlpWorktreeInput,
-  options?: {
-    resolveDefaultBranch?: (repoRoot: string) => Promise<string>;
-  },
 ): Promise<CreateAlpWorktreeWorkflowResult> {
-  const createdWorktree = await dependencies.createAlpWorktree(
-    {
-      ...input,
+  const createdWorktree = await dependencies.createAlpWorktree({
+    ...input,
 
-      alpHome: input.alpHome ?? dependencies.alpHome,
-      worktreesRoot: input.worktreesRoot ?? dependencies.worktreesRoot,
-    },
-    options?.resolveDefaultBranch
-      ? { resolveDefaultBranch: options.resolveDefaultBranch }
-      : undefined,
-  );
+    alpHome: input.alpHome ?? dependencies.alpHome,
+    worktreesRoot: input.worktreesRoot ?? dependencies.worktreesRoot,
+  });
   const slug = basename(createdWorktree.worktree.worktreePath);
   const workspace = createdWorktree.workspace;
 

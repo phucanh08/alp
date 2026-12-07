@@ -75,6 +75,12 @@
 - 修复直接连接主机表单中空格键无法切换 **使用 SSL** 的问题 ([80bcbdc93](https://github.com/phucanh08/alp/commit/80bcbdc931119ae10b450b4531519939a3ae918e) by [@suniceman](https://github.com/suniceman))
 - 修复 Claude Code 或 Codex 带额外启动参数时用量消失的问题 ([b947c229c](https://github.com/phucanh08/alp/commit/b947c229c68e6345d53bea3d6c9e6323a9d5c371))
 
+## 0.19.3 - 2026-12-06
+
+### 修复
+
+- 修复两个 Agent 互相等待对方完成时，完成通知反复唤醒彼此的问题 ([#11969](https://github.com/getpaseo/paseo/pull/11969))
+
 ## 0.19.2 - 2026-12-05
 
 ### 修复

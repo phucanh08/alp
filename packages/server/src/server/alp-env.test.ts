@@ -66,6 +66,15 @@ describe("alp env contract", () => {
     expect(env.PATH).toBe("/custom/bin");
   });
 
+  test.runIf(process.platform === "linux")("strips Alp desktop metadata after overlays", () => {
+    const env = createExternalProcessEnv(baseEnv, {
+      CHROME_DESKTOP: "Alp.desktop",
+      ALP_DESKTOP_SANDBOX_REASON: "user namespaces available",
+    });
+    expect(env.CHROME_DESKTOP).toBeUndefined();
+    expect(env.ALP_DESKTOP_SANDBOX_REASON).toBeUndefined();
+  });
+
   test("applies non-control overlays to external process env", () => {
     const env = createExternalProcessEnv(baseEnv, { PATH: "/custom/bin" }, { CUSTOM: "value" });
 

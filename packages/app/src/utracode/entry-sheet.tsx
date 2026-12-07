@@ -9,7 +9,7 @@ import type {
 } from "@alp/protocol/messages";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { SettingsCard, SettingsInput, SettingsSelect } from "@/components/settings";
-import { SettingsTextAreaCard } from "@/components/settings-textarea";
+import { FormTextInput } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import { settingsStyles } from "@/styles/settings";
 import { confirmDialog } from "@/utils/confirm-dialog";
@@ -209,12 +209,16 @@ function EntryFields(props: {
             onValueChange={setMode}
           />
         </SettingsCard>
-        <SettingsTextAreaCard
-          style={styles.promptInput}
-          accessibilityLabel={t("editor.prompt")}
-          value={draft.value.systemPrompt}
-          onChangeText={setPrompt}
-        />
+        <SettingsCard>
+          <FormTextInput
+            appearance="flush"
+            multiline
+            inputStyle={styles.promptInput}
+            accessibilityLabel={t("editor.prompt")}
+            initialValue={draft.value.systemPrompt}
+            onChangeText={setPrompt}
+          />
+        </SettingsCard>
       </>
     );
   }
@@ -234,24 +238,32 @@ function EntryFields(props: {
             onChangeText={setAgent}
           />
         </SettingsCard>
-        <SettingsTextAreaCard
-          style={styles.promptInput}
-          accessibilityLabel={t("editor.content")}
-          value={draft.value.content}
-          onChangeText={setContent}
-        />
+        <SettingsCard>
+          <FormTextInput
+            appearance="flush"
+            multiline
+            inputStyle={styles.promptInput}
+            accessibilityLabel={t("editor.content")}
+            initialValue={draft.value.content}
+            onChangeText={setContent}
+          />
+        </SettingsCard>
       </>
     );
   }
   return (
     <>
       {idRow ? <SettingsCard>{idRow}</SettingsCard> : null}
-      <SettingsTextAreaCard
-        style={styles.promptInput}
-        accessibilityLabel={t("editor.content")}
-        value={draft.value.content}
-        onChangeText={setContent}
-      />
+      <SettingsCard>
+        <FormTextInput
+          appearance="flush"
+          multiline
+          inputStyle={styles.promptInput}
+          accessibilityLabel={t("editor.content")}
+          initialValue={draft.value.content}
+          onChangeText={setContent}
+        />
+      </SettingsCard>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { Check, X } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
+import X from "lucide-react-native/icons/x";
 import { StyleSheet } from "react-native-unistyles";
 import type { AgentPermissionAction } from "@alp/protocol/agent-types";
 import { Button } from "@/components/ui/button";

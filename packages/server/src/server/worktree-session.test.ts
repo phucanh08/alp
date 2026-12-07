@@ -361,12 +361,9 @@ function createAlpWorktreeForTest(options: {
     logger: createLogger(),
   });
 
-  return (input, serviceOptions) => {
+  return (input) => {
     return createAlpWorktreeService(input, {
       github: createGitHubServiceStub(),
-      ...(serviceOptions?.resolveDefaultBranch
-        ? { resolveDefaultBranch: serviceOptions.resolveDefaultBranch }
-        : {}),
       workspaceGitService,
       workspaceProvisioning,
     });
@@ -1434,33 +1431,6 @@ describe("handleCreateAlpWorktreeRequest", () => {
 
     const readme = readFileSync(path.join(worktreePath, "README.md"), "utf8");
     expect(readme).toContain("review branch");
-  });
-
-  test("createAlpWorktreeForTest forwards the default branch resolver for branch-off intents", async () => {
-    const { tempDir, repoDir } = createGitRepo();
-    cleanupPaths.push(tempDir);
-    const alpHome = path.join(tempDir, ".alp");
-    const resolveDefaultBranch = vi.fn(async () => "main");
-
-    const result = await createAlpWorktreeForTest({ alpHome })(
-      {
-        cwd: repoDir,
-        worktreeSlug: "resolver-feature",
-        action: "branch-off",
-
-        alpHome,
-      },
-      { resolveDefaultBranch },
-    );
-
-    expect(result.intent).toMatchObject({
-      kind: "branch-off",
-      baseBranch: "main",
-      branchName: "resolver-feature",
-    });
-    const resolvedCwd = resolveDefaultBranch.mock.calls[0]?.[0];
-    expect(resolvedCwd).toBeDefined();
-    expect(realpathSync.native(resolvedCwd ?? "")).toBe(realpathSync.native(repoDir));
   });
 });
 

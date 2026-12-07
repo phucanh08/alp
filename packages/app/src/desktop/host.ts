@@ -3,6 +3,7 @@ import { getElectronHost } from "@/desktop/electron/host";
 import type { BrowserKeyboardPolicy } from "@/keyboard";
 import type { IdentityColorName } from "@/styles/identity-colors";
 import type { HostTransportSpec } from "@alp/protocol/host-target";
+import type { AlpInternalLinkTarget } from "@alp/protocol/internal-link";
 import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
 
 type BrowserAutomationExecuteRequest = Extract<
@@ -64,6 +65,8 @@ export interface DesktopNotificationBridge {
 
 export interface DesktopOpenerBridge {
   openUrl?: (url: string) => Promise<void>;
+  listAllowedProtocols?: () => Promise<string[]>;
+  resetAllowedProtocols?: () => Promise<void>;
 }
 
 export interface DesktopEditorTargetDescriptor {
@@ -130,7 +133,7 @@ export interface DesktopEventsBridge {
 }
 
 export interface DesktopAgentNavigationBridge {
-  ready?: () => Promise<{ serverId: string; agentId: string } | null>;
+  ready?: () => Promise<AlpInternalLinkTarget | { serverId: string; agentId: string } | null>;
 }
 
 export type DesktopBrowserShortcutEvent =
