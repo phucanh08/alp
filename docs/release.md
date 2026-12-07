@@ -1,7 +1,57 @@
 # Release
 
-All workspaces share one version and release together. The publishing steps require release infrastructure for the target repository. The desktop rollout
-sections describe upstream Paseo clients. For local Alp builds, see [fork identity](fork-identity.md#updates-are-off).
+## Alp Desktop
+
+Alp distributes macOS, Linux, and Windows installers through GitHub Releases in
+`phucanh08/alp`. The shared workspace version and changelog identify the release.
+Desktop auto-update is off. See [fork identity](fork-identity.md#updates-are-off).
+
+### Prepare the desktop release
+
+1. Verify that the fetch and push URLs for the `alp` remote point exclusively to
+   `phucanh08/alp`. Fetch `alp/main` and the Alp desktop tags with
+   `git fetch --no-tags alp main 'refs/tags/desktop-v*:refs/tags/desktop-v*'`.
+   Use `alp/main` for a first beta or direct stable release, the selected desktop beta for a
+   follow-up or promotion, and the appropriate stable tag for a hotfix. Resolve
+   the base to a commit. For a follow-up or hotfix, review the proposed
+   cherry-picks and their prerequisites with the maintainer before applying them.
+   Promote the tested beta after its soak without adding product changes.
+2. Choose the next unused version against the Alp desktop releases. Get the
+   maintainer's approval of the version and changelog before cutting the release.
+   Draft the English and Chinese entries from the previous stable desktop release
+   to the chosen source. For a first release, agree on the baseline with the
+   maintainer. Follow the [changelog policy](release-changelog.md).
+3. Prepare `release/desktop-vX.Y.Z` or `release/desktop-vX.Y.Z-beta.N` in a
+   separate worktree. Commit the approved changelogs and use the appropriate
+   `npm run release:prep:<mode>` to bump the shared version. Push the branch
+   explicitly to `alp` and verify `CI` and `Desktop Packages` on that commit.
+   Review the [dependency checks](#pre-release-dependency-checks) for both channels
+   and the [sanity check](#pre-release-sanity-check) for stable. Use the resolved
+   Alp desktop baseline for those checks.
+4. For an installer rehearsal, dispatch `Desktop Release` in `phucanh08/alp`
+   with the planned desktop tag, the release branch as `checkout_ref`, and
+   `publish=false`. Review the workflow artifacts and smoke results.
+
+### Ship the desktop release
+
+1. After explicit approval to ship, run `npm run release:push:desktop` from the
+   clean, verified release branch. The script verifies the remote and pushed
+   commit and pushes only `desktop-vX.Y.Z` or `desktop-vX.Y.Z-beta.N`.
+2. Monitor `Desktop Release` for that tag. The workflow reads notes from the
+   tagged changelog and publishes the GitHub Release under the same tag after all
+   desktop builds finish and the installer assets are present. Beta is a
+   prerelease. Stable is marked latest. Retry failed jobs on the same tag.
+3. Verify the published release, its notes and channel, both macOS DMGs, Linux
+   x64 AppImage/DEB/RPM/tarball, and both Windows installers. Reconcile the shipped
+   version and changelogs into `alp/main` through a PR using
+   `npm run release:reconcile -- --ref refs/tags/<desktop-tag>`. Remove the release
+   branch once the PR merges and the release is verified.
+
+## Paseo full-product release reference
+
+The sections below describe the inherited multi-channel Paseo release process and
+serve as reference for shared changelog, versioning, and preparation conventions.
+The Alp release skills use [Alp Desktop](#alp-desktop).
 
 ## Two steps
 

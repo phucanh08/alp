@@ -79,3 +79,40 @@ test("retrying release:push succeeds cleanly when the annotated tag already poin
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+for (const version of ["0.18.0-beta.1", "0.18.0"]) {
+  test(`ships only the Alp Desktop tag for ${version}`, () => {
+    const { root, remote, repo } = createReleaseRepoWithBareRemote(version);
+    const tag = `desktop-v${version}`;
+    try {
+      git(repo, ["checkout", "-b", `release/${tag}`]);
+      git(repo, ["remote", "add", "alp", remote]);
+      git(repo, ["push", "-q", "alp", "HEAD"]);
+      assert.throws(
+        () => pushCurrentReleaseTag(["--desktop"], { cwd: repo }),
+        /must fetch and push exclusively/,
+      );
+      assert.equal(git(repo, ["tag", "--list"]), "");
+
+      // Simulate the verified GitHub URL while exercising the real Git push against a bare repo.
+      const runQuiet = (command, args) =>
+        args[0] === "remote" ? "https://github.com/phucanh08/alp.git" : git(repo, args);
+      const wrongPushUrl = (command, args) =>
+        args.includes("--push") ? "https://github.com/getpaseo/paseo.git" : runQuiet(command, args);
+      assert.throws(
+        () => pushCurrentReleaseTag(["--desktop"], { cwd: repo, runQuiet: wrongPushUrl }),
+        /must fetch and push exclusively/,
+      );
+      assert.equal(git(repo, ["tag", "--list"]), "");
+
+      const opts = { cwd: repo, runQuiet };
+      assert.equal(pushCurrentReleaseTag(["--desktop", "--check"], opts).tag, tag);
+      assert.equal(git(repo, ["tag", "--list"]), "");
+      assert.equal(pushCurrentReleaseTag(["--desktop"], opts).tag, tag);
+      assert.equal(git(remote, ["tag", "--list"]), tag);
+      assert.equal(git(remote, ["rev-list", "-n", "1", tag]), git(repo, ["rev-parse", "HEAD"]));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}

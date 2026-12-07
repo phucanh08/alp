@@ -10,7 +10,7 @@ const rootDir = path.resolve(__dirname, "..");
 
 function usageAndExit(code = 0) {
   process.stderr.write(
-    `Usage: node scripts/push-current-release-tag.mjs [--branch <name>] [--check]\n`,
+    `Usage: node scripts/push-current-release-tag.mjs [--branch <name>] [--desktop] [--check]\n`,
   );
   process.exit(code);
 }
@@ -23,19 +23,19 @@ function defaultRunQuiet(cmd, args, cwd) {
   return execFileSync(cmd, args, { cwd, encoding: "utf8" }).trim();
 }
 
-function getRemoteRefCommit(ref, runQuiet) {
+function getRemoteRefCommit(ref, runQuiet, remote) {
   try {
-    return runQuiet("git", ["ls-remote", "--exit-code", "origin", ref]).split(/\s+/)[0].trim();
+    return runQuiet("git", ["ls-remote", "--exit-code", remote, ref]).split(/\s+/)[0].trim();
   } catch {
     return "";
   }
 }
 
-export function getRemoteTagCommit(tag, runQuiet) {
+export function getRemoteTagCommit(tag, runQuiet, remote = "origin") {
   // Do not pass --refs: it suppresses the peeled `^{}` commit entry for annotated tags.
   return (
-    getRemoteRefCommit(`refs/tags/${tag}^{}`, runQuiet) ||
-    getRemoteRefCommit(`refs/tags/${tag}`, runQuiet)
+    getRemoteRefCommit(`refs/tags/${tag}^{}`, runQuiet, remote) ||
+    getRemoteRefCommit(`refs/tags/${tag}`, runQuiet, remote)
   );
 }
 
@@ -54,6 +54,7 @@ function parseArgs(argv) {
   const args = {
     branch: "",
     check: false,
+    desktop: false,
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -61,6 +62,10 @@ function parseArgs(argv) {
     if (arg === "--branch") {
       args.branch = argv[index + 1] ?? "";
       index += 1;
+      continue;
+    }
+    if (arg === "--desktop") {
+      args.desktop = true;
       continue;
     }
     if (arg === "--check") {
@@ -74,6 +79,28 @@ function parseArgs(argv) {
   }
 
   return args;
+}
+
+function verifyDesktopReleaseTarget({ remote, tag, branchRef, currentBranch, runQuiet }) {
+  const alpUrl =
+    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)phucanh08\/alp(?:\.git)?$/;
+  for (const direction of [[], ["--push"]]) {
+    const urls = runQuiet("git", ["remote", "get-url", ...direction, "--all", remote]);
+    if (!alpUrl.test(urls)) {
+      throw new Error(
+        "The alp remote must fetch and push exclusively to github.com/phucanh08/alp.",
+      );
+    }
+  }
+  if (
+    !/^desktop-v\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?$/.test(tag) ||
+    branchRef !== `release/${tag}` ||
+    branchRef !== currentBranch
+  ) {
+    throw new Error(
+      `Check out release/${tag} with a stable or beta desktop version before shipping.`,
+    );
+  }
 }
 
 export function pushCurrentReleaseTag(argv = process.argv.slice(2), deps = {}) {
@@ -100,21 +127,23 @@ export function pushCurrentReleaseTag(argv = process.argv.slice(2), deps = {}) {
   const branchRef = assertReleaseBranch(args.branch || currentBranch);
   const headCommit = runQuiet("git", ["rev-parse", "HEAD"]);
 
-  // Require HEAD to match origin/<branchRef> so release:ship never publishes or
-  // tags an unpushed commit whose release-branch CI and Desktop Packages have not run.
-  const remoteBranchCommit = getRemoteRefCommit(`refs/heads/${branchRef}`, runQuiet);
+  const remote = args.desktop ? "alp" : "origin";
+  const tag = `${args.desktop ? "desktop-" : ""}v${version}`;
+  if (args.desktop) {
+    verifyDesktopReleaseTarget({ remote, tag, branchRef, currentBranch, runQuiet });
+  }
+
+  const remoteBranchCommit = getRemoteRefCommit(`refs/heads/${branchRef}`, runQuiet, remote);
   if (remoteBranchCommit !== headCommit) {
     throw new Error(
-      `HEAD (${headCommit.slice(0, 9)}) does not match origin/${branchRef} (${remoteBranchCommit ? remoteBranchCommit.slice(0, 9) : "not pushed"}). ` +
+      `HEAD (${headCommit.slice(0, 9)}) does not match ${remote}/${branchRef} (${remoteBranchCommit ? remoteBranchCommit.slice(0, 9) : "not pushed"}). ` +
         `Push ${branchRef} and confirm CI and Desktop Packages pass before shipping.`,
     );
   }
 
   if (args.check) {
-    return { branchRef, headCommit, tag: `v${version}` };
+    return { branchRef, headCommit, tag };
   }
-
-  const tag = `v${version}`;
 
   let localTagCommit = "";
   try {
@@ -131,7 +160,7 @@ export function pushCurrentReleaseTag(argv = process.argv.slice(2), deps = {}) {
     );
   }
 
-  const remoteTagCommit = getRemoteTagCommit(tag, runQuiet);
+  const remoteTagCommit = getRemoteTagCommit(tag, runQuiet, remote);
 
   if (remoteTagCommit) {
     if (remoteTagCommit !== localTagCommit) {
@@ -140,9 +169,9 @@ export function pushCurrentReleaseTag(argv = process.argv.slice(2), deps = {}) {
           "Refusing to reuse an existing release tag for a different commit.",
       );
     }
-    console.log(`Tag ${tag} already exists on origin at ${localTagCommit.slice(0, 9)}`);
+    console.log(`Tag ${tag} already exists on ${remote} at ${localTagCommit.slice(0, 9)}`);
   } else {
-    run("git", ["push", "origin", tag]);
+    run("git", ["push", remote, `refs/tags/${tag}:refs/tags/${tag}`]);
   }
 
   console.log(`Release push complete: branch ${branchRef} and tag ${tag}`);

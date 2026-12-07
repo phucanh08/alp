@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to build (e.g. v0.1.0)"
+        description: "Existing tag to build (e.g. desktop-v0.1.0)"
         required: true
         type: string
       platform:
@@ -44,19 +44,40 @@ on:
         type: string
 
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  group: desktop-release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   SOURCE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
-  CHECKOUT_REF: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.checkout_ref || github.ref_name) || github.ref_name }}
+  CHECKOUT_REF: ${{ github.repository == 'phucanh08/alp' && github.event_name == 'workflow_dispatch' && inputs.publish != 'false' && format('refs/tags/{0}', inputs.tag) || github.event_name == 'workflow_dispatch' && (inputs.checkout_ref || github.ref) || github.ref }}
+  ALP_DESKTOP_RELEASE: ${{ github.repository == 'phucanh08/alp' }}
   SHOULD_PUBLISH: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false' }}
   ROLLOUT_HOURS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.rollout_hours || '18' }}
   DESKTOP_PACKAGE_PATH: "packages/desktop"
 
 jobs:
+  validate-desktop-release:
+    if: github.repository == 'phucanh08/alp'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate the desktop release request
+        shell: bash
+        env:
+          PLATFORM: ${{ inputs.platform || 'all' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$SOURCE_TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]; then
+            echo "::error::Expected a desktop-vX.Y.Z or desktop-vX.Y.Z-beta.N tag"
+            exit 1
+          fi
+          if [[ "$SHOULD_PUBLISH" == true && "$PLATFORM" != all ]]; then
+            echo "::error::Publishing requires all desktop platforms"
+            exit 1
+          fi
+
   create-release:
-    if: ${{ (github.event_name == 'push' && !startsWith(github.ref_name, 'desktop-macos-v') && !startsWith(github.ref_name, 'desktop-linux-v') && !startsWith(github.ref_name, 'desktop-windows-v')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.platform == 'all' && github.event.inputs.publish != 'false') }}
+    needs: [validate-desktop-release]
+    if: ${{ always() && (needs.validate-desktop-release.result == 'success' || needs.validate-desktop-release.result == 'skipped') && ((github.event_name == 'push' && !startsWith(github.ref_name, 'desktop-macos-v') && !startsWith(github.ref_name, 'desktop-linux-v') && !startsWith(github.ref_name, 'desktop-windows-v')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.platform == 'all' && github.event.inputs.publish != 'false')) }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -75,17 +96,35 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if node scripts/github-release.mjs --repo "${{ github.repository }}" --tag "$RELEASE_TAG" > /dev/null 2>&1; then
+          if release_lookup="$(node scripts/github-release.mjs --repo "${{ github.repository }}" --tag "$RELEASE_TAG")"; then
+            if [[ "$ALP_DESKTOP_RELEASE" == true && "$(gh release view "$release_lookup" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]]; then
+              echo "::error::Release $RELEASE_TAG is already published"
+              exit 1
+            fi
             echo "Release $RELEASE_TAG already exists, skipping creation"
           else
             prerelease_flag=""
             if [[ "$IS_PRERELEASE" == "true" ]]; then
               prerelease_flag="--prerelease"
             fi
+            notes_args=(--notes "")
+            if [[ "$ALP_DESKTOP_RELEASE" == true ]]; then
+              node --input-type=module <<'NODE' > "$RUNNER_TEMP/release-notes.md"
+          import { readFileSync } from "node:fs";
+          import { parseChangelogEntries } from "./scripts/changelog-utils.mjs";
+
+          const version = process.env.RELEASE_VERSION;
+          const entry = parseChangelogEntries(readFileSync("CHANGELOG.md", "utf8"))
+            .find((entry) => entry.version === version);
+          if (!entry?.bodyLines.length) throw new Error(`Missing changelog notes for ${version}`);
+          console.log(entry.bodyLines.join("\n"));
+          NODE
+              notes_args=(--verify-tag --notes-file "$RUNNER_TEMP/release-notes.md")
+            fi
             gh release create "$RELEASE_TAG" \
               --repo "${{ github.repository }}" \
               --title "Alp $RELEASE_TAG" \
-              --notes "" \
+              "${notes_args[@]}" \
               --draft \
               $prerelease_flag || {
                 echo "Release creation raced with another workflow; continuing."
@@ -94,8 +133,8 @@ jobs:
           fi
 
   publish-macos:
-    needs: [create-release]
-    if: ${{ always() && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-macos-v')))) }}
+    needs: [validate-desktop-release, create-release]
+    if: ${{ always() && (needs.validate-desktop-release.result == 'success' || needs.validate-desktop-release.result == 'skipped') && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-macos-v')))) }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -177,8 +216,9 @@ jobs:
           chmod +x "$xcrun_bin/xcrun"
           export PATH="$xcrun_bin:$PATH"
           build_args=(-- --publish never --mac --${{ matrix.electron_arch }})
-          build_args+=("-c.publish.releaseType=$RELEASE_TYPE")
-          build_args+=("-c.publish.channel=$RELEASE_CHANNEL")
+          if [[ "$ALP_DESKTOP_RELEASE" != true ]]; then
+            build_args+=("-c.publish.releaseType=$RELEASE_TYPE" "-c.publish.channel=$RELEASE_CHANNEL")
+          fi
           npm run build:desktop "${build_args[@]}"
 
       - name: Upload packaged smoke diagnostics
@@ -207,10 +247,11 @@ jobs:
         with:
           name: desktop-macos-${{ matrix.electron_arch }}
           path: ${{ env.DESKTOP_PACKAGE_PATH }}/release/*.dmg
+          if-no-files-found: error
           retention-days: 7
 
       - name: Upload manifest artifact
-        if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        if: env.ALP_DESKTOP_RELEASE != 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: mac-manifest-${{ matrix.electron_arch }}
@@ -218,8 +259,8 @@ jobs:
           retention-days: 1
 
   publish-linux:
-    needs: [create-release]
-    if: ${{ always() && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'linux')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-linux-v')))) }}
+    needs: [validate-desktop-release, create-release]
+    if: ${{ always() && (needs.validate-desktop-release.result == 'success' || needs.validate-desktop-release.result == 'skipped') && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'linux')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-linux-v')))) }}
     permissions:
       contents: write
       packages: read
@@ -278,8 +319,9 @@ jobs:
         run: |
           set -euo pipefail
           build_args=(-- --publish never --linux --x64)
-          build_args+=("-c.publish.releaseType=$RELEASE_TYPE")
-          build_args+=("-c.publish.channel=$RELEASE_CHANNEL")
+          if [[ "$ALP_DESKTOP_RELEASE" != true ]]; then
+            build_args+=("-c.publish.releaseType=$RELEASE_TYPE" "-c.publish.channel=$RELEASE_CHANNEL")
+          fi
           npm run build:desktop "${build_args[@]}"
 
       - name: Upload packaged smoke diagnostics
@@ -308,10 +350,11 @@ jobs:
         with:
           name: desktop-linux
           path: ${{ env.DESKTOP_PACKAGE_PATH }}/release/*
+          if-no-files-found: error
           retention-days: 7
 
       - name: Upload manifest artifact
-        if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        if: env.ALP_DESKTOP_RELEASE != 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: linux-manifest
@@ -319,8 +362,8 @@ jobs:
           retention-days: 1
 
   publish-windows:
-    needs: [create-release]
-    if: ${{ always() && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'windows')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-windows-v')))) }}
+    needs: [validate-desktop-release, create-release]
+    if: ${{ always() && (needs.validate-desktop-release.result == 'success' || needs.validate-desktop-release.result == 'skipped') && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'windows')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-windows-v')))) }}
     permissions:
       contents: write
       packages: read
@@ -376,8 +419,9 @@ jobs:
         run: |
           set -euo pipefail
           build_args=(-- --publish never --win --x64 --arm64)
-          build_args+=("-c.publish.releaseType=$RELEASE_TYPE")
-          build_args+=("-c.publish.channel=$RELEASE_CHANNEL")
+          if [[ "$ALP_DESKTOP_RELEASE" != true ]]; then
+            build_args+=("-c.publish.releaseType=$RELEASE_TYPE" "-c.publish.channel=$RELEASE_CHANNEL")
+          fi
           npm run build:desktop "${build_args[@]}"
 
       - name: Upload packaged smoke diagnostics
@@ -406,10 +450,11 @@ jobs:
         with:
           name: desktop-windows
           path: ${{ env.DESKTOP_PACKAGE_PATH }}/release/*
+          if-no-files-found: error
           retention-days: 7
 
       - name: Upload manifest artifact
-        if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        if: env.ALP_DESKTOP_RELEASE != 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: windows-manifest
@@ -418,7 +463,7 @@ jobs:
 
   finalize-rollout:
     needs: [publish-macos, publish-linux, publish-windows]
-    if: ${{ always() && (github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false') }}
+    if: ${{ always() && github.repository != 'phucanh08/alp' && (github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false') }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -566,3 +611,49 @@ jobs:
             publish_args+=(--prerelease)
           fi
           gh "${publish_args[@]}"
+
+  publish-alp-desktop:
+    needs: [publish-macos, publish-linux, publish-windows]
+    if: github.repository == 'phucanh08/alp' && (github.event_name != 'workflow_dispatch' || inputs.publish != 'false')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          ref: ${{ env.CHECKOUT_REF }}
+
+      - name: Verify installers and publish the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${SOURCE_TAG#desktop-v}"
+          release_lookup="$(node scripts/github-release.mjs --repo "$GITHUB_REPOSITORY" --tag "$SOURCE_TAG")"
+          assets="$(gh release view "$release_lookup" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          expected=(
+            "Alp-$version-arm64.dmg"
+            "Alp-$version-x64.dmg"
+            "Alp-x86_64.AppImage"
+            "Alp-Setup-$version-x64.exe"
+            "Alp-Setup-$version-arm64.exe"
+          )
+          for installer in "${expected[@]}"; do
+            if ! grep -Fxq "$installer" <<< "$assets"; then
+              echo "::error::Missing desktop installer $installer"
+              exit 1
+            fi
+          done
+          for extension in deb rpm tar.gz; do
+            if ! grep -Fx -e "Alp-$version-x64.$extension" -e "Alp-$version-amd64.$extension" -e "Alp-$version-x86_64.$extension" <<< "$assets" > /dev/null; then
+              echo "::error::Missing Linux desktop installer (.$extension)"
+              exit 1
+            fi
+          done
+          release_args=(--latest)
+          if [[ "$version" == *-beta.* ]]; then
+            release_args=(--prerelease --latest=false)
+          fi
+          gh release edit "$release_lookup" --repo "$GITHUB_REPOSITORY" --tag "$SOURCE_TAG" --draft=false "${release_args[@]}"
