@@ -127,6 +127,10 @@ import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
 import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
 import { createUtracodeLaunchPrompts } from "./utracode/launch-prompts.js";
+import {
+  combineLaunchPrompts,
+  createProjectMemoryLaunchPrompts,
+} from "./project-memory/launch-prompts.js";
 import { createUtracodeLibrary } from "./utracode/library.js";
 import { createUtracodeSessionApi } from "./utracode/session-api.js";
 import {
@@ -1097,11 +1101,19 @@ async function assembleAlpDaemon({
     registry: agentStorage,
     timeline,
     appendSystemPrompt: config.appendSystemPrompt,
-    launchPrompts: createUtracodeLaunchPrompts({
-      library: utracodeLibrary,
-      workspaceMetadata: async (workspaceId) =>
-        (await workspaceRegistry.get(workspaceId))?.metadata,
-    }),
+    launchPrompts: combineLaunchPrompts([
+      createUtracodeLaunchPrompts({
+        library: utracodeLibrary,
+        workspaceMetadata: async (workspaceId) =>
+          (await workspaceRegistry.get(workspaceId))?.metadata,
+      }),
+      createProjectMemoryLaunchPrompts({
+        workspaces: workspaceRegistry,
+        projects: projectRegistry,
+        enabledByDefault: () => utracodeLibrary.enabledByDefault(),
+        logger,
+      }),
+    ]),
     onWorkspaceStateMayHaveChanged: ({ cwd }) => {
       workspaceGitService.onWorkspaceStateMayHaveChanged(cwd);
     },

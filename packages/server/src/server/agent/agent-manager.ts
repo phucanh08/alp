@@ -590,6 +590,7 @@ export interface AgentManagerOptions {
     labels: Readonly<Record<string, string>> | undefined;
     workspaceId: string | null | undefined;
     purpose: string;
+    metadata?: AgentMetadata;
   }) => Promise<{ prompts: string[]; supersedes: readonly string[] } | null>;
   agentStreamCoalesceWindowMs?: number;
   rescueTimeouts?: AgentManagerRescueTimeouts;
@@ -8399,14 +8400,7 @@ export class AgentManager {
       // launchAgent discards this open when the wrap is refused, so a running session keeps its tools.
       if (wrap) await requireLaunchWrap(client);
     }
-    const native = await this.launchPrompts?.({
-      labels: opening?.labels,
-      workspaceId: opening?.workspaceId,
-      purpose: opening?.purpose ?? "interactive",
-    });
-    if (native) {
-      appendSystemPrompt = mergeLaunchPrompts(appendSystemPrompt, native);
-    }
+    appendSystemPrompt = await this.withNativeLaunchPrompts(appendSystemPrompt, opening);
     const context: AgentLaunchContext = {
       agentId,
       wrap,
@@ -8419,6 +8413,27 @@ export class AgentManager {
     attachBotToolPreapproval(context, opening?.metadata);
     await this.attachProjectResourceApproval(context, cwd, opening);
     return context;
+  }
+
+  /** Adds the daemon's own launch prompts (UtraCode, project memory) to the plugin prompts. */
+  private async withNativeLaunchPrompts(
+    appendSystemPrompt: string[] | undefined,
+    opening:
+      | {
+          purpose: PluginSessionOpenRequest["purpose"];
+          workspaceId?: string | null;
+          labels?: Record<string, string>;
+          metadata?: AgentMetadata;
+        }
+      | undefined,
+  ): Promise<string[] | undefined> {
+    const native = await this.launchPrompts?.({
+      labels: opening?.labels,
+      workspaceId: opening?.workspaceId,
+      purpose: opening?.purpose ?? "interactive",
+      metadata: opening?.metadata,
+    });
+    return native ? mergeLaunchPrompts(appendSystemPrompt, native) : appendSystemPrompt;
   }
 
   private async attachProjectResourceApproval(

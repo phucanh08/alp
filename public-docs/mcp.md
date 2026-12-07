@@ -166,6 +166,17 @@ MCP heartbeats are ephemeral: create or delete them. To change one, delete it an
 
 New-agent run workspaces are archived when each run ends by default. Pass `archiveOnFinish: false` to `create_schedule` or `update_schedule` to [keep subsequent run workspaces](/docs/schedules#keep-run-workspaces) active; it is the **Archive on finish** option in the app.
 
+### Project memory
+
+Each project keeps a shared memory in `.alp/memory/` at its root: a `MEMORY.md` index plus Markdown topic files. Every agent opened in one of the project's workspaces, worktrees included, starts with the index in its system prompt. Memory is on wherever UtraCode is on, and stays out of git through a `.gitignore` Alp writes inside the folder. These tools have no group switch; `daemon.tools.enabled` still turns them off.
+
+| Tool                    | Function                                                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_project_memory`   | Return the `MEMORY.md` index and each topic file's name, description and metadata, without bodies.                                                                                         |
+| `read_project_memory`   | Read one memory file; a topic returns its metadata and body.                                                                                                                               |
+| `write_project_memory`  | Create or replace one memory file. Topic files take `name`, `description` and optional `metadata`, written as a YAML header before the body. Writes go to the project root from worktrees. |
+| `delete_project_memory` | Delete one topic file. `MEMORY.md` cannot be deleted.                                                                                                                                      |
+
 ### Agent profiles
 
 | Tool            | Function                                                                                                                                                                                                                                                                   |

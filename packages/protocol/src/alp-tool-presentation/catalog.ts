@@ -306,6 +306,30 @@ export const ALP_TOOL_CATALOG = {
     completedLabel: "Change request update",
   },
 
+  // Project memory (.alp/memory in the project root)
+  list_project_memory: {
+    label: "List project memory",
+    completedLabel: "Listed project memory",
+  },
+  read_project_memory: {
+    label: "Read memory",
+    completedLabel: "Read memory",
+    context: field("file"),
+    detail: { inputOrder: ["file"] },
+  },
+  write_project_memory: {
+    label: "Save memory",
+    completedLabel: "Saved memory",
+    context: field("file"),
+    detail: { inputOrder: ["file", "name", "description", "metadata"], promptField: "content" },
+  },
+  delete_project_memory: {
+    label: "Delete memory",
+    completedLabel: "Deleted memory",
+    context: field("file"),
+    detail: { inputOrder: ["file"] },
+  },
+
   // Schedules and heartbeats
   create_schedule: {
     label: "Create schedule",
