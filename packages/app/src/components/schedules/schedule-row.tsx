@@ -1,3 +1,4 @@
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import MoreVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Pause from "lucide-react-native/icons/pause";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -21,6 +22,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { settingsStyles } from "@/styles/settings";
 import type { Theme } from "@/styles/theme";
 import type { ScheduleDerivedState } from "@/schedules/schedule-derivation";
+import { describeCadenceFrequency } from "@/schedules/schedule-frequency";
 import {
   formatCadence,
   formatNextRun,
@@ -38,6 +40,7 @@ const ThemedPlay = withUnistyles(Play);
 const ThemedRotateCw = withUnistyles(RotateCw);
 const ThemedTrash2 = withUnistyles(Trash2);
 const ThemedKebab = withUnistyles(MoreVertical);
+const ThemedChevronRight = withUnistyles(ChevronRight);
 
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const foregroundColorMapping = (theme: Theme) => ({ color: theme.colors.foreground });
@@ -56,6 +59,8 @@ export interface ScheduleRowPending {
 }
 
 export interface ScheduleRowActions {
+  /** Opens the schedule's detail page. */
+  onOpen: () => void;
   onEdit: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -80,7 +85,7 @@ interface ScheduleRowProps extends ScheduleRowActions {
   isFirst: boolean;
 }
 
-function stateBadge(state: ScheduleDerivedState): {
+export function scheduleStateBadge(state: ScheduleDerivedState): {
   label: string;
   variant: "success" | "error" | "muted";
 } {
@@ -111,7 +116,7 @@ function buildMeta(input: {
 }): string {
   const { schedule, state, serverName, singleHost } = input;
   const parts = [
-    formatCadence(schedule.cadence),
+    describeCadenceFrequency(schedule.cadence) ?? formatCadence(schedule.cadence),
     `Created ${input.createdAgo}`,
     schedule.lastRunAt ? `Last run ${input.lastRunAgo}` : "Never run",
   ];
@@ -183,6 +188,7 @@ export function ScheduleRow({
   singleHost,
   pending,
   isFirst,
+  onOpen,
   onEdit,
   onPause,
   onResume,
@@ -196,7 +202,7 @@ export function ScheduleRow({
 
   const title = resolveScheduleTitle(schedule);
   const productName = scheduleProductName(schedule);
-  const badge = stateBadge(state);
+  const badge = scheduleStateBadge(state);
   const canRun = schedule.target.type === "new-agent" && (state === "active" || state === "paused");
 
   const rowStyle = useCallback(
@@ -218,13 +224,13 @@ export function ScheduleRow({
     >
       <Pressable
         style={rowStyle}
-        onPress={onEdit}
+        onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${productName.toLowerCase()} ${title}`}
+        accessibilityLabel={`Open ${productName.toLowerCase()} ${title}`}
         testID={`schedule-row-${schedule.id}`}
       >
         <View style={styles.main}>
-          <View style={styles.leading}>
+          <View style={styles.iconBox}>
             <ProviderGlyph provider={provider} serverId={serverId} />
           </View>
           <View style={styles.textGroup}>
@@ -255,6 +261,7 @@ export function ScheduleRow({
             onRunNow={onRunNow}
             onDelete={onDelete}
           />
+          <ThemedChevronRight size={16} uniProps={mutedColorMapping} />
         </View>
       </Pressable>
     </View>
@@ -423,12 +430,14 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: theme.spacing[3],
   },
-  leading: {
-    width: PROVIDER_ICON_SIZE,
-    height: 20,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: theme.borderRadius.lg,
+    backgroundColor: theme.colors.surface2,
     alignItems: "center",
     justifyContent: "center",
   },

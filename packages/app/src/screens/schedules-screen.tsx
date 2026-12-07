@@ -8,17 +8,29 @@ import {
 } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useIsFocused } from "expo-router/react-navigation";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import ArrowUpDown from "lucide-react-native/icons/arrow-up-down";
+import ListFilter from "lucide-react-native/icons/list-filter";
 import Plus from "lucide-react-native/icons/plus";
-import { StyleSheet } from "react-native-unistyles";
+import Search from "lucide-react-native/icons/search";
+import Timer from "lucide-react-native/icons/timer";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { MenuHeader } from "@/components/headers/menu-header";
-import { ExternalLink } from "@/components/ui/external-link";
-import { HostFilter } from "@/components/hosts/host-filter";
 import { ALL_HOSTS_OPTION_ID } from "@/components/hosts/host-picker";
+import { ScheduleDetail } from "@/components/schedules/schedule-detail";
 import { ScheduleFormSheet } from "@/components/schedules/schedule-form-sheet";
+import { ScheduleTemplatesGrid } from "@/components/schedules/schedule-templates-grid";
 import { SchedulesTable, type ScheduleRowView } from "@/components/schedules/schedules-table";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useAggregatedAgents } from "@/hooks/use-aggregated-agents";
 import { useProjects } from "@/hooks/use-projects";
@@ -29,29 +41,44 @@ import {
   type ScheduleHostWarning,
 } from "@/hooks/use-schedules";
 import { getHostRuntimeStore, useHosts } from "@/runtime/host-runtime";
-import {
-  resolveSchedule,
-  type ScheduleBucket,
-  type ScheduleTargetAgent,
-} from "@/schedules/schedule-derivation";
-import { resolveSchedulesScreenBodyState } from "./schedules-screen-state";
+import { resolveSchedule, type ScheduleTargetAgent } from "@/schedules/schedule-derivation";
+import type { ScheduleFormDraft } from "@/schedules/schedule-form-model";
 import {
   buildProjectNameByCwd,
   buildScheduleProjectTargets,
 } from "@/schedules/schedule-project-targets";
+import { scheduleTemplateDraft, type ScheduleTemplate } from "@/schedules/schedule-templates";
+import {
+  SCHEDULE_SORT_OPTIONS,
+  SCHEDULE_STATUS_FILTER_OPTIONS,
+  filterAndSortScheduleRows,
+  type ScheduleSort,
+  type ScheduleStatusFilter,
+} from "@/schedules/schedule-list-view";
+import type { Theme } from "@/styles/theme";
+import { getDeviceTimeZone } from "@/utils/device-timezone";
 import type { ScheduleSummary } from "@alp/protocol/schedule/types";
+import { resolveSchedulesScreenBodyState } from "./schedules-screen-state";
 
 type FormState =
   | { mode: "closed" }
-  | { mode: "create" }
+  | { mode: "create"; draft?: ScheduleFormDraft }
   | { mode: "edit"; serverId: string; schedule: ScheduleSummary };
 
-const STATUS_FILTER_OPTIONS: { value: ScheduleBucket; label: string; testID: string }[] = [
-  { value: "runnable", label: "Active", testID: "schedules-filter-active" },
-  { value: "ended", label: "Ended", testID: "schedules-filter-ended" },
+type SchedulesTab = "yours" | "templates";
+
+const TAB_OPTIONS: { value: SchedulesTab; label: string; testID: string }[] = [
+  { value: "yours", label: "Yours", testID: "schedules-tab-yours" },
+  { value: "templates", label: "Templates", testID: "schedules-tab-templates" },
 ];
 
 const EMPTY_SCHEDULES: AggregatedSchedule[] = [];
+
+const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+const ThemedSearch = withUnistyles(Search);
+const ThemedFilter = withUnistyles(ListFilter);
+const ThemedSort = withUnistyles(ArrowUpDown);
+const ThemedTimer = withUnistyles(Timer);
 
 export function SchedulesScreen(): ReactElement {
   const isFocused = useIsFocused();
@@ -93,8 +120,13 @@ function SchedulesScreenContent(): ReactElement {
   }, [hosts, runtime, runtimeVersion]);
 
   const [form, setForm] = useState<FormState>({ mode: "closed" });
+  const [tab, setTab] = useState<SchedulesTab>("yours");
   const [selectedHost, setSelectedHost] = useState(ALL_HOSTS_OPTION_ID);
-  const [statusFilter, setStatusFilter] = useState<ScheduleBucket>("runnable");
+  const [statusFilter, setStatusFilter] = useState<ScheduleStatusFilter>("all");
+  const [sort, setSort] = useState<ScheduleSort>("next-run");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [openScheduleKey, setOpenScheduleKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -106,10 +138,25 @@ function SchedulesScreenContent(): ReactElement {
   }, [hosts, selectedHost]);
 
   const openCreate = useCallback(() => setForm({ mode: "create" }), []);
+  const openTemplate = useCallback((template: ScheduleTemplate) => {
+    setForm({ mode: "create", draft: scheduleTemplateDraft(template, getDeviceTimeZone()) });
+  }, []);
   const openEdit = useCallback((schedule: AggregatedSchedule) => {
     setForm({ mode: "edit", serverId: schedule.serverId, schedule });
   }, []);
+  const openDetail = useCallback((schedule: AggregatedSchedule) => {
+    setOpenScheduleKey(`${schedule.serverId}:${schedule.id}`);
+  }, []);
+  const closeDetail = useCallback(() => setOpenScheduleKey(null), []);
   const closeForm = useCallback(() => setForm({ mode: "closed" }), []);
+  const toggleSearch = useCallback(() => {
+    setSearchOpen((open) => {
+      if (open) {
+        setSearchQuery("");
+      }
+      return !open;
+    });
+  }, []);
 
   const agentsByKey = useMemo(() => {
     const map = new Map<string, ScheduleTargetAgent>();
@@ -124,72 +171,274 @@ function SchedulesScreenContent(): ReactElement {
     [projects],
   );
 
-  // Resolve every schedule's derived state and target line once, then partition
-  // by the host and status filters. Sorted newest-first for a stable order
-  // across hosts.
-  const resolvedRows = useMemo(() => {
+  const allRows = useMemo<ScheduleRowView[]>(() => {
     const now = Date.now();
-    return schedules.map((schedule) => ({
-      schedule,
-      resolved: resolveSchedule({
+    const singleHost = hosts.length <= 1;
+    return schedules.map((schedule) => {
+      const resolved = resolveSchedule({
         schedule,
         serverId: schedule.serverId,
         now,
         agentsByKey,
         projectNameByCwd,
         agentDataLoaded: agentDirReadyHosts.has(schedule.serverId),
-      }),
-    }));
-  }, [schedules, agentsByKey, projectNameByCwd, agentDirReadyHosts]);
-
-  const visibleRows = useMemo<ScheduleRowView[]>(() => {
-    const singleHost = hosts.length <= 1;
-    return resolvedRows
-      .filter(
-        ({ schedule, resolved }) =>
-          (selectedHost === ALL_HOSTS_OPTION_ID || schedule.serverId === selectedHost) &&
-          resolved.bucket === statusFilter,
-      )
-      .sort((a, b) => Date.parse(b.schedule.createdAt) - Date.parse(a.schedule.createdAt))
-      .map(({ schedule, resolved }) => ({
+      });
+      return {
         schedule,
         targetLabel: resolved.target.label,
         provider: resolved.target.provider,
         state: resolved.state,
         serverName: schedule.serverName,
         singleHost,
-      }));
-  }, [resolvedRows, selectedHost, statusFilter, hosts.length]);
+      };
+    });
+  }, [schedules, agentsByKey, projectNameByCwd, agentDirReadyHosts, hosts.length]);
+
+  const visibleRows = useMemo(
+    () =>
+      filterAndSortScheduleRows(allRows, {
+        serverId: selectedHost === ALL_HOSTS_OPTION_ID ? null : selectedHost,
+        status: statusFilter,
+        query: searchQuery,
+        sort,
+      }),
+    [allRows, selectedHost, statusFilter, searchQuery, sort],
+  );
+
+  const openRow = useMemo(
+    () =>
+      openScheduleKey
+        ? (allRows.find(
+            (row) => `${row.schedule.serverId}:${row.schedule.id}` === openScheduleKey,
+          ) ?? null)
+        : null,
+    [allRows, openScheduleKey],
+  );
+
+  // A schedule deleted elsewhere (or from its own page) drops the page.
+  useEffect(() => {
+    if (openScheduleKey && loadState.status === "loaded" && !openRow) {
+      setOpenScheduleKey(null);
+    }
+  }, [loadState.status, openRow, openScheduleKey]);
+
+  const handleEditOpenRow = useCallback(() => {
+    if (openRow) {
+      openEdit(openRow.schedule);
+    }
+  }, [openEdit, openRow]);
 
   const showLoadError = isError && loadState.status !== "loaded";
-  const showHostFilter = hosts.length > 1;
+  const formSheet = (
+    <ScheduleFormSheet
+      serverId={form.mode === "edit" ? form.serverId : undefined}
+      visible={form.mode === "create" || form.mode === "edit"}
+      onClose={closeForm}
+      mode={form.mode === "edit" ? "edit" : "create"}
+      schedule={form.mode === "edit" ? form.schedule : undefined}
+      draft={form.mode === "create" ? form.draft : undefined}
+    />
+  );
+
+  if (openRow) {
+    return (
+      <View style={styles.container}>
+        <ScheduleDetail row={openRow} onBack={closeDetail} onEdit={handleEditOpenRow} />
+        {formSheet}
+      </View>
+    );
+  }
+
+  const filtersActive = statusFilter !== "all" || selectedHost !== ALL_HOSTS_OPTION_ID;
 
   return (
     <View style={styles.container}>
       <MenuHeader title="Schedules" />
-      <SchedulesScreenBody
-        rows={visibleRows}
-        loadState={loadState}
-        hostWarnings={hostWarnings}
-        showLoadError={showLoadError}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        showHostFilter={showHostFilter}
-        hosts={hosts}
-        selectedHost={selectedHost}
-        onSelectHost={setSelectedHost}
-        onRetry={refetch}
-        onCreate={openCreate}
-        onEdit={openEdit}
-      />
-      <ScheduleFormSheet
-        serverId={form.mode === "edit" ? form.serverId : undefined}
-        visible={form.mode === "create" || form.mode === "edit"}
-        onClose={closeForm}
-        mode={form.mode === "edit" ? "edit" : "create"}
-        schedule={form.mode === "edit" ? form.schedule : undefined}
-      />
+      <View style={styles.toolbar}>
+        <SegmentedControl
+          value={tab}
+          onValueChange={setTab}
+          options={TAB_OPTIONS}
+          testID="schedules-tabs"
+        />
+        <View style={styles.toolbarActions}>
+          {tab === "yours" ? (
+            <>
+              <ToolbarButton
+                label="Search schedules"
+                selected={searchOpen}
+                onPress={toggleSearch}
+                testID="schedules-search-toggle"
+              >
+                <ThemedSearch size={16} uniProps={mutedColorMapping} />
+              </ToolbarButton>
+              <SchedulesFilterMenu
+                hosts={hosts}
+                status={statusFilter}
+                onStatusChange={setStatusFilter}
+                selectedHost={selectedHost}
+                onHostChange={setSelectedHost}
+                active={filtersActive}
+              />
+              <SchedulesSortMenu sort={sort} onSortChange={setSort} />
+            </>
+          ) : null}
+          <Button variant="default" leftIcon={Plus} onPress={openCreate} testID="schedules-new">
+            New schedule
+          </Button>
+        </View>
+      </View>
+      {tab === "yours" && searchOpen ? (
+        <View style={styles.searchRow}>
+          <SearchField
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search schedules"
+            clearAccessibilityLabel="Clear search"
+            clearOnEscape
+            fullWidth
+            testID="schedules-search"
+          />
+        </View>
+      ) : null}
+      {tab === "templates" ? (
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+          <View style={styles.listPadding}>
+            <ScheduleTemplatesGrid onPick={openTemplate} />
+          </View>
+        </ScrollView>
+      ) : (
+        <SchedulesScreenBody
+          rows={visibleRows}
+          loadState={loadState}
+          hostWarnings={hostWarnings}
+          showLoadError={showLoadError}
+          hasQuery={searchQuery.trim().length > 0 || filtersActive}
+          onRetry={refetch}
+          onCreate={openCreate}
+          onPickTemplate={openTemplate}
+          onEdit={openEdit}
+          onOpen={openDetail}
+        />
+      )}
+      {formSheet}
     </View>
+  );
+}
+
+/** One radio-style row in a filter or sort menu; binds its value so the menu passes a stable handler. */
+function ChoiceMenuItem<TValue extends string>({
+  value,
+  selected,
+  onChoose,
+  label,
+  testID,
+}: {
+  value: TValue;
+  selected: boolean;
+  onChoose: (value: TValue) => void;
+  label: string;
+  testID: string;
+}): ReactElement {
+  const handleSelect = useCallback(() => onChoose(value), [onChoose, value]);
+  return (
+    <DropdownMenuItem selected={selected} showSelectedCheck onSelect={handleSelect} testID={testID}>
+      {label}
+    </DropdownMenuItem>
+  );
+}
+
+function SchedulesFilterMenu({
+  hosts,
+  status,
+  onStatusChange,
+  selectedHost,
+  onHostChange,
+  active,
+}: {
+  hosts: ReturnType<typeof useHosts>;
+  status: ScheduleStatusFilter;
+  onStatusChange: (value: ScheduleStatusFilter) => void;
+  selectedHost: string;
+  onHostChange: (serverId: string) => void;
+  active: boolean;
+}): ReactElement {
+  return (
+    <DropdownMenu>
+      <ToolbarButton
+        kind="menu"
+        label="Filter schedules"
+        selected={active}
+        testID="schedules-filter-trigger"
+      >
+        <ThemedFilter size={16} uniProps={mutedColorMapping} />
+      </ToolbarButton>
+      <DropdownMenuContent align="end" width={220}>
+        <DropdownMenuLabel>Status</DropdownMenuLabel>
+        {SCHEDULE_STATUS_FILTER_OPTIONS.map((option) => (
+          <ChoiceMenuItem
+            key={option.value}
+            value={option.value}
+            selected={status === option.value}
+            onChoose={onStatusChange}
+            label={option.label}
+            testID={`schedules-filter-${option.value}`}
+          />
+        ))}
+        {hosts.length > 1 ? <DropdownMenuSeparator /> : null}
+        {hosts.length > 1 ? <DropdownMenuLabel>Host</DropdownMenuLabel> : null}
+        {hosts.length > 1 ? (
+          <ChoiceMenuItem
+            value={ALL_HOSTS_OPTION_ID}
+            selected={selectedHost === ALL_HOSTS_OPTION_ID}
+            onChoose={onHostChange}
+            label="All hosts"
+            testID="schedules-filter-host-all"
+          />
+        ) : null}
+        {hosts.length > 1
+          ? hosts.map((host) => (
+              <ChoiceMenuItem
+                key={host.serverId}
+                value={host.serverId}
+                selected={selectedHost === host.serverId}
+                onChoose={onHostChange}
+                label={host.label}
+                testID={`schedules-filter-host-${host.serverId}`}
+              />
+            ))
+          : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SchedulesSortMenu({
+  sort,
+  onSortChange,
+}: {
+  sort: ScheduleSort;
+  onSortChange: (value: ScheduleSort) => void;
+}): ReactElement {
+  return (
+    <DropdownMenu>
+      <ToolbarButton kind="menu" label="Sort schedules" testID="schedules-sort-trigger">
+        <ThemedSort size={16} uniProps={mutedColorMapping} />
+      </ToolbarButton>
+      <DropdownMenuContent align="end" width={200}>
+        <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+        {SCHEDULE_SORT_OPTIONS.map((option) => (
+          <ChoiceMenuItem
+            key={option.value}
+            value={option.value}
+            selected={sort === option.value}
+            onChoose={onSortChange}
+            label={option.label}
+            testID={`schedules-sort-${option.value}`}
+          />
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -198,29 +447,23 @@ function SchedulesScreenBody({
   loadState,
   hostWarnings,
   showLoadError,
-  statusFilter,
-  onStatusFilterChange,
-  showHostFilter,
-  hosts,
-  selectedHost,
-  onSelectHost,
+  hasQuery,
   onRetry,
   onCreate,
+  onPickTemplate,
   onEdit,
+  onOpen,
 }: {
   rows: ScheduleRowView[];
   loadState: AggregateLoadState<AggregatedSchedule>;
   hostWarnings: ScheduleHostWarning[];
   showLoadError: boolean;
-  statusFilter: ScheduleBucket;
-  onStatusFilterChange: (value: ScheduleBucket) => void;
-  showHostFilter: boolean;
-  hosts: ReturnType<typeof useHosts>;
-  selectedHost: string;
-  onSelectHost: (serverId: string) => void;
+  hasQuery: boolean;
   onRetry: () => void;
   onCreate: () => void;
+  onPickTemplate: (template: ScheduleTemplate) => void;
   onEdit: (schedule: AggregatedSchedule) => void;
+  onOpen: (schedule: AggregatedSchedule) => void;
 }): ReactElement {
   const bodyState = resolveSchedulesScreenBodyState({ loadState, showLoadError });
 
@@ -243,94 +486,58 @@ function SchedulesScreenBody({
     );
   }
 
+  let content: ReactElement;
   if (bodyState.kind === "empty") {
-    return (
-      <View style={styles.centered}>
-        {hostWarnings.length > 0 ? <ScheduleHostWarningsBanner warnings={hostWarnings} /> : null}
-        <SchedulesEmptyState onCreate={onCreate} testID="schedules-empty" />
+    content = <SchedulesEmptyState onCreate={onCreate} onPickTemplate={onPickTemplate} />;
+  } else if (rows.length === 0) {
+    content = (
+      <View style={styles.noMatches} testID="schedules-no-matches">
+        <Text style={styles.message}>{hasQuery ? "No schedules match." : "No schedules yet."}</Text>
       </View>
     );
-  }
-
-  let schedulesContent: ReactElement;
-  if (rows.length > 0) {
-    schedulesContent = <SchedulesTable rows={rows} onEditSchedule={onEdit} />;
-  } else if (statusFilter === "ended") {
-    schedulesContent = <SchedulesEndedEmptyState />;
   } else {
-    schedulesContent = (
-      <View style={styles.filterEmpty}>
-        <SchedulesEmptyState onCreate={onCreate} testID="schedules-empty" />
-      </View>
-    );
+    content = <SchedulesTable rows={rows} onEditSchedule={onEdit} onOpenSchedule={onOpen} />;
   }
 
   return (
-    <View style={styles.body}>
-      <View style={styles.filterRow}>
-        <View style={styles.filterRowControls}>
-          {showHostFilter ? (
-            <HostFilter
-              hosts={hosts}
-              selectedHost={selectedHost}
-              onSelectHost={onSelectHost}
-              triggerTestID="schedules-host-filter-trigger"
-            />
-          ) : null}
-          <SegmentedControl
-            value={statusFilter}
-            onValueChange={onStatusFilterChange}
-            options={STATUS_FILTER_OPTIONS}
-            testID="schedules-status-filter"
-          />
-        </View>
-        <Button variant="outline" leftIcon={Plus} onPress={onCreate} testID="schedules-new">
-          New schedule
-        </Button>
-      </View>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        testID="schedules-list"
-      >
-        {hostWarnings.length > 0 ? <ScheduleHostWarningsBanner warnings={hostWarnings} /> : null}
-        {schedulesContent}
-      </ScrollView>
-    </View>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      testID="schedules-list"
+    >
+      {hostWarnings.length > 0 ? <ScheduleHostWarningsBanner warnings={hostWarnings} /> : null}
+      {content}
+    </ScrollView>
   );
 }
 
+/**
+ * No schedules on any host: a short invitation, then the templates right
+ * below it so the first schedule is one tap away.
+ */
 function SchedulesEmptyState({
   onCreate,
-  testID,
+  onPickTemplate,
 }: {
   onCreate: () => void;
-  testID?: string;
+  onPickTemplate: (template: ScheduleTemplate) => void;
 }): ReactElement {
   return (
-    <View style={styles.emptyState} testID={testID}>
-      <CalendarClock size={styles.emptyIcon.width} color={styles.emptyIcon.color} />
-      <View style={styles.emptyTextStack}>
-        <Text style={styles.emptyTitle}>No active schedules</Text>
-        <Text style={styles.emptyDescription}>Schedules run agents on a cadence.</Text>
-        <ExternalLink href="https://paseo.sh/docs/schedules" label="See docs" />
+    <View style={styles.listPadding} testID="schedules-empty">
+      <View style={styles.emptyHero}>
+        <ThemedTimer size={48} strokeWidth={1.25} uniProps={mutedColorMapping} />
+        <Text style={styles.emptyTitle}>No schedules yet.</Text>
+        <Text style={styles.emptyDescription}>
+          Schedules start an agent on a cadence, in the project you pick.
+        </Text>
+        <Button variant="secondary" onPress={onCreate} testID="schedules-empty-new">
+          Set up manually
+        </Button>
       </View>
-      <Button variant="outline" leftIcon={Plus} onPress={onCreate} testID="schedules-empty-new">
-        New schedule
-      </Button>
-    </View>
-  );
-}
-
-function SchedulesEndedEmptyState(): ReactElement {
-  return (
-    <View style={styles.filterEmpty}>
-      <View style={styles.endedEmptyState}>
-        <CalendarClock size={styles.emptyIcon.width} color={styles.emptyIcon.color} />
-        <Text style={styles.emptyTitle}>No ended schedules</Text>
-      </View>
+      <View style={styles.divider} />
+      <ScheduleTemplatesGrid onPick={onPickTemplate} />
     </View>
   );
 }
@@ -341,7 +548,7 @@ function ScheduleHostWarningsBanner({
   warnings: ScheduleHostWarning[];
 }): ReactElement {
   return (
-    <View style={styles.errorsBannerWrap}>
+    <View style={styles.listPadding}>
       <View style={styles.errorsBanner} testID="schedules-host-errors">
         {warnings.map((warning) => (
           <Text key={warning.serverId} style={styles.errorsBannerText}>
@@ -358,10 +565,6 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     backgroundColor: theme.colors.surface0,
   },
-  body: {
-    flex: 1,
-    minHeight: 0,
-  },
   centered: {
     flex: 1,
     justifyContent: "center",
@@ -369,20 +572,23 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[6],
     padding: theme.spacing[6],
   },
-  filterRow: {
+  toolbar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: theme.spacing[3],
     paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
     paddingTop: theme.spacing[4],
   },
-  filterRowControls: {
+  toolbarActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[3],
-    flexShrink: 1,
-    flexWrap: "wrap",
+    gap: theme.spacing[1],
+  },
+  searchRow: {
+    paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
+    paddingTop: theme.spacing[3],
   },
   scroll: {
     flex: 1,
@@ -394,7 +600,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: theme.spacing[4],
     paddingBottom: theme.spacing[6],
   },
-  errorsBannerWrap: {
+  listPadding: {
     paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
   },
   errorsBanner: {
@@ -408,37 +614,31 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.palette.red[300],
     fontSize: theme.fontSize.sm,
   },
-  filterEmpty: {
-    flexGrow: 1,
-    paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
-    paddingVertical: theme.spacing[6],
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyState: {
-    alignItems: "center",
-    gap: theme.spacing[4],
-    maxWidth: 420,
-    width: "100%",
-  },
-  endedEmptyState: {
+  emptyHero: {
     alignItems: "center",
     gap: theme.spacing[3],
-  },
-  emptyTextStack: {
-    alignItems: "center",
-    gap: theme.spacing[2],
+    paddingTop: theme.spacing[8],
+    paddingBottom: theme.spacing[8],
   },
   emptyTitle: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.normal,
     textAlign: "center",
   },
   emptyDescription: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.base,
     textAlign: "center",
+    maxWidth: 420,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginBottom: theme.spacing[6],
+  },
+  noMatches: {
+    paddingVertical: theme.spacing[8],
+    alignItems: "center",
   },
   message: {
     color: theme.colors.foregroundMuted,
@@ -449,9 +649,5 @@ const styles = StyleSheet.create((theme) => ({
   // useUnistyles (banned in new code).
   spinner: {
     color: theme.colors.foregroundMuted,
-  },
-  emptyIcon: {
-    color: theme.colors.foregroundMuted,
-    width: theme.iconSize.lg,
   },
 }));

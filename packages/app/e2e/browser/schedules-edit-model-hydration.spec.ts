@@ -1,4 +1,5 @@
-import { expect, test } from "../support/fixtures";
+import type { Locator } from "@playwright/test";
+import { expect, test, type Page } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
 import {
   addScheduleHostAndReload,
@@ -69,6 +70,19 @@ async function deleteSeededSchedule(workspace: SeededWorkspace, id: string): Pro
     .catch(ignoreScheduleDeleteError);
 }
 
+/** A row opens the schedule's page; editing is in its overflow menu. */
+async function openEditFromDetail(page: Page, row: Locator): Promise<void> {
+  await row.click();
+  await expect(page.getByTestId("schedule-detail")).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("schedule-detail-more").click();
+  await page.getByTestId("schedule-detail-edit").click();
+}
+
+async function expectDailyAtNine(page: Page): Promise<void> {
+  await expect(page.getByTestId("schedule-frequency-trigger")).toContainText("Daily");
+  await expect(page.getByTestId("schedule-time-input")).toHaveValue("09:00");
+}
+
 test.describe("Schedules", () => {
   const cleanupTasks: Array<() => Promise<void>> = [];
 
@@ -93,7 +107,7 @@ test.describe("Schedules", () => {
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText(workspace.projectDisplayName, { timeout: 30_000 });
 
-    await row.click();
+    await openEditFromDetail(page, row);
     const formSheet = page.getByTestId("schedule-form-sheet");
     const hostTrigger = page.getByTestId("schedule-host-trigger");
     const projectTrigger = page.getByTestId("schedule-project-trigger");
@@ -110,13 +124,14 @@ test.describe("Schedules", () => {
       await expectSettled(projectTrigger);
       await expect(modelTrigger).toContainText("Ten second stream", { timeout: 30_000 });
       await expectSettled(modelTrigger);
+      await page.getByTestId("schedule-advanced-toggle").click();
       await expect(thinkingTrigger).toContainText("Low");
       await expectSettled(thinkingTrigger);
       await expect(modeTrigger).toBeVisible({ timeout: 30_000 });
       await expectSettled(modeTrigger);
       await expect(page.getByTestId("cadence-mode")).toHaveCount(0);
       await expect(page.getByTestId("cadence-interval-value")).toHaveCount(0);
-      await expect(page.getByTestId("schedule-cadence-preset-trigger")).toContainText("Daily 9:00");
+      await expectDailyAtNine(page);
       await expect(page.getByText(/Times are in/)).toHaveCount(0);
       await expect(formSheet.getByText("Cron", { exact: true })).toHaveCount(0);
     });
@@ -124,6 +139,7 @@ test.describe("Schedules", () => {
     await test.step("closing edit leaves the new schedule form pristine", async () => {
       await page.getByRole("button", { name: "Cancel" }).click();
       await expect(formSheet).toHaveCount(0, { timeout: 30_000 });
+      await page.getByRole("button", { name: "Back" }).click();
 
       await page.getByTestId("schedules-new").click();
       await expect(formSheet).toBeVisible({ timeout: 10_000 });
@@ -161,7 +177,7 @@ test.describe("Schedules", () => {
 
     const row = page.getByTestId(`schedule-row-${scheduleId}`);
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.click();
+    await openEditFromDetail(page, row);
 
     const formSheet = page.getByTestId("schedule-form-sheet");
     await expect(formSheet).toBeVisible({ timeout: 10_000 });
@@ -181,6 +197,6 @@ test.describe("Schedules", () => {
     await expect(modeTrigger).toContainText("Load Test", { timeout: 30_000 });
     await expectSettled(modeTrigger);
     await expect(page.getByTestId("cadence-mode")).toHaveCount(0);
-    await expect(page.getByTestId("schedule-cadence-preset-trigger")).toContainText("Daily 9:00");
+    await expectDailyAtNine(page);
   });
 });
