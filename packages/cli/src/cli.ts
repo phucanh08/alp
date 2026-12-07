@@ -251,6 +251,12 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
     load: async () => (await import("./commands/schedule/index.js")).createScheduleCommand(),
   },
   {
+    name: "bot",
+    args: [],
+    description: "Manage the Bot's autonomy grants",
+    load: async () => (await import("./commands/bot/index.js")).createBotCommand(),
+  },
+  {
     name: "heartbeat",
     args: [],
     description: "Manage this agent's heartbeats",

@@ -1,0 +1,217 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createLibraryAdmin, LibraryChangeError } from "./library-admin.js";
+import { createUtracodeLibrary } from "./library.js";
+
+const agent = {
+  id: "my-agent",
+  name: "My Agent",
+  notes: "Does one thing",
+  mode: "auto" as const,
+  provider: "claude" as const,
+  model: "claude-sonnet-5-5",
+  effort: "medium",
+  tools: ["Read", "Grep"],
+  disallowedTools: [],
+  systemPrompt: "# My agent\n\nDo the thing.",
+};
+
+describe("UtraCode library admin", () => {
+  let home: string;
+  let repo: string;
+
+  beforeEach(async () => {
+    home = await mkdtemp(path.join(tmpdir(), "utracode-admin-home-"));
+    repo = await mkdtemp(path.join(tmpdir(), "utracode-admin-repo-"));
+  });
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+    await rm(repo, { recursive: true, force: true });
+  });
+
+  const setup = () => {
+    const library = createUtracodeLibrary({ alpHome: home });
+    return { library, admin: createLibraryAdmin(library) };
+  };
+
+  it("lists the bundled entries and marks what a host copy overrides", async () => {
+    const { admin } = setup();
+    const before = await admin.summaries(repo);
+    expect(before.filter((entry) => entry.kind === "agent").length).toBeGreaterThan(8);
+    expect(before.find((entry) => entry.id === "explorer")).toMatchObject({
+      source: "bundled",
+      overridesBundled: false,
+    });
+    expect(before.some((entry) => entry.kind === "script" && entry.id === "review-verify")).toBe(
+      true,
+    );
+    expect(before.some((entry) => entry.id === "worker")).toBe(false);
+
+    await admin.apply(
+      { op: "save_agent", agent: { ...agent, id: "explorer" }, overwrite: true },
+      repo,
+    );
+    const after = await admin.summaries(repo);
+    expect(after.find((entry) => entry.id === "explorer")).toMatchObject({
+      source: "host",
+      overridesBundled: true,
+    });
+  });
+
+  it("saves an agent that the library then resolves, and removes it again", async () => {
+    const { admin, library } = setup();
+    await admin.apply({ op: "save_agent", agent, overwrite: false }, repo);
+    const resolved = await library.resolveAgent("my-agent", repo);
+    expect(resolved?.source).toBe("host");
+    expect(resolved?.definition).toMatchObject({
+      name: "My Agent",
+      mode: "auto",
+      tools: ["Read", "Grep"],
+    });
+    expect((await admin.getEntry(repo, "agent", "my-agent"))?.agent?.systemPrompt).toContain(
+      "Do the thing.",
+    );
+    await expect(admin.apply({ op: "save_agent", agent, overwrite: false }, repo)).rejects.toThrow(
+      /already exists/,
+    );
+    await admin.apply({ op: "delete", kind: "agent", id: "my-agent" }, repo);
+    expect(await library.resolveAgent("my-agent", repo)).toBeUndefined();
+    await expect(
+      admin.apply({ op: "delete", kind: "agent", id: "my-agent" }, repo),
+    ).rejects.toThrow(/no host copy/);
+  });
+
+  it("rejects bad ids, reserved ids, conflicting providers and unknown lead agents", async () => {
+    const { admin } = setup();
+    await expect(
+      admin.apply({ op: "save_agent", agent: { ...agent, id: "Bad Id" }, overwrite: true }, repo),
+    ).rejects.toThrow(LibraryChangeError);
+    await expect(
+      admin.apply({ op: "save_agent", agent: { ...agent, id: "worker" }, overwrite: true }, repo),
+    ).rejects.toThrow(/is reserved/);
+    await expect(
+      admin.apply(
+        {
+          op: "save_agent",
+          agent: { ...agent, provider: "codex", model: "claude/claude-sonnet-5-5" },
+          overwrite: true,
+        },
+        repo,
+      ),
+    ).rejects.toThrow(/conflicts/);
+    await expect(
+      admin.apply(
+        {
+          op: "save_guide",
+          guide: {
+            id: "flow",
+            description: "d",
+            agent: "no-such-agent",
+            team: [],
+            content: "# Steps",
+          },
+          overwrite: true,
+        },
+        repo,
+      ),
+    ).rejects.toThrow(/does not exist/);
+  });
+
+  it("saves a workflow guide with its team and reads it back without the metadata block", async () => {
+    const { admin, library } = setup();
+    await admin.apply(
+      {
+        op: "save_guide",
+        guide: {
+          id: "flow",
+          description: "My flow",
+          agent: "planner",
+          team: [{ agent: "explorer", role: "Scout", when: "needed" }],
+          content: "# Steps\n\n1. Do it.",
+        },
+        overwrite: false,
+      },
+      repo,
+    );
+    const found = await library.resolveGuide("flow", repo);
+    expect(found?.guide).toMatchObject({
+      agent: "planner",
+      team: [{ agent: "explorer", role: "Scout", when: "needed" }],
+    });
+    const entry = await admin.getEntry(repo, "guide", "flow");
+    expect(entry?.guide?.content).toBe("# Steps\n\n1. Do it.");
+  });
+
+  it("validates a script before saving it and lists it as a host script", async () => {
+    const { admin, library } = setup();
+    await expect(
+      admin.apply(
+        { op: "save_script", script: { id: "bad", content: "return 1;" }, overwrite: true },
+        repo,
+      ),
+    ).rejects.toThrow(/Invalid script/);
+    await expect(
+      admin.apply(
+        {
+          op: "save_script",
+          script: { id: "bad", content: 'import fs from "fs";\nexport const meta = {};' },
+          overwrite: true,
+        },
+        repo,
+      ),
+    ).rejects.toThrow(/Invalid script/);
+    const good =
+      'export const meta = { name: "Mine", description: "Mine", phases: [] };\nreturn 1;';
+    await admin.apply(
+      { op: "save_script", script: { id: "mine", content: good }, overwrite: false },
+      repo,
+    );
+    expect(await library.customScript("mine")).toBe(good);
+    expect((await admin.summaries(repo)).find((entry) => entry.id === "mine")).toMatchObject({
+      kind: "script",
+      source: "host",
+    });
+  });
+
+  it("stores disabled providers, refusing unknown names and all providers", async () => {
+    const { admin, library } = setup();
+    await admin.apply({ op: "set_disabled_providers", providers: ["codex"] }, repo);
+    expect(await library.disabledProviders()).toEqual(["codex"]);
+    await expect(
+      admin.apply({ op: "set_disabled_providers", providers: ["codex", "claude"] }, repo),
+    ).rejects.toThrow(/At least one provider/);
+    await expect(
+      admin.apply({ op: "set_disabled_providers", providers: ["gemini"] }, repo),
+    ).rejects.toThrow(/codex or claude/);
+    await admin.apply({ op: "set_disabled_providers", providers: [] }, repo);
+    expect(await library.disabledProviders()).toEqual([]);
+  });
+
+  it("defaults to on, stores the host default, and keeps other settings when either changes", async () => {
+    const { admin, library } = setup();
+    expect(await library.enabledByDefault()).toBe(true);
+    await admin.apply({ op: "set_disabled_providers", providers: ["codex"] }, repo);
+    await admin.apply({ op: "set_enabled_by_default", enabled: false }, repo);
+    expect(await library.enabledByDefault()).toBe(false);
+    expect(await library.disabledProviders()).toEqual(["codex"]);
+    await admin.apply({ op: "set_disabled_providers", providers: [] }, repo);
+    expect(await library.enabledByDefault()).toBe(false);
+    await admin.apply({ op: "set_enabled_by_default", enabled: true }, repo);
+    expect(await library.enabledByDefault()).toBe(true);
+  });
+
+  it("keeps writing to the legacy plugin-data directory while it is the host layer", async () => {
+    await mkdir(path.join(home, "plugin-data", "utracode"), { recursive: true });
+    await writeFile(
+      path.join(home, "plugin-data", "utracode", "settings.json"),
+      '{"disabledProviders":["claude"]}',
+    );
+    const { admin, library } = setup();
+    expect(await library.disabledProviders()).toEqual(["claude"]);
+    await admin.apply({ op: "save_agent", agent, overwrite: false }, repo);
+    expect((await library.resolveAgent("my-agent", repo))?.source).toBe("host");
+    expect(await library.hostRoot()).toBe(path.join(home, "plugin-data", "utracode"));
+  });
+});

@@ -1424,6 +1424,7 @@ export const en = {
       sessions: "History",
       search: "Search",
       schedules: "Schedules",
+      bot: "Bot",
     },
     worktreeSetup: {
       title: "Set up worktree scripts",

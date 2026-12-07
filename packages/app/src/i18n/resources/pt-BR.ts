@@ -1440,6 +1440,7 @@ export const ptBR: TranslationResources = {
       sessions: "Histórico",
       search: "Buscar",
       schedules: "Agendamentos",
+      bot: "Bot",
     },
     worktreeSetup: {
       title: "Configurar scripts de worktree",

@@ -1412,6 +1412,7 @@ export const ar: TranslationResources = {
       sessions: "السجل",
       search: "بحث",
       schedules: "الجداول",
+      bot: "البوت",
     },
     worktreeSetup: {
       title: "إعداد البرامج النصية لشجرة العمل",

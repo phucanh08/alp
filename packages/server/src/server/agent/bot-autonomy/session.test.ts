@@ -1,0 +1,110 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import pino from "pino";
+import type { SessionOutboundMessage } from "@alp/protocol/messages";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { BotAutonomySession } from "./session.js";
+import { BotAutonomyStore } from "./store.js";
+
+describe("BotAutonomySession", () => {
+  let home: string;
+  let project: string;
+  let sent: SessionOutboundMessage[];
+  let session: BotAutonomySession;
+  let store: BotAutonomyStore;
+
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), "bot-session-"));
+    project = realpathSync(mkdtempSync(join(tmpdir(), "bot-session-project-")));
+    mkdirSync(join(project, "app"));
+    sent = [];
+    store = new BotAutonomyStore({ alpHome: home, logger: pino({ level: "silent" }) });
+    session = new BotAutonomySession({
+      host: { emit: (message) => sent.push(message) },
+      store,
+      localServerId: "srv_local",
+      clientId: "app-1",
+    });
+  });
+  afterEach(() => {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(project, { recursive: true, force: true });
+  });
+
+  const create = (over: Record<string, unknown>) =>
+    session.dispatch({
+      type: "bot.autonomy.grant.create.request",
+      requestId: "r",
+      serverId: "srv_local",
+      directory: project,
+      ...over,
+    } as never);
+
+  it("creates a grant from a client, recording the client as the author", async () => {
+    await create({ expiresInMs: 3_600_000 });
+    const response = sent[0] as Extract<
+      SessionOutboundMessage,
+      { type: "bot.autonomy.grant.create.response" }
+    >;
+    expect(response.payload.error).toBeNull();
+    expect(response.payload.grant).toMatchObject({
+      directory: project,
+      serverId: "srv_local",
+      createdBy: "client:app-1",
+    });
+    expect(response.payload.grant?.expiresAt).not.toBeNull();
+  });
+
+  it("stores the real path so a symlinked directory cannot widen the grant", async () => {
+    await create({ directory: join(project, "app", "..") });
+    const response = sent[0] as Extract<
+      SessionOutboundMessage,
+      { type: "bot.autonomy.grant.create.response" }
+    >;
+    expect(response.payload.grant?.directory).toBe(project);
+  });
+
+  it.each([
+    ["a missing directory", { directory: "/nonexistent-bot-dir-xyz" }],
+    ["the home directory", { directory: homedir() }],
+    ["the filesystem root", { directory: "/" }],
+    ["a remote relative path", { serverId: "srv_remote", directory: "demo" }],
+    ["a remote path with ..", { serverId: "srv_remote", directory: "/srv/demo/../etc" }],
+    ["a remote root", { serverId: "srv_remote", directory: "/" }],
+    ["a remote home directory", { serverId: "srv_remote", directory: "/home/u" }],
+    ["a remote mac home", { serverId: "srv_remote", directory: "/Users/u" }],
+  ])("rejects %s", async (_name, over) => {
+    await create(over);
+    const response = sent[0] as Extract<
+      SessionOutboundMessage,
+      { type: "bot.autonomy.grant.create.response" }
+    >;
+    expect(response.payload.grant).toBeNull();
+    expect(response.payload.error).toBeTruthy();
+    expect(await store.list()).toEqual([]);
+  });
+
+  it("lists and revokes", async () => {
+    await create({});
+    const grant = (
+      sent[0] as Extract<SessionOutboundMessage, { type: "bot.autonomy.grant.create.response" }>
+    ).payload.grant!;
+    await session.dispatch({ type: "bot.autonomy.grants.list.request", requestId: "l" });
+    expect(
+      (sent[1] as Extract<SessionOutboundMessage, { type: "bot.autonomy.grants.list.response" }>)
+        .payload.grants,
+    ).toEqual([grant]);
+    await session.dispatch({
+      type: "bot.autonomy.grant.revoke.request",
+      requestId: "x",
+      grantId: grant.id,
+    });
+    expect(
+      (sent[2] as Extract<SessionOutboundMessage, { type: "bot.autonomy.grant.revoke.response" }>)
+        .payload.revoked,
+    ).toBe(true);
+    expect(await store.list()).toEqual([]);
+  });
+});

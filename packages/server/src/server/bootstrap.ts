@@ -125,6 +125,16 @@ import { openDaemonDatabase, type DaemonDatabase } from "./database/index.js";
 import { AgentStorage } from "./agent/agent-storage.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
+import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
+import { createUtracodeLaunchPrompts } from "./utracode/launch-prompts.js";
+import { createUtracodeLibrary } from "./utracode/library.js";
+import { createUtracodeSessionApi } from "./utracode/session-api.js";
+import {
+  createDaemonModelCatalog,
+  createDaemonWorkflowHost,
+} from "./utracode/workflow/daemon-host.js";
+import { createWorkerModelResolver } from "./utracode/workflow/model-resolver.js";
+import { createWorkflowService } from "./utracode/workflow/service.js";
 import {
   createAlpToolCatalog,
   createAlpAgentToolManifest,
@@ -1075,6 +1085,7 @@ async function assembleAlpDaemon({
     const git = daemonConfigStore.get().git;
     if (git) configureGitProcessPolicy(git);
   });
+  const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
   const hasActiveVoiceTools = (agentId: string): boolean =>
     wsServer?.resolveVoiceCallerContext(agentId)?.enableVoiceTools === true;
   const initialAgentManagerState = providerSnapshotManager.getAgentManagerProviderState();
@@ -1086,6 +1097,11 @@ async function assembleAlpDaemon({
     registry: agentStorage,
     timeline,
     appendSystemPrompt: config.appendSystemPrompt,
+    launchPrompts: createUtracodeLaunchPrompts({
+      library: utracodeLibrary,
+      workspaceMetadata: async (workspaceId) =>
+        (await workspaceRegistry.get(workspaceId))?.metadata,
+    }),
     onWorkspaceStateMayHaveChanged: ({ cwd }) => {
       workspaceGitService.onWorkspaceStateMayHaveChanged(cwd);
     },
@@ -1671,9 +1687,46 @@ async function assembleAlpDaemon({
     idleRuntimeCleanup,
   );
 
+  const utracodeShutdown = new AbortController();
+  const utracodeModelCatalog = createDaemonModelCatalog(providerSnapshotManager);
+  const utracodeModelResolver = createWorkerModelResolver({
+    disabledProviders: () => utracodeLibrary.disabledProviders(),
+  });
+  const utracodeWorkflows = createWorkflowService({
+    library: utracodeLibrary,
+    signal: utracodeShutdown.signal,
+    host: createDaemonWorkflowHost({
+      serverId,
+      agentManager,
+      agentStorage,
+      providerSnapshotManager,
+      agentMessages: () => {
+        if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+        return wsServer.agentMessages;
+      },
+      createAgent,
+      callerPolicy: (callerAgentId) =>
+        createAgentCallerPolicy({
+          callerAgentId,
+          serverId,
+          agentManager,
+          agentStorage,
+          providerSnapshotManager,
+        }),
+    }),
+  });
+  const utracodeSessionApi = createUtracodeSessionApi({
+    library: utracodeLibrary,
+    workflows: utracodeWorkflows,
+  });
   const createAgentToolHostDependencies = (
     runtime: AlpToolRuntimeContext,
   ): AlpToolHostDependencies => ({
+    utracode: {
+      library: utracodeLibrary,
+      workflows: utracodeWorkflows,
+      models: { catalog: utracodeModelCatalog, resolve: utracodeModelResolver },
+    },
     changeRequestWatches,
     finishSubscriptions: () => finishSubscriptions,
     agentMessages: () => {
@@ -2085,6 +2138,7 @@ async function assembleAlpDaemon({
               config.pushNotifications,
               tunnelManager,
               agentMessageQueueStore,
+              utracodeSessionApi,
             );
             pluginRuntime.bindAlpSessionHost(wsServer);
             await pluginRuntime.start();
@@ -2188,6 +2242,8 @@ async function assembleAlpDaemon({
       // that is still open. Plugins themselves are stopped once every session
       // they serve has been closed, further down.
       unsubscribePluginProviders();
+      // Stop workflow runs before their parent agents and the sandbox children go away.
+      utracodeShutdown.abort();
       unsubscribeObservedUsage();
       unsubscribeServiceTunnelStatus();
       await hubRelationships.stop();

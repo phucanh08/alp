@@ -3,6 +3,7 @@ import type {
   PluginSessionsRuntime,
   SessionOpenAgentFacts,
 } from "../plugins/agent-tools.js";
+import { mergeLaunchPrompts } from "./merge-launch-prompts.js";
 import { LaunchWrapUnsupportedError, ProviderOptionsValidationError } from "./provider-options.js";
 import type { AgentToolResult } from "@alp/plugin/server";
 import type { RuntimeCleanupCandidate } from "./idle-runtime-cleanup/index.js";
@@ -144,6 +145,9 @@ import {
   projectAgentMessages,
 } from "./agent-messages/index.js";
 import { isStaleProviderSessionError } from "./stale-provider-session-error.js";
+import { attachBotToolPreapproval } from "./bot-tool-policy.js";
+import { CWD_PIN_ENV, pinsBashWorkingDirectory } from "./bot-autonomy/cwd-pin.js";
+import { ToolPolicyUnsupportedError } from "./provider-options.js";
 import {
   ALP_MCP_SERVER_NAME,
   stripInternalAlpMcpServer,
@@ -577,6 +581,15 @@ export interface AgentManagerOptions {
   /** Resolve project-resource trust by opaque workspace ID. Missing/error is untrusted. */
   resolveWorkspaceProjectResourceApproval?: (workspaceId: string, cwd: string) => Promise<boolean>;
   appendSystemPrompt?: string;
+  /**
+   * Native prompts appended to an interactive session. `supersedes` lists prefixes of plugin prompts
+   * the native text replaces, so a session the plugin also opened does not get both.
+   */
+  launchPrompts?: (input: {
+    labels: Readonly<Record<string, string>> | undefined;
+    workspaceId: string | null | undefined;
+    purpose: string;
+  }) => Promise<{ prompts: string[]; supersedes: readonly string[] } | null>;
   agentStreamCoalesceWindowMs?: number;
   rescueTimeouts?: AgentManagerRescueTimeouts;
   beforeSteerUnavailableFallback?: (input: {
@@ -949,16 +962,21 @@ function agentIdentityEnv({
   agentId,
   cwd,
   opening,
+  provider,
 }: {
   agentId: string;
   cwd: string;
-  opening: { workspaceId?: string | null } | undefined;
+  opening: { workspaceId?: string | null; labels?: Record<string, string> } | undefined;
+  provider: string;
 }): Record<string, string> {
   const workspaceId = opening?.workspaceId;
   return {
     ALP_AGENT_ID: agentId,
     ALP_AGENT_CWD: cwd,
     ...(workspaceId ? { ALP_WORKSPACE_ID: workspaceId } : {}),
+    // Added last in the launch env, so neither a plugin nor provider settings can unpin a worker
+    // the Bot may answer (see bot-autonomy/cwd-pin.ts).
+    ...(pinsBashWorkingDirectory({ provider, labels: opening?.labels }) ? CWD_PIN_ENV : {}),
   };
 }
 
@@ -1290,8 +1308,13 @@ export class AgentManager {
     provider: AgentProvider,
   ) => ProviderAlpToolsPolicy | undefined;
   private appendSystemPrompt: string;
+  private readonly launchPrompts: AgentManagerOptions["launchPrompts"];
   private onAgentAttention?: AgentAttentionCallback;
   private onAgentArchived?: AgentArchivedCallback;
+  private readonly pinnedBashCwdAgents = new Set<string>();
+  private permissionAutoApprover:
+    | ((agent: ManagedAgent, request: AgentPermissionRequest) => Promise<boolean>)
+    | null = null;
   private onWorkspaceStateMayHaveChanged?: (params: { cwd: string }) => void;
   private logger: Logger;
   private readonly rescueTimeouts: Required<AgentManagerRescueTimeouts>;
@@ -1316,6 +1339,7 @@ export class AgentManager {
     this.resolveAlpToolPolicy = options.resolveAlpToolPolicy ?? (() => undefined);
     this.resolveWorkspaceProjectResourceApproval = options.resolveWorkspaceProjectResourceApproval;
     this.appendSystemPrompt = options.appendSystemPrompt ?? "";
+    this.launchPrompts = options.launchPrompts;
     this.logger = options.logger.child({ module: "agent", component: "agent-manager" });
     this.rescueTimeouts = {
       reloadSessionCloseMs:
@@ -1392,6 +1416,16 @@ export class AgentManager {
 
   setAgentAttentionCallback(callback: AgentAttentionCallback): void {
     this.onAgentAttention = callback;
+  }
+
+  /**
+   * Lets the daemon answer a permission request without the user (the Bot's autonomy grant). A
+   * thrown error or a `false` leaves the request pending for the user.
+   */
+  setPermissionAutoApprover(
+    approver: ((agent: ManagedAgent, request: AgentPermissionRequest) => Promise<boolean>) | null,
+  ): void {
+    this.permissionAutoApprover = approver;
   }
 
   setAgentArchivedCallback(callback: AgentArchivedCallback): void {
@@ -7517,6 +7551,28 @@ export class AgentManager {
       }
     }
 
+    if (!options?.fromHistory && this.permissionAutoApprover) {
+      const approved = await this.permissionAutoApprover(agent, event.request).catch(() => false);
+      if (approved) {
+        try {
+          await this.respondToPermission(agent.id, event.request.id, { behavior: "allow" });
+          flags.shouldDispatchEvent = false;
+          flags.shouldNotifyWaiters = false;
+          return;
+        } catch (error) {
+          this.logger.warn(
+            { err: error, agentId: agent.id, requestId: event.request.id },
+            "Failed to auto-approve a granted permission request; leaving it for the user",
+          );
+          if (this.agents.get(agent.id) !== agent) {
+            flags.shouldDispatchEvent = false;
+            flags.shouldNotifyWaiters = false;
+            return;
+          }
+        }
+      }
+    }
+
     const hadPendingPermissions = agent.pendingPermissions.size > 0;
     agent.pendingPermissions.set(event.request.id, event.request);
     this.refreshSessionPersistence(agent);
@@ -8262,6 +8318,34 @@ export class AgentManager {
       : next;
   }
 
+  /**
+   * Whether the running session was launched with its Bash cwd pinned. Labels can change after a
+   * launch while the process keeps its env, so this records what the launch actually did.
+   */
+  isBashCwdPinned(agentId: string): boolean {
+    return this.pinnedBashCwdAgents.has(agentId);
+  }
+
+  private launchEnv(input: {
+    base: Record<string, string> | undefined;
+    agentId: string;
+    cwd: string;
+    opening: { workspaceId?: string | null; labels?: Record<string, string> } | undefined;
+    provider: string;
+  }): Record<string, string> {
+    this.recordBashCwdPin(input.agentId, input.provider, input.opening?.labels);
+    return { ...input.base, ...agentIdentityEnv(input) };
+  }
+
+  private recordBashCwdPin(
+    agentId: string,
+    provider: string,
+    labels: Record<string, string> | undefined,
+  ): void {
+    if (pinsBashWorkingDirectory({ provider, labels })) this.pinnedBashCwdAgents.add(agentId);
+    else this.pinnedBashCwdAgents.delete(agentId);
+  }
+
   private async buildLaunchContext(
     agentId: string,
     client: AgentClient,
@@ -8310,18 +8394,24 @@ export class AgentManager {
       // launchAgent discards this open when the wrap is refused, so a running session keeps its tools.
       if (wrap) await requireLaunchWrap(client);
     }
+    const native = await this.launchPrompts?.({
+      labels: opening?.labels,
+      workspaceId: opening?.workspaceId,
+      purpose: opening?.purpose ?? "interactive",
+    });
+    if (native) {
+      appendSystemPrompt = mergeLaunchPrompts(appendSystemPrompt, native);
+    }
     const context: AgentLaunchContext = {
       agentId,
       wrap,
       ...pluginPromptContext(appendSystemPrompt),
       mcpServers,
       mcpServerOwners,
-      env: {
-        ...env,
-        ...agentIdentityEnv({ agentId, cwd, opening }),
-      },
+      env: this.launchEnv({ base: env, agentId, cwd, opening, provider: client.provider }),
     };
     await this.attachLaunchAlpTools(context, agentId, client, alpToolPolicy);
+    attachBotToolPreapproval(context, opening?.metadata);
     await this.attachProjectResourceApproval(context, cwd, opening);
     return context;
   }
@@ -8395,7 +8485,28 @@ export class AgentManager {
             mcpServers: { ...launchConfig.mcpServers, ...launchContext.mcpServers },
           }
         : launchConfig;
-    return launchContext.paseoTools ? stripInternalAlpMcpServer(merged) : merged;
+    const resolved = launchContext.paseoTools ? stripInternalAlpMcpServer(merged) : merged;
+    return this.withLaunchToolPolicy(resolved, launchContext);
+  }
+
+  /**
+   * Adds the launch's preapproved Alp tools for providers that can honour exact grants; the rest
+   * keep asking. Applied to the provider launch config only, so it is never stored.
+   */
+  private withLaunchToolPolicy(
+    config: AgentSessionConfig,
+    launchContext: AgentLaunchContext,
+  ): AgentSessionConfig {
+    const policy = launchContext.preapprovedAlpTools;
+    const applyToolPolicy = this.providerDefinitions.get(config.provider)?.applyToolPolicy;
+    if (!policy || !applyToolPolicy) return config;
+    try {
+      const existing = config.toolPolicy?.preapproved ?? [];
+      return applyToolPolicy(config, { preapproved: [...existing, ...policy.preapproved] });
+    } catch (error) {
+      if (error instanceof ToolPolicyUnsupportedError) return config;
+      throw error;
+    }
   }
 
   private async requireAvailableClient(options: { provider: AgentProvider }): Promise<AgentClient> {

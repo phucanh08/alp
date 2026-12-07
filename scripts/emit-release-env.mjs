@@ -33,7 +33,7 @@ const info = getReleaseInfoFromSourceTag(sourceTag);
 
 const entries = [
   ["SOURCE_TAG", info.sourceTag],
-  ["RELEASE_TAG", info.releaseTag],
+  ["RELEASE_TAG", process.env.ALP_DESKTOP_RELEASE === "true" ? info.sourceTag : info.releaseTag],
   ["RELEASE_VERSION", info.version],
   ["RELEASE_BASE_VERSION", info.baseVersion],
   ["RELEASE_PRERELEASE", info.prerelease ?? ""],

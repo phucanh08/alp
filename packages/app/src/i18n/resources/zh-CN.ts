@@ -1405,6 +1405,7 @@ export const zhCN: TranslationResources = {
       sessions: "历史",
       search: "搜索",
       schedules: "计划",
+      bot: "机器人",
     },
     worktreeSetup: {
       title: "设置 worktree scripts",

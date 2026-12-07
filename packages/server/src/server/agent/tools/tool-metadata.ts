@@ -85,6 +85,14 @@ export const BUILTIN_TOOL_METADATA = {
   capture_terminal: { group: "orchestration", scope: "both", permission: "workspace.read" },
   send_terminal_keys: { group: "orchestration", scope: "both", permission: "workspace.write" },
 
+  // UtraCode (opt-in per workspace or session; see server/utracode/opt-in.ts)
+  read_workflow: { group: "orchestration", scope: "agent", permission: "workspace.read" },
+  read_agent_reference: { group: "orchestration", scope: "agent", permission: "workspace.read" },
+  create_worker: { group: "orchestration", scope: "agent", permission: "workspace.write" },
+  create_workflow_maker: { group: "orchestration", scope: "agent", permission: "workspace.write" },
+  run_workflow: { group: "orchestration", scope: "agent", permission: "workspace.write" },
+  read_workflow_result: { group: "orchestration", scope: "agent", permission: "workspace.read" },
+
   // Schedules & agent-scoped heartbeats
   create_schedule: { group: "schedules", scope: "both", permission: "automation.manage" },
   create_heartbeat: { group: "schedules", scope: "agent", permission: "automation.manage" },

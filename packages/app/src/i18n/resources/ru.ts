@@ -1433,6 +1433,7 @@ export const ru: TranslationResources = {
       sessions: "История",
       search: "Поиск",
       schedules: "Расписания",
+      bot: "Бот",
     },
     worktreeSetup: {
       title: "Настроить скрипты worktree",

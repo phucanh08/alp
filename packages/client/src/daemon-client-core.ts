@@ -4,6 +4,7 @@ import {
   type DiffCompare,
   type DiffState,
 } from "./diff/index.js";
+import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
 import { ChunkedTransport, ChunkedTransportProtocolError } from "@alp/protocol/chunked-transport";
 import {
   HOST_ROUTE_OPCODE,
@@ -166,6 +167,7 @@ import type {
   PluginUpdateResult,
   AgentSkillSelection,
   AgentSkillsStatus,
+  UtracodeLibraryChange,
   AgentSkillsSaveResult,
 } from "@alp/protocol/messages";
 import type {
@@ -4223,6 +4225,51 @@ export class DaemonClientCore {
     return { pinnedAt: payload.pinnedAt };
   }
 
+  supportsBotAutonomy(): boolean {
+    return this.lastServerInfoMessage?.features?.botAutonomy === true;
+  }
+
+  async listBotAutonomyGrants(options?: {
+    botId?: string;
+    requestId?: string;
+  }): Promise<BotAutonomyGrant[]> {
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.autonomy.grants.list.response">({
+        requestId: options?.requestId,
+        message: { type: "bot.autonomy.grants.list.request", botId: options?.botId },
+      });
+    if (payload.error) throw new Error(payload.error);
+    return payload.grants;
+  }
+
+  async createBotAutonomyGrant(options: {
+    serverId: string;
+    directory: string;
+    botId?: string;
+    /** Milliseconds from now; omit or null for until revoked. */
+    expiresInMs?: number | null;
+    requestId?: string;
+  }): Promise<BotAutonomyGrant> {
+    const { requestId, ...fields } = options;
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.autonomy.grant.create.response">({
+        requestId,
+        message: { type: "bot.autonomy.grant.create.request", ...fields },
+      });
+    if (!payload.grant) throw new Error(payload.error ?? "Granting autonomy failed");
+    return payload.grant;
+  }
+
+  async revokeBotAutonomyGrant(grantId: string, requestId?: string): Promise<boolean> {
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.autonomy.grant.revoke.response">({
+        requestId,
+        message: { type: "bot.autonomy.grant.revoke.request", grantId },
+      });
+    if (payload.error) throw new Error(payload.error);
+    return payload.revoked;
+  }
+
   async setWorkspaceBaseBranch(options: {
     workspaceId: string;
     baseRef: string;
@@ -7354,6 +7401,41 @@ export class DaemonClientCore {
       responseType: "plugin.logs.get.response",
     });
     return payload.entries;
+  }
+
+  async getUtracodeLibrarySnapshot(cwd: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.library.get_snapshot.response">({
+      message: { type: "utracode.library.get_snapshot.request", cwd },
+    });
+  }
+
+  async getUtracodeLibraryEntry(cwd: string, kind: "agent" | "guide" | "script", id: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.library.get_entry.response">({
+      message: { type: "utracode.library.get_entry.request", cwd, kind, id },
+    });
+  }
+
+  async applyUtracodeLibraryChange(change: UtracodeLibraryChange) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.library.apply_change.response">({
+      message: { type: "utracode.library.apply_change.request", change },
+    });
+  }
+
+  async listUtracodeRuns(workspaceId: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.runs.list.response">({
+      message: { type: "utracode.runs.list.request", workspaceId },
+    });
+  }
+
+  async resumeUtracodeRun(workspaceId: string, runId: string, decisions?: unknown) {
+    return this.sendNamespacedCorrelatedSessionRequest<"utracode.runs.resume.response">({
+      message: {
+        type: "utracode.runs.resume.request",
+        workspaceId,
+        runId,
+        ...(decisions === undefined ? {} : { decisions }),
+      },
+    });
   }
 
   async getAgentSkillsStatus(): Promise<AgentSkillsStatus> {

@@ -1,10 +1,14 @@
 import { router, usePathname } from "expo-router";
-import { CalendarClock, History, Plus, Search } from "lucide-react-native";
+import { Bot, CalendarClock, History, Plus, Search } from "lucide-react-native";
 import { memo, useCallback, useMemo, useRef, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
+import { resolveBotPresentation } from "@/bot/bot-presentation";
+import { useOpenBot } from "@/bot/use-open-bot";
+import { BotRowGlyph } from "@/components/sidebar/bot-row-glyph";
+import { useBotProfileStore } from "@/stores/bot-profile-store";
 import { useShortcutKeys } from "@/hooks/use-shortcut-keys";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import { canCreateWorktreeForProjectKind } from "@/projects/host-projects";
@@ -190,11 +194,48 @@ function SidebarSchedulesRow({ onBeforeNavigate }: SidebarNavRowProps) {
   );
 }
 
+function SidebarBotRow({ onBeforeNavigate }: SidebarNavRowProps) {
+  const { t } = useTranslation();
+  const pathname = usePathname();
+  const name = useBotProfileStore((state) => state.name);
+  const icon = useBotProfileStore((state) => state.icon);
+  const defaultLabel = t(builtinSidebarNavLabelKey("bot"));
+  const presentation = useMemo(
+    () => resolveBotPresentation({ name, icon, defaultLabel }),
+    [name, icon, defaultLabel],
+  );
+  const leading = useMemo(
+    () =>
+      presentation.visual.kind === "default" ? undefined : (
+        <BotRowGlyph visual={presentation.visual} projectViewKey={presentation.label} />
+      ),
+    [presentation.label, presentation.visual],
+  );
+  const openBot = useOpenBot();
+  const handlePress = useCallback(() => {
+    onBeforeNavigate?.();
+    openBot();
+  }, [onBeforeNavigate, openBot]);
+
+  return (
+    <SidebarHeaderRow
+      icon={Bot}
+      leading={leading}
+      label={presentation.label}
+      onPress={handlePress}
+      isActive={pathname === "/bot"}
+      testID="sidebar-bot"
+      variant="compact"
+    />
+  );
+}
+
 const BUILTIN_ROWS: Record<BuiltinSidebarNavId, ComponentType<SidebarNavRowProps>> = {
   "new-workspace": SidebarNewWorkspaceRow,
   history: SidebarHistoryRow,
   search: SidebarSearchRow,
   schedules: SidebarSchedulesRow,
+  bot: SidebarBotRow,
 };
 
 const styles = StyleSheet.create({

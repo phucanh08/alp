@@ -16,6 +16,11 @@ export function registerPluginTools(options: {
   allowedPermissions?: ReadonlySet<DaemonPermission>;
   tools: Map<string, AlpToolDefinition>;
   builtinNames: Set<string>;
+  /**
+   * Names Alp now provides natively. A plugin tool with one of these names is skipped, so a
+   * plugin that shipped the feature earlier does not break the catalog.
+   */
+  supersededNames?: ReadonlySet<string>;
   policy?: ProviderAlpToolsPolicy;
 }): void {
   const {
@@ -26,11 +31,13 @@ export function registerPluginTools(options: {
     allowedPermissions,
     tools,
     builtinNames,
+    supersededNames,
     policy,
   } = options;
   if (scope !== "agent" || !callerAgentId || !toolsEnabled) return;
   if (allowedPermissions && !allowedPermissions.has(PLUGIN_TOOL_PERMISSION)) return;
   for (const tool of agentManager.getPluginTools(callerAgentId)) {
+    if (supersededNames?.has(tool.name)) continue;
     if (builtinNames.has(tool.name)) {
       throw new Error(
         `Agent tool ${tool.name} from plugin ${tool.pluginId} collides with Alp tool ${tool.name}`,

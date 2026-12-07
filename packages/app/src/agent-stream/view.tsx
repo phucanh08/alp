@@ -1,5 +1,5 @@
 import { ChatFind, ChatFindExpansion } from "@/agent-stream/chat-find";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ApprovalGateActions, ApprovalGateCard } from "@/components/approval-gate-card";
 import React, {
   forwardRef,
   memo,
@@ -13,20 +13,12 @@ import React, {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  View,
-  Text,
-  Pressable,
-  Platform,
-  type PressableStateCallbackType,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
-import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { View, Text, Pressable, Platform, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useMutation } from "@tanstack/react-query";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { Check, ChevronDown, X } from "lucide-react-native";
+import { ChevronDown } from "lucide-react-native";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { openExplorerSidebarView } from "@/workspace-tabs/explorer-sidebar";
 import {
@@ -115,7 +107,6 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { useForkAgent } from "@/hooks/use-fork-agent";
 import { isWeb } from "@/constants/platform";
-import type { Theme } from "@/styles/theme";
 import { recordRenderProfileReasons } from "@/utils/render-profiler";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useStreamHistoryWindow } from "./use-stream-history-window";
@@ -1471,70 +1462,6 @@ function ToolCallSlot({
   );
 }
 
-const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
-const ThemedCheckIcon = withUnistyles(Check);
-const ThemedXIcon = withUnistyles(X);
-
-const primaryColorMapping = (theme: Theme) => ({
-  color: theme.colors.foreground,
-});
-const mutedColorMapping = (theme: Theme) => ({
-  color: theme.colors.foregroundMuted,
-});
-
-const pressableStyle = ({
-  pressed,
-  hovered = false,
-}: PressableStateCallbackType & { hovered?: boolean }) => [
-  permissionStyles.optionButton,
-  hovered ? permissionStyles.optionButtonHovered : null,
-  pressed ? permissionStyles.optionButtonPressed : null,
-];
-
-interface PermissionActionButtonProps {
-  action: AgentPermissionAction;
-  isRespondingAction: boolean;
-  isResponding: boolean;
-  isPrimary: boolean;
-  Icon: typeof ThemedCheckIcon;
-  testID: string;
-  onPress: (action: AgentPermissionAction) => void;
-}
-
-function PermissionActionButton({
-  action,
-  isRespondingAction,
-  isResponding,
-  isPrimary,
-  Icon,
-  testID,
-  onPress,
-}: PermissionActionButtonProps) {
-  const handlePress = useCallback(() => onPress(action), [onPress, action]);
-  const optionTextStyle = isPrimary
-    ? [permissionStyles.optionText, permissionStyles.optionTextPrimary]
-    : permissionStyles.optionText;
-  const colorMapping = isPrimary ? primaryColorMapping : mutedColorMapping;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      testID={testID}
-      style={pressableStyle}
-      onPress={handlePress}
-      disabled={isResponding}
-    >
-      {isRespondingAction ? (
-        <ThemedLoadingSpinner size="small" uniProps={colorMapping} />
-      ) : (
-        <View style={permissionStyles.optionContent}>
-          <Icon size={14} uniProps={colorMapping} />
-          <Text style={optionTextStyle}>{action.label}</Text>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
 function PermissionRequestCard({
   permission,
   client,
@@ -1543,7 +1470,6 @@ function PermissionRequestCard({
   client: DaemonClient | null;
 }) {
   const { t } = useTranslation();
-  const isMobile = useIsCompactFormFactor();
 
   const { request } = permission;
   const isPlanRequest = request.kind === "plan";
@@ -1662,12 +1588,23 @@ function PermissionRequestCard({
     [handleResponse],
   );
 
-  const optionsContainerStyle = useMemo(
-    () => [
-      permissionStyles.optionsContainer,
-      !isMobile && permissionStyles.optionsContainerDesktop,
-    ],
-    [isMobile],
+  const footer = useMemo(
+    () => (
+      <ApprovalGateActions
+        actions={resolvedActions}
+        respondingActionId={respondingActionId}
+        isResponding={isResponding}
+        onAction={handleActionPress}
+      />
+    ),
+    [resolvedActions, respondingActionId, isResponding, handleActionPress],
+  );
+  const details = useMemo(
+    () =>
+      isPlanRequest ? null : (
+        <ToolCallDetailsContent detail={resolvedToolCallDetail} maxHeight={200} />
+      ),
+    [isPlanRequest, resolvedToolCallDetail],
   );
 
   if (request.kind === "question") {
@@ -1686,40 +1623,6 @@ function PermissionRequestCard({
     );
   }
 
-  const footer = (
-    <>
-      <Text testID="permission-request-question" style={permissionStyles.question}>
-        {t("agentStream.permission.question")}
-      </Text>
-
-      <View style={optionsContainerStyle}>
-        {resolvedActions.map((action) => {
-          const isPrimary = action.variant === "primary";
-          const isRespondingAction = respondingActionId === action.id;
-          const Icon = action.behavior === "allow" ? ThemedCheckIcon : ThemedXIcon;
-          let testID: string;
-          if (action.behavior === "deny") testID = "permission-request-deny";
-          else if (action.id === "accept" || action.id === "implement")
-            testID = "permission-request-accept";
-          else testID = `permission-request-action-${action.id}`;
-
-          return (
-            <PermissionActionButton
-              key={action.id}
-              action={action}
-              isRespondingAction={isRespondingAction}
-              isResponding={isResponding}
-              isPrimary={isPrimary}
-              Icon={Icon}
-              testID={testID}
-              onPress={handleActionPress}
-            />
-          );
-        })}
-      </View>
-    </>
-  );
-
   if (isPlanRequest && planMarkdown) {
     return (
       <PlanCard
@@ -1735,11 +1638,12 @@ function PermissionRequestCard({
   }
 
   return (
-    <View style={permissionStyles.container}>
-      <Text style={permissionStyles.title}>{title}</Text>
-
-      {description ? <Text style={permissionStyles.description}>{description}</Text> : null}
-
+    <ApprovalGateCard
+      status={t("agentStream.permission.required")}
+      title={title}
+      description={description}
+      details={details}
+    >
       {planMarkdown ? (
         <PlanCard
           title={t("agentStream.permission.proposedPlan")}
@@ -1748,13 +1652,8 @@ function PermissionRequestCard({
           disableOuterSpacing
         />
       ) : null}
-
-      {!isPlanRequest ? (
-        <ToolCallDetailsContent detail={resolvedToolCallDetail} maxHeight={200} />
-      ) : null}
-
       {footer}
-    </View>
+    </ApprovalGateCard>
   );
 }
 
@@ -1834,78 +1733,6 @@ const stylesheet = StyleSheet.create((theme) => ({
     ...theme.shadow.sm,
   },
   scrollToBottomIcon: {
-    color: theme.colors.foreground,
-  },
-}));
-
-const permissionStyles = StyleSheet.create((theme) => ({
-  container: {
-    marginVertical: theme.spacing[3],
-    padding: theme.spacing[3],
-    borderRadius: theme.spacing[2],
-    borderWidth: 1,
-    gap: theme.spacing[2],
-    backgroundColor: theme.colors.surface1,
-    borderColor: theme.colors.border,
-  },
-  title: {
-    fontSize: theme.fontSize.base,
-    lineHeight: 22,
-    color: theme.colors.foreground,
-  },
-  description: {
-    fontSize: theme.fontSize.base,
-    lineHeight: 20,
-    color: theme.colors.foregroundMuted,
-  },
-  section: {
-    gap: theme.spacing[2],
-  },
-  sectionTitle: {
-    fontSize: theme.fontSize.sm,
-  },
-  question: {
-    fontSize: theme.fontSize.base,
-    marginTop: theme.spacing[1],
-    marginBottom: theme.spacing[1],
-    color: theme.colors.foregroundMuted,
-  },
-  optionsContainer: {
-    gap: theme.spacing[2],
-  },
-  optionsContainerDesktop: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-start",
-    alignItems: "center",
-    width: "100%",
-  },
-  optionButton: {
-    paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[3],
-    borderRadius: theme.borderRadius.md,
-    alignItems: "center",
-    borderWidth: theme.borderWidth[1],
-    backgroundColor: theme.colors.surface1,
-    borderColor: theme.colors.borderAccent,
-  },
-  optionButtonHovered: {
-    backgroundColor: theme.colors.surface2,
-  },
-  optionButtonPressed: {
-    opacity: 0.9,
-  },
-  optionContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
-  },
-  optionText: {
-    fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.normal,
-    color: theme.colors.foregroundMuted,
-  },
-  optionTextPrimary: {
     color: theme.colors.foreground,
   },
 }));

@@ -1,0 +1,265 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createUtracodeLibrary } from "./library.js";
+import { createWorkerModelResolver } from "./workflow/model-resolver.js";
+import { WORKER_MODELS } from "./workflow/test-utils/host.js";
+import { resolveTier } from "./opt-in.js";
+import {
+  planWorker,
+  planWorkflowMaker,
+  WorkerPlanError,
+  type WorkerRequest,
+} from "./worker-plan.js";
+
+describe("resolveTier", () => {
+  it("is off without a session label or workspace flag when the host default is off", () => {
+    const off = { enabledByDefault: false };
+    expect(resolveTier({ labels: {}, workspaceMetadata: {}, ...off })).toEqual({ kind: "off" });
+    expect(
+      resolveTier({ labels: undefined, workspaceMetadata: { utracode: "yes" }, ...off }),
+    ).toEqual({ kind: "off" });
+  });
+  it("opts in through the session label or the workspace flag", () => {
+    const off = { enabledByDefault: false };
+    expect(
+      resolveTier({ labels: { "paseo.utracode": "main" }, workspaceMetadata: undefined, ...off }),
+    ).toEqual({ kind: "main" });
+    expect(resolveTier({ labels: {}, workspaceMetadata: { utracode: true }, ...off })).toEqual({
+      kind: "main",
+    });
+  });
+  it("inherits the host default unless the workspace chose, and an explicit false wins", () => {
+    const on = { enabledByDefault: true };
+    expect(resolveTier({ labels: {}, workspaceMetadata: undefined, ...on })).toEqual({
+      kind: "main",
+    });
+    expect(resolveTier({ labels: {}, workspaceMetadata: { utracode: "yes" }, ...on })).toEqual({
+      kind: "main",
+    });
+    expect(resolveTier({ labels: {}, workspaceMetadata: { utracode: false }, ...on })).toEqual({
+      kind: "off",
+    });
+    expect(
+      resolveTier({ labels: {}, workspaceMetadata: { utracode: true }, enabledByDefault: false }),
+    ).toEqual({ kind: "main" });
+    // The session label is the user's choice for that agent and outranks a workspace off.
+    expect(
+      resolveTier({
+        labels: { "paseo.utracode": "main" },
+        workspaceMetadata: { utracode: false },
+        ...on,
+      }),
+    ).toEqual({ kind: "main" });
+  });
+  it("derives delegation rights from the worker depth labels", () => {
+    const on = { enabledByDefault: true };
+    expect(
+      resolveTier({ labels: { "paseo.utracode.depth": "2" }, workspaceMetadata: undefined, ...on }),
+    ).toEqual({ kind: "worker", depth: 2, canDelegate: true });
+    expect(
+      resolveTier({ labels: { "paseo.utracode.depth": "3" }, workspaceMetadata: undefined, ...on }),
+    ).toEqual({ kind: "worker", depth: 3, canDelegate: false });
+    expect(
+      resolveTier({
+        labels: { "paseo.utracode.depth": "1", "paseo.utracode.no-sub-workers": "true" },
+        workspaceMetadata: undefined,
+        ...on,
+      }),
+    ).toEqual({ kind: "worker", depth: 1, canDelegate: false });
+  });
+});
+
+const models = {
+  catalog: {
+    listModels: async (provider: string) => WORKER_MODELS[provider] ?? [],
+    availableProviders: async () => new Set(["codex", "claude"]),
+  },
+  resolve: createWorkerModelResolver(),
+};
+
+describe("planWorker", () => {
+  let home: string;
+  let repo: string;
+  beforeAll(async () => {
+    home = await mkdtemp(path.join(tmpdir(), "utracode-plan-home-"));
+    repo = await mkdtemp(path.join(tmpdir(), "utracode-plan-repo-"));
+  });
+  afterAll(async () => {
+    await rm(home, { recursive: true, force: true });
+    await rm(repo, { recursive: true, force: true });
+  });
+  const library = () => createUtracodeLibrary({ alpHome: home });
+  const main = { kind: "main" } as const;
+  const plan = (
+    request: WorkerRequest,
+    caller: Parameters<typeof planWorker>[0]["caller"] = main,
+  ) => planWorker({ library: library(), cwd: repo, caller, request, models });
+
+  it("uses the workflow's lead agent defaults and adds the roster and tier text", async () => {
+    const result = await plan({
+      title: "Add export",
+      task: "Build it",
+      workflow: "utracode:brainstorm",
+    });
+    expect(result.providerModel).toMatch(/^(claude|codex)\//);
+    expect(result.labels).toEqual({ "paseo.utracode": "worker", "paseo.utracode.depth": "1" });
+    expect(result.prompt).toContain("## Workflow utracode:brainstorm");
+    expect(result.prompt).toContain("## Team");
+    expect(result.systemPrompt).toContain("Bạn là Worker tầng 1");
+    expect(result.systemPrompt).toContain("[CẦN QUYẾT ĐỊNH]");
+    expect(result.title).toBe("Add export");
+  });
+
+  it("maps the agent mode to the provider's mode id and drops an effort that belongs to another provider", async () => {
+    const claude = await plan({ title: "t", task: "x", agent: "implementer" });
+    expect(claude).toMatchObject({
+      providerModel: "claude/claude-sonnet-5-5",
+      thinkingOptionId: "medium",
+      modeId: "auto",
+    });
+    const codex = await plan({
+      title: "t",
+      task: "x",
+      agent: "implementer",
+      provider: "codex",
+      model: "gpt-6.2-sol",
+      effort: "medium",
+    });
+    expect(codex).toMatchObject({
+      providerModel: "codex/gpt-6.2-sol",
+      modeId: "auto-review",
+      thinkingOptionId: "medium",
+    });
+    // A profile needs an effort for another provider; it is not carried over silently.
+    await expect(
+      plan({
+        title: "t",
+        task: "x",
+        agent: "implementer",
+        provider: "codex",
+        model: "gpt-6.2-sol",
+      }),
+    ).rejects.toThrow(/effort/);
+  });
+
+  it("validates the model and lists valid choices when it is wrong", async () => {
+    await expect(plan({ title: "t", task: "x" })).rejects.toThrow(WorkerPlanError);
+    await expect(
+      plan({ title: "t", task: "x", provider: "claude", model: "no-such-model", effort: "low" }),
+    ).rejects.toThrow(/không hợp lệ/);
+    const ok = await plan({
+      title: "Find usages",
+      task: "x",
+      provider: "claude",
+      model: "claude-haiku-5-5",
+      effort: "low",
+    });
+    expect(ok.title).toBe("Find usages · haiku-5-5");
+    expect(ok.modeId).toBe("auto");
+  });
+
+  it("switches an unusable default model and says so", async () => {
+    const result = await planWorker({
+      library: library(),
+      cwd: repo,
+      caller: main,
+      request: { title: "t", task: "x", agent: "explorer" },
+      models: {
+        ...models,
+        catalog: { ...models.catalog, availableProviders: async () => new Set(["codex"]) },
+      },
+    });
+    expect(result.providerModel).toMatch(/^codex\//);
+    expect(result.notice).toMatch(
+      /Đã dùng codex\/.+ thay cho claude\/claude-haiku-5-5 vì provider claude không khả dụng/,
+    );
+  });
+
+  it("blocks the tools a role does not list for Claude and keeps Codex to the prompt note", async () => {
+    const claude = await plan({ title: "t", task: "x", agent: "explorer" });
+    const blocked = claude.providerOptions?.disallowedTools ?? [];
+    expect(blocked).toEqual(expect.arrayContaining(["Write", "Edit"]));
+    expect(blocked).not.toContain("Read");
+    expect(blocked).not.toContain("ToolSearch");
+    const codex = await plan({
+      title: "t",
+      task: "x",
+      agent: "explorer",
+      provider: "codex",
+      model: "gpt-6.2-sol",
+      effort: "low",
+    });
+    expect(codex.providerOptions).toBeUndefined();
+    expect(codex.systemPrompt).toContain("Không dùng các công cụ tương đương");
+  });
+
+  it("numbers the child tier from the caller and refuses past the last tier", async () => {
+    const child = await plan(
+      { title: "t", task: "x", agent: "explorer" },
+      { kind: "worker", depth: 2, canDelegate: true },
+    );
+    expect(child.labels["paseo.utracode.depth"]).toBe("3");
+    expect(child.systemPrompt).toContain("không tạo agent con");
+    await expect(
+      plan(
+        { title: "t", task: "x", agent: "explorer" },
+        { kind: "worker", depth: 3, canDelegate: false },
+      ),
+    ).rejects.toThrow(/tier 3 Worker/);
+  });
+
+  it("records allowSubWorkers=false on the child", async () => {
+    const result = await plan({ title: "t", task: "x", agent: "explorer", allowSubWorkers: false });
+    expect(result.labels["paseo.utracode.no-sub-workers"]).toBe("true");
+    expect(result.systemPrompt).toContain("không tạo agent con");
+  });
+
+  it("fails clearly for an unknown agent or workflow", async () => {
+    await expect(plan({ title: "t", task: "x", agent: "nope" })).rejects.toThrow(
+      /There is no agent "nope"/,
+    );
+    await expect(plan({ title: "t", task: "x", workflow: "utracode:nope" })).rejects.toThrow(
+      /There is no workflow/,
+    );
+  });
+
+  it("forks the caller's conversation and model, and refuses fork with agent or workflow", async () => {
+    const forked = await planWorker({
+      library: library(),
+      cwd: repo,
+      caller: main,
+      request: { title: "Side task", task: "Do it", fork: true },
+      models,
+      fork: {
+        defaults: { provider: "claude", model: "claude-sonnet-5-5", effort: "medium" },
+        context: "## Context fork từ agent cha\n[Người dùng] hello",
+      },
+    });
+    expect(forked.providerModel).toBe("claude/claude-sonnet-5-5");
+    expect(forked.prompt).toContain("Do it\n\n## Context fork từ agent cha");
+    await expect(plan({ title: "t", task: "x", fork: true, agent: "explorer" })).rejects.toThrow(
+      /fork dùng vai trò Worker động/,
+    );
+  });
+
+  it("plans a WorkFlow Maker that reads but cannot delegate, with the catalog attached", async () => {
+    const result = await planWorkflowMaker({
+      library: library(),
+      cwd: repo,
+      task: "Find a review workflow",
+      allowCreation: false,
+      request: {},
+      models,
+    });
+    expect(result.labels).toMatchObject({
+      "paseo.utracode.depth": "3",
+      "paseo.utracode.maker": "true",
+    });
+    expect(result.prompt).toContain("Chỉ đọc các nguồn hiện có.");
+    expect(result.prompt).toContain("### utracode:code-review");
+    expect(result.systemPrompt).toContain("Nội dung mẫu dự phòng");
+    expect(result.providerOptions?.disallowedTools).toContain("Bash");
+  });
+});

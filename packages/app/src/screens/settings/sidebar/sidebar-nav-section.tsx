@@ -1,3 +1,4 @@
+import { BotProfileSection } from "@/screens/settings/sidebar/bot-profile-section";
 import { SidebarViewPicker } from "@/plugins/sidebar-view";
 import { useCallback, useMemo, type ComponentType, type ReactElement } from "react";
 import { Text, View } from "react-native";
@@ -7,6 +8,7 @@ import {
   ArrowDown,
   ArrowUp,
   Blocks,
+  Bot,
   CalendarClock,
   Gauge,
   History,
@@ -45,6 +47,7 @@ const BUILTIN_ICONS: Record<BuiltinSidebarItemId, LucideIcon> = {
   history: History,
   search: Search,
   schedules: CalendarClock,
+  bot: Bot,
   usage: Gauge,
 };
 
@@ -187,6 +190,7 @@ export function SidebarNavSection(): ReactElement {
       <SidebarViewPicker />
       <SidebarItemsCard section="header" />
       <SidebarItemsCard section="footer" />
+      <BotProfileSection />
     </>
   );
 }

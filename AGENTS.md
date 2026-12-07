@@ -27,9 +27,12 @@ At the start of non-trivial work, list `docs/` and skim anything relevant to the
 | [docs/architecture.md](docs/architecture.md)                         | System design, package layering, WebSocket protocol, agent lifecycle, data flow                                                |
 | [docs/agent-lifecycle.md](docs/agent-lifecycle.md)                   | Agent states, parent/child relationships, archive semantics, tabs vs archive, subagents track                                  |
 | [docs/data-model.md](docs/data-model.md)                             | File-based JSON persistence, Zod schemas, atomic writes, no migrations                                                         |
+| [docs/utracode.md](docs/utracode.md)                                 | Native Main/Worker orchestration: opt-in, layers, permissions ceiling, what is not ported yet, the old plugin                  |
+| [docs/bot.md](docs/bot.md)                                           | The Bot: one `alp.bot` agent, host memory files, connected hosts, "Needs you", what is enforced vs only told, planned items    |
 | [docs/glossary.md](docs/glossary.md)                                 | Authoritative terminology — UI label wins, no synonyms                                                                         |
 | [docs/coding-standards.md](docs/coding-standards.md)                 | Type hygiene, error handling, state design, React patterns, file organization                                                  |
 | [docs/design.md](docs/design.md)                                     | Design system — tokens, buttons, hierarchy, density, alignment rails, states, what's forbidden                                 |
+| [docs/design-mcp.md](docs/design-mcp.md)                             | `alp-design` MCP: pinned TavrixUI catalog snapshot, run/sync commands, how to apply a design                                   |
 | [docs/forms.md](docs/forms.md)                                       | Form architecture — non-React form model, form kit, load-state gating; the schedule form is the golden example                 |
 | [docs/hover.md](docs/hover.md)                                       | Hover — the canonical pattern (plain View + onPointerEnter/Leave, separate inner Pressable) and the three ways agents break it |
 | [docs/unistyles.md](docs/unistyles.md)                               | Unistyles gotchas — `useUnistyles()` is forbidden, alternatives in order                                                       |

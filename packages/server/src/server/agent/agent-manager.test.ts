@@ -5,7 +5,9 @@ import {
   formatAgentMessage,
   formatSystemNotificationPrompt,
 } from "./agent-messages/index.js";
-import { expect, test, vi, onTestFinished } from "vitest";
+import { describe, expect, test, vi, onTestFinished } from "vitest";
+import type { ToolPolicy } from "@alp/protocol/agent-types";
+import { ToolPolicyUnsupportedError } from "./provider-options.js";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -3352,6 +3354,33 @@ test("createAgent injects daemon append system prompt at runtime only", async ()
   expect(record?.config).not.toHaveProperty("daemonAppendSystemPrompt");
 });
 
+test("native launch prompts reach the provider config and replace superseded plugin prompts", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
+  const storage = new AgentStorage(join(workdir, "agents"), logger);
+  const client = new TestAgentClient();
+  const seen: unknown[] = [];
+  const manager = new AgentManager({
+    clients: { codex: client },
+    registry: storage,
+    logger,
+    launchPrompts: async (input) => {
+      seen.push(input);
+      return { prompts: ["native main"], supersedes: ["old plugin"] };
+    },
+    idFactory: () => "00000000-0000-4000-8000-000000000105",
+  });
+
+  await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
+    workspaceId: undefined,
+    labels: { "paseo.utracode": "main" },
+  });
+
+  expect(seen).toEqual([
+    { labels: { "paseo.utracode": "main" }, workspaceId: null, purpose: "interactive" },
+  ]);
+  expect(client.createdConfigs[0]?.pluginAppendSystemPrompt).toEqual(["native main"]);
+});
+
 test("daemon append system prompt is injected into Pi configs", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
@@ -4115,6 +4144,50 @@ test("listProviderAvailability uses registered client keys, including custom pro
       error: null,
     },
   ]);
+});
+
+test("a Claude agent another agent created is launched with its Bash cwd pinned, no other agent is", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-pin-"));
+  const storage = new AgentStorage(join(workdir, "agents"), logger);
+  const contexts = new Map<string, AgentLaunchContext | undefined>();
+
+  class CaptureClient extends TestAgentClient {
+    override async createSession(
+      config: AgentSessionConfig,
+      launchContext?: AgentLaunchContext,
+    ): Promise<AgentSession> {
+      contexts.set(`${this.provider}:${config.title ?? ""}`, launchContext);
+      return new TestAgentSession(config);
+    }
+  }
+  const manager = new AgentManager({
+    clients: { claude: new CaptureClient("claude"), codex: new CaptureClient("codex") },
+    registry: storage,
+    logger,
+  });
+  const create = (provider: "claude" | "codex", title: string, labels?: Record<string, string>) =>
+    manager.createAgent({ provider, cwd: workdir, title }, undefined, {
+      workspaceId: undefined,
+      ...(labels ? { labels } : {}),
+    });
+  const PIN = "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR";
+
+  const child = await create("claude", "child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
+  const top = await create("claude", "top");
+  const codexChild = await create("codex", "codex-child", { [PARENT_AGENT_ID_LABEL]: "bot-1" });
+
+  expect(contexts.get("claude:child")?.env?.[PIN]).toBe("1");
+  expect(contexts.get("claude:top")?.env?.[PIN]).toBeUndefined();
+  expect(contexts.get("codex:codex-child")?.env?.[PIN]).toBeUndefined();
+  expect(manager.isBashCwdPinned(child.id)).toBe(true);
+  expect(manager.isBashCwdPinned(top.id)).toBe(false);
+  expect(manager.isBashCwdPinned(codexChild.id)).toBe(false);
+
+  // A parent label added after the launch does not pin a process that never received the env.
+  await manager.updateAgentMetadata(top.id, { labels: { [PARENT_AGENT_ID_LABEL]: "bot-1" } });
+  expect(manager.isBashCwdPinned(top.id)).toBe(false);
+  await manager.flush();
+  rmSync(workdir, { recursive: true, force: true });
 });
 
 test("createAgent passes daemon launch env through the provider launch context", async () => {
@@ -18235,6 +18308,53 @@ describe("unattended Hub execution permission auto-deny", () => {
     };
   }
 
+  test("a permission auto-approver answers a request without showing it to the user", async () => {
+    const h = createPermissionPromptHarness();
+    try {
+      const bot = await h.manager.createAgent({ provider: "codex", cwd: h.workdir }, undefined, {
+        workspaceId: undefined,
+        metadata: { "alp.bot": "personal-assistant" },
+      });
+      const seen: string[] = [];
+      h.manager.setPermissionAutoApprover(async (agent, request) => {
+        seen.push(`${agent.id}:${request.name}`);
+        return true;
+      });
+      const result = await h.manager.runAgent(bot.id, "git status");
+      expect(result.finalText).toContain("Command approved and executed.");
+      expect(seen).toEqual([`${bot.id}:Bash`]);
+      expect(h.sessions.get(bot.id)?.receivedResponses).toEqual([
+        { requestId: expect.any(String), response: { behavior: "allow" } },
+      ]);
+      expect(h.manager.getAgent(bot.id)?.pendingPermissions.size).toBe(0);
+      expect(h.attentionReasons.filter((entry) => entry.reason === "permission")).toEqual([]);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  test("a permission auto-approver that declines or throws leaves the request for the user", async () => {
+    for (const approver of [async () => false, async () => Promise.reject(new Error("boom"))]) {
+      const h = createPermissionPromptHarness();
+      try {
+        const bot = await h.manager.createAgent({ provider: "codex", cwd: h.workdir }, undefined, {
+          workspaceId: undefined,
+        });
+        h.manager.setPermissionAutoApprover(approver);
+        const run = h.manager.runAgent(bot.id, "git push");
+        await vi.waitFor(() => {
+          expect(h.manager.getAgent(bot.id)?.pendingPermissions.size).toBe(1);
+        });
+        expect(h.sessions.get(bot.id)?.receivedResponses).toEqual([]);
+        const [requestId] = [...h.manager.getAgent(bot.id)!.pendingPermissions.keys()];
+        await h.manager.respondToPermission(bot.id, requestId!, { behavior: "deny" });
+        await run;
+      } finally {
+        await h.cleanup();
+      }
+    }
+  });
+
   test("auto-denies permission requests on a root Hub-dispatched agent and lets the turn complete", async () => {
     const h = createPermissionPromptHarness();
     try {
@@ -18883,4 +19003,89 @@ test("initialTimeline preserves outer providerMessageId across split bundled use
     await manager.closeAgent(agent.id);
     rmSync(workdir, { recursive: true, force: true });
   }
+});
+
+describe("Bot read-tool preapproval at launch", () => {
+  const BOT_METADATA = { "alp.bot": "personal-assistant" };
+
+  async function launch(input: {
+    provider: "claude" | "copilot";
+    metadata?: Record<string, string>;
+    withDefinition?: boolean;
+  }) {
+    const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
+    const storage = new AgentStorage(join(workdir, "agents"), logger);
+    class CaptureClient extends TestAgentClient {
+      lastConfig: AgentSessionConfig | null = null;
+      override async createSession(config: AgentSessionConfig): Promise<AgentSession> {
+        this.lastConfig = config;
+        return new McpCapableTestAgentSession(config);
+      }
+    }
+    const client = new CaptureClient();
+    const manager = new AgentManager({
+      clients: { [input.provider]: client as unknown as AgentClient },
+      providerDefinitions: {
+        [input.provider]: {
+          enabled: true,
+          ...(input.withDefinition === false
+            ? {}
+            : {
+                applyToolPolicy: (
+                  config: AgentSessionConfig,
+                  toolPolicy: ToolPolicy | undefined,
+                ) => {
+                  if (toolPolicy && input.provider === "copilot") {
+                    throw new ToolPolicyUnsupportedError("copilot");
+                  }
+                  return { ...config, toolPolicy };
+                },
+              }),
+        },
+      },
+      registry: storage,
+      logger,
+      mcpBaseUrl: "http://127.0.0.1:6868/mcp/agents",
+      idFactory: () => "00000000-0000-4000-8000-000000000199",
+    });
+    const snapshot = await manager.createAgent(
+      { provider: input.provider, cwd: workdir },
+      undefined,
+      { workspaceId: undefined, metadata: input.metadata },
+    );
+    return { client, storage, snapshot };
+  }
+
+  test("a Bot agent launches with exactly the eight read tools preapproved on the paseo server", async () => {
+    const { client } = await launch({ provider: "claude", metadata: BOT_METADATA });
+    expect(client.lastConfig?.toolPolicy).toEqual({
+      preapproved: [
+        { kind: "mcp", server: "paseo", tool: "list_agents" },
+        { kind: "mcp", server: "paseo", tool: "get_agent_status" },
+        { kind: "mcp", server: "paseo", tool: "get_agent_activity" },
+        { kind: "mcp", server: "paseo", tool: "list_workspaces" },
+        { kind: "mcp", server: "paseo", tool: "list_hosts" },
+        { kind: "mcp", server: "paseo", tool: "list_providers" },
+        { kind: "mcp", server: "paseo", tool: "list_models" },
+        { kind: "mcp", server: "paseo", tool: "inspect_provider" },
+      ],
+    });
+  });
+
+  test("the grants are launch-only and never stored", async () => {
+    const { storage, snapshot } = await launch({ provider: "claude", metadata: BOT_METADATA });
+    expect((await storage.get(snapshot.id))?.config?.toolPolicy).toBeUndefined();
+  });
+
+  test("an agent without the Bot metadata gets no preapproval", async () => {
+    const plain = await launch({ provider: "claude" });
+    expect(plain.client.lastConfig?.toolPolicy).toBeUndefined();
+    const other = await launch({ provider: "claude", metadata: { "alp.bot": "something-else" } });
+    expect(other.client.lastConfig?.toolPolicy).toBeUndefined();
+  });
+
+  test("a provider that cannot preapprove exact tools keeps asking", async () => {
+    const { client } = await launch({ provider: "copilot", metadata: BOT_METADATA });
+    expect(client.lastConfig?.toolPolicy).toBeUndefined();
+  });
 });

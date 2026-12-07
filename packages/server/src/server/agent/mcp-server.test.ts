@@ -24,6 +24,9 @@ import { z } from "zod";
 
 import { createTestLogger } from "../../test-utils/test-logger.js";
 import { createAgentMcpServer as createAgentMcpServerWithDependencies } from "./mcp-server.js";
+import { createUtracodeLibrary } from "../utracode/library.js";
+import { createWorkerModelResolver } from "../utracode/workflow/model-resolver.js";
+import { WORKER_MODELS } from "../utracode/workflow/test-utils/host.js";
 import { AlpToolInputError } from "./tools/types.js";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { ensureAgentLoaded } from "./agent-loading.js";
@@ -8907,5 +8910,265 @@ describe("agent tool shortId prefix resolution (#8556)", () => {
     } finally {
       await removeAgentStateDir(manager, storage, workdir);
     }
+  });
+});
+
+describe("UtraCode create_worker MCP tool", () => {
+  const logger = createTestLogger();
+  const existingCwd = process.cwd();
+  const created: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(created.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  async function serverFor(
+    labels: Record<string, string>,
+    workspaceMetadata?: Record<string, unknown>,
+    currentModeId = "auto",
+  ) {
+    const alpHome = await mkdtemp(join(tmpdir(), "utracode-mcp-"));
+    created.push(alpHome);
+    const { agentManager, agentStorage, spies } = createTestDeps();
+    const parent = {
+      id: "parent-agent",
+      config: {},
+      cwd: existingCwd,
+      workspaceId: "wks_parent",
+      provider: "claude",
+      currentModeId,
+      labels,
+    } as unknown as ManagedAgent;
+    const child = {
+      id: "child-agent",
+      cwd: existingCwd,
+      workspaceId: "wks_parent",
+      lifecycle: "idle",
+      currentModeId: null,
+      availableModes: [],
+      config: { title: "Child" },
+    } as ManagedAgent;
+    const agentsById: Record<string, ManagedAgent> = {
+      "parent-agent": parent,
+      "child-agent": child,
+    };
+    spies.agentManager.getAgent.mockImplementation(
+      (agentId: string) => agentsById[agentId] ?? null,
+    );
+    spies.agentManager.createAgent.mockResolvedValue(child);
+    const register = vi.fn(async () => ({ accept: vi.fn(), reject: vi.fn() }));
+    const server = await createAgentMcpServerWithDependencies({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      callerAgentId: "parent-agent",
+      finishSubscriptions: () => ({ register }) as never,
+      workspaceRegistry: {
+        get: async () => ({ metadata: workspaceMetadata ?? {} }),
+      } as never,
+      utracode: {
+        library: createUtracodeLibrary({ alpHome }),
+        models: {
+          catalog: {
+            listModels: async (provider: string) => WORKER_MODELS[provider] ?? [],
+            availableProviders: async () => new Set(["codex", "claude"]),
+          },
+          resolve: createWorkerModelResolver(),
+        },
+      },
+      logger,
+    });
+    return { server, spies, register };
+  }
+
+  it("refuses to delegate while the workspace opted out and the session did not opt in", async () => {
+    const { server, spies } = await serverFor({}, { utracode: false });
+    const response = await registeredTool(server, "create_worker").handler({
+      title: "Review",
+      task: "Review the diff",
+      agent: "code-reviewer",
+    });
+    expect(response.isError).toBe(true);
+    expect(response.content[0].text).toMatch(/UtraCode is not enabled/);
+    expect(spies.agentManager.createAgent).not.toHaveBeenCalled();
+  });
+
+  it("creates a tier 1 Worker for an opted-in session with the role prompt and parent notification", async () => {
+    const { server, spies, register } = await serverFor({ "paseo.utracode": "main" });
+    const response = await registeredTool(server, "create_worker").handler({
+      title: "Explore auth",
+      task: "Map the auth flow",
+      agent: "explorer",
+    });
+    expect(response.isError).toBeUndefined();
+    expect(response.structuredContent).toMatchObject({
+      agentId: "child-agent",
+      workspaceId: "wks_parent",
+    });
+    const [config, , options] = spies.agentManager.createAgent.mock.calls[0];
+    expect(config.systemPrompt).toContain("Bạn là Worker tầng 1");
+    expect(config.title).toBe("Explore auth");
+    expect(options.labels).toMatchObject({
+      "paseo.utracode": "worker",
+      "paseo.utracode.depth": "1",
+      "paseo.parent-agent-id": "parent-agent",
+    });
+    expect(options.workspaceId).toBe("wks_parent");
+    expect(register).toHaveBeenCalledWith(
+      expect.objectContaining({ childAgentId: "child-agent", callerAgentId: "parent-agent" }),
+      true,
+    );
+  });
+
+  it("keeps the native mode ceiling: a default-mode Main cannot create an auto-mode Worker", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode": "main" }, undefined, "default");
+    await expect(
+      registeredTool(server, "create_worker").handler({
+        title: "Fix",
+        task: "Fix it",
+        agent: "implementer",
+      }),
+    ).rejects.toThrow(/cannot set more permissive mode/);
+    expect(spies.agentManager.createAgent).not.toHaveBeenCalled();
+  });
+
+  it("blocks the tools a Claude role does not list, through provider options", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode": "main" });
+    await registeredTool(server, "create_worker").handler({
+      title: "Explore",
+      task: "Map it",
+      agent: "explorer",
+    });
+    const [config] = spies.agentManager.createAgent.mock.calls[0];
+    expect(config.providerOptions.disallowedTools).toEqual(
+      expect.arrayContaining(["Write", "Edit"]),
+    );
+  });
+
+  it("forks the caller's conversation into the Worker prompt with secrets redacted", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode": "main" });
+    spies.agentManager.getTimeline.mockResolvedValue([
+      { type: "user_message", text: "fix the login, key sk-abcdefghijklmnopqrstuv" },
+      { type: "assistant_message", text: "On it." },
+    ]);
+    const response = await registeredTool(server, "create_worker").handler({
+      title: "Side",
+      task: "Continue",
+      fork: true,
+      provider: "claude",
+      model: "claude-haiku-5-5",
+      effort: "low",
+    });
+    expect(response.isError).toBeUndefined();
+    const sent = JSON.stringify(spies.agentManager.streamAgent.mock.calls[0]?.[1]);
+    expect(sent).toContain("Context fork từ agent cha");
+    expect(sent).toContain("[Người dùng] fix the login");
+    expect(sent).toContain("[REDACTED:api-key]");
+    expect(sent).not.toContain("sk-abcdefghijklmnopqrstuv");
+    const refused = await registeredTool(server, "create_worker").handler({
+      title: "Side",
+      task: "Continue",
+      fork: true,
+      agent: "explorer",
+    });
+    expect(refused.isError).toBe(true);
+  });
+
+  it("starts a WorkFlow Maker for Main only, and the Maker cannot delegate", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode": "main" });
+    const response = await registeredTool(server, "create_workflow_maker").handler({
+      task: "Pick a workflow for a review",
+      allowCreation: false,
+    });
+    expect(response.isError).toBeUndefined();
+    const [config, , options] = spies.agentManager.createAgent.mock.calls[0];
+    expect(config.title).toBe("WorkFlow Maker");
+    expect(options.labels).toMatchObject({
+      "paseo.utracode.maker": "true",
+      "paseo.utracode.depth": "3",
+    });
+    const worker = await serverFor({ "paseo.utracode.depth": "1" });
+    const refused = await registeredTool(worker.server, "create_workflow_maker").handler({
+      task: "x",
+      allowCreation: false,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toMatch(/Chỉ Main/);
+  });
+
+  it("opts in through workspace metadata too", async () => {
+    const { server } = await serverFor({}, { utracode: true });
+    const response = await registeredTool(server, "read_workflow").handler({});
+    expect(response.isError).toBeUndefined();
+    expect(response.content[0].text).toContain("implement-feature [bundled]");
+  });
+
+  it("lets a tier 3 Worker read workflows but not create children", async () => {
+    const { server, spies } = await serverFor({ "paseo.utracode.depth": "3" });
+    const refs = await registeredTool(server, "read_agent_reference").handler({
+      agent: "implementer",
+    });
+    expect(refs.content[0].text).toContain("writer-rules.md");
+    const response = await registeredTool(server, "create_worker").handler({
+      title: "Nested",
+      task: "More work",
+      agent: "explorer",
+    });
+    expect(response.isError).toBe(true);
+    expect(spies.agentManager.createAgent).not.toHaveBeenCalled();
+  });
+});
+
+describe("Bot marker cannot be forged through agent tools", () => {
+  const logger = createTestLogger();
+  const forged = { "alp.bot": "personal-assistant" };
+
+  it.each([
+    ["top level", undefined],
+    ["agent scoped", "agent-1"],
+  ])(
+    "create_agent (%s) rejects agent metadata, so no tool can tag a Bot",
+    async (_name, callerAgentId) => {
+      const { agentManager, agentStorage, spies } = createTestDeps();
+      const server = await createAgentMcpServer({
+        agentManager,
+        agentStorage,
+        providerSnapshotManager: createOpenCodeManager().manager,
+        ...(callerAgentId ? { callerAgentId } : {}),
+        logger,
+      });
+      const tool = registeredTool(server, "create_agent");
+      await expect(
+        tool.handler({
+          title: "Forged",
+          provider: "codex/gpt-5.4",
+          initialPrompt: "hi",
+          metadata: forged,
+        }),
+      ).rejects.toThrow(/Unrecognized key/);
+      expect(spies.agentManager.createAgent).not.toHaveBeenCalled();
+    },
+  );
+
+  it("update_agent rejects agent metadata and reserved labels", async () => {
+    const { agentManager, agentStorage, spies } = createTestDeps();
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      callerAgentId: "agent-1",
+      logger,
+    });
+    const tool = registeredTool(server, "update_agent");
+    const withMetadata = await tool.inputSchema.safeParseAsync({
+      agentId: "agent-1",
+      metadata: forged,
+    });
+    const stripped = withMetadata.success ? (withMetadata.data as Record<string, unknown>) : {};
+    expect(stripped.metadata).toBeUndefined();
+    await expect(
+      tool.handler({ agentId: "agent-1", labels: { "paseo.parent-agent-id": "x" } }),
+    ).rejects.toThrow(/reserved/i);
+    expect(spies.agentManager.updateAgentMetadata).not.toHaveBeenCalled();
   });
 });

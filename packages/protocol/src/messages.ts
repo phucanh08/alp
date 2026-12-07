@@ -83,6 +83,7 @@ export {
   type NotificationPreferencesInput,
 } from "./notification-preferences.js";
 import { z } from "zod";
+import { BotAutonomyGrantSchema } from "./bot-autonomy.js";
 import { defineSyncCollectionSchemas } from "./sync/schemas.js";
 import { TerminalActivitySchema } from "./terminal-activity.js";
 import { CLIENT_CAPS } from "./client-capabilities.js";
@@ -1229,6 +1230,28 @@ export const WorkspaceMetadataUpdateRequestSchema = z.object({
   requestId: z.string(),
 });
 
+export const BotAutonomyGrantsListRequestSchema = z.object({
+  type: z.literal("bot.autonomy.grants.list.request"),
+  botId: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotAutonomyGrantCreateRequestSchema = z.object({
+  type: z.literal("bot.autonomy.grant.create.request"),
+  botId: z.string().optional(),
+  serverId: z.string(),
+  directory: z.string(),
+  // Milliseconds from now; null or omitted means until revoked.
+  expiresInMs: z.number().int().positive().nullable().optional(),
+  requestId: z.string(),
+});
+
+export const BotAutonomyGrantRevokeRequestSchema = z.object({
+  type: z.literal("bot.autonomy.grant.revoke.request"),
+  grantId: z.string(),
+  requestId: z.string(),
+});
+
 export const WorkspacePinSetRequestSchema = z.object({
   type: z.literal("workspace.pin.set.request"),
   workspaceId: z.string(),
@@ -1915,6 +1938,117 @@ export const AgentSkillsSaveResultSchema = AgentSkillsStatusSchema.extend({
 });
 export type AgentSkillsSaveResult = z.infer<typeof AgentSkillsSaveResultSchema>;
 
+// UtraCode library and workflow runs. See docs/utracode.md.
+export const UtracodeSourceSchema = z.enum(["repo", "host", "bundled"]);
+export const UtracodeEntryKindSchema = z.enum(["agent", "guide", "script"]);
+export const UtracodeAgentModeSchema = z.enum(["default", "auto", "bypass"]);
+
+export const UtracodeEntrySummarySchema = z.object({
+  kind: UtracodeEntryKindSchema,
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  source: UtracodeSourceSchema,
+  /** The host copy overrides a bundled one, so it can be restored by deleting it. */
+  overridesBundled: z.boolean(),
+  error: z.string().optional(),
+});
+
+export const UtracodeAgentDefinitionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  notes: z.string(),
+  mode: UtracodeAgentModeSchema,
+  provider: z.enum(["codex", "claude"]).optional(),
+  model: z.string().optional(),
+  effort: z.string().optional(),
+  tools: z.array(z.string()),
+  disallowedTools: z.array(z.string()),
+  systemPrompt: z.string(),
+});
+
+export const UtracodeGuideDefinitionSchema = z.object({
+  id: z.string(),
+  description: z.string(),
+  agent: z.string(),
+  team: z.array(z.object({ agent: z.string(), role: z.string(), when: z.string() })),
+  content: z.string(),
+});
+
+export type UtracodeAgentDefinition = z.infer<typeof UtracodeAgentDefinitionSchema>;
+export type UtracodeGuideDefinition = z.infer<typeof UtracodeGuideDefinitionSchema>;
+export const UtracodeScriptDefinitionSchema = z.object({ id: z.string(), content: z.string() });
+
+export const UtracodeLibraryChangeSchema = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("save_agent"),
+    agent: UtracodeAgentDefinitionSchema,
+    overwrite: z.boolean(),
+  }),
+  z.object({
+    op: z.literal("save_guide"),
+    guide: UtracodeGuideDefinitionSchema,
+    overwrite: z.boolean(),
+  }),
+  z.object({
+    op: z.literal("save_script"),
+    script: UtracodeScriptDefinitionSchema,
+    overwrite: z.boolean(),
+  }),
+  z.object({ op: z.literal("delete"), kind: UtracodeEntryKindSchema, id: z.string() }),
+  z.object({ op: z.literal("set_disabled_providers"), providers: z.array(z.string()) }),
+  // COMPAT(utracodeDefault): added in v0.19.1, remove after 2027-06-01. Older daemons reject it;
+  // the app only offers the switch once a snapshot reports `enabledByDefault`.
+  z.object({ op: z.literal("set_enabled_by_default"), enabled: z.boolean() }),
+]);
+export type UtracodeLibraryChange = z.infer<typeof UtracodeLibraryChangeSchema>;
+
+export const UtracodeRunSummarySchema = z.object({
+  runId: z.string(),
+  workflow: z.string(),
+  status: z.enum(["running", "done", "failed", "interrupted", "aborted"]),
+  startedAt: z.number(),
+  endedAt: z.number().optional(),
+  agents: z.number(),
+  callerId: z.string(),
+  error: z.string().optional(),
+  resumable: z.boolean(),
+  agentIds: z.array(z.string()),
+  /** Questions of a run that ended asking for a decision; absent otherwise. */
+  decision: z.unknown().optional(),
+});
+export type UtracodeRunSummary = z.infer<typeof UtracodeRunSummarySchema>;
+
+export const UtracodeLibraryGetSnapshotRequestSchema = z.object({
+  type: z.literal("utracode.library.get_snapshot.request"),
+  cwd: z.string(),
+  requestId: z.string(),
+});
+export const UtracodeLibraryGetEntryRequestSchema = z.object({
+  type: z.literal("utracode.library.get_entry.request"),
+  cwd: z.string(),
+  kind: UtracodeEntryKindSchema,
+  id: z.string(),
+  requestId: z.string(),
+});
+export const UtracodeLibraryApplyChangeRequestSchema = z.object({
+  type: z.literal("utracode.library.apply_change.request"),
+  change: UtracodeLibraryChangeSchema,
+  requestId: z.string(),
+});
+export const UtracodeRunsListRequestSchema = z.object({
+  type: z.literal("utracode.runs.list.request"),
+  workspaceId: z.string(),
+  requestId: z.string(),
+});
+export const UtracodeRunsResumeRequestSchema = z.object({
+  type: z.literal("utracode.runs.resume.request"),
+  workspaceId: z.string(),
+  runId: z.string(),
+  decisions: z.unknown().optional(),
+  requestId: z.string(),
+});
+
 function agentSkillsRequest<const Type extends string>(type: Type) {
   return z.object({ type: z.literal(type), requestId: z.string() });
 }
@@ -2594,6 +2728,33 @@ export const WorkspaceMetadataUpdateResponseSchema = z.object({
     workspaceId: z.string(),
     accepted: z.boolean(),
     metadata: EntityMetadataSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotAutonomyGrantsListResponseSchema = z.object({
+  type: z.literal("bot.autonomy.grants.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    grants: z.array(BotAutonomyGrantSchema),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotAutonomyGrantCreateResponseSchema = z.object({
+  type: z.literal("bot.autonomy.grant.create.response"),
+  payload: z.object({
+    requestId: z.string(),
+    grant: BotAutonomyGrantSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotAutonomyGrantRevokeResponseSchema = z.object({
+  type: z.literal("bot.autonomy.grant.revoke.response"),
+  payload: z.object({
+    requestId: z.string(),
+    revoked: z.boolean(),
     error: z.string().nullable(),
   }),
 });
@@ -3881,6 +4042,9 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   AgentMetadataUpdateRequestSchema,
   WorkspaceMetadataUpdateRequestSchema,
   WorkspacePinSetRequestSchema,
+  BotAutonomyGrantsListRequestSchema,
+  BotAutonomyGrantCreateRequestSchema,
+  BotAutonomyGrantRevokeRequestSchema,
   WorkspaceBaseBranchSetRequestSchema,
   WorkspaceLabelListRequestSchema,
   WorkspaceLabelAssignmentSetRequestSchema,
@@ -3928,6 +4092,11 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   AgentSkillsUninstallRequestSchema,
   AgentSkillsSaveSelectionRequestSchema,
   AgentSkillsImportLegacySelectionRequestSchema,
+  UtracodeLibraryGetSnapshotRequestSchema,
+  UtracodeLibraryGetEntryRequestSchema,
+  UtracodeLibraryApplyChangeRequestSchema,
+  UtracodeRunsListRequestSchema,
+  UtracodeRunsResumeRequestSchema,
   GetDaemonConfigRequestMessageSchema,
   SetDaemonConfigRequestMessageSchema,
   ReadProjectConfigRequestMessageSchema,
@@ -4457,6 +4626,8 @@ export const ServerInfoStatusPayloadSchema = z
         providerSubagentNesting: z.boolean().optional(),
         // COMPAT(workspacePinning): added in v0.1.107, remove gate after 2027-01-12.
         workspacePinning: z.boolean().optional(),
+        // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
+        botAutonomy: z.boolean().optional(),
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: z.boolean().optional(),
         // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.
@@ -4519,6 +4690,8 @@ export const ServerInfoStatusPayloadSchema = z
         nonAgentMessageQueue: z.boolean().optional(),
         // COMPAT(agentMessageQueue): added in v0.18.2, remove gate after 2027-06-01.
         agentMessageQueue: z.boolean().optional(),
+        // COMPAT(utracode): added in v0.19.1, remove gate after 2027-06-01.
+        utracode: z.boolean().optional(),
         // COMPAT(agentTurnIdentity): accept peers that observed pre-release v0.2.6 through 2027-01-31.
         agentTurnIdentity: z.boolean().optional(),
         // COMPAT(stableProjectIdentity): added in v0.1.109, remove gate after 2027-01-15.
@@ -8181,6 +8354,50 @@ export const AgentTimelineAppendResponseSchema = z.object({
   }),
 });
 
+export const UtracodeLibraryGetSnapshotResponseSchema = z.object({
+  type: z.literal("utracode.library.get_snapshot.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    entries: z.array(UtracodeEntrySummarySchema),
+    disabledProviders: z.array(z.string()),
+    // COMPAT(utracodeDefault): added in v0.19.1, remove after 2027-06-01.
+    enabledByDefault: z.boolean().optional(),
+    hostRoot: z.string(),
+  }),
+});
+export const UtracodeLibraryGetEntryResponseSchema = z.object({
+  type: z.literal("utracode.library.get_entry.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    source: UtracodeSourceSchema.optional(),
+    agent: UtracodeAgentDefinitionSchema.optional(),
+    guide: UtracodeGuideDefinitionSchema.optional(),
+    script: UtracodeScriptDefinitionSchema.optional(),
+  }),
+});
+export const UtracodeLibraryApplyChangeResponseSchema = z.object({
+  type: z.literal("utracode.library.apply_change.response"),
+  payload: z.object({ requestId: z.string(), error: z.string().nullable() }),
+});
+export const UtracodeRunsListResponseSchema = z.object({
+  type: z.literal("utracode.runs.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    runs: z.array(UtracodeRunSummarySchema),
+  }),
+});
+export const UtracodeRunsResumeResponseSchema = z.object({
+  type: z.literal("utracode.runs.resume.response"),
+  payload: z.object({
+    requestId: z.string(),
+    error: z.string().nullable(),
+    runId: z.string().nullable(),
+  }),
+});
+
 function agentSkillsStatusResponse<const Type extends string>(type: Type) {
   return z.object({
     type: z.literal(type),
@@ -8260,6 +8477,11 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   PluginRpcClosedSchema,
   AgentTimelineAppendResponseSchema,
   AgentSkillsGetStatusResponseSchema,
+  UtracodeLibraryGetSnapshotResponseSchema,
+  UtracodeLibraryGetEntryResponseSchema,
+  UtracodeLibraryApplyChangeResponseSchema,
+  UtracodeRunsListResponseSchema,
+  UtracodeRunsResumeResponseSchema,
   AgentSkillsReconcileResponseSchema,
   AgentSkillsUninstallResponseSchema,
   AgentSkillsSaveSelectionResponseSchema,
@@ -8375,6 +8597,9 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   AgentMetadataUpdateResponseSchema,
   WorkspaceMetadataUpdateResponseSchema,
   WorkspacePinSetResponseSchema,
+  BotAutonomyGrantsListResponseSchema,
+  BotAutonomyGrantCreateResponseSchema,
+  BotAutonomyGrantRevokeResponseSchema,
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceRecoveryInspectResponseSchema,
   WorkspaceRecoveryRestoreResponseSchema,
@@ -8602,6 +8827,9 @@ export type WorkspaceTitleSetResponse = z.infer<typeof WorkspaceTitleSetResponse
 export type WorkspaceTitleSetResponsePayload = z.infer<
   typeof WorkspaceTitleSetResponsePayloadSchema
 >;
+export type BotAutonomyGrantsListResponse = z.infer<typeof BotAutonomyGrantsListResponseSchema>;
+export type BotAutonomyGrantCreateResponse = z.infer<typeof BotAutonomyGrantCreateResponseSchema>;
+export type BotAutonomyGrantRevokeResponse = z.infer<typeof BotAutonomyGrantRevokeResponseSchema>;
 export type WorkspacePinSetResponse = z.infer<typeof WorkspacePinSetResponseSchema>;
 export type WorkspacePinSetResponsePayload = z.infer<typeof WorkspacePinSetResponsePayloadSchema>;
 export type WorkspaceRecoveryState = z.infer<typeof WorkspaceRecoveryStateSchema>;

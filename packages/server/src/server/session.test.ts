@@ -337,7 +337,8 @@ interface SessionForTestOptions {
     getWorkspaceGitMetadata?: ReturnType<typeof vi.fn>;
     getProjectSlug?: ReturnType<typeof vi.fn>;
   };
-  workspaceRegistry?: { get: ReturnType<typeof vi.fn> };
+  workspaceRegistry?: { get: ReturnType<typeof vi.fn>; listActive?: ReturnType<typeof vi.fn> };
+  utracode?: { enabledByDefault: () => Promise<boolean> };
   projectRegistry?: Partial<SessionOptions["projectRegistry"]>;
   terminalManager?: SessionOptions["terminalManager"];
   scriptRuntimeStore?: SessionOptions["scriptRuntimeStore"];
@@ -446,7 +447,9 @@ function createSessionForTest(options: SessionForTestOptions = {}): Session {
     workspaceRegistry: options.workspaceRegistry ?? {
       get: vi.fn(),
       list: vi.fn().mockResolvedValue([]),
+      listActive: vi.fn().mockResolvedValue([]),
     },
+    utracode: options.utracode as SessionOptions["utracode"],
     workspaceLabelService: options.workspaceLabelService,
     scheduleService: asScheduleService(),
     checkoutDiffManager: asCheckoutDiffManager(checkoutDiffManager),
@@ -6783,8 +6786,10 @@ test("deduplicates repeated command names in list_commands_response for live age
   const expected = [duplicateCommands[0], duplicateCommands[1]];
 
   const liveMessages: SessionOutboundMessage[] = [];
+  const hostOff = { enabledByDefault: async () => false };
   const liveSession = createSessionForTest({
     messages: liveMessages,
+    utracode: hostOff,
     agentManager: {
       waitForAgentClose: async () => undefined,
       getAgent: () =>
@@ -6811,6 +6816,7 @@ test("deduplicates repeated command names in list_commands_response for live age
   const draftMessages: SessionOutboundMessage[] = [];
   const draftSession = createSessionForTest({
     messages: draftMessages,
+    utracode: hostOff,
     agentManager: {
       getAgent: () => undefined,
       listDraftCommands: async () => duplicateCommands,
@@ -6830,6 +6836,134 @@ test("deduplicates repeated command names in list_commands_response for live age
       error: null,
       commands: expected,
     },
+  });
+});
+
+describe("UtraCode docs commands in list_commands_response", () => {
+  const names = (messages: SessionOutboundMessage[]) =>
+    (
+      findByType(messages, "list_commands_response") as {
+        payload: { commands: { name: string }[]; error: string | null };
+      }
+    ).payload.commands.map((command) => command.name);
+  const DOCS = ["docs-init", "docs-migrate", "docs-update"];
+  const providerCommand = { name: "plan", description: "", argumentHint: "", kind: "command" };
+
+  async function liveList(input: {
+    enabledByDefault: boolean;
+    metadata?: Record<string, unknown>;
+    listCommands?: () => Promise<unknown[]>;
+    labels?: Record<string, string>;
+  }) {
+    const messages: SessionOutboundMessage[] = [];
+    const session = createSessionForTest({
+      messages,
+      utracode: { enabledByDefault: async () => input.enabledByDefault },
+      workspaceRegistry: {
+        get: vi.fn().mockResolvedValue({ metadata: input.metadata }),
+        listActive: vi.fn().mockResolvedValue([]),
+      },
+      agentManager: {
+        waitForAgentClose: async () => undefined,
+        getAgent: () =>
+          ({
+            id: "agent-1",
+            workspaceId: "w1",
+            labels: input.labels,
+            session: input.listCommands ? { listCommands: input.listCommands } : {},
+          }) as never,
+      },
+    });
+    await session.handleMessage({
+      type: "list_commands_request",
+      agentId: "agent-1",
+      requestId: "r",
+    });
+    return messages;
+  }
+
+  test("a workspace with no flag follows the host default, an explicit flag wins", async () => {
+    const list = async () => [providerCommand];
+    expect(names(await liveList({ enabledByDefault: true, listCommands: list }))).toEqual([
+      "plan",
+      ...DOCS,
+    ]);
+    expect(names(await liveList({ enabledByDefault: false, listCommands: list }))).toEqual([
+      "plan",
+    ]);
+    expect(
+      names(
+        await liveList({
+          enabledByDefault: true,
+          metadata: { utracode: false },
+          listCommands: list,
+        }),
+      ),
+    ).toEqual(["plan"]);
+    expect(
+      names(
+        await liveList({
+          enabledByDefault: false,
+          metadata: { utracode: true },
+          listCommands: list,
+        }),
+      ),
+    ).toEqual(["plan", ...DOCS]);
+  });
+
+  test("a Worker never gets them", async () => {
+    const messages = await liveList({
+      enabledByDefault: true,
+      labels: { "paseo.utracode.depth": "1" },
+      listCommands: async () => [],
+    });
+    expect(names(messages)).toEqual([]);
+  });
+
+  test("a failing or missing provider listing still offers them, and errors when nothing is left", async () => {
+    const failing = await liveList({
+      enabledByDefault: true,
+      listCommands: async () => {
+        throw new Error("provider down");
+      },
+    });
+    expect(names(failing)).toEqual(DOCS);
+    expect(names(await liveList({ enabledByDefault: true }))).toEqual(DOCS);
+    const off = await liveList({ enabledByDefault: false });
+    expect(findByType(off, "list_commands_response")).toMatchObject({
+      payload: { commands: [], error: "Agent does not support listing commands" },
+    });
+  });
+
+  test("a draft gets them by cwd, from the default or the matching workspace flag", async () => {
+    async function draftList(enabledByDefault: boolean, metadata?: Record<string, unknown>) {
+      const messages: SessionOutboundMessage[] = [];
+      const session = createSessionForTest({
+        messages,
+        utracode: { enabledByDefault: async () => enabledByDefault },
+        workspaceRegistry: {
+          get: vi.fn(),
+          listActive: vi.fn().mockResolvedValue([{ cwd: "/tmp/repo/", metadata }]),
+        },
+        agentManager: {
+          getAgent: () => undefined,
+          listDraftCommands: async () => {
+            throw new Error("provider not installed");
+          },
+        },
+        agentStorage: { get: async () => null },
+      });
+      await session.handleMessage({
+        type: "list_commands_request",
+        agentId: "draft-1",
+        requestId: "r",
+        draftConfig: { provider: "claude", cwd: "/tmp/repo" },
+      });
+      return names(messages);
+    }
+    expect(await draftList(true)).toEqual(DOCS);
+    expect(await draftList(true, { utracode: false })).toEqual([]);
+    expect(await draftList(false, { utracode: true })).toEqual(DOCS);
   });
 });
 

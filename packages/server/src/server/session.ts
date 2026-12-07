@@ -1,4 +1,8 @@
 import { DiffSession } from "./diff/index.js";
+import { BotAutonomySession } from "./agent/bot-autonomy/session.js";
+import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
+import { expandUtracodeCommand, utracodeCommandListing } from "./utracode/commands.js";
+import { resolveTier } from "./utracode/opt-in.js";
 import { type WorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import type { AgentMessageBehavior, AgentMessageDelivery } from "./agent/agent-messages/index.js";
 import { AgentDirectory, type BackgroundVisibility } from "./agent/directory.js";
@@ -23,7 +27,7 @@ import type {
   UsageReportEntry,
   ProviderUsage,
 } from "@alp/protocol/messages";
-import { relative } from "node:path";
+import { relative, resolve as resolvePath } from "node:path";
 import { isAbsolute } from "node:path";
 import { CreationService, type CreatedAgent } from "./creation/index.js";
 import type {
@@ -585,6 +589,7 @@ export interface SessionOptions {
   workspaceLabelService?: WorkspaceLabelService;
   filesystem?: SessionFileSystem;
   scheduleService: ScheduleService;
+  botAutonomyStore?: BotAutonomyStore;
   checkoutDiffManager: CheckoutDiffManager;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
@@ -655,6 +660,7 @@ export interface SessionOptions {
     listLegacyUsage(): Promise<{ fetchedAt: string; providers: ProviderUsage[] }>;
   };
   orchestrationSkills?: import("./orchestration-skills/index.js").OrchestrationSkills;
+  utracode?: import("./utracode/session-api.js").UtracodeSessionApi;
   mcpBaseUrl?: string | null;
   stt: Resolvable<SpeechToTextProvider | null>;
   sttLanguage?: string;
@@ -891,6 +897,7 @@ export class Session {
   private readonly browserToolsBroker: SessionOptions["browserToolsBroker"];
   private readonly createNetworkTunnelTicket: SessionOptions["createNetworkTunnelTicket"];
   private readonly clientId: string;
+  private readonly botAutonomySession: BotAutonomySession;
   private readonly authorization: SessionAuthorization;
   private appVersion: string | null;
   private clientCapabilities: ReadonlySet<ClientCapability>;
@@ -940,6 +947,7 @@ export class Session {
     return this.pluginRuntime ?? null;
   }
   private readonly orchestrationSkills: SessionOptions["orchestrationSkills"];
+  private readonly utracode: SessionOptions["utracode"];
   private unsubscribeAgentEvents: (() => void) | null = null;
   private unsubscribeProjectMutations: (() => void) | null = null;
   private unsubscribePluginChanges: (() => void) | null = null;
@@ -1040,6 +1048,7 @@ export class Session {
       workspaceLabelService,
       filesystem,
       scheduleService,
+      botAutonomyStore,
       checkoutDiffManager,
       github,
       renameCurrentBranch,
@@ -1049,6 +1058,7 @@ export class Session {
       daemonConfigStore,
       pluginRuntime,
       orchestrationSkills,
+      utracode,
       stt,
       sttLanguage,
       tts,
@@ -1113,6 +1123,7 @@ export class Session {
     });
     this.pluginRuntime = pluginRuntime;
     this.orchestrationSkills = orchestrationSkills;
+    this.utracode = utracode;
     this.sessionLogger = logger.child({
       module: "session",
       clientId: this.clientId,
@@ -1246,6 +1257,12 @@ export class Session {
       host: { emit: (msg) => this.emit(msg) },
       scheduleService,
       logger: this.sessionLogger,
+    });
+    this.botAutonomySession = new BotAutonomySession({
+      host: { emit: (msg) => this.emit(msg) },
+      store: botAutonomyStore,
+      localServerId: serverId ?? "self",
+      clientId,
     });
     this.providerCatalogSession = new ProviderCatalogSession({
       host: {
@@ -2974,6 +2991,7 @@ export class Session {
       this.dispatchWorkspaceFileMessage(msg, source) ??
       this.dispatchProviderMessage(msg) ??
       this.dispatchOrchestrationSkillsMessage(msg) ??
+      this.dispatchUtracodeMessage(msg) ??
       this.dispatchPluginDirectoryMessage(msg) ??
       this.dispatchPluginMessage(msg) ??
       this.dispatchPluginRpcMessage(msg) ??
@@ -2997,6 +3015,7 @@ export class Session {
     return (
       this.dispatchTerminalMessage(msg) ??
       this.dispatchScheduleMessage(msg) ??
+      this.botAutonomySession.dispatch(msg) ??
       this.speechModelsSession.dispatch(msg)
     );
   }
@@ -3017,6 +3036,97 @@ export class Session {
         return this.handleAgentMetadataUpdateRequest(msg);
       case "workspace.metadata.update.request":
         return this.handleWorkspaceMetadataUpdateRequest(msg);
+      default:
+        return undefined;
+    }
+  }
+
+  private async answerUtracode<T>(
+    work: Promise<T>,
+    ok: (value: T) => SessionOutboundMessage,
+    fail: (error: unknown) => SessionOutboundMessage,
+  ): Promise<void> {
+    try {
+      this.emit(ok(await work));
+    } catch (error) {
+      this.emit(fail(error));
+    }
+  }
+
+  private dispatchUtracodeMessage(msg: SessionInboundMessage): Promise<void> | undefined {
+    const api = this.utracode;
+    if (!api || !msg.type.startsWith("utracode.")) return undefined;
+    switch (msg.type) {
+      case "utracode.library.get_snapshot.request":
+        return this.answerUtracode(
+          api.snapshot(msg.cwd),
+          (snapshot) => ({
+            type: "utracode.library.get_snapshot.response",
+            payload: { requestId: msg.requestId, error: null, ...snapshot },
+          }),
+          (error) => ({
+            type: "utracode.library.get_snapshot.response",
+            payload: {
+              requestId: msg.requestId,
+              error: api.errorText(error),
+              entries: [],
+              disabledProviders: [],
+              hostRoot: "",
+            },
+          }),
+        );
+      case "utracode.library.get_entry.request":
+        return this.answerUtracode(
+          api.getEntry(msg.cwd, msg.kind, msg.id),
+          (entry) => ({
+            type: "utracode.library.get_entry.response",
+            payload: {
+              requestId: msg.requestId,
+              error: entry ? null : "Entry not found.",
+              ...entry,
+            },
+          }),
+          (error) => ({
+            type: "utracode.library.get_entry.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error) },
+          }),
+        );
+      case "utracode.library.apply_change.request":
+        return this.answerUtracode(
+          api.apply(msg.change),
+          () => ({
+            type: "utracode.library.apply_change.response",
+            payload: { requestId: msg.requestId, error: null },
+          }),
+          (error) => ({
+            type: "utracode.library.apply_change.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error) },
+          }),
+        );
+      case "utracode.runs.list.request":
+        return this.answerUtracode(
+          api.listRuns(msg.workspaceId),
+          (runs) => ({
+            type: "utracode.runs.list.response",
+            payload: { requestId: msg.requestId, error: null, runs },
+          }),
+          (error) => ({
+            type: "utracode.runs.list.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error), runs: [] },
+          }),
+        );
+      case "utracode.runs.resume.request":
+        return this.answerUtracode(
+          api.resume({ workspaceId: msg.workspaceId, runId: msg.runId, decisions: msg.decisions }),
+          ({ runId }) => ({
+            type: "utracode.runs.resume.response",
+            payload: { requestId: msg.requestId, error: null, runId },
+          }),
+          (error) => ({
+            type: "utracode.runs.resume.response",
+            payload: { requestId: msg.requestId, error: api.errorText(error), runId: null },
+          }),
+        );
       default:
         return undefined;
     }
@@ -6030,13 +6140,19 @@ export class Session {
             })
           : null;
 
-      if (agent?.session?.listCommands) {
-        const commands = dedupeSlashCommands(await agent.session.listCommands());
+      if (agent) {
+        const native = await this.utracodeCommandsForAgent(agent);
+        const listProvider = agent.session?.listCommands?.bind(agent.session);
+        const provider = listProvider
+          ? await this.providerCommandsOrEmpty(listProvider, { agentId })
+          : { commands: [], error: new Error("Agent does not support listing commands") };
+        // A provider failure is an error only when there is no daemon command to show.
+        if (provider.error && native.length === 0) throw provider.error;
         this.emit({
           type: "list_commands_response",
           payload: {
             agentId,
-            commands,
+            commands: dedupeSlashCommands([...provider.commands, ...native]),
             error: null,
             requestId,
           },
@@ -6055,14 +6171,17 @@ export class Session {
             : {}),
         };
 
-        const commands = dedupeSlashCommands(
-          await this.agentManager.listDraftCommands(sessionConfig),
+        const native = await this.utracodeCommandsForDirectory(sessionConfig.cwd);
+        const provider = await this.providerCommandsOrEmpty(
+          () => this.agentManager.listDraftCommands(sessionConfig),
+          { agentId, draftConfig },
         );
+        if (provider.error && native.length === 0) throw provider.error;
         this.emit({
           type: "list_commands_response",
           payload: {
             agentId,
-            commands,
+            commands: dedupeSlashCommands([...provider.commands, ...native]),
             error: null,
             requestId,
           },
@@ -10185,6 +10304,68 @@ export class Session {
     return [...images, ...(msg.attachments ?? [])];
   }
 
+  private async utracodeEnabledByDefault(): Promise<boolean> {
+    return (await this.utracode?.enabledByDefault().catch(() => true)) ?? true;
+  }
+
+  /**
+   * UtraCode slash commands are offered to a Main: a session label, a workspace that opted in, or
+   * any workspace that inherits the host default (ON unless the host turned it off).
+   */
+  private async utracodeCommandsForAgent(agent: {
+    labels?: Record<string, string>;
+    workspaceId?: string;
+  }) {
+    const record = agent.workspaceId ? await this.workspaceRegistry.get(agent.workspaceId) : null;
+    const tier = resolveTier({
+      labels: agent.labels,
+      workspaceMetadata: record?.metadata,
+      enabledByDefault: await this.utracodeEnabledByDefault(),
+    });
+    return tier.kind === "main" ? utracodeCommandListing() : [];
+  }
+
+  private async utracodeCommandsForDirectory(cwd: string) {
+    const records = await this.workspaceRegistry.listActive();
+    const wanted = resolvePath(cwd);
+    const record = records.find((candidate) => resolvePath(candidate.cwd) === wanted);
+    const tier = resolveTier({
+      labels: undefined,
+      workspaceMetadata: record?.metadata,
+      enabledByDefault: await this.utracodeEnabledByDefault(),
+    });
+    return tier.kind === "main" ? utracodeCommandListing() : [];
+  }
+
+  /** A provider that cannot list commands must not hide the daemon's own commands. */
+  private async providerCommandsOrEmpty<T>(
+    list: () => Promise<T[]>,
+    context: Record<string, unknown>,
+  ): Promise<{ commands: T[]; error: unknown }> {
+    try {
+      return { commands: await list(), error: null };
+    } catch (error) {
+      this.sessionLogger.warn({ err: error, ...context }, "Provider command listing failed");
+      return { commands: [], error };
+    }
+  }
+
+  /**
+   * A user message that is exactly a bundled UtraCode command becomes its prompt. Agent-to-agent
+   * messages and agents that did not opt in keep the text untouched.
+   */
+  private async expandUtracodeSlashCommand(
+    agentId: string,
+    msg: { text: string; sourceAgentId?: string },
+  ): Promise<string> {
+    if (msg.sourceAgentId) return msg.text;
+    const expanded = expandUtracodeCommand(msg.text);
+    if (expanded === null) return msg.text;
+    const agent = this.agentManager.getAgent(agentId);
+    if (!agent) return msg.text;
+    return (await this.utracodeCommandsForAgent(agent)).length > 0 ? expanded : msg.text;
+  }
+
   private async handleSendAgentMessageRequest(
     msg: Extract<SessionInboundMessage, { type: "send_agent_message_request" }>,
   ): Promise<void> {
@@ -10205,9 +10386,10 @@ export class Session {
     try {
       const agentId = resolved.agentId;
 
+      const text = await this.expandUtracodeSlashCommand(agentId, msg);
       const { prompt, uploadedImages } = await resolveAgentPrompt({
         alpHome: this.alpHome,
-        text: msg.text,
+        text,
         images: msg.images,
         attachments: msg.attachments,
         logger: this.sessionLogger,
@@ -10240,7 +10422,7 @@ export class Session {
           recipientId: agentId,
           messageId: msg.messageId,
           fingerprint,
-          text: msg.text,
+          text,
           attachments: await this.queuedAttachments(msg),
           ...(msg.sourceAgentId
             ? {

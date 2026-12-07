@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
 import { experimental_createMCPClient } from "ai";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -1591,4 +1591,205 @@ describe("voice-only speak MCP delivery", () => {
     },
     30_000,
   );
+});
+
+describe("UtraCode on a daemon with the plugin host off", () => {
+  test("an opted-in Main delegates through the native tools; an unmarked agent is refused", async () => {
+    const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
+    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+    const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
+    // The host default is ON; this test starts from OFF to prove the opt-in paths.
+    await mkdir(path.join(alpHome, "utracode"), { recursive: true });
+    await writeFile(
+      path.join(alpHome, "utracode", "settings.json"),
+      JSON.stringify({ enabledByDefault: false }),
+    );
+    const port = await getAvailablePort();
+    const daemon = await createAlpDaemon(
+      {
+        listen: `127.0.0.1:${port}`,
+        alpHome,
+        corsAllowedOrigins: [],
+        hostnames: true,
+        mcpEnabled: true,
+        pluginsEnabled: false,
+        staticDir,
+        mcpDebug: false,
+        agentClients: createTestAgentClients(),
+        agentStoragePath: path.join(alpHome, "agents"),
+      },
+      pino({ level: "silent" }),
+    );
+    await daemon.start();
+    const top = await createMcpClient(`http://127.0.0.1:${port}/mcp/agents`);
+    const createdIds: string[] = [];
+    const startMain = async (title: string, labels: Record<string, string>) => {
+      const result = await top.callTool({
+        name: "create_agent",
+        args: {
+          cwd: agentCwd,
+          title,
+          provider: "claude/claude-test-model",
+          mode: "bypassPermissions",
+          initialPrompt: "reply with done and stop",
+          labels,
+        },
+      });
+      const id = getStructuredContent(result)?.agentId;
+      if (typeof id !== "string") throw new Error("create_agent returned no agentId");
+      createdIds.push(id);
+      return await createMcpClient(`http://127.0.0.1:${port}/mcp/agents?callerAgentId=${id}`);
+    };
+    try {
+      const plain = await startMain("Plain agent", {});
+      const refused = await plain.callTool({
+        name: "create_worker",
+        args: { title: "Nope", task: "x", agent: "explorer" },
+      });
+      expect(refused.isError).toBe(true);
+      await plain.close();
+
+      const main = await startMain("Main", { "paseo.utracode": "main" });
+      const listing = await main.callTool({ name: "read_workflow", args: {} });
+      expect(JSON.stringify(listing)).toContain("implement-feature");
+      const created = await main.callTool({
+        name: "create_worker",
+        args: { title: "Explore", task: "Map the code", agent: "explorer" },
+      });
+      expect(created.isError, JSON.stringify(created)).toBeFalsy();
+      const workerId = getStructuredContent(created)?.agentId;
+      expect(typeof workerId).toBe("string");
+      createdIds.push(workerId as string);
+      const status = await top.callTool({
+        name: "get_agent_status",
+        args: { agentId: workerId },
+      });
+      expect(JSON.stringify(status)).toContain("Explore");
+
+      // Workflow script through the same daemon: sandbox, run store and read_workflow_result.
+      const script = path.join(agentCwd, "smoke.workflow.js");
+      await writeFile(
+        script,
+        `export const meta = { name: "Smoke", description: "daemon smoke", phases: [] };
+         return await agent("say hello", { agentType: "worker", provider: "claude", model: "sonnet", effort: "low" });`,
+        "utf8",
+      );
+      const started = await main.callTool({ name: "run_workflow", args: { scriptPath: script } });
+      expect(started.isError).toBeFalsy();
+      const runId = getStructuredContent(started)?.runId as string;
+      expect(typeof runId).toBe("string");
+      const readResult = async (id: string) => {
+        const page = await main.callTool({ name: "read_workflow_result", args: { runId: id } });
+        return page.isError ? null : (getStructuredContent(page)?.chunk as string);
+      };
+      await expect.poll(() => readResult(runId), { timeout: 20_000, interval: 100 }).not.toBeNull();
+      const first = await readResult(runId);
+      expect(typeof first).toBe("string");
+
+      // Resume starts a new run that ends with the same result (cache behaviour is covered in runner.test.ts).
+      const resumed = await main.callTool({
+        name: "run_workflow",
+        args: { scriptPath: script, resumeFromRunId: runId },
+      });
+      expect(resumed.isError).toBeFalsy();
+      const resumedId = getStructuredContent(resumed)?.runId as string;
+      expect(resumedId).not.toBe(runId);
+      await expect
+        .poll(() => readResult(resumedId), { timeout: 20_000, interval: 100 })
+        .toBe(first);
+
+      // The screens' RPCs against the same daemon: runs, library and settings.
+      const client = new DaemonClient({ url: `ws://127.0.0.1:${port}/ws`, appVersion: "0.1.70" });
+      await client.connect();
+      try {
+        const workspaceId = getStructuredContent(created)?.workspaceId as string;
+        const runs = await client.listUtracodeRuns(workspaceId);
+        expect(runs.error).toBeNull();
+        expect(runs.runs.map((run) => run.runId)).toEqual(
+          expect.arrayContaining([runId, resumedId]),
+        );
+        expect(runs.runs.find((run) => run.runId === runId)).toMatchObject({
+          status: "done",
+          workflow: "Smoke",
+          resumable: true,
+        });
+        const snapshot = await client.getUtracodeLibrarySnapshot(agentCwd);
+        expect(
+          snapshot.entries.some((entry) => entry.id === "review-verify" && entry.kind === "script"),
+        ).toBe(true);
+        const saved = await client.applyUtracodeLibraryChange({
+          op: "set_disabled_providers",
+          providers: ["codex"],
+        });
+        expect(saved.error).toBeNull();
+        expect((await client.getUtracodeLibrarySnapshot(agentCwd)).disabledProviders).toEqual([
+          "codex",
+        ]);
+        const allOff = await client.applyUtracodeLibraryChange({
+          op: "set_disabled_providers",
+          providers: ["codex", "claude"],
+        });
+        expect(allOff.error).toMatch(/At least one provider/);
+        const entry = await client.getUtracodeLibraryEntry(agentCwd, "agent", "explorer");
+        expect(entry.agent?.id).toBe("explorer");
+        const resumedFromUi = await client.resumeUtracodeRun(workspaceId, runId);
+        expect(resumedFromUi.error).toBeNull();
+        expect(resumedFromUi.runId).not.toBe(runId);
+        expect((await client.resumeUtracodeRun("other-workspace", runId)).error).toMatch(
+          /workspace/,
+        );
+
+        // Slash commands: offered to the opted-in Main only, expanded when the user sends one.
+        const mainId = createdIds[1] as string;
+        const offered = await client.listCommands(mainId);
+        expect(offered.commands.map((command) => command.name)).toEqual(
+          expect.arrayContaining(["docs-init", "docs-update", "docs-migrate"]),
+        );
+        const plainId = createdIds[0] as string;
+        expect(
+          (await client.listCommands(plainId)).commands.some((c) => c.name === "docs-init"),
+        ).toBe(false);
+        // The host default turns the commands on for the plain agent, and off again.
+        expect(
+          (await client.applyUtracodeLibraryChange({ op: "set_enabled_by_default", enabled: true }))
+            .error,
+        ).toBeNull();
+        expect((await client.getUtracodeLibrarySnapshot(agentCwd)).enabledByDefault).toBe(true);
+        expect(
+          (await client.listCommands(plainId)).commands.some((c) => c.name === "docs-init"),
+        ).toBe(true);
+        await client.applyUtracodeLibraryChange({ op: "set_enabled_by_default", enabled: false });
+        expect(
+          (await client.listCommands(plainId)).commands.some((c) => c.name === "docs-init"),
+        ).toBe(false);
+        const sent = await client.sendAgentMessage(mainId, "/docs-update only the server package");
+        expect(sent).toBeDefined();
+        await expect
+          .poll(
+            async () =>
+              JSON.stringify((await client.fetchAgentTimeline(mainId, { limit: 50 })).entries),
+            { timeout: 15_000, interval: 200 },
+          )
+          .toContain("only the server package");
+      } finally {
+        await client.close();
+      }
+
+      // An agent that did not opt in cannot read the result.
+      const plain2 = await startMain("Plain reader", {});
+      const denied = await plain2.callTool({ name: "read_workflow_result", args: { runId } });
+      expect(denied.isError).toBe(true);
+      await plain2.close();
+      await main.close();
+    } finally {
+      for (const agentId of createdIds) {
+        await top.callTool({ name: "kill_agent", args: { agentId } }).catch(() => undefined);
+      }
+      await top.close();
+      await daemon.stop();
+      await rm(alpHome, { recursive: true, force: true });
+      await rm(staticDir, { recursive: true, force: true });
+      await rm(agentCwd, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
