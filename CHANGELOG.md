@@ -1,5 +1,80 @@
 # Changelog
 
+## 0.20.0-beta.1 - 2026-12-07
+
+- **Personal Bot assistant:** A new Bot with its own name remembers you and your projects, and shows which agents on your hosts need you. ([#444](https://github.com/phucanh08/alp/pull/444))
+- **Bot delegates work:** Ask the Bot for project work and it runs its own agents in separate worktrees.
+- **Per-project Bot autonomy:** Grant it in the app to skip routine delegation approvals until you revoke it, while the Bot is instructed to ask before pushing, deploying, deleting or spending money.
+- **Agent teams with UtraCode:** Claude Code and Codex agents can now split work among worker agents and run workflows, on by default.
+- **Alp desktop app:** Alp has its own name and icon and runs beside Paseo. It does not carry over Paseo data, and you install new versions yourself.
+
+### Security
+
+- Limited agent tools to the caller's permission level and, for sensitive actions, to its own subagents ([32496c489](https://github.com/phucanh08/alp/commit/32496c489e54845b1b7ae8e57735067278b7c440))
+- Scoped desktop browser automation and uploads to the requesting host and workspace ([5e16d70aa](https://github.com/phucanh08/alp/commit/5e16d70aaa826e94ed7b10166b02cc36218a0c13))
+- Kept Claude MCP credentials out of process arguments. MCP servers require Claude Code 2.1.326 or later ([9f3ac9aca](https://github.com/phucanh08/alp/commit/9f3ac9aca5353c89c62b1f2f85463032c851d7e0))
+
+### Added
+
+- Added setting, changing and removing the daemon password from the app and CLI without a restart ([dcd10a602](https://github.com/phucanh08/alp/commit/dcd10a6029542ea334c219f1fd9ce32da4b6f560))
+- Added IP addresses for direct connections to the Devices list ([2e3d9b375](https://github.com/phucanh08/alp/commit/2e3d9b375a4fa62b77c831fc23cfc84744f3b15d))
+
+### Improved
+
+- Redesigned the permission request card in chat
+- Allowed re-entering a changed host password without leaving the workspace ([f2e5d0d98](https://github.com/phucanh08/alp/commit/f2e5d0d9822dc6f03d48dd28c53b98b6544d20c9))
+
+### Changed
+
+- Changed usage bar colors to follow the amount used instead of the forecast
+
+### Plugins
+
+- Added support for loading plugins written for Paseo unchanged
+- Added embedded agent chats to plugin UI ([61d2ad158](https://github.com/phucanh08/alp/commit/61d2ad15854468b90305bf14934adc12849b4435) by [@tomgrin10](https://github.com/tomgrin10))
+- Added declarative composer pills ([4863e7e76](https://github.com/phucanh08/alp/commit/4863e7e761c46a12c5958ef2cc12a53c3be76f32))
+- Added parameters and separate tabs for plugin panels ([7924d8662](https://github.com/phucanh08/alp/commit/7924d86621f60b09444feb11cbe3f28e26df2ea6))
+- Added live tab titles for plugin panels ([3484943a7](https://github.com/phucanh08/alp/commit/3484943a7efe1c3f76cd1735659ddb01b03d6ff1))
+- Added screen navigation from plugin panels and screens ([55bba0616](https://github.com/phucanh08/alp/commit/55bba06161059cbc1824dd6921c5bd7ad045b170))
+
+### Fixed
+
+- Fixed agents repeatedly waking each other when both wait for the other to finish ([9cb4726c3](https://github.com/phucanh08/alp/commit/9cb4726c3057053d21323c2d362c57b4a833d997))
+- Fixed an oversized ACP message disconnecting every agent on the host ([154428259](https://github.com/phucanh08/alp/commit/1544282593361219fd02e4a7352dcb11d8240dc4))
+- Fixed finish notifications repeating an earlier reply ([8302319f5](https://github.com/phucanh08/alp/commit/8302319f540e9c76ce4c65b007c238102a113ac4))
+- Fixed replies staying unfinished when a turn ended during a reconnect ([646b65e61](https://github.com/phucanh08/alp/commit/646b65e617af1a0d49136f4959c809786f950c4b))
+- Fixed plugin reloads stopping agent background work on the next prompt ([e2d6dc9f7](https://github.com/phucanh08/alp/commit/e2d6dc9f7016e520637dcf1cc4c3557321d8b59c) by [@Zayooo00](https://github.com/Zayooo00))
+- Fixed idle ACP plugin chats showing an error after the provider process exited ([fa185cb06](https://github.com/phucanh08/alp/commit/fa185cb0636dd744b75c2ac97dd9acceb2e5b692) by [@geoqiao](https://github.com/geoqiao))
+- Fixed finished Codex background commands appearing as a second row ([f3fc583a7](https://github.com/phucanh08/alp/commit/f3fc583a7694a3001ce0f6e2bb0fc23dd6dcec34))
+- Fixed Codex Auto-review disappearing after a slow startup ([1cfadda49](https://github.com/phucanh08/alp/commit/1cfadda4983b7bc572f34836348ad6b4c977575d))
+- Fixed missing effort levels for some Cursor models ([cb9dbce82](https://github.com/phucanh08/alp/commit/cb9dbce82df695b7bf0ec913e8e6f4f77c47a78d) by [@suniceman](https://github.com/suniceman))
+- Fixed agent tools rejecting short agent IDs ([eca1149db](https://github.com/phucanh08/alp/commit/eca1149db0639b6c6eb8d4e034d82b8a12a3fc87) by [@qwertyzhu](https://github.com/qwertyzhu))
+- Fixed renames of closed agents not reaching other devices ([776210b72](https://github.com/phucanh08/alp/commit/776210b72b2c0e657b63a6647eb87025269a4006) by [@xilinshancun](https://github.com/xilinshancun))
+- Fixed completed turns not collapsing when a plugin renders their work ([25d9ed298](https://github.com/phucanh08/alp/commit/25d9ed2985e2b2a1873ab75c9c51e2d03a312aaa))
+- Fixed the last message time going stale when the daemon stopped mid-turn ([8b0c22ca3](https://github.com/phucanh08/alp/commit/8b0c22ca313cb70aeb81cb4e37406a56907f1039) by [@babo-jeonguk](https://github.com/babo-jeonguk))
+- Fixed unnamed workspaces when the first message contains only images ([99b0b5e1e](https://github.com/phucanh08/alp/commit/99b0b5e1ed2116dd0f8377c9c65146f61b7130b4) by [@jamescordrey-ops](https://github.com/jamescordrey-ops), [@suniceman](https://github.com/suniceman))
+- Fixed the desktop window not dragging from some header areas ([302afe110](https://github.com/phucanh08/alp/commit/302afe1104de6307e34214056f9956e735a498d7) by [@hellozhangran](https://github.com/hellozhangran))
+- Fixed Page Down in a chat draft shifting the desktop workspace ([41e21d8d5](https://github.com/phucanh08/alp/commit/41e21d8d5f6af6dffa5a37c43f0f5306fc035a6d))
+- Fixed middle-click pasting twice in Linux terminals with mouse tracking ([b31565fbf](https://github.com/phucanh08/alp/commit/b31565fbf7802a7244b52ac8602ae2046c4a445f))
+- Fixed the desktop settings file keeping an outdated stop-on-quit value ([70f374f26](https://github.com/phucanh08/alp/commit/70f374f269133468d408105a1f58cd7ac4c9dc15))
+- Fixed desktop and browser clients appearing as mobile devices ([2e3d9b375](https://github.com/phucanh08/alp/commit/2e3d9b375a4fa62b77c831fc23cfc84744f3b15d))
+- Fixed plugin web links opening in a new app window instead of the system browser ([476ad7f41](https://github.com/phucanh08/alp/commit/476ad7f414a81f8832ca0d93b87b7c85fca8baab) by [@Brandon168](https://github.com/Brandon168))
+- Fixed native plugin addons failing to load on macOS ([512f21ba6](https://github.com/phucanh08/alp/commit/512f21ba6442431130c26d298c9422d3ec8b8f69))
+- Fixed Git plugin installs timing out while downloading old files ([e31ee658c](https://github.com/phucanh08/alp/commit/e31ee658c24523ad18bb1cd4c66cc975b01ac57e) by [@RRD-dev](https://github.com/RRD-dev), [@luoph](https://github.com/luoph))
+- Fixed blurry Android image previews when zooming ([5700dc3ea](https://github.com/phucanh08/alp/commit/5700dc3ea1de6d3790e382ed11950549d87df92e))
+- Fixed web notification clicks not focusing the window ([4df3da2c4](https://github.com/phucanh08/alp/commit/4df3da2c4e4d57173977501a73d77564a70c41e8) by [@suniceman](https://github.com/suniceman))
+- Fixed file links including Chinese or Japanese punctuation ([a73e1c6a5](https://github.com/phucanh08/alp/commit/a73e1c6a5bed985eec67b05486d17391aad94b24) by [@hellozhangran](https://github.com/hellozhangran))
+- Fixed commit diffs for file names containing `=>` ([6b808bc67](https://github.com/phucanh08/alp/commit/6b808bc67ba38a0ac37faa9c1f5986ebe27426ba) by [@jamescordrey-ops](https://github.com/jamescordrey-ops), [@suniceman](https://github.com/suniceman))
+- Fixed GitHub pull requests and issues being unavailable when an inactive login expired ([ea96a126a](https://github.com/phucanh08/alp/commit/ea96a126af0303aa6e20ad501fc6ff3e12d0077e))
+- Fixed Gitea and Forgejo status polling continuing after rate limits ([26175ed40](https://github.com/phucanh08/alp/commit/26175ed4087d638c27f516b68663352824b904f1) by [@jamescordrey-ops](https://github.com/jamescordrey-ops))
+- Fixed CLI commands using wrong local paths for clones, worktrees and agent listings ([e60cd200e](https://github.com/phucanh08/alp/commit/e60cd200e8de48d893e7f75c9c4a2d894fd501d3), [da51ac3d6](https://github.com/phucanh08/alp/commit/da51ac3d649af79492f677cc8cca54a6ddf136cc), [005c3c4e6](https://github.com/phucanh08/alp/commit/005c3c4e6533ee1d3f6eaa6568af4ff8bc829176), [078dcfb1a](https://github.com/phucanh08/alp/commit/078dcfb1ab833670903bd20e4fff229a27a79708) by [@KiritoXDone](https://github.com/KiritoXDone))
+- Fixed CLI script commands missing workspaces beyond the first 200 ([0ec89b562](https://github.com/phucanh08/alp/commit/0ec89b5623d34f268a5841a1f3813bda53667938) by [@KiritoXDone](https://github.com/KiritoXDone))
+- Fixed CLI relay connections timing out on slow networks ([15ea9d0f0](https://github.com/phucanh08/alp/commit/15ea9d0f03b91133b6236ada8a525b3b07487387) by [@suniceman](https://github.com/suniceman))
+- Fixed `alp permit ls` hiding permission questions ([624c26aa9](https://github.com/phucanh08/alp/commit/624c26aa91441bc3e0f42dfe17a5d5b09a01430d))
+- Fixed daemon shutdown stalling on unresponsive clients ([7eb6ea988](https://github.com/phucanh08/alp/commit/7eb6ea9882f0036953cc5b9e1c09c25779069466))
+- Fixed Space not toggling Use SSL in the direct host form ([80bcbdc93](https://github.com/phucanh08/alp/commit/80bcbdc931119ae10b450b4531519939a3ae918e) by [@suniceman](https://github.com/suniceman))
+- Fixed usage disappearing when Claude Code or Codex launch with extra flags ([b947c229c](https://github.com/phucanh08/alp/commit/b947c229c68e6345d53bea3d6c9e6323a9d5c371))
+
 ## 0.19.2 - 2026-12-05
 
 ### Fixed

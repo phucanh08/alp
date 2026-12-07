@@ -1,5 +1,80 @@
 # Changelog
 
+## 0.20.0-beta.1 - 2026-12-07
+
+- **个人机器人助手**：新增可自定义名称的 **机器人**，它会记住你和你的项目，并显示各主机上哪些 Agent 需要你处理。([#444](https://github.com/phucanh08/alp/pull/444))
+- **机器人分派工作**：向机器人交代项目工作后，它会在独立的 worktree 中运行自己的 Agent。
+- **按项目授予自主权**：在应用中授权后，常规的分派操作无需逐次批准，直到你撤销为止；机器人被要求在推送、部署、删除或花钱前先询问。
+- **UtraCode Agent 协作**：Claude Code 和 Codex Agent 现在可以将工作分给多个 Worker Agent 并运行 workflow，默认开启。
+- **Alp 桌面应用**：Alp 使用独立的名称和图标，可与 Paseo 同时运行。Paseo 的数据不会迁移，新版本需要自行安装。
+
+### 安全
+
+- 将 Agent 工具限制在调用者的权限级别内，敏感操作仅限其自身的子 Agent ([32496c489](https://github.com/phucanh08/alp/commit/32496c489e54845b1b7ae8e57735067278b7c440))
+- 将桌面浏览器自动化和文件上传限定在发起请求的主机和工作区内 ([5e16d70aa](https://github.com/phucanh08/alp/commit/5e16d70aaa826e94ed7b10166b02cc36218a0c13))
+- 不再将 Claude MCP 凭据放入进程参数。使用 MCP server 需要 Claude Code 2.1.326 或更高版本 ([9f3ac9aca](https://github.com/phucanh08/alp/commit/9f3ac9aca5353c89c62b1f2f85463032c851d7e0))
+
+### 新增
+
+- 新增在应用和 CLI 中设置、修改和移除 daemon 密码，无需重启 ([dcd10a602](https://github.com/phucanh08/alp/commit/dcd10a6029542ea334c219f1fd9ce32da4b6f560))
+- 设备列表新增显示直接连接的 IP 地址 ([2e3d9b375](https://github.com/phucanh08/alp/commit/2e3d9b375a4fa62b77c831fc23cfc84744f3b15d))
+
+### 改进
+
+- 重新设计对话中的权限请求卡片
+- 主机密码变更后，无需离开工作区即可重新输入 ([f2e5d0d98](https://github.com/phucanh08/alp/commit/f2e5d0d9822dc6f03d48dd28c53b98b6544d20c9))
+
+### 变更
+
+- 用量条颜色改为按已用量显示，而不是按预测值
+
+### 插件
+
+- 新增支持原样加载为 Paseo 编写的插件
+- 新增在插件界面中嵌入 Agent 对话 ([61d2ad158](https://github.com/phucanh08/alp/commit/61d2ad15854468b90305bf14934adc12849b4435) by [@tomgrin10](https://github.com/tomgrin10))
+- 新增声明式 Composer 胶囊按钮 ([4863e7e76](https://github.com/phucanh08/alp/commit/4863e7e761c46a12c5958ef2cc12a53c3be76f32))
+- 新增插件面板参数和独立标签页 ([7924d8662](https://github.com/phucanh08/alp/commit/7924d86621f60b09444feb11cbe3f28e26df2ea6))
+- 新增插件面板的动态标签页标题 ([3484943a7](https://github.com/phucanh08/alp/commit/3484943a7efe1c3f76cd1735659ddb01b03d6ff1))
+- 新增从插件面板和页面跳转到其他页面 ([55bba0616](https://github.com/phucanh08/alp/commit/55bba06161059cbc1824dd6921c5bd7ad045b170))
+
+### 修复
+
+- 修复两个 Agent 互相等待对方完成时反复唤醒彼此的问题 ([9cb4726c3](https://github.com/phucanh08/alp/commit/9cb4726c3057053d21323c2d362c57b4a833d997))
+- 修复超大 ACP 消息导致主机上所有 Agent 断开连接的问题 ([154428259](https://github.com/phucanh08/alp/commit/1544282593361219fd02e4a7352dcb11d8240dc4))
+- 修复完成通知重复之前回复的问题 ([8302319f5](https://github.com/phucanh08/alp/commit/8302319f540e9c76ce4c65b007c238102a113ac4))
+- 修复轮次在重连期间结束后，回复一直显示未完成的问题 ([646b65e61](https://github.com/phucanh08/alp/commit/646b65e617af1a0d49136f4959c809786f950c4b))
+- 修复插件重新加载后，下一条提示词会中止 Agent 后台任务的问题 ([e2d6dc9f7](https://github.com/phucanh08/alp/commit/e2d6dc9f7016e520637dcf1cc4c3557321d8b59c) by [@Zayooo00](https://github.com/Zayooo00))
+- 修复 Provider 进程退出后，空闲的 ACP 插件对话显示错误的问题 ([fa185cb06](https://github.com/phucanh08/alp/commit/fa185cb0636dd744b75c2ac97dd9acceb2e5b692) by [@geoqiao](https://github.com/geoqiao))
+- 修复已结束的 Codex 后台命令显示为第二行的问题 ([f3fc583a7](https://github.com/phucanh08/alp/commit/f3fc583a7694a3001ce0f6e2bb0fc23dd6dcec34))
+- 修复启动缓慢后 Codex Auto-review 消失的问题 ([1cfadda49](https://github.com/phucanh08/alp/commit/1cfadda4983b7bc572f34836348ad6b4c977575d))
+- 修复部分 Cursor 模型缺少推理强度选项的问题 ([cb9dbce82](https://github.com/phucanh08/alp/commit/cb9dbce82df695b7bf0ec913e8e6f4f77c47a78d) by [@suniceman](https://github.com/suniceman))
+- 修复 Agent 工具不接受短 Agent ID 的问题 ([eca1149db](https://github.com/phucanh08/alp/commit/eca1149db0639b6c6eb8d4e034d82b8a12a3fc87) by [@qwertyzhu](https://github.com/qwertyzhu))
+- 修复已关闭 Agent 的重命名未同步到其他设备的问题 ([776210b72](https://github.com/phucanh08/alp/commit/776210b72b2c0e657b63a6647eb87025269a4006) by [@xilinshancun](https://github.com/xilinshancun))
+- 修复由插件渲染工作内容的已完成轮次无法折叠的问题 ([25d9ed298](https://github.com/phucanh08/alp/commit/25d9ed2985e2b2a1873ab75c9c51e2d03a312aaa))
+- 修复 daemon 在轮次中途停止后，最后消息时间过时的问题 ([8b0c22ca3](https://github.com/phucanh08/alp/commit/8b0c22ca313cb70aeb81cb4e37406a56907f1039) by [@babo-jeonguk](https://github.com/babo-jeonguk))
+- 修复首条消息仅含图片时工作区未命名的问题 ([99b0b5e1e](https://github.com/phucanh08/alp/commit/99b0b5e1ed2116dd0f8377c9c65146f61b7130b4) by [@jamescordrey-ops](https://github.com/jamescordrey-ops), [@suniceman](https://github.com/suniceman))
+- 修复桌面窗口在部分标题栏区域无法拖动的问题 ([302afe110](https://github.com/phucanh08/alp/commit/302afe1104de6307e34214056f9956e735a498d7) by [@hellozhangran](https://github.com/hellozhangran))
+- 修复在对话草稿中按 Page Down 导致桌面工作区偏移的问题 ([41e21d8d5](https://github.com/phucanh08/alp/commit/41e21d8d5f6af6dffa5a37c43f0f5306fc035a6d))
+- 修复启用鼠标跟踪的 Linux 终端中，中键点击粘贴两次的问题 ([b31565fbf](https://github.com/phucanh08/alp/commit/b31565fbf7802a7244b52ac8602ae2046c4a445f))
+- 修复桌面端设置文件保留过时的退出时停止选项值的问题 ([70f374f26](https://github.com/phucanh08/alp/commit/70f374f269133468d408105a1f58cd7ac4c9dc15))
+- 修复桌面端和浏览器客户端显示为移动设备的问题 ([2e3d9b375](https://github.com/phucanh08/alp/commit/2e3d9b375a4fa62b77c831fc23cfc84744f3b15d))
+- 修复插件网页链接在新应用窗口而非系统浏览器中打开的问题 ([476ad7f41](https://github.com/phucanh08/alp/commit/476ad7f414a81f8832ca0d93b87b7c85fca8baab) by [@Brandon168](https://github.com/Brandon168))
+- 修复 macOS 上插件原生扩展无法加载的问题 ([512f21ba6](https://github.com/phucanh08/alp/commit/512f21ba6442431130c26d298c9422d3ec8b8f69))
+- 修复安装 Git 插件时因下载旧文件而超时的问题 ([e31ee658c](https://github.com/phucanh08/alp/commit/e31ee658c24523ad18bb1cd4c66cc975b01ac57e) by [@RRD-dev](https://github.com/RRD-dev), [@luoph](https://github.com/luoph))
+- 修复 Android 图片预览放大后模糊的问题 ([5700dc3ea](https://github.com/phucanh08/alp/commit/5700dc3ea1de6d3790e382ed11950549d87df92e))
+- 修复点击网页通知后窗口未获得焦点的问题 ([4df3da2c4](https://github.com/phucanh08/alp/commit/4df3da2c4e4d57173977501a73d77564a70c41e8) by [@suniceman](https://github.com/suniceman))
+- 修复文件链接包含中文或日文标点的问题 ([a73e1c6a5](https://github.com/phucanh08/alp/commit/a73e1c6a5bed985eec67b05486d17391aad94b24) by [@hellozhangran](https://github.com/hellozhangran))
+- 修复文件名含 `=>` 时提交 diff 错误的问题 ([6b808bc67](https://github.com/phucanh08/alp/commit/6b808bc67ba38a0ac37faa9c1f5986ebe27426ba) by [@jamescordrey-ops](https://github.com/jamescordrey-ops), [@suniceman](https://github.com/suniceman))
+- 修复非活动账号登录过期时 GitHub PR 和 issue 不可用的问题 ([ea96a126a](https://github.com/phucanh08/alp/commit/ea96a126af0303aa6e20ad501fc6ff3e12d0077e))
+- 修复 Gitea 和 Forgejo 状态轮询在触发限流后仍继续请求的问题 ([26175ed40](https://github.com/phucanh08/alp/commit/26175ed4087d638c27f516b68663352824b904f1) by [@jamescordrey-ops](https://github.com/jamescordrey-ops))
+- 修复 CLI 命令在克隆、worktree 和 Agent 列表中使用错误本地路径的问题 ([e60cd200e](https://github.com/phucanh08/alp/commit/e60cd200e8de48d893e7f75c9c4a2d894fd501d3), [da51ac3d6](https://github.com/phucanh08/alp/commit/da51ac3d649af79492f677cc8cca54a6ddf136cc), [005c3c4e6](https://github.com/phucanh08/alp/commit/005c3c4e6533ee1d3f6eaa6568af4ff8bc829176), [078dcfb1a](https://github.com/phucanh08/alp/commit/078dcfb1ab833670903bd20e4fff229a27a79708) by [@KiritoXDone](https://github.com/KiritoXDone))
+- 修复 CLI 脚本命令找不到前 200 个之后的工作区的问题 ([0ec89b562](https://github.com/phucanh08/alp/commit/0ec89b5623d34f268a5841a1f3813bda53667938) by [@KiritoXDone](https://github.com/KiritoXDone))
+- 修复慢速网络下 CLI 中继连接超时的问题 ([15ea9d0f0](https://github.com/phucanh08/alp/commit/15ea9d0f03b91133b6236ada8a525b3b07487387) by [@suniceman](https://github.com/suniceman))
+- 修复 `alp permit ls` 不显示权限问题内容的问题 ([624c26aa9](https://github.com/phucanh08/alp/commit/624c26aa91441bc3e0f42dfe17a5d5b09a01430d))
+- 修复客户端无响应时 daemon 关闭卡住的问题 ([7eb6ea988](https://github.com/phucanh08/alp/commit/7eb6ea9882f0036953cc5b9e1c09c25779069466))
+- 修复直接连接主机表单中空格键无法切换 **使用 SSL** 的问题 ([80bcbdc93](https://github.com/phucanh08/alp/commit/80bcbdc931119ae10b450b4531519939a3ae918e) by [@suniceman](https://github.com/suniceman))
+- 修复 Claude Code 或 Codex 带额外启动参数时用量消失的问题 ([b947c229c](https://github.com/phucanh08/alp/commit/b947c229c68e6345d53bea3d6c9e6323a9d5c371))
+
 ## 0.19.2 - 2026-12-05
 
 ### 修复
