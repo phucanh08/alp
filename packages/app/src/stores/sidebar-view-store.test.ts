@@ -243,7 +243,7 @@ describe("sidebar view store", () => {
     expect(migrateSidebarViewState({ projectFilters: "project-a" })).toEqual({
       workspaceSort: "created",
       showBackground: false,
-      groupMode: "project",
+      groupMode: "status",
       hostFilters: [],
       projectFilters: [],
       labelFilter: { labels: [] },
@@ -292,6 +292,12 @@ describe("sidebar view store", () => {
     );
     expect(storage.reads).toEqual(["sidebar-view"]);
   });
+});
+
+it("defaults to status grouping and keeps an explicit project choice", () => {
+  expect(migrateSidebarViewState({}).groupMode).toBe("status");
+  expect(migrateSidebarViewState({ groupMode: "project" }).groupMode).toBe("project");
+  expect(migrateSidebarViewState({ groupMode: "label" }).groupMode).toBe("project");
 });
 
 it("defaults to Created and persists the Last prompt choice across migration", () => {
