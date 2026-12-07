@@ -51,9 +51,6 @@ export interface CreateAlpWorktreeResult {
 
 export type CreateAlpWorktreeFn = (
   input: CreateAlpWorktreeInput,
-  options?: {
-    resolveDefaultBranch?: (repoRoot: string) => Promise<string>;
-  },
 ) => Promise<CreateAlpWorktreeResult>;
 
 export interface AttemptFirstAgentBranchAutoNameResult {

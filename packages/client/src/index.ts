@@ -17,6 +17,7 @@ export type {
 import type { OwnedSubscription } from "./connection/index.js";
 export type { OwnedSubscription, SubscriptionObserver } from "./connection/index.js";
 import type { DaemonClientConfig } from "./daemon-client.js";
+export type { FrameCodec } from "@alp/protocol/frame-transport";
 import type { AgentPermissionResponse, JsonValue } from "@alp/protocol/agent-types";
 import type {
   ActiveTurnBehavior,
@@ -130,6 +131,7 @@ export interface AlpLogger {
 
 export interface AlpClientConfig {
   capabilities?: DaemonClientConfig["capabilities"];
+  frameCodecs?: DaemonClientConfig["frameCodecs"];
   url: string;
   clientId?: string;
   appVersion?: string;

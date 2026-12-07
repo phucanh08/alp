@@ -194,7 +194,7 @@ When the same plugin contribution exists on multiple hosts, Alp shows it once in
 adds a host picker to the screen header. The selected host supplies the bundle, RPC transport, and
 query cache. Explicit SDK targets follow the [host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
 
-Workspace panels, Command Center items, and client slash commands are client contributions. The
+Workspace panels, Command Center items, actions, keybindings, and client slash commands are client contributions. The
 daemon transports their compiled bundle without interpreting placement or callbacks. Panel props
 carry `workspaceId`, validated read-only `params` (with host-enforced `agentId` on agent panels),
 `revision`, and `tab`; optional `identity(params)` sets the coalescing key on the persisted
@@ -226,6 +226,10 @@ belongs to the app; plugins do not receive Expo Router or workspace-layout store
 See the public [navigation fields](../public-docs/plugins/reference.md#screens-and-sidebar-items)
 and [external links and workspace browsers](../public-docs/plugins/reference.md#external-links-and-workspace-browsers)
 for the author-facing contract.
+
+Plugin actions and keybindings join the app's action and keybinding registries. Namespacing, which
+host runs an action, and the Settings sections are in
+[Plugin actions](keyboard-shortcuts.md#plugin-actions).
 
 ### Plugin icons
 

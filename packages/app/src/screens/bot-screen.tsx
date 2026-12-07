@@ -15,10 +15,8 @@ import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { Button } from "@/components/ui/button";
-import {
-  EditingTextInput as TextInput,
-  type EditingTextInputHandle,
-} from "@/components/ui/text-input";
+import type { EditingTextInputHandle } from "@/components/ui/text-input";
+import { FormTextInput } from "@/components/ui/form-field";
 import { FilePanelLoading } from "@/file-panels/loading";
 import { useAddHost } from "@/hosts/add-host";
 import { findBotAgent } from "@/bot/bot-agent";
@@ -309,8 +307,8 @@ function BotIntroConversation({
         <NoticeCard copy={copy} notice={notice} onAddHost={addHost} onRetry={submit} />
       </ScrollView>
       <View style={styles.composer}>
-        <TextInput
-          style={styles.input}
+        <FormTextInput
+          frameStyle={styles.input}
           ref={inputRef}
           onChangeText={setDraft}
           onSubmitEditing={submit}
@@ -410,13 +408,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   input: {
     flex: 1,
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.content,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.lg,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[2],
   },
   notice: {
     borderWidth: 1,

@@ -6,7 +6,7 @@ import {
   validatePort,
   validateSshHost,
 } from "@alp/protocol/ssh-transport";
-import { stripAppImageRuntimeEnv } from "@alp/server/process";
+import { stripLinuxDesktopRuntimeEnv } from "@alp/server/process";
 
 export interface SshProxyTarget {
   host: string;
@@ -59,7 +59,7 @@ export function buildSshSpawnEnv(
   platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
   const env = { ...baseEnv };
-  stripAppImageRuntimeEnv(env, { platform });
+  stripLinuxDesktopRuntimeEnv(env, { platform });
   return env;
 }
 

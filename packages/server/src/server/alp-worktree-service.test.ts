@@ -829,8 +829,9 @@ test("does not mark checkout branch worktrees as eligible for first-agent rename
   expect(await readAlpWorktreeMetadata(created.worktree.worktreePath)).toMatchObject({
     version: 1,
     baseRefName: "main",
+    baseRef: "refs/heads/main",
   });
-  expect(created.workspace.baseBranch).toBe("main");
+  expect(created.workspace.baseBranch).toBe("refs/heads/main");
   await expect(
     attemptFirstAgentBranchAutoName({
       cwd: created.worktree.worktreePath,
@@ -1394,7 +1395,6 @@ function createWorkspaceGitServiceStub(): WorkspaceGitService {
         throw new Error("Create worktree requires a git repository");
       }
     },
-    resolveDefaultBranch: async () => "main",
     refresh: async () => {},
     requestWorkingTreeWatch: async (cwd) => ({
       repoRoot: cwd,

@@ -148,6 +148,7 @@ import { isStaleProviderSessionError } from "./stale-provider-session-error.js";
 import { attachBotToolPreapproval } from "./bot-tool-policy.js";
 import { CWD_PIN_ENV, pinsBashWorkingDirectory } from "./bot-autonomy/cwd-pin.js";
 import { ToolPolicyUnsupportedError } from "./provider-options.js";
+import { DefaultProviderExecutableNotFoundError } from "./provider-launch-config.js";
 import {
   ALP_MCP_SERVER_NAME,
   stripInternalAlpMcpServer,
@@ -1849,6 +1850,10 @@ export class AgentManager {
           };
         } catch (error) {
           cancellation.abort(error);
+          // Some providers read history without a CLI, so only skip when listing needs one.
+          if (error instanceof DefaultProviderExecutableNotFoundError) {
+            return { sessions: [], error: null };
+          }
           this.logger.warn(
             { err: error, provider },
             "Failed to list importable sessions for provider",

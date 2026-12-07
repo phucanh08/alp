@@ -79,6 +79,20 @@ read. See the [public file panel reference](../public-docs/plugins/reference.md#
 the author API, selection, `DocumentFrame`, and the version requirement. The examples live in
 `plugin-examples/pdf-panel` and `plugin-examples/markdown-panel`.
 
+## HtmlFrame
+
+`HtmlFrame` (`packages/app/src/html-frame`) runs HTML in a sandboxed frame for plugins; the
+[public reference](../public-docs/plugins/reference.md#htmlframe) owns the author API. It reuses the
+file preview hardening: `file-panels/html-preview-csp.ts` builds the policy,
+`html-preview-navigation.ts` guards the native WebView. Web uses a `sandbox="allow-scripts"`
+`srcdoc` iframe verified with a per-mount bootstrap token before flushing queued host messages,
+native wraps the WebView in a sized `View` so inline auto-height frames work inside scrolling lists,
+and one bootstrap script (`bootstrap.ts`) gives the page the same `window.parent.postMessage`
+contract on both. A `srcdoc` iframe inherits its embedder's CSP. Neither the daemon's web UI
+(`web-ui.ts`), nor the desktop `alp://` protocol handler, nor `index.html` sets one, so allowed
+CDN scripts load; a reverse proxy that adds a `Content-Security-Policy` header to the app page would
+also bind the frame and block them.
+
 ## Contribute buttons
 
 Header buttons and composer pills share the client-only descriptor and registration lifecycle in
@@ -176,9 +190,9 @@ implementations and `toPluginComposer`; never branch on `context` in the host.
 `useComposers` and `composers()` reach an agent's model by reference (`plugins/composer-items/source.ts`):
 `PluginInstallationProvider` provides the plugin's source to every surface, and
 `createPluginCapabilities` puts `composers` on every command context. `{ focused: true }` is the
-agent Command Center registration hands to agent items, published through `plugins/focused-agent.ts`
-(null outside a workspace route). The source reads that module, not the navigation or layout
-stores, so the plugin runtime does not import them. The remembered workspace selection is
+agent Command Center registration hands to agent items, published with the active host and
+workspace through `plugins/location.ts` (null when no host is active). The source and plugin actions
+read that module, not the navigation or layout stores, so the plugin runtime does not import them. The remembered workspace selection is
 navigation restore state and is not the focused agent. The query-cache subscriptions react to
 `updated` events only: a `useQuery` in another component's render announces `added`, and a
 subscriber that updates then triggers React's "update a component while rendering a different one"

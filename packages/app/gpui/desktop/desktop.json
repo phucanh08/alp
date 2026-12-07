@@ -1,0 +1,12 @@
+{
+  "identifier": "dev.alp.gpui",
+  "icon": "../../../desktop/assets/icon.png",
+  "window": {
+    "title": "Alp",
+    "width": 1200,
+    "height": 800,
+    "titleBar": "hidden",
+    "menuBar": false
+  },
+  "bundle": { "macos": { "minimumSystemVersion": "15.0" } }
+}

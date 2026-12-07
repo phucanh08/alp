@@ -127,10 +127,11 @@ Do not leave the fix as a paced release. The installs that took the bad release 
 
 ### Custom ramp on a manually-dispatched build
 
-`desktop-release.yml` accepts `rollout_hours` only on `workflow_dispatch`, which is the path used to rebuild an existing tag (retry a failed release, force a rebuild on a different ref). On that path, you can stamp a different ramp directly:
+`desktop-release.yml` accepts `rollout_hours` only on `workflow_dispatch`, which is the path used to rebuild an existing tag. On that path, you can stamp a different ramp directly:
 
 ```bash
 gh workflow run desktop-release.yml \
+  --ref v0.1.43 \
   -f tag=v0.1.43 \
   -f rollout_hours=6
 ```

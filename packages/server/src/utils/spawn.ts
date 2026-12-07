@@ -7,10 +7,11 @@ import {
 import {
   createExternalCommandProcessEnv,
   stripAppImageRuntimeEnv,
+  stripLinuxDesktopRuntimeEnv,
   type ProcessEnvRecord,
 } from "../server/alp-env.js";
 
-export { stripAppImageRuntimeEnv };
+export { stripAppImageRuntimeEnv, stripLinuxDesktopRuntimeEnv };
 
 interface ExternalEnvOptions {
   baseEnv?: ProcessEnvRecord;
