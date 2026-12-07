@@ -50,6 +50,8 @@ jobs:
           npm run build:desktop -- --publish never --linux --x64 --config "$RUNNER_TEMP/desktop-smoke-builder.json"
         env:
           EP_GH_IGNORE_TIME: true
+          # Metro's jest workers OOM on the generated ws-outbound.aot.js validator.
+          NODE_OPTIONS: --max-old-space-size=4096
           ALP_DESKTOP_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/desktop-smoke
 
       - name: Smoke installed artifacts with restricted user namespaces

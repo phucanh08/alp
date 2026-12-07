@@ -219,6 +219,13 @@ jobs:
           if [[ "$ALP_DESKTOP_RELEASE" != true ]]; then
             build_args+=("-c.publish.releaseType=$RELEASE_TYPE" "-c.publish.channel=$RELEASE_CHANNEL")
           fi
+          # Without an Apple certificate the empty CSC_LINK secret reads as a path
+          # ("packages/desktop not a file"). Ad-hoc sign instead, without hardened
+          # runtime (it rejects ad-hoc-signed frameworks) and without notarization.
+          if [[ -z "${CSC_LINK:-}" ]]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            build_args+=("-c.mac.identity=-" "-c.mac.hardenedRuntime=false" "-c.mac.notarize=false")
+          fi
           npm run build:desktop "${build_args[@]}"
 
       - name: Upload packaged smoke diagnostics
@@ -316,6 +323,9 @@ jobs:
           EP_GH_IGNORE_TIME: true
           ALP_DESKTOP_SMOKE: "1"
           ALP_DESKTOP_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/desktop-smoke
+          # Metro's jest workers OOM on the generated ws-outbound.aot.js validator
+          # with the default heap (same budget as the 7 GB macOS arm64 runner).
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           set -euo pipefail
           build_args=(-- --publish never --linux --x64)
@@ -416,6 +426,9 @@ jobs:
           EP_GH_IGNORE_TIME: true
           ALP_DESKTOP_SMOKE: "1"
           ALP_DESKTOP_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/desktop-smoke
+          # Metro's jest workers OOM on the generated ws-outbound.aot.js validator
+          # with the default heap (same budget as the 7 GB macOS arm64 runner).
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           set -euo pipefail
           build_args=(-- --publish never --win --x64 --arm64)
