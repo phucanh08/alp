@@ -1,12 +1,15 @@
 # Changelog
 
-## 0.20.0-beta.1 - 2026-12-07
+## 0.20.0-beta.2 - 2026-12-07
 
 - **个人机器人助手**：新增可自定义名称的 **机器人**，它会记住你和你的项目，并显示各主机上哪些 Agent 需要你处理。([#444](https://github.com/phucanh08/alp/pull/444))
 - **机器人分派工作**：向机器人交代项目工作后，它会在独立的 worktree 中运行自己的 Agent。
 - **按项目授予自主权**：在应用中授权后，常规的分派操作无需逐次批准，直到你撤销为止；机器人被要求在推送、部署、删除或花钱前先询问。
 - **UtraCode Agent 协作**：Claude Code 和 Codex Agent 现在可以将工作分给多个 Worker Agent 并运行 workflow，默认开启。
 - **Alp 桌面应用**：Alp 使用独立的名称和图标，可与 Paseo 同时运行。Paseo 的数据不会迁移，新版本需要自行安装。
+- **最近工作区切换**：在桌面端按住 Ctrl+Tab，或在网页端按住 Alt+`，即可在最近使用的工作区之间切换。 ([ecbc36004](https://github.com/phucanh08/alp/commit/ecbc36004517d4c4bc8cbb5fe2d2ab6d6c968463))
+- **中继流量更少**：大型时间线页面、diff 和文件会被压缩，受保护的中继会话改用二进制帧传输密文。 ([7f0d9e7e8](https://github.com/phucanh08/alp/commit/7f0d9e7e80498c2e442f45506756091a6d1fec58), [1925dba3c](https://github.com/phucanh08/alp/commit/1925dba3ceb28371ee49b35b7f7bdd22460d4640))
+- **对话中的数学公式**：对话回复和文件预览中的 LaTeX 公式会被渲染。 ([6e6ef7191](https://github.com/phucanh08/alp/commit/6e6ef71913bc2f7b63d65ea27e2d58789add649a))
 
 ### 安全
 
@@ -18,15 +21,27 @@
 
 - 新增在应用和 CLI 中设置、修改和移除 daemon 密码，无需重启 ([dcd10a602](https://github.com/phucanh08/alp/commit/dcd10a6029542ea334c219f1fd9ce32da4b6f560))
 - 设备列表新增显示直接连接的 IP 地址 ([2e3d9b375](https://github.com/phucanh08/alp/commit/2e3d9b375a4fa62b77c831fc23cfc84744f3b15d))
+- 新增 Command Center 中模型、文件和主题的子列表 ([3bc717555](https://github.com/phucanh08/alp/commit/3bc71755594cf56b197c13d533934432cbb9f2f9), [10c0f9ce0](https://github.com/phucanh08/alp/commit/10c0f9ce0ef4226c8febf7c65e48b9cc879011c2))
+- 新增在应用内打开 `alp://` 链接，并在链接打开其他应用前请求确认 ([44e60b173](https://github.com/phucanh08/alp/commit/44e60b17312c8513c670b0e566ce0b0089c8e491))
+- 新增在配置档案列表中显示账号用量 ([094975ab0](https://github.com/phucanh08/alp/commit/094975ab0c42ee8a2bc9691f2547cda198fb3bf9))
+- 新增读取 `omp usage` 的 Oh My Pi 用量来源，包括通过认证代理登录的账号 ([de1b414c2](https://github.com/phucanh08/alp/commit/de1b414c254ad617a2533f7da9c3721ffed05fdc))
+- 新增在对话中显示 Oh My Pi 浏览器截图 ([bf8a35771](https://github.com/phucanh08/alp/commit/bf8a3577175cda9823a95e15ac8d36f4faea0bae))
 
 ### 改进
 
 - 重新设计对话中的权限请求卡片
 - 主机密码变更后，无需离开工作区即可重新输入 ([f2e5d0d98](https://github.com/phucanh08/alp/commit/f2e5d0d9822dc6f03d48dd28c53b98b6544d20c9))
+- 网页端改为在首次使用时加载图标、语言、终端和文件面板、Mermaid 及代码语法，减少启动下载量 ([4dfb5904a](https://github.com/phucanh08/alp/commit/4dfb5904ae930674e908326eec1d8ba31fe72fac), [6c99a3926](https://github.com/phucanh08/alp/commit/6c99a3926b98e4eaab9240dc2e4a68372f27faec), [a923b4c4c](https://github.com/phucanh08/alp/commit/a923b4c4c5eb8987e16544bf909669e8f3e0771f), [d78032e89](https://github.com/phucanh08/alp/commit/d78032e89922213a3a6836a131e9e45b37691cfe), [1a5bd739a](https://github.com/phucanh08/alp/commit/1a5bd739a6e74c806fb4bf3a5af251ead4a04850))
+- 在直接连接表单中粘贴地址时，自动填写主机、端口和 SSL 字段 ([22c84c59f](https://github.com/phucanh08/alp/commit/22c84c59f6e7cec0cf6de7b8fa2aaa378378ac51))
+- 在已完成的 Claude Code 问题中显示你选择的答案 ([05e273826](https://github.com/phucanh08/alp/commit/05e273826b58d6d88cb02b99a855332c19d643e8))
+- 工作区标签页溢出时可用鼠标滚轮滚动，并保持当前标签页可见 ([ff69af881](https://github.com/phucanh08/alp/commit/ff69af881dc0bbaafc0ab619fa53703b7b305697), [3572c4023](https://github.com/phucanh08/alp/commit/3572c4023207fc14f1ad8059ff12722c9e532642))
+- 在 iPad Safari 等触控优先的浏览器上显示悬停才出现的控件 ([238172244](https://github.com/phucanh08/alp/commit/238172244bba44bde0881ce15a90b0503df4560e))
 
 ### 变更
 
 - 用量条颜色改为按已用量显示，而不是按预测值
+- 新工作区改为基于仓库默认分支创建并与其比较 ([459b1123f](https://github.com/phucanh08/alp/commit/459b1123f44021ba36a418d85ab18436c6545b96))
+- 模型和配置档案不再出现在 Command Center 顶层搜索中，在工作区上按 Enter 不会再切换 Agent 的模型 ([3bc717555](https://github.com/phucanh08/alp/commit/3bc71755594cf56b197c13d533934432cbb9f2f9))
 
 ### 插件
 
@@ -36,10 +51,18 @@
 - 新增插件面板参数和独立标签页 ([7924d8662](https://github.com/phucanh08/alp/commit/7924d86621f60b09444feb11cbe3f28e26df2ea6))
 - 新增插件面板的动态标签页标题 ([3484943a7](https://github.com/phucanh08/alp/commit/3484943a7efe1c3f76cd1735659ddb01b03d6ff1))
 - 新增从插件面板和页面跳转到其他页面 ([55bba0616](https://github.com/phucanh08/alp/commit/55bba06161059cbc1824dd6921c5bd7ad045b170))
+- 新增插件操作和键盘快捷键 ([7e93dde3a](https://github.com/phucanh08/alp/commit/7e93dde3af577d1954e3bee4cc4e23c9326b6232))
+- 新增 `HtmlFrame`，在沙盒框架中运行交互式 HTML ([360c2b0b3](https://github.com/phucanh08/alp/commit/360c2b0b3ccdc6e7423f53afff83f3f28839210f) by [@Brandon168](https://github.com/Brandon168))
+- 新增 Explorer 插件面板的最小宽度 ([7526bf126](https://github.com/phucanh08/alp/commit/7526bf12603b392ccab4efb329c2dba9f37c4d87))
+- 新增本地化的插件商店截图 ([cc44ecaa0](https://github.com/phucanh08/alp/commit/cc44ecaa09a01667d6e7e878ad9d53bc00046268))
+- 插件弹出层的滚动和间距改由插件自行控制 ([5f8f3c3a4](https://github.com/phucanh08/alp/commit/5f8f3c3a448fd5c995622217a1f1cc4e684131d0))
+- 修复插件面板、页面和文件面板被 Android 导航栏遮挡的问题 ([7e4617279](https://github.com/phucanh08/alp/commit/7e4617279b55f469a099b5a18ccac4055e116418))
+- 修复插件更新保存失败后新版本仍在运行的问题 ([6da424764](https://github.com/phucanh08/alp/commit/6da4247646dd3580556217256658011653f17df8))
+- 修复 Composer 胶囊按钮弹出层缺少工作区和 Agent ID 的问题 ([08edc6ede](https://github.com/phucanh08/alp/commit/08edc6edec8c4a0a0cbfc0e79e93bcaaf7aa537b))
+- 修复插件附件来源的菜单标签和选择器状态未翻译的问题 ([3a0707073](https://github.com/phucanh08/alp/commit/3a070707366da2482655e8a782f27c4cfbf49435) by [@iicdii](https://github.com/iicdii))
 
 ### 修复
 
-- 修复两个 Agent 互相等待对方完成时反复唤醒彼此的问题 ([9cb4726c3](https://github.com/phucanh08/alp/commit/9cb4726c3057053d21323c2d362c57b4a833d997))
 - 修复超大 ACP 消息导致主机上所有 Agent 断开连接的问题 ([154428259](https://github.com/phucanh08/alp/commit/1544282593361219fd02e4a7352dcb11d8240dc4))
 - 修复完成通知重复之前回复的问题 ([8302319f5](https://github.com/phucanh08/alp/commit/8302319f540e9c76ce4c65b007c238102a113ac4))
 - 修复轮次在重连期间结束后，回复一直显示未完成的问题 ([646b65e61](https://github.com/phucanh08/alp/commit/646b65e617af1a0d49136f4959c809786f950c4b))
@@ -74,6 +97,48 @@
 - 修复客户端无响应时 daemon 关闭卡住的问题 ([7eb6ea988](https://github.com/phucanh08/alp/commit/7eb6ea9882f0036953cc5b9e1c09c25779069466))
 - 修复直接连接主机表单中空格键无法切换 **使用 SSL** 的问题 ([80bcbdc93](https://github.com/phucanh08/alp/commit/80bcbdc931119ae10b450b4531519939a3ae918e) by [@suniceman](https://github.com/suniceman))
 - 修复 Claude Code 或 Codex 带额外启动参数时用量消失的问题 ([b947c229c](https://github.com/phucanh08/alp/commit/b947c229c68e6345d53bea3d6c9e6323a9d5c371))
+- 修复已连接主机重连失败时 daemon 崩溃的问题 ([5bee8eacc](https://github.com/phucanh08/alp/commit/5bee8eacc8ba33d22b862cef20bdb8393b322edc) by [@hellozhangran](https://github.com/hellozhangran))
+- 修复面板渲染错误时整个应用被替换为错误页面的问题 ([073743647](https://github.com/phucanh08/alp/commit/073743647aa5aa39a4af5aa95877a4c6ff23e1ab))
+- 修复根 Agent 的父 Agent 位于其他主机时，子 Agent 运行期间工作区显示为已完成的问题 ([705d0e13f](https://github.com/phucanh08/alp/commit/705d0e13fb58fd807941574aa3906618ebe83ed1) by [@axsuul](https://github.com/axsuul))
+- 修复发送提示词后立即停止 Claude Code Agent 时其进入错误状态的问题 ([d12bdb2c8](https://github.com/phucanh08/alp/commit/d12bdb2c879839114b1ab1b858f80d2ba20968a4) by [@Huyvux12](https://github.com/Huyvux12))
+- 修复自动打开的 Agent 标签页顺序随机的问题 ([8ee6499bb](https://github.com/phucanh08/alp/commit/8ee6499bbcf737962830fc8e4600608c8d6fa070) by [@dinhphieu](https://github.com/dinhphieu))
+- 修复清除模型偏好后 Codex 对话失败的问题 ([fd22f024c](https://github.com/phucanh08/alp/commit/fd22f024c48ff5b3f22ce50a91709a07af715fc1))
+- 修复导入的 Codex 会话丢失模型、推理强度和 Plan 模式的问题 ([629154983](https://github.com/phucanh08/alp/commit/62915498341b4af491cfc7c88e26206dec0d3e53))
+- 修复恢复 OpenCode 时向会话重复添加权限规则的问题 ([922c682a3](https://github.com/phucanh08/alp/commit/922c682a3036b96580a4a52c28df2c91a48b24dc) by [@hellozhangran](https://github.com/hellozhangran))
+- 修复设置了颜色的 OpenCode `build` 和 `plan` Agent 丢失权限级别的问题 ([5d5387649](https://github.com/phucanh08/alp/commit/5d53876495770a7ada085edad4fe49bb2753b828) by [@matchy233](https://github.com/matchy233))
+- 修复 OpenCode 压缩对话时丢失提示词缓存前缀的问题 ([bce937558](https://github.com/phucanh08/alp/commit/bce93755802018183e942f739995df3614bf5c2d))
+- 修复 worktree 移除后空闲的 OpenCode 运行时仍保持加载的问题 ([80e1089fb](https://github.com/phucanh08/alp/commit/80e1089fb6fbbb2e43d755548689fb1cd8779b94))
+- 修复重新打开 Oh My Pi 对话时丢失轮次计时并显示 `credential_pin` 行的问题 ([4d82cff1d](https://github.com/phucanh08/alp/commit/4d82cff1da601a87f78966fd81b65d153ba63496), [c3e234c7f](https://github.com/phucanh08/alp/commit/c3e234c7f8ff5411d11887c0d89d34a66796a7a0) by [@gtoxlili](https://github.com/gtoxlili))
+- 修复 Oh My Pi Agent 忽略 `APPEND_SYSTEM.md` 的问题 ([b1bb16113](https://github.com/phucanh08/alp/commit/b1bb1611334f399a45c3d3fc4df34083d22ec955))
+- 修复 Oh My Pi 启动失败时仍等待就绪超时的问题 ([f347759cb](https://github.com/phucanh08/alp/commit/f347759cbe473ce56441082bd3c1b077b57cde1d))
+- 修复 ACP Agent 缺少网页搜索查询和结果的问题 ([7f94f5662](https://github.com/phucanh08/alp/commit/7f94f5662cb0dd13f3702cd8691fb0e238c6c91f) by [@luoph](https://github.com/luoph))
+- 修复 Windows 上 ACP Agent 取消后一直卡住的问题 ([baacb7aaa](https://github.com/phucanh08/alp/commit/baacb7aaac11fcf314f069f91932128c422b7b6e) by [@igayowai](https://github.com/igayowai))
+- 修复 ACP Provider 在发现阶段发送通知时记录错误的问题 ([1c8df0160](https://github.com/phucanh08/alp/commit/1c8df0160b93b2d2e080e8c9ba69d25f12e5d157) by [@suniceman](https://github.com/suniceman))
+- 修复 Pi 和 Oh My Pi 模型名称丢失方括号注释的问题 ([3ffc26e2c](https://github.com/phucanh08/alp/commit/3ffc26e2cd98bf5d76e386108f8c7019eca7fec4))
+- 修复完成通知预览中下划线消失的问题 ([abed1b8f0](https://github.com/phucanh08/alp/commit/abed1b8f0db55a49625b1453a9b4896d55978238))
+- 修复两侧带空格的波浪号被渲染为删除线的问题 ([18897a99f](https://github.com/phucanh08/alp/commit/18897a99fad90ac575430fadf9b2c06238e0b795) by [@hellozhangran](https://github.com/hellozhangran))
+- 修复未安装 Provider CLI 时 Import Session 显示警告的问题 ([880c04028](https://github.com/phucanh08/alp/commit/880c040287d2da286347b24256830d2dcdb2c182))
+- 修复 Windows 工作区中 **推送** 按钮状态不更新的问题 ([a5c32c594](https://github.com/phucanh08/alp/commit/a5c32c5944004a452fb0f02ae99acc191f817ceb) by [@kueronya](https://github.com/kueronya))
+- 修复 Z.ai 登录被拒绝时显示 "No active coding plan" 的问题 ([8514a14d8](https://github.com/phucanh08/alp/commit/8514a14d8fd79be3cddb9623d53ae73fde294851) by [@suniceman](https://github.com/suniceman))
+- 修复 Windows 用户目录含非 ASCII 字符时本地语音模型无法加载的问题 ([99b55930c](https://github.com/phucanh08/alp/commit/99b55930c52cc094b67a001324c9968067418f2f))
+- 修复本地语音崩溃提示让 Linux 和 Windows 用户查看 macOS 日志的问题 ([d69527bbe](https://github.com/phucanh08/alp/commit/d69527bbe57a2e8886f155fc3d1aff36ae6c28db) by [@suniceman](https://github.com/suniceman))
+- 修复 Provider CLI 版本显示终端颜色代码的问题 ([c5caa9a00](https://github.com/phucanh08/alp/commit/c5caa9a009c10b07545df23bc714970bce2b8c1b) by [@neihyud](https://github.com/neihyud))
+- 修复 Linux 上从 Alp 启动的程序被归入 Alp 窗口的问题 ([765aec33e](https://github.com/phucanh08/alp/commit/765aec33e56ed263bd4ffa4f4ff52d610ac2f15d))
+- 修复 Linux 文件监听在删除目录时重复报告的问题 ([ad738c02b](https://github.com/phucanh08/alp/commit/ad738c02b545eeb26cbbad3954c5fa775e9313c4) by [@maci0](https://github.com/maci0))
+- 修复 Linux 和 macOS 上旧终端 worker 副本无法删除时终端启动缓慢的问题 ([7d68e7863](https://github.com/phucanh08/alp/commit/7d68e78633239aa5ec06a675567305d5b41116c6) by [@cxroop](https://github.com/cxroop))
+- 修复网页端离开 Composer 对话框后设置页无法点击的问题 ([d4b380f4e](https://github.com/phucanh08/alp/commit/d4b380f4e0e725f84d5ad79edfdb143725a56f29))
+- 修复项目较多时侧边栏项目筛选超出窗口的问题 ([c7fdc1d3b](https://github.com/phucanh08/alp/commit/c7fdc1d3ba45b5682a7b77c19c112c84972b5743) by [@JrDw0](https://github.com/JrDw0))
+- 修复终端标签页重命名后关闭按钮仍然显示的问题 ([4ad684861](https://github.com/phucanh08/alp/commit/4ad684861d6775962eb274c3ea0b182d40831f96) by [@JrDw0](https://github.com/JrDw0))
+- 修复较大字号下 Agent 标签页菜单标签被截断的问题 ([1437dedd9](https://github.com/phucanh08/alp/commit/1437dedd950a5ea8537e89d13cf84342903bc29c))
+- 修复选择提示条的退出按钮换到第二行的问题 ([0cc69e9e5](https://github.com/phucanh08/alp/commit/0cc69e9e552688734e05601a33113c762a6d9d5e) by [@matchy233](https://github.com/matchy233))
+- 修复图片预览无法平移时仍显示抓手光标的问题 ([889f8b796](https://github.com/phucanh08/alp/commit/889f8b796a5370b40a2345e42fa160b768777ae2) by [@puchkoff](https://github.com/puchkoff))
+- 修复 Pure Black 和 Light 主题中悬停和选中状态几乎不可见的问题 ([9859997f9](https://github.com/phucanh08/alp/commit/9859997f9cbc6a4aa17ffaae3f5cf809757f118f))
+- 修复网页端多余焦点轮廓的问题 ([60b3f42cd](https://github.com/phucanh08/alp/commit/60b3f42cd5e7d70c71f6da2a5aa24d9d79c3b184))
+- 修复 iOS 上听写的文本变成图片附件的问题 ([2c8afcf4b](https://github.com/phucanh08/alp/commit/2c8afcf4bd77f07b4a059a985cb39cce3f99f952) by [@suniceman](https://github.com/suniceman))
+- 修复 `alp logs` 重复输出工具调用并打印两个 `[Compacted]` 标记的问题 ([658dd04aa](https://github.com/phucanh08/alp/commit/658dd04aa3aea0e14d73ed8c99d849a623729c5f), [4559e6cb6](https://github.com/phucanh08/alp/commit/4559e6cb61b0b9ee4e020fdde7ce47e598a532c5) by [@suniceman](https://github.com/suniceman))
+- 修复 daemon 断开后 `alp logs --follow` 一直挂起的问题 ([5da532efc](https://github.com/phucanh08/alp/commit/5da532efc1ab14c07dadd223320dd5c48ebf602f) by [@suniceman](https://github.com/suniceman))
+- 修复插件调用缓慢的警告和超时未注明插件方法的问题 ([b7a0d95a8](https://github.com/phucanh08/alp/commit/b7a0d95a8cb913cfb922e376363241e0bfc0917b))
+- 修复回放的插件子 Agent 显示最早一次运行标题的问题 ([1dd25afcb](https://github.com/phucanh08/alp/commit/1dd25afcb2ec146452f7f702f66c527f89cbc18b) by [@suniceman](https://github.com/suniceman))
 
 ## 0.19.3 - 2026-12-06
 
