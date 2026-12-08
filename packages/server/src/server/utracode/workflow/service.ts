@@ -183,7 +183,10 @@ export function createWorkflowService(input: {
     const workflow = await loadWorkflow(
       caller.cwd,
       { name: request.name, scriptPath: request.scriptPath },
-      library.customScript,
+      {
+        project: (id) => library.projectScript(id, caller.cwd),
+        custom: library.customScript,
+      },
     ).catch((error: unknown) => {
       throw new WorkflowToolError(`Không nạp được workflow. ${String(error)}`);
     });

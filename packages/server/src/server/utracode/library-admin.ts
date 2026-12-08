@@ -17,8 +17,8 @@ import {
   type GuideDefinition,
 } from "./definitions.js";
 import { removeContained, writeContained } from "./workflow/contained-io.js";
-import { readContainedFile } from "./files.js";
-import type { LibrarySource, UtracodeLibrary } from "./library.js";
+import { listDirectoryNames, readContainedFile } from "./files.js";
+import { PROJECT_LIBRARY_DIRECTORY, type LibrarySource, type UtracodeLibrary } from "./library.js";
 import { prepareWorkflow } from "./workflow/source.js";
 
 // Ids the plugin kept for the generic Worker role and the shared references directory.
@@ -102,11 +102,25 @@ function serializeGuide(guide: ReturnType<typeof toGuideDefinition>): string {
   return `---\n${metadata}---\n\n${guide.content.trim()}\n`;
 }
 
+/**
+ * Where a save lands: `segments` under `base`. Every segment is created or checked as a real
+ * directory, so a project's `.alp` cannot redirect a write through a symlink.
+ */
+interface WriteTarget {
+  base: string;
+  segments: string[];
+}
+
+export type SaveAgentInput = ReturnType<typeof toAgentDefinition>;
+export type SaveGuideInput = ReturnType<typeof toGuideDefinition>;
+
 export function createLibraryAdmin(library: UtracodeLibrary) {
   async function summaries(cwd: string): Promise<EntrySummary[]> {
     const root = await library.hostRoot();
-    const hostAgentIds = (await listAgentDirectories(root)).filter((id) => SLUG_PATTERN.test(id));
-    const repoAgentIds = (await listAgentDirectories(path.join(cwd, ".utracode"))).filter((id) =>
+    const hostAgentIds = (await listDirectoryNames(path.join(root, "agents"))).filter((id) =>
+      SLUG_PATTERN.test(id),
+    );
+    const repoAgentIds = (await library.listProjectAgentIds(cwd)).filter((id) =>
       SLUG_PATTERN.test(id),
     );
     const agentIds = new Set([
@@ -185,11 +199,7 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     cwd: string,
     id: string,
   ): Promise<{ source: LibrarySource; text: string } | undefined> {
-    const repo = await readContainedFile(
-      path.join(cwd, ".utracode"),
-      "workflows",
-      `${id}.workflow.js`,
-    );
+    const repo = await library.projectScript(id, cwd);
     if (repo !== undefined) return { source: "repo", text: repo };
     const host = await library.customScript(id);
     if (host !== undefined) return { source: "host", text: host };
@@ -202,9 +212,9 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
   }
 
   async function saveAgent(
-    root: string,
-    change: Extract<UtracodeLibraryChange, { op: "save_agent" }>,
-  ) {
+    target: WriteTarget,
+    change: { agent: SaveAgentInput; overwrite: boolean },
+  ): Promise<string[]> {
     const { agent } = change;
     assertId(agent.id, "Agent ID");
     if (RESERVED_AGENT_IDS.has(agent.id))
@@ -218,20 +228,16 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
         error instanceof DefinitionError ? error.message : String(error),
       );
     }
-    await writeContained(
-      root,
-      ["agents", agent.id, "AGENT.md"],
-      text,
-      change.overwrite,
-      MAX_FILE_BYTES,
-    );
+    const segments = [...target.segments, "agents", agent.id, "AGENT.md"];
+    await write(target.base, segments, text, change.overwrite);
+    return segments;
   }
 
   async function saveGuide(
-    root: string,
+    target: WriteTarget,
     cwd: string,
-    change: Extract<UtracodeLibraryChange, { op: "save_guide" }>,
-  ) {
+    change: { guide: SaveGuideInput; overwrite: boolean },
+  ): Promise<string[]> {
     const { guide } = change;
     assertId(guide.id, "Workflow ID");
     if (guide.content.trim().length === 0)
@@ -250,19 +256,44 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     } catch (error) {
       throw new LibraryChangeError(error instanceof Error ? error.message : String(error));
     }
-    await writeContained(
-      root,
-      ["workflows", `${guide.id}.md`],
-      text,
-      change.overwrite,
-      MAX_FILE_BYTES,
-    );
+    const segments = [...target.segments, "workflows", `${guide.id}.md`];
+    await write(target.base, segments, text, change.overwrite);
+    return segments;
+  }
+
+  async function write(base: string, segments: string[], text: string, overwrite: boolean) {
+    await writeContained(base, segments, text, overwrite, MAX_FILE_BYTES);
+  }
+
+  /**
+   * Saves into `<project root>/.alp`, the project layer every workspace of the project reads. A
+   * project agent cannot use mode bypass, the same rule as when it is read.
+   */
+  async function saveProjectAgent(
+    cwd: string,
+    change: { agent: SaveAgentInput; overwrite: boolean },
+  ): Promise<string> {
+    if (change.agent.mode === "bypass") {
+      throw new LibraryChangeError(
+        "Project agents cannot use mode bypass. Use default or auto; bypass is for host agents only.",
+      );
+    }
+    const base = await library.projectRoot(cwd);
+    return path.join(base, ...(await saveAgent(projectTarget(base), change)));
+  }
+
+  async function saveProjectGuide(
+    cwd: string,
+    change: { guide: SaveGuideInput; overwrite: boolean },
+  ): Promise<string> {
+    const base = await library.projectRoot(cwd);
+    return path.join(base, ...(await saveGuide(projectTarget(base), cwd, change)));
   }
 
   async function saveScript(
     root: string,
     change: Extract<UtracodeLibraryChange, { op: "save_script" }>,
-  ) {
+  ): Promise<void> {
     const { script } = change;
     assertId(script.id, "Script ID");
     try {
@@ -336,9 +367,11 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     const root = await library.hostRoot();
     switch (change.op) {
       case "save_agent":
-        return saveAgent(root, change);
+        await saveAgent({ base: root, segments: [] }, change);
+        return;
       case "save_guide":
-        return saveGuide(root, cwd, change);
+        await saveGuide({ base: root, segments: [] }, cwd, change);
+        return;
       case "save_script":
         return saveScript(root, change);
       case "delete":
@@ -350,7 +383,11 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     }
   }
 
-  return { summaries, getEntry, apply };
+  return { summaries, getEntry, apply, saveProjectAgent, saveProjectGuide };
+}
+
+function projectTarget(base: string): WriteTarget {
+  return { base, segments: [PROJECT_LIBRARY_DIRECTORY] };
 }
 
 function validateModelProvider(agent: { provider?: string; model?: string }): void {
@@ -359,20 +396,6 @@ function validateModelProvider(agent: { provider?: string; model?: string }): vo
     throw new LibraryChangeError(
       `Provider "${agent.provider}" conflicts with the "${qualified}" prefix of the model.`,
     );
-  }
-}
-
-async function listAgentDirectories(root: string): Promise<string[]> {
-  // An agent is a directory with an AGENT.md; listing .md names would miss it, so look one level down.
-  const { readdir } = await import("node:fs/promises");
-  try {
-    const entries = await readdir(path.join(root, "agents"), { withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-  } catch {
-    return [];
   }
 }
 

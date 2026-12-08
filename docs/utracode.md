@@ -10,7 +10,7 @@ Code lives in `packages/server/src/server/utracode/`. The tools are registered i
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `create_worker`, `read_workflow`, `read_agent_reference`                                        | Native tools                                                                                      |
 | `run_workflow`, `read_workflow_result`, `resumeFromRunId`, the seven bundled scripts            | Native; see [Workflow scripts](#workflow-scripts)                                                 |
-| Repo layer (`.utracode/`), host layer, bundled layer                                            | Native                                                                                            |
+| Project layer (`.alp/`), host layer, bundled layer                                              | Native                                                                                            |
 | Completion, error and permission notices to Main                                                | Native `notifyOnFinish` of `create_agent` for Workers; the runner's own message for workflow runs |
 | `create_workflow_maker`, `fork`, model validation and default-model fallback in `create_worker` | Native                                                                                            |
 | Claude `disallowedTools` enforcement of an agent's `tools`                                      | Native for Claude (`roleProviderOptions`); Codex has no switch and gets the prompt note only      |
@@ -35,12 +35,17 @@ Workers carry `paseo.utracode.depth` (1 to 3) and optionally `paseo.utracode.no-
 
 ## Layers
 
-`.utracode/` in the agent's working directory, then the host directory, then the bundled assets. The first layer that has the item wins, and a malformed item in a higher layer is an error, not a fallback.
+The project layer, then the host directory, then the bundled assets. The first layer that has the item wins, and a malformed item in a higher layer is an error, not a fallback.
 
+- The project layer is `.alp/` at the project's root checkout, next to [project memory](project-memory.md): `.alp/agents/<id>/AGENT.md`, `.alp/agents/<id>/references/`, `.alp/workflows/<id>.md` and `.alp/workflows/<id>.workflow.js`. A worktree resolves to its project's `rootPath` (`resolveProjectRoot` in `bootstrap.ts`), so every workspace of a project uses one copy. A `cwd` outside any workspace uses its own `.alp/`.
+- Commit these files; only `.alp/memory/` is git-ignored. A workflow from the project layer is inlined into the Worker's handoff, because a Worker in a worktree may hold a different copy of the file or none.
+- Agents save to the project layer with `write_project_workflow` and `write_project_agent`, which write as the daemon for the same reason memory writes do: an agent in a worktree writing to the root checkout hits Codex's sandbox and Claude's outside-the-folder prompts. The WorkFlow Maker saves new workflows this way.
+- `.utracode/` in the agent's working directory, the old project layer, is still read after `.alp/` (`COMPAT(utracode-repo-dir)`). It goes away with the next stable release; move its contents to `.alp/` at the project root.
+- The wire and the code call the project layer `repo` (`UtracodeSourceSchema`); the app labels it Project.
 - The host directory is `$ALP_HOME/utracode/`. While it does not exist, `$ALP_HOME/plugin-data/utracode/` (the old plugin's data) is used, so existing overrides keep working. Both use the same layout: `workflows/<id>.md`, `agents/<id>/AGENT.md`, `agents/<id>/references/`.
-- A repo agent cannot use `mode: bypass`: a checkout cannot grant itself unattended permissions.
-- `utracode:<id>` skips the repo layer; a bare id checks it first.
-- Files are read without following symlinks, capped at 128 KiB.
+- A project agent cannot use `mode: bypass`: a checkout cannot grant itself unattended permissions. `write_project_agent` refuses it too.
+- `utracode:<id>` skips the project layer; a bare id checks it first.
+- Files are read without following symlinks, `.alp` itself included, capped at 128 KiB.
 
 Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, then run `npm run sync:utracode` in `packages/server`; `bundled.gen.ts` is generated and a test fails when it is stale.
 
@@ -74,7 +79,7 @@ The three bundled commands (`assets/commands/*.md`, generated into `bundled.gen.
 
 - **Default and opt-in:** one switch for the host default (`set_enabled_by_default`; shown only when the snapshot carries `enabledByDefault`, so an older host keeps per-workspace opt-in) and one choice per workspace: host default, On or Off. The choice patches `workspace.metadata.utracode` (`true`, `false`, or `null` to inherit) through `workspace.metadata.update`. Both writes invalidate the cached slash command lists so composers update at once; another client's change is picked up only when its cache goes stale (10 minutes) or the composer remounts.
 - **Providers** write `disabledProviders` to the host `settings.json` (`utracode.library.apply_change`, op `set_disabled_providers`).
-- **Library** lists agents, workflows and scripts with their layer. Editing a repo or bundled entry saves a host copy that overrides it; deleting a host copy restores the bundled one. The repo layer is never written.
+- **Library** lists agents, workflows and scripts with their layer. Editing a project or bundled entry saves a host copy that overrides it; deleting a host copy restores the bundled one. The app never writes the project layer; only the agent tools do.
 - **Runs** poll `utracode.runs.list` every 4 seconds for the chosen workspace. A run that ended asking for a decision shows its questions and an answer box; resume sends the answer as `decisions`. Run rows link to the caller and the last Worker.
 
 The strings live in a separate `utracode` i18n namespace and ship in English only: `i18n/resources.test.ts` holds each locale to parity and a translated-string threshold, so the copy is translated in one pass later.

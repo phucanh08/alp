@@ -31,7 +31,12 @@ async function readScript(path: string) {
 export async function loadWorkflow(
   cwd: string,
   input: { name?: string; scriptPath?: string },
-  customScript?: (id: string) => Promise<string | undefined>,
+  scripts: {
+    /** `<id>.workflow.js` in the project layer (`.alp/workflows` at the project root). */
+    project?: (id: string) => Promise<string | undefined>;
+    /** The host override. */
+    custom?: (id: string) => Promise<string | undefined>;
+  } = {},
 ) {
   if (input.scriptPath) return prepareWorkflow(await readScript(resolve(cwd, input.scriptPath)));
 
@@ -42,14 +47,11 @@ export async function loadWorkflow(
   if (!slug.test(id)) throw new Error("Tên workflow phải là slug, có thể kèm tiền tố utracode:.");
 
   if (!explicitBundle) {
-    try {
-      return prepareWorkflow(await readScript(resolve(cwd, ".utracode/workflows", id + suffix)));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
+    const project = await scripts.project?.(id);
+    if (project !== undefined) return prepareWorkflow(project);
   }
-  // Bản tuỳ chỉnh trên host đứng sau repo và trước bản đi kèm plugin.
-  const custom = await customScript?.(id);
+  // Bản tuỳ chỉnh trên host đứng sau project và trước bản đi kèm plugin.
+  const custom = await scripts.custom?.(id);
   if (custom !== undefined) return prepareWorkflow(custom);
   const bundled = (bundledScripts as Record<string, string>)[id];
   if (!Object.hasOwn(bundledScripts, id) || bundled === undefined) {

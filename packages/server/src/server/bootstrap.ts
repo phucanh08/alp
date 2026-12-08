@@ -1089,7 +1089,17 @@ async function assembleAlpDaemon({
     const git = daemonConfigStore.get().git;
     if (git) configureGitProcessPolicy(git);
   });
-  const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
+  const libraryWorkspaces = workspaceRegistry;
+  const utracodeLibrary = createUtracodeLibrary({
+    alpHome: config.alpHome,
+    // The project layer lives at the project root, so worktrees share it (docs/utracode.md#layers).
+    resolveProjectRoot: async (cwd) => {
+      const workspaceId = resolveWorkspaceIdForPath(cwd, await libraryWorkspaces.listAll());
+      const workspace = workspaceId ? await libraryWorkspaces.get(workspaceId) : null;
+      const project = workspace ? await projectRegistry.get(workspace.projectId) : null;
+      return project?.rootPath;
+    },
+  });
   const hasActiveVoiceTools = (agentId: string): boolean =>
     wsServer?.resolveVoiceCallerContext(agentId)?.enableVoiceTools === true;
   const initialAgentManagerState = providerSnapshotManager.getAgentManagerProviderState();
