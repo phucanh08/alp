@@ -1,7 +1,11 @@
 import { DiffSession } from "./diff/index.js";
 import { BotAutonomySession } from "./agent/bot-autonomy/session.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
-import { expandUtracodeCommand, utracodeCommandListing } from "./utracode/commands.js";
+import {
+  commandListing,
+  expandSlashCommand,
+  type ResolvedSlashCommand,
+} from "./utracode/commands.js";
 import { resolveTier } from "./utracode/opt-in.js";
 import { type WorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import type { AgentMessageBehavior, AgentMessageDelivery } from "./agent/agent-messages/index.js";
@@ -6126,7 +6130,7 @@ export class Session {
           : null;
 
       if (agent) {
-        const native = await this.utracodeCommandsForAgent(agent);
+        const native = commandListing(await this.utracodeCommandsForAgent(agent));
         const listProvider = agent.session?.listCommands?.bind(agent.session);
         const provider = listProvider
           ? await this.providerCommandsOrEmpty(listProvider, { agentId })
@@ -6137,7 +6141,7 @@ export class Session {
           type: "list_commands_response",
           payload: {
             agentId,
-            commands: dedupeSlashCommands([...provider.commands, ...native]),
+            commands: mergeSlashCommands(provider.commands, native),
             error: null,
             requestId,
           },
@@ -6156,7 +6160,7 @@ export class Session {
             : {}),
         };
 
-        const native = await this.utracodeCommandsForDirectory(sessionConfig.cwd);
+        const native = commandListing(await this.utracodeCommandsForDirectory(sessionConfig.cwd));
         const provider = await this.providerCommandsOrEmpty(
           () => this.agentManager.listDraftCommands(sessionConfig),
           { agentId, draftConfig },
@@ -6166,7 +6170,7 @@ export class Session {
           type: "list_commands_response",
           payload: {
             agentId,
-            commands: dedupeSlashCommands([...provider.commands, ...native]),
+            commands: mergeSlashCommands(provider.commands, native),
             error: null,
             requestId,
           },
@@ -10277,23 +10281,25 @@ export class Session {
   }
 
   /**
-   * UtraCode slash commands are offered to a Main: a session label, a workspace that opted in, or
-   * any workspace that inherits the host default (ON unless the host turned it off).
+   * Slash commands (`.alp/commands`, host, bundled) are offered to every agent where UtraCode is on:
+   * Main and Workers alike, since only the user fires them. Off for a workspace or host that turned
+   * UtraCode off.
    */
   private async utracodeCommandsForAgent(agent: {
+    cwd: string;
     labels?: Record<string, string>;
     workspaceId?: string;
-  }) {
+  }): Promise<ResolvedSlashCommand[]> {
     const record = agent.workspaceId ? await this.workspaceRegistry.get(agent.workspaceId) : null;
     const tier = resolveTier({
       labels: agent.labels,
       workspaceMetadata: record?.metadata,
       enabledByDefault: await this.utracodeEnabledByDefault(),
     });
-    return tier.kind === "main" ? utracodeCommandListing() : [];
+    return tier.kind === "off" ? [] : this.loadSlashCommands(agent.cwd);
   }
 
-  private async utracodeCommandsForDirectory(cwd: string) {
+  private async utracodeCommandsForDirectory(cwd: string): Promise<ResolvedSlashCommand[]> {
     const records = await this.workspaceRegistry.listActive();
     const wanted = resolvePath(cwd);
     const record = records.find((candidate) => resolvePath(candidate.cwd) === wanted);
@@ -10302,7 +10308,18 @@ export class Session {
       workspaceMetadata: record?.metadata,
       enabledByDefault: await this.utracodeEnabledByDefault(),
     });
-    return tier.kind === "main" ? utracodeCommandListing() : [];
+    return tier.kind === "off" ? [] : this.loadSlashCommands(cwd);
+  }
+
+  /** A command directory that cannot be read hides the daemon's commands, never the provider's. */
+  private async loadSlashCommands(cwd: string): Promise<ResolvedSlashCommand[]> {
+    if (!this.utracode) return [];
+    try {
+      return await this.utracode.commands(cwd);
+    } catch (error) {
+      this.sessionLogger.warn({ err: error, cwd }, "Failed to read slash commands");
+      return [];
+    }
   }
 
   /** A provider that cannot list commands must not hide the daemon's own commands. */
@@ -10319,19 +10336,17 @@ export class Session {
   }
 
   /**
-   * A user message that is exactly a bundled UtraCode command becomes its prompt. Agent-to-agent
-   * messages and agents that did not opt in keep the text untouched.
+   * A user message that is exactly one of the agent's slash commands becomes its prompt. Commands
+   * are the user's alone: agent-to-agent messages and agents where UtraCode is off keep the text.
    */
   private async expandUtracodeSlashCommand(
     agentId: string,
     msg: { text: string; sourceAgentId?: string },
   ): Promise<string> {
-    if (msg.sourceAgentId) return msg.text;
-    const expanded = expandUtracodeCommand(msg.text);
-    if (expanded === null) return msg.text;
+    if (msg.sourceAgentId || !msg.text.trimStart().startsWith("/")) return msg.text;
     const agent = this.agentManager.getAgent(agentId);
     if (!agent) return msg.text;
-    return (await this.utracodeCommandsForAgent(agent)).length > 0 ? expanded : msg.text;
+    return expandSlashCommand(msg.text, await this.utracodeCommandsForAgent(agent)) ?? msg.text;
   }
 
   private async handleSendAgentMessageRequest(
@@ -11017,6 +11032,21 @@ function createTunnelSession(options: SessionOptions, session: Session): TunnelS
 
 function hostSource(options: SessionOptions): string {
   return options.sourceId ?? "owner";
+}
+
+/**
+ * The provider's commands, then the daemon's. A daemon command replaces a provider command of the
+ * same name: the daemon expands it before the provider sees the message.
+ */
+function mergeSlashCommands<T extends { name: string }>(
+  provider: readonly T[],
+  daemon: readonly T[],
+): T[] {
+  const owned = new Set(daemon.map((command) => command.name));
+  return dedupeSlashCommands([
+    ...provider.filter((command) => !owned.has(command.name)),
+    ...daemon,
+  ]);
 }
 
 function dedupeSlashCommands<T extends { name: string }>(commands: readonly T[]): T[] {

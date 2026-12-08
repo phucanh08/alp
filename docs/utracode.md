@@ -37,12 +37,12 @@ Workers carry `paseo.utracode.depth` (1 to 3) and optionally `paseo.utracode.no-
 
 The project layer, then the host directory, then the bundled assets. The first layer that has the item wins, and a malformed item in a higher layer is an error, not a fallback.
 
-- The project layer is `.alp/` at the project's root checkout, next to [project memory](project-memory.md): `.alp/agents/<id>/AGENT.md`, `.alp/agents/<id>/references/`, `.alp/workflows/<id>.md` and `.alp/workflows/<id>.workflow.js`. A worktree resolves to its project's `rootPath` (`resolveProjectRoot` in `bootstrap.ts`), so every workspace of a project uses one copy. A `cwd` outside any workspace uses its own `.alp/`.
+- The project layer is `.alp/` at the project's root checkout, next to [project memory](project-memory.md): `.alp/agents/<id>/AGENT.md`, `.alp/agents/<id>/references/`, `.alp/workflows/<id>.md`, `.alp/workflows/<id>.workflow.js` and `.alp/commands/<name>.md` ([Slash commands](#slash-commands)). A worktree resolves to its project's `rootPath` (`resolveProjectRoot` in `bootstrap.ts`), so every workspace of a project uses one copy. A `cwd` outside any workspace uses its own `.alp/`.
 - Commit these files; only `.alp/memory/` is git-ignored. A workflow from the project layer is inlined into the Worker's handoff, because a Worker in a worktree may hold a different copy of the file or none.
 - Agents save to the project layer with `write_project_workflow` and `write_project_agent`, which write as the daemon for the same reason memory writes do: an agent in a worktree writing to the root checkout hits Codex's sandbox and Claude's outside-the-folder prompts. The WorkFlow Maker saves new workflows this way.
 - `.utracode/` in the agent's working directory, the old project layer, is still read after `.alp/` (`COMPAT(utracode-repo-dir)`). It goes away with the next stable release; move its contents to `.alp/` at the project root.
 - The wire and the code call the project layer `repo` (`UtracodeSourceSchema`); the app labels it Project.
-- The host directory is `$ALP_HOME/utracode/`. While it does not exist, `$ALP_HOME/plugin-data/utracode/` (the old plugin's data) is used, so existing overrides keep working. Both use the same layout: `workflows/<id>.md`, `agents/<id>/AGENT.md`, `agents/<id>/references/`.
+- The host directory is `$ALP_HOME/utracode/`. While it does not exist, `$ALP_HOME/plugin-data/utracode/` (the old plugin's data) is used, so existing overrides keep working. Both use the same layout: `workflows/<id>.md`, `agents/<id>/AGENT.md`, `agents/<id>/references/`, `commands/<name>.md`.
 - A project agent cannot use `mode: bypass`: a checkout cannot grant itself unattended permissions. `write_project_agent` refuses it too.
 - `utracode:<id>` skips the project layer; a bare id checks it first.
 - Files are read without following symlinks, `.alp` itself included, capped at 128 KiB.
@@ -71,7 +71,12 @@ The daemon reports `server_info.features.utracode`. A client that surfaces UtraC
 
 ## Slash commands
 
-The three bundled commands (`assets/commands/*.md`, generated into `bundled.gen.ts`) are daemon-side. `list_commands_response` adds them for an agent that resolves to Main and for a draft whose `cwd` matches a workspace that resolves to Main (a `cwd` with no workspace follows the host default), so the composer shows them like any provider command. They are added even when the provider's own listing fails or the agent cannot list commands; the response is an error only when nothing is left to show. When a user message is exactly `/name [args]`, `handleSendAgentMessageRequest` sends the rendered template instead (`$ARGUMENTS`, or the command default when empty). Agent-to-agent messages, Workers and agents that did not opt in are never expanded. The text the user typed is replaced, not echoed, so the timeline shows the expanded prompt.
+A slash command is a prompt template only the user fires: agents never see the list and have no tool to call one. Commands come in the same layers as agents and workflows: `.alp/commands/<name>.md` at the project root, then `<host root>/commands/`, then the bundled `/docs-init`, `/docs-update` and `/docs-migrate` (`assets/commands/*.md`). The first layer with a name wins. A command file has optional `description`, `argumentHint` and `argumentDefault` metadata and a body with `$ARGUMENTS`; Claude-style `.claude/commands/*.md` files copy over unchanged.
+
+- **Who gets them:** every agent where UtraCode is on, Main and Workers alike, and a draft whose `cwd` matches such a workspace (a `cwd` with no workspace follows the host default). Since the user chooses to fire one, a Worker gets `/docs-*` too; the template tells a Worker that cannot delegate to run the workflow itself.
+- **Listing:** `list_commands_response` merges them with the provider's commands. A daemon command replaces a provider command or skill of the same name, because the daemon expands it before the provider sees the message. They are listed even when the provider's own listing fails; the response is an error only when nothing is left. A command file that cannot be read (too large, unreadable) is listed with the reason and never expands; a symlinked file is skipped.
+- **Expansion:** when a user message is exactly `/name [args]`, `handleSendAgentMessageRequest` sends the rendered template instead (`$ARGUMENTS`, or the command default when empty). Agent-to-agent messages and agents where UtraCode is off are never expanded. The typed text is replaced, not echoed, so the timeline shows the expanded prompt.
+- Commands are read on every listing and send, so an edit applies at once.
 
 ## App
 
