@@ -456,6 +456,32 @@ describe("AgentManager provider switching", () => {
     expect(switched.agent.labels).toEqual({ team: "core" });
   });
 
+  it("a retried switch keeps the UtraCode button value it was sent with", async () => {
+    const { cwd, manager, storage } = createHarness({ resolveUtracodeMainMode: mainInWsMain });
+    const created = await manager.createAgent({ provider: "claude", cwd }, randomUUID(), {
+      workspaceId: "ws-main",
+      labels: { team: "core" },
+    });
+    const request = {
+      toProvider: "codex" as const,
+      prompt: "Continue on Codex",
+      messageId: "msg-sw-utracode-retry",
+    };
+    await manager.switchAgentProvider(created.id, request);
+
+    const retried = await manager.switchAgentProvider(created.id, {
+      ...request,
+      providerOptions: { [UTRACODE_MODE_OPTION_KEY]: true },
+    });
+
+    expect(retried.agent.labels).toEqual({ team: "core", [UTRACODE_MODE_LABEL]: "workflow-first" });
+    await manager.flush();
+    expect((await storage.get(created.id))?.labels).toEqual({
+      team: "core",
+      [UTRACODE_MODE_LABEL]: "workflow-first",
+    });
+  });
+
   it("keeps the original session live and leaves no switch marker when target creation fails", async () => {
     const { cwd, manager, timeline, claude, codex } = createHarness();
     const created = await manager.createAgent({ provider: "claude", cwd }, randomUUID(), {});

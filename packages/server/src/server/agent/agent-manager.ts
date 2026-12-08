@@ -2839,6 +2839,7 @@ export class AgentManager {
     storedRecord: StoredAgentRecord | null,
     source: { fromProvider: AgentProvider; persistedTitle: string | null; cwd: string },
     markHandedOff: () => void,
+    mode: SwitchUtracodeMode,
   ): Promise<SwitchAgentProviderResult | null> {
     const activeHead = await this.timeline.describe(scope);
     if (!activeHead || activeHead.activeSegmentStartSeq <= 0) {
@@ -2856,6 +2857,11 @@ export class AgentManager {
       return null;
     }
     const agent = await this.ensureSwitchedAgentLiveForRetry(agentId, existingLive, storedRecord);
+    // The retry carries the button value the first attempt was sent with; it still belongs to the agent.
+    if (mode.present && (mode.value === null || typeof mode.value === "boolean")) {
+      await this.applyUtracodeModeChange(agent, mode.value);
+      this.emitState(agent);
+    }
     const markerRow = activeTail.rows.find(
       (row) => row.seq === activeHead.activeSegmentStartSeq && row.item.type === "provider_switch",
     );
@@ -2979,6 +2985,7 @@ export class AgentManager {
         storedRecord,
         source,
         markHandedOff,
+        mode,
       );
       if (resumed) {
         return resumed;
