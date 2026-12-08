@@ -1965,6 +1965,8 @@ export const UtracodeAgentDefinitionSchema = z.object({
   effort: z.string().optional(),
   tools: z.array(z.string()),
   disallowedTools: z.array(z.string()),
+  // Skills preloaded into the role's system prompt. Optional so either side may lack it.
+  skills: z.array(z.string()).optional(),
   systemPrompt: z.string(),
 });
 
@@ -1973,8 +1975,27 @@ export const UtracodeGuideDefinitionSchema = z.object({
   description: z.string(),
   agent: z.string(),
   team: z.array(z.object({ agent: z.string(), role: z.string(), when: z.string() })),
+  skills: z.array(z.string()).optional(),
   content: z.string(),
 });
+
+/** A slash command or skill as the library card lists it. Read-only in the app. */
+export const UtracodeCommandSummarySchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  source: UtracodeSourceSchema,
+  error: z.string().optional(),
+});
+export const UtracodeSkillSummarySchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  source: UtracodeSourceSchema,
+  /** The skill directory on the host. */
+  path: z.string(),
+  error: z.string().optional(),
+});
+export type UtracodeCommandSummary = z.infer<typeof UtracodeCommandSummarySchema>;
+export type UtracodeSkillSummary = z.infer<typeof UtracodeSkillSummarySchema>;
 
 export type UtracodeAgentDefinition = z.infer<typeof UtracodeAgentDefinitionSchema>;
 export type UtracodeGuideDefinition = z.infer<typeof UtracodeGuideDefinitionSchema>;
@@ -8387,6 +8408,9 @@ export const UtracodeLibraryGetSnapshotResponseSchema = z.object({
     // COMPAT(utracodeDefault): added in v0.19.1, remove after 2027-06-01.
     enabledByDefault: z.boolean().optional(),
     hostRoot: z.string(),
+    // Absent from a daemon older than v0.20.0; the app then shows no commands or skills.
+    commands: z.array(UtracodeCommandSummarySchema).optional(),
+    skills: z.array(UtracodeSkillSummarySchema).optional(),
   }),
 });
 export const UtracodeLibraryGetEntryResponseSchema = z.object({

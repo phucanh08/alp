@@ -261,7 +261,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
 
   /** Saves through the daemon so an agent in a worktree reaches the project root without file prompts. */
   async function saveToProject(
-    kind: "workflow" | "agent",
+    kind: "workflow" | "agent" | "command" | "skill",
     save: (cwd: string) => Promise<string>,
   ): Promise<AlpToolResult> {
     const enabled = await enabledCaller();
@@ -285,6 +285,10 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
     .boolean()
     .optional()
     .describe("Replace an existing file with the same id. Default false.");
+  const skillNamesField = z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe("Skills to preload into the system prompt of the Worker that takes this role.");
 
   registerTool(
     "write_project_workflow",
@@ -309,6 +313,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
           )
           .optional()
           .describe("Other agents the lead may hand parts to."),
+        skills: skillNamesField,
         content: z.string().trim().min(1).describe("The workflow steps in Markdown."),
         overwrite: overwriteField,
       },
@@ -319,6 +324,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
       description: string;
       agent: string;
       team?: { agent: string; role: string; when: string }[];
+      skills?: string[];
       content: string;
       overwrite?: boolean;
     }) =>
@@ -329,6 +335,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
             description: input.description,
             agent: input.agent,
             team: input.team ?? [],
+            skills: input.skills ?? [],
             content: input.content,
           },
           overwrite: input.overwrite ?? false,
@@ -355,6 +362,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
         effort: z.string().trim().min(1).optional(),
         tools: z.array(z.string().trim().min(1)).optional().describe("Allowed built-in tools."),
         disallowedTools: z.array(z.string().trim().min(1)).optional(),
+        skills: skillNamesField,
         overwrite: overwriteField,
       },
       outputSchema: { file: z.string() },
@@ -370,6 +378,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
       effort?: string;
       tools?: string[];
       disallowedTools?: string[];
+      skills?: string[];
       overwrite?: boolean;
     }) =>
       saveToProject("agent", (cwd) =>
@@ -384,10 +393,84 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
             ...(input.effort ? { effort: input.effort } : {}),
             tools: input.tools ?? [],
             disallowedTools: input.disallowedTools ?? [],
+            skills: input.skills ?? [],
             systemPrompt: input.systemPrompt,
           },
           overwrite: input.overwrite ?? false,
         }),
+      ),
+  );
+
+  registerTool(
+    "write_project_command",
+    {
+      title: "Save project slash command",
+      description: `Create or replace a slash command in ${PROJECT_LIBRARY_DIRECTORY}/commands/<name>.md at the project root, meant to be committed. Only the user fires a command, by typing /name [args]; the template is sent in place of what they typed, with $ARGUMENTS replaced by their args (or argumentDefault). Agents never see or call commands. Use a skill instead for instructions an agent should pick up on its own.`,
+      inputSchema: {
+        name: z.string().trim().min(1).describe("Kebab-case command name, typed as /name."),
+        description: z.string().trim().optional().describe("One line shown in the composer list."),
+        argumentHint: z.string().trim().optional().describe("Shown after the name, e.g. [branch]."),
+        argumentDefault: z
+          .string()
+          .trim()
+          .optional()
+          .describe("What $ARGUMENTS becomes when the user types no args."),
+        template: z.string().trim().min(1).describe("The prompt sent for the command."),
+        overwrite: overwriteField,
+      },
+      outputSchema: { file: z.string() },
+    },
+    async (input: {
+      name: string;
+      description?: string;
+      argumentHint?: string;
+      argumentDefault?: string;
+      template: string;
+      overwrite?: boolean;
+    }) =>
+      saveToProject("command", (cwd) =>
+        admin.saveProjectCommand(cwd, {
+          command: input,
+          overwrite: input.overwrite ?? false,
+        }),
+      ),
+  );
+
+  registerTool(
+    "write_project_skill",
+    {
+      title: "Save project skill",
+      description: `Create or replace a skill in ${PROJECT_LIBRARY_DIRECTORY}/skills/<name>/ at the project root, meant to be committed: ${SKILL_FILE} with its name and description, plus optional files it ships (references, scripts, templates). Every agent in the project sees the skill's name and description and loads it with read_project_skill; the user calls it with /name. Write the description so an agent can tell when the skill applies.`,
+      inputSchema: {
+        name: z.string().trim().min(1).describe("Kebab-case skill name."),
+        description: z
+          .string()
+          .trim()
+          .min(1)
+          .describe("What the skill does and when to use it; agents choose skills by this."),
+        instructions: z.string().trim().min(1).describe(`The body of ${SKILL_FILE} in Markdown.`),
+        files: z
+          .array(
+            z.object({
+              path: z.string().trim().min(1).describe("Relative path, e.g. references/format.md."),
+              content: z.string(),
+            }),
+          )
+          .optional()
+          .describe("Other files the skill ships; name them in the instructions."),
+        overwrite: overwriteField,
+      },
+      outputSchema: { file: z.string() },
+    },
+    async (input: {
+      name: string;
+      description: string;
+      instructions: string;
+      files?: { path: string; content: string }[];
+      overwrite?: boolean;
+    }) =>
+      saveToProject("skill", (cwd) =>
+        admin.saveProjectSkill(cwd, { skill: input, overwrite: input.overwrite ?? false }),
       ),
   );
 

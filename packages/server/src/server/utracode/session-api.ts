@@ -19,11 +19,38 @@ export function createUtracodeSessionApi(input: {
 
   return {
     async snapshot(cwd: string) {
+      const commands = await library.listCommands(cwd);
+      const skills = markCommandConflicts(await library.listSkills(cwd), commands);
       return {
         entries: await admin.summaries(cwd),
         disabledProviders: await library.disabledProviders(),
         enabledByDefault: await library.enabledByDefault(),
         hostRoot: await library.hostRoot(),
+        commands: commands.map((entry) =>
+          entry.status === "ok"
+            ? {
+                name: entry.command.name,
+                description: entry.command.description,
+                source: entry.source,
+              }
+            : { name: entry.name, description: "", source: entry.source, error: entry.problem },
+        ),
+        skills: skills.map((entry) =>
+          entry.status === "ok"
+            ? {
+                name: entry.name,
+                description: entry.description,
+                source: entry.source,
+                path: entry.dir,
+              }
+            : {
+                name: entry.name,
+                description: "",
+                source: entry.source,
+                path: entry.dir,
+                error: entry.problem,
+              },
+        ),
       };
     },
     getEntry: (cwd: string, kind: "agent" | "guide" | "script", id: string) =>

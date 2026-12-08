@@ -419,6 +419,33 @@ describe("UtraCode project layer tools", () => {
       expect((await catalog.executeTool("read_project_skill", { name: "missing" })).isError).toBe(
         true,
       );
+
+      const command = await catalog.executeTool("write_project_command", {
+        name: "review",
+        template: "Review $ARGUMENTS.",
+      });
+      expect(command.isError).toBeFalsy();
+      expect(await readFile(join(rootPath, ".alp", "commands", "review.md"), "utf8")).toBe(
+        "Review $ARGUMENTS.\n",
+      );
+      const skill = await catalog.executeTool("write_project_skill", {
+        name: "standup",
+        description: "Write the daily standup",
+        instructions: "List yesterday, today, blockers.",
+        files: [{ path: "templates/standup.md", content: "- Yesterday:" }],
+      });
+      expect(skill.isError).toBeFalsy();
+      const standup = await catalog.executeTool("read_project_skill", {
+        name: "standup",
+        file: "templates/standup.md",
+      });
+      expect(standup.content[0]?.text).toBe("- Yesterday:");
+      const clash = await catalog.executeTool("write_project_skill", {
+        name: "review",
+        description: "Clash",
+        instructions: "x",
+      });
+      expect(clash.isError).toBe(true);
     } finally {
       await rm(rootPath, { recursive: true, force: true });
       await rm(alpHome, { recursive: true, force: true });

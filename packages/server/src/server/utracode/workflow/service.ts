@@ -15,6 +15,7 @@ import {
   type RunRequest,
   type RunStep,
 } from "./run-store.js";
+import { roleSkillsSection } from "../skills.js";
 import { loadWorkflow } from "./source.js";
 
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -263,6 +264,8 @@ export function createWorkflowService(input: {
           resolveAgent: async (id) => (await library.resolveAgent(id, caller.cwd))?.definition,
           workerRole: role,
           listReferences: async (id) => (await library.references(id, caller.cwd))?.files ?? [],
+          roleSkills: async (names) =>
+            roleSkillsSection(await library.loadSkills(names, caller.cwd)),
           disabledProviders: () => library.disabledProviders(),
         }),
       )

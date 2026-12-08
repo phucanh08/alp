@@ -1,4 +1,5 @@
 import { roleProviderOptions, type AgentDefinition, type TeamMember } from "./definitions.js";
+import { roleSkillsSection } from "./skills.js";
 import type { AttachedWorkflow, UtracodeLibrary } from "./library.js";
 import type {
   AgentModelDefaults,
@@ -109,6 +110,8 @@ async function buildSystemPrompt(input: {
   profile: AgentDefinition | undefined;
   depth: number;
   childCanDelegate: boolean;
+  /** Skills the workflow names, on top of the role's own. */
+  workflowSkills?: readonly string[];
 }): Promise<string> {
   const { library, cwd, profile, depth, childCanDelegate } = input;
   const generic = (await library.resolveAgent("worker", cwd))?.definition;
@@ -117,12 +120,20 @@ async function buildSystemPrompt(input: {
   // Specialists get the shared handoff contract the generic Worker already carries.
   const handoff = profile ? generic?.systemPrompt.split(HANDOFF_HEADING)[1]?.trim() : undefined;
   const referenceFiles = profile ? ((await library.references(profile.id, cwd))?.files ?? []) : [];
+  const skillNames = [...new Set([...role.skills, ...(input.workflowSkills ?? [])])];
+  let skills: string;
+  try {
+    skills = roleSkillsSection(await library.loadSkills(skillNames, cwd));
+  } catch (error) {
+    throw new WorkerPlanError(errorMessage(error));
+  }
   return [
     role.systemPrompt,
     handoff ?? "",
     DECISION_INSTRUCTIONS,
     toolRestrictionNote(role.tools, role.disallowedTools),
     profile ? referenceListNote(profile.id, referenceFiles) : "",
+    skills,
     tierInstructions(depth, childCanDelegate),
   ]
     .filter((part) => part.trim().length > 0)
@@ -210,7 +221,14 @@ export async function planWorker(input: {
     providerModel: `${config.provider}/${config.model}`,
     thinkingOptionId: config.thinkingOptionId,
     modeId: config.modeId,
-    systemPrompt: await buildSystemPrompt({ library, cwd, profile, depth, childCanDelegate }),
+    systemPrompt: await buildSystemPrompt({
+      library,
+      cwd,
+      profile,
+      depth,
+      childCanDelegate,
+      workflowSkills: attached?.skills,
+    }),
     prompt: buildPrompt({ request: { ...request, task }, attached, profile, childCanDelegate }),
     labels: {
       [UTRACODE_LABEL]: "worker",
