@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import { StyleSheet } from "react-native-unistyles";
-import type { UtracodeRunSummary } from "@alp/protocol/messages";
+import type { UtracodeMainMode, UtracodeRunSummary } from "@alp/protocol/messages";
+import { useHostFeature } from "@/runtime/host-features";
 import {
   SettingsCard,
   SettingsInput,
@@ -36,6 +37,18 @@ export function isWorkspaceOptedIn(
 ): boolean {
   const choice = workspaceChoice(workspace.metadata);
   return choice === "inherit" ? enabledByDefault : choice === "on";
+}
+
+/**
+ * The host's starting mode for a Main's UtraCode button, or undefined when the host cannot store one:
+ * an older host lacks the feature flag or the snapshot field.
+ * COMPAT(utracodeMainMode): added in v0.20.0, remove gate after 2027-06-08.
+ */
+export function hostMainModeChoice(
+  supported: boolean,
+  snapshotMode: UtracodeMainMode | undefined,
+): UtracodeMainMode | undefined {
+  return supported ? snapshotMode : undefined;
 }
 
 function useHostWorkspaces(serverId: string): WorkspaceDescriptor[] {
@@ -71,6 +84,21 @@ function UtracodeSectionBody({ serverId }: { serverId: string }) {
     (enabled: boolean) => apply.mutate({ op: "set_enabled_by_default", enabled }),
     [apply],
   );
+  const mainMode = hostMainModeChoice(
+    useHostFeature(serverId, "utracodeMainMode"),
+    snapshot.data?.mainMode,
+  );
+  const chooseMainMode = useCallback(
+    (mode: UtracodeMainMode) => apply.mutate({ op: "set_main_mode", mode }),
+    [apply],
+  );
+  const mainModeOptions = useMemo(
+    () => [
+      { value: "flexible" as const, label: t("mainMode.flexible") },
+      { value: "workflow-first" as const, label: t("mainMode.workflowFirst") },
+    ],
+    [t],
+  );
   return (
     <View testID="host-utracode">
       <SettingsSection title={t("section")}>
@@ -84,6 +112,17 @@ function UtracodeSectionBody({ serverId }: { serverId: string }) {
               onValueChange={toggleDefault}
               disabled={apply.isPending}
               testID="utracode-default"
+            />
+          )}
+          {mainMode === undefined ? null : (
+            <SettingsSelect
+              label={t("mainMode.label")}
+              hint={t("mainMode.hint")}
+              value={mainMode}
+              options={mainModeOptions}
+              onValueChange={chooseMainMode}
+              disabled={apply.isPending}
+              testID="utracode-main-mode"
             />
           )}
           {workspaces.length === 0 ? (

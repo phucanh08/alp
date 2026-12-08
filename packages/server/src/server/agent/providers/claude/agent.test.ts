@@ -517,7 +517,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
     }
   });
 
-  test("exposes Ultra Code on xhigh-capable Claude models", async () => {
+  test("offers no Ultra Code effort on any Claude model", async () => {
     const emptyConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), "alp-claude-models-empty-"));
     try {
       const client = new ClaudeAgentClient({
@@ -1327,10 +1327,7 @@ describe("ClaudeAgentSession features", () => {
         model: "claude-opus-4-8",
       }),
     ).resolves.toEqual({
-      controls: [
-        expect.objectContaining({ key: "fast_mode", type: "toggle" }),
-        expect.objectContaining({ key: "ultracode", type: "toggle" }),
-      ],
+      controls: [expect.objectContaining({ key: "fast_mode", type: "toggle" })],
       options: {},
     });
 
@@ -1341,10 +1338,7 @@ describe("ClaudeAgentSession features", () => {
         model: "claude-opus-4-8[1m]",
       }),
     ).resolves.toEqual({
-      controls: [
-        expect.objectContaining({ key: "fast_mode", type: "toggle" }),
-        expect.objectContaining({ key: "ultracode", type: "toggle" }),
-      ],
+      controls: [expect.objectContaining({ key: "fast_mode", type: "toggle" })],
       options: {},
     });
 
@@ -1355,10 +1349,7 @@ describe("ClaudeAgentSession features", () => {
         model: "claude-opus-4-8-20260101",
       }),
     ).resolves.toEqual({
-      controls: [
-        expect.objectContaining({ key: "fast_mode", type: "toggle" }),
-        expect.objectContaining({ key: "ultracode", type: "toggle" }),
-      ],
+      controls: [expect.objectContaining({ key: "fast_mode", type: "toggle" })],
       options: {},
     });
 
@@ -1369,10 +1360,7 @@ describe("ClaudeAgentSession features", () => {
         model: "claude-opus-5",
       }),
     ).resolves.toEqual({
-      controls: [
-        expect.objectContaining({ key: "fast_mode", type: "toggle" }),
-        expect.objectContaining({ key: "ultracode", type: "toggle" }),
-      ],
+      controls: [expect.objectContaining({ key: "fast_mode", type: "toggle" })],
       options: {},
     });
 
@@ -1383,7 +1371,7 @@ describe("ClaudeAgentSession features", () => {
         model: "openrouter/anthropic/claude-opus-4-8",
       }),
     ).resolves.toEqual({
-      controls: [expect.objectContaining({ key: "ultracode", type: "toggle" })],
+      controls: [],
       options: {},
     });
 
@@ -1394,7 +1382,7 @@ describe("ClaudeAgentSession features", () => {
         model: "claude-sonnet-5",
       }),
     ).resolves.toEqual({
-      controls: [expect.objectContaining({ key: "ultracode", type: "toggle" })],
+      controls: [],
       options: {},
     });
 
@@ -1545,7 +1533,7 @@ describe("ClaudeAgentSession features", () => {
     ]);
   });
 
-  test("maps Ultracode to xhigh effort and Claude ultracode settings", async () => {
+  test("runs the retired Ultra Code effort as xhigh and turns nothing else on", async () => {
     const { queryFactory } = createQueryMock();
     const client = new ClaudeAgentClient({
       logger,
@@ -1566,8 +1554,8 @@ describe("ClaudeAgentSession features", () => {
     expect(queryFactory.mock.calls[0]?.[0].options).toMatchObject({
       effort: "xhigh",
       thinking: { type: "adaptive", display: "summarized" },
-      settings: { ultracode: true },
     });
+    expect(queryFactory.mock.calls[0]?.[0].options.settings).not.toHaveProperty("ultracode");
 
     await session.close();
   });
@@ -1963,7 +1951,7 @@ describe("ClaudeAgentSession features", () => {
       turnId: expect.stringMatching(/^foreground-turn-/),
     });
 
-    await expect(session.setThinkingOption?.("ultracode")).resolves.toEqual({
+    await expect(session.setThinkingOption?.("max")).resolves.toEqual({
       type: "warning",
       message: "Thinking level applies next turn",
     });

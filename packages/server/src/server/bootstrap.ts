@@ -130,6 +130,7 @@ import {
   createSkillsLaunchPrompts,
   createUtracodeLaunchPrompts,
 } from "./utracode/launch-prompts.js";
+import { createUtracodeMainModeResolver } from "./utracode/main-mode.js";
 import {
   combineLaunchPrompts,
   createProjectMemoryLaunchPrompts,
@@ -1132,6 +1133,15 @@ async function assembleAlpDaemon({
         logger,
       }),
     ]),
+    resolveUtracodeMainMode: createUtracodeMainModeResolver({
+      library: utracodeLibrary,
+      workspaceMetadata: async ({ workspaceId, cwd }) => {
+        const id =
+          workspaceId ??
+          (cwd ? resolveWorkspaceIdForPath(cwd, await workspaceRegistry.listActive()) : null);
+        return id ? await workspaceRegistry.get(id) : null;
+      },
+    }),
     onWorkspaceStateMayHaveChanged: ({ cwd }) => {
       workspaceGitService.onWorkspaceStateMayHaveChanged(cwd);
     },

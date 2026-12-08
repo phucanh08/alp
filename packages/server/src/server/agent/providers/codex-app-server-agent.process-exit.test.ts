@@ -11,7 +11,6 @@ import type {
   AgentLaunchContext,
   AgentSession,
   AgentSessionConfig,
-  AgentStreamEvent,
 } from "../agent-sdk-types.js";
 import { CodexAppServerAgentClient, CodexAppServerAgentSession } from "./codex-app-server-agent.js";
 import {
@@ -20,87 +19,6 @@ import {
 } from "./codex/test-utils/fake-app-server.js";
 
 const logger = createTestLogger();
-
-interface PendingPlanLifecycle {
-  close(): Promise<void>;
-  crashDuringActiveTurn(): Promise<void>;
-  expectCanceledPlan(): void;
-}
-
-async function withPendingPlan(
-  runScenario: (plan: PendingPlanLifecycle) => Promise<void>,
-): Promise<void> {
-  const workdir = mkdtempSync(join(tmpdir(), "codex-plan-cancel-"));
-  const appServer = createFakeCodexAppServer();
-  const client = new ProcessExitCodexClient([appServer]);
-  const session = await client.createSession({
-    provider: "codex",
-    cwd: workdir,
-    modeId: "auto",
-    model: "gpt-5.4",
-    providerOptions: { plan_mode: true },
-  });
-  const events: AgentStreamEvent[] = [];
-  session.subscribe((event) => events.push(event));
-  try {
-    const run = session.run("make a plan");
-    await appServer.waitForTurnStart();
-    appServer.startsTurn({ threadId: "thread-1", turnId: "plan-turn" });
-    appServer.updatesPlan({ threadId: "thread-1", steps: ["Inspect README"] });
-    appServer.completeTurn();
-    await run;
-    const proposal = events.find(
-      (event) =>
-        event.type === "timeline" &&
-        event.item.type === "tool_call" &&
-        event.item.name === "plan_approval",
-    );
-    expect(proposal).toBeDefined();
-    const [request] = session.getPendingPermissions?.() ?? [];
-    expect(request).toBeDefined();
-    await runScenario({
-      close: () => session.close(),
-      async crashDuringActiveTurn() {
-        appServer.startsTurn({ threadId: "thread-1", turnId: "autonomous-turn" });
-        await expect
-          .poll(() => events.filter((event) => event.type === "turn_started").length)
-          .toBe(2);
-        appServer.child.emit("exit", 17, null);
-        await expect.poll(() => events.some((event) => event.type === "turn_failed")).toBe(true);
-      },
-      expectCanceledPlan() {
-        expect(session.getPendingPermissions?.()).toEqual([]);
-        expect(events).toContainEqual({
-          ...proposal,
-          item: expect.objectContaining({
-            type: "tool_call",
-            name: "plan_approval",
-            callId: request?.id,
-            status: "canceled",
-            detail: { type: "plan", text: "- Inspect README" },
-          }),
-        });
-      },
-    });
-  } finally {
-    await session.close();
-    rmSync(workdir, { recursive: true, force: true });
-  }
-}
-
-test("closing a session retains a canceled pending plan", async () => {
-  await withPendingPlan(async (plan) => {
-    await plan.close();
-    plan.expectCanceledPlan();
-  });
-});
-
-test("an active provider crash retains a canceled pending plan", async () => {
-  await withPendingPlan(async (plan) => {
-    await plan.crashDuringActiveTurn();
-    plan.expectCanceledPlan();
-  });
-});
 
 class ProcessExitCodexClient extends CodexAppServerAgentClient implements AgentClient {
   constructor(private readonly appServers: FakeCodexAppServer[]) {
@@ -498,78 +416,6 @@ test("provider permissions do not survive an unexpected exit and reconnect", asy
     expect(manager.getPendingPermissions(agent.id)).toEqual([]);
     replacementAppServer.completeTurn({ threadId: recoveredThreadId });
     await expect(recoveredRun).resolves.toMatchObject({ sessionId: "thread-1" });
-    expect(manager.getAgent(agent.id)?.lifecycle).toBe("idle");
-  } finally {
-    if (agentId && manager.getAgent(agentId)) {
-      await manager.closeAgent(agentId);
-    }
-    rmSync(workdir, { recursive: true, force: true });
-  }
-});
-
-test("idle provider exit preserves a synthetic plan approval across reconnect", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "codex-process-plan-exit-"));
-  const exitedAppServer = createFakeCodexAppServer();
-  const replacementAppServer = createFakeCodexAppServer();
-  const manager = new AgentManager({
-    clients: {
-      codex: new ProcessExitCodexClient([exitedAppServer, replacementAppServer]),
-    },
-    logger,
-  });
-  let agentId: string | null = null;
-
-  try {
-    const agent = await manager.createAgent(
-      {
-        provider: "codex",
-        cwd: workdir,
-        modeId: "auto",
-        model: "gpt-5.4",
-        providerOptions: { plan_mode: true },
-      },
-      undefined,
-      { workspaceId: undefined },
-    );
-    agentId = agent.id;
-
-    const planRun = manager.runAgent(agent.id, "make a plan");
-    const planTurnStart = await exitedAppServer.waitForTurnStart();
-    const planThreadId = String(planTurnStart.threadId);
-    exitedAppServer.startsTurn({ threadId: planThreadId, turnId: "plan-turn" });
-    exitedAppServer.updatesPlan({
-      threadId: planThreadId,
-      steps: ["Inspect the provider lifecycle", "Implement the fix"],
-    });
-    exitedAppServer.completeTurn({ threadId: planThreadId });
-    await expect(planRun).resolves.toMatchObject({ sessionId: "thread-1" });
-    const [planApproval] = manager.getPendingPermissions(agent.id);
-    expect(planApproval).toMatchObject({
-      name: "CodexPlanApproval",
-      kind: "plan",
-    });
-
-    exitedAppServer.child.emit("exit", 17, null);
-
-    await expect.poll(() => manager.getAgent(agent.id)?.lifecycle).toBe("idle");
-    expect(manager.getPendingPermissions(agent.id)).toEqual([planApproval]);
-    const approval = await manager.respondToPermission(agent.id, planApproval!.id, {
-      behavior: "allow",
-      selectedActionId: "implement",
-    });
-    expect(approval).toMatchObject({
-      followUpPrompt: expect.stringContaining("Implement the fix"),
-    });
-
-    const implementationRun = manager.runAgent(agent.id, approval!.followUpPrompt!);
-    const implementationTurnStart = await replacementAppServer.waitForTurnStart();
-    const implementationThreadId = String(implementationTurnStart.threadId);
-    replacementAppServer.startsTurn({
-      threadId: implementationThreadId,
-      turnId: "implementation-turn",
-    });
-    replacementAppServer.completeTurn({ threadId: implementationThreadId });
-    await expect(implementationRun).resolves.toMatchObject({ sessionId: "thread-1" });
     expect(manager.getAgent(agent.id)?.lifecycle).toBe("idle");
   } finally {
     if (agentId && manager.getAgent(agentId)) {

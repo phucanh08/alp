@@ -2741,6 +2741,8 @@ export class VoiceAssistantWebSocketServer {
         agentMessageQueue: true,
         // COMPAT(utracode): added in v0.19.1, remove gate after 2027-06-01.
         utracode: true,
+        // COMPAT(utracodeMainMode): added in v0.20.0, remove gate after 2027-06-08.
+        utracodeMainMode: true,
         // COMPAT(stableProjectIdentity): added in v0.1.109, remove gate after 2027-01-15.
         stableProjectIdentity: true,
         // COMPAT(workspaceScriptManagement): added in v0.1.105, remove gate after 2027-01-10.

@@ -3,15 +3,12 @@ import type { ProviderOptions } from "@alp/protocol/agent-types";
 
 // COMPAT(claudeUltracodeThinkingOption): added in v0.17.0, remove after 2027-05-18
 // once schedules stop writing the legacy effort and existing records have migrated.
+// The retired "Ultra Code" effort runs as `xhigh` and turns nothing else on.
 export function convertLegacyClaudeUltracode<
   T extends { provider: string; thinkingOptionId?: string; providerOptions?: ProviderOptions },
 >(config: T, adapter = config.provider): T {
   if (adapter !== "claude" || config.thinkingOptionId !== "ultracode") return config;
-  return {
-    ...config,
-    thinkingOptionId: "xhigh",
-    providerOptions: { ultracode: true, ...config.providerOptions },
-  };
+  return { ...config, thinkingOptionId: "xhigh" };
 }
 
 /**

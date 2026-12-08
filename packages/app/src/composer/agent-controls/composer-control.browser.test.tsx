@@ -169,7 +169,7 @@ describe("ComposerControls", () => {
 });
 
 const FAST_ON = { fast_mode: true };
-const ULTRACODE_ON = { ultracode: true };
+const UTRACODE_ON = { utracode_workflow_first: true };
 const ignoreOption = () => undefined;
 
 describe("provider option controls", () => {
@@ -188,7 +188,15 @@ describe("provider option controls", () => {
   }) {
     const optionControls = React.useMemo(
       () => ({
-        controls: [fastMode, { key: "ultracode", label: "Ultracode", type: "toggle" as const }],
+        controls: [
+          fastMode,
+          {
+            key: "utracode_workflow_first",
+            label: "UtraCode",
+            type: "toggle" as const,
+            icon: "workflow",
+          },
+        ],
         options,
         onSetOption,
       }),
@@ -217,7 +225,7 @@ describe("provider option controls", () => {
   });
 
   it("announces the state of a provider toggle with no custom tooltip", () => {
-    render(<OptionControls options={ULTRACODE_ON} onSetOption={ignoreOption} />);
-    expect(screen.getByRole("button", { name: "Ultracode: On" })).toBeDefined();
+    render(<OptionControls options={UTRACODE_ON} onSetOption={ignoreOption} />);
+    expect(screen.getByRole("button", { name: "UtraCode: On" })).toBeDefined();
   });
 });

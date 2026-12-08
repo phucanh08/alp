@@ -24,6 +24,7 @@ import {
 } from "./files.js";
 import { bundledCommandSources, bundledWorkflowScripts } from "./bundled.gen.js";
 import { parseCommandSource, type ResolvedSlashCommand } from "./commands.js";
+import { parseUtracodeMainMode, type UtracodeMainMode } from "./main-mode.js";
 import {
   parseSkillSource,
   SKILL_FILE,
@@ -519,6 +520,7 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
   async function readSettings(): Promise<{
     disabledProviders?: unknown;
     enabledByDefault?: unknown;
+    mainMode?: unknown;
   }> {
     try {
       const text = await readContainedFile(await hostRoot(), "settings.json");
@@ -542,6 +544,11 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     return (await readSettings()).enabledByDefault !== false;
   }
 
+  /** The mode a Main's UtraCode button starts in. Flexible unless the host chose otherwise. */
+  async function mainMode(): Promise<UtracodeMainMode> {
+    return parseUtracodeMainMode((await readSettings()).mainMode) ?? "flexible";
+  }
+
   return {
     resolveAgent,
     resolveGuide,
@@ -561,6 +568,7 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     projectRoot,
     disabledProviders,
     enabledByDefault,
+    mainMode,
     hostRoot,
   };
 }

@@ -206,7 +206,8 @@ describe("Command Center agent-control contributions", () => {
     const ids = contributions.map((contribution) => contribution.id);
     const groups = contributions.map((contribution) => contribution.group);
     expect(ids).toContain("switch-model");
-    expect(groups).toContain("plan-mode");
+    // An older host's Codex Plan toggle no longer makes a Plan group; it is retired.
+    expect(groups).not.toContain("plan-mode");
     expect(groups).not.toContain("modes");
   });
 
@@ -401,14 +402,18 @@ describe("Command Center agent-control contributions", () => {
     expect(selections).toEqual(["default"]);
   });
 
-  it("prefers the plan_mode feature and reads its canonical value", () => {
+  it("takes Plan from the planning mode, not an older host's plan_mode toggle", () => {
     const calls: [string, unknown][] = [];
+    const selections: string[] = [];
     const contributions = buildAgentControlContributions(
       makeSource({
         modes: {
           options: CLAUDE_MODES,
           selectedId: "default",
           defaultModeId: "default",
+          select: (modeId) => {
+            selections.push(modeId);
+          },
         },
         optionControls: {
           controls: [toggleControl("plan_mode", "list-todo")],
@@ -420,9 +425,10 @@ describe("Command Center agent-control contributions", () => {
       }),
     ).filter((contribution) => contribution.group === "plan-mode");
 
-    expect(contributions.map(selected)).toEqual([true, false]);
-    contributions[1].run?.();
-    expect(calls).toEqual([["plan_mode", false]]);
+    expect(contributions.map(selected)).toEqual([false, true]);
+    contributions[0].run?.();
+    expect(selections).toEqual(["plan"]);
+    expect(calls).toEqual([]);
   });
 
   it("publishes Fast only for an available toggle and ignores unrelated features", () => {

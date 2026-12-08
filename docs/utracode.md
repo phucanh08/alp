@@ -33,6 +33,25 @@ The tools are registered for every agent, and each call checks the opt-in and re
 
 Workers carry `paseo.utracode.depth` (1 to 3) and optionally `paseo.utracode.no-sub-workers`; those labels drive who may call `create_worker`. Tier 3, and any Worker created with `allowSubWorkers: false`, cannot.
 
+## Main mode
+
+A Main works in one of two modes, switched with the **UtraCode** button on its composer:
+
+- **Flexible** (off): small work (one file, one command, a short diff review) the Main does itself or hands to one Worker without a workflow.
+- **Workflow first** (on): every repo task goes through a workflow, small ones too. `run_workflow` for a matching script, `create_worker` with a guide workflow, `create_workflow_maker` when unsure, and a Worker without a workflow only when nothing fits, said so in the report. The Main edits no files and answers only questions and short exchanges; UI/UX work that needs constant feedback stays with the user.
+
+The rules of each mode live only in `MAIN_MODE_RULES` (`prompts.ts`). `MAIN_INSTRUCTIONS`, which the `create_worker` description also carries, states neither, so it fits both.
+
+Who gets the button: a Main in a workspace where UtraCode is on (`resolveTier` gives `main`), the composer of a draft in such a workspace too. Workers, the Bot (it keeps the flexible text) and agents where UtraCode is off get none (`createUtracodeMainModeResolver`).
+
+The value belongs to the daemon:
+
+- The control is the toggle `utracode_workflow_first`. `AgentManager` adds it to the agent's controls and options on the wire only (`agent-projections.ts`); it is never stored with the provider's controls, never passed to `applyOptions` or `createSession`, so no provider validates or rejects it.
+- The user's choice is stored as the label `paseo.utracode.mode` (`flexible` or `workflow-first`). Labels persist with the record, and agents cannot write `paseo.*`; `create_agent` and `update_agent` also refuse the key in `features`. A draft's value becomes the label at create.
+- Without the label the mode comes from workspace metadata `utracodeMainMode`, then the host `settings.json` `mainMode`, then `flexible`. It is resolved when a session opens, so a changed default reaches a Main the next time it opens.
+
+The system prompt is fixed when a session opens, so a change must reach the running session another way. Providers have no shared per-turn hidden context, so after the button moves the next user message gets a note ahead of its text (`mainModeChangeNote`) naming the new mode and its rules (`session.ts`, `takeUtracodeModeNote`). Agent-to-agent messages never take it, and toggling back before the next message sends none. The note is left out of the request a retried `messageId` is compared against. A session that opens after the change gets the mode in its launch prompt instead.
+
 ## Layers
 
 The project layer, then the host directory, then the bundled assets. The first layer that has the item wins, and a malformed item in a higher layer is an error, not a fallback.
@@ -95,6 +114,7 @@ A skill is a set of instructions for one kind of task that both the user and the
 `packages/app/src/utracode/` renders one section on the host settings page, gated by `useHostFeature(serverId, "utracode")`.
 
 - **Default and opt-in:** one switch for the host default (`set_enabled_by_default`; shown only when the snapshot carries `enabledByDefault`, so an older host keeps per-workspace opt-in) and one choice per workspace: host default, On or Off. The choice patches `workspace.metadata.utracode` (`true`, `false`, or `null` to inherit) through `workspace.metadata.update`. Both writes invalidate the cached slash command lists so composers update at once; another client's change is picked up only when its cache goes stale (10 minutes) or the composer remounts.
+- **Main mode default** writes `mainMode` to the host `settings.json` (op `set_main_mode`), the mode a Main's UtraCode button starts in ([Main mode](#main-mode)). It shows only when `server_info.features.utracodeMainMode` is set and the snapshot carries `mainMode`. A per-workspace override (`utracodeMainMode` metadata) has no UI yet.
 - **Providers** write `disabledProviders` to the host `settings.json` (`utracode.library.apply_change`, op `set_disabled_providers`).
 - **Library** lists agents, workflows and scripts with their layer, then commands and skills (read only, from the snapshot's optional `commands` and `skills`, so an older host shows none). Editing a project or bundled entry saves a host copy that overrides it; deleting a host copy restores the bundled one. A host copy keeps the agent's or workflow's `skills`. The app never writes the project layer; only the agent tools do.
 - **Runs** poll `utracode.runs.list` every 4 seconds for the chosen workspace. A run that ended asking for a decision shows its questions and an answer box; resume sends the answer as `decisions`. Run rows link to the caller and the last Worker.
@@ -103,7 +123,7 @@ The strings live in a separate `utracode` i18n namespace and ship in English onl
 
 ## Session prompts
 
-`AgentManager` takes a `launchPrompts` callback (`utracode/launch-prompts.ts`) that runs on every interactive session open, so no plugin hook is involved. An opted-in Main gets `MAIN_INSTRUCTIONS`; every UtraCode tier gets the disabled-provider notice built from `settings.json`. Workers keep their tier text in the system prompt `create_worker` built.
+`AgentManager` takes a `launchPrompts` callback (`utracode/launch-prompts.ts`) that runs on every interactive session open, so no plugin hook is involved. An opted-in Main gets `MAIN_INSTRUCTIONS` and the text of its current [mode](#main-mode); every UtraCode tier gets the disabled-provider notice built from `settings.json`. Workers keep their tier text in the system prompt `create_worker` built.
 
 ## The old plugin
 

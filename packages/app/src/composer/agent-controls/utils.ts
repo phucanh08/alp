@@ -3,8 +3,8 @@ import { i18n } from "@/i18n/i18next";
 import { formatThinkingOptionLabel } from "@/agent-controls/labels";
 import {
   FAST_MODE_FEATURE_ID,
-  PLAN_MODE_FEATURE_ID,
   SPEED_FEATURE_ID,
+  UTRACODE_MODE_FEATURE_ID,
 } from "@/agent-controls/policy";
 
 export type ExplainedAgentControl = "mode" | "model" | "thinking";
@@ -48,10 +48,8 @@ export function getFeatureHighlightColor(featureId: string): FeatureHighlightCol
       return "yellow";
     case "auto_accept":
       return "green";
-    case "ultracode":
+    case UTRACODE_MODE_FEATURE_ID:
       return "purple";
-    case PLAN_MODE_FEATURE_ID:
-      return "blue";
     default:
       return "default";
   }

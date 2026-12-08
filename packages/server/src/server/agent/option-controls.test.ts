@@ -1,5 +1,25 @@
 import { describe, expect, test } from "vitest";
-import { convertLegacyOptions, foldHookFeatureValues } from "./option-controls.js";
+import {
+  convertLegacyClaudeUltracode,
+  convertLegacyOptions,
+  foldHookFeatureValues,
+} from "./option-controls.js";
+
+describe("convertLegacyClaudeUltracode", () => {
+  test("runs the retired Ultra Code effort as xhigh without turning anything on", () => {
+    expect(
+      convertLegacyClaudeUltracode({
+        provider: "claude",
+        thinkingOptionId: "ultracode",
+        providerOptions: { fast_mode: true },
+      }),
+    ).toEqual({
+      provider: "claude",
+      thinkingOptionId: "xhigh",
+      providerOptions: { fast_mode: true },
+    });
+  });
+});
 
 describe("convertLegacyOptions rejects a malformed Codex fast_mode", () => {
   test.each(["false", 1, {}])("%j", (value) => {

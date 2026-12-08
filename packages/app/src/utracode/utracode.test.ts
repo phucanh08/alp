@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decisionQuestions, isWorkspaceOptedIn } from "./index";
+import { decisionQuestions, hostMainModeChoice, isWorkspaceOptedIn } from "./index";
 import { draftToChange } from "./entry-sheet";
 import { workspaceChoice, workspaceChoicePatch } from "./use-utracode";
 
@@ -21,6 +21,13 @@ describe("utracode app helpers", () => {
     expect(workspaceChoice({ utracode: false })).toBe("off");
     expect(workspaceChoice({ utracode: "yes" })).toBe("inherit");
     expect(workspaceChoice(undefined)).toBe("inherit");
+  });
+
+  it("offers the host's UtraCode button default only when the host can store it", () => {
+    expect(hostMainModeChoice(true, "workflow-first")).toBe("workflow-first");
+    expect(hostMainModeChoice(true, "flexible")).toBe("flexible");
+    expect(hostMainModeChoice(false, "workflow-first")).toBeUndefined();
+    expect(hostMainModeChoice(true, undefined)).toBeUndefined();
   });
 
   it("extracts decision questions from strings and objects", () => {

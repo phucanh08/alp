@@ -203,6 +203,22 @@ describe("UtraCode library admin", () => {
     expect(await library.enabledByDefault()).toBe(true);
   });
 
+  it("stores the host's starting mode for a Main's UtraCode button, flexible until set", async () => {
+    const { admin, library } = setup();
+    expect(await library.mainMode()).toBe("flexible");
+    await admin.apply({ op: "set_enabled_by_default", enabled: false }, repo);
+    await admin.apply({ op: "set_main_mode", mode: "workflow-first" }, repo);
+    expect(await library.mainMode()).toBe("workflow-first");
+    expect(await library.enabledByDefault()).toBe(false);
+    await expect(
+      // @ts-expect-error: a client can still send a value outside the schema.
+      admin.apply({ op: "set_main_mode", mode: "fast" }, repo),
+    ).rejects.toThrow("flexible or workflow-first");
+    expect(await library.mainMode()).toBe("workflow-first");
+    await admin.apply({ op: "set_main_mode", mode: "flexible" }, repo);
+    expect(await library.mainMode()).toBe("flexible");
+  });
+
   it("keeps writing to the legacy plugin-data directory while it is the host layer", async () => {
     await mkdir(path.join(home, "plugin-data", "utracode"), { recursive: true });
     await writeFile(

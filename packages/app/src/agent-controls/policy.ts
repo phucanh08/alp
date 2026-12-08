@@ -1,6 +1,7 @@
 import type { AgentMode } from "@alp/protocol/agent-types";
 
-export const PLAN_MODE_FEATURE_ID = "plan_mode";
+/** The UtraCode button a UtraCode Main gets from the daemon; on means workflow-first. */
+export const UTRACODE_MODE_FEATURE_ID = "utracode_workflow_first";
 export const FAST_MODE_FEATURE_ID = "fast_mode";
 export const SPEED_FEATURE_ID = "service_tier";
 

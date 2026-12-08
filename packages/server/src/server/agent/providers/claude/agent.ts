@@ -51,12 +51,10 @@ import {
 import {
   CLAUDE_DISABLED_THINKING_OPTION_ID,
   CLAUDE_MCP_SERVERS_VIA_INITIALIZE_MIN_VERSION,
-  CLAUDE_ULTRACODE_THINKING_OPTION_ID,
-  claudeManifestModelSupportsUltracode,
+  CLAUDE_LEGACY_ULTRACODE_THINKING_OPTION_ID,
   parseClaudeCodeVersion,
   resolveClaudeDisabledThinkingForModel,
   supportsClaudeMcpServersViaInitialize,
-  supportsIndependentClaudeUltracode,
 } from "./model-manifest.js";
 import { expandTilde } from "../../../../utils/path.js";
 import { parsePartialJsonObject } from "./partial-json.js";
@@ -526,16 +524,33 @@ interface ClaudeAgentSessionOptions {
   logger: Logger;
   queryFactory?: ClaudeQueryFactory;
   resolveBinary: () => Promise<string>;
-  independentUltracode: boolean;
   checkMcpServersLaunchVersion: (launch: ClaudeLaunchVersionProbe) => Promise<void>;
   rewindSdk?: ClaudeRewindSdk;
 }
 
 type ClaudeThinkingEffort = "low" | "medium" | "high" | "xhigh" | "max";
-type ClaudeThinkingOption =
-  | ClaudeThinkingEffort
-  | typeof CLAUDE_DISABLED_THINKING_OPTION_ID
-  | typeof CLAUDE_ULTRACODE_THINKING_OPTION_ID;
+type ClaudeThinkingOption = ClaudeThinkingEffort | typeof CLAUDE_DISABLED_THINKING_OPTION_ID;
+
+/**
+ * COMPAT(claudeUltracodeThinkingOption): added in v0.17.0, remove after 2027-05-18.
+ * The retired "Ultra Code" effort runs as `xhigh`; it turns nothing else on.
+ */
+function normalizeLegacyClaudeThinkingOption<T extends string | null | undefined>(
+  value: T,
+): T | "xhigh" {
+  return value === CLAUDE_LEGACY_ULTRACODE_THINKING_OPTION_ID ? "xhigh" : value;
+}
+
+/**
+ * COMPAT(claudeUltracodeToggle): added in v0.20.0, remove after 2027-06-08.
+ * The Ultracode toggle is gone: UtraCode's own button replaced it. Records and older apps can still
+ * carry `ultracode`; it is dropped, so the agent runs as if it were off.
+ */
+function withoutLegacyUltracode(options: ProviderOptions): ProviderOptions {
+  if (!("ultracode" in options)) return options;
+  const { ultracode: _ultracode, ...rest } = options;
+  return rest;
+}
 
 function resolvePathEnvKey(): "Path" | "PATH" | null {
   if (process.env["Path"] !== undefined) return "Path";
@@ -592,11 +607,7 @@ function isClaudeThinkingEffort(value: string | null | undefined): value is Clau
 }
 
 function isClaudeThinkingOption(value: string | null | undefined): value is ClaudeThinkingOption {
-  return (
-    value === CLAUDE_DISABLED_THINKING_OPTION_ID ||
-    value === CLAUDE_ULTRACODE_THINKING_OPTION_ID ||
-    isClaudeThinkingEffort(value)
-  );
+  return value === CLAUDE_DISABLED_THINKING_OPTION_ID || isClaudeThinkingEffort(value);
 }
 
 function assertClaudeThinkingOptionSupported(
@@ -1800,7 +1811,6 @@ export class ClaudeAgentClient implements AgentClient {
   private readonly resolveLaunchVersion: (
     launch: ClaudeLaunchVersionProbe,
   ) => Promise<string | null>;
-  private version: Promise<string | undefined> | undefined;
   private readonly lookupLatestRelease: LatestReleaseLookup;
   private readonly rewindSdk: ClaudeRewindSdk;
   private readonly scheduleImportDescriptors = createImportDescriptorScheduler(
@@ -1856,7 +1866,6 @@ export class ClaudeAgentClient implements AgentClient {
       logger: this.logger,
       queryFactory: this.queryFactory,
       resolveBinary: this.resolveBinary,
-      independentUltracode: await this.supportsIndependentUltracode(),
       checkMcpServersLaunchVersion: (launch) => this.checkMcpServersLaunchVersion(launch),
       rewindSdk: this.rewindSdk,
     });
@@ -1888,7 +1897,6 @@ export class ClaudeAgentClient implements AgentClient {
       logger: this.logger,
       queryFactory: this.queryFactory,
       resolveBinary: this.resolveBinary,
-      independentUltracode: await this.supportsIndependentUltracode(),
       checkMcpServersLaunchVersion: (launch) => this.checkMcpServersLaunchVersion(launch),
       rewindSdk: this.rewindSdk,
     });
@@ -1919,7 +1927,6 @@ export class ClaudeAgentClient implements AgentClient {
     } catch (error) {
       this.logger.warn({ err: error }, "Failed to resolve Claude Code version for model catalog");
     }
-    this.version = Promise.resolve(claudeCodeVersion);
     const env = this.buildProviderEnv();
     let discoveredModelIds = new Set<string>();
     let incomplete = false;
@@ -1983,17 +1990,9 @@ export class ClaudeAgentClient implements AgentClient {
 
   async listControls(config: AgentSessionConfig): Promise<AgentDraftControls> {
     return {
-      controls: buildClaudeControls(
-        this.assertConfig(config).model,
-        await this.supportsIndependentUltracode(),
-      ),
-      options: config.providerOptions ?? {},
+      controls: buildClaudeControls(this.assertConfig(config).model),
+      options: withoutLegacyUltracode(config.providerOptions ?? {}),
     };
-  }
-
-  private async supportsIndependentUltracode(): Promise<boolean> {
-    this.version ??= this.resolveVersion().catch(() => undefined);
-    return supportsIndependentClaudeUltracode(await this.version);
   }
 
   private async checkMcpServersLaunchVersion(launch: ClaudeLaunchVersionProbe): Promise<void> {
@@ -2605,7 +2604,6 @@ class ClaudeAgentSession implements AgentSession {
   private readonly logger: Logger;
   private readonly queryFactory?: ClaudeQueryFactory;
   private readonly resolveBinary: () => Promise<string>;
-  private readonly independentUltracode: boolean;
   private readonly checkMcpServersLaunchVersion: ClaudeAgentSessionOptions["checkMcpServersLaunchVersion"];
   private query: Query | null = null;
   private readonly runtimeSafety = new ClaudeRuntimeSafety();
@@ -2747,7 +2745,6 @@ class ClaudeAgentSession implements AgentSession {
     this.logger = options.logger.child({ agentId: this.agentId });
     this.queryFactory = options.queryFactory;
     this.resolveBinary = options.resolveBinary;
-    this.independentUltracode = options.independentUltracode;
     this.checkMcpServersLaunchVersion = options.checkMcpServersLaunchVersion;
     this.rewindSdk = options.rewindSdk ?? realClaudeRewindSdk;
     this.contextUsage = new ClaudeContextUsageState(
@@ -2786,15 +2783,10 @@ class ClaudeAgentSession implements AgentSession {
       this.config.providerOptions = { ...config.providerOptions, fast_mode: false };
       this.openOptionsPatch = { fast_mode: false };
     }
-    // COMPAT(claudeUltracodeThinkingOption): added in v0.17.0, remove after 2027-05-18.
-    // Direct adapter callers can still pass the combined choice.
-    if (
-      this.independentUltracode &&
-      config.thinkingOptionId === CLAUDE_ULTRACODE_THINKING_OPTION_ID &&
-      config.providerOptions.ultracode === undefined
-    ) {
-      this.config.providerOptions = { ...config.providerOptions, ultracode: true };
-      this.openOptionsPatch.ultracode = true;
+    this.config.thinkingOptionId = normalizeLegacyClaudeThinkingOption(config.thinkingOptionId);
+    if ("ultracode" in this.config.providerOptions) {
+      this.config.providerOptions = withoutLegacyUltracode(this.config.providerOptions);
+      this.openOptionsPatch.ultracode = null;
     }
   }
 
@@ -2803,28 +2795,18 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   get controls(): AgentOptionControl[] {
-    return buildClaudeControls(this.config.model, this.independentUltracode);
+    return buildClaudeControls(this.config.model);
   }
 
   async getRuntimeInfo(): Promise<AgentRuntimeInfo> {
     if (this.cachedRuntimeInfo) {
       return { ...this.cachedRuntimeInfo };
     }
-    // COMPAT(claudeUltracodeThinkingOption): added in v0.17.0, remove after 2027-05-18.
     const info: AgentRuntimeInfo = {
       provider: "claude",
       sessionId: this.claudeSessionId,
       model: this.lastOptionsModel ?? this.config.model ?? null,
       modeId: this.currentMode ?? null,
-      ...(this.independentUltracode &&
-      this.config.thinkingOptionId === CLAUDE_ULTRACODE_THINKING_OPTION_ID
-        ? { thinkingOptionId: "xhigh" }
-        : {}),
-      ...(!this.independentUltracode &&
-      this.config.thinkingOptionId === "xhigh" &&
-      this.config.providerOptions.ultracode === true
-        ? { thinkingOptionId: CLAUDE_ULTRACODE_THINKING_OPTION_ID }
-        : {}),
       ...(this.lastRuntimeModel
         ? {
             extra: {
@@ -3135,14 +3117,9 @@ class ClaudeAgentSession implements AgentSession {
     const normalizedModelId =
       typeof modelId === "string" && modelId.trim().length > 0 ? modelId.trim() : null;
     const activeQuery = await this.ensureQuery();
-    const previousUltracode = this.resolveUltracodeSetting();
     await activeQuery.setModel(normalizedModelId ?? undefined);
     this.config.model = normalizedModelId ?? undefined;
     this.reconcileThinkingOptionForModel(normalizedModelId);
-    const ultracode = this.resolveUltracodeSetting();
-    if (previousUltracode !== ultracode && this.config.providerOptions.ultracode !== undefined) {
-      await activeQuery.applyFlagSettings({ ultracode: ultracode ?? false });
-    }
     if (this.config.providerOptions.fast_mode) {
       const supported = claudeModelSupportsFastMode(this.config.model);
       await activeQuery.applyFlagSettings({ fastMode: supported });
@@ -3192,7 +3169,7 @@ class ClaudeAgentSession implements AgentSession {
   async setThinkingOption(thinkingOptionId: string | null): Promise<void | AgentProviderNotice> {
     const normalizedThinkingOptionId =
       typeof thinkingOptionId === "string" && thinkingOptionId.trim().length > 0
-        ? thinkingOptionId
+        ? normalizeLegacyClaudeThinkingOption(thinkingOptionId)
         : null;
 
     const previousThinkingOptionId = this.config.thinkingOptionId;
@@ -3201,26 +3178,10 @@ class ClaudeAgentSession implements AgentSession {
     } else if (isClaudeThinkingOption(normalizedThinkingOptionId)) {
       assertClaudeThinkingOptionSupported(this.config.model, normalizedThinkingOptionId);
       this.config.thinkingOptionId = normalizedThinkingOptionId;
-      if (
-        normalizedThinkingOptionId === CLAUDE_ULTRACODE_THINKING_OPTION_ID &&
-        this.config.providerOptions.ultracode !== true
-      ) {
-        this.config.providerOptions = { ...this.config.providerOptions, ultracode: true };
-        this.pushEvent({ type: "options_changed", provider: "claude", patch: { ultracode: true } });
-      }
     } else {
       throw new Error(`Unknown thinking option: ${normalizedThinkingOptionId}`);
     }
     this.cachedRuntimeInfo = null;
-    if (
-      !this.independentUltracode &&
-      normalizedThinkingOptionId !== CLAUDE_ULTRACODE_THINKING_OPTION_ID &&
-      this.config.providerOptions.ultracode === true
-    ) {
-      this.config.providerOptions = { ...this.config.providerOptions, ultracode: false };
-      this.pushEvent({ type: "options_changed", provider: "claude", patch: { ultracode: false } });
-      this.queryRestartNeeded = true;
-    }
     if (!(await this.applyEffortToRunningQuery(previousThinkingOptionId))) {
       this.queryRestartNeeded = true;
     }
@@ -3231,26 +3192,19 @@ class ClaudeAgentSession implements AgentSession {
 
   // A move between two effort levels changes only the effort, which a running Claude process
   // takes through flag settings, so the process and its background work stay. Switching thinking
-  // off, to ultracode or back to the default changes how the query is launched, so it still
+  // off or back to the default changes how the query is launched, so it still
   // restarts the query. The recorded option feeds every later launch either way.
   private async applyEffortToRunningQuery(
     previousThinkingOptionId: string | undefined,
   ): Promise<boolean> {
     const effort = this.config.thinkingOptionId;
-    const previousEffort =
-      this.independentUltracode && previousThinkingOptionId === CLAUDE_ULTRACODE_THINKING_OPTION_ID
-        ? "xhigh"
-        : previousThinkingOptionId;
+    const previousEffort = previousThinkingOptionId;
     if (!this.query || this.queryRestartNeeded) return false;
     if (!isClaudeThinkingEffort(previousEffort) || !isClaudeThinkingEffort(effort)) {
       return false;
     }
     try {
-      const ultracode = this.resolveUltracodeSetting();
-      await this.query.applyFlagSettings({
-        effortLevel: effort,
-        ...(ultracode === undefined ? {} : { ultracode }),
-      });
+      await this.query.applyFlagSettings({ effortLevel: effort });
       return true;
     } catch (error) {
       this.logger.warn({ err: error, effort }, "Claude did not take a live effort change");
@@ -3258,14 +3212,15 @@ class ClaudeAgentSession implements AgentSession {
     }
   }
 
-  async applyOptions(options: ProviderOptions): Promise<void> {
+  async applyOptions(requested: ProviderOptions): Promise<void> {
+    const options = withoutLegacyUltracode(requested);
     // Replacing a started query ends background work, so only flag settings can change live.
     if (this.query || this.queryStarting) {
       assertChangesAreLive({
         provider: "claude",
         patch: options,
         current: this.config.providerOptions,
-        live: ["fast_mode", "ultracode"],
+        live: ["fast_mode"],
       });
     }
     const providerOptions =
@@ -3281,32 +3236,12 @@ class ClaudeAgentSession implements AgentSession {
     }
     const fastModeChanged =
       (providerOptions.fast_mode === true) !== (this.config.providerOptions.fast_mode === true);
-    const ultracodeChanged = providerOptions.ultracode !== this.config.providerOptions.ultracode;
-    if (ultracodeChanged) this.assertUltracodeChangeSupported(providerOptions.ultracode);
-    if (fastModeChanged || ultracodeChanged) {
-      await this.query?.applyFlagSettings({
-        ...(fastModeChanged ? { fastMode: providerOptions.fast_mode === true } : {}),
-        ...(ultracodeChanged ? { ultracode: providerOptions.ultracode ?? false } : {}),
-      });
+    if (fastModeChanged) {
+      await this.query?.applyFlagSettings({ fastMode: providerOptions.fast_mode === true });
       this.cachedRuntimeInfo = null;
     }
     // Held until the runtime accepts, so a rejected change is retried instead of skipped.
     this.config.providerOptions = providerOptions;
-  }
-
-  private assertUltracodeChangeSupported(value: boolean | undefined): void {
-    if (!this.independentUltracode) {
-      throw new Error("The Ultracode toggle requires Claude Code 2.1.284 or later");
-    }
-    if (this.query && value === undefined) {
-      // The SDK treats null as Off, so a running process cannot restore inherited settings.
-      throw new Error("Close the agent to reset Ultracode to Claude's default");
-    }
-    if (value === true && !claudeManifestModelSupportsUltracode(this.config.model)) {
-      throw new Error(
-        `Claude Ultracode is not available for model '${this.config.model ?? "default"}'`,
-      );
-    }
   }
 
   getPendingPermissions(): AgentPermissionRequest[] {
@@ -4144,12 +4079,8 @@ class ClaudeAgentSession implements AgentSession {
     });
 
     const fastMode = this.resolveFastModeSetting();
-    const ultracode = this.independentUltracode ? this.resolveUltracodeSetting() : undefined;
-    if (fastMode !== null || ultracode !== undefined) {
-      await query.applyFlagSettings({
-        ...(fastMode === null ? {} : { fastMode }),
-        ...(ultracode === undefined ? {} : { ultracode }),
-      });
+    if (fastMode !== null) {
+      await query.applyFlagSettings({ fastMode });
     }
     // Do not kick off background control-plane queries here. Methods like
     // supportedCommands()/setPermissionMode() may execute immediately after
@@ -4216,12 +4147,6 @@ class ClaudeAgentSession implements AgentSession {
     if (thinkingOptionId === CLAUDE_DISABLED_THINKING_OPTION_ID) {
       return { thinking: { type: "disabled" }, effort: undefined };
     }
-    if (thinkingOptionId === CLAUDE_ULTRACODE_THINKING_OPTION_ID) {
-      return {
-        thinking: { type: "adaptive", display: "summarized" },
-        effort: "xhigh",
-      };
-    }
     if (thinkingOptionId && isClaudeThinkingEffort(thinkingOptionId)) {
       return {
         thinking: { type: "adaptive", display: "summarized" },
@@ -4268,11 +4193,7 @@ class ClaudeAgentSession implements AgentSession {
   private async buildOptions(permissionMode: PermissionMode): Promise<ClaudeOptions> {
     const { thinking, effort } = this.resolveThinkingConfig();
     const appendedSystemPrompt = this.buildAppendedSystemPrompt();
-    const {
-      fast_mode: _fastMode,
-      ultracode: _ultracode,
-      ...sdkProviderOptions
-    } = this.config.providerOptions;
+    const { fast_mode: _fastMode, ...sdkProviderOptions } = this.config.providerOptions;
     const providerOptions = applyClaudeToolPolicy(sdkProviderOptions, this.config.toolPolicy);
     const settingsOptions = await this.buildSettingsOptions(providerOptions);
     const sdkEnv = this.harnessEnvironment;
@@ -4374,16 +4295,14 @@ class ClaudeAgentSession implements AgentSession {
     providerOptions: ClaudeProviderOptions,
   ): Promise<Pick<ClaudeOptions, "settings" | "extraArgs"> | Record<string, never>> {
     const fastMode = this.resolveFastModeSetting();
-    const ultracode = this.resolveUltracodeSetting();
     // Internal agents do daemon work such as naming a branch, so the user's and
     // project's hooks must not run for them.
     const disableAllHooks = this.config.internal === true;
-    if (fastMode === null && ultracode === undefined && !disableAllHooks) {
+    if (fastMode === null && !disableAllHooks) {
       return {};
     }
     const updates = {
       ...(fastMode === null ? {} : { fastMode }),
-      ...(ultracode === undefined ? {} : { ultracode }),
       ...(disableAllHooks ? { disableAllHooks: true } : {}),
     };
     // The SDK replaces extraArgs.settings with Options.settings, so a user's
@@ -4397,18 +4316,6 @@ class ClaudeAgentSession implements AgentSession {
       extraArgs,
       settings: { ...cliSettings, ...providerOptions.settings, ...updates },
     };
-  }
-
-  private resolveUltracodeSetting(): boolean | undefined {
-    const ultracode = this.config.providerOptions.ultracode;
-    if (!this.independentUltracode) {
-      return this.config.thinkingOptionId === CLAUDE_ULTRACODE_THINKING_OPTION_ID
-        ? true
-        : ultracode && this.config.thinkingOptionId === "xhigh";
-    }
-    if (ultracode === undefined) return undefined;
-    if (this.config.thinkingOptionId === CLAUDE_ULTRACODE_THINKING_OPTION_ID) return ultracode;
-    return ultracode && claudeManifestModelSupportsUltracode(this.config.model);
   }
 
   private resolveFastModeSetting(): boolean | null {

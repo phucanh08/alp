@@ -13,7 +13,6 @@ import {
   AgentTurnStartCanceledError,
   getAgentStreamEventTurnId,
   type AgentCreateConfigUnattendedInput,
-  type AgentPermissionAction,
   type AgentCapabilityFlags,
   type AgentClient,
   type AgentCreateSessionOptions,
@@ -231,8 +230,6 @@ const CODEX_TOOL_THREAD_ITEM_TYPES = new Set([
   "subAgentActivity",
 ]);
 const CODEX_CONTEXT_COMPACTION_TYPE = "contextCompaction";
-const CODEX_PLAN_IMPLEMENTATION_PROMPT_PREFIX =
-  "The user approved the plan. Implement it now. Do not restate or revise the plan unless blocked.";
 
 // Codex 0.156.0 first forwards Flex without a matching entry in the model catalog.
 const CODEX_UNADVERTISED_FLEX_MIN_VERSION: readonly [number, number, number] = [0, 156, 0];
@@ -1281,52 +1278,23 @@ function mapCodexStreamRetryToStatusLine(
   return { ...base, status: outcome.status, error: null };
 }
 
-function buildPlanPermissionActions(options?: {
-  includeResumeAction?: boolean;
-  resumeLabel?: string;
-}): AgentPermissionAction[] {
-  const actions: AgentPermissionAction[] = [
-    {
-      id: "dismiss",
-      label: "Dismiss",
-      behavior: "deny",
-      variant: "danger",
-      intent: "dismiss",
-    },
-    {
-      id: "implement",
-      label: "Implement",
-      behavior: "allow",
-      variant: "primary",
-      intent: "implement",
-    },
-  ];
-
-  if (options?.includeResumeAction && options.resumeLabel) {
-    actions.push({
-      id: "implement_resume",
-      label: options.resumeLabel,
-      behavior: "allow",
-      variant: "secondary",
-      intent: "implement_resume",
-    });
-  }
-
-  return actions;
+/**
+ * COMPAT(codexPlanModeToggle): added in v0.20.0, remove after 2027-06-08.
+ * The Plan toggle is gone: UtraCode's own button replaced it. Records and older apps can still
+ * carry `plan_mode`; it is dropped, so the agent runs as if it were off.
+ */
+function droppedLegacyPlanMode(
+  options: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  return options && "plan_mode" in options ? { plan_mode: null } : {};
 }
 
-function buildCodexPlanImplementationPrompt(planText: string): string {
-  const normalizedPlan = normalizePlanMarkdown(planText);
-  if (!normalizedPlan) {
-    return `${CODEX_PLAN_IMPLEMENTATION_PROMPT_PREFIX} Make the required code changes and verify them.`;
-  }
-
-  return [
-    CODEX_PLAN_IMPLEMENTATION_PROMPT_PREFIX,
-    "Approved plan:",
-    normalizedPlan,
-    "Carry out the work, make the necessary code changes, and verify the result.",
-  ].join("\n\n");
+function withoutLegacyPlanMode<T extends Record<string, unknown>>(
+  options: T,
+): Omit<T, "plan_mode"> {
+  if (!("plan_mode" in options)) return options;
+  const { plan_mode: _planMode, ...rest } = options;
+  return rest;
 }
 
 interface CodexQuestionOption {
@@ -3809,9 +3777,8 @@ function resolveCodexParentSubagentId(
 
 interface CodexPendingPermissionHandler {
   resolve: (value: unknown) => void;
-  kind: "command" | "file" | "question" | "mcp_elicitation" | "plan";
+  kind: "command" | "file" | "question" | "mcp_elicitation";
   questions?: CodexQuestionPrompt[];
-  plan?: { text: string; turnId: string | undefined };
 }
 
 interface ConsumedRootCompaction {
@@ -3868,7 +3835,6 @@ export class CodexAppServerAgentSession implements AgentSession {
   private requestedServiceTier: string | null = null;
   private speedModels: CodexModel[] = [];
   private supportsUnadvertisedFlex = false;
-  private planModeEnabled = false;
   // History read by rewind or an archived resume, held until streamHistory consumes it.
   private stagedHistory: CodexThreadHistory | null = null;
   // Collects provider subagent events emitted while a thread history read rebuilds routes.
@@ -3917,7 +3883,6 @@ export class CodexAppServerAgentSession implements AgentSession {
   private warnedInvalidNotificationPayloads = new Set<string>();
   private warnedIncompleteEditToolCallIds = new Set<string>();
   private latestUsage: AgentUsage | undefined;
-  private latestPlanResult: { callId: string; text: string; turnId: string | null } | null = null;
   private readonly userMessageTurnIndexes = new Map<string, number>();
   private readonly userMessageTurnIds: string[] = [];
   private readonly userMessageProviderTurnIds = new Map<string, string>();
@@ -3997,8 +3962,11 @@ export class CodexAppServerAgentSession implements AgentSession {
     }
     this.hasWorkflowModeOverride = config.modeId !== undefined;
     this.currentMode = config.modeId ?? DEFAULT_CODEX_MODE_ID;
-    this.providerOptions =
-      validateProviderOptions("codex", CodexProviderOptionsSchema, config.providerOptions) ?? {};
+    this.providerOptions = withoutLegacyPlanMode(
+      validateProviderOptions("codex", CodexProviderOptionsSchema, config.providerOptions) ?? {},
+    );
+    // The record drops the retired key too, so a reopened agent does not carry it on.
+    this.openOptionsPatch = droppedLegacyPlanMode(config.providerOptions);
     this.config = config;
     this.instructionSnapshot = new CodexInstructionSnapshot(
       composeAgentSystemPrompt(config),
@@ -4009,7 +3977,6 @@ export class CodexAppServerAgentSession implements AgentSession {
     this.codexHome = deps.codexHome ?? resolveCodexHomeDir(process.env);
     this.config.thinkingOptionId = normalizeCodexThinkingOptionId(this.config.thinkingOptionId);
     this.requestedServiceTier = readCodexServiceTier(this.providerOptions);
-    this.planModeEnabled = this.providerOptions.plan_mode === true;
 
     if (this.resumeHandle?.sessionId) {
       this.currentThreadId = this.resumeHandle.sessionId;
@@ -4025,10 +3992,7 @@ export class CodexAppServerAgentSession implements AgentSession {
   }
 
   get controls(): AgentOptionControl[] {
-    return buildCodexControls({
-      serviceTiers: this.offeredServiceTiers(),
-      planModeAvailable: this.hasPlanCollaborationMode(),
-    });
+    return buildCodexControls({ serviceTiers: this.offeredServiceTiers() });
   }
 
   async connect(): Promise<void> {
@@ -4203,7 +4167,7 @@ export class CodexAppServerAgentSession implements AgentSession {
     this.background.stop();
     this.runningShellTurnIds.clear();
     const hasActiveRootTurn = this.activeForegroundTurnId !== null || this.currentTurnId !== null;
-    this.clearPendingPermissions({ preservePlanApprovals: !hasActiveRootTurn });
+    this.clearPendingPermissions();
     if (hasActiveRootTurn) {
       this.settleStreamRetry({ status: "failed", error: error.message });
       this.emitEvent({
@@ -4285,7 +4249,7 @@ export class CodexAppServerAgentSession implements AgentSession {
     }
   }
 
-  private findCollaborationMode(target: "code" | "plan"): {
+  private findCodeCollaborationMode(): {
     name: string;
     mode?: string | null;
     model?: string | null;
@@ -4295,10 +4259,6 @@ export class CodexAppServerAgentSession implements AgentSession {
     if (this.collaborationModes.length === 0) return null;
     const findByName = (predicate: (name: string) => boolean) =>
       this.collaborationModes.find((entry) => predicate(entry.name.toLowerCase()));
-
-    if (target === "plan") {
-      return findByName((name) => name.includes("plan") || name.includes("read")) ?? null;
-    }
 
     return (
       findByName((name) => name.includes("auto") || name.includes("code")) ??
@@ -4311,18 +4271,12 @@ export class CodexAppServerAgentSession implements AgentSession {
     );
   }
 
-  private hasPlanCollaborationMode(): boolean {
-    return this.findCollaborationMode("plan") !== null;
-  }
-
   private resolveCollaborationMode(): {
     mode: string;
     settings: Record<string, unknown>;
     name: string;
   } | null {
-    const match =
-      this.findCollaborationMode(this.planModeEnabled ? "plan" : "code") ??
-      this.restoredCollaborationMode;
+    const match = this.findCodeCollaborationMode() ?? this.restoredCollaborationMode;
     if (!match) return null;
 
     const settings: Record<string, unknown> = {};
@@ -4384,79 +4338,6 @@ export class CodexAppServerAgentSession implements AgentSession {
       return tiers.find((tier) => tier.name.toLowerCase() === "fast")?.id ?? null;
     }
     return tiers.some((tier) => tier.id === requested) ? requested : null;
-  }
-
-  private rememberPlanResult(item: ToolCallTimelineItem): void {
-    if (item.detail.type !== "plan") {
-      return;
-    }
-
-    this.latestPlanResult = {
-      callId: item.callId,
-      text: item.detail.text,
-      turnId: this.currentTurnId,
-    };
-  }
-
-  private emitSyntheticPlanApprovalRequest(planText: string): void {
-    this.dismissPendingPlanApprovals("Superseded by a newer plan");
-
-    const requestId = `permission-${randomUUID()}`;
-    const request: AgentPermissionRequest = {
-      id: requestId,
-      provider: CODEX_PROVIDER,
-      name: "CodexPlanApproval",
-      kind: "plan",
-      title: "Plan",
-      description: "Review the proposed plan before implementation starts.",
-      input: { plan: planText },
-      actions: buildPlanPermissionActions(),
-      metadata: {
-        planText,
-        source: "codex_plan_approval",
-      },
-    };
-
-    this.pendingPermissions.set(requestId, request);
-    this.pendingPermissionHandlers.set(requestId, {
-      resolve: () => undefined,
-      kind: "plan",
-      plan: { text: planText, turnId: this.activeForegroundTurnId ?? undefined },
-    });
-    // Reserve the proposal's place before a later prompt can resolve it.
-    this.emitEvent({
-      type: "timeline",
-      provider: CODEX_PROVIDER,
-      item: {
-        type: "tool_call",
-        callId: requestId,
-        name: "plan_approval",
-        status: "running",
-        error: null,
-        detail: { type: "plan", text: planText },
-      },
-    });
-    this.emitEvent({ type: "permission_requested", provider: CODEX_PROVIDER, request });
-  }
-
-  /**
-   * Prepare the session for plan implementation by disabling plan mode
-   * and returning the implementation prompt. The caller is responsible for
-   * starting the turn through the normal streamAgent path.
-   */
-  private preparePlanImplementation(params: { planText?: unknown }): string {
-    const planText =
-      typeof params.planText === "string" ? normalizePlanMarkdown(params.planText) : "";
-
-    this.setPlanMode(false);
-    // The user left plan mode; their options follow so controls and reopened sessions agree.
-    this.emitEvent({
-      type: "options_changed",
-      provider: CODEX_PROVIDER,
-      patch: { plan_mode: false },
-    });
-
-    return buildCodexPlanImplementationPrompt(planText);
   }
 
   private registerRequestHandlers(): void {
@@ -4710,14 +4591,6 @@ export class CodexAppServerAgentSession implements AgentSession {
     }
     if (typeof thread?.reasoningEffort === "string") {
       this.config.thinkingOptionId ??= normalizeCodexThinkingOptionId(thread.reasoningEffort);
-    }
-
-    const mode = this.restoredCollaborationMode?.mode;
-    if (mode === "plan" || mode === "default") {
-      const planMode = mode === "plan";
-      this.providerOptions = { ...this.providerOptions, plan_mode: planMode };
-      this.openOptionsPatch = { ...this.openOptionsPatch, plan_mode: planMode };
-      this.setPlanMode(planMode);
     }
   }
 
@@ -4976,8 +4849,6 @@ export class CodexAppServerAgentSession implements AgentSession {
       cancelRequested: false,
     };
     this.pendingForegroundStart = pendingStart;
-
-    this.dismissPendingPlanApprovals("Dismissed by a new prompt");
 
     try {
       await this.pendingNotifications;
@@ -5335,13 +5206,14 @@ export class CodexAppServerAgentSession implements AgentSession {
   }
 
   /** Applies only the options the patch sets; the rest of the running options stay as they are. */
-  async applyOptions(options: ProviderOptions): Promise<Record<string, unknown>> {
+  async applyOptions(patch: ProviderOptions): Promise<Record<string, unknown>> {
+    const options = withoutLegacyPlanMode(patch);
     // The approval policy and sandbox are sent when the thread starts, not with each turn.
     assertChangesAreLive({
       provider: "codex",
       patch: options,
       current: this.providerOptions,
-      live: ["service_tier", "plan_mode"],
+      live: ["service_tier"],
     });
     const valid =
       validateProviderOptions(
@@ -5362,7 +5234,6 @@ export class CodexAppServerAgentSession implements AgentSession {
     }
     this.providerOptions = { ...valid, ...(accepted ? { service_tier: accepted } : {}) };
     this.requestedServiceTier = accepted || null;
-    if ("plan_mode" in options) this.setPlanMode(options.plan_mode === true);
     this.cachedRuntimeInfo = null;
     // The catalog may name the tier differently from the request (`fast` is the Fast tier's id).
     const tier = this.serviceTier;
@@ -5374,13 +5245,6 @@ export class CodexAppServerAgentSession implements AgentSession {
     const tiers = this.offeredServiceTiers();
     const namesFast = tier === "fast" && tiers.some((entry) => entry.name.toLowerCase() === "fast");
     return namesFast || tiers.some((entry) => entry.id === tier);
-  }
-
-  private setPlanMode(enabled: boolean): void {
-    if (this.planModeEnabled === enabled) return;
-    this.planModeEnabled = enabled;
-    this.refreshResolvedCollaborationMode();
-    this.cachedRuntimeInfo = null;
   }
 
   getPendingPermissions(): AgentPermissionRequest[] {
@@ -5399,10 +5263,6 @@ export class CodexAppServerAgentSession implements AgentSession {
       throw new Error(`No pending Codex app-server permission request with id '${requestId}'`);
     }
     const pendingRequest = this.pendingPermissions.get(requestId) ?? null;
-
-    if (pending.kind === "plan") {
-      return this.handlePlanPermissionResponse({ requestId, response, pending, pendingRequest });
-    }
 
     this.pendingPermissionHandlers.delete(requestId);
     this.pendingPermissions.delete(requestId);
@@ -5524,37 +5384,6 @@ export class CodexAppServerAgentSession implements AgentSession {
     return undefined;
   }
 
-  private handlePlanPermissionResponse(params: {
-    requestId: string;
-    response: AgentPermissionResponse;
-    pending: CodexPendingPermissionHandler;
-    pendingRequest: AgentPermissionRequest | null;
-  }): AgentPermissionResult | void {
-    const { requestId, response, pending, pendingRequest } = params;
-    let followUpPrompt: string | undefined;
-    if (response.behavior === "allow") {
-      followUpPrompt = this.preparePlanImplementation({
-        planText: pending.plan?.text ?? pendingRequest?.metadata?.planText,
-      });
-    }
-
-    this.resolvePlanPermission(requestId, response);
-    if (followUpPrompt) {
-      this.pendingLiteralFollowUpPrompt = followUpPrompt;
-      return { followUpPrompt };
-    }
-  }
-
-  private dismissPendingPlanApprovals(message: string): void {
-    const requestIds = Array.from(this.pendingPermissionHandlers)
-      .filter(([, pending]) => pending.kind === "plan")
-      .map(([requestId]) => requestId);
-
-    for (const requestId of requestIds) {
-      this.resolvePlanPermission(requestId, { behavior: "deny", message });
-    }
-  }
-
   private async clearPendingPermissionsForSteer(): Promise<void> {
     const requestIds = Array.from(this.pendingPermissionHandlers.keys());
     for (const requestId of requestIds) {
@@ -5562,42 +5391,6 @@ export class CodexAppServerAgentSession implements AgentSession {
       await this.respondToPermission(requestId, {
         behavior: "deny",
         message: "The user answered with a message instead of approving. Their message follows.",
-      });
-    }
-  }
-
-  private resolvePlanPermission(requestId: string, resolution: AgentPermissionResponse): void {
-    this.recordPlanOutcome(requestId, resolution.behavior === "allow" ? "approved" : "rejected");
-    this.pendingPermissionHandlers.delete(requestId);
-    this.pendingPermissions.delete(requestId);
-    this.resolvedPermissionRequests.add(requestId);
-    this.emitEvent({
-      type: "permission_resolved",
-      provider: CODEX_PROVIDER,
-      requestId,
-      resolution,
-    });
-  }
-
-  private recordPlanOutcome(
-    requestId: string,
-    outcome: "approved" | "rejected" | "canceled",
-  ): void {
-    const plan = this.pendingPermissionHandlers.get(requestId)?.plan;
-    if (plan) {
-      this.emitEvent({
-        type: "timeline",
-        provider: CODEX_PROVIDER,
-        turnId: plan.turnId,
-        item: {
-          type: "tool_call",
-          callId: requestId,
-          name: "plan_approval",
-          status: outcome === "canceled" ? "canceled" : "completed",
-          error: null,
-          detail: { type: "plan", text: plan.text },
-          metadata: outcome === "canceled" ? {} : { approved: outcome === "approved" },
-        },
       });
     }
   }
@@ -5995,14 +5788,8 @@ export class CodexAppServerAgentSession implements AgentSession {
     this.currentThreadId = null;
   }
 
-  private clearPendingPermissions(options?: { preservePlanApprovals?: boolean }): void {
+  private clearPendingPermissions(): void {
     for (const [requestId, pending] of this.pendingPermissionHandlers) {
-      if (options?.preservePlanApprovals && pending.kind === "plan") {
-        continue;
-      }
-      if (pending.kind === "plan") {
-        this.recordPlanOutcome(requestId, "canceled");
-      }
       pending.resolve({ decision: "cancel" });
       this.pendingPermissionHandlers.delete(requestId);
       this.pendingPermissions.delete(requestId);
@@ -6303,7 +6090,7 @@ export class CodexAppServerAgentSession implements AgentSession {
 
   private buildCodexInnerConfig(): Record<string, unknown> | null {
     const innerConfig: Record<string, unknown> = {};
-    const { service_tier: _tier, plan_mode: _plan, ...codexConfig } = this.providerOptions;
+    const { service_tier: _tier, ...codexConfig } = this.providerOptions;
     Object.assign(innerConfig, codexConfig);
     if (this.deps.customCodexConfig) {
       Object.assign(innerConfig, this.deps.customCodexConfig);
@@ -7227,9 +7014,6 @@ export class CodexAppServerAgentSession implements AgentSession {
       this.emitEvent({ type: "turn_canceled", provider: CODEX_PROVIDER, reason: "interrupted" });
     } else {
       this.settleStreamRetry({ status: "completed" });
-      if (this.planModeEnabled && this.latestPlanResult?.text) {
-        this.emitSyntheticPlanApprovalRequest(this.latestPlanResult.text);
-      }
       this.emitEvent({
         type: "turn_completed",
         provider: CODEX_PROVIDER,
@@ -7293,7 +7077,6 @@ export class CodexAppServerAgentSession implements AgentSession {
   }
 
   private resetTurnTrackingState(): void {
-    this.latestPlanResult = null;
     this.emittedItemStartedIds.clear();
     this.emittedItemCompletedIds.clear();
     this.emittedProviderSubagentUserMessageKeys.clear();
@@ -7342,29 +7125,11 @@ export class CodexAppServerAgentSession implements AgentSession {
   private handlePlanUpdatedNotification(
     parsed: Extract<ParsedCodexNotification, { kind: "plan_updated" }>,
   ): void {
-    if (!this.planModeEnabled) {
-      this.emitEvent({
-        type: "timeline",
-        provider: CODEX_PROVIDER,
-        item: mapCodexPlanUpdateToTodo(parsed.plan),
-      });
-      return;
-    }
-    const timelineItem = mapCodexPlanToToolCall({
-      callId: `plan:${this.currentTurnId ?? this.currentThreadId ?? "current"}`,
-      text: planStepsToMarkdown(
-        parsed.plan.map((entry) => ({
-          step: entry.step ?? "",
-          status: entry.status ?? "pending",
-        })),
-      ),
+    this.emitEvent({
+      type: "timeline",
+      provider: CODEX_PROVIDER,
+      item: mapCodexPlanUpdateToTodo(parsed.plan),
     });
-    if (timelineItem) {
-      this.rememberPlanResult(timelineItem);
-      // Older Codex app-server builds reported Plan-mode proposals through
-      // turn/plan/updated. Retain that compatibility path only while Plan mode is active.
-      return;
-    }
   }
 
   private handleTokenUsageUpdatedNotification(
@@ -7762,14 +7527,6 @@ export class CodexAppServerAgentSession implements AgentSession {
     }
     this.applyBufferedDeltaTextToTimelineItem(timelineItem, itemId);
     if (timelineItem.type === "tool_call") {
-      if (timelineItem.detail.type === "plan") {
-        this.rememberPlanResult(timelineItem);
-        // Codex can surface plans both as turn/plan updates and as completed
-        // thread items. In plan mode, approval owns the visible plan card.
-        if (this.planModeEnabled) {
-          return;
-        }
-      }
       this.warnOnIncompleteEditToolCall(timelineItem, "item_completed", parsed.item);
     }
     this.emitEvent({ type: "timeline", provider: CODEX_PROVIDER, item: timelineItem });

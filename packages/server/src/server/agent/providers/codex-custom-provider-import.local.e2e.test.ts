@@ -241,7 +241,7 @@ async function seedNativePlanThread(cwd: string, env: NodeJS.ProcessEnv): Promis
   }
 }
 
-test("import preserves the Codex thread model, reasoning effort, and Plan mode", async () => {
+test("import preserves the Codex thread model and reasoning effort, and leaves Plan mode", async () => {
   const artifacts = fileURLToPath(new URL("../../../../../../.artifacts/", import.meta.url));
   mkdirSync(artifacts, { recursive: true });
   const cwd = mkdtempSync(path.join(artifacts, "codex-import-settings-"));
@@ -277,21 +277,14 @@ test("import preserves the Codex thread model, reasoning effort, and Plan mode",
       expect(await client.waitForFinish(agent.id, 30_000)).toMatchObject({ status: "idle" });
       expect(endpoint.requestCount()).toBeGreaterThan(previousRequests);
       expect(endpoint.lastRequest()).toMatchObject(expectedRequest);
+      // The Plan toggle is retired, so a thread left in Plan mode continues in the default mode.
       expect(agent).toMatchObject({
         model: "gpt-5.4",
         thinkingOptionId: "high",
-        runtimeInfo: { extra: { collaborationMode: "Plan" } },
-        options: { plan_mode: true, service_tier: "default" },
+        runtimeInfo: { extra: { collaborationMode: "Default" } },
+        options: { service_tier: "default" },
       });
-      await client.setAgentOptions(agent.id, { plan_mode: false });
-      expect(await client.fetchAgent(agent.id)).toMatchObject({
-        agent: {
-          model: "gpt-5.4",
-          thinkingOptionId: "high",
-          runtimeInfo: { extra: { collaborationMode: "Default" } },
-          options: { plan_mode: false, service_tier: "default" },
-        },
-      });
+      expect(agent.options).not.toHaveProperty("plan_mode");
     } finally {
       await client.close();
       await daemon.close();

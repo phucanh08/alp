@@ -25,6 +25,7 @@ export function createUtracodeSessionApi(input: {
         entries: await admin.summaries(cwd),
         disabledProviders: await library.disabledProviders(),
         enabledByDefault: await library.enabledByDefault(),
+        mainMode: await library.mainMode(),
         hostRoot: await library.hostRoot(),
         commands: commands.map((entry) =>
           entry.status === "ok"
