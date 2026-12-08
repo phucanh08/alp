@@ -8,6 +8,7 @@ import type { BuiltInToolName } from "../agent/tools/tool-metadata.js";
 import { AGENT_MODES } from "./definitions.js";
 import { createLibraryAdmin, LibraryChangeError } from "./library-admin.js";
 import { PROJECT_LIBRARY_DIRECTORY, type UtracodeLibrary } from "./library.js";
+import { markCommandConflicts, SKILL_FILE } from "./skills.js";
 import { resolveTier, type UtracodeTier } from "./opt-in.js";
 import { MAIN_INSTRUCTIONS } from "./prompts.js";
 import {
@@ -184,6 +185,73 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
       } catch (error) {
         return failure(
           `Could not read the references. ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    },
+  );
+
+  registerTool(
+    "read_project_skill",
+    {
+      title: "Read skill",
+      description: `Read a skill: its ${SKILL_FILE} instructions, or one of its files. Skills live in ${PROJECT_LIBRARY_DIRECTORY}/skills at the project root and in the host's skills directory. Omit name to list them; omit file to read the instructions and list the skill's files.`,
+      inputSchema: {
+        name: z.string().trim().min(1).optional().describe("Skill name. Omit to list skills."),
+        file: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe(`Path of a file inside the skill directory. Omit to read ${SKILL_FILE}.`),
+      },
+    },
+    async ({ name, file }: { name?: string; file?: string }) => {
+      const enabled = await enabledCaller();
+      if (!enabled) return failure(NOT_ENABLED);
+      const { cwd } = enabled.caller;
+      try {
+        const skills = markCommandConflicts(
+          await library.listSkills(cwd),
+          await library.listCommands(cwd),
+        );
+        if (name === undefined) {
+          if (!skills.length) return success("There are no skills here.");
+          return success(
+            skills
+              .map((skill) =>
+                skill.status === "ok"
+                  ? `- ${skill.name} [${skill.source === "repo" ? "project" : skill.source}] — ${skill.description}`
+                  : `- ${skill.name} — cannot be used: ${skill.problem}`,
+              )
+              .join("\n"),
+          );
+        }
+        const listed = skills.find((skill) => skill.name === name);
+        if (listed?.status === "invalid") {
+          return failure(`Skill ${name} cannot be used: ${listed.problem}`);
+        }
+        const found = await library.loadSkill(name, cwd);
+        if (!found) return failure(`There is no skill ${name}. Call without name to list them.`);
+        if (file === undefined || file === SKILL_FILE) {
+          const others = found.files.filter((entry) => entry !== SKILL_FILE);
+          return success(
+            [
+              `Skill ${name}. Skill directory: ${found.dir}`,
+              found.skill.body,
+              ...(others.length
+                ? [`Files in this skill:\n${others.map((entry) => `- ${entry}`).join("\n")}`]
+                : []),
+            ].join("\n\n"),
+            { name, dir: found.dir, files: found.files },
+          );
+        }
+        const text = await library.readSkillFile(name, file, cwd);
+        return text === undefined
+          ? failure(`Skill ${name} has no file "${file}". Its files: ${found.files.join(", ")}.`)
+          : success(text);
+      } catch (error) {
+        return failure(
+          `Could not read the skill. ${error instanceof Error ? error.message : String(error)}`,
         );
       }
     },

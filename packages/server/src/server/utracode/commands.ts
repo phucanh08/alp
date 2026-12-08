@@ -20,7 +20,7 @@ export interface SlashCommandListing {
   name: string;
   description: string;
   argumentHint: string;
-  kind: "command";
+  kind: "command" | "skill";
 }
 
 function text(value: unknown): string {

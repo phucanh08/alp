@@ -4,8 +4,11 @@ import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
 import {
   commandListing,
   expandSlashCommand,
+  parseSlashInvocation,
   type ResolvedSlashCommand,
+  type SlashCommandListing,
 } from "./utracode/commands.js";
+import type { SkillEntry } from "./utracode/skills.js";
 import { resolveTier } from "./utracode/opt-in.js";
 import { type WorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import type { AgentMessageBehavior, AgentMessageDelivery } from "./agent/agent-messages/index.js";
@@ -6130,7 +6133,7 @@ export class Session {
           : null;
 
       if (agent) {
-        const native = commandListing(await this.utracodeCommandsForAgent(agent));
+        const native = slashListing(await this.utracodeSlashCatalogForAgent(agent));
         const listProvider = agent.session?.listCommands?.bind(agent.session);
         const provider = listProvider
           ? await this.providerCommandsOrEmpty(listProvider, { agentId })
@@ -6160,7 +6163,7 @@ export class Session {
             : {}),
         };
 
-        const native = commandListing(await this.utracodeCommandsForDirectory(sessionConfig.cwd));
+        const native = slashListing(await this.utracodeSlashCatalogForDirectory(sessionConfig.cwd));
         const provider = await this.providerCommandsOrEmpty(
           () => this.agentManager.listDraftCommands(sessionConfig),
           { agentId, draftConfig },
@@ -10281,25 +10284,25 @@ export class Session {
   }
 
   /**
-   * Slash commands (`.alp/commands`, host, bundled) are offered to every agent where UtraCode is on:
-   * Main and Workers alike, since only the user fires them. Off for a workspace or host that turned
-   * UtraCode off.
+   * Slash commands (`.alp/commands`, host, bundled) and skills (`.alp/skills`, host) are offered to
+   * every agent where UtraCode is on: Main and Workers alike, since only the user fires a command.
+   * Off for a workspace or host that turned UtraCode off.
    */
-  private async utracodeCommandsForAgent(agent: {
+  private async utracodeSlashCatalogForAgent(agent: {
     cwd: string;
     labels?: Record<string, string>;
     workspaceId?: string;
-  }): Promise<ResolvedSlashCommand[]> {
+  }): Promise<SlashCatalog> {
     const record = agent.workspaceId ? await this.workspaceRegistry.get(agent.workspaceId) : null;
     const tier = resolveTier({
       labels: agent.labels,
       workspaceMetadata: record?.metadata,
       enabledByDefault: await this.utracodeEnabledByDefault(),
     });
-    return tier.kind === "off" ? [] : this.loadSlashCommands(agent.cwd);
+    return tier.kind === "off" ? EMPTY_SLASH_CATALOG : this.loadSlashCatalog(agent.cwd);
   }
 
-  private async utracodeCommandsForDirectory(cwd: string): Promise<ResolvedSlashCommand[]> {
+  private async utracodeSlashCatalogForDirectory(cwd: string): Promise<SlashCatalog> {
     const records = await this.workspaceRegistry.listActive();
     const wanted = resolvePath(cwd);
     const record = records.find((candidate) => resolvePath(candidate.cwd) === wanted);
@@ -10308,18 +10311,24 @@ export class Session {
       workspaceMetadata: record?.metadata,
       enabledByDefault: await this.utracodeEnabledByDefault(),
     });
-    return tier.kind === "off" ? [] : this.loadSlashCommands(cwd);
+    return tier.kind === "off" ? EMPTY_SLASH_CATALOG : this.loadSlashCatalog(cwd);
   }
 
-  /** A command directory that cannot be read hides the daemon's commands, never the provider's. */
-  private async loadSlashCommands(cwd: string): Promise<ResolvedSlashCommand[]> {
-    if (!this.utracode) return [];
-    try {
-      return await this.utracode.commands(cwd);
-    } catch (error) {
-      this.sessionLogger.warn({ err: error, cwd }, "Failed to read slash commands");
-      return [];
-    }
+  /** A directory that cannot be read hides the daemon's commands and skills, never the provider's. */
+  private async loadSlashCatalog(cwd: string): Promise<SlashCatalog> {
+    const api = this.utracode;
+    if (!api) return EMPTY_SLASH_CATALOG;
+    const [commands, skills] = await Promise.all([
+      api.commands(cwd).catch((error: unknown) => {
+        this.sessionLogger.warn({ err: error, cwd }, "Failed to read slash commands");
+        return [];
+      }),
+      api.skills(cwd).catch((error: unknown) => {
+        this.sessionLogger.warn({ err: error, cwd }, "Failed to read skills");
+        return [];
+      }),
+    ]);
+    return { cwd, commands, skills };
   }
 
   /** A provider that cannot list commands must not hide the daemon's own commands. */
@@ -10336,17 +10345,25 @@ export class Session {
   }
 
   /**
-   * A user message that is exactly one of the agent's slash commands becomes its prompt. Commands
-   * are the user's alone: agent-to-agent messages and agents where UtraCode is off keep the text.
+   * A user message that is exactly one of the agent's slash commands becomes its prompt, and `/skill`
+   * becomes the request plus the skill's instructions. A command wins over a skill of the same name.
+   * Agent-to-agent messages and agents where UtraCode is off keep the text.
    */
   private async expandUtracodeSlashCommand(
     agentId: string,
     msg: { text: string; sourceAgentId?: string },
   ): Promise<string> {
-    if (msg.sourceAgentId || !msg.text.trimStart().startsWith("/")) return msg.text;
+    if (msg.sourceAgentId) return msg.text;
+    const invocation = parseSlashInvocation(msg.text);
+    if (!invocation) return msg.text;
     const agent = this.agentManager.getAgent(agentId);
     if (!agent) return msg.text;
-    return expandSlashCommand(msg.text, await this.utracodeCommandsForAgent(agent)) ?? msg.text;
+    const catalog = await this.utracodeSlashCatalogForAgent(agent);
+    const command = expandSlashCommand(msg.text, catalog.commands);
+    if (command !== null) return command;
+    const skill = catalog.skills.find((entry) => entry.name === invocation.name);
+    if (skill?.status !== "ok" || !this.utracode) return msg.text;
+    return (await this.utracode.renderSkill(skill.name, invocation.args, catalog.cwd)) ?? msg.text;
   }
 
   private async handleSendAgentMessageRequest(
@@ -11032,6 +11049,26 @@ function createTunnelSession(options: SessionOptions, session: Session): TunnelS
 
 function hostSource(options: SessionOptions): string {
   return options.sourceId ?? "owner";
+}
+
+interface SlashCatalog {
+  cwd: string;
+  commands: ResolvedSlashCommand[];
+  skills: SkillEntry[];
+}
+
+const EMPTY_SLASH_CATALOG: SlashCatalog = { cwd: "", commands: [], skills: [] };
+
+/** Commands, then usable skills. A skill that shares a command's name is left out: `/name` is the command. */
+function slashListing(catalog: SlashCatalog): SlashCommandListing[] {
+  return [
+    ...commandListing(catalog.commands),
+    ...catalog.skills.flatMap((skill): SlashCommandListing[] =>
+      skill.status === "ok"
+        ? [{ name: skill.name, description: skill.description, argumentHint: "", kind: "skill" }]
+        : [],
+    ),
+  ];
 }
 
 /**
