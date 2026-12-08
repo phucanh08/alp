@@ -1,6 +1,8 @@
 # Commands và skills trong `.alp/`, Bot là một project
 
-Ngày 2026-12-08. Đã chốt với anh, chưa code. Nối tiếp `plans/20261208-project-library-in-alp.md`.
+Ngày 2026-12-08. Đã chốt với anh. Nối tiếp `plans/20261208-project-library-in-alp.md`.
+
+Trạng thái: giai đoạn 1 (`35bf42e6b`), 2 (`f44592eb1`) và 3 đã xong. Giai đoạn 4 chưa làm.
 
 ## Đã chốt
 

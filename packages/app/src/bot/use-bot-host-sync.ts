@@ -6,6 +6,7 @@ import { findBotAgent } from "./bot-agent";
 import { resolveBotDirectoryByHost } from "./bot-workspace-filter";
 import { pickBotHost } from "./bot-host";
 import { syncBotProfile, type BotMemoryClient } from "./bot-host-memory";
+import { botMemoryLayoutForHost } from "./bot-memory-layout";
 import { shouldRefreshBotMemory } from "./bot-memory-refresh";
 import { BOT_DIRECTORY_NAME, ensureBotDirectory, type BotAgentClient } from "./start-bot-agent";
 
@@ -28,6 +29,7 @@ async function loadBotProfile(target: string, client: HostClient): Promise<void>
     client: client as BotMemoryClient,
     directory,
     local: { name: local.name, icon: local.icon, iconDecided: local.iconDecided },
+    layout: botMemoryLayoutForHost(target),
   });
   if (result.source === "host") useBotProfileStore.getState().applyHostProfile(result.profile);
 }

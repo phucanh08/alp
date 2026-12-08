@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
-import { isBotAgentMetadata } from "../agent/bot-tool-policy.js";
+import { isBotAgentMetadata, usesBotProjectMemory } from "../agent/bot-tool-policy.js";
+import { migrateLegacyBotMemory } from "./bot-migration.js";
 import type { ProjectRegistry, WorkspaceRegistry } from "../workspace-registry.js";
 import {
   buildProjectMemoryPrompt,
@@ -40,8 +41,10 @@ export function combineLaunchPrompts(sources: readonly LaunchPromptSource[]): La
 
 /**
  * Appends the project memory index to every interactive agent opened in a project workspace. A
- * memory that fails to load is reported to the agent instead of blocking its launch. The Bot is
- * skipped: it keeps its own memory in ~/alp-bot and its hidden workspace is not a user project.
+ * memory that fails to load is reported to the agent instead of blocking its launch. The Bot's
+ * directory counts as a project: its memory is `.alp/memory` there, always on, and its old
+ * root-level memory is moved in on first launch. A Bot from an older app (no layout tag) keeps the
+ * old layout and gets nothing here.
  */
 export function createProjectMemoryLaunchPrompts(deps: {
   workspaces: Pick<WorkspaceRegistry, "get">;
@@ -52,16 +55,19 @@ export function createProjectMemoryLaunchPrompts(deps: {
 }): LaunchPromptSource {
   return async function projectMemoryLaunchPrompts(input) {
     if (input.purpose !== "interactive" || !input.workspaceId) return null;
-    if (isBotAgentMetadata(input.metadata)) return null;
+    const isBot = isBotAgentMetadata(input.metadata);
+    if (isBot && !usesBotProjectMemory(input.metadata)) return null;
     const location = await resolveProjectMemoryLocation({
       workspaceId: input.workspaceId,
       labels: input.labels,
       enabledByDefault: await deps.enabledByDefault().catch(() => true),
       workspaces: deps.workspaces,
       projects: deps.projects,
+      alwaysOn: isBot,
     });
     if (!location) return null;
     try {
+      if (isBot) await migrateLegacyBotMemory(location);
       const snapshot = await readProjectMemorySnapshot(location);
       return { prompts: [buildProjectMemoryPrompt(location, snapshot)], supersedes: [] };
     } catch (error) {

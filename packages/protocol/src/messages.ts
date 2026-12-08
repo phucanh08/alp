@@ -4629,6 +4629,9 @@ export const ServerInfoStatusPayloadSchema = z
         workspacePinning: z.boolean().optional(),
         // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
         botAutonomy: z.boolean().optional(),
+        // COMPAT(botProjectMemory): added in v0.20.0, remove gate after the next stable release.
+        // The Bot's memory lives in `.alp/memory` of its directory when the Bot is tagged for it.
+        botProjectMemory: z.boolean().optional(),
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: z.boolean().optional(),
         // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.

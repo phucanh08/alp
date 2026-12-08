@@ -29,15 +29,42 @@ export const BOT_PREAPPROVED_ALP_TOOLS: readonly string[] = [
   "inspect_provider",
 ];
 
+/**
+ * COMPAT(botProjectMemory): added in v0.20.0, remove after the next stable release. An app that
+ * keeps the Bot's memory in `.alp/memory` (its system prompt says so) tags the Bot with this entry;
+ * an older app's Bot keeps `MEMORY.md` in its directory root and must not also get project memory.
+ */
+export const BOT_MEMORY_LAYOUT_KEY = "alp.bot.memory";
+export const BOT_MEMORY_LAYOUT_PROJECT = "project";
+
+/** The project-memory tools the Bot runs without asking; they only touch its own `.alp/memory`. */
+export const BOT_PROJECT_MEMORY_TOOLS: readonly string[] = [
+  "list_project_memory",
+  "read_project_memory",
+  "write_project_memory",
+  "delete_project_memory",
+  "read_project_skill",
+];
+
 export function isBotAgentMetadata(metadata: Record<string, unknown> | undefined): boolean {
   return metadata?.[BOT_METADATA_KEY] === BOT_METADATA_VALUE;
+}
+
+/** A Bot whose memory is the project memory of its own directory. */
+export function usesBotProjectMemory(metadata: Record<string, unknown> | undefined): boolean {
+  return (
+    isBotAgentMetadata(metadata) && metadata?.[BOT_MEMORY_LAYOUT_KEY] === BOT_MEMORY_LAYOUT_PROJECT
+  );
 }
 
 /** The launch-time grants for an agent: the Bot's read tools, nothing for any other agent. */
 export function botToolPolicyFor(metadata: Record<string, unknown> | undefined): ToolPolicy | null {
   if (!isBotAgentMetadata(metadata)) return null;
+  const tools = usesBotProjectMemory(metadata)
+    ? [...BOT_PREAPPROVED_ALP_TOOLS, ...BOT_PROJECT_MEMORY_TOOLS]
+    : BOT_PREAPPROVED_ALP_TOOLS;
   return {
-    preapproved: BOT_PREAPPROVED_ALP_TOOLS.map((tool) => ({
+    preapproved: tools.map((tool) => ({
       kind: "mcp" as const,
       server: ALP_MCP_SERVER_NAME,
       tool,

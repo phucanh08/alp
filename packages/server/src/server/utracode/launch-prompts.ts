@@ -1,5 +1,4 @@
 import type { Logger } from "pino";
-import { isBotAgentMetadata } from "../agent/bot-tool-policy.js";
 import { resolveTier } from "./opt-in.js";
 import { MAIN_INSTRUCTIONS } from "./prompts.js";
 import type { UtracodeLibrary } from "./library.js";
@@ -69,8 +68,8 @@ export function createUtracodeLaunchPrompts(deps: {
 
 /**
  * Lists the skills an interactive agent can use: names and descriptions, never bodies, like project
- * memory. Skills follow the UtraCode opt-in and are read again on every launch and resume. The Bot is
- * skipped until its directory counts as a project (plans/20261208-alp-commands-skills.md).
+ * memory. Skills follow the UtraCode opt-in and are read again on every launch and resume. The Bot
+ * gets the skills of its own directory and the host's, like any project.
  */
 export function createSkillsLaunchPrompts(deps: {
   library: Pick<UtracodeLibrary, "enabledByDefault" | "listSkills" | "listCommands">;
@@ -83,7 +82,6 @@ export function createSkillsLaunchPrompts(deps: {
     input: LaunchPromptInput,
   ): Promise<LaunchPromptContribution | null> {
     if (input.purpose !== "interactive" || !input.workspaceId) return null;
-    if (isBotAgentMetadata(input.metadata)) return null;
     const workspace = await deps.workspace(input.workspaceId);
     if (!workspace) return null;
     const tier = resolveTier({

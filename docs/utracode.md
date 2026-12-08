@@ -86,7 +86,7 @@ A skill is a set of instructions for one kind of task that both the user and the
 - **Every provider:** Alp reads the skills itself, so Codex, OpenCode, Pi and Copilot get them like Claude. The launch prompt lists each skill's name and description, never its body (`createSkillsLaunchPrompts`, at most 50), for every interactive agent where UtraCode is on. The agent loads a skill with `read_project_skill`, which also lists and reads the skill's files and returns the skill directory for running its scripts. Skills are read again on every launch and resume.
 - **The user:** `/name args` in the composer (`kind: "skill"` in `list_commands_response`) becomes the request followed by the skill's instructions and file list.
 - **Names:** a skill that shares a name with a slash command is unusable and the prompt says why; `/name` is the command. A provider's own skill or command of the same name is hidden from the composer list. Alp does not read `.claude/skills` or `.agents/skills`, so keep a skill in one place: a provider that discovers its own skills sees both copies.
-- The Bot does not get skills yet; see `plans/20261208-alp-commands-skills.md`.
+- The [Bot](bot.md) gets the skills and commands of its own directory's `.alp/` and the host's, never those of the project it delegates to.
 
 ## App
 
