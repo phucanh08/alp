@@ -28,6 +28,7 @@ interface SchedulesTableProps {
    * upward rather than mounting a second sheet here.
    */
   onEditSchedule: (schedule: AggregatedSchedule) => void;
+  onOpenSchedule: (schedule: AggregatedSchedule) => void;
 }
 
 /**
@@ -36,7 +37,11 @@ interface SchedulesTableProps {
  * their host-scoped mutations (pause/resume/run/delete via the mutations hook +
  * a destructive confirm) and delegate editing upward.
  */
-export function SchedulesTable({ rows, onEditSchedule }: SchedulesTableProps): ReactElement {
+export function SchedulesTable({
+  rows,
+  onEditSchedule,
+  onOpenSchedule,
+}: SchedulesTableProps): ReactElement {
   return (
     <View style={styles.listContent} testID="schedules-table">
       <View style={settingsStyles.card}>
@@ -46,6 +51,7 @@ export function SchedulesTable({ rows, onEditSchedule }: SchedulesTableProps): R
             row={row}
             isFirst={index === 0}
             onEditSchedule={onEditSchedule}
+            onOpenSchedule={onOpenSchedule}
           />
         ))}
       </View>
@@ -66,10 +72,12 @@ function SchedulesTableRow({
   row,
   isFirst,
   onEditSchedule,
+  onOpenSchedule,
 }: {
   row: ScheduleRowView;
   isFirst: boolean;
   onEditSchedule: (schedule: AggregatedSchedule) => void;
+  onOpenSchedule: (schedule: AggregatedSchedule) => void;
 }): ReactElement {
   const { schedule } = row;
   const { id, serverId } = schedule;
@@ -98,6 +106,10 @@ function SchedulesTableRow({
   const handleEdit = useCallback(() => {
     onEditSchedule(schedule);
   }, [onEditSchedule, schedule]);
+
+  const handleOpen = useCallback(() => {
+    onOpenSchedule(schedule);
+  }, [onOpenSchedule, schedule]);
 
   const handlePause = useCallback(() => {
     void runAction("pause", () => mutations.pauseSchedule(id));
@@ -138,6 +150,7 @@ function SchedulesTableRow({
       singleHost={row.singleHost}
       isFirst={isFirst}
       pending={pending}
+      onOpen={handleOpen}
       onEdit={handleEdit}
       onPause={handlePause}
       onResume={handleResume}

@@ -1398,6 +1398,7 @@ export const ar: TranslationResources = {
     },
     actions: {
       addProject: "إضافة مشروع",
+      new: "جديد",
       newWorkspace: "مساحة عمل جديدة",
       hosts: "المضيفون",
       settings: "إعدادات",
@@ -1423,6 +1424,8 @@ export const ar: TranslationResources = {
       search: "بحث",
       schedules: "الجداول",
       bot: "البوت",
+      workspaces: "مساحات العمل",
+      recents: "الأخيرة",
     },
     worktreeSetup: {
       title: "إعداد البرامج النصية لشجرة العمل",
@@ -3056,6 +3059,7 @@ export const ar: TranslationResources = {
           ko: "한국어",
           ptBR: "Português brasileiro",
           ru: "Русский",
+          vi: "الفيتنامية",
           zhCN: "中文",
         },
       },

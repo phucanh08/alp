@@ -158,6 +158,17 @@ MCP heartbeat 是临时的：只能创建或删除。要修改一个 heartbeat�
 
 默认情况下，新建 Agent 的定时任务每次运行结束时都会归档其工作区。向 `create_schedule` 或 `update_schedule` 传入 `archiveOnFinish: false`，即可[让之后的运行工作区保持活跃](/docs/schedules#keep-run-workspaces)；它对应应用中的 **Archive on finish** 选项。
 
+### 项目记忆 {#project-memory}
+
+每个项目在根目录的 `.alp/memory/` 中保存共享记忆：一个 `MEMORY.md` 索引和若干 Markdown 主题文件。在该项目任一工作区（包括 worktree）中打开的 Agent，系统提示都会带上这个索引。UtraCode 开启的地方记忆就开启；Alp 会在该文件夹内写入 `.gitignore`，使其不进入 git。这些工具没有单独的分组开关，但 `daemon.tools.enabled` 仍可关闭它们。
+
+| 工具                    | 作用                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_project_memory`   | 返回 `MEMORY.md` 索引，以及每个主题文件的 name、description 和 metadata，不含正文。                                                                    |
+| `read_project_memory`   | 读取一个记忆文件；主题文件返回其 metadata 和正文。                                                                                                     |
+| `write_project_memory`  | 创建或覆盖一个记忆文件。主题文件需要 `name`、`description` 和可选的 `metadata`，它们会作为 YAML 头写在正文之前。在 worktree 中写入也会落到项目根目录。 |
+| `delete_project_memory` | 删除一个主题文件。`MEMORY.md` 不能删除。                                                                                                               |
+
 ### Agent 配置 {#agent-profiles}
 
 | 工具            | 功能                                                                          |

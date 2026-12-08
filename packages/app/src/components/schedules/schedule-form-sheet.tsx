@@ -11,6 +11,8 @@ import {
 } from "react";
 import { Text, View } from "react-native";
 import Brain from "lucide-react-native/icons/brain";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Folder from "lucide-react-native/icons/folder";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import { StyleSheet } from "react-native-unistyles";
@@ -50,6 +52,7 @@ import { useScheduleFormModel } from "@/schedules/use-schedule-form-model";
 import { useScheduleFormProviderSnapshot } from "@/schedules/use-schedule-form-provider-snapshot";
 import type {
   ScheduleFormDisplay,
+  ScheduleFormDraft,
   ScheduleFormHost,
   ScheduleFormModel,
   ScheduleFormSnapshot,
@@ -65,6 +68,8 @@ export interface ScheduleFormSheetProps {
   onClose: () => void;
   mode: "create" | "edit";
   schedule?: ScheduleSummary;
+  /** Prefill for a new schedule, such as a picked template. */
+  draft?: ScheduleFormDraft;
 }
 
 function parseMaxRuns(raw: string): number | null {
@@ -110,7 +115,7 @@ function openKey(props: ScheduleFormSheetProps): string {
   if (props.mode === "edit") {
     return `edit:${props.serverId ?? ""}:${props.schedule?.id ?? ""}`;
   }
-  return `create:${props.serverId ?? ""}`;
+  return `create:${props.serverId ?? ""}:${props.draft?.name ?? ""}`;
 }
 
 function selectScheduleHosts(
@@ -133,6 +138,7 @@ function buildSnapshot(input: {
   projectTargets: ReturnType<typeof buildScheduleProjectTargets>;
   preferences: FormPreferences;
   timezone: string;
+  draft: ScheduleFormDraft | undefined;
 }): ScheduleFormSnapshot {
   const schedule = input.schedule
     ? { ...input.schedule, serverId: input.serverId, serverName: undefined }
@@ -150,6 +156,7 @@ function buildSnapshot(input: {
       projectTargets: input.projectTargets,
       preferences: input.preferences,
       timezone: input.timezone,
+      ...(input.mode === "create" && input.draft ? { draft: input.draft } : {}),
     },
   };
 }
@@ -239,6 +246,7 @@ function OpenScheduleFormSheet({
   onDismiss,
   mode,
   schedule,
+  draft,
 }: ScheduleFormSheetProps & { onDismiss: () => void }): ReactElement {
   const controlSize: ControlSize = "md";
   const { projects } = useProjects();
@@ -261,8 +269,9 @@ function OpenScheduleFormSheet({
         projectTargets,
         preferences,
         timezone,
+        draft,
       }),
-    [hosts, mode, preferences, projectTargets, schedule, serverId, timezone],
+    [draft, hosts, mode, preferences, projectTargets, schedule, serverId, timezone],
   );
   const model = useScheduleFormModel(snapshot);
   const state = useSyncExternalStore(model.subscribe, model.getState, model.getState);
@@ -427,7 +436,7 @@ function OpenScheduleFormSheet({
           loading={isSubmitting}
           testID="schedule-form-submit"
         >
-          {mode === "edit" ? "Save changes" : "Create schedule"}
+          {mode === "edit" ? "Save changes" : "Create"}
         </Button>
       </View>
     ),
@@ -499,28 +508,28 @@ function ScheduleFormFields({
           accessibilityLabel="Schedule name"
           initialValue={state.name}
           onChangeText={model.setName}
-          placeholder="Optional"
-          autoCapitalize="none"
+          placeholder="Daily standup"
           autoCorrect={false}
         />
       </Field>
 
-      <Field label="Prompt">
+      <Field label="Instructions">
         <FormTextInput
           size={controlSize}
           testID="schedule-prompt-input"
-          accessibilityLabel="Prompt"
+          accessibilityLabel="Instructions"
           initialValue={state.prompt}
           onChangeText={model.setPrompt}
-          placeholder="What should the agent do each run?"
+          placeholder="Give instructions for how you want this task to go"
           style={styles.multilineInput}
           multiline
-          numberOfLines={4}
+          numberOfLines={5}
           textAlignVertical="top"
         />
       </Field>
 
       <ScheduleTargetFields
+        part="main"
         model={model}
         state={state}
         providerSnapshot={providerSnapshot}
@@ -536,24 +545,63 @@ function ScheduleFormFields({
         size={controlSize}
       />
 
-      <Field label="Max runs">
-        <FormTextInput
-          size={controlSize}
-          testID="schedule-max-runs-input"
-          accessibilityLabel="Max runs"
-          initialValue={state.maxRuns}
-          onChangeText={model.setMaxRuns}
-          placeholder="Unlimited"
-          keyboardType="number-pad"
+      <AdvancedSettings>
+        <ScheduleTargetFields
+          part="advanced"
+          model={model}
+          state={state}
+          providerSnapshot={providerSnapshot}
+          agentTargetLabel={null}
+          controlSize={controlSize}
+          mutationServerId={mutationServerId}
         />
-      </Field>
+        <Field label="Max runs">
+          <FormTextInput
+            size={controlSize}
+            testID="schedule-max-runs-input"
+            accessibilityLabel="Max runs"
+            initialValue={state.maxRuns}
+            onChangeText={model.setMaxRuns}
+            placeholder="Unlimited"
+            keyboardType="number-pad"
+          />
+        </Field>
+      </AdvancedSettings>
 
       {state.submitError ? <Text style={styles.submitError}>{state.submitError}</Text> : null}
     </>
   );
 }
 
+/**
+ * Thinking, isolation, archive and max runs sit behind a disclosure, as
+ * the form's secondary choices. Closed by default; the fields stay mounted while
+ * open so their typed values survive toggling.
+ */
+function AdvancedSettings({ children }: { children: ReactNode }): ReactElement {
+  const [open, setOpen] = useState(false);
+  const toggle = useCallback(() => setOpen((current) => !current), []);
+  const accessibilityState = useMemo(() => ({ expanded: open }), [open]);
+  return (
+    <View style={styles.advanced}>
+      <Button
+        variant="ghost"
+        leftIcon={open ? ChevronDown : ChevronRight}
+        onPress={toggle}
+        style={styles.advancedToggle}
+        accessibilityState={accessibilityState}
+        testID="schedule-advanced-toggle"
+      >
+        Advanced settings
+      </Button>
+      {open ? <View style={styles.advancedBody}>{children}</View> : null}
+    </View>
+  );
+}
+
 interface ScheduleTargetFieldsProps {
+  /** `main` renders host, project, model and mode; `advanced` renders the rest. */
+  part: "main" | "advanced";
   model: ScheduleFormModel;
   state: ScheduleFormState;
   providerSnapshot: ReturnType<typeof useScheduleFormProviderSnapshot>;
@@ -563,6 +611,7 @@ interface ScheduleTargetFieldsProps {
 }
 
 function ScheduleTargetFields({
+  part,
   model,
   state,
   providerSnapshot,
@@ -708,6 +757,44 @@ function ScheduleTargetFields({
     return <ScheduleAgentTargetField label={agentTargetLabel} size={controlSize} />;
   }
 
+  if (part === "advanced") {
+    return (
+      <>
+        {state.disclosure.showThinkingField ? (
+          <SelectField
+            label="Thinking"
+            value={state.selectedThinkingOptionId || null}
+            selectedDisplay={state.selectedThinkingDisplay}
+            options={thinkingOptions}
+            onChange={handleSelectThinking}
+            placeholder="Select thinking"
+            emptyText="No thinking options found"
+            searchable={thinkingOptions.length > 6}
+            title="Select thinking"
+            size={controlSize}
+            triggerTestID="schedule-thinking-trigger"
+            renderOption={renderThinkingOption}
+          />
+        ) : null}
+
+        {state.disclosure.showIsolationField ? (
+          <ScheduleIsolationField model={model} state={state} size={controlSize} />
+        ) : null}
+
+        {state.disclosure.showArchiveOnFinishField ? (
+          <Field label="Archive on finish">
+            <Switch
+              value={state.archiveOnFinish}
+              onValueChange={model.setArchiveOnFinish}
+              accessibilityLabel="Archive on finish"
+              testID="schedule-archive-on-finish-switch"
+            />
+          </Field>
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <>
       {state.mode === "edit" || state.hosts.length > 1 ? (
@@ -768,23 +855,6 @@ function ScheduleTargetFields({
         </Field>
       ) : null}
 
-      {state.disclosure.showThinkingField ? (
-        <SelectField
-          label="Thinking"
-          value={state.selectedThinkingOptionId || null}
-          selectedDisplay={state.selectedThinkingDisplay}
-          options={thinkingOptions}
-          onChange={handleSelectThinking}
-          placeholder="Select thinking"
-          emptyText="No thinking options found"
-          searchable={thinkingOptions.length > 6}
-          title="Select thinking"
-          size={controlSize}
-          triggerTestID="schedule-thinking-trigger"
-          renderOption={renderThinkingOption}
-        />
-      ) : null}
-
       {state.disclosure.showModeField ? (
         <SelectField
           label="Mode"
@@ -801,21 +871,6 @@ function ScheduleTargetFields({
           size={controlSize}
           triggerTestID="schedule-mode-trigger"
         />
-      ) : null}
-
-      {state.disclosure.showIsolationField ? (
-        <ScheduleIsolationField model={model} state={state} size={controlSize} />
-      ) : null}
-
-      {state.disclosure.showArchiveOnFinishField ? (
-        <Field label="Archive on finish">
-          <Switch
-            value={state.archiveOnFinish}
-            onValueChange={model.setArchiveOnFinish}
-            accessibilityLabel="Archive on finish"
-            testID="schedule-archive-on-finish-switch"
-          />
-        </Field>
       ) : null}
     </>
   );
@@ -1058,7 +1113,16 @@ const styles = StyleSheet.create((theme) => {
 
   return {
     multilineInput: {
-      minHeight: 96,
+      minHeight: 120,
+    },
+    advanced: {
+      gap: theme.spacing[3],
+    },
+    advancedToggle: {
+      alignSelf: "flex-start",
+    },
+    advancedBody: {
+      gap: theme.spacing[4],
     },
     readonlyField: {
       flexDirection: "row",

@@ -1406,6 +1406,7 @@ export const ko: TranslationResources = {
     },
     actions: {
       addProject: "프로젝트 추가",
+      new: "새로 만들기",
       newWorkspace: "새 워크스페이스",
       hosts: "호스트",
       settings: "설정",
@@ -1431,6 +1432,8 @@ export const ko: TranslationResources = {
       search: "검색",
       schedules: "일정",
       bot: "봇",
+      workspaces: "워크스페이스",
+      recents: "최근",
     },
     worktreeSetup: {
       title: "워크트리 스크립트 설정",
@@ -3041,6 +3044,7 @@ export const ko: TranslationResources = {
           ko: "한국어",
           ptBR: "브라질 포르투갈어",
           ru: "Русский",
+          vi: "베트남어",
           zhCN: "简体中文",
         },
       },

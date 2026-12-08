@@ -50,7 +50,15 @@ export interface ScheduleFormSnapshot {
     projectTargets: readonly ScheduleProjectTarget[];
     preferences?: FormPreferences;
     timezone?: string;
+    /** Prefill for a new schedule, such as a template's name, prompt and cadence. */
+    draft?: ScheduleFormDraft;
   };
+}
+
+export interface ScheduleFormDraft {
+  name: string;
+  prompt: string;
+  cadence: ScheduleCadence;
 }
 
 export interface ScheduleFormProviderSnapshot {
@@ -141,7 +149,7 @@ export interface ScheduleFormModel {
   setSubmitError: (value: string | null) => void;
 }
 
-const DEFAULT_CADENCE: ScheduleCadence = { type: "every", everyMs: 60 * 60 * 1000 };
+const DEFAULT_CADENCE: ScheduleCadence = { type: "cron", expression: "0 9 * * *" };
 const DEFAULT_TIMEZONE = "UTC";
 
 type ThinkingOption = NonNullable<AgentModelDefinition["thinkingOptions"]>[number];
@@ -637,6 +645,20 @@ function updateDerivedState(input: {
   return { ...nextState, disclosure, canSubmit: resolveCanSubmit({ ...nextState, disclosure }) };
 }
 
+/** The schedule being edited wins; a new schedule takes its draft, then the defaults. */
+function resolveInitialText(snapshot: ScheduleFormSnapshot): ScheduleFormDraft {
+  const { schedule } = snapshot;
+  if (schedule) {
+    return { name: schedule.name ?? "", prompt: schedule.prompt, cadence: schedule.cadence };
+  }
+  const draft = snapshot.defaults.draft;
+  return {
+    name: draft?.name ?? "",
+    prompt: draft?.prompt ?? "",
+    cadence: draft?.cadence ?? DEFAULT_CADENCE,
+  };
+}
+
 function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
   const selectedServerId = resolveInitialServerId(snapshot);
   const config = newAgentConfig(snapshot.schedule);
@@ -652,8 +674,9 @@ function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
     selectedServerId,
     workingDir,
   });
+  const initialText = resolveInitialText(snapshot);
   const initialCadence = normalizeScheduleFormCadence(
-    snapshot.schedule?.cadence ?? DEFAULT_CADENCE,
+    initialText.cadence,
     snapshot.defaults.timezone ?? DEFAULT_TIMEZONE,
   );
   const initialModel = config?.model ?? "";
@@ -662,8 +685,8 @@ function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
   const state: ScheduleFormState = {
     mode: snapshot.mode,
     targetKind,
-    name: snapshot.schedule?.name ?? "",
-    prompt: snapshot.schedule?.prompt ?? "",
+    name: initialText.name,
+    prompt: initialText.prompt,
     maxRuns: formatInitialMaxRuns(snapshot.schedule),
     cadence: initialCadence,
     submitCadence: resolveInitialSubmitCadence(snapshot.schedule, initialCadence),

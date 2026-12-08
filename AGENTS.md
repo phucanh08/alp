@@ -29,6 +29,7 @@ At the start of non-trivial work, list `docs/` and skim anything relevant to the
 | [docs/data-model.md](docs/data-model.md)                             | File-based JSON persistence, Zod schemas, atomic writes, no migrations                                                          |
 | [docs/utracode.md](docs/utracode.md)                                 | Native Main/Worker orchestration: opt-in, layers, permissions ceiling, what is not ported yet, the old plugin                   |
 | [docs/bot.md](docs/bot.md)                                           | The Bot: one `alp.bot` agent, host memory files, connected hosts, "Needs you", what is enforced vs only told, planned items     |
+| [docs/project-memory.md](docs/project-memory.md)                     | Project memory in `.alp/memory/`: launch prompt, memory tools, why writes go through the daemon, limits                         |
 | [docs/glossary.md](docs/glossary.md)                                 | Authoritative terminology — UI label wins, no synonyms                                                                          |
 | [docs/coding-standards.md](docs/coding-standards.md)                 | Type hygiene, error handling, state design, React patterns, file organization                                                   |
 | [docs/design.md](docs/design.md)                                     | Design system — tokens, buttons, hierarchy, density, alignment rails, states, what's forbidden                                  |

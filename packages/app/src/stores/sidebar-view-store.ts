@@ -104,6 +104,18 @@ const SidebarViewPersistedStateSchema = z.strictObject({
 
 type SidebarViewStorageState = z.infer<typeof SidebarViewPersistedStateSchema>;
 
+/** A fresh install groups the sidebar by status, under the Recents heading. */
+const DEFAULT_SIDEBAR_GROUP_MODE: SidebarGroupMode = "status";
+
+// An explicit choice is kept; the retired "label" grouping reads as project. Only state that never
+// stored a grouping falls through to the default.
+function readGroupMode(mode: SidebarViewStorageState["groupMode"]): SidebarGroupMode {
+  if (mode === "project" || mode === "label") {
+    return "project";
+  }
+  return mode === "status" ? "status" : DEFAULT_SIDEBAR_GROUP_MODE;
+}
+
 function readLegacyGroupMode(persistedState: SidebarViewStorageState): SidebarGroupMode | null {
   const groupModeByServerId = persistedState.groupModeByServerId;
   if (!groupModeByServerId) {
@@ -133,7 +145,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
   if (!result.success) {
     return {
       showBackground: false,
-      groupMode: "project",
+      groupMode: DEFAULT_SIDEBAR_GROUP_MODE,
       workspaceSort: "created",
       hostFilters: [],
       projectFilters: [],
@@ -156,7 +168,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
 
   return {
     showBackground: state.showBackground ?? false,
-    groupMode: state.groupMode === "status" ? "status" : "project",
+    groupMode: readGroupMode(state.groupMode),
     workspaceSort: state.workspaceSort ?? "created",
     hostFilters: readHostFilters(state),
     projectFilters: state.projectFilters ?? [],
@@ -195,7 +207,7 @@ export const useSidebarViewStore = create<SidebarViewStoreState>()(
   persist(
     (set) => ({
       showBackground: false,
-      groupMode: "project",
+      groupMode: DEFAULT_SIDEBAR_GROUP_MODE,
       workspaceSort: "created",
       hostFilters: [],
       projectFilters: [],

@@ -99,6 +99,7 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
         "browser",
         "voice",
         "plugin",
+        "memory",
       ]).toContain(tool.group);
       expect(["agent", "top-level", "both"]).toContain(tool.scope);
       expect(validPermissions.has(tool.permission)).toBe(true);
@@ -184,7 +185,7 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
     expect(catalog.getTool("demo_plugin_tool")).toBeDefined();
   });
 
-  test("keeps voice speak tool and plugin tools available when all built-in groups are disabled", () => {
+  test("keeps voice, project memory and plugin tools available when all built-in groups are disabled", () => {
     const catalog = createAlpToolCatalog(
       createMinimalDeps({
         callerAgentId: "agent-1",
@@ -201,7 +202,14 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
       }),
     );
 
-    expect([...catalog.tools.keys()].sort()).toEqual(["demo_plugin_tool", "speak"]);
+    expect([...catalog.tools.keys()].sort()).toEqual([
+      "delete_project_memory",
+      "demo_plugin_tool",
+      "list_project_memory",
+      "read_project_memory",
+      "speak",
+      "write_project_memory",
+    ]);
   });
 
   test("keeps only speak for an active voice session when master tools.enabled is false", () => {
@@ -328,5 +336,162 @@ describe("UtraCode tools", () => {
       },
     });
     expect(catalog.getTool("create_worker")?.group).toBe("orchestration");
+  });
+});
+
+describe("project memory tools", () => {
+  async function withProjectRoot(run: (rootPath: string) => Promise<void>) {
+    const { mkdtemp, realpath, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const rootPath = await realpath(await mkdtemp(join(tmpdir(), "alp-memory-tools-")));
+    try {
+      await run(rootPath);
+    } finally {
+      await rm(rootPath, { recursive: true, force: true });
+    }
+  }
+
+  function memoryCatalog(rootPath: string, callerWorkspaceId: string | null = "ws-1") {
+    const base = createMinimalDeps();
+    const agentManager = {
+      ...(base.agentManager as unknown as Record<string, unknown>),
+      getAgent: () => ({
+        id: "agent-1",
+        provider: "codex",
+        cwd: `${rootPath}-worktree`,
+        workspaceId: callerWorkspaceId ?? undefined,
+        labels: {},
+        lifecycle: "idle",
+        currentModeId: "default",
+        availableModes: [],
+        config: { title: "Test Agent" },
+      }),
+    } as unknown as AgentManager;
+    return createAlpToolCatalog({
+      ...base,
+      agentManager,
+      callerAgentId: "agent-1",
+      workspaceRegistry: {
+        get: async (id: string) => (id === "ws-1" ? { projectId: "prj-1", metadata: {} } : null),
+      } as unknown as AlpToolHostDependencies["workspaceRegistry"],
+      projectRegistry: {
+        get: async (id: string) => (id === "prj-1" ? { projectId: "prj-1", rootPath } : null),
+        list: async () => [],
+      } as unknown as AlpToolHostDependencies["projectRegistry"],
+    });
+  }
+
+  test("write, list, read and delete go to .alp/memory in the project root", async () => {
+    await withProjectRoot(async (rootPath) => {
+      const { readFile } = await import("node:fs/promises");
+      const { join } = await import("node:path");
+      const catalog = memoryCatalog(rootPath);
+
+      await catalog.executeTool("write_project_memory", {
+        file: "MEMORY.md",
+        content: "- [Style](style.md): reply in Vietnamese\n",
+      });
+      await catalog.executeTool("write_project_memory", {
+        file: "style.md",
+        name: "Reply language",
+        description: "Answer the user in Vietnamese",
+        metadata: { type: "rule" },
+        content: "Always reply in Vietnamese.",
+      });
+      await expect(readFile(join(rootPath, ".alp", "memory", "style.md"), "utf8")).resolves.toBe(
+        "---\nname: Reply language\ndescription: Answer the user in Vietnamese\nmetadata:\n  type: rule\n---\n\nAlways reply in Vietnamese.\n",
+      );
+
+      const listed = await catalog.executeTool("list_project_memory", {});
+      expect(listed.structuredContent).toEqual({
+        directory: join(rootPath, ".alp", "memory"),
+        index: "- [Style](style.md): reply in Vietnamese\n",
+        indexTruncated: false,
+        topics: [
+          {
+            file: "style.md",
+            status: "ok",
+            name: "Reply language",
+            description: "Answer the user in Vietnamese",
+            metadata: { type: "rule" },
+          },
+        ],
+      });
+      expect(JSON.stringify(listed)).not.toContain("Always reply in Vietnamese.");
+
+      const read = await catalog.executeTool("read_project_memory", { file: "style.md" });
+      expect(read.structuredContent).toEqual({
+        file: "style.md",
+        name: "Reply language",
+        description: "Answer the user in Vietnamese",
+        metadata: { type: "rule" },
+        content: "\nAlways reply in Vietnamese.\n",
+      });
+
+      await catalog.executeTool("delete_project_memory", { file: "style.md" });
+      const after = await catalog.executeTool("list_project_memory", {});
+      expect((after.structuredContent as { topics: unknown[] }).topics).toEqual([]);
+    });
+  });
+
+  test("a topic header written in content is accepted when the fields are absent", async () => {
+    await withProjectRoot(async (rootPath) => {
+      const catalog = memoryCatalog(rootPath);
+      await catalog.executeTool("write_project_memory", {
+        file: "lint.md",
+        content: "---\nname: Lint\ndescription: Run lint after changes\n---\nbody\n",
+      });
+      const read = await catalog.executeTool("read_project_memory", { file: "lint.md" });
+      expect(read.structuredContent).toMatchObject({
+        name: "Lint",
+        description: "Run lint after changes",
+      });
+    });
+  });
+
+  test("bad memory writes are input errors", async () => {
+    await withProjectRoot(async (rootPath) => {
+      const catalog = memoryCatalog(rootPath);
+      const inputError = { name: "AlpToolInputError", status: 400 };
+      await expect(
+        catalog.executeTool("write_project_memory", {
+          file: "../escape.md",
+          name: "n",
+          description: "d",
+          content: "x",
+        }),
+      ).rejects.toMatchObject(inputError);
+      await expect(
+        catalog.executeTool("write_project_memory", { file: "topic.md", content: "no metadata" }),
+      ).rejects.toThrow(/needs name and description/);
+      await expect(
+        catalog.executeTool("write_project_memory", {
+          file: "MEMORY.md",
+          name: "Index",
+          content: "x",
+        }),
+      ).rejects.toThrow(/takes only content/);
+      await expect(
+        catalog.executeTool("write_project_memory", {
+          file: "both.md",
+          name: "n",
+          description: "d",
+          content: "---\nname: n\ndescription: d\n---\nbody",
+        }),
+      ).rejects.toThrow(/not both/);
+      await expect(
+        catalog.executeTool("delete_project_memory", { file: "MEMORY.md" }),
+      ).rejects.toMatchObject({ name: "AlpToolInputError" });
+    });
+  });
+
+  test("an agent outside any project workspace cannot use project memory", async () => {
+    await withProjectRoot(async (rootPath) => {
+      const catalog = memoryCatalog(rootPath, null);
+      await expect(catalog.executeTool("list_project_memory", {})).rejects.toThrow(
+        /needs an agent that runs in a project workspace/,
+      );
+    });
   });
 });

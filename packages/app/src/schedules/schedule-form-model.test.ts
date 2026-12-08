@@ -187,6 +187,47 @@ function applyPreferences(form: ReturnType<typeof open>, preferences: FormPrefer
 }
 
 describe("schedule form model", () => {
+  it("prefills a new schedule from a template draft", () => {
+    const form = open({
+      mode: "create",
+      defaults: {
+        serverId: null,
+        projectTargets: PROJECT_TARGETS,
+        preferences: {},
+        timezone: "UTC",
+        draft: {
+          name: "Weekly changelog",
+          prompt: "Summarize merged work.",
+          cadence: { type: "cron", expression: "0 16 * * 5" },
+        },
+      },
+    });
+    expect(form.getState().name).toBe("Weekly changelog");
+    expect(form.getState().prompt).toBe("Summarize merged work.");
+    expect(form.getState().submitCadence).toEqual({
+      type: "cron",
+      expression: "0 16 * * 5",
+      timezone: "UTC",
+    });
+  });
+
+  it("defaults a new schedule to daily at 9:00", () => {
+    const form = open({
+      mode: "create",
+      defaults: {
+        serverId: null,
+        projectTargets: PROJECT_TARGETS,
+        preferences: {},
+        timezone: "UTC",
+      },
+    });
+    expect(form.getState().cadence).toEqual({
+      type: "cron",
+      expression: "0 9 * * *",
+      timezone: "UTC",
+    });
+  });
+
   it("keeps Ultra Code available in the schedule effort picker", () => {
     const model = "claude-opus-4-8";
     const form = open({

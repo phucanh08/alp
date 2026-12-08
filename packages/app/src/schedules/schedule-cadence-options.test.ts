@@ -1,21 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  CADENCE_PRESET_OPTIONS,
-  normalizeScheduleFormCadence,
-  resolveCronPresetId,
-} from "./schedule-cadence-options";
+import { normalizeScheduleFormCadence } from "./schedule-cadence-options";
 
 describe("schedule cadence form options", () => {
-  it("offers the approved cron preset vocabulary", () => {
-    expect(CADENCE_PRESET_OPTIONS.map((option) => option.label)).toEqual([
-      "Every minute",
-      "Every hour",
-      "Daily 9:00",
-      "Weekdays 9:00",
-      "Mondays 9:00",
-    ]);
-  });
-
   it("maps interval cadences to cron cadences for the form", () => {
     expect(
       normalizeScheduleFormCadence({ type: "every", everyMs: 60_000 }, "Europe/Madrid"),
@@ -51,6 +37,5 @@ describe("schedule cadence form options", () => {
       expression: "*/5 * * * *",
       timezone: "Europe/Madrid",
     });
-    expect(resolveCronPresetId(cadence)).toBe("custom");
   });
 });
