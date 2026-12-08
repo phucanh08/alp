@@ -51,6 +51,7 @@ type AgentRole = Pick<
   "provider" | "model" | "effort" | "id" | "systemPrompt" | "tools" | "disallowedTools"
 > & {
   mode: keyof typeof modeIds.codex | undefined;
+  skills?: readonly string[];
 };
 
 type AgentPoolOptions = {
@@ -61,6 +62,8 @@ type AgentPoolOptions = {
   workerRole: AgentRole;
   // Tên tệp references của agent: bước agent() nhận danh sách tệp như create_worker (nội dung đọc qua read_agent_reference).
   listReferences?: (id: string) => Promise<readonly string[]>;
+  // Phần system prompt cho các skill mà agent khai báo (`skills:`); lỗi khi skill không tồn tại.
+  roleSkills?: (names: readonly string[]) => Promise<string>;
   // Lưu một bước đã xong để resume.
   saveStep: (step: RunStep) => Promise<void>;
   cache?: Map<string, RunStep>;
@@ -218,10 +221,13 @@ export function createAgentPool(options: AgentPoolOptions) {
       const role = profile ?? workerRole;
       const referenceFiles =
         profile?.id && options.listReferences ? await options.listReferences(profile.id) : [];
+      const skills =
+        role.skills?.length && options.roleSkills ? await options.roleSkills(role.skills) : "";
       const systemPrompt = [
         role.systemPrompt,
         toolRestrictionNote(role.tools ?? [], role.disallowedTools),
         profile?.id ? referenceListNote(profile.id, referenceFiles) : "",
+        skills,
       ]
         .filter((part) => part.trim().length > 0)
         .join("\n\n");

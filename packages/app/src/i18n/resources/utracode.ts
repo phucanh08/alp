@@ -24,10 +24,16 @@ export const utracodeEn = {
   },
   library: {
     title: "Agents and workflows",
-    hint: "Bundled entries can be overridden on this host. Project entries in .alp/ at the project root are read only here; agents save them with write_project_workflow and write_project_agent.",
+    hint: "Bundled entries can be overridden on this host. Project entries in .alp/ at the project root are read only here; agents save them with the write_project_* tools. Commands and skills are files in .alp/commands and .alp/skills, or in the host's utracode folder.",
     empty: "Nothing in the library.",
     loadFailed: "Could not load the library.",
-    kind: { agent: "Agent", guide: "Workflow", script: "Script" },
+    kind: {
+      agent: "Agent",
+      guide: "Workflow",
+      script: "Script",
+      command: "Command",
+      skill: "Skill",
+    },
     source: { repo: "Project", host: "Host", bundled: "Bundled" },
     overrides: "Overrides bundled",
     open: "Edit",

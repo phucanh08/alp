@@ -2,7 +2,7 @@
 
 Ngày 2026-12-08. Đã chốt với anh. Nối tiếp `plans/20261208-project-library-in-alp.md`.
 
-Trạng thái: giai đoạn 1 (`35bf42e6b`), 2 (`f44592eb1`) và 3 đã xong. Giai đoạn 4 chưa làm.
+Trạng thái: giai đoạn 1 (`35bf42e6b`), 2 (`f44592eb1`), 3 (`45e8876a0`) và 4 đã xong. Giai đoạn 4: Library trong app chỉ hiển thị (không sửa) commands và skills; skill gắn vào agent/workflow được nạp sẵn nội dung vào system prompt.
 
 ## Đã chốt
 

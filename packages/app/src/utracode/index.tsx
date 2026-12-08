@@ -206,6 +206,8 @@ function LibraryCard({ serverId, cwd }: { serverId: string; cwd: string | null }
   const [target, setTarget] = useState<EditorTarget | null>(null);
   const close = useCallback(() => setTarget(null), []);
   const entries = snapshot.data?.entries ?? [];
+  const commands = snapshot.data?.commands ?? [];
+  const skills = snapshot.data?.skills ?? [];
   return (
     <SettingsSection title={t("library.title")}>
       <SettingsCard testID="host-utracode-library">
@@ -224,6 +226,24 @@ function LibraryCard({ serverId, cwd }: { serverId: string; cwd: string | null }
             source={entry.source}
             overridesBundled={entry.overridesBundled}
             onOpen={setTarget}
+          />
+        ))}
+        {commands.map((command) => (
+          <ReadOnlyRow
+            key={`command:${command.name}`}
+            kind="command"
+            name={`/${command.name}`}
+            source={command.source}
+            description={command.error ?? command.description}
+          />
+        ))}
+        {skills.map((skill) => (
+          <ReadOnlyRow
+            key={`skill:${skill.name}`}
+            kind="skill"
+            name={skill.name}
+            source={skill.source}
+            description={skill.error ?? skill.description}
           />
         ))}
         <View style={styles.actions}>
@@ -271,6 +291,30 @@ function EntryRow(props: {
         {t("library.open")}
       </Button>
     </SettingsRow>
+  );
+}
+
+/** Commands and skills: listed with their layer, edited as files or through the agent tools. */
+function ReadOnlyRow(props: {
+  kind: "command" | "skill";
+  name: string;
+  source: "repo" | "host" | "bundled";
+  description: string;
+}) {
+  const { t } = useTranslation("utracode");
+  const hint = [
+    t(`library.kind.${props.kind}`, NS),
+    t(`library.source.${props.source}`, NS),
+    props.description,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <SettingsRow
+      label={props.name}
+      hint={hint}
+      testID={`utracode-entry-${props.kind}-${props.name.replace(/^\//, "")}`}
+    />
   );
 }
 

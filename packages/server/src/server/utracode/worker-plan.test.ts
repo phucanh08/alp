@@ -112,6 +112,45 @@ describe("planWorker", () => {
     expect(result.title).toBe("Add export");
   });
 
+  it("preloads the skills an agent and its workflow name, and refuses a missing one", async () => {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const put = async (relative: string, text: string) => {
+      await mkdir(path.dirname(path.join(repo, relative)), { recursive: true });
+      await writeFile(path.join(repo, relative), text);
+    };
+    await put(
+      ".alp/skills/house-style/SKILL.md",
+      "---\nname: house-style\ndescription: Our code style\n---\n\nUse tabs, never spaces.\n",
+    );
+    await put(".alp/skills/house-style/references/naming.md", "Name things well.");
+    await put(
+      ".alp/skills/release-notes/SKILL.md",
+      "---\nname: release-notes\ndescription: Notes\n---\n\nWrite the notes last.\n",
+    );
+    await put(
+      ".alp/agents/styled/AGENT.md",
+      "---\nname: styled\ndescription: Styled agent\nmode: auto\nprovider: claude\nmodel: claude-sonnet-5-5\neffort: medium\nskills: house-style\n---\n\n# Styled\n\nDo it in style.\n",
+    );
+    await put(
+      ".alp/workflows/ship-styled.md",
+      "---\ndescription: Ship\nagent: styled\nskills: [release-notes, house-style]\n---\n\nShip it.\n",
+    );
+    const result = await plan({ title: "t", task: "x", workflow: "ship-styled" });
+    expect(result.systemPrompt).toContain("## Skills của vai trò");
+    expect(result.systemPrompt).toContain("Use tabs, never spaces.");
+    expect(result.systemPrompt).toContain("Write the notes last.");
+    expect(result.systemPrompt).toContain("- references/naming.md");
+    expect(result.systemPrompt.match(/### house-style/g)).toHaveLength(1);
+
+    await put(
+      ".alp/agents/broken-skills/AGENT.md",
+      "---\nname: broken-skills\ndescription: Missing skill\nmode: auto\nprovider: claude\nmodel: claude-sonnet-5-5\neffort: medium\nskills: [nowhere]\n---\n\nBody.\n",
+    );
+    await expect(plan({ title: "t", task: "x", agent: "broken-skills" })).rejects.toThrow(
+      /no skill "nowhere"/,
+    );
+  });
+
   it("maps the agent mode to the provider's mode id and drops an effort that belongs to another provider", async () => {
     const claude = await plan({ title: "t", task: "x", agent: "implementer" });
     expect(claude).toMatchObject({

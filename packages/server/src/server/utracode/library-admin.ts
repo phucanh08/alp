@@ -1,6 +1,10 @@
 import path from "node:path";
 import { stringify } from "yaml";
-import type { UtracodeLibraryChange } from "@alp/protocol/messages";
+import type {
+  UtracodeAgentDefinition,
+  UtracodeGuideDefinition,
+  UtracodeLibraryChange,
+} from "@alp/protocol/messages";
 import {
   bundledAgentSources,
   bundledWorkflowScripts,
@@ -20,6 +24,8 @@ import { removeContained, writeContained } from "./workflow/contained-io.js";
 import { listDirectoryNames, readContainedFile } from "./files.js";
 import { PROJECT_LIBRARY_DIRECTORY, type LibrarySource, type UtracodeLibrary } from "./library.js";
 import { prepareWorkflow } from "./workflow/source.js";
+import type { ResolvedSlashCommand } from "./commands.js";
+import { parseSkillSource, SKILL_FILE } from "./skills.js";
 
 // Ids the plugin kept for the generic Worker role and the shared references directory.
 const RESERVED_AGENT_IDS = new Set(["worker", "references"]);
@@ -61,6 +67,7 @@ export function toAgentDefinition(definition: AgentDefinition) {
     ...(definition.effort ? { effort: definition.effort } : {}),
     tools: definition.tools,
     disallowedTools: definition.disallowedTools,
+    skills: definition.skills,
     systemPrompt: definition.systemPrompt,
   };
 }
@@ -71,6 +78,7 @@ export function toGuideDefinition(guide: GuideDefinition) {
     description: guide.description,
     agent: guide.agent,
     team: guide.team,
+    skills: guide.skills,
     content: guide.content.trimStart().startsWith("---")
       ? guideBody(guide.content).trim()
       : guide.content,
@@ -78,13 +86,14 @@ export function toGuideDefinition(guide: GuideDefinition) {
 }
 
 /** The agent file as saved on the host. */
-function serializeAgent(agent: ReturnType<typeof toAgentDefinition>): string {
+function serializeAgent(agent: UtracodeAgentDefinition): string {
   const metadata = stringify({
     name: agent.id,
     displayName: agent.name,
     description: agent.notes,
     ...(agent.tools.length ? { tools: agent.tools } : {}),
     ...(agent.disallowedTools.length ? { disallowedTools: agent.disallowedTools } : {}),
+    ...(agent.skills?.length ? { skills: agent.skills } : {}),
     mode: agent.mode,
     ...(agent.provider ? { provider: agent.provider } : {}),
     ...(agent.model ? { model: agent.model } : {}),
@@ -93,11 +102,12 @@ function serializeAgent(agent: ReturnType<typeof toAgentDefinition>): string {
   return `---\n${metadata}---\n\n${agent.systemPrompt.trim()}\n`;
 }
 
-function serializeGuide(guide: ReturnType<typeof toGuideDefinition>): string {
+function serializeGuide(guide: UtracodeGuideDefinition): string {
   const metadata = stringify({
     description: guide.description,
     agent: guide.agent,
     ...(guide.team.length ? { team: guide.team } : {}),
+    ...(guide.skills?.length ? { skills: guide.skills } : {}),
   });
   return `---\n${metadata}---\n\n${guide.content.trim()}\n`;
 }
@@ -111,8 +121,8 @@ interface WriteTarget {
   segments: string[];
 }
 
-export type SaveAgentInput = ReturnType<typeof toAgentDefinition>;
-export type SaveGuideInput = ReturnType<typeof toGuideDefinition>;
+export type SaveAgentInput = UtracodeAgentDefinition;
+export type SaveGuideInput = UtracodeGuideDefinition;
 
 export function createLibraryAdmin(library: UtracodeLibrary) {
   async function summaries(cwd: string): Promise<EntrySummary[]> {
@@ -290,6 +300,89 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     return path.join(base, ...(await saveGuide(projectTarget(base), cwd, change)));
   }
 
+  /** Saves `.alp/commands/<name>.md` at the project root. A skill of the same name is refused. */
+  async function saveProjectCommand(
+    cwd: string,
+    change: {
+      command: {
+        name: string;
+        description?: string;
+        argumentHint?: string;
+        argumentDefault?: string;
+        template: string;
+      };
+      overwrite: boolean;
+    },
+  ): Promise<string> {
+    const { command } = change;
+    assertId(command.name, "Command name");
+    if (!command.template.trim())
+      throw new LibraryChangeError("The command template cannot be empty.");
+    if ((await library.listSkills(cwd)).some((skill) => skill.name === command.name)) {
+      throw new LibraryChangeError(
+        `A skill is already named ${command.name}; a command and a skill cannot share a name.`,
+      );
+    }
+    const metadata = stringify({
+      ...(command.description?.trim() ? { description: command.description.trim() } : {}),
+      ...(command.argumentHint?.trim() ? { argumentHint: command.argumentHint.trim() } : {}),
+      ...(command.argumentDefault?.trim()
+        ? { argumentDefault: command.argumentDefault.trim() }
+        : {}),
+    });
+    const text =
+      metadata.trim() === "{}"
+        ? `${command.template.trim()}\n`
+        : `---\n${metadata}---\n${command.template.trim()}\n`;
+    const base = await library.projectRoot(cwd);
+    const segments = [PROJECT_LIBRARY_DIRECTORY, "commands", `${command.name}.md`];
+    await write(base, segments, text, change.overwrite);
+    return path.join(base, ...segments);
+  }
+
+  /**
+   * Saves `.alp/skills/<name>/SKILL.md` and the files it ships at the project root. A command of
+   * the same name, bundled ones included, is refused.
+   */
+  async function saveProjectSkill(
+    cwd: string,
+    change: {
+      skill: {
+        name: string;
+        description: string;
+        instructions: string;
+        files?: readonly { path: string; content: string }[];
+      };
+      overwrite: boolean;
+    },
+  ): Promise<string> {
+    const { skill } = change;
+    assertId(skill.name, "Skill name");
+    if ((await library.listCommands(cwd)).some((entry) => commandName(entry) === skill.name)) {
+      throw new LibraryChangeError(
+        `A slash command is already named /${skill.name}; a command and a skill cannot share a name.`,
+      );
+    }
+    const text = `---\n${stringify({ name: skill.name, description: skill.description.trim() })}---\n\n${skill.instructions.trim()}\n`;
+    try {
+      parseSkillSource(skill.name, text);
+    } catch (error) {
+      throw new LibraryChangeError(error instanceof Error ? error.message : String(error));
+    }
+    const files = skill.files ?? [];
+    if (files.length > MAX_SKILL_FILES) {
+      throw new LibraryChangeError(`A skill can ship at most ${MAX_SKILL_FILES} files at once.`);
+    }
+    const fileSegments = files.map((file) => skillFileSegments(file.path));
+    const base = await library.projectRoot(cwd);
+    const dir = [PROJECT_LIBRARY_DIRECTORY, "skills", skill.name];
+    await write(base, [...dir, SKILL_FILE], text, change.overwrite);
+    for (const [index, file] of files.entries()) {
+      await write(base, [...dir, ...(fileSegments[index] ?? [])], file.content, change.overwrite);
+    }
+    return path.join(base, ...dir);
+  }
+
   async function saveScript(
     root: string,
     change: Extract<UtracodeLibraryChange, { op: "save_script" }>,
@@ -383,7 +476,37 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     }
   }
 
-  return { summaries, getEntry, apply, saveProjectAgent, saveProjectGuide };
+  return {
+    summaries,
+    getEntry,
+    apply,
+    saveProjectAgent,
+    saveProjectGuide,
+    saveProjectCommand,
+    saveProjectSkill,
+  };
+}
+
+const MAX_SKILL_FILES = 20;
+
+/** A file path inside a skill: relative, no `..`, not the SKILL.md the tool writes itself. */
+function skillFileSegments(file: string): string[] {
+  const segments = file.split("/");
+  if (
+    file.startsWith("/") ||
+    segments.some((segment) => segment === "" || segment === "." || segment === "..") ||
+    segments.some((segment) => segment.startsWith(".")) ||
+    file === SKILL_FILE
+  ) {
+    throw new LibraryChangeError(
+      `Skill file "${file}" must be a relative path inside the skill, such as references/format.md, without hidden or .. segments, and not ${SKILL_FILE}.`,
+    );
+  }
+  return segments;
+}
+
+function commandName(entry: ResolvedSlashCommand): string {
+  return entry.status === "ok" ? entry.command.name : entry.name;
 }
 
 function projectTarget(base: string): WriteTarget {

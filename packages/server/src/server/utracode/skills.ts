@@ -118,3 +118,31 @@ export function renderSkillInvocation(input: {
       : []),
   ].join("\n\n");
 }
+
+/** A skill as loaded for a role: its instructions, where it lives and what it ships. */
+export interface LoadedSkill {
+  skill: SkillDocument;
+  dir: string;
+  files: string[];
+}
+
+/**
+ * The system prompt section for the skills an agent or workflow names (`skills:` in its header).
+ * They are preloaded, not listed: for that role they always apply.
+ */
+export function roleSkillsSection(skills: readonly LoadedSkill[]): string {
+  if (!skills.length) return "";
+  return [
+    "## Skills của vai trò",
+    "Vai trò này luôn dùng các skill dưới đây. Làm theo hướng dẫn của chúng; đọc tệp đi kèm bằng `read_project_skill` với `name` và `file`.",
+    ...skills.map(({ skill, dir, files }) => {
+      const extras = files.filter((file) => file !== SKILL_FILE);
+      return [
+        `### ${skill.name}`,
+        `Thư mục skill: ${dir}`,
+        skill.body,
+        ...(extras.length ? [`Tệp đi kèm:\n${extras.map((file) => `- ${file}`).join("\n")}`] : []),
+      ].join("\n\n");
+    }),
+  ].join("\n\n");
+}

@@ -95,6 +95,8 @@ export const BUILTIN_TOOL_METADATA = {
   write_project_workflow: { group: "orchestration", scope: "agent", permission: "workspace.write" },
   write_project_agent: { group: "orchestration", scope: "agent", permission: "workspace.write" },
   read_project_skill: { group: "orchestration", scope: "agent", permission: "workspace.read" },
+  write_project_command: { group: "orchestration", scope: "agent", permission: "workspace.write" },
+  write_project_skill: { group: "orchestration", scope: "agent", permission: "workspace.write" },
 
   // Schedules & agent-scoped heartbeats
   create_schedule: { group: "schedules", scope: "both", permission: "automation.manage" },

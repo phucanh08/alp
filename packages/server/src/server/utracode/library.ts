@@ -24,7 +24,13 @@ import {
 } from "./files.js";
 import { bundledCommandSources, bundledWorkflowScripts } from "./bundled.gen.js";
 import { parseCommandSource, type ResolvedSlashCommand } from "./commands.js";
-import { parseSkillSource, SKILL_FILE, type SkillDocument, type SkillEntry } from "./skills.js";
+import {
+  parseSkillSource,
+  SKILL_FILE,
+  type LoadedSkill,
+  type SkillDocument,
+  type SkillEntry,
+} from "./skills.js";
 
 export type LibrarySource = "repo" | "host" | "bundled";
 
@@ -43,6 +49,8 @@ export interface AttachedWorkflow {
   prompt: string;
   agentId?: string;
   team?: GuideDefinition["team"];
+  /** Skills the workflow names, preloaded into the Worker's system prompt. */
+  skills?: string[];
   /** The workflow came from the host or bundled library, so a missing lead agent is an error. */
   fromLibrary: boolean;
 }
@@ -259,6 +267,7 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
           prompt: `\n\n## Workflow ${slug} (${PROJECT_LIBRARY_DIRECTORY}/workflows/${slug}.md)\n\n${guideBody(found.guide.content).trim()}`,
           agentId: found.guide.agent,
           team: found.guide.team,
+          skills: found.guide.skills,
           fromLibrary: false,
         };
       }
@@ -266,6 +275,7 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
         prompt: `\n\n## Workflow utracode:${slug}\n\n${guideBody(found.guide.content).trim()}`,
         agentId: found.guide.agent,
         team: found.guide.team,
+        skills: found.guide.skills,
         fromLibrary: true,
       };
     }
@@ -279,7 +289,13 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     if (text === undefined) return { prompt, fromLibrary: false };
     try {
       const guide = parseGuideSource("path", text);
-      return { prompt, agentId: guide.agent, team: guide.team, fromLibrary: false };
+      return {
+        prompt,
+        agentId: guide.agent,
+        team: guide.team,
+        skills: guide.skills,
+        fromLibrary: false,
+      };
     } catch {
       return { prompt, fromLibrary: false };
     }
@@ -474,6 +490,17 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     return undefined;
   }
 
+  /** The skills an agent or workflow names, in order. A missing skill is an error, not a gap. */
+  async function loadSkills(names: readonly string[], cwd: string): Promise<LoadedSkill[]> {
+    const loaded: LoadedSkill[] = [];
+    for (const name of names) {
+      const found = await loadSkill(name, cwd);
+      if (!found) throw new Error(`There is no skill "${name}" in .alp/skills or on this host.`);
+      loaded.push({ skill: found.skill, dir: found.dir, files: found.files });
+    }
+    return loaded;
+  }
+
   /** A file a skill ships, by its path inside the skill directory; undefined when it has none. */
   async function readSkillFile(
     name: string,
@@ -528,6 +555,7 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     listCommands,
     listSkills,
     loadSkill,
+    loadSkills,
     readSkillFile,
     listProjectAgentIds,
     projectRoot,
