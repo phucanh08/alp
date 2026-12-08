@@ -4,11 +4,26 @@ import { validateBotName } from "./bot-name";
 /**
  * The Bot's long-term memory is plain Markdown in its own directory on the host, so it outlives
  * any conversation and is the same on every device. `MEMORY.md` carries the Bot's identity in a
- * short list at the top and everything the Bot learns about the user below it; per-project notes
- * live in `projects/<name>.md`. The user can open and edit the files.
+ * short list at the top. The user can open and edit the files.
+ *
+ * Two layouts. `project`: the Bot's directory is a project like any other, and its memory is the
+ * project memory in `.alp/memory` (`MEMORY.md` index, topic files such as `project-<name>.md`),
+ * which the Bot edits through the memory tools. `root` is the older layout for a host without
+ * `botProjectMemory`: `MEMORY.md` and `projects/<name>.md` in the directory root.
  */
 export const BOT_MEMORY_FILE = "MEMORY.md";
 export const BOT_PROJECTS_DIRECTORY = "projects";
+export const BOT_PROJECT_MEMORY_DIRECTORY = ".alp/memory";
+
+// COMPAT(botProjectMemory): added in v0.20.0, drop "root" after the next stable release.
+export type BotMemoryLayout = "project" | "root";
+
+/** `MEMORY.md` relative to the Bot's directory. */
+export function botMemoryPath(layout: BotMemoryLayout): string {
+  return layout === "project"
+    ? `${BOT_PROJECT_MEMORY_DIRECTORY}/${BOT_MEMORY_FILE}`
+    : BOT_MEMORY_FILE;
+}
 
 /** What the identity list at the top of `MEMORY.md` holds. */
 export interface BotMemoryProfile {
@@ -60,7 +75,22 @@ function identityLines(profile: BotMemoryProfile): string[] {
   return lines;
 }
 
-export function buildBotMemoryTemplate(profile: BotMemoryProfile): string {
+export function buildBotMemoryTemplate(
+  profile: BotMemoryProfile,
+  layout: BotMemoryLayout = "root",
+): string {
+  if (layout === "project") {
+    return [
+      "# Bot memory",
+      "",
+      "<!-- Your Bot starts every conversation with this index and keeps it up to date. You can edit it. -->",
+      "",
+      ...identityLines(profile),
+      "",
+      "## Topics",
+      "",
+    ].join("\n");
+  }
   return [
     "# Bot memory",
     "",
@@ -84,8 +114,9 @@ export function buildBotMemoryTemplate(profile: BotMemoryProfile): string {
 export function applyBotProfileToMemory(
   existing: string | null,
   profile: BotMemoryProfile,
+  layout: BotMemoryLayout = "root",
 ): string {
-  if (existing === null) return buildBotMemoryTemplate(profile);
+  if (existing === null) return buildBotMemoryTemplate(profile, layout);
   const lines = existing.split(/\r?\n/u);
   const end = identityEnd(lines);
   const identity = identityLines(profile);

@@ -439,7 +439,11 @@ describe("project memory tools", () => {
     }
   }
 
-  function memoryCatalog(rootPath: string, callerWorkspaceId: string | null = "ws-1") {
+  function memoryCatalog(
+    rootPath: string,
+    callerWorkspaceId: string | null = "ws-1",
+    metadata?: Record<string, unknown>,
+  ) {
     const base = createMinimalDeps();
     const agentManager = {
       ...(base.agentManager as unknown as Record<string, unknown>),
@@ -449,6 +453,7 @@ describe("project memory tools", () => {
         cwd: `${rootPath}-worktree`,
         workspaceId: callerWorkspaceId ?? undefined,
         labels: {},
+        metadata,
         lifecycle: "idle",
         currentModeId: "default",
         availableModes: [],
@@ -468,6 +473,26 @@ describe("project memory tools", () => {
       } as unknown as AlpToolHostDependencies["projectRegistry"],
     });
   }
+
+  test("the Bot uses the memory tools only when its app tagged it for project memory", async () => {
+    await withProjectRoot(async (rootPath) => {
+      const { readFile } = await import("node:fs/promises");
+      const { join } = await import("node:path");
+      const bot = { "alp.bot": "personal-assistant" };
+      const old = memoryCatalog(rootPath, "ws-1", bot);
+      await expect(old.executeTool("list_project_memory", {})).rejects.toThrow(
+        /Project memory needs/,
+      );
+      const tagged = memoryCatalog(rootPath, "ws-1", { ...bot, "alp.bot.memory": "project" });
+      await tagged.executeTool("write_project_memory", {
+        file: "MEMORY.md",
+        content: "- Name: Cafe\n",
+      });
+      expect(await readFile(join(rootPath, ".alp", "memory", "MEMORY.md"), "utf8")).toBe(
+        "- Name: Cafe\n",
+      );
+    });
+  });
 
   test("write, list, read and delete go to .alp/memory in the project root", async () => {
     await withProjectRoot(async (rootPath) => {

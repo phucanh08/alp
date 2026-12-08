@@ -124,6 +124,30 @@ describe("startBotAgent", () => {
     expect(request.metadata).toHaveProperty([BOT_METADATA_KEY]);
   });
 
+  it("on a host with project memory, points the Bot at .alp/memory and tags it for the daemon", async () => {
+    const { client, createAgent } = fakeClient();
+    await startBotAgent({
+      client,
+      name: "Mia",
+      text: "hello",
+      remembered: null,
+      remember: vi.fn(),
+      clientMessageId: "m1",
+      memoryLayout: "project",
+    });
+    const request = createAgent.mock.calls[0]?.[0];
+    if (!request) throw new Error("createAgent was not called");
+    expect(request.metadata).toMatchObject({
+      [BOT_METADATA_KEY]: "personal-assistant",
+      "alp.bot.memory": "project",
+    });
+    expect(request.systemPrompt).toContain("/home/u/alp-bot/.alp/memory");
+    expect(request.systemPrompt).toContain("write_project_memory");
+    expect(request.systemPrompt).toContain("project-<name>.md");
+    expect(request.systemPrompt).not.toContain("projects/<name>.md");
+    expect(request.systemPrompt).not.toContain("${");
+  });
+
   it("tells the Bot to read sessions, keep project notes and leave other agents alone", () => {
     const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
     expect(prompt).toContain("list_agents");

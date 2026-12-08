@@ -4,7 +4,7 @@ import { registerPluginTools } from "./plugin-tools.js";
 import { registerUtracodeTools } from "../../utracode/tools.js";
 import { registerProjectMemoryTools } from "../../project-memory/tools.js";
 import { resolveProjectMemoryLocation } from "../../project-memory/project-memory.js";
-import { isBotAgentMetadata } from "../bot-tool-policy.js";
+import { isBotAgentMetadata, usesBotProjectMemory } from "../bot-tool-policy.js";
 import { UTRACODE_NATIVE_TOOL_NAMES } from "../../utracode/names.js";
 import type { UtracodeLibrary } from "../../utracode/library.js";
 import type { WorkflowService } from "../../utracode/workflow/service.js";
@@ -2071,8 +2071,10 @@ function createToolCatalog(
     registerTool,
     resolveLocation: async () => {
       const caller = resolveCallerAgent();
-      // The Bot keeps its own memory in ~/alp-bot (docs/bot.md).
-      if (isBotAgentMetadata(caller?.metadata)) return null;
+      // The Bot's memory is `.alp/memory` in its own directory, always on (docs/bot.md). A Bot from
+      // an older app keeps the old root-level layout and gets no memory tools.
+      const isBot = isBotAgentMetadata(caller?.metadata);
+      if (isBot && !usesBotProjectMemory(caller?.metadata)) return null;
       const workspaceId = caller?.workspaceId;
       const workspaces = options.workspaceRegistry;
       const projects = options.projectRegistry;
@@ -2085,6 +2087,7 @@ function createToolCatalog(
         enabledByDefault,
         workspaces,
         projects,
+        alwaysOn: isBot,
       });
     },
   });

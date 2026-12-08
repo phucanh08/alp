@@ -38,6 +38,7 @@ import { AutonomySection } from "@/components/bot/autonomy-section";
 import { useAutonomyProjects, useBotAutonomy } from "@/bot/use-bot-autonomy";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { saveBotProfileToHost } from "@/bot/save-bot-profile";
+import { botMemoryLayoutForHost } from "@/bot/bot-memory-layout";
 import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
@@ -236,6 +237,7 @@ function BotIntroConversation({
           remember: (directory) =>
             useBotProfileStore.getState().setDirectory(target.serverId, directory),
           clientMessageId: crypto.randomUUID(),
+          memoryLayout: botMemoryLayoutForHost(target.serverId),
         });
         clearDraft();
         setNotice({ kind: "none" });

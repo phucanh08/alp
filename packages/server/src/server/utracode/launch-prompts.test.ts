@@ -105,13 +105,18 @@ describe("skills launch prompt", () => {
     expect(seen).toEqual(["/repo-worktree"]);
   });
 
-  it("adds nothing where UtraCode is off, for the Bot, or without skills", async () => {
+  it("adds nothing where UtraCode is off or without skills", async () => {
     expect(await skillsSetup({ utracode: false }).source(base)).toBeNull();
-    expect(
-      await skillsSetup().source({ ...base, metadata: { [BOT_METADATA_KEY]: BOT_METADATA_VALUE } }),
-    ).toBeNull();
     expect(await skillsSetup(undefined, async () => []).source(base)).toBeNull();
     expect(await skillsSetup().source({ ...base, purpose: "title" })).toBeNull();
+  });
+
+  it("gives the Bot the skills of its own directory like any project", async () => {
+    const result = await skillsSetup().source({
+      ...base,
+      metadata: { [BOT_METADATA_KEY]: BOT_METADATA_VALUE },
+    });
+    expect(result?.prompts[0]).toContain("- notes: Write release notes");
   });
 
   it("reports a failure to load instead of blocking the launch", async () => {
