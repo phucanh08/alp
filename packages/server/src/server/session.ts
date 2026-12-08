@@ -10464,7 +10464,8 @@ export class Session {
           agentStorage: this.agentStorage,
           agentId,
           prompt,
-          text: msg.text,
+          // What a fallback to the queue delivers: the same text as the direct prompt, note included.
+          text,
           attachments: msg.images?.length ? undefined : msg.attachments,
           ...(msg.images?.length ? { resolveAttachments: () => this.queuedAttachments(msg) } : {}),
           ...(uploadedImages.length > 0 ? { uploadedImages } : {}),
@@ -10529,7 +10530,7 @@ export class Session {
         },
       });
     } catch (error) {
-      if (modeNote) this.agentManager.restoreUtracodeModeNote(resolved.agentId, modeNote);
+      if (modeNote) this.agentManager.restoreUtracodeModeNote(resolved.agentId);
       if (this.delivery.requestSignal.aborted) return;
       this.handleAgentRunError(resolved.agentId, error, "Failed to send agent message");
       this.emit({

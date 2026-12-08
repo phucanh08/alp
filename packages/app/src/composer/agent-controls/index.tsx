@@ -13,6 +13,7 @@ import { useShallow } from "zustand/shallow";
 import Settings2 from "lucide-react-native/icons/settings-2";
 import { readSelectOption, type ComposerOptionControls } from "@/agent-controls/option-controls";
 import { formatThinkingOptionLabel } from "@/agent-controls/labels";
+import { isAgentOwnedOption, withoutAgentOwnedOptions } from "@/agent-controls/policy";
 import { CombinedModelSelector } from "@/components/combined-model-selector";
 import {
   buildProviderSelectorProviders,
@@ -1068,7 +1069,7 @@ function buildStagedProviderSwitchDraft(input: {
       preferred?.thinkingByModel,
     ),
     modeId: resolveDraftModeId(preferred?.mode, nextEntry),
-    providerOptions: preferred?.options ? { ...preferred.options } : {},
+    providerOptions: withoutAgentOwnedOptions(preferred?.options),
   };
 }
 
@@ -1547,19 +1548,21 @@ export const AgentControls = memo(function AgentControls({
       if (!client || !agentProvider) {
         return;
       }
-      void updatePreferences((current) =>
-        mergeProviderPreferences({
-          preferences: current,
-          provider: agentProvider,
-          updates: {
-            options: {
-              [key]: value,
+      if (!isAgentOwnedOption(key)) {
+        void updatePreferences((current) =>
+          mergeProviderPreferences({
+            preferences: current,
+            provider: agentProvider,
+            updates: {
+              options: {
+                [key]: value,
+              },
             },
-          },
-        }),
-      ).catch((error) => {
-        console.warn("[AgentControls] persist option preference failed", error);
-      });
+          }),
+        ).catch((error) => {
+          console.warn("[AgentControls] persist option preference failed", error);
+        });
+      }
       void setLiveAgentOptions({
         serverId,
         agentId,

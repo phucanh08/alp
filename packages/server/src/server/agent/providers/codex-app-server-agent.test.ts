@@ -1856,6 +1856,31 @@ describe("Codex app-server provider", () => {
     },
   );
 
+  test("a thread left in Plan mode resumes in the default mode when the catalog is unavailable", async () => {
+    const appServer = createFakeCodexAppServer({
+      "collaborationMode/list": () => ({ data: [] }),
+      "thread/resume": () => ({
+        thread: { id: "saved-thread" },
+        collaborationMode: {
+          mode: "plan",
+          settings: { model: "gpt-5.4", reasoning_effort: "medium" },
+        },
+      }),
+    });
+    const session = await createProviderWithFakeAppServer(appServer).resumeSession({
+      sessionId: "saved-thread",
+    });
+    try {
+      await session.startTurn("after reopen");
+      await expect(appServer.waitForTurnStart()).resolves.toMatchObject({
+        collaborationMode: { mode: "default", settings: { model: "gpt-5.4" } },
+      });
+      appServer.assertNoErrors();
+    } finally {
+      await session.close();
+    }
+  });
+
   test("keeps the default effort when a session without one is resumed after a restart", async () => {
     const beforeRestart = createFakeCodexAppServer();
     const firstSession = await createProviderWithFakeAppServer(beforeRestart).createSession(

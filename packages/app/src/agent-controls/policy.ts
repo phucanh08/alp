@@ -2,6 +2,23 @@ import type { AgentMode } from "@alp/protocol/agent-types";
 
 /** The UtraCode button a UtraCode Main gets from the daemon; on means workflow-first. */
 export const UTRACODE_MODE_FEATURE_ID = "utracode_workflow_first";
+
+/**
+ * Options the daemon owns per agent rather than per provider. They are never remembered as a
+ * provider's last-used value: one Main's choice must not become every new Main's, which would
+ * override the workspace and host defaults.
+ */
+export function isAgentOwnedOption(key: string): boolean {
+  return key === UTRACODE_MODE_FEATURE_ID;
+}
+
+export function withoutAgentOwnedOptions<T extends Record<string, unknown>>(
+  options: T | undefined,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(options ?? {}).filter(([key]) => !isAgentOwnedOption(key)),
+  );
+}
 export const FAST_MODE_FEATURE_ID = "fast_mode";
 export const SPEED_FEATURE_ID = "service_tier";
 

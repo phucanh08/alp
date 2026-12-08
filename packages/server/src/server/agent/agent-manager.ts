@@ -790,6 +790,11 @@ interface ManagedAgentBase {
    * the next user message carries a note when the mode differs from it.
    */
   utracodeAnnouncedMainMode?: UtracodeMainMode;
+  /**
+   * Set when a session opens over existing history: an older [UtraCode] note there may name another
+   * mode, so the next user message restates the current one.
+   */
+  utracodeRestateMainMode?: boolean;
 }
 
 type ManagedAgentWithSession = ManagedAgentBase & {
@@ -2946,9 +2951,12 @@ export class AgentManager {
 
   private async switchAgentProviderUnlocked(
     agentId: string,
-    input: SwitchAgentProviderInput,
+    requested: SwitchAgentProviderInput,
     markHandedOff: () => void,
   ): Promise<SwitchAgentProviderResult> {
+    // The UtraCode button belongs to the daemon: the target provider never sees its key, and a
+    // value the user set while switching becomes the agent's choice.
+    const { input, modeLabel } = takeSwitchUtracodeMode(requested);
     this.assertAcceptingAgentRegistrations();
     await this.reconcilePendingProviderSwitchUnlocked(agentId);
 
@@ -2956,7 +2964,8 @@ export class AgentManager {
     const storedRecord = this.registry ? await this.registry.get(agentId) : null;
     if (input.interruptRunning) await this.interruptRunForSwitch(agentId, input.toProvider);
     const existingLive = await this.ensureSourceAgentReadyForSwitch(agentId, scope, storedRecord);
-    const source = await this.extractSwitchSourceContext(agentId, existingLive, storedRecord);
+    const extracted = await this.extractSwitchSourceContext(agentId, existingLive, storedRecord);
+    const source = withSwitchModeLabel(extracted, modeLabel);
     if (input.toProvider === source.fromProvider) {
       const resumed = await this.tryResumeCommittedEmptySegmentSwitch(
         agentId,
@@ -4110,16 +4119,18 @@ export class AgentManager {
     const agent = this.agents.get(agentId);
     if (!agent) return null;
     const announced = agent.utracodeAnnouncedMainMode;
+    const restate = agent.utracodeRestateMainMode === true;
     agent.utracodeAnnouncedMainMode = undefined;
+    agent.utracodeRestateMainMode = undefined;
     const current = agent.utracodeMainMode;
-    return announced && current && announced !== current ? current : null;
+    if (!current) return null;
+    return restate || (announced && announced !== current) ? current : null;
   }
 
   /** Puts back a note a message took but could not deliver. */
-  restoreUtracodeModeNote(agentId: string, mode: UtracodeMainMode): void {
+  restoreUtracodeModeNote(agentId: string): void {
     const agent = this.agents.get(agentId);
-    if (!agent || agent.utracodeAnnouncedMainMode) return;
-    agent.utracodeAnnouncedMainMode = mode === "flexible" ? "workflow-first" : "flexible";
+    if (agent?.utracodeMainMode) agent.utracodeRestateMainMode = true;
   }
 
   private async utracodeMainModeFor(
@@ -6457,7 +6468,10 @@ export class AgentManager {
         metadata: managed.metadata,
         workspaceId: managed.workspaceId,
       });
-      if (utracodeMainMode) managed.utracodeMainMode = utracodeMainMode;
+      if (utracodeMainMode) {
+        managed.utracodeMainMode = utracodeMainMode;
+        if (timelineInit.kind !== "created") managed.utracodeRestateMainMode = true;
+      }
 
       this.assertAcceptingAgentRegistrations();
       this.runtimeCleanupIdentities.set(session, Object.freeze({ openedAt: Date.now() }));
@@ -8852,4 +8866,25 @@ function withUtracodeModeControl(
 
 function utracodeModeFromOption(workflowFirst: boolean): UtracodeMainMode {
   return workflowFirst ? "workflow-first" : "flexible";
+}
+
+/** Splits the UtraCode button out of a provider switch; its value becomes the agent's label. */
+function takeSwitchUtracodeMode(requested: SwitchAgentProviderInput): {
+  input: SwitchAgentProviderInput;
+  modeLabel: Record<string, string> | null;
+} {
+  if (!requested.providerOptions) return { input: requested, modeLabel: null };
+  const { rest, value, present } = takeUtracodeModeOption(requested.providerOptions);
+  return {
+    input: present ? { ...requested, providerOptions: rest } : requested,
+    modeLabel:
+      typeof value === "boolean" ? { [UTRACODE_MODE_LABEL]: utracodeModeFromOption(value) } : null,
+  };
+}
+
+function withSwitchModeLabel<T extends { labels?: Record<string, string> }>(
+  source: T,
+  modeLabel: Record<string, string> | null,
+): T {
+  return modeLabel ? { ...source, labels: { ...source.labels, ...modeLabel } } : source;
 }

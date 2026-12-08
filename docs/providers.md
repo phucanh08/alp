@@ -53,7 +53,9 @@ or without a control.
   first prompt only Fast can change. Codex fixes its approval policy and sandbox
   when the thread starts, so it applies only `service_tier` live. Claude's `ultracode` and Codex's
   `plan_mode` are retired: a record or an older app may still send them, and the provider drops
-  them (`COMPAT(claudeUltracodeToggle)`, `COMPAT(codexPlanModeToggle)`). The UtraCode button's key
+  them (`COMPAT(claudeUltracodeToggle)`, `COMPAT(codexPlanModeToggle)`). Codex offers
+  `request_user_input` (question cards) only in Plan mode unless its `default_mode_request_user_input`
+  feature is on, so without the toggle a Codex agent asks in plain text. The UtraCode button's key
   belongs to the daemon and never reaches a provider ([UtraCode](utracode.md#main-mode)). A session with no
   `applyOptions` rejects every patch; the daemon enforces this. The provider returns the options
   it ended up with when they differ from the request. The daemon stores the patch and that

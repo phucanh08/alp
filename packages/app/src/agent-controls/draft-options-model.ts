@@ -4,6 +4,7 @@ import type {
   ProviderOptions,
 } from "@alp/protocol/agent-types";
 import { withoutLostControls } from "./lost-controls";
+import { isAgentOwnedOption } from "./policy";
 
 /**
  * The options of one draft agent, as a plain model (see docs/forms.md). It owns which layers
@@ -145,7 +146,7 @@ export function ownDraftOptions(state: DraftOptionsState): ProviderOptions | und
   const controlKeys = new Set((state.resolved?.controls ?? []).map((control) => control.key));
   const remembered = Object.fromEntries(
     Object.entries(state.remembered).filter(
-      ([key]) => controlKeys.has(key) && !(key in state.seed),
+      ([key]) => controlKeys.has(key) && !(key in state.seed) && !isAgentOwnedOption(key),
     ),
   );
   const edits = withoutLostControls(state.edits, state.drawn, controlKeys);

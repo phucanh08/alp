@@ -174,6 +174,27 @@ describe("draft options model", () => {
     ).toEqual({ service_tier: "priority" });
   });
 
+  it("never applies a remembered UtraCode button, so the workspace and host defaults decide", () => {
+    const utracode: AgentOptionControl = {
+      type: "toggle",
+      key: "utracode_workflow_first",
+      label: "UtraCode",
+    };
+    const model = openDraftOptions({ provider: "codex" });
+    model.setRemembered({ utracode_workflow_first: true, web_search: true });
+    model.applyResolved(
+      answer("codex", "k1", { utracode_workflow_first: false }, [WEB_SEARCH, utracode]),
+    );
+
+    expect(ownDraftOptions(model.getState())).toEqual({ web_search: true });
+    // The user's own click on this draft still applies.
+    model.setOption("utracode_workflow_first", true);
+    expect(ownDraftOptions(model.getState())).toEqual({
+      web_search: true,
+      utracode_workflow_first: true,
+    });
+  });
+
   it("does not let a remembered value override the seed", () => {
     const model = openDraftOptions({ provider: "codex", seed: { service_tier: "default" } });
     model.applyResolved(answer("codex", "k1", { service_tier: "default" }));

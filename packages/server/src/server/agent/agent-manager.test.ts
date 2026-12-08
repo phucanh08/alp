@@ -16871,6 +16871,7 @@ describe("agent options", () => {
         workspaceId?: string;
         providerOptions?: ProviderOptions;
         storage?: AgentStorage;
+        timeline?: AgentTimeline;
       } = {},
     ) {
       const workdir = mkdtempSync(join(tmpdir(), "agent-manager-utracode-"));
@@ -16879,6 +16880,7 @@ describe("agent options", () => {
       const manager = new AgentManager({
         clients: { codex: client },
         registry: storage,
+        timeline: input.timeline,
         logger,
         resolveUtracodeMainMode: mainOnly,
       });
@@ -16933,6 +16935,29 @@ describe("agent options", () => {
       expect(reopenedClient.session?.config.providerOptions).not.toHaveProperty(KEY);
     });
 
+    test("a Main reopened over its history restates its mode on the next user message, once", async () => {
+      // The daemon's timeline outlives a restart, as SQLite does.
+      const timeline = createStoredAgentTimeline(openTestTimelineDatabase());
+      const { manager, storage, agentId } = await createMain({ timeline });
+      await manager.setAgentOptions(agentId, { [KEY]: true });
+      await storage.flush();
+      const reopen = async () => {
+        const reopened = new AgentManager({
+          clients: { codex: new OptionsClient() },
+          registry: storage,
+          timeline,
+          logger,
+          resolveUtracodeMainMode: mainOnly,
+        });
+        await reopened.createAgentFromRecord(agentId);
+        return reopened;
+      };
+
+      const reopened = await reopen();
+      expect(reopened.takeUtracodeModeNote(agentId)).toBe("workflow-first");
+      expect(reopened.takeUtracodeModeNote(agentId)).toBeNull();
+    });
+
     test("an agent without the button gets none and cannot set the key", async () => {
       const { manager, client, agentId } = await createMain({ workspaceId: "w-worker" });
       const payload = toAgentPayload(manager.getAgent(agentId)!);
@@ -16961,7 +16986,7 @@ describe("agent options", () => {
       const note = manager.takeUtracodeModeNote(agentId);
       expect(note).toBe("flexible");
       // A message that could not be delivered gives the note back.
-      manager.restoreUtracodeModeNote(agentId, note!);
+      manager.restoreUtracodeModeNote(agentId);
       expect(manager.takeUtracodeModeNote(agentId)).toBe("flexible");
     });
 

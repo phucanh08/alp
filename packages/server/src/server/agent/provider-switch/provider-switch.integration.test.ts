@@ -26,6 +26,7 @@ import type {
   ConversationRewindResult,
 } from "../agent-sdk-types.js";
 import { renderProviderPromptText } from "./index.js";
+import { UTRACODE_MODE_LABEL, UTRACODE_MODE_OPTION_KEY } from "../../utracode/main-mode.js";
 
 const BASE_CAPABILITIES = {
   supportsStreaming: true,
@@ -190,6 +191,7 @@ class FakeSession implements AgentSession {
 class FakeClient implements AgentClient {
   readonly capabilities = BASE_CAPABILITIES;
   readonly createdSessions: FakeSession[] = [];
+  readonly createdConfigs: AgentSessionConfig[] = [];
   resumeCalls = 0;
   available = true;
   failNextCreate: Error | null = null;
@@ -209,7 +211,8 @@ class FakeClient implements AgentClient {
     return this.available;
   }
 
-  async createSession(_config: AgentSessionConfig): Promise<AgentSession> {
+  async createSession(config: AgentSessionConfig): Promise<AgentSession> {
+    this.createdConfigs.push(config);
     if (this.failNextCreate) {
       const error = this.failNextCreate;
       this.failNextCreate = null;
@@ -376,6 +379,28 @@ describe("AgentManager provider switching", () => {
       includePreviousSessions: true,
     });
     expect(foundForImport.map((r) => r.id)).toEqual([agentId]);
+  });
+
+  it("keeps the UtraCode button out of the target provider and stores it as the agent's choice", async () => {
+    const { cwd, manager, codex } = createHarness();
+    const created = await manager.createAgent({ provider: "claude", cwd }, randomUUID(), {
+      workspaceId: "ws-1",
+      labels: { team: "core" },
+    });
+
+    const switched = await manager.switchAgentProvider(created.id, {
+      toProvider: "codex",
+      prompt: "Continue on Codex",
+      messageId: "msg-sw-utracode",
+      providerOptions: { [UTRACODE_MODE_OPTION_KEY]: true, web_search: true },
+    });
+
+    expect(codex.createdConfigs[0]?.providerOptions).toEqual({ web_search: true });
+    expect(switched.agent.config.providerOptions).toEqual({ web_search: true });
+    expect(switched.agent.labels).toEqual({
+      team: "core",
+      [UTRACODE_MODE_LABEL]: "workflow-first",
+    });
   });
 
   it("keeps the original session live and leaves no switch marker when target creation fails", async () => {

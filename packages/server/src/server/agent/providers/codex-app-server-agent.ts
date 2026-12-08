@@ -4572,9 +4572,12 @@ export class CodexAppServerAgentSession implements AgentSession {
     if (typeof mode?.mode !== "string" || typeof settings?.model !== "string") return;
     // The resumed mode can contain instructions from a previous launch. Keep its
     // identity and model, and let Codex restore the built-in mode instructions.
+    // COMPAT(codexPlanModeToggle): added in v0.20.0, remove after 2027-06-08. A thread left in
+    // Plan mode, by the retired toggle or by Codex itself, continues in the default mode.
+    const restoredMode = mode.mode === "plan" ? "default" : mode.mode;
     this.restoredCollaborationMode = {
-      name: mode.mode,
-      mode: mode.mode,
+      name: restoredMode,
+      mode: restoredMode,
       model: settings.model,
       reasoning_effort:
         typeof settings.reasoning_effort === "string" ? settings.reasoning_effort : null,
