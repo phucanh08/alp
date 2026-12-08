@@ -5,6 +5,7 @@ import {
   draftControlsRequest,
   openDraftOptions,
   ownDraftOptions,
+  rememberedOptionUpdate,
   viewDraftOptions,
 } from "./draft-options-model";
 
@@ -225,5 +226,12 @@ describe("draft options model", () => {
     expect(viewDraftOptions(model.getState(), { provider: "codex", requestKey: "k1" })).toBe(
       undefined,
     );
+  });
+});
+
+describe("remembering a draft edit", () => {
+  it("remembers a provider option but never the UtraCode button", () => {
+    expect(rememberedOptionUpdate("service_tier", "fast")).toEqual({ service_tier: "fast" });
+    expect(rememberedOptionUpdate("utracode_workflow_first", true)).toBeNull();
   });
 });

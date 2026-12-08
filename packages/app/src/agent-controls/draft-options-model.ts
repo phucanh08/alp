@@ -228,3 +228,11 @@ export function shownDraftOptions(
 ): ProviderOptions {
   return viewDraftOptions(state, current)?.options ?? ownDraftOptions(state) ?? NO_OPTIONS;
 }
+
+/**
+ * The last-used value to remember for a control the user changed, or null for an option the agent
+ * owns: the UtraCode button belongs to one Main, not to every new draft of the provider.
+ */
+export function rememberedOptionUpdate(key: string, value: unknown): ProviderOptions | null {
+  return isAgentOwnedOption(key) ? null : { [key]: value };
+}

@@ -17022,6 +17022,30 @@ describe("agent options", () => {
       });
       expect(controlKeys(elsewhere.controls)).not.toContain(KEY);
     });
+
+    test("a draft keeps the value the user just picked instead of flipping back", async () => {
+      const manager = new AgentManager({
+        clients: { codex: new OptionsClient() },
+        logger,
+        resolveUtracodeMainMode: mainOnly,
+      });
+      const cwd = mkdtempSync(join(tmpdir(), "main-draft-"));
+      const picked = await manager.listDraftControls({
+        provider: "codex",
+        cwd,
+        model: "gpt-5.4",
+        providerOptions: { [KEY]: true },
+      });
+      expect(picked.options[KEY]).toBe(true);
+
+      const elsewhere = await manager.listDraftControls({
+        provider: "codex",
+        cwd: mkdtempSync(join(tmpdir(), "other-draft-")),
+        model: "gpt-5.4",
+        providerOptions: { [KEY]: true },
+      });
+      expect(controlKeys(elsewhere.controls)).not.toContain(KEY);
+    });
   });
 
   test("the difference a session opened with is stored before the agent is published", async () => {

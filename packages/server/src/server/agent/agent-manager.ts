@@ -1996,12 +1996,16 @@ export class AgentManager {
   }
 
   async listDraftControls(config: AgentSessionConfig): Promise<AgentDraftControls> {
-    const providerConfig = config.providerOptions
-      ? { ...config, providerOptions: takeUtracodeModeOption(config.providerOptions).rest }
-      : config;
+    const button = config.providerOptions ? takeUtracodeModeOption(config.providerOptions) : null;
+    const providerConfig = button ? { ...config, providerOptions: button.rest } : config;
+    // The value the user just picked wins over the default, so the button does not flip back.
+    const labels =
+      typeof button?.value === "boolean"
+        ? { [UTRACODE_MODE_LABEL]: utracodeModeFromOption(button.value) }
+        : undefined;
     const [controls, mode] = await Promise.all([
       this.listProviderDraftControls(providerConfig),
-      this.utracodeMainModeFor({ labels: undefined, cwd: config.cwd }),
+      this.utracodeMainModeFor({ labels, cwd: config.cwd }),
     ]);
     return mode ? withUtracodeModeControl(controls, mode) : controls;
   }
