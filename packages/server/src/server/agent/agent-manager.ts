@@ -2960,7 +2960,7 @@ export class AgentManager {
   ): Promise<SwitchAgentProviderResult> {
     // The UtraCode button belongs to the daemon: the target provider never sees its key, and a
     // value the user set while switching becomes the agent's choice.
-    const { input, modeLabel } = takeSwitchUtracodeMode(requested);
+    const { input, mode } = takeSwitchUtracodeMode(requested);
     this.assertAcceptingAgentRegistrations();
     await this.reconcilePendingProviderSwitchUnlocked(agentId);
 
@@ -2969,7 +2969,7 @@ export class AgentManager {
     if (input.interruptRunning) await this.interruptRunForSwitch(agentId, input.toProvider);
     const existingLive = await this.ensureSourceAgentReadyForSwitch(agentId, scope, storedRecord);
     const extracted = await this.extractSwitchSourceContext(agentId, existingLive, storedRecord);
-    const source = withSwitchModeLabel(extracted, modeLabel);
+    const source = await this.withSwitchUtracodeMode(extracted, mode);
     if (input.toProvider === source.fromProvider) {
       const resumed = await this.tryResumeCommittedEmptySegmentSwitch(
         agentId,
@@ -4135,6 +4135,35 @@ export class AgentManager {
   restoreUtracodeModeNote(agentId: string): void {
     const agent = this.agents.get(agentId);
     if (agent?.utracodeMainMode) agent.utracodeRestateMainMode = true;
+  }
+
+  /**
+   * Applies a UtraCode button value sent with a provider switch to the agent's label, as
+   * `setAgentOptions` would: `null` drops the label. Only a Main has the button, so another agent's
+   * value is dropped, as is anything that is not a boolean or null.
+   */
+  private async withSwitchUtracodeMode<
+    T extends {
+      labels: Record<string, string>;
+      metadata?: Record<string, unknown>;
+      workspaceId?: string | null;
+    },
+  >(source: T, mode: SwitchUtracodeMode): Promise<T> {
+    if (!mode.present) return source;
+    if (mode.value !== null && typeof mode.value !== "boolean") return source;
+    const isMain = await this.utracodeMainModeFor({
+      labels: source.labels,
+      metadata: source.metadata,
+      workspaceId: source.workspaceId,
+    });
+    if (!isMain) return source;
+    return {
+      ...source,
+      labels: applyRecordPatch(source.labels, {
+        [UTRACODE_MODE_LABEL]:
+          typeof mode.value === "boolean" ? utracodeModeFromOption(mode.value) : null,
+      }),
+    };
   }
 
   private async utracodeMainModeFor(
@@ -8872,23 +8901,22 @@ function utracodeModeFromOption(workflowFirst: boolean): UtracodeMainMode {
   return workflowFirst ? "workflow-first" : "flexible";
 }
 
-/** Splits the UtraCode button out of a provider switch; its value becomes the agent's label. */
+interface SwitchUtracodeMode {
+  present: boolean;
+  value: unknown;
+}
+
+/** Splits the UtraCode button out of a provider switch; the target provider never sees its key. */
 function takeSwitchUtracodeMode(requested: SwitchAgentProviderInput): {
   input: SwitchAgentProviderInput;
-  modeLabel: Record<string, string> | null;
+  mode: SwitchUtracodeMode;
 } {
-  if (!requested.providerOptions) return { input: requested, modeLabel: null };
+  if (!requested.providerOptions) {
+    return { input: requested, mode: { present: false, value: undefined } };
+  }
   const { rest, value, present } = takeUtracodeModeOption(requested.providerOptions);
   return {
     input: present ? { ...requested, providerOptions: rest } : requested,
-    modeLabel:
-      typeof value === "boolean" ? { [UTRACODE_MODE_LABEL]: utracodeModeFromOption(value) } : null,
+    mode: { present, value },
   };
-}
-
-function withSwitchModeLabel<T extends { labels?: Record<string, string> }>(
-  source: T,
-  modeLabel: Record<string, string> | null,
-): T {
-  return modeLabel ? { ...source, labels: { ...source.labels, ...modeLabel } } : source;
 }
