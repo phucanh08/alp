@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.20.0-beta.3 - 2026-12-07
+## 0.20.0-beta.4 - 2026-12-08
 
 - **个人机器人助手**：新增可自定义名称的 **机器人**，它会记住你和你的项目，并显示各主机上哪些 Agent 需要你处理。([#444](https://github.com/phucanh08/alp/pull/444))
 - **机器人分派工作**：向机器人交代项目工作后，它会在独立的 worktree 中运行自己的 Agent。
 - **按项目授予自主权**：在应用中授权后，常规的分派操作无需逐次批准，直到你撤销为止；机器人被要求在推送、部署、删除或花钱前先询问。
 - **UtraCode Agent 协作**：Claude Code 和 Codex Agent 现在可以将工作分给多个 Worker Agent 并运行 workflow，默认开启。
 - **项目记忆**：同一项目中的 Agent 共享项目根目录下 `.alp/memory/` 中的记忆。让某个 Agent 记住一件事后，该项目之后启动的每个 Agent（包括 worktree 中的）都会带上它。项目记忆随 UtraCode 开关启用，不会进入 git。 ([#461](https://github.com/phucanh08/alp/pull/461))
+- **`.alp/` 中的项目资料库**：UtraCode 的 Agent、workflow、斜杠命令和技能存放在项目根目录的 `.alp/` 中，随项目提交并与项目成员共享。技能适用于所有 provider，Agent 也可以调用。 ([2da772f0b](https://github.com/phucanh08/alp/commit/2da772f0b90729c603bb85eb4ce38e7759d4f97b), [1f90c4761](https://github.com/phucanh08/alp/commit/1f90c47610f356bb777008f1c6e7932d7676b5ec), [d0c78ce18](https://github.com/phucanh08/alp/commit/d0c78ce18d0bb8423427a7e06d12deeb59286007))
 - **重新设计的定时任务**：可以从模板开始，按日期和时间设置重复频率，筛选和排序列表，并打开定时任务查看其运行记录。 ([#461](https://github.com/phucanh08/alp/pull/461))
 - **Alp 桌面应用**：Alp 使用独立的名称和图标，可与 Paseo 同时运行。Paseo 的数据不会迁移，新版本需要自行安装。
 - **最近工作区切换**：在桌面端按住 Ctrl+Tab，或在网页端按住 Alt+`，即可在最近使用的工作区之间切换。 ([ecbc36004](https://github.com/phucanh08/alp/commit/ecbc36004517d4c4bc8cbb5fe2d2ab6d6c968463))

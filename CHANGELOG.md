@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.20.0-beta.3 - 2026-12-07
+## 0.20.0-beta.4 - 2026-12-08
 
 - **Personal Bot assistant:** A new Bot with its own name remembers you and your projects, and shows which agents on your hosts need you. ([#444](https://github.com/phucanh08/alp/pull/444))
 - **Bot delegates work:** Ask the Bot for project work and it runs its own agents in separate worktrees.
 - **Per-project Bot autonomy:** Grant it in the app to skip routine delegation approvals until you revoke it, while the Bot is instructed to ask before pushing, deploying, deleting or spending money.
 - **Agent teams with UtraCode:** Claude Code and Codex agents can now split work among worker agents and run workflows, on by default.
 - **Project memory:** Agents in a project share a memory in `.alp/memory/` at the project root. Ask an agent to remember something and every later agent in that project, worktrees included, starts with it. It follows the UtraCode switch and stays out of git. ([#461](https://github.com/phucanh08/alp/pull/461))
+- **Project library in `.alp/`:** UtraCode agents, workflows, slash commands and skills live in `.alp/` at the project root, so they are committed and shared with everyone on the project. Skills work with every provider, and agents can call them too. ([2da772f0b](https://github.com/phucanh08/alp/commit/2da772f0b90729c603bb85eb4ce38e7759d4f97b), [1f90c4761](https://github.com/phucanh08/alp/commit/1f90c47610f356bb777008f1c6e7932d7676b5ec), [d0c78ce18](https://github.com/phucanh08/alp/commit/d0c78ce18d0bb8423427a7e06d12deeb59286007))
 - **Redesigned Schedules:** Start from a template, set how often a schedule repeats by day and time, filter and sort the list, and open a schedule to see its runs. ([#461](https://github.com/phucanh08/alp/pull/461))
 - **Alp desktop app:** Alp has its own name and icon and runs beside Paseo. It does not carry over Paseo data, and you install new versions yourself.
 - **Recent workspace switcher:** Hold Ctrl+Tab on desktop, or Alt+` on web, to flip between the workspaces you used last. ([ecbc36004](https://github.com/phucanh08/alp/commit/ecbc36004517d4c4bc8cbb5fe2d2ab6d6c968463))
