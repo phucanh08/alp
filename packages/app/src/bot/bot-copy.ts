@@ -8,13 +8,9 @@ export interface BotCopy {
   title: string;
   greeting: string;
   introduction: string;
-  askName: string;
-  acknowledgeName: (name: string) => string;
-  askIcon: () => string;
+  suggestProfile: string;
   iconPlaceholder: string;
   iconInvalid: string;
-  skipIcon: string;
-  skippedIcon: string;
   settingsTitle: string;
   nameLabel: string;
   iconLabel: string;
@@ -93,14 +89,10 @@ const en: BotCopy = {
   title: "Bot",
   greeting: "Hi, I'm your personal assistant.",
   introduction: "I live here, outside any project, so you can ask me things whenever you like.",
-  askName: "What would you like to call me?",
-  acknowledgeName: (name) => `${name} it is. Nice to meet you! What can I help you with?`,
-  askIcon: () =>
-    "Nice to meet you! Pick an emoji for me, like ☕ for Cafe. Or skip and I'll use the first letter of my name.",
+  suggestProfile:
+    'You can give me a name and an emoji, like "your name is Cafe ☕". Or just ask me anything.',
   iconPlaceholder: "Pick an emoji",
   iconInvalid: "Please use a single emoji.",
-  skipIcon: "Skip",
-  skippedIcon: "Skip",
   settingsTitle: "Bot",
   nameLabel: "Name",
   iconLabel: "Icon (emoji)",
@@ -185,15 +177,10 @@ const vi: BotCopy = {
   title: "Bot",
   greeting: "Chào bạn, mình là trợ lý cá nhân của bạn.",
   introduction: "Mình ở ngay đây, không thuộc dự án nào, nên bạn có thể hỏi mình bất cứ lúc nào.",
-  askName: "Bạn muốn đặt tên cho mình là gì?",
-  acknowledgeName: (name) =>
-    `Vậy mình là ${name} nhé. Rất vui được gặp bạn! Mình giúp gì được cho bạn?`,
-  askIcon: () =>
-    "Rất vui được gặp bạn! Bạn chọn cho mình một emoji nhé, ví dụ ☕ cho Cafe. Hoặc bỏ qua, mình sẽ dùng chữ cái đầu của tên.",
+  suggestProfile:
+    'Bạn có thể đặt tên và chọn emoji cho mình, kiểu "tên bạn là Cafe ☕". Hoặc cứ hỏi mình bất cứ điều gì.',
   iconPlaceholder: "Chọn một emoji",
   iconInvalid: "Bạn chỉ nhập một emoji thôi nhé.",
-  skipIcon: "Bỏ qua",
-  skippedIcon: "Bỏ qua",
   settingsTitle: "Bot",
   nameLabel: "Tên",
   iconLabel: "Biểu tượng (emoji)",
@@ -279,14 +266,10 @@ const es: BotCopy = {
   ...en,
   greeting: "¡Hola! Soy tu asistente personal.",
   introduction: "Vivo aquí, fuera de cualquier proyecto, para que me preguntes cuando quieras.",
-  askName: "¿Cómo quieres llamarme?",
-  acknowledgeName: (name) => `Entonces soy ${name}. ¡Encantado de conocerte! ¿En qué te ayudo?`,
-  askIcon: () =>
-    "¡Encantado de conocerte! Elige un emoji para mí, como ☕ para Cafe. O sáltalo y usaré la primera letra de mi nombre.",
+  suggestProfile:
+    'Puedes darme un nombre y un emoji, por ejemplo "te llamas Cafe ☕". O pregúntame lo que quieras.',
   iconPlaceholder: "Elige un emoji",
   iconInvalid: "Usa un solo emoji.",
-  skipIcon: "Omitir",
-  skippedIcon: "Omitir",
   settingsTitle: "Bot",
   nameLabel: "Nombre",
   iconLabel: "Icono (emoji)",
@@ -327,15 +310,10 @@ const fr: BotCopy = {
   greeting: "Bonjour, je suis votre assistant personnel.",
   introduction:
     "Je vis ici, en dehors de tout projet, pour que vous me posiez vos questions quand vous voulez.",
-  askName: "Comment voulez-vous m'appeler ?",
-  acknowledgeName: (name) =>
-    `Va pour ${name}. Ravi de vous rencontrer ! En quoi puis-je vous aider ?`,
-  askIcon: () =>
-    "Ravi de vous rencontrer ! Choisissez un emoji pour moi, comme ☕ pour Cafe. Ou passez, et j'utiliserai la première lettre de mon nom.",
+  suggestProfile:
+    "Vous pouvez me donner un nom et un emoji, par exemple « tu t'appelles Cafe ☕ ». Ou posez-moi n'importe quelle question.",
   iconPlaceholder: "Choisissez un emoji",
   iconInvalid: "Utilisez un seul emoji.",
-  skipIcon: "Passer",
-  skippedIcon: "Passer",
   settingsTitle: "Bot",
   nameLabel: "Nom",
   iconLabel: "Icône (emoji)",
@@ -377,14 +355,10 @@ const ptBR: BotCopy = {
   greeting: "Oi, eu sou o seu assistente pessoal.",
   introduction:
     "Moro aqui, fora de qualquer projeto, para você me perguntar o que quiser quando quiser.",
-  askName: "Como você quer me chamar?",
-  acknowledgeName: (name) => `Então sou ${name}. Prazer em conhecer você! Em que posso ajudar?`,
-  askIcon: () =>
-    "Prazer em conhecer você! Escolha um emoji para mim, como ☕ para Cafe. Ou pule e eu uso a primeira letra do meu nome.",
+  suggestProfile:
+    'Você pode me dar um nome e um emoji, por exemplo "seu nome é Cafe ☕". Ou me pergunte o que quiser.',
   iconPlaceholder: "Escolha um emoji",
   iconInvalid: "Use um único emoji.",
-  skipIcon: "Pular",
-  skippedIcon: "Pular",
   settingsTitle: "Bot",
   nameLabel: "Nome",
   iconLabel: "Ícone (emoji)",
@@ -424,14 +398,10 @@ const ru: BotCopy = {
   ...en,
   greeting: "Привет, я ваш личный помощник.",
   introduction: "Я живу здесь, вне любых проектов, так что спрашивайте меня когда угодно.",
-  askName: "Как вы хотите меня назвать?",
-  acknowledgeName: (name) => `Значит, я ${name}. Рад познакомиться! Чем могу помочь?`,
-  askIcon: () =>
-    "Рад знакомству! Выберите для меня эмодзи, например ☕ для Cafe. Или пропустите, и я возьму первую букву имени.",
+  suggestProfile:
+    "Можете дать мне имя и эмодзи, например «тебя зовут Cafe ☕». Или спросите что угодно.",
   iconPlaceholder: "Выберите эмодзи",
   iconInvalid: "Используйте один эмодзи.",
-  skipIcon: "Пропустить",
-  skippedIcon: "Пропустить",
   settingsTitle: "Bot",
   nameLabel: "Имя",
   iconLabel: "Значок (эмодзи)",
@@ -471,14 +441,9 @@ const zhCN: BotCopy = {
   ...en,
   greeting: "你好，我是你的个人助手。",
   introduction: "我不属于任何项目，随时都可以问我。",
-  askName: "你想给我起什么名字？",
-  acknowledgeName: (name) => `好的，我就叫${name}。很高兴认识你！有什么可以帮你？`,
-  askIcon: () =>
-    "很高兴认识你！请为我选一个表情符号，比如 Cafe 可以用 ☕。也可以跳过，我会用名字的首字母。",
+  suggestProfile: "你可以给我起个名字、选个表情，比如“你叫 Cafe ☕”。或者直接问我任何问题。",
   iconPlaceholder: "选一个表情符号",
   iconInvalid: "请只使用一个表情符号。",
-  skipIcon: "跳过",
-  skippedIcon: "跳过",
   settingsTitle: "Bot",
   nameLabel: "名称",
   iconLabel: "图标（表情符号）",
@@ -515,14 +480,10 @@ const ja: BotCopy = {
   ...en,
   greeting: "こんにちは、あなたのパーソナルアシスタントです。",
   introduction: "どのプロジェクトにも属さず、いつでも質問できる場所にいます。",
-  askName: "私のことは何と呼びたいですか？",
-  acknowledgeName: (name) => `${name}ですね。よろしくお願いします！何をお手伝いしましょう？`,
-  askIcon: () =>
-    "はじめまして！私のアイコンに絵文字を選んでください。たとえば Cafe なら ☕ です。スキップすると名前の頭文字になります。",
+  suggestProfile:
+    "名前と絵文字を決めてもらえます。たとえば「あなたの名前は Cafe ☕」。そのまま何でも聞いてもかまいません。",
   iconPlaceholder: "絵文字を選んでください",
   iconInvalid: "絵文字は1つだけにしてください。",
-  skipIcon: "スキップ",
-  skippedIcon: "スキップ",
   settingsTitle: "Bot",
   nameLabel: "名前",
   iconLabel: "アイコン（絵文字）",
@@ -561,14 +522,10 @@ const ko: BotCopy = {
   ...en,
   greeting: "안녕하세요, 저는 당신의 개인 비서예요.",
   introduction: "저는 어떤 프로젝트에도 속하지 않으니 언제든 편하게 물어보세요.",
-  askName: "저를 뭐라고 부르고 싶으세요?",
-  acknowledgeName: (name) => `${name}(으)로 할게요. 만나서 반가워요! 무엇을 도와드릴까요?`,
-  askIcon: () =>
-    "만나서 반가워요! 저를 나타낼 이모지를 골라 주세요. 예를 들어 Cafe는 ☕ 같은 거요. 건너뛰면 이름의 첫 글자를 쓸게요.",
+  suggestProfile:
+    '저에게 이름과 이모지를 정해 줄 수 있어요. 예: "네 이름은 Cafe ☕". 아니면 무엇이든 물어보세요.',
   iconPlaceholder: "이모지를 골라 주세요",
   iconInvalid: "이모지는 하나만 입력해 주세요.",
-  skipIcon: "건너뛰기",
-  skippedIcon: "건너뛰기",
   settingsTitle: "Bot",
   nameLabel: "이름",
   iconLabel: "아이콘(이모지)",
@@ -607,14 +564,9 @@ const ar: BotCopy = {
   ...en,
   greeting: "مرحبًا، أنا مساعدك الشخصي.",
   introduction: "أنا هنا خارج أي مشروع، لذا يمكنك أن تسألني في أي وقت.",
-  askName: "ماذا تحب أن تسميني؟",
-  acknowledgeName: (name) => `إذن اسمي ${name}. سعيد بلقائك! كيف أساعدك؟`,
-  askIcon: () =>
-    "سعيد بلقائك! اختر لي رمزًا تعبيريًا، مثل ☕ لـ Cafe. أو تخطَّ وسأستخدم أول حرف من اسمي.",
+  suggestProfile: 'يمكنك أن تختار لي اسمًا ورمزًا تعبيريًا، مثل "اسمك Cafe ☕". أو اسألني عن أي شيء.',
   iconPlaceholder: "اختر رمزًا تعبيريًا",
   iconInvalid: "استخدم رمزًا تعبيريًا واحدًا فقط.",
-  skipIcon: "تخطٍّ",
-  skippedIcon: "تخطٍّ",
   settingsTitle: "Bot",
   nameLabel: "الاسم",
   iconLabel: "الأيقونة (رمز تعبيري)",

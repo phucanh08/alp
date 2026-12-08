@@ -242,6 +242,15 @@ describe("startBotAgent", () => {
     expect(prompt).toMatch(/never tell the user to reload/);
   });
 
+  it("lets an unnamed Bot answer without asking for a name and name itself from any wording", () => {
+    const prompt = buildBotSystemPrompt(null, "/home/u/alp-bot", "project");
+    expect(prompt).toMatch(/You have no name yet, and the app shows you as "Bot"/);
+    expect(prompt).toMatch(/Do not ask the user for a name or an icon/);
+    expect(prompt).toMatch(/names or renames you or gives or changes your icon, in any wording/);
+    expect(prompt).toMatch(/add or update the "- Name:" or "- Icon:" line at the top/);
+    expect(prompt).not.toMatch(/You are null/);
+  });
+
   it("explains which limits Alp enforces and which are only told", () => {
     const prompt = buildBotSystemPrompt("Mia", "/home/u/alp-bot");
     expect(prompt).toMatch(/Enforced by Alp:/);

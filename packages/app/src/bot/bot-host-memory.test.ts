@@ -55,7 +55,15 @@ describe("syncBotProfile", () => {
     expect(result).toMatchObject({ source: "host", profile: { name: "Cafe" } });
   });
 
-  it("stays unnamed when neither side has a name, so onboarding runs", async () => {
+  it("takes the icon an unnamed Bot gave itself in the chat", async () => {
+    const { client } = fakeHost("# Bot memory\n\n- Icon: 🐱\n");
+    expect(await syncBotProfile({ client, directory: "/h", local: EMPTY })).toEqual({
+      source: "host",
+      profile: { name: null, icon: "🐱", iconDecided: true },
+    });
+  });
+
+  it("stays unnamed when neither side has a name or an icon", async () => {
     const { client, state } = fakeHost(null);
     expect(await syncBotProfile({ client, directory: "/h", local: EMPTY })).toEqual({
       source: "none",
