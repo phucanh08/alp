@@ -214,4 +214,54 @@ describe("UtraCode library admin", () => {
     expect((await library.resolveAgent("my-agent", repo))?.source).toBe("host");
     expect(await library.hostRoot()).toBe(path.join(home, "plugin-data", "utracode"));
   });
+
+  it("saves project agents and workflows at the project root, never with mode bypass", async () => {
+    const worktree = await mkdtemp(path.join(tmpdir(), "utracode-admin-worktree-"));
+    try {
+      const library = createUtracodeLibrary({
+        alpHome: home,
+        resolveProjectRoot: async (cwd) => (cwd === worktree ? repo : undefined),
+      });
+      const admin = createLibraryAdmin(library);
+      const agentFile = await admin.saveProjectAgent(worktree, { agent, overwrite: false });
+      expect(agentFile).toBe(path.join(repo, ".alp", "agents", "my-agent", "AGENT.md"));
+      expect((await library.resolveAgent("my-agent", worktree))?.source).toBe("repo");
+
+      const guide = {
+        id: "ship-it",
+        description: "Ship a change",
+        agent: "my-agent",
+        team: [],
+        content: "# Ship\n\nSteps.",
+      };
+      const guideFile = await admin.saveProjectGuide(worktree, { guide, overwrite: false });
+      expect(guideFile).toBe(path.join(repo, ".alp", "workflows", "ship-it.md"));
+      expect((await library.resolveGuide("ship-it", worktree))?.guide.agent).toBe("my-agent");
+      await expect(admin.saveProjectGuide(worktree, { guide, overwrite: false })).rejects.toThrow(
+        /already exists/,
+      );
+      await admin.saveProjectGuide(worktree, {
+        guide: { ...guide, description: "Ship it now" },
+        overwrite: true,
+      });
+      expect((await library.resolveGuide("ship-it", worktree))?.guide.description).toBe(
+        "Ship it now",
+      );
+
+      await expect(
+        admin.saveProjectAgent(worktree, {
+          agent: { ...agent, id: "unattended", mode: "bypass" },
+          overwrite: false,
+        }),
+      ).rejects.toThrow(LibraryChangeError);
+      await expect(
+        admin.saveProjectGuide(worktree, {
+          guide: { ...guide, id: "orphan", agent: "missing-agent" },
+          overwrite: false,
+        }),
+      ).rejects.toThrow(/does not exist/);
+    } finally {
+      await rm(worktree, { recursive: true, force: true });
+    }
+  });
 });

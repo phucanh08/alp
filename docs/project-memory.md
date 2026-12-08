@@ -1,6 +1,6 @@
 # Project memory
 
-Each project keeps a memory that every agent in it reads: `.alp/memory/` in the project's root checkout. It holds a `MEMORY.md` index and Markdown topic files. Code: `packages/server/src/server/project-memory/`.
+Each project keeps a memory that every agent in it reads: `.alp/memory/` in the project's root checkout. It holds a `MEMORY.md` index and Markdown topic files. Code: `packages/server/src/server/project-memory/`. UtraCode agents and workflows live next to it in `.alp/agents/` and `.alp/workflows/`, committed rather than ignored; see [UtraCode layers](utracode.md#layers).
 
 Topic files start with a YAML header, then the body. `MEMORY.md` has no header.
 

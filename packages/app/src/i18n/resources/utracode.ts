@@ -24,11 +24,11 @@ export const utracodeEn = {
   },
   library: {
     title: "Agents and workflows",
-    hint: "Bundled entries can be overridden on this host. Repo entries under .utracode/ are read only here.",
+    hint: "Bundled entries can be overridden on this host. Project entries in .alp/ at the project root are read only here; agents save them with write_project_workflow and write_project_agent.",
     empty: "Nothing in the library.",
     loadFailed: "Could not load the library.",
     kind: { agent: "Agent", guide: "Workflow", script: "Script" },
-    source: { repo: "Repo", host: "Host", bundled: "Bundled" },
+    source: { repo: "Project", host: "Host", bundled: "Bundled" },
     overrides: "Overrides bundled",
     open: "Edit",
     newAgent: "New agent",
@@ -52,7 +52,8 @@ export const utracodeEn = {
     deleteTitle: "Delete this entry?",
     deleteMessage: "The host copy is removed. A bundled entry with the same id comes back.",
     saveFailed: "Could not save.",
-    repoReadOnly: "This entry comes from the repository. Save a host copy to change it here.",
+    repoReadOnly:
+      "This entry comes from the project's .alp folder. Save a host copy to change it here.",
     saveCopy: "Save host copy",
     loadFailed: "Could not load the entry.",
   },
