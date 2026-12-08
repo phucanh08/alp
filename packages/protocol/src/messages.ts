@@ -2001,10 +2001,6 @@ export type UtracodeAgentDefinition = z.infer<typeof UtracodeAgentDefinitionSche
 export type UtracodeGuideDefinition = z.infer<typeof UtracodeGuideDefinitionSchema>;
 export const UtracodeScriptDefinitionSchema = z.object({ id: z.string(), content: z.string() });
 
-/** How a UtraCode Main works; the UtraCode button on its composer switches it. */
-export const UtracodeMainModeSchema = z.enum(["flexible", "workflow-first"]);
-export type UtracodeMainMode = z.infer<typeof UtracodeMainModeSchema>;
-
 export const UtracodeLibraryChangeSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("save_agent"),
@@ -2026,9 +2022,6 @@ export const UtracodeLibraryChangeSchema = z.discriminatedUnion("op", [
   // COMPAT(utracodeDefault): added in v0.19.1, remove after 2027-06-01. Older daemons reject it;
   // the app only offers the switch once a snapshot reports `enabledByDefault`.
   z.object({ op: z.literal("set_enabled_by_default"), enabled: z.boolean() }),
-  // COMPAT(utracodeMainMode): added in v0.20.0, remove gate after 2027-06-08. Older daemons reject
-  // it; the app only offers the choice when `server_info.features.utracodeMainMode` is set.
-  z.object({ op: z.literal("set_main_mode"), mode: UtracodeMainModeSchema }),
 ]);
 export type UtracodeLibraryChange = z.infer<typeof UtracodeLibraryChangeSchema>;
 
@@ -4726,8 +4719,6 @@ export const ServerInfoStatusPayloadSchema = z
         agentMessageQueue: z.boolean().optional(),
         // COMPAT(utracode): added in v0.19.1, remove gate after 2027-06-01.
         utracode: z.boolean().optional(),
-        // COMPAT(utracodeMainMode): added in v0.20.0, remove gate after 2027-06-08.
-        utracodeMainMode: z.boolean().optional(),
         // COMPAT(agentTurnIdentity): accept peers that observed pre-release v0.2.6 through 2027-01-31.
         agentTurnIdentity: z.boolean().optional(),
         // COMPAT(stableProjectIdentity): added in v0.1.109, remove gate after 2027-01-15.
@@ -8416,9 +8407,6 @@ export const UtracodeLibraryGetSnapshotResponseSchema = z.object({
     disabledProviders: z.array(z.string()),
     // COMPAT(utracodeDefault): added in v0.19.1, remove after 2027-06-01.
     enabledByDefault: z.boolean().optional(),
-    // COMPAT(utracodeMainMode): added in v0.20.0, remove after 2027-06-08. The host's starting
-    // mode for a Main's UtraCode button.
-    mainMode: UtracodeMainModeSchema.optional(),
     hostRoot: z.string(),
     // Absent from a daemon older than v0.20.0; the app then shows no commands or skills.
     commands: z.array(UtracodeCommandSummarySchema).optional(),

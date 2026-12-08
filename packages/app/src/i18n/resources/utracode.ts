@@ -17,12 +17,6 @@ export const utracodeEn = {
     empty: "No workspaces on this host yet.",
     failed: "Could not change UtraCode for this workspace.",
   },
-  mainMode: {
-    label: "UtraCode button starts",
-    hint: "Where the UtraCode button on a Main's composer starts. Flexible: the Main does small work itself. Workflow first: every repo task goes through a workflow, small ones too. Each Main keeps its own choice once you switch it.",
-    flexible: "Off (flexible)",
-    workflowFirst: "On (workflow first)",
-  },
   providers: {
     title: "Providers for Workers",
     hint: "A provider that is off is never chosen for a Worker or a workflow step.",

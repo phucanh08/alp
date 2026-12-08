@@ -39,8 +39,6 @@ export const CodexProviderOptionsSchema = z
   .object({
     // Composer controls, not Codex config: the provider reads them and keeps them out of `config`.
     service_tier: z.string().optional(),
-    // COMPAT(codexPlanModeToggle): added in v0.20.0, remove after 2027-06-08. Accepted from
-    // records and older apps, then dropped; the session never sends it to Codex.
     plan_mode: z.boolean().optional(),
     approval_policy: ApprovalPolicySchema.optional(),
     sandbox_mode: z.enum(["read-only", "workspace-write", "danger-full-access"]).optional(),

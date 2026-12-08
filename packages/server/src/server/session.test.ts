@@ -43,8 +43,6 @@ import {
 } from "./agent/agent-messages/index.js";
 import { MessageReceipts } from "./message-receipts/index.js";
 import { UTRACODE_SLASH_COMMANDS, type ResolvedSlashCommand } from "./utracode/commands.js";
-import type { UtracodeMainMode } from "./utracode/main-mode.js";
-import { mainModeChangeNote } from "./utracode/prompts.js";
 import {
   terminalCleanupRecordPath,
   terminalWorkerDirectory,
@@ -429,8 +427,6 @@ function createSessionForTest(options: SessionForTestOptions = {}): Session {
       listProviderSubagentActivity: vi.fn(() => []),
       getAgentBackgroundWorkSummary: () => undefined,
       subscribe: vi.fn(() => () => {}),
-      takeUtracodeModeNote: vi.fn(() => null),
-      restoreUtracodeModeNote: vi.fn(),
       ...options.agentManager,
     }),
     agentStorage: asAgentStorage({
@@ -7137,97 +7133,6 @@ describe("UtraCode slash commands in Session", () => {
       await expect.poll(() => dispatched.length, { timeout: 5_000 }).toBe(4);
       expect(JSON.stringify(dispatched[3])).toContain("/review feat/y");
       expect(JSON.stringify(dispatched[3])).not.toContain("against main");
-    } finally {
-      await agentMessages.close();
-      rmSync(receiptDir, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("UtraCode mode note in Session", () => {
-  test("the next user message after the button moved carries the new mode once; agent messages never do", async () => {
-    const receiptDir = mkdtempSync(join(tmpdir(), "alp-mode-note-"));
-    const dispatched: unknown[] = [];
-    const agentMessages = createAgentMessageDelivery({
-      store: createMemoryAgentMessageQueueStore(),
-      alpHome: receiptDir,
-      isRunning: () => false,
-      canSteer: () => true,
-      subscribe: () => () => undefined,
-      dispatch: async (request) => {
-        dispatched.push(request.prompt);
-        return "turn_started";
-      },
-      onError: (error) => {
-        throw error;
-      },
-    });
-    const main = {
-      id: "main-1",
-      cwd: "/tmp/repo",
-      workspaceId: "w1",
-      status: "idle",
-      labels: {},
-      config: { title: "Main" },
-    };
-    // Stands in for the manager: one pending change to workflow-first.
-    const pending: UtracodeMainMode[] = ["workflow-first"];
-    const takeUtracodeModeNote = vi.fn(() => pending.shift() ?? null);
-    const session = createSessionForTest({
-      messages: [],
-      agentMessages,
-      messageReceipts: new MessageReceipts(receiptDir),
-      alpHome: receiptDir,
-      workspaceRegistry: {
-        get: vi.fn().mockResolvedValue({ metadata: {} }),
-        listActive: vi.fn().mockResolvedValue([]),
-      },
-      agentManager: {
-        waitForAgentClose: async () => undefined,
-        getAgent: (id: string) => (id === "main-1" ? (main as never) : undefined),
-        setTitle: async () => undefined,
-        takeUtracodeModeNote,
-      },
-      agentStorage: {
-        get: async (id: string) =>
-          id === "main-1"
-            ? ({ id: "main-1", title: "Main", lastUserMessageAt: null } as never)
-            : null,
-      },
-    });
-    try {
-      await session.handleMessage({
-        type: "send_agent_message_request",
-        requestId: "from-worker",
-        agentId: "main-1",
-        text: "Worker finished",
-        sourceAgentId: "worker-1",
-        activeTurnBehavior: "queue",
-      });
-      // Agent messages to an idle agent start after a short grace period.
-      await expect.poll(() => dispatched.length, { timeout: 5_000 }).toBe(1);
-      expect(JSON.stringify(dispatched[0])).not.toContain("[UtraCode]");
-      expect(takeUtracodeModeNote).not.toHaveBeenCalled();
-
-      await session.handleMessage({
-        type: "send_agent_message_request",
-        requestId: "user-1",
-        agentId: "main-1",
-        text: "fix the login bug",
-        activeTurnBehavior: "queue",
-      });
-      await expect.poll(() => dispatched.length).toBe(2);
-      expect(dispatched[1]).toBe(`${mainModeChangeNote("workflow-first")}\n\nfix the login bug`);
-
-      await session.handleMessage({
-        type: "send_agent_message_request",
-        requestId: "user-2",
-        agentId: "main-1",
-        text: "and the logout one",
-        activeTurnBehavior: "queue",
-      });
-      await expect.poll(() => dispatched.length).toBe(3);
-      expect(dispatched[2]).toBe("and the logout one");
     } finally {
       await agentMessages.close();
       rmSync(receiptDir, { recursive: true, force: true });

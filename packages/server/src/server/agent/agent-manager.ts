@@ -14,15 +14,6 @@ import { lastAssistantMessageText } from "./assistant-message.js";
 import type { PluginLifecycle } from "../plugins/lifecycle/index.js";
 import { describeHookAgent, publishAgentStream } from "../plugins/lifecycle/index.js";
 import { applyRecordPatch } from "../record-patch.js";
-import {
-  takeUtracodeModeOption,
-  UTRACODE_MODE_CONTROL,
-  UTRACODE_MODE_LABEL,
-  UTRACODE_MODE_OPTION_KEY,
-  utracodeModeOptionValue,
-  type UtracodeMainMode,
-  type UtracodeMainModeResolver,
-} from "../utracode/main-mode.js";
 import type { PluginSessionOpenRequest } from "@alp/plugin/server";
 import { randomUUID } from "node:crypto";
 import { basename, resolve } from "node:path";
@@ -601,11 +592,6 @@ export interface AgentManagerOptions {
     purpose: string;
     metadata?: AgentMetadata;
   }) => Promise<{ prompts: string[]; supersedes: readonly string[] } | null>;
-  /**
-   * The mode of the UtraCode button for an agent or a draft, or null when it gets no button. The
-   * daemon owns the button: its key never reaches the provider (docs/utracode.md#main-mode).
-   */
-  resolveUtracodeMainMode?: UtracodeMainModeResolver;
   agentStreamCoalesceWindowMs?: number;
   rescueTimeouts?: AgentManagerRescueTimeouts;
   beforeSteerUnavailableFallback?: (input: {
@@ -780,21 +766,6 @@ interface ManagedAgentBase {
   labels: Record<string, string>;
   /** Plugin-owned data. Alp persists and forwards it and never reads a key. */
   metadata: AgentMetadata;
-  /**
-   * The mode of a UtraCode Main's button: resolved when the session opened, then moved only by the
-   * user. Absent for agents without the button (Workers, the Bot, UtraCode off).
-   */
-  utracodeMainMode?: UtracodeMainMode;
-  /**
-   * The mode the running session was last told, kept from the first change after it was told:
-   * the next user message carries a note when the mode differs from it.
-   */
-  utracodeAnnouncedMainMode?: UtracodeMainMode;
-  /**
-   * Set when a session opens over existing history: an older [UtraCode] note there may name another
-   * mode, so the next user message restates the current one.
-   */
-  utracodeRestateMainMode?: boolean;
 }
 
 type ManagedAgentWithSession = ManagedAgentBase & {
@@ -1340,7 +1311,6 @@ export class AgentManager {
   ) => ProviderAlpToolsPolicy | undefined;
   private appendSystemPrompt: string;
   private readonly launchPrompts: AgentManagerOptions["launchPrompts"];
-  private readonly resolveUtracodeMainMode: UtracodeMainModeResolver | undefined;
   private onAgentAttention?: AgentAttentionCallback;
   private onAgentArchived?: AgentArchivedCallback;
   private readonly pinnedBashCwdAgents = new Set<string>();
@@ -1372,7 +1342,6 @@ export class AgentManager {
     this.resolveWorkspaceProjectResourceApproval = options.resolveWorkspaceProjectResourceApproval;
     this.appendSystemPrompt = options.appendSystemPrompt ?? "";
     this.launchPrompts = options.launchPrompts;
-    this.resolveUtracodeMainMode = options.resolveUtracodeMainMode;
     this.logger = options.logger.child({ module: "agent", component: "agent-manager" });
     this.rescueTimeouts = {
       reloadSessionCloseMs:
@@ -1996,21 +1965,6 @@ export class AgentManager {
   }
 
   async listDraftControls(config: AgentSessionConfig): Promise<AgentDraftControls> {
-    const button = config.providerOptions ? takeUtracodeModeOption(config.providerOptions) : null;
-    const providerConfig = button ? { ...config, providerOptions: button.rest } : config;
-    // The value the user just picked wins over the default, so the button does not flip back.
-    const labels =
-      typeof button?.value === "boolean"
-        ? { [UTRACODE_MODE_LABEL]: utracodeModeFromOption(button.value) }
-        : undefined;
-    const [controls, mode] = await Promise.all([
-      this.listProviderDraftControls(providerConfig),
-      this.utracodeMainModeFor({ labels, cwd: config.cwd }),
-    ]);
-    return mode ? withUtracodeModeControl(controls, mode) : controls;
-  }
-
-  private async listProviderDraftControls(config: AgentSessionConfig): Promise<AgentDraftControls> {
     const normalizedConfig = await this.normalizeConfig(config, { resolveDefaultModel: false });
     const client = this.requireClient(normalizedConfig.provider);
     const options = this.effectiveOptionsFor(
@@ -2196,10 +2150,9 @@ export class AgentManager {
     options: CreateAgentOptions,
   ): Promise<ManagedAgent> {
     const resolvedAgentId = validateAgentId(agentId ?? this.idFactory(), "createAgent");
-    const created = withUtracodeModeLabel(config, options);
     return this.trackAgentRegistrationOperation(
       this.runLifecycleMutation(resolvedAgentId, () =>
-        this.createAgentInternal(created.config, resolvedAgentId, created.options),
+        this.createAgentInternal(config, resolvedAgentId, options),
       ),
     );
   }
@@ -2839,7 +2792,6 @@ export class AgentManager {
     storedRecord: StoredAgentRecord | null,
     source: { fromProvider: AgentProvider; persistedTitle: string | null; cwd: string },
     markHandedOff: () => void,
-    mode: SwitchUtracodeMode,
   ): Promise<SwitchAgentProviderResult | null> {
     const activeHead = await this.timeline.describe(scope);
     if (!activeHead || activeHead.activeSegmentStartSeq <= 0) {
@@ -2857,11 +2809,6 @@ export class AgentManager {
       return null;
     }
     const agent = await this.ensureSwitchedAgentLiveForRetry(agentId, existingLive, storedRecord);
-    // The retry carries the button value the first attempt was sent with; it still belongs to the agent.
-    if (mode.present && (mode.value === null || typeof mode.value === "boolean")) {
-      await this.applyUtracodeModeChange(agent, mode.value);
-      this.emitState(agent);
-    }
     const markerRow = activeTail.rows.find(
       (row) => row.seq === activeHead.activeSegmentStartSeq && row.item.type === "provider_switch",
     );
@@ -2961,12 +2908,9 @@ export class AgentManager {
 
   private async switchAgentProviderUnlocked(
     agentId: string,
-    requested: SwitchAgentProviderInput,
+    input: SwitchAgentProviderInput,
     markHandedOff: () => void,
   ): Promise<SwitchAgentProviderResult> {
-    // The UtraCode button belongs to the daemon: the target provider never sees its key, and a
-    // value the user set while switching becomes the agent's choice.
-    const { input, mode } = takeSwitchUtracodeMode(requested);
     this.assertAcceptingAgentRegistrations();
     await this.reconcilePendingProviderSwitchUnlocked(agentId);
 
@@ -2974,8 +2918,7 @@ export class AgentManager {
     const storedRecord = this.registry ? await this.registry.get(agentId) : null;
     if (input.interruptRunning) await this.interruptRunForSwitch(agentId, input.toProvider);
     const existingLive = await this.ensureSourceAgentReadyForSwitch(agentId, scope, storedRecord);
-    const extracted = await this.extractSwitchSourceContext(agentId, existingLive, storedRecord);
-    const source = await this.withSwitchUtracodeMode(extracted, mode);
+    const source = await this.extractSwitchSourceContext(agentId, existingLive, storedRecord);
     if (input.toProvider === source.fromProvider) {
       const resumed = await this.tryResumeCommittedEmptySegmentSwitch(
         agentId,
@@ -2985,7 +2928,6 @@ export class AgentManager {
         storedRecord,
         source,
         markHandedOff,
-        mode,
       );
       if (resumed) {
         return resumed;
@@ -4042,13 +3984,11 @@ export class AgentManager {
     options?: { expectedProvider?: AgentProvider },
   ): Promise<void> {
     this.assertSettingsMutationAllowedDuringSwitch(agentId, options);
-    const mode = takeUtracodeModeOption(requested);
     return this.runLifecycleMutation(agentId, () =>
       this.withLiveInteractiveSessionUnlocked(
         agentId,
         async (agent) => {
-          if (mode.present) this.assertUtracodeModeChange(agent, mode.value);
-          const patch = this.convertLegacyOptions(agent.provider, mode.rest);
+          const patch = this.convertLegacyOptions(agent.provider, requested);
           let ended: ProviderOptionsPatch = {};
           let sent: ProviderOptionsPatch = {};
           if (Object.keys(patch).length > 0) {
@@ -4084,105 +4024,12 @@ export class AgentManager {
           }
           this.storeOptionsPatch({ agent, patch: { ...patch, ...ended } });
           this.updateEffectiveOptions({ agent, sent, reported: ended });
-          if (mode.present) await this.applyUtracodeModeChange(agent, mode.value);
           this.touchUpdatedAt(agent);
           this.emitState(agent);
         },
         options,
       ),
     );
-  }
-
-  private assertUtracodeModeChange(agent: ManagedAgent, value: unknown): void {
-    const reject = (message: string) =>
-      new ProviderOptionsValidationError(agent.provider, [
-        { path: [UTRACODE_MODE_OPTION_KEY], message },
-      ]);
-    if (!agent.utracodeMainMode) throw reject("is only offered to a UtraCode Main");
-    if (value !== null && typeof value !== "boolean") throw reject("must be true, false or null");
-  }
-
-  /**
-   * Moves a Main's UtraCode button. The choice is stored as the agent's `paseo.utracode.mode` label,
-   * so it survives a restart; `null` drops the label and the workspace or host default applies.
-   */
-  private async applyUtracodeModeChange(agent: ManagedAgent, value: unknown): Promise<void> {
-    const previous = agent.utracodeMainMode;
-    if (!previous) return;
-    agent.labels = applyRecordPatch(agent.labels, {
-      [UTRACODE_MODE_LABEL]: typeof value === "boolean" ? utracodeModeFromOption(value) : null,
-    });
-    const next =
-      (await this.utracodeMainModeFor({
-        labels: agent.labels,
-        metadata: agent.metadata,
-        workspaceId: agent.workspaceId,
-      })) ?? previous;
-    agent.utracodeMainMode = next;
-    agent.utracodeAnnouncedMainMode ??= previous;
-  }
-
-  /**
-   * The mode a user message to this agent must announce, once: set after the user moved the
-   * UtraCode button and the running session has not been told yet. Agent messages never take it.
-   */
-  takeUtracodeModeNote(agentId: string): UtracodeMainMode | null {
-    const agent = this.agents.get(agentId);
-    if (!agent) return null;
-    const announced = agent.utracodeAnnouncedMainMode;
-    const restate = agent.utracodeRestateMainMode === true;
-    agent.utracodeAnnouncedMainMode = undefined;
-    agent.utracodeRestateMainMode = undefined;
-    const current = agent.utracodeMainMode;
-    if (!current) return null;
-    return restate || (announced && announced !== current) ? current : null;
-  }
-
-  /** Puts back a note a message took but could not deliver. */
-  restoreUtracodeModeNote(agentId: string): void {
-    const agent = this.agents.get(agentId);
-    if (agent?.utracodeMainMode) agent.utracodeRestateMainMode = true;
-  }
-
-  /**
-   * Applies a UtraCode button value sent with a provider switch to the agent's label, as
-   * `setAgentOptions` would: `null` drops the label. Only a Main has the button, so another agent's
-   * value is dropped, as is anything that is not a boolean or null.
-   */
-  private async withSwitchUtracodeMode<
-    T extends {
-      labels: Record<string, string>;
-      metadata?: Record<string, unknown>;
-      workspaceId?: string | null;
-    },
-  >(source: T, mode: SwitchUtracodeMode): Promise<T> {
-    if (!mode.present) return source;
-    if (mode.value !== null && typeof mode.value !== "boolean") return source;
-    const isMain = await this.utracodeMainModeFor({
-      labels: source.labels,
-      metadata: source.metadata,
-      workspaceId: source.workspaceId,
-    });
-    if (!isMain) return source;
-    return {
-      ...source,
-      labels: applyRecordPatch(source.labels, {
-        [UTRACODE_MODE_LABEL]:
-          typeof mode.value === "boolean" ? utracodeModeFromOption(mode.value) : null,
-      }),
-    };
-  }
-
-  private async utracodeMainModeFor(
-    target: Parameters<UtracodeMainModeResolver>[0],
-  ): Promise<UtracodeMainMode | null> {
-    if (!this.resolveUtracodeMainMode) return null;
-    try {
-      return await this.resolveUtracodeMainMode(target);
-    } catch (error) {
-      this.logger.warn({ err: error }, "Failed to resolve the UtraCode mode");
-      return null;
-    }
   }
 
   /** The config as the opened session left it: its own difference from the options it was given. */
@@ -6502,16 +6349,6 @@ export class AgentManager {
             ? { ...options, sessionMetrics: timelineInit.sessionMetrics }
             : options,
       });
-
-      const utracodeMainMode = await this.utracodeMainModeFor({
-        labels: managed.labels,
-        metadata: managed.metadata,
-        workspaceId: managed.workspaceId,
-      });
-      if (utracodeMainMode) {
-        managed.utracodeMainMode = utracodeMainMode;
-        if (timelineInit.kind !== "created") managed.utracodeRestateMainMode = true;
-      }
 
       this.assertAcceptingAgentRegistrations();
       this.runtimeCleanupIdentities.set(session, Object.freeze({ openedAt: Date.now() }));
@@ -8865,65 +8702,4 @@ function withTurnMetrics(params: {
     : (agent.runtimeInfo?.model ?? agent.config.model);
   const metrics = withModelMetric(sanitizeAgentMetrics(reported), model);
   return metrics.length === 0 ? event : { ...event, metrics };
-}
-
-/**
- * A draft's UtraCode button arrives with the other options; the agent keeps it as its
- * `paseo.utracode.mode` label instead, and the provider never sees the key.
- */
-function withUtracodeModeLabel(
-  config: AgentSessionConfig,
-  options: CreateAgentOptions,
-): { config: AgentSessionConfig; options: CreateAgentOptions } {
-  if (!config.providerOptions) return { config, options };
-  const { rest, value, present } = takeUtracodeModeOption(config.providerOptions);
-  if (!present) return { config, options };
-  const providerOptions = Object.keys(rest).length > 0 ? rest : undefined;
-  return {
-    config: { ...config, providerOptions },
-    options:
-      typeof value === "boolean"
-        ? {
-            ...options,
-            labels: {
-              ...options.labels,
-              [UTRACODE_MODE_LABEL]: utracodeModeFromOption(value),
-            },
-          }
-        : options,
-  };
-}
-
-function withUtracodeModeControl(
-  draft: AgentDraftControls,
-  mode: UtracodeMainMode,
-): AgentDraftControls {
-  return {
-    controls: [...draft.controls, { ...UTRACODE_MODE_CONTROL }],
-    options: { ...draft.options, [UTRACODE_MODE_OPTION_KEY]: utracodeModeOptionValue(mode) },
-  };
-}
-
-function utracodeModeFromOption(workflowFirst: boolean): UtracodeMainMode {
-  return workflowFirst ? "workflow-first" : "flexible";
-}
-
-interface SwitchUtracodeMode {
-  present: boolean;
-  value: unknown;
-}
-
-/** Splits the UtraCode button out of a provider switch; the target provider never sees its key. */
-function takeSwitchUtracodeMode(requested: SwitchAgentProviderInput): {
-  input: SwitchAgentProviderInput;
-  mode: SwitchUtracodeMode;
-} {
-  if (!requested.providerOptions) {
-    return { input: requested, mode: { present: false, value: undefined } };
-  }
-  const { rest, value, present } = takeUtracodeModeOption(requested.providerOptions);
-  return {
-    input: present ? { ...requested, providerOptions: rest } : requested,
-    mode: { present, value },
-  };
 }

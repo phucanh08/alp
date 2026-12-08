@@ -10,8 +10,6 @@ import {
 } from "./utracode/commands.js";
 import type { SkillEntry } from "./utracode/skills.js";
 import { resolveTier } from "./utracode/opt-in.js";
-import type { UtracodeMainMode } from "./utracode/main-mode.js";
-import { mainModeChangeNote } from "./utracode/prompts.js";
 import { type WorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import type { AgentMessageBehavior, AgentMessageDelivery } from "./agent/agent-messages/index.js";
 import { AgentDirectory, type BackgroundVisibility } from "./agent/directory.js";
@@ -208,7 +206,6 @@ import {
   getAgentStreamEventTurnId,
   type AgentPersistenceHandle,
   type AgentPermissionResponse,
-  type AgentPromptInput,
   type AgentRunOptions,
   type AgentSessionConfig,
 } from "./agent/agent-sdk-types.js";
@@ -10386,24 +10383,17 @@ export class Session {
       return;
     }
 
-    let modeNote: UtracodeMainMode | null = null;
     try {
       const agentId = resolved.agentId;
 
-      const expanded = await this.expandUtracodeSlashCommand(agentId, msg);
-      const { prompt: requestedPrompt, uploadedImages } = await resolveAgentPrompt({
+      const text = await this.expandUtracodeSlashCommand(agentId, msg);
+      const { prompt, uploadedImages } = await resolveAgentPrompt({
         alpHome: this.alpHome,
-        text: expanded,
+        text,
         images: msg.images,
         attachments: msg.attachments,
         logger: this.sessionLogger,
       });
-      // After the user moved the UtraCode button, their next message tells the Main the new mode.
-      // The note is left out of the request a retry is compared against.
-      modeNote = msg.sourceAgentId ? null : this.agentManager.takeUtracodeModeNote(agentId);
-      const noteText = modeNote ? mainModeChangeNote(modeNote) : null;
-      const text = noteText ? `${noteText}\n\n${expanded}` : expanded;
-      const prompt = noteText ? prependPromptText(requestedPrompt, noteText) : requestedPrompt;
       this.sessionLogger.trace(
         {
           agentId,
@@ -10415,7 +10405,7 @@ export class Session {
       );
       const requested = msg.activeTurnBehavior;
       const request = {
-        prompt: requestedPrompt,
+        prompt,
         ...(uploadedImages.length > 0 ? { uploadedImages } : {}),
         sourceAgentId: msg.sourceAgentId,
         sourceAgentServerId: msg.sourceAgentServerId,
@@ -10464,8 +10454,7 @@ export class Session {
           agentStorage: this.agentStorage,
           agentId,
           prompt,
-          // What a fallback to the queue delivers: the same text as the direct prompt, note included.
-          text,
+          text: msg.text,
           attachments: msg.images?.length ? undefined : msg.attachments,
           ...(msg.images?.length ? { resolveAttachments: () => this.queuedAttachments(msg) } : {}),
           ...(uploadedImages.length > 0 ? { uploadedImages } : {}),
@@ -10530,7 +10519,6 @@ export class Session {
         },
       });
     } catch (error) {
-      if (modeNote) this.agentManager.restoreUtracodeModeNote(resolved.agentId);
       if (this.delivery.requestSignal.aborted) return;
       this.handleAgentRunError(resolved.agentId, error, "Failed to send agent message");
       this.emit({
@@ -11107,10 +11095,4 @@ function dedupeSlashCommands<T extends { name: string }>(commands: readonly T[])
     unique.push(command);
   }
   return unique;
-}
-
-/** Puts `note` ahead of the user's own text, as its own paragraph. */
-function prependPromptText(prompt: AgentPromptInput, note: string): AgentPromptInput {
-  if (typeof prompt === "string") return `${note}\n\n${prompt}`;
-  return [{ type: "text", text: note }, ...prompt];
 }

@@ -4,7 +4,6 @@ import type {
   ProviderOptions,
 } from "@alp/protocol/agent-types";
 import { withoutLostControls } from "./lost-controls";
-import { isAgentOwnedOption } from "./policy";
 
 /**
  * The options of one draft agent, as a plain model (see docs/forms.md). It owns which layers
@@ -146,7 +145,7 @@ export function ownDraftOptions(state: DraftOptionsState): ProviderOptions | und
   const controlKeys = new Set((state.resolved?.controls ?? []).map((control) => control.key));
   const remembered = Object.fromEntries(
     Object.entries(state.remembered).filter(
-      ([key]) => controlKeys.has(key) && !(key in state.seed) && !isAgentOwnedOption(key),
+      ([key]) => controlKeys.has(key) && !(key in state.seed),
     ),
   );
   const edits = withoutLostControls(state.edits, state.drawn, controlKeys);
@@ -227,12 +226,4 @@ export function shownDraftOptions(
   current: { provider: string | null; requestKey: string },
 ): ProviderOptions {
   return viewDraftOptions(state, current)?.options ?? ownDraftOptions(state) ?? NO_OPTIONS;
-}
-
-/**
- * The last-used value to remember for a control the user changed, or null for an option the agent
- * owns: the UtraCode button belongs to one Main, not to every new draft of the provider.
- */
-export function rememberedOptionUpdate(key: string, value: unknown): ProviderOptions | null {
-  return isAgentOwnedOption(key) ? null : { [key]: value };
 }

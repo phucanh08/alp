@@ -5,7 +5,6 @@ import {
   draftControlsRequest,
   openDraftOptions,
   ownDraftOptions,
-  rememberedOptionUpdate,
   shownDraftOptions,
   viewDraftOptions,
 } from "@/agent-controls/draft-options-model";
@@ -105,13 +104,12 @@ export function useDraftProviderOptions(input: {
     (key: string, value: unknown) => {
       model.setOption(key, value);
       const current = getProvider();
-      const remembered = rememberedOptionUpdate(key, value);
-      if (!current || !remembered) return;
+      if (!current) return;
       void updatePreferences((stored) =>
         mergeProviderPreferences({
           preferences: stored,
           provider: current,
-          updates: { options: remembered },
+          updates: { options: { [key]: value } },
         }),
       ).catch((error) => {
         console.warn("[useDraftProviderOptions] persist option preference failed", error);

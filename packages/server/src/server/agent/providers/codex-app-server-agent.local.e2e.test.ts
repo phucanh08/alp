@@ -186,11 +186,8 @@ async function startMockResponsesServer(sequence: string[]): Promise<{
 function writeMockCodexConfig(
   codexHome: string,
   serverUrl: string,
-  options: { streamMaxRetries?: number; features?: string[] } = {},
+  options: { streamMaxRetries?: number } = {},
 ): void {
-  const features = options.features?.length
-    ? `\n[features]\n${options.features.map((name) => `${name} = true`).join("\n")}\n`
-    : "";
   writeFileSync(
     path.join(codexHome, "config.toml"),
     `
@@ -206,7 +203,7 @@ base_url = "${serverUrl}/v1"
 wire_api = "responses"
 request_max_retries = 0
 stream_max_retries = ${options.streamMaxRetries ?? 0}
-${features}`,
+`,
   );
 }
 
@@ -491,11 +488,7 @@ describe("Codex app-server provider (local e2e)", () => {
       ]);
 
       try {
-        // Codex offers request_user_input outside Plan mode only behind this feature; Alp no
-        // longer switches agents into Plan mode.
-        writeMockCodexConfig(codexHome, mockServer.url, {
-          features: ["default_mode_request_user_input"],
-        });
+        writeMockCodexConfig(codexHome, mockServer.url);
 
         const client = new CodexAppServerAgentClient(createTestLogger());
         const session = await client.createSession(
@@ -514,6 +507,8 @@ describe("Codex app-server provider (local e2e)", () => {
         );
 
         try {
+          await session.applyOptions!({ plan_mode: true });
+
           const events: AgentStreamEvent[] = [];
           session.subscribe((event) => {
             events.push(event);

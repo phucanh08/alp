@@ -47,8 +47,6 @@ export const ClaudeProviderOptionsSchema = z
   .object({
     /** Composer controls applied through Claude flag settings. */
     fast_mode: z.boolean().optional(),
-    // COMPAT(claudeUltracodeToggle): added in v0.20.0, remove after 2027-06-08. Accepted from
-    // records and older apps, then dropped; the session never sends it to Claude.
     ultracode: z.boolean().optional(),
     allowedTools: z.array(z.string()).optional(),
     disallowedTools: z.array(z.string()).optional(),

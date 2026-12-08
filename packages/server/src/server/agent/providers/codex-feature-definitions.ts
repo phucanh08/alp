@@ -1,4 +1,4 @@
-import type { AgentOptionControl } from "../agent-sdk-types.js";
+import type { AgentOptionControl, AgentOptionToggleControl } from "../agent-sdk-types.js";
 
 import { z } from "zod";
 
@@ -49,10 +49,24 @@ function buildCodexSpeedControl(tiers: CodexServiceTier[]): AgentOptionControl[]
   ];
 }
 
+export const CODEX_PLAN_MODE_CONTROL: AgentOptionToggleControl = {
+  type: "toggle",
+  key: "plan_mode",
+  label: "Plan",
+  description: "Switch Codex into planning-only collaboration mode",
+  tooltip: "Toggle plan mode",
+  icon: "list-todo",
+};
+
 export function buildCodexControls(input: {
   serviceTiers: CodexServiceTier[];
+  planModeAvailable?: boolean;
 }): AgentOptionControl[] {
-  return buildCodexSpeedControl(input.serviceTiers);
+  const controls = buildCodexSpeedControl(input.serviceTiers);
+  if (input.planModeAvailable !== false) {
+    controls.push({ ...CODEX_PLAN_MODE_CONTROL });
+  }
+  return controls;
 }
 
 export function readCodexServiceTier(options: Record<string, unknown> | undefined): string | null {

@@ -85,6 +85,15 @@ function flexSpeedControl() {
   ]);
 }
 
+const PLAN_CONTROL = {
+  type: "toggle",
+  key: "plan_mode",
+  label: "Plan",
+  description: "Switch Codex into planning-only collaboration mode",
+  tooltip: "Toggle plan mode",
+  icon: "list-todo",
+};
+
 const TEST_COLLABORATION_MODES: CollaborationModeRecord[] = [
   {
     name: "Code",
@@ -515,7 +524,7 @@ describe("Codex app-server provider controls", () => {
     const fresh = await createConnectedSession({ model });
     try {
       // Flex is not a catalog tier, so it stays on offer; the Fast the record asked for does not.
-      expect(session.controls).toEqual([flexSpeedControl()]);
+      expect(session.controls).toEqual([flexSpeedControl(), PLAN_CONTROL]);
       await expect(fresh.session.applyOptions?.({ service_tier: "fast" })).rejects.toThrow(
         `Codex speed 'fast' is not available for model '${model}'`,
       );
@@ -547,24 +556,24 @@ describe("Codex app-server provider controls", () => {
     }
   });
 
-  test("controls return only the speed selector; an older app's plan_mode is accepted and ignored", async () => {
+  test("controls return the speed selector and plan toggle when supported", async () => {
     const { session, appServer } = await createConnectedSession();
 
-    expect(session.controls).toEqual([speedControl()]);
+    expect(session.controls).toEqual([speedControl(), PLAN_CONTROL]);
 
     await session.applyOptions?.({ service_tier: "priority", plan_mode: true });
     await session.startTurn("hello");
 
     await expect(appServer.waitForTurnStart()).resolves.toMatchObject({
       serviceTier: "priority",
-      collaborationMode: expect.objectContaining({ mode: "code" }),
+      collaborationMode: expect.objectContaining({ mode: "plan" }),
     });
   });
 
-  test("controls offer Flex when a model advertises no speed", async () => {
+  test("controls offer Flex and the plan toggle when a model advertises no speed", async () => {
     const { session } = await createConnectedSession({ model: "gpt-3.5-turbo" });
 
-    expect(session.controls).toEqual([flexSpeedControl()]);
+    expect(session.controls).toEqual([flexSpeedControl(), PLAN_CONTROL]);
   });
 
   test("constructor ignores restored fast mode when model does not support it", async () => {
@@ -573,7 +582,7 @@ describe("Codex app-server provider controls", () => {
       providerOptions: { service_tier: "fast" },
     });
 
-    expect(session.controls).toEqual([flexSpeedControl()]);
+    expect(session.controls).toEqual([flexSpeedControl(), PLAN_CONTROL]);
 
     await session.startTurn("hello");
     await expect(appServer.waitForTurnStart()).resolves.toMatchObject({
@@ -708,32 +717,38 @@ describe("Codex app-server provider controls", () => {
     );
   });
 
-  test("an older app's plan_mode leaves the session in Code mode", async () => {
+  test("applyOptions invalidates runtime info", async () => {
     const { session } = await createConnectedSession();
+
+    await expect(session.getRuntimeInfo()).resolves.not.toMatchObject({
+      extra: { collaborationMode: "Plan" },
+    });
 
     await session.applyOptions?.({ plan_mode: true });
 
     await expect(session.getRuntimeInfo()).resolves.toMatchObject({
-      extra: { collaborationMode: "Code" },
+      extra: { collaborationMode: "Plan" },
     });
   });
 
-  test("constructor restores composer options and drops a saved plan_mode", async () => {
+  test("constructor restores composer options from config.providerOptions", async () => {
     const { session, appServer } = await createConnectedSession({
       providerOptions: { service_tier: "fast", plan_mode: true },
     });
     const events: AgentStreamEvent[] = [];
     session.subscribe((event) => events.push(event));
 
-    expect(session.controls).toEqual([speedControl()]);
-    // A saved `fast` opens as the model's Fast tier, and the retired plan_mode leaves the record.
-    expect(session.openOptionsPatch).toEqual({ service_tier: "priority", plan_mode: null });
+    expect(session.controls).toEqual([speedControl(), PLAN_CONTROL]);
+    // A saved `fast` opens as the model's Fast tier, which the open patch says.
+    expect(session.openOptionsPatch).toEqual({ service_tier: "priority" });
     expect(events.filter((event) => event.type === "options_changed")).toEqual([]);
 
     await session.startTurn("hello");
     await expect(appServer.waitForTurnStart()).resolves.toMatchObject({
       serviceTier: "priority",
-      collaborationMode: expect.objectContaining({ mode: "code" }),
+      collaborationMode: expect.objectContaining({
+        mode: "plan",
+      }),
     });
   });
 
@@ -1144,7 +1159,7 @@ describe("Codex app-server provider controls", () => {
     await session.applyOptions?.({ service_tier: "priority" });
     await session.setModel("gpt-3.5-turbo");
 
-    expect(session.controls).toEqual([flexSpeedControl()]);
+    expect(session.controls).toEqual([flexSpeedControl(), PLAN_CONTROL]);
     await session.startTurn("hello");
 
     await expect(appServer.waitForTurnStart()).resolves.toMatchObject({
@@ -1152,15 +1167,16 @@ describe("Codex app-server provider controls", () => {
     });
   });
 
-  test("a saved plan_mode opens the session in Code mode", async () => {
-    const { session, appServer } = await createConnectedSession({
-      providerOptions: { plan_mode: true },
-    });
+  test("startTurn switches collaboration mode when plan mode is enabled", async () => {
+    const { session, appServer } = await createConnectedSession();
 
+    await session.applyOptions?.({ plan_mode: true });
     await session.startTurn("hello");
 
     await expect(appServer.waitForTurnStart()).resolves.toMatchObject({
-      collaborationMode: expect.objectContaining({ mode: "code" }),
+      collaborationMode: expect.objectContaining({
+        mode: "plan",
+      }),
     });
   });
 });

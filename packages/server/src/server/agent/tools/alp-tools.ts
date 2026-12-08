@@ -150,7 +150,6 @@ import {
 import type { ProviderAlpToolsPolicy } from "@alp/protocol/provider-config";
 import { isAlpToolEnabled } from "../alp-tool-policy.js";
 import { createAgentCallerPolicy } from "../agent-caller-policy.js";
-import { UTRACODE_MODE_OPTION_KEY } from "../../utracode/main-mode.js";
 
 export interface AlpToolHostDependencies {
   /** Native UtraCode orchestration. Absent on catalogs that never serve agents. */
@@ -1885,7 +1884,6 @@ function createToolCatalog(
       const selectedProvider = resolveRequiredProviderModel(parsedArgs.provider).provider;
       const createConfig = resolveCreateAgentConfig(selectedProvider, settings.systemPrompt);
       callerPolicy.assertMutableLabels(parsedArgs.labels);
-      assertNoUtracodeModeOption(settings.features);
       await callerPolicy.assertWithinCeiling({
         provider: selectedProvider,
         cwd: resolvedArgs.cwd,
@@ -2727,7 +2725,6 @@ function createToolCatalog(
     async ({ agentId: requestedAgentId, name, labels, settings }) => {
       const agentId = await resolveToolAgentId(requestedAgentId);
       callerPolicy.assertMutableLabels(labels);
-      assertNoUtracodeModeOption(settings?.features);
       await callerPolicy.assertLineage({ agentId }, "self-or-descendant", "update");
       await callerPolicy.assertWithinCeiling({
         agentId,
@@ -4045,13 +4042,4 @@ function archiveWorktreeDependencies(
       ),
     sessionLogger: context.logger,
   };
-}
-
-/** The UtraCode button is the user's choice: no agent sets it for itself or another agent. */
-function assertNoUtracodeModeOption(features: Record<string, unknown> | undefined): void {
-  if (features && UTRACODE_MODE_OPTION_KEY in features) {
-    throw new Error(
-      `${UTRACODE_MODE_OPTION_KEY} is the user's UtraCode button; agents cannot change it`,
-    );
-  }
 }

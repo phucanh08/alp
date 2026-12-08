@@ -50,13 +50,8 @@ or without a control.
   reject. A key the running session cannot apply (one the provider reads only when it opens) is
   rejected too, so a stored option always describes what runs. Claude reads most options when it
   starts its query, and replacing a started query would end its background work, so after the
-  first prompt only Fast can change. Codex fixes its approval policy and sandbox
-  when the thread starts, so it applies only `service_tier` live. Claude's `ultracode` and Codex's
-  `plan_mode` are retired: a record or an older app may still send them, and the provider drops
-  them (`COMPAT(claudeUltracodeToggle)`, `COMPAT(codexPlanModeToggle)`). Codex offers
-  `request_user_input` (question cards) only in Plan mode unless its `default_mode_request_user_input`
-  feature is on, so without the toggle a Codex agent asks in plain text. The UtraCode button's key
-  belongs to the daemon and never reaches a provider ([UtraCode](utracode.md#main-mode)). A session with no
+  first prompt only Fast and Ultracode can change. Codex fixes its approval policy and sandbox
+  when the thread starts, so it applies only `service_tier` and `plan_mode` live. A session with no
   `applyOptions` rejects every patch; the daemon enforces this. The provider returns the options
   it ended up with when they differ from the request. The daemon stores the patch and that
   result in one step after the call resolves. Throwing rejects the whole patch and none of it is

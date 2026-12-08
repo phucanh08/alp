@@ -24,11 +24,6 @@ import type { ManagedAgent } from "./agent-manager.js";
 import { featuresFromControls } from "@alp/protocol/option-controls";
 import type { JsonValue } from "../json-utils.js";
 import {
-  UTRACODE_MODE_CONTROL,
-  UTRACODE_MODE_OPTION_KEY,
-  utracodeModeOptionValue,
-} from "../utracode/main-mode.js";
-import {
   isStoredAgentProviderAvailable,
   resolveStoredAgentUpdatedAt,
   toAgentPersistenceHandle,
@@ -137,7 +132,6 @@ export function toAgentPayload(
     runtimeInfo,
     configuredThinkingOptionId: thinkingOptionId,
   });
-  const { controls, effectiveOptions } = withUtracodeModeButton(agent);
 
   const payload: AgentSnapshotPayload = {
     id: agent.id,
@@ -162,9 +156,11 @@ export function toAgentPayload(
     currentModeId: agent.currentModeId,
     availableModes: cloneAvailableModes(agent.availableModes),
     // COMPAT(featureValues): added in v0.15.0, remove after 2027-05-01.
-    features: featuresFromControls({ controls, options: effectiveOptions }),
-    ...(effectiveOptions ? { options: sanitizeEffectiveOptions(effectiveOptions) } : {}),
-    controls: normalizeControls(controls),
+    features: featuresFromControls({ controls: agent.controls, options: agent.effectiveOptions }),
+    ...(agent.effectiveOptions
+      ? { options: sanitizeEffectiveOptions(agent.effectiveOptions) }
+      : {}),
+    controls: normalizeControls(agent.controls),
     pendingPermissions: sanitizePendingPermissions(agent.pendingPermissions),
     persistence: projectPersistenceHandleForWire(agent.persistence),
     title: options?.title ?? null,
@@ -527,25 +523,6 @@ function cloneCapabilities(capabilities: AgentCapabilityFlags): AgentCapabilityF
 
 function cloneAvailableModes(modes: AgentMode[]): AgentMode[] {
   return modes.map((mode) => ({ ...mode }));
-}
-
-/**
- * A UtraCode Main's button joins the provider's controls on the wire only. The daemon owns its value
- * (the agent's mode), so neither is stored with the provider's controls and options.
- */
-function withUtracodeModeButton(agent: ManagedAgent): {
-  controls: ManagedAgent["controls"];
-  effectiveOptions: ManagedAgent["effectiveOptions"];
-} {
-  const mode = agent.utracodeMainMode;
-  if (!mode) return { controls: agent.controls, effectiveOptions: agent.effectiveOptions };
-  return {
-    controls: [...(agent.controls ?? []), { ...UTRACODE_MODE_CONTROL }],
-    effectiveOptions: {
-      ...agent.effectiveOptions,
-      [UTRACODE_MODE_OPTION_KEY]: utracodeModeOptionValue(mode),
-    },
-  };
 }
 
 function normalizeControls(

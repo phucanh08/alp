@@ -26,24 +26,6 @@ import type {
   ConversationRewindResult,
 } from "../agent-sdk-types.js";
 import { renderProviderPromptText } from "./index.js";
-import {
-  resolveUtracodeMainMode,
-  UTRACODE_MODE_LABEL,
-  UTRACODE_MODE_OPTION_KEY,
-  type UtracodeMainModeResolver,
-} from "../../utracode/main-mode.js";
-
-/** A Main in workspace `ws-main`; every other agent gets no button, as a Worker or the Bot would. */
-const mainInWsMain: UtracodeMainModeResolver = (target) =>
-  Promise.resolve(
-    target.workspaceId === "ws-main"
-      ? resolveUtracodeMainMode({
-          labels: target.labels,
-          workspaceMetadata: undefined,
-          hostDefault: "flexible",
-        })
-      : null,
-  );
 
 const BASE_CAPABILITIES = {
   supportsStreaming: true,
@@ -208,7 +190,6 @@ class FakeSession implements AgentSession {
 class FakeClient implements AgentClient {
   readonly capabilities = BASE_CAPABILITIES;
   readonly createdSessions: FakeSession[] = [];
-  readonly createdConfigs: AgentSessionConfig[] = [];
   resumeCalls = 0;
   available = true;
   failNextCreate: Error | null = null;
@@ -228,8 +209,7 @@ class FakeClient implements AgentClient {
     return this.available;
   }
 
-  async createSession(config: AgentSessionConfig): Promise<AgentSession> {
-    this.createdConfigs.push(config);
+  async createSession(_config: AgentSessionConfig): Promise<AgentSession> {
     if (this.failNextCreate) {
       const error = this.failNextCreate;
       this.failNextCreate = null;
@@ -265,7 +245,7 @@ class FakeClient implements AgentClient {
   }
 }
 
-function createHarness(options: { resolveUtracodeMainMode?: UtracodeMainModeResolver } = {}) {
+function createHarness() {
   const dir = mkdtempSync(join(tmpdir(), "alp-switch-test-"));
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   const cwd = mkdtempSync(join(tmpdir(), "alp-switch-cwd-"));
@@ -281,7 +261,6 @@ function createHarness(options: { resolveUtracodeMainMode?: UtracodeMainModeReso
     registry: storage,
     timeline,
     clients: { claude, codex },
-    resolveUtracodeMainMode: options.resolveUtracodeMainMode,
   });
   onTestFinished(async () => {
     await manager.flush().catch(() => undefined);
@@ -397,89 +376,6 @@ describe("AgentManager provider switching", () => {
       includePreviousSessions: true,
     });
     expect(foundForImport.map((r) => r.id)).toEqual([agentId]);
-  });
-
-  it("keeps the UtraCode button out of the target provider and stores it as the agent's choice", async () => {
-    const { cwd, manager, codex } = createHarness({ resolveUtracodeMainMode: mainInWsMain });
-    const created = await manager.createAgent({ provider: "claude", cwd }, randomUUID(), {
-      workspaceId: "ws-main",
-      labels: { team: "core" },
-    });
-
-    const switched = await manager.switchAgentProvider(created.id, {
-      toProvider: "codex",
-      prompt: "Continue on Codex",
-      messageId: "msg-sw-utracode",
-      providerOptions: { [UTRACODE_MODE_OPTION_KEY]: true, web_search: true },
-    });
-
-    expect(codex.createdConfigs[0]?.providerOptions).toEqual({ web_search: true });
-    expect(switched.agent.config.providerOptions).toEqual({ web_search: true });
-    expect(switched.agent.labels).toEqual({
-      team: "core",
-      [UTRACODE_MODE_LABEL]: "workflow-first",
-    });
-  });
-
-  it("a switch that clears the UtraCode button drops the agent's choice", async () => {
-    const { cwd, manager } = createHarness({ resolveUtracodeMainMode: mainInWsMain });
-    const created = await manager.createAgent({ provider: "claude", cwd }, randomUUID(), {
-      workspaceId: "ws-main",
-      labels: { team: "core", [UTRACODE_MODE_LABEL]: "workflow-first" },
-    });
-
-    const switched = await manager.switchAgentProvider(created.id, {
-      toProvider: "codex",
-      prompt: "Continue on Codex",
-      messageId: "msg-sw-utracode-null",
-      providerOptions: { [UTRACODE_MODE_OPTION_KEY]: null },
-    });
-
-    expect(switched.agent.labels).toEqual({ team: "core" });
-  });
-
-  it("a switch never gives the UtraCode choice to an agent that is not a Main", async () => {
-    const { cwd, manager, codex } = createHarness({ resolveUtracodeMainMode: mainInWsMain });
-    const created = await manager.createAgent({ provider: "claude", cwd }, randomUUID(), {
-      workspaceId: "ws-worker",
-      labels: { team: "core" },
-    });
-
-    const switched = await manager.switchAgentProvider(created.id, {
-      toProvider: "codex",
-      prompt: "Continue on Codex",
-      messageId: "msg-sw-utracode-worker",
-      providerOptions: { [UTRACODE_MODE_OPTION_KEY]: true },
-    });
-
-    expect(codex.createdConfigs[0]?.providerOptions ?? {}).toEqual({});
-    expect(switched.agent.labels).toEqual({ team: "core" });
-  });
-
-  it("a retried switch keeps the UtraCode button value it was sent with", async () => {
-    const { cwd, manager, storage } = createHarness({ resolveUtracodeMainMode: mainInWsMain });
-    const created = await manager.createAgent({ provider: "claude", cwd }, randomUUID(), {
-      workspaceId: "ws-main",
-      labels: { team: "core" },
-    });
-    const request = {
-      toProvider: "codex" as const,
-      prompt: "Continue on Codex",
-      messageId: "msg-sw-utracode-retry",
-    };
-    await manager.switchAgentProvider(created.id, request);
-
-    const retried = await manager.switchAgentProvider(created.id, {
-      ...request,
-      providerOptions: { [UTRACODE_MODE_OPTION_KEY]: true },
-    });
-
-    expect(retried.agent.labels).toEqual({ team: "core", [UTRACODE_MODE_LABEL]: "workflow-first" });
-    await manager.flush();
-    expect((await storage.get(created.id))?.labels).toEqual({
-      team: "core",
-      [UTRACODE_MODE_LABEL]: "workflow-first",
-    });
   });
 
   it("keeps the original session live and leaves no switch marker when target creation fails", async () => {

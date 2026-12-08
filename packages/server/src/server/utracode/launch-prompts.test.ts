@@ -8,83 +8,36 @@ import {
   disabledProvidersNotice,
   SUPERSEDED_PLUGIN_PROMPT_PREFIXES,
 } from "./launch-prompts.js";
-import type { UtracodeMainMode } from "./main-mode.js";
-import { MAIN_INSTRUCTIONS, mainModeInstructions } from "./prompts.js";
+import { MAIN_INSTRUCTIONS } from "./prompts.js";
 
 function setup(
   disabled: string[] = [],
   metadata?: Record<string, unknown>,
   enabledByDefault = false,
-  hostMode: UtracodeMainMode = "flexible",
 ) {
   return createUtracodeLaunchPrompts({
     library: {
       disabledProviders: async () => disabled,
       enabledByDefault: async () => enabledByDefault,
-      mainMode: async () => hostMode,
     },
     workspaceMetadata: async () => metadata,
   });
 }
-const FLEXIBLE_MAIN = `${MAIN_INSTRUCTIONS}\n\n${mainModeInstructions("flexible")}`;
-const WORKFLOW_FIRST_MAIN = `${MAIN_INSTRUCTIONS}\n\n${mainModeInstructions("workflow-first")}`;
 const base = { labels: undefined, workspaceId: "w1", purpose: "interactive" };
 
 describe("native launch prompts", () => {
   it("gives an opted-in Main the orchestration instructions", async () => {
     const result = await setup()({ ...base, labels: { "paseo.utracode": "main" } });
-    expect(result?.prompts).toEqual([FLEXIBLE_MAIN]);
+    expect(result?.prompts).toEqual([MAIN_INSTRUCTIONS]);
   });
 
   it("opts a Main in through workspace metadata", async () => {
-    expect((await setup([], { utracode: true })(base))?.prompts).toEqual([FLEXIBLE_MAIN]);
+    expect((await setup([], { utracode: true })(base))?.prompts).toEqual([MAIN_INSTRUCTIONS]);
   });
 
   it("gives every workspace the Main instructions by default, except an explicit off", async () => {
-    expect((await setup([], undefined, true)(base))?.prompts).toEqual([FLEXIBLE_MAIN]);
+    expect((await setup([], undefined, true)(base))?.prompts).toEqual([MAIN_INSTRUCTIONS]);
     expect(await setup([], { utracode: false }, true)(base)).toBeNull();
-  });
-
-  it("tells a Main its UtraCode mode: its own choice, then the workspace's, then the host's", async () => {
-    const main = { "paseo.utracode": "main" };
-    expect(
-      (await setup([], undefined, false, "workflow-first")({ ...base, labels: main }))?.prompts,
-    ).toEqual([WORKFLOW_FIRST_MAIN]);
-    expect(
-      (await setup([], { utracodeMainMode: "workflow-first" })({ ...base, labels: main }))?.prompts,
-    ).toEqual([WORKFLOW_FIRST_MAIN]);
-    expect(
-      (
-        await setup(
-          [],
-          { utracodeMainMode: "workflow-first" },
-          false,
-          "workflow-first",
-        )({
-          ...base,
-          labels: { ...main, "paseo.utracode.mode": "flexible" },
-        })
-      )?.prompts,
-    ).toEqual([FLEXIBLE_MAIN]);
-  });
-
-  it("keeps the Bot flexible whatever the defaults say", async () => {
-    const result = await setup(
-      [],
-      { utracodeMainMode: "workflow-first" },
-      true,
-      "workflow-first",
-    )({
-      ...base,
-      metadata: { [BOT_METADATA_KEY]: BOT_METADATA_VALUE },
-    });
-    expect(result?.prompts).toEqual([FLEXIBLE_MAIN]);
-  });
-
-  it("states no small-work rule outside the mode text, so the create_worker description fits both modes", () => {
-    expect(MAIN_INSTRUCTIONS).not.toContain("tự làm hoặc giao đúng một Worker");
-    expect(mainModeInstructions("flexible")).toContain("tự làm hoặc giao đúng một Worker");
-    expect(mainModeInstructions("workflow-first")).toContain("Main không tự sửa tệp");
   });
 
   it("adds nothing for an agent that did not opt in or for a non-interactive open", async () => {

@@ -34,8 +34,11 @@ describe("Codex app-server provider (real)", () => {
         modeId: "auto",
       });
       try {
-        // The Plan toggle is retired; UtraCode's own button replaced it.
-        expect(session.controls?.some((control) => control.key === "plan_mode")).toBe(false);
+        expect(
+          session.controls?.some(
+            (control) => control.type === "toggle" && control.key === "plan_mode",
+          ),
+        ).toBe(true);
 
         const result = await session.run("Say hello in one sentence.");
         expect(result.finalText.length).toBeGreaterThan(0);

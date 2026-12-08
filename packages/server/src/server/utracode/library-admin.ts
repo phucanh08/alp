@@ -26,7 +26,6 @@ import { PROJECT_LIBRARY_DIRECTORY, type LibrarySource, type UtracodeLibrary } f
 import { prepareWorkflow } from "./workflow/source.js";
 import type { ResolvedSlashCommand } from "./commands.js";
 import { parseSkillSource, SKILL_FILE } from "./skills.js";
-import { parseUtracodeMainMode } from "./main-mode.js";
 
 // Ids the plugin kept for the generic Worker role and the shared references directory.
 const RESERVED_AGENT_IDS = new Set(["worker", "references"]);
@@ -436,13 +435,6 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
     await writeSettings(root, { enabledByDefault: enabled });
   }
 
-  /** The mode a Main's UtraCode button starts in, for workspaces without their own. */
-  async function setMainMode(root: string, mode: string) {
-    const parsed = parseUtracodeMainMode(mode);
-    if (!parsed) throw new LibraryChangeError("The mode must be flexible or workflow-first.");
-    await writeSettings(root, { mainMode: parsed });
-  }
-
   /** Merges into `settings.json` so one setting never erases another. */
   async function writeSettings(root: string, patch: Record<string, unknown>) {
     let current: Record<string, unknown> = {};
@@ -481,8 +473,6 @@ export function createLibraryAdmin(library: UtracodeLibrary) {
         return setDisabledProviders(root, change.providers);
       case "set_enabled_by_default":
         return setEnabledByDefault(root, change.enabled);
-      case "set_main_mode":
-        return setMainMode(root, change.mode);
     }
   }
 

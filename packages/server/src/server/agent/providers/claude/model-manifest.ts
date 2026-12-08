@@ -35,12 +35,7 @@ const CLAUDE_EFFORT_LABELS = {
 export const CLAUDE_DEFAULT_THINKING_OPTION_ID = "high";
 
 export const CLAUDE_DISABLED_THINKING_OPTION_ID = "off";
-/**
- * COMPAT(claudeUltracodeThinkingOption): added in v0.17.0, remove after 2027-05-18.
- * The retired "Ultra Code" effort. Stored records, schedules and older apps can still send it; it
- * runs as `xhigh` and turns nothing else on.
- */
-export const CLAUDE_LEGACY_ULTRACODE_THINKING_OPTION_ID = "ultracode";
+export const CLAUDE_ULTRACODE_THINKING_OPTION_ID = "ultracode";
 
 export const CLAUDE_MODEL_MANIFEST = [
   {
@@ -248,6 +243,7 @@ function buildThinkingOptions(
   effortLevels: readonly ClaudeEffortLevel[] | undefined,
   supportsThinkingDisabled: boolean,
   defaultThinkingOptionId: ClaudeEffortLevel,
+  independentUltracode: boolean,
 ): AgentSelectOption[] | undefined {
   if (!effortLevels) {
     return undefined;
@@ -259,7 +255,14 @@ function buildThinkingOptions(
       id,
       label: CLAUDE_EFFORT_LABELS[id],
       ...(id === defaultThinkingOptionId ? { isDefault: true } : {}),
+      // COMPAT(claudeUltracodeThinkingOption): added in v0.17.0, remove after 2027-05-18.
+      ...(independentUltracode && id === "xhigh"
+        ? { metadata: { replacesThinkingOptionId: CLAUDE_ULTRACODE_THINKING_OPTION_ID } }
+        : {}),
     })),
+    ...(!independentUltracode && effortLevels.includes("xhigh")
+      ? [{ id: CLAUDE_ULTRACODE_THINKING_OPTION_ID, label: "Ultra Code" }]
+      : []),
   ];
 }
 
@@ -286,6 +289,7 @@ export function getClaudeManifestModels(
       model.effortLevels,
       model.supportsThinkingDisabled === true,
       getDefaultThinkingOptionId(model),
+      supportsIndependentClaudeUltracode(claudeCodeVersion),
     );
     const definition: AgentModelDefinition = {
       provider: "claude",
@@ -359,6 +363,10 @@ export function parseClaudeCodeVersion(value: string): [number, number, number] 
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
 }
 
+export function supportsIndependentClaudeUltracode(version: string | undefined): boolean {
+  return version === undefined || compareVersions(version, "2.1.284") >= 0;
+}
+
 /**
  * The Claude Code version bundled with the Agent SDK release that documents
  * `mcpServersDelivery: "initialize"`. The SDK only guarantees that delivery for
@@ -417,6 +425,14 @@ export function claudeManifestModelSupportsFastMode(modelId: string | null | und
       "supportsFastMode" in model &&
       model.supportsFastMode === true,
   );
+}
+
+export function claudeManifestModelSupportsUltracode(modelId: string | null | undefined): boolean {
+  const normalized = normalizeClaudeRuntimeModelId(modelId);
+  const model: ClaudeModelManifestEntry | undefined = CLAUDE_MODEL_MANIFEST.find(
+    (candidate) => candidate.id === normalized,
+  );
+  return model?.effortLevels?.includes("xhigh") === true;
 }
 
 /**

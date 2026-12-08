@@ -10,6 +10,7 @@ import { formatAgentModeLabel, formatThinkingOptionLabel } from "@/agent-control
 import {
   FAST_MODE_FEATURE_ID,
   isPlanningAgentMode,
+  PLAN_MODE_FEATURE_ID,
   resolveNonPlanningModeId,
 } from "@/agent-controls/policy";
 import type { CommandCenterContribution, CommandCenterIcon } from "./contributions";
@@ -368,8 +369,21 @@ function toggleChoices(input: {
 }
 
 function buildPlanModeGroup(source: AgentControlContributionSource): CommandCenterChoiceGroup {
+  const { controls, options, onSetOption } = source.optionControls;
+  const planControl = controls.find(
+    (control) => control.key === PLAN_MODE_FEATURE_ID && control.type === "toggle",
+  );
   let choices: CommandCenterChoice[] = [];
-  if (source.modes) {
+  if (planControl?.type === "toggle") {
+    choices = toggleChoices({
+      source,
+      key: "plan",
+      icon: source.icons.control(planControl),
+      isOn: readToggleOption(planControl, options),
+      turnOn: () => onSetOption(PLAN_MODE_FEATURE_ID, true),
+      turnOff: () => onSetOption(PLAN_MODE_FEATURE_ID, false),
+    });
+  } else if (source.modes) {
     const modes = source.modes;
     const planMode = modes.options.find(isPlanningAgentMode);
     const offModeId = resolveNonPlanningModeId(modes.options, modes.defaultModeId);

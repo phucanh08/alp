@@ -4,7 +4,6 @@ import Brain from "lucide-react-native/icons/brain";
 import ListTodo from "lucide-react-native/icons/list-todo";
 import Settings2 from "lucide-react-native/icons/settings-2";
 import Shield from "lucide-react-native/icons/shield";
-import WorkflowIcon from "lucide-react-native/icons/workflow";
 import ShieldAlert from "lucide-react-native/icons/shield-alert";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
 import ShieldEllipsis from "lucide-react-native/icons/shield-ellipsis";
@@ -40,7 +39,6 @@ const MODE_ICONS: Record<string, AgentControlIcon> = {
 const FEATURE_ICONS: Record<string, AgentControlIcon> = {
   "list-todo": ListTodo,
   "shield-check": ShieldCheck,
-  workflow: WorkflowIcon,
   zap: Zap,
 };
 

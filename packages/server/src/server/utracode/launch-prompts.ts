@@ -1,8 +1,6 @@
 import type { Logger } from "pino";
-import { isBotAgentMetadata } from "../agent/bot-tool-policy.js";
-import { resolveUtracodeMainMode } from "./main-mode.js";
 import { resolveTier } from "./opt-in.js";
-import { MAIN_INSTRUCTIONS, mainModeInstructions } from "./prompts.js";
+import { MAIN_INSTRUCTIONS } from "./prompts.js";
 import type { UtracodeLibrary } from "./library.js";
 import { buildSkillsPrompt, markCommandConflicts } from "./skills.js";
 
@@ -38,13 +36,12 @@ export interface LaunchPromptContribution {
 }
 
 /**
- * What a native session open appends to the system prompt: the Main instructions and the mode of its
- * UtraCode button for an opted-in Main, and the disabled-provider notice for every UtraCode tier.
- * Workers carry their tier text in the system prompt `create_worker` built, so it is not repeated
- * here. The Bot has no button and keeps the flexible mode.
+ * What a native session open appends to the system prompt: the Main instructions for an opted-in Main,
+ * and the disabled-provider notice for every UtraCode tier. Workers carry their tier text in the
+ * system prompt `create_worker` built, so it is not repeated here.
  */
 export function createUtracodeLaunchPrompts(deps: {
-  library: Pick<UtracodeLibrary, "disabledProviders" | "enabledByDefault" | "mainMode">;
+  library: Pick<UtracodeLibrary, "disabledProviders" | "enabledByDefault">;
   workspaceMetadata: (workspaceId: string) => Promise<Record<string, unknown> | undefined>;
 }) {
   return async function launchPrompts(
@@ -61,19 +58,10 @@ export function createUtracodeLaunchPrompts(deps: {
     });
     if (tier.kind === "off") return null;
     const notice = disabledProvidersNotice(await deps.library.disabledProviders().catch(() => []));
-    const main =
-      tier.kind === "main" && input.workspaceId
-        ? `${MAIN_INSTRUCTIONS}\n\n${mainModeInstructions(
-            isBotAgentMetadata(input.metadata)
-              ? "flexible"
-              : resolveUtracodeMainMode({
-                  labels: input.labels,
-                  workspaceMetadata: metadata,
-                  hostDefault: await deps.library.mainMode().catch(() => "flexible" as const),
-                }),
-          )}`
-        : undefined;
-    const prompts = [...(main ? [main] : []), ...(notice ? [notice] : [])];
+    const prompts = [
+      ...(tier.kind === "main" && input.workspaceId ? [MAIN_INSTRUCTIONS] : []),
+      ...(notice ? [notice] : []),
+    ];
     return { prompts, supersedes: SUPERSEDED_PLUGIN_PROMPT_PREFIXES };
   };
 }

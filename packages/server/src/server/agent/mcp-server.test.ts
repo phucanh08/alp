@@ -6143,28 +6143,6 @@ describe("update_agent MCP tool", () => {
     expect(spies.agentManager.setAgentOptions).not.toHaveBeenCalled();
   });
 
-  // The `paseo.utracode.mode` label it is stored in is reserved: agent-caller-policy.test.ts.
-  it("refuses the user's UtraCode button, for itself or another agent", async () => {
-    const { agentManager, agentStorage, spies } = createTestDeps();
-    const server = await createAgentMcpServer({
-      agentManager,
-      agentStorage,
-      providerSnapshotManager: createOpenCodeManager().manager,
-      logger,
-    });
-    const tool = registeredTool(server, "update_agent");
-
-    await expect(
-      tool.handler({
-        agentId: "agent-1",
-        settings: { features: { utracode_workflow_first: false, fast_mode: true } },
-      }),
-    ).rejects.toThrow("agents cannot change it");
-
-    expect(spies.agentManager.setAgentOptions).not.toHaveBeenCalled();
-    expect(spies.agentManager.updateAgentMetadata).not.toHaveBeenCalled();
-  });
-
   it("does not update metadata when runtime settings fail", async () => {
     const { agentManager, agentStorage, spies } = createTestDeps();
     spies.agentManager.setAgentOptions.mockRejectedValue(new Error("unsupported feature"));
