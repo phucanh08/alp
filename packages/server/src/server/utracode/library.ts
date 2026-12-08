@@ -22,7 +22,8 @@ import {
   listMarkdownNames,
   readContainedFile,
 } from "./files.js";
-import { bundledWorkflowScripts } from "./bundled.gen.js";
+import { bundledCommandSources, bundledWorkflowScripts } from "./bundled.gen.js";
+import { parseCommandSource, type ResolvedSlashCommand } from "./commands.js";
 
 export type LibrarySource = "repo" | "host" | "bundled";
 
@@ -91,7 +92,9 @@ export async function resolveHostRoot(alpHome: string): Promise<string> {
   if (!(await exists(legacy))) return native;
   const nativeHasHostLayer = (
     await Promise.all(
-      ["agents", "workflows", "settings.json"].map((name) => exists(path.join(native, name))),
+      ["agents", "workflows", "commands", "settings.json"].map((name) =>
+        exists(path.join(native, name)),
+      ),
     )
   ).some(Boolean);
   return nativeHasHostLayer ? native : legacy;
@@ -368,6 +371,43 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
+  /**
+   * Every slash command the user can fire here: `.alp/commands/<name>.md` at the project root, then
+   * the host's `commands/`, then the bundled ones. The first layer with a name wins. A file that
+   * cannot be read is returned as invalid so the composer can say why, never as a fallback.
+   */
+  async function listCommands(cwd: string): Promise<ResolvedSlashCommand[]> {
+    const host = await hostRoot();
+    const project = await projectRoot(cwd);
+    const layers: Array<[LibrarySource, string, string]> = [
+      ["repo", project, path.join(PROJECT_LIBRARY_DIRECTORY, "commands")],
+      ["host", host, "commands"],
+    ];
+    const byName = new Map<string, ResolvedSlashCommand>();
+    for (const [source, base, dir] of layers) {
+      for (const name of await listMarkdownNames(path.join(base, dir))) {
+        if (byName.has(name) || !SLUG_PATTERN.test(name)) continue;
+        try {
+          const text = await readContainedFile(base, dir, `${name}.md`);
+          if (text === undefined) continue;
+          byName.set(name, { status: "ok", source, command: parseCommandSource(name, text) });
+        } catch (error) {
+          const problem = error instanceof Error ? error.message : String(error);
+          byName.set(name, { status: "invalid", source, name, problem });
+        }
+      }
+    }
+    for (const [name, text] of Object.entries(bundledCommandSources)) {
+      if (byName.has(name)) continue;
+      byName.set(name, {
+        status: "ok",
+        source: "bundled",
+        command: parseCommandSource(name, text),
+      });
+    }
+    return [...byName.values()].sort((a, b) => commandName(a).localeCompare(commandName(b)));
+  }
+
   /** The host `settings.json`; unreadable or malformed counts as empty. */
   async function readSettings(): Promise<{
     disabledProviders?: unknown;
@@ -405,12 +445,17 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     customScript,
     projectScript,
     listScripts,
+    listCommands,
     listProjectAgentIds,
     projectRoot,
     disabledProviders,
     enabledByDefault,
     hostRoot,
   };
+}
+
+function commandName(entry: ResolvedSlashCommand): string {
+  return entry.status === "ok" ? entry.command.name : entry.name;
 }
 
 export type UtracodeLibrary = ReturnType<typeof createUtracodeLibrary>;

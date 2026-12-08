@@ -42,6 +42,7 @@ import {
   createMemoryAgentMessageQueueStore,
 } from "./agent/agent-messages/index.js";
 import { MessageReceipts } from "./message-receipts/index.js";
+import { UTRACODE_SLASH_COMMANDS, type ResolvedSlashCommand } from "./utracode/commands.js";
 import {
   terminalCleanupRecordPath,
   terminalWorkerDirectory,
@@ -6839,26 +6840,53 @@ test("deduplicates repeated command names in list_commands_response for live age
   });
 });
 
-describe("UtraCode docs commands in list_commands_response", () => {
+describe("UtraCode slash commands in Session", () => {
   const names = (messages: SessionOutboundMessage[]) =>
     (
       findByType(messages, "list_commands_response") as {
-        payload: { commands: { name: string }[]; error: string | null };
+        payload: { commands: { name: string; description: string }[]; error: string | null };
       }
     ).payload.commands.map((command) => command.name);
   const DOCS = ["docs-init", "docs-migrate", "docs-update"];
   const providerCommand = { name: "plan", description: "", argumentHint: "", kind: "command" };
+  const projectReview: ResolvedSlashCommand = {
+    status: "ok",
+    source: "repo",
+    command: {
+      name: "review",
+      description: "Project review",
+      argumentHint: "[branch]",
+      argumentDefault: "the current branch",
+      template: "Review $ARGUMENTS against main.",
+    },
+  };
+  const bundled: ResolvedSlashCommand[] = UTRACODE_SLASH_COMMANDS.map((command) => ({
+    status: "ok",
+    source: "bundled",
+    command,
+  }));
+
+  function utracodeFor(enabledByDefault: boolean, seenCwds: string[] = []) {
+    return {
+      enabledByDefault: async () => enabledByDefault,
+      commands: async (cwd: string) => {
+        seenCwds.push(cwd);
+        return [...bundled, projectReview];
+      },
+    };
+  }
 
   async function liveList(input: {
     enabledByDefault: boolean;
     metadata?: Record<string, unknown>;
     listCommands?: () => Promise<unknown[]>;
     labels?: Record<string, string>;
+    seenCwds?: string[];
   }) {
     const messages: SessionOutboundMessage[] = [];
     const session = createSessionForTest({
       messages,
-      utracode: { enabledByDefault: async () => input.enabledByDefault },
+      utracode: utracodeFor(input.enabledByDefault, input.seenCwds),
       workspaceRegistry: {
         get: vi.fn().mockResolvedValue({ metadata: input.metadata }),
         listActive: vi.fn().mockResolvedValue([]),
@@ -6868,6 +6896,7 @@ describe("UtraCode docs commands in list_commands_response", () => {
         getAgent: () =>
           ({
             id: "agent-1",
+            cwd: "/tmp/repo-worktree",
             workspaceId: "w1",
             labels: input.labels,
             session: input.listCommands ? { listCommands: input.listCommands } : {},
@@ -6884,10 +6913,11 @@ describe("UtraCode docs commands in list_commands_response", () => {
 
   test("a workspace with no flag follows the host default, an explicit flag wins", async () => {
     const list = async () => [providerCommand];
-    expect(names(await liveList({ enabledByDefault: true, listCommands: list }))).toEqual([
-      "plan",
-      ...DOCS,
-    ]);
+    const seenCwds: string[] = [];
+    expect(names(await liveList({ enabledByDefault: true, listCommands: list, seenCwds }))).toEqual(
+      ["plan", ...DOCS, "review"],
+    );
+    expect(seenCwds).toEqual(["/tmp/repo-worktree"]);
     expect(names(await liveList({ enabledByDefault: false, listCommands: list }))).toEqual([
       "plan",
     ]);
@@ -6908,16 +6938,32 @@ describe("UtraCode docs commands in list_commands_response", () => {
           listCommands: list,
         }),
       ),
-    ).toEqual(["plan", ...DOCS]);
+    ).toEqual(["plan", ...DOCS, "review"]);
   });
 
-  test("a Worker never gets them", async () => {
+  test("a Worker gets them too, since only the user fires them", async () => {
     const messages = await liveList({
       enabledByDefault: true,
       labels: { "paseo.utracode.depth": "1" },
       listCommands: async () => [],
     });
-    expect(names(messages)).toEqual([]);
+    expect(names(messages)).toEqual([...DOCS, "review"]);
+  });
+
+  test("a daemon command replaces a provider command of the same name", async () => {
+    const messages = await liveList({
+      enabledByDefault: true,
+      listCommands: async () => [
+        providerCommand,
+        { name: "review", description: "Provider review", argumentHint: "", kind: "skill" },
+      ],
+    });
+    const response = findByType(messages, "list_commands_response") as {
+      payload: { commands: { name: string; description: string }[] };
+    };
+    expect(response.payload.commands.filter((command) => command.name === "review")).toEqual([
+      expect.objectContaining({ description: "Project review" }),
+    ]);
   });
 
   test("a failing or missing provider listing still offers them, and errors when nothing is left", async () => {
@@ -6927,8 +6973,8 @@ describe("UtraCode docs commands in list_commands_response", () => {
         throw new Error("provider down");
       },
     });
-    expect(names(failing)).toEqual(DOCS);
-    expect(names(await liveList({ enabledByDefault: true }))).toEqual(DOCS);
+    expect(names(failing)).toEqual([...DOCS, "review"]);
+    expect(names(await liveList({ enabledByDefault: true }))).toEqual([...DOCS, "review"]);
     const off = await liveList({ enabledByDefault: false });
     expect(findByType(off, "list_commands_response")).toMatchObject({
       payload: { commands: [], error: "Agent does not support listing commands" },
@@ -6940,7 +6986,7 @@ describe("UtraCode docs commands in list_commands_response", () => {
       const messages: SessionOutboundMessage[] = [];
       const session = createSessionForTest({
         messages,
-        utracode: { enabledByDefault: async () => enabledByDefault },
+        utracode: utracodeFor(enabledByDefault),
         workspaceRegistry: {
           get: vi.fn(),
           listActive: vi.fn().mockResolvedValue([{ cwd: "/tmp/repo/", metadata }]),
@@ -6961,9 +7007,86 @@ describe("UtraCode docs commands in list_commands_response", () => {
       });
       return names(messages);
     }
-    expect(await draftList(true)).toEqual(DOCS);
+    expect(await draftList(true)).toEqual([...DOCS, "review"]);
     expect(await draftList(true, { utracode: false })).toEqual([]);
-    expect(await draftList(false, { utracode: true })).toEqual(DOCS);
+    expect(await draftList(false, { utracode: true })).toEqual([...DOCS, "review"]);
+  });
+
+  test("expands a user's command for a Worker, never an agent's message", async () => {
+    const receiptDir = mkdtempSync(join(tmpdir(), "alp-slash-command-"));
+    const dispatched: unknown[] = [];
+    const agentMessages = createAgentMessageDelivery({
+      store: createMemoryAgentMessageQueueStore(),
+      alpHome: receiptDir,
+      isRunning: () => false,
+      canSteer: () => true,
+      subscribe: () => () => undefined,
+      dispatch: async (request) => {
+        dispatched.push(request.prompt);
+        return "turn_started";
+      },
+      onError: (error) => {
+        throw error;
+      },
+    });
+    const worker = {
+      id: "worker-1",
+      cwd: "/tmp/repo-worktree",
+      workspaceId: "w1",
+      status: "idle",
+      labels: { "paseo.utracode": "worker", "paseo.utracode.depth": "3" },
+      config: { title: "Worker" },
+    };
+    const messages: SessionOutboundMessage[] = [];
+    const session = createSessionForTest({
+      messages,
+      agentMessages,
+      messageReceipts: new MessageReceipts(receiptDir),
+      alpHome: receiptDir,
+      utracode: utracodeFor(true),
+      workspaceRegistry: {
+        get: vi.fn().mockResolvedValue({ metadata: {} }),
+        listActive: vi.fn().mockResolvedValue([]),
+      },
+      agentManager: {
+        waitForAgentClose: async () => undefined,
+        getAgent: (id: string) => (id === "worker-1" ? (worker as never) : undefined),
+        setTitle: async () => undefined,
+      },
+      agentStorage: {
+        get: async (id: string) =>
+          id === "worker-1"
+            ? ({ id: "worker-1", title: "Worker", lastUserMessageAt: null } as never)
+            : null,
+      },
+    });
+    try {
+      await session.handleMessage({
+        type: "send_agent_message_request",
+        requestId: "req-1",
+        agentId: "worker-1",
+        text: "/review feat/x",
+        activeTurnBehavior: "queue",
+      });
+      await expect.poll(() => dispatched.length).toBe(1);
+      expect(dispatched[0]).toBe("Review feat/x against main.");
+
+      await session.handleMessage({
+        type: "send_agent_message_request",
+        requestId: "req-2",
+        agentId: "worker-1",
+        text: "/review feat/y",
+        sourceAgentId: "main-1",
+        activeTurnBehavior: "queue",
+      });
+      // Agent messages to an idle agent start after a short grace period.
+      await expect.poll(() => dispatched.length, { timeout: 5_000 }).toBe(2);
+      expect(JSON.stringify(dispatched[1])).toContain("/review feat/y");
+      expect(JSON.stringify(dispatched[1])).not.toContain("against main");
+    } finally {
+      await agentMessages.close();
+      rmSync(receiptDir, { recursive: true, force: true });
+    }
   });
 });
 

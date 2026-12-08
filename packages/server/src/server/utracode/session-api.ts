@@ -35,6 +35,8 @@ export function createUtracodeSessionApi(input: {
     resume: (request: { workspaceId: string; runId: string; decisions?: unknown }) =>
       workflows.resume(request),
     enabledByDefault: () => library.enabledByDefault(),
+    /** Slash commands for an agent or draft in `cwd`: project, host, then bundled. */
+    commands: (cwd: string) => library.listCommands(cwd),
     errorText: message,
   };
 }
