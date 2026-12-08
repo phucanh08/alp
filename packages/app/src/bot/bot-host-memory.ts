@@ -143,8 +143,8 @@ export type BotProfileSyncResult =
 /**
  * Reconciles this app profile with the host. The host wins when it already names the Bot, so a
  * new device shows the configured name and never asks again. A host with no name takes the local
- * profile if there is one (a profile from before the memory existed), and otherwise stays
- * unnamed so onboarding runs.
+ * profile if there is one (a profile from before the memory existed); otherwise it keeps only an
+ * icon the Bot was given in the chat, and the screen keeps suggesting a name.
  */
 export async function syncBotProfile(input: {
   client: BotMemoryClient;
@@ -159,5 +159,7 @@ export async function syncBotProfile(input: {
     await writeBotProfile(input.client, input.directory, input.local, layout);
     return { source: "local", profile: input.local };
   }
+  // An unnamed Bot can still pick its own icon when the user asks for one in the chat.
+  if (host?.iconDecided) return { source: "host", profile: host };
   return { source: "none" };
 }

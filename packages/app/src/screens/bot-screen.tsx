@@ -23,7 +23,6 @@ import { findBotAgent } from "@/bot/bot-agent";
 import {
   buildBotScreenLines,
   resolveBotSendTarget,
-  resolveBotSubmit,
   type BotHostAvailability,
 } from "@/bot/bot-conversation";
 import type { BotCopy } from "@/bot/bot-copy";
@@ -37,7 +36,6 @@ import { WorkingSection } from "@/components/bot/working-section";
 import { AutonomySection } from "@/components/bot/autonomy-section";
 import { useAutonomyProjects, useBotAutonomy } from "@/bot/use-bot-autonomy";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
-import { saveBotProfileToHost } from "@/bot/save-bot-profile";
 import { botMemoryLayoutForHost } from "@/bot/bot-memory-layout";
 import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
@@ -182,7 +180,6 @@ function BotScreenContent(): ReactElement {
 
 type Notice =
   | { kind: "none" }
-  | { kind: "error"; message: string }
   | { kind: "no-host" }
   | { kind: "offline"; label: string }
   | { kind: "failed"; message: string };
@@ -197,16 +194,10 @@ function BotIntroConversation({
   onCreated: (agent: BotAgentRef) => void;
 }): ReactElement {
   const name = useBotProfileStore((state) => state.name);
-  const icon = useBotProfileStore((state) => state.icon);
-  const iconDecided = useBotProfileStore((state) => state.iconDecided);
-  const setName = useBotProfileStore((state) => state.setName);
-  const setIcon = useBotProfileStore((state) => state.setIcon);
-  const skipIcon = useBotProfileStore((state) => state.skipIcon);
   const hosts = useHostAvailability();
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
   const [busy, setBusy] = useState(false);
-  const [onboardedHere, setOnboardedHere] = useState(false);
   const busyRef = useRef(false);
   const inputRef = useRef<EditingTextInputHandle>(null);
   const clearDraft = useCallback(() => {
@@ -214,8 +205,8 @@ function BotIntroConversation({
     setDraft("");
   }, []);
   const lines = useMemo(
-    () => buildBotScreenLines(copy, { name, icon, iconDecided }, { onboardedHere, cleared }),
-    [copy, name, icon, iconDecided, onboardedHere, cleared],
+    () => buildBotScreenLines(copy, { name }, { cleared }),
+    [copy, name, cleared],
   );
   const addHost = useAddHost({ onAdded: () => setNotice({ kind: "none" }) });
 
@@ -225,7 +216,7 @@ function BotIntroConversation({
       if (target.kind === "no-host") return setNotice({ kind: "no-host" });
       if (target.kind === "offline") return setNotice({ kind: "offline", label: target.label });
       const client = getHostRuntimeStore().getClient(target.serverId);
-      if (!client || name === null) return setNotice({ kind: "offline", label: target.serverId });
+      if (!client) return setNotice({ kind: "offline", label: target.serverId });
       busyRef.current = true;
       setBusy(true);
       try {
@@ -260,39 +251,9 @@ function BotIntroConversation({
 
   const submit = useCallback(() => {
     if (busyRef.current) return;
-    const action = resolveBotSubmit(copy, { name, iconDecided }, draft);
-    if (action.kind === "ignore") return;
-    if (action.kind === "error") return setNotice({ kind: "error", message: action.message });
-    if (action.kind === "name") {
-      if (setName(action.name)) {
-        setOnboardedHere(true);
-        saveBotProfileToHost();
-        clearDraft();
-        setNotice({ kind: "none" });
-      }
-      return;
-    }
-    if (action.kind === "icon") {
-      if (setIcon(action.icon)) {
-        saveBotProfileToHost();
-        clearDraft();
-        setNotice({ kind: "none" });
-      }
-      return;
-    }
-    void sendMessage(action.text);
-  }, [clearDraft, copy, draft, iconDecided, name, sendMessage, setIcon, setName]);
-
-  const skip = useCallback(() => {
-    skipIcon();
-    saveBotProfileToHost();
-    clearDraft();
-    setNotice({ kind: "none" });
-  }, [clearDraft, skipIcon]);
-  const askingIcon = name !== null && !iconDecided;
-  let placeholder = copy.messagePlaceholder;
-  if (name === null) placeholder = copy.namePlaceholder;
-  else if (askingIcon) placeholder = copy.iconPlaceholder;
+    const text = draft.trim();
+    if (text) void sendMessage(text);
+  }, [draft, sendMessage]);
 
   return (
     <View style={styles.body}>
@@ -314,18 +275,13 @@ function BotIntroConversation({
           ref={inputRef}
           onChangeText={setDraft}
           onSubmitEditing={submit}
-          placeholder={placeholder}
+          placeholder={copy.messagePlaceholder}
           autoFocus
           returnKeyType="send"
           blurOnSubmit={false}
           editable={!busy}
           testID="bot-input"
         />
-        {askingIcon ? (
-          <Button variant="outline" onPress={skip} disabled={busy} testID="bot-skip-icon">
-            {copy.skipIcon}
-          </Button>
-        ) : null}
         <Button onPress={submit} disabled={busy || draft.trim().length === 0} testID="bot-send">
           {busy ? copy.starting : copy.send}
         </Button>
@@ -346,15 +302,13 @@ function NoticeCard({
   onRetry: () => void;
 }): ReactElement | null {
   if (notice.kind === "none") return null;
-  if (notice.kind === "error" || notice.kind === "failed") {
+  if (notice.kind === "failed") {
     return (
       <View style={styles.notice} testID="bot-notice">
         <Text style={styles.noticeError}>{notice.message}</Text>
-        {notice.kind === "failed" ? (
-          <Button variant="outline" onPress={onRetry}>
-            {copy.retry}
-          </Button>
-        ) : null}
+        <Button variant="outline" onPress={onRetry}>
+          {copy.retry}
+        </Button>
       </View>
     );
   }
