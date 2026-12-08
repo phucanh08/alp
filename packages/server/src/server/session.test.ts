@@ -6873,8 +6873,27 @@ describe("UtraCode slash commands in Session", () => {
         seenCwds.push(cwd);
         return [...bundled, projectReview];
       },
+      skills: async () => [
+        {
+          status: "ok" as const,
+          name: "release-notes",
+          description: "Write release notes",
+          source: "repo" as const,
+          dir: "/tmp/repo/.alp/skills/release-notes",
+        },
+        {
+          status: "invalid" as const,
+          name: "broken",
+          problem: "missing header",
+          source: "repo" as const,
+          dir: "/tmp/repo/.alp/skills/broken",
+        },
+      ],
+      renderSkill: async (name: string, args: string, cwd: string) =>
+        name === "release-notes" ? `SKILL ${name} for "${args}" in ${cwd}` : null,
     };
   }
+  const SKILLS = ["release-notes"];
 
   async function liveList(input: {
     enabledByDefault: boolean;
@@ -6915,7 +6934,7 @@ describe("UtraCode slash commands in Session", () => {
     const list = async () => [providerCommand];
     const seenCwds: string[] = [];
     expect(names(await liveList({ enabledByDefault: true, listCommands: list, seenCwds }))).toEqual(
-      ["plan", ...DOCS, "review"],
+      ["plan", ...DOCS, "review", ...SKILLS],
     );
     expect(seenCwds).toEqual(["/tmp/repo-worktree"]);
     expect(names(await liveList({ enabledByDefault: false, listCommands: list }))).toEqual([
@@ -6938,7 +6957,7 @@ describe("UtraCode slash commands in Session", () => {
           listCommands: list,
         }),
       ),
-    ).toEqual(["plan", ...DOCS, "review"]);
+    ).toEqual(["plan", ...DOCS, "review", ...SKILLS]);
   });
 
   test("a Worker gets them too, since only the user fires them", async () => {
@@ -6947,7 +6966,14 @@ describe("UtraCode slash commands in Session", () => {
       labels: { "paseo.utracode.depth": "1" },
       listCommands: async () => [],
     });
-    expect(names(messages)).toEqual([...DOCS, "review"]);
+    expect(names(messages)).toEqual([...DOCS, "review", ...SKILLS]);
+    const response = findByType(messages, "list_commands_response") as {
+      payload: { commands: { name: string; kind: string }[] };
+    };
+    expect(response.payload.commands.at(-1)).toMatchObject({
+      name: "release-notes",
+      kind: "skill",
+    });
   });
 
   test("a daemon command replaces a provider command of the same name", async () => {
@@ -6973,8 +6999,12 @@ describe("UtraCode slash commands in Session", () => {
         throw new Error("provider down");
       },
     });
-    expect(names(failing)).toEqual([...DOCS, "review"]);
-    expect(names(await liveList({ enabledByDefault: true }))).toEqual([...DOCS, "review"]);
+    expect(names(failing)).toEqual([...DOCS, "review", ...SKILLS]);
+    expect(names(await liveList({ enabledByDefault: true }))).toEqual([
+      ...DOCS,
+      "review",
+      ...SKILLS,
+    ]);
     const off = await liveList({ enabledByDefault: false });
     expect(findByType(off, "list_commands_response")).toMatchObject({
       payload: { commands: [], error: "Agent does not support listing commands" },
@@ -7007,12 +7037,12 @@ describe("UtraCode slash commands in Session", () => {
       });
       return names(messages);
     }
-    expect(await draftList(true)).toEqual([...DOCS, "review"]);
+    expect(await draftList(true)).toEqual([...DOCS, "review", ...SKILLS]);
     expect(await draftList(true, { utracode: false })).toEqual([]);
-    expect(await draftList(false, { utracode: true })).toEqual([...DOCS, "review"]);
+    expect(await draftList(false, { utracode: true })).toEqual([...DOCS, "review", ...SKILLS]);
   });
 
-  test("expands a user's command for a Worker, never an agent's message", async () => {
+  test("expands a user's command or skill for a Worker, never an agent's message", async () => {
     const receiptDir = mkdtempSync(join(tmpdir(), "alp-slash-command-"));
     const dispatched: unknown[] = [];
     const agentMessages = createAgentMessageDelivery({
@@ -7073,6 +7103,26 @@ describe("UtraCode slash commands in Session", () => {
 
       await session.handleMessage({
         type: "send_agent_message_request",
+        requestId: "req-skill",
+        agentId: "worker-1",
+        text: "/release-notes for v0.20",
+        activeTurnBehavior: "queue",
+      });
+      await expect.poll(() => dispatched.length).toBe(2);
+      expect(dispatched[1]).toBe('SKILL release-notes for "for v0.20" in /tmp/repo-worktree');
+
+      await session.handleMessage({
+        type: "send_agent_message_request",
+        requestId: "req-broken",
+        agentId: "worker-1",
+        text: "/broken",
+        activeTurnBehavior: "queue",
+      });
+      await expect.poll(() => dispatched.length).toBe(3);
+      expect(dispatched[2]).toBe("/broken");
+
+      await session.handleMessage({
+        type: "send_agent_message_request",
         requestId: "req-2",
         agentId: "worker-1",
         text: "/review feat/y",
@@ -7080,9 +7130,9 @@ describe("UtraCode slash commands in Session", () => {
         activeTurnBehavior: "queue",
       });
       // Agent messages to an idle agent start after a short grace period.
-      await expect.poll(() => dispatched.length, { timeout: 5_000 }).toBe(2);
-      expect(JSON.stringify(dispatched[1])).toContain("/review feat/y");
-      expect(JSON.stringify(dispatched[1])).not.toContain("against main");
+      await expect.poll(() => dispatched.length, { timeout: 5_000 }).toBe(4);
+      expect(JSON.stringify(dispatched[3])).toContain("/review feat/y");
+      expect(JSON.stringify(dispatched[3])).not.toContain("against main");
     } finally {
       await agentMessages.close();
       rmSync(receiptDir, { recursive: true, force: true });

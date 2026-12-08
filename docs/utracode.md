@@ -37,12 +37,12 @@ Workers carry `paseo.utracode.depth` (1 to 3) and optionally `paseo.utracode.no-
 
 The project layer, then the host directory, then the bundled assets. The first layer that has the item wins, and a malformed item in a higher layer is an error, not a fallback.
 
-- The project layer is `.alp/` at the project's root checkout, next to [project memory](project-memory.md): `.alp/agents/<id>/AGENT.md`, `.alp/agents/<id>/references/`, `.alp/workflows/<id>.md`, `.alp/workflows/<id>.workflow.js` and `.alp/commands/<name>.md` ([Slash commands](#slash-commands)). A worktree resolves to its project's `rootPath` (`resolveProjectRoot` in `bootstrap.ts`), so every workspace of a project uses one copy. A `cwd` outside any workspace uses its own `.alp/`.
+- The project layer is `.alp/` at the project's root checkout, next to [project memory](project-memory.md): `.alp/agents/<id>/AGENT.md`, `.alp/agents/<id>/references/`, `.alp/workflows/<id>.md`, `.alp/workflows/<id>.workflow.js`, `.alp/commands/<name>.md` ([Slash commands](#slash-commands)) and `.alp/skills/<name>/` ([Skills](#skills)). A worktree resolves to its project's `rootPath` (`resolveProjectRoot` in `bootstrap.ts`), so every workspace of a project uses one copy. A `cwd` outside any workspace uses its own `.alp/`.
 - Commit these files; only `.alp/memory/` is git-ignored. A workflow from the project layer is inlined into the Worker's handoff, because a Worker in a worktree may hold a different copy of the file or none.
 - Agents save to the project layer with `write_project_workflow` and `write_project_agent`, which write as the daemon for the same reason memory writes do: an agent in a worktree writing to the root checkout hits Codex's sandbox and Claude's outside-the-folder prompts. The WorkFlow Maker saves new workflows this way.
 - `.utracode/` in the agent's working directory, the old project layer, is still read after `.alp/` (`COMPAT(utracode-repo-dir)`). It goes away with the next stable release; move its contents to `.alp/` at the project root.
 - The wire and the code call the project layer `repo` (`UtracodeSourceSchema`); the app labels it Project.
-- The host directory is `$ALP_HOME/utracode/`. While it does not exist, `$ALP_HOME/plugin-data/utracode/` (the old plugin's data) is used, so existing overrides keep working. Both use the same layout: `workflows/<id>.md`, `agents/<id>/AGENT.md`, `agents/<id>/references/`, `commands/<name>.md`.
+- The host directory is `$ALP_HOME/utracode/`. While it does not exist, `$ALP_HOME/plugin-data/utracode/` (the old plugin's data) is used, so existing overrides keep working. Both use the same layout: `workflows/<id>.md`, `agents/<id>/AGENT.md`, `agents/<id>/references/`, `commands/<name>.md`, `skills/<name>/`.
 - A project agent cannot use `mode: bypass`: a checkout cannot grant itself unattended permissions. `write_project_agent` refuses it too.
 - `utracode:<id>` skips the project layer; a bare id checks it first.
 - Files are read without following symlinks, `.alp` itself included, capped at 128 KiB.
@@ -77,6 +77,16 @@ A slash command is a prompt template only the user fires: agents never see the l
 - **Listing:** `list_commands_response` merges them with the provider's commands. A daemon command replaces a provider command or skill of the same name, because the daemon expands it before the provider sees the message. They are listed even when the provider's own listing fails; the response is an error only when nothing is left. A command file that cannot be read (too large, unreadable) is listed with the reason and never expands; a symlinked file is skipped.
 - **Expansion:** when a user message is exactly `/name [args]`, `handleSendAgentMessageRequest` sends the rendered template instead (`$ARGUMENTS`, or the command default when empty). Agent-to-agent messages and agents where UtraCode is off are never expanded. The typed text is replaced, not echoed, so the timeline shows the expanded prompt.
 - Commands are read on every listing and send, so an edit applies at once.
+
+## Skills
+
+A skill is a set of instructions for one kind of task that both the user and the agent can call. Skills come in two layers: `.alp/skills/<name>/SKILL.md` at the project root, then `<host root>/skills/<name>/SKILL.md`; nothing is bundled yet. The Alp skills such as `alp-handoff` are still installed into the providers' own skill directories ([orchestration skills](../public-docs/skills.md)).
+
+- **Format:** the Agent Skills layout. `SKILL.md` starts with `name` (optional, must match the directory) and `description`, then the instructions. Other files in the directory (references, scripts, templates) ship with it. Other header keys are ignored, `allowed-tools` included: a checkout cannot pre-approve tools for itself.
+- **Every provider:** Alp reads the skills itself, so Codex, OpenCode, Pi and Copilot get them like Claude. The launch prompt lists each skill's name and description, never its body (`createSkillsLaunchPrompts`, at most 50), for every interactive agent where UtraCode is on. The agent loads a skill with `read_project_skill`, which also lists and reads the skill's files and returns the skill directory for running its scripts. Skills are read again on every launch and resume.
+- **The user:** `/name args` in the composer (`kind: "skill"` in `list_commands_response`) becomes the request followed by the skill's instructions and file list.
+- **Names:** a skill that shares a name with a slash command is unusable and the prompt says why; `/name` is the command. A provider's own skill or command of the same name is hidden from the composer list. Alp does not read `.claude/skills` or `.agents/skills`, so keep a skill in one place: a provider that discovers its own skills sees both copies.
+- The Bot does not get skills yet; see `plans/20261208-alp-commands-skills.md`.
 
 ## App
 

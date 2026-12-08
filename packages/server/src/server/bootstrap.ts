@@ -126,7 +126,10 @@ import { AgentStorage } from "./agent/agent-storage.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
 import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
-import { createUtracodeLaunchPrompts } from "./utracode/launch-prompts.js";
+import {
+  createSkillsLaunchPrompts,
+  createUtracodeLaunchPrompts,
+} from "./utracode/launch-prompts.js";
 import {
   combineLaunchPrompts,
   createProjectMemoryLaunchPrompts,
@@ -1121,6 +1124,11 @@ async function assembleAlpDaemon({
         workspaces: workspaceRegistry,
         projects: projectRegistry,
         enabledByDefault: () => utracodeLibrary.enabledByDefault(),
+        logger,
+      }),
+      createSkillsLaunchPrompts({
+        library: utracodeLibrary,
+        workspace: (workspaceId) => libraryWorkspaces.get(workspaceId),
         logger,
       }),
     ]),

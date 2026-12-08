@@ -1,6 +1,7 @@
 import type { UtracodeLibraryChange } from "@alp/protocol/messages";
 import { createLibraryAdmin, LibraryChangeError } from "./library-admin.js";
 import type { UtracodeLibrary } from "./library.js";
+import { markCommandConflicts, renderSkillInvocation, type SkillEntry } from "./skills.js";
 import { WorkflowToolError, type WorkflowService } from "./workflow/service.js";
 
 /** What the session RPCs of the UtraCode screens call. Errors come back as text for the UI. */
@@ -37,6 +38,17 @@ export function createUtracodeSessionApi(input: {
     enabledByDefault: () => library.enabledByDefault(),
     /** Slash commands for an agent or draft in `cwd`: project, host, then bundled. */
     commands: (cwd: string) => library.listCommands(cwd),
+    /** Skills in `cwd`; one that shares a name with a command is invalid. */
+    async skills(cwd: string): Promise<SkillEntry[]> {
+      return markCommandConflicts(await library.listSkills(cwd), await library.listCommands(cwd));
+    },
+    /** The message `/name args` becomes for a skill, or null when there is no such skill. */
+    async renderSkill(name: string, args: string, cwd: string): Promise<string | null> {
+      const found = await library.loadSkill(name, cwd);
+      return found
+        ? renderSkillInvocation({ skill: found.skill, args, dir: found.dir, files: found.files })
+        : null;
+    },
     errorText: message,
   };
 }

@@ -24,6 +24,7 @@ import {
 } from "./files.js";
 import { bundledCommandSources, bundledWorkflowScripts } from "./bundled.gen.js";
 import { parseCommandSource, type ResolvedSlashCommand } from "./commands.js";
+import { parseSkillSource, SKILL_FILE, type SkillDocument, type SkillEntry } from "./skills.js";
 
 export type LibrarySource = "repo" | "host" | "bundled";
 
@@ -92,7 +93,7 @@ export async function resolveHostRoot(alpHome: string): Promise<string> {
   if (!(await exists(legacy))) return native;
   const nativeHasHostLayer = (
     await Promise.all(
-      ["agents", "workflows", "commands", "settings.json"].map((name) =>
+      ["agents", "workflows", "commands", "skills", "settings.json"].map((name) =>
         exists(path.join(native, name)),
       ),
     )
@@ -408,6 +409,85 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     return [...byName.values()].sort((a, b) => commandName(a).localeCompare(commandName(b)));
   }
 
+  /** The skill layers: `.alp/skills` at the project root, then the host's `skills/`. */
+  async function skillLayers(cwd: string): Promise<Array<[LibrarySource, string, string]>> {
+    return [
+      ["repo", await projectRoot(cwd), path.join(PROJECT_LIBRARY_DIRECTORY, "skills")],
+      ["host", await hostRoot(), "skills"],
+    ];
+  }
+
+  /**
+   * Every skill here, by name: the project's, then the host's. A skill whose `SKILL.md` cannot be
+   * read or parsed is listed as invalid, never replaced by a lower layer.
+   */
+  async function listSkills(cwd: string): Promise<SkillEntry[]> {
+    const byName = new Map<string, SkillEntry>();
+    for (const [source, base, dir] of await skillLayers(cwd)) {
+      for (const name of await listDirectoryNames(path.join(base, dir))) {
+        if (byName.has(name) || !SLUG_PATTERN.test(name)) continue;
+        const skillDir = path.join(base, dir, name);
+        try {
+          const text = await readContainedFile(base, dir, name, SKILL_FILE);
+          if (text === undefined) continue;
+          const parsed = parseSkillSource(name, text);
+          byName.set(name, {
+            status: "ok",
+            name,
+            description: parsed.description,
+            source,
+            dir: skillDir,
+          });
+        } catch (error) {
+          const problem = error instanceof Error ? error.message : String(error);
+          byName.set(name, { status: "invalid", name, problem, source, dir: skillDir });
+        }
+      }
+    }
+    return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** One skill: its instructions and the files it ships, from the first layer that has it. */
+  async function loadSkill(
+    name: string,
+    cwd: string,
+  ): Promise<
+    { source: LibrarySource; dir: string; skill: SkillDocument; files: string[] } | undefined
+  > {
+    assertSlug(name, "Skill name");
+    for (const [source, base, dir] of await skillLayers(cwd)) {
+      const text = await readContainedFile(base, dir, name, SKILL_FILE).catch((error: unknown) => {
+        throw layerError(source, `skill ${name}`, error);
+      });
+      if (text === undefined) continue;
+      try {
+        return {
+          source,
+          dir: path.join(base, dir, name),
+          skill: parseSkillSource(name, text),
+          files: await listContainedFiles(base, dir, name),
+        };
+      } catch (error) {
+        throw layerError(source, `skill ${name}`, error);
+      }
+    }
+    return undefined;
+  }
+
+  /** A file a skill ships, by its path inside the skill directory; undefined when it has none. */
+  async function readSkillFile(
+    name: string,
+    file: string,
+    cwd: string,
+  ): Promise<string | undefined> {
+    const found = await loadSkill(name, cwd);
+    if (!found || !found.files.includes(file)) return undefined;
+    const layer = (await skillLayers(cwd)).find(([source]) => source === found.source);
+    if (!layer) return undefined;
+    const [, base, dir] = layer;
+    return readContainedFile(base, dir, name, ...file.split("/"));
+  }
+
   /** The host `settings.json`; unreadable or malformed counts as empty. */
   async function readSettings(): Promise<{
     disabledProviders?: unknown;
@@ -446,6 +526,9 @@ export function createUtracodeLibrary(input: CreateUtracodeLibraryInput) {
     projectScript,
     listScripts,
     listCommands,
+    listSkills,
+    loadSkill,
+    readSkillFile,
     listProjectAgentIds,
     projectRoot,
     disabledProviders,

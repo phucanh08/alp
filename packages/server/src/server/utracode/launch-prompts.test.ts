@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { mergeLaunchPrompts } from "../agent/merge-launch-prompts.js";
+import pino from "pino";
+import { BOT_METADATA_KEY, BOT_METADATA_VALUE } from "../agent/bot-tool-policy.js";
 import {
+  createSkillsLaunchPrompts,
   createUtracodeLaunchPrompts,
   disabledProvidersNotice,
   SUPERSEDED_PLUGIN_PROMPT_PREFIXES,
@@ -66,5 +69,55 @@ describe("native launch prompts", () => {
       { prompts: ["native"], supersedes: SUPERSEDED_PLUGIN_PROMPT_PREFIXES },
     );
     expect(merged).toEqual(["Prompt of another plugin", "native"]);
+  });
+});
+
+describe("skills launch prompt", () => {
+  const skill = {
+    status: "ok" as const,
+    name: "notes",
+    description: "Write release notes",
+    source: "repo" as const,
+    dir: "/repo/.alp/skills/notes",
+  };
+  function skillsSetup(metadata?: Record<string, unknown>, listSkills = async () => [skill]) {
+    const seen: string[] = [];
+    const source = createSkillsLaunchPrompts({
+      library: {
+        enabledByDefault: async () => true,
+        listSkills: async (cwd: string) => {
+          seen.push(cwd);
+          return listSkills();
+        },
+        listCommands: async () => [],
+      },
+      workspace: async (workspaceId) =>
+        workspaceId === "w1" ? { cwd: "/repo-worktree", metadata } : null,
+      logger: pino({ level: "silent" }),
+    });
+    return { source, seen };
+  }
+
+  it("lists skill names and descriptions for an interactive agent in a workspace", async () => {
+    const { source, seen } = skillsSetup();
+    const result = await source({ ...base, labels: { "paseo.utracode.depth": "2" } });
+    expect(result?.prompts[0]).toContain("- notes: Write release notes");
+    expect(seen).toEqual(["/repo-worktree"]);
+  });
+
+  it("adds nothing where UtraCode is off, for the Bot, or without skills", async () => {
+    expect(await skillsSetup({ utracode: false }).source(base)).toBeNull();
+    expect(
+      await skillsSetup().source({ ...base, metadata: { [BOT_METADATA_KEY]: BOT_METADATA_VALUE } }),
+    ).toBeNull();
+    expect(await skillsSetup(undefined, async () => []).source(base)).toBeNull();
+    expect(await skillsSetup().source({ ...base, purpose: "title" })).toBeNull();
+  });
+
+  it("reports a failure to load instead of blocking the launch", async () => {
+    const { source } = skillsSetup(undefined, async () => {
+      throw new Error("disk gone");
+    });
+    expect((await source(base))?.prompts[0]).toContain("could not be loaded: disk gone");
   });
 });
