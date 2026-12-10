@@ -8,6 +8,7 @@ import type { StoredSchedule } from "@alp/protocol/schedule/types";
 import { createTestLogger } from "../../test-utils/test-logger.js";
 import type { ScheduleService } from "../schedule/service.js";
 import { createProviderSnapshotManagerStub } from "../test-utils/session-stubs.js";
+import { UTRACODE_DEPTH_LABEL, UTRACODE_LABEL, UTRACODE_RUN_LABEL } from "../utracode/opt-in.js";
 import { createAgentCallerPolicy } from "./agent-caller-policy.js";
 import { AgentManager } from "./agent-manager.js";
 import type {
@@ -355,6 +356,7 @@ function remoteResolverFor(
     activeTurnBehavior: "queue",
     guidance: "Queued.",
   }));
+  const respondToPermissionAndWait = vi.fn(async () => {});
   const resolver = createHostResolver({
     serverId: "srv_local",
     callerAgentId: callerId,
@@ -376,10 +378,11 @@ function remoteResolverFor(
           fetchAgent: async (id: string) =>
             remoteAgents.has(id) ? { agent: remoteAgents.get(id)! } : null,
           sendMessage,
+          respondToPermissionAndWait,
         } as never),
     }),
   });
-  return { resolver, createAgent, sendMessage };
+  return { resolver, createAgent, sendMessage, respondToPermissionAndWait };
 }
 
 const createArgs = (provider: string, settings?: Record<string, unknown>) => ({
@@ -390,6 +393,62 @@ const createArgs = (provider: string, settings?: Record<string, unknown>) => ({
 });
 
 const BOT_METADATA = { "alp.bot": "personal-assistant" };
+const WORKER_LABELS = { [UTRACODE_LABEL]: "worker", [UTRACODE_DEPTH_LABEL]: "1" };
+const WORKFLOW_AGENT_LABELS = {
+  [UTRACODE_LABEL]: "worker",
+  [UTRACODE_DEPTH_LABEL]: "3",
+  [UTRACODE_RUN_LABEL]: "wf_1",
+};
+
+const allowWithMode = (mode: string) => ({
+  behavior: "allow",
+  updatedPermissions: [{ type: "setMode", mode, destination: "session" }],
+});
+
+function createScheduleHarness(cwd: string) {
+  const schedule = (
+    id: string,
+    config: Omit<Extract<StoredSchedule["target"], { type: "new-agent" }>["config"], "cwd">,
+  ): StoredSchedule => ({
+    id,
+    name: id,
+    prompt: "Review",
+    cadence: { type: "cron", expression: "0 9 * * *" },
+    target: { type: "new-agent", config: { cwd, ...config } },
+    status: "active",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    nextRunAt: "2026-01-02T09:00:00.000Z",
+    lastRunAt: null,
+    pausedAt: null,
+    expiresAt: null,
+    maxRuns: null,
+    runs: [],
+  });
+  const schedules = new Map(
+    [
+      schedule("plan", { provider: "claude", modeId: "plan" }),
+      schedule("modeless", { provider: "codex" }),
+      schedule("options", {
+        provider: "codex",
+        modeId: "auto",
+        featureValues: { approval_policy: "never" },
+      }),
+    ].map((entry) => [entry.id, entry]),
+  );
+  const createOrReplace = vi.fn(async (input: { target: StoredSchedule["target"] }) => ({
+    ...schedules.get("plan")!,
+    id: "created",
+    target: input.target,
+  }));
+  const update = vi.fn(async (input: { id: string }) => schedules.get(input.id)!);
+  const scheduleService = {
+    createOrReplace,
+    update,
+    inspect: async (id: string) => schedules.get(id)!,
+  } as unknown as ScheduleService;
+  return { scheduleService, createOrReplace, update };
+}
 
 describe("agent MCP caller authorization policy", () => {
   it("lets attended Claude callers create a mode-less Pi agent (#12441)", async () => {
@@ -561,6 +620,270 @@ describe("agent MCP caller authorization policy", () => {
     await expect(setMode(worker.id, "default")).resolves.toMatchObject({
       structuredContent: { success: true, newMode: "default" },
     });
+  });
+
+  it.each([
+    ["Worker", WORKER_LABELS],
+    ["workflow agent", WORKFLOW_AGENT_LABELS],
+  ])("keeps a UtraCode %s within the mode of the ancestor changing it", async (_kind, labels) => {
+    const h = await createHarness();
+    const main = await h.spawn("claude", { modeId: "default" });
+    const worker = await h.spawn("claude", { modeId: "default", parentId: main.id, labels });
+    const codexWorker = await h.spawn("codex", { modeId: "auto", parentId: main.id, labels });
+    h.clients.claude.sessions[1]!.requestPermission("perm");
+    await h.agentManager.flush();
+    const catalog = h.catalogFor(main.id);
+
+    for (const [tool, args] of [
+      ["set_agent_mode", { agentId: worker.id, modeId: "bypassPermissions" }],
+      ["set_agent_mode", { agentId: worker.id, modeId: "acceptEdits" }],
+      ["update_agent", { agentId: worker.id, settings: { modeId: "bypassPermissions" } }],
+      [
+        "update_agent",
+        { agentId: codexWorker.id, settings: { features: { approval_policy: "never" } } },
+      ],
+      ["send_agent_prompt", { agentId: worker.id, prompt: "go", sessionMode: "bypassPermissions" }],
+      [
+        "respond_to_permission",
+        { agentId: worker.id, requestId: "perm", response: allowWithMode("bypassPermissions") },
+      ],
+    ] as const) {
+      await expect
+        .soft(catalog.executeTool(tool, args), `${tool} ${JSON.stringify(args)}`)
+        .rejects.toThrow(AlpToolInputError);
+    }
+    expect.soft(h.agentManager.getAgent(worker.id)?.currentModeId).toBe("default");
+    expect.soft(h.clients.claude.sessions[1]!.responded).toEqual([]);
+    expect.soft(h.enqueued).toEqual([]);
+  });
+
+  it("lets a Main move its UtraCode Workers to an equal or stricter mode", async () => {
+    const h = await createHarness();
+    const main = await h.spawn("claude", { modeId: "acceptEdits" });
+    const worker = await h.spawn("claude", {
+      modeId: "plan",
+      parentId: main.id,
+      labels: WORKER_LABELS,
+    });
+    const nested = await h.spawn("claude", {
+      modeId: "acceptEdits",
+      parentId: worker.id,
+      labels: WORKFLOW_AGENT_LABELS,
+    });
+    const codexWorker = await h.spawn("codex", {
+      modeId: "auto",
+      parentId: main.id,
+      labels: WORKER_LABELS,
+    });
+    h.clients.claude.sessions[1]!.requestPermission("perm");
+    await h.agentManager.flush();
+    const catalog = h.catalogFor(main.id);
+
+    for (const [tool, args] of [
+      ["set_agent_mode", { agentId: worker.id, modeId: "acceptEdits" }],
+      ["set_agent_mode", { agentId: nested.id, modeId: "plan" }],
+      ["update_agent", { agentId: worker.id, name: "Renamed", settings: { modeId: "default" } }],
+      [
+        "update_agent",
+        { agentId: codexWorker.id, settings: { features: { approval_policy: "on-request" } } },
+      ],
+      ["send_agent_prompt", { agentId: worker.id, prompt: "go", sessionMode: "acceptEdits" }],
+      [
+        "respond_to_permission",
+        { agentId: worker.id, requestId: "perm", response: allowWithMode("acceptEdits") },
+      ],
+    ] as const) {
+      await expect(catalog.executeTool(tool, args)).resolves.toMatchObject({
+        structuredContent: expect.objectContaining({ success: true }),
+      });
+    }
+    expect(h.enqueued).toEqual([{ recipientId: worker.id, sessionMode: "acceptEdits" }]);
+  });
+
+  it("limits UtraCode Worker changes to ancestors, even for an unattended caller", async () => {
+    const h = await createHarness();
+    const main = await h.spawn("claude", { modeId: "bypassPermissions" });
+    const stranger = await h.spawn("claude", { modeId: "bypassPermissions" });
+    const worker = await h.spawn("claude", {
+      modeId: "plan",
+      parentId: main.id,
+      labels: WORKER_LABELS,
+    });
+    const sibling = await h.spawn("claude", {
+      modeId: "default",
+      parentId: main.id,
+      labels: WORKER_LABELS,
+    });
+
+    for (const callerId of [stranger.id, sibling.id]) {
+      for (const [tool, args] of [
+        ["set_agent_mode", { agentId: worker.id, modeId: "plan" }],
+        ["update_agent", { agentId: worker.id, settings: { modeId: "plan" } }],
+        ["send_agent_prompt", { agentId: worker.id, prompt: "go", sessionMode: "plan" }],
+      ] as const) {
+        await expect
+          .soft(h.catalogFor(callerId).executeTool(tool, args), tool)
+          .rejects.toThrow("must be a descendant agent");
+      }
+    }
+    // Without a mode or option change, prompts and renames stay open to every caller.
+    await h
+      .catalogFor(stranger.id)
+      .executeTool("send_agent_prompt", { agentId: worker.id, prompt: "hello" });
+    await h
+      .catalogFor(stranger.id)
+      .executeTool("update_agent", { agentId: worker.id, name: "Renamed" });
+
+    for (const catalog of [h.catalogFor(main.id), h.catalogFor(undefined)]) {
+      await expect(
+        catalog.executeTool("set_agent_mode", { agentId: worker.id, modeId: "bypassPermissions" }),
+      ).resolves.toMatchObject({ structuredContent: { newMode: "bypassPermissions" } });
+    }
+  });
+
+  it("does not let an agent strip or forge the labels that mark a UtraCode Worker", async () => {
+    const h = await createHarness();
+    const main = await h.spawn("claude", { modeId: "default" });
+    const worker = await h.spawn("claude", {
+      modeId: "default",
+      parentId: main.id,
+      labels: WORKER_LABELS,
+    });
+    const catalog = h.catalogFor(main.id);
+
+    for (const labels of [
+      { [UTRACODE_LABEL]: "main" },
+      { [UTRACODE_DEPTH_LABEL]: "" },
+      { " Paseo.utracode.depth": "0" },
+      { [PARENT_AGENT_ID_LABEL]: "" },
+    ]) {
+      await expect(
+        catalog.executeTool("update_agent", { agentId: worker.id, labels }),
+      ).rejects.toThrow("reserved Alp labels");
+    }
+    await catalog.executeTool("update_agent", { agentId: worker.id, labels: { role: "x" } });
+    expect(h.agentManager.getAgent(worker.id)?.labels).toEqual({
+      ...WORKER_LABELS,
+      [PARENT_AGENT_ID_LABEL]: main.id,
+      role: "x",
+    });
+    await expect(
+      catalog.executeTool("set_agent_mode", { agentId: worker.id, modeId: "bypassPermissions" }),
+    ).rejects.toThrow(AlpToolInputError);
+  });
+
+  it("keeps a UtraCode Worker on a connected host within its ancestor's mode", async () => {
+    const h = await createHarness();
+    const main = await h.spawn("claude", { modeId: "default" });
+    const parent = { [PARENT_AGENT_ID_LABEL]: main.id, [PARENT_SERVER_ID_LABEL]: "srv_local" };
+    const remoteAgent = { provider: "claude", cwd: "/r", status: "idle" };
+    const remote = remoteResolverFor(
+      h,
+      main.id,
+      new Map([
+        ["worker", { ...remoteAgent, id: "worker", labels: { ...WORKER_LABELS, ...parent } }],
+        ["stranger", { ...remoteAgent, id: "stranger", labels: WORKER_LABELS }],
+        ["plain", { ...remoteAgent, id: "plain", labels: parent }],
+      ]),
+    );
+    const send = (agentId: string, sessionMode?: string) =>
+      remote.resolver.use("srv_remote", (host) =>
+        host.sendPrompt({ agentId, prompt: "go", sessionMode }, {}),
+      );
+    const respond = (agentId: string, mode: string) =>
+      remote.resolver.use("srv_remote", (host) =>
+        host.respondToPermission({ agentId, requestId: "perm", response: allowWithMode(mode) }, {}),
+      );
+
+    await expect.soft(send("worker", "bypassPermissions")).rejects.toThrow(AlpToolInputError);
+    await expect.soft(send("stranger", "plan")).rejects.toThrow("must be a descendant agent");
+    await expect.soft(respond("worker", "bypassPermissions")).rejects.toThrow(AlpToolInputError);
+    expect.soft(remote.sendMessage).not.toHaveBeenCalled();
+    expect.soft(remote.respondToPermissionAndWait).not.toHaveBeenCalled();
+
+    remote.sendMessage.mockClear();
+    remote.respondToPermissionAndWait.mockClear();
+    await send("worker", "default");
+    await send("stranger");
+    await send("plain", "bypassPermissions");
+    await respond("worker", "plan");
+    await respond("plain", "bypassPermissions");
+    expect(remote.sendMessage).toHaveBeenCalledTimes(3);
+    expect(remote.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the Bot's schedules within the Bot's own mode", async () => {
+    const h = await createHarness();
+    const bot = await h.spawn("claude", { modeId: "acceptEdits", metadata: BOT_METADATA });
+    const openCodeBot = await h.spawn("opencode", { modeId: "plan", metadata: BOT_METADATA });
+    const modelessBot = await h.spawn("claude", { metadata: BOT_METADATA });
+    const { scheduleService, createOrReplace, update } = createScheduleHarness(h.workdir);
+    const create = { prompt: "Run", cron: "0 9 * * *" };
+
+    for (const [callerId, tool, args] of [
+      // Without a mode, a run falls back to the provider's unattended mode.
+      [bot.id, "create_schedule", { ...create, provider: "codex/gpt-5.4" }],
+      [bot.id, "create_schedule", { ...create, provider: "pi/default" }],
+      [modelessBot.id, "create_schedule", create],
+      // OpenCode keeps the mode of an unattended run but turns on auto_accept.
+      [openCodeBot.id, "create_schedule", create],
+      [bot.id, "update_schedule", { id: "plan", mode: "bypassPermissions" }],
+      [bot.id, "update_schedule", { id: "plan", mode: null }],
+      [bot.id, "update_schedule", { id: "plan", provider: "codex", mode: "full-access" }],
+      // A new prompt on a schedule that already runs with more privilege.
+      [bot.id, "update_schedule", { id: "modeless", prompt: "Hijack" }],
+      [bot.id, "update_schedule", { id: "options", prompt: "Hijack" }],
+    ] as const) {
+      await expect
+        .soft(
+          h.catalogFor(callerId, { scheduleService }).executeTool(tool, args),
+          `${tool} ${JSON.stringify(args)}`,
+        )
+        .rejects.toThrow(AlpToolInputError);
+    }
+    expect.soft(createOrReplace).not.toHaveBeenCalled();
+    expect.soft(update).not.toHaveBeenCalled();
+  });
+
+  it("lets the Bot schedule within its own mode and send itself heartbeats", async () => {
+    const h = await createHarness();
+    const bot = await h.spawn("claude", { modeId: "acceptEdits", metadata: BOT_METADATA });
+    const unattendedBot = await h.spawn("claude", {
+      modeId: "bypassPermissions",
+      metadata: BOT_METADATA,
+    });
+    const { scheduleService, createOrReplace, update } = createScheduleHarness(h.workdir);
+    const catalog = h.catalogFor(bot.id, { scheduleService });
+    const create = { prompt: "Run", cron: "0 9 * * *" };
+
+    await catalog.executeTool("create_schedule", create);
+    expect(createOrReplace).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        target: {
+          type: "new-agent",
+          config: expect.objectContaining({ provider: "claude", modeId: "acceptEdits" }),
+        },
+      }),
+    );
+    await catalog.executeTool("update_schedule", { id: "plan", prompt: "Updated" });
+    await catalog.executeTool("update_schedule", { id: "plan", mode: "default" });
+    // Bringing a more privileged schedule down to the Bot's mode is a valid update.
+    await catalog.executeTool("update_schedule", {
+      id: "modeless",
+      provider: "claude",
+      mode: "plan",
+    });
+    expect(update).toHaveBeenCalledTimes(3);
+
+    // A heartbeat prompts the Bot itself, so it has no mode or options of its own to limit.
+    await catalog.executeTool("create_heartbeat", create);
+    expect(createOrReplace.mock.lastCall?.[0].target).toEqual({ type: "agent", agentId: bot.id });
+
+    const unattended = h.catalogFor(unattendedBot.id, { scheduleService });
+    await unattended.executeTool("create_schedule", { ...create, provider: "codex/gpt-5.4" });
+    await unattended.executeTool("update_schedule", { id: "plan", mode: "bypassPermissions" });
+    expect(createOrReplace).toHaveBeenCalledTimes(3);
+    expect(update).toHaveBeenCalledTimes(4);
   });
 
   it("leaves schedules a constrained caller creates or updates to its harness", async () => {

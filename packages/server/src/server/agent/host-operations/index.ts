@@ -38,7 +38,7 @@ import {
   type AlpToolExecutionContext,
   type AlpToolResult,
 } from "../tools/types.js";
-import type { AgentCallerPolicy } from "../agent-caller-policy.js";
+import { modesSetByPermissionResponse, type AgentCallerPolicy } from "../agent-caller-policy.js";
 
 export class HostOperationRejectedError extends Error {
   readonly code: unknown;
@@ -381,7 +381,11 @@ export function createHostResolver(input: {
   caller: () => (BackgroundCaller & { provider: string; currentModeId: string | null }) | null;
   callerPolicy: Pick<
     AgentCallerPolicy,
-    "assertMutableLabels" | "assertDescendant" | "callerIsBot" | "assertChildWithinCeiling"
+    | "assertMutableLabels"
+    | "assertDescendant"
+    | "assertRemoteModeChange"
+    | "callerIsBot"
+    | "assertChildWithinCeiling"
   >;
   lockedCwd?: string;
 }) {
@@ -473,17 +477,13 @@ export function createHostResolver(input: {
             )?.agent;
             if (!agent)
               throw new HostOperationRejectedError(new Error(`Agent ${requestedId} not found`));
-            if (args.sessionMode !== undefined && (await input.callerPolicy.callerIsBot())) {
-              await input.callerPolicy.assertDescendant(
-                remoteLineageTarget(agent),
-                "change the mode of",
-              );
-              await input.callerPolicy.assertChildWithinCeiling({
+            if (args.sessionMode !== undefined) {
+              await input.callerPolicy.assertRemoteModeChange({
+                lineage: remoteLineageTarget(agent),
                 provider: agent.provider,
                 cwd: agent.cwd,
                 modeId: args.sessionMode as string,
                 availableModes: agent.availableModes,
-                isRemote: true,
               });
             }
             const agentId = agent.id;
@@ -532,11 +532,17 @@ export function createHostResolver(input: {
               remoteLineageTarget(agent),
               "respond to permissions for",
             );
-            await client.respondToPermissionAndWait(
-              agent.id,
-              args.requestId as string,
-              args.response as AgentPermissionResponse,
-            );
+            const response = args.response as AgentPermissionResponse;
+            for (const modeId of modesSetByPermissionResponse(response)) {
+              await input.callerPolicy.assertRemoteModeChange({
+                lineage: remoteLineageTarget(agent),
+                provider: agent.provider,
+                cwd: agent.cwd,
+                modeId,
+                availableModes: agent.availableModes,
+              });
+            }
+            await client.respondToPermissionAndWait(agent.id, args.requestId as string, response);
             return result({ success: true });
           },
           async getStatus(args) {

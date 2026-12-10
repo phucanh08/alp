@@ -2,8 +2,14 @@ import type { AgentAddress } from "@alp/protocol/addresses";
 import { getParentAddressFromLabels } from "@alp/protocol/agent-labels";
 import type { ProviderOptions } from "@alp/protocol/agent-types";
 
+import { isUtracodeWorker } from "../utracode/opt-in.js";
 import type { AgentManager, ManagedAgent } from "./agent-manager.js";
-import type { AgentMode, AgentOptionControl, AgentProvider } from "./agent-sdk-types.js";
+import type {
+  AgentMode,
+  AgentOptionControl,
+  AgentPermissionResponse,
+  AgentProvider,
+} from "./agent-sdk-types.js";
 import type { AgentStorage, StoredAgentRecord } from "./agent-storage.js";
 import { isBotAgentMetadata } from "./bot-tool-policy.js";
 import {
@@ -11,7 +17,7 @@ import {
   formatModePrivilegeLabel,
   type AgentModePrivilege,
 } from "./create-agent-mode.js";
-import { applyProviderOptionsPatch } from "./option-controls.js";
+import { applyProviderOptionsPatch, foldFeatureValues } from "./option-controls.js";
 import type { ProviderSnapshotManager } from "./provider-snapshot-manager.js";
 import { AlpToolInputError } from "./tools/types.js";
 
@@ -53,10 +59,27 @@ export interface ChildCeilingTarget {
   isRemote?: boolean;
 }
 
+export interface RemoteModeChange {
+  lineage: LineageTarget & { labels: Record<string, string> };
+  provider: AgentProvider;
+  cwd: string;
+  modeId: string;
+  availableModes?: readonly AgentMode[];
+}
+
 export interface SelfModeChange {
   agentId: string;
   modeId?: string;
   featurePatch?: ProviderOptions;
+}
+
+/** The stored config of a schedule that starts a new agent. */
+export interface ScheduleCeilingTarget {
+  provider: AgentProvider;
+  cwd: string;
+  modeId?: string;
+  providerOptions?: ProviderOptions;
+  featureValues?: Record<string, unknown>;
 }
 
 export interface CreateAgentCallerPolicyInput {
@@ -64,16 +87,19 @@ export interface CreateAgentCallerPolicyInput {
   serverId?: string;
   agentManager: Pick<AgentManager, "getAgent" | "effectiveOptionsFor">;
   agentStorage: Pick<AgentStorage, "get">;
-  providerSnapshotManager: Pick<ProviderSnapshotManager, "classifyMode" | "listModes">;
+  providerSnapshotManager: Pick<
+    ProviderSnapshotManager,
+    "classifyMode" | "listModes" | "resolveCreateConfig"
+  >;
 }
 
 /**
  * The invariants the daemon owns for an agent calling Alp tools. Which providers, modes, and
  * other agents a caller may act on is the caller's harness decision, as it is for any shell tool.
  *
- * Two Alp callers keep a mode ceiling on what they create: UtraCode, whose Workers are never more
- * permissive than their creator, and the Bot, whose calls a user grant can answer with nobody
- * watching (docs/utracode.md, docs/bot.md).
+ * Alp keeps a mode ceiling in two cases: UtraCode Workers, which no agent may create or make more
+ * permissive than itself, and the Bot, whose calls a user grant can answer with nobody watching
+ * (docs/utracode.md, docs/bot.md).
  */
 export interface AgentCallerPolicy {
   /** Rejects caller-supplied labels in the reserved `paseo.*` namespace. */
@@ -87,16 +113,31 @@ export interface AgentCallerPolicy {
 
   /**
    * When the caller targets itself, rejects a mode or option change that is more permissive
-   * than its current mode. Changes to other agents pass through, except the Bot's: it may only
-   * change its own descendants, within its own mode.
+   * than its current mode. Changes to other agents pass through, with two exceptions that are
+   * limited to the caller's descendants, within the caller's mode: every change the Bot makes, and
+   * a mode or option change to a UtraCode Worker.
    */
   assertSelfWithinCeiling(change: SelfModeChange): Promise<void>;
+
+  /** The same limit for a mode given to an agent on another host, which does not check lineage. */
+  assertRemoteModeChange(target: RemoteModeChange): Promise<void>;
 
   /** Whether the caller is the Bot. */
   callerIsBot(): Promise<boolean>;
 
+  /** Rejects a schedule of the Bot's whose runs would be more permissive than the Bot. */
+  assertScheduleWithinCeiling(target: ScheduleCeilingTarget): Promise<void>;
+
   /** Rejects a child more permissive than the caller. Enforced for whichever caller asks for it. */
   assertChildWithinCeiling(target: ChildCeilingTarget): Promise<void>;
+}
+
+/** Modes a permission answer sets on the agent that asked (Claude's `setMode` update). */
+export function modesSetByPermissionResponse(response: AgentPermissionResponse): string[] {
+  if (response.behavior !== "allow") return [];
+  return (response.updatedPermissions ?? [])
+    .filter((update) => update.type === "setMode")
+    .map((update) => String(update.mode));
 }
 
 function isReservedAgentLabel(label: string): boolean {
@@ -169,9 +210,11 @@ const OWNER_POLICY: AgentCallerPolicy = {
   },
   async assertDescendant() {},
   async assertSelfWithinCeiling() {},
+  async assertRemoteModeChange() {},
   async callerIsBot() {
     return false;
   },
+  async assertScheduleWithinCeiling() {},
   async assertChildWithinCeiling() {},
 };
 
@@ -313,7 +356,13 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
 
   async function assertSelfWithinCeiling(change: SelfModeChange): Promise<void> {
     if (change.agentId !== callerAgentId) {
-      if (await callerIsBot()) await assertBotDescendantChange(change);
+      const changesSettings = change.modeId !== undefined || change.featurePatch !== undefined;
+      if (
+        (await callerIsBot()) ||
+        (changesSettings && isUtracodeWorker((await lookupLocalAgent(change.agentId))?.labels))
+      ) {
+        await assertDescendantChange(change);
+      }
       return;
     }
     if (change.modeId === undefined && change.featurePatch === undefined) return;
@@ -340,7 +389,7 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     }
   }
 
-  async function assertBotDescendantChange(change: SelfModeChange): Promise<void> {
+  async function assertDescendantChange(change: SelfModeChange): Promise<void> {
     await assertDescendant({ agentId: change.agentId }, "change");
     if (change.modeId === undefined && change.featurePatch === undefined) return;
     const { agent: caller, privilege: current } = await requireCaller();
@@ -372,6 +421,52 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
         `Agent caller in mode '${formatModePrivilegeLabel(current)}' (${caller.provider}) cannot enable unattended options on '${target.provider}'`,
       );
     }
+  }
+
+  async function assertRemoteModeChange(target: RemoteModeChange): Promise<void> {
+    if (!isUtracodeWorker(target.lineage.labels) && !(await callerIsBot())) return;
+    await assertDescendant(target.lineage, "change the mode of");
+    await assertChildWithinCeiling({
+      provider: target.provider,
+      cwd: target.cwd,
+      modeId: target.modeId,
+      availableModes: target.availableModes,
+      isRemote: true,
+    });
+  }
+
+  async function assertScheduleWithinCeiling(target: ScheduleCeilingTarget): Promise<void> {
+    if (!(await callerIsBot())) return;
+    const { privilege: current } = await requireCaller();
+    if (current.isUnattended) return;
+
+    // Resolve what a run resolves: it has no parent and is unattended, so an omitted mode becomes
+    // the provider's unattended one.
+    const { provider, cwd } = target;
+    const resolved = await providerSnapshotManager
+      .resolveCreateConfig({
+        provider,
+        cwd,
+        requestedMode: target.modeId,
+        // COMPAT(featureValues): added in v0.15.0, remove after 2027-05-01.
+        providerOptions: foldFeatureValues(target).providerOptions,
+        parent: null,
+        unattended: true,
+      })
+      .catch((error: unknown) => {
+        throw new AlpToolInputError(error instanceof Error ? error.message : String(error));
+      });
+    if (resolved.modeId === undefined) {
+      throw new AlpToolInputError(
+        `Agent caller in mode '${formatModePrivilegeLabel(current)}' (${current.provider}) cannot schedule '${provider}' without a mode within its ceiling; this requires the user or an unattended caller`,
+      );
+    }
+    await assertTargetWithinCeiling(current, {
+      provider,
+      cwd,
+      modeId: resolved.modeId,
+      providerOptions: effectiveOptions(provider, resolved.providerOptions),
+    });
   }
 
   async function assertChildWithinCeiling(target: ChildCeilingTarget): Promise<void> {
@@ -408,7 +503,9 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     isDescendant,
     assertDescendant,
     assertSelfWithinCeiling,
+    assertRemoteModeChange,
     callerIsBot,
+    assertScheduleWithinCeiling,
     assertChildWithinCeiling,
   };
 }

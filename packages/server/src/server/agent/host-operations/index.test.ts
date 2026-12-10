@@ -265,6 +265,7 @@ function resolverFor(client: DaemonClient, caller: Caller | null) {
     callerPolicy: {
       assertMutableLabels() {},
       async assertDescendant() {},
+      async assertRemoteModeChange() {},
       async callerIsBot() {
         return false;
       },

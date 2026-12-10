@@ -87,6 +87,7 @@ import { TerminalInputModeTracker } from "@alp/protocol/terminal-input-mode";
 import type { CreateAlpWorktreeWorkflowFn } from "../../worktree-session.js";
 import { computeNextRunAt, validateScheduleCadence } from "../../schedule/cron.js";
 import {
+  applyNewAgentConfig,
   InvalidScheduleIdError,
   ScheduleNotFoundError,
   ScheduleStateConflictError,
@@ -160,7 +161,7 @@ import {
 } from "./types.js";
 import type { ProviderAlpToolsPolicy } from "@alp/protocol/provider-config";
 import { isAlpToolEnabled } from "../alp-tool-policy.js";
-import { createAgentCallerPolicy } from "../agent-caller-policy.js";
+import { createAgentCallerPolicy, modesSetByPermissionResponse } from "../agent-caller-policy.js";
 
 export interface AlpToolHostDependencies {
   /** Native UtraCode orchestration. Absent on catalogs that never serve agents. */
@@ -3421,13 +3422,15 @@ function createToolCatalog(
       }
 
       const expiresAt = buildScheduleExpiry(expiresIn);
+      const target = resolveNewAgentScheduleTarget({ provider, cwd, isolation, archiveOnFinish });
+      await callerPolicy.assertScheduleWithinCeiling(target.config);
       const schedule = await scheduleService.createOrReplace({
         prompt: prompt.trim(),
         cadence: buildCronScheduleCadence({
           cron,
           ...(timezone !== undefined ? { timezone } : {}),
         }),
-        target: resolveNewAgentScheduleTarget({ provider, cwd, isolation, archiveOnFinish }),
+        target,
         ...(name?.trim() ? { name: name.trim() } : {}),
         ...(maxRuns === undefined ? {} : { maxRuns }),
         ...(expiresAt === undefined ? {} : { expiresAt }),
@@ -3763,8 +3766,15 @@ function createToolCatalog(
         throw new Error("Schedule service is not configured");
       }
 
-      await requireScheduleTarget(input.id, "new-agent");
-      const schedule = await scheduleService.update(buildScheduleUpdateInput(input));
+      const { target } = await requireScheduleTarget(input.id, "new-agent");
+      const updateInput = buildScheduleUpdateInput(input);
+      if (target.type === "new-agent") {
+        // The whole result counts: a new prompt on a more privileged schedule is also refused.
+        await callerPolicy.assertScheduleWithinCeiling(
+          applyNewAgentConfig(target, updateInput.newAgentConfig ?? {}).config,
+        );
+      }
+      const schedule = await scheduleService.update(updateInput);
 
       return {
         content: [],
@@ -4115,6 +4125,9 @@ function createToolCatalog(
     async ({ agentId: requestedAgentId, requestId, response }) => {
       const agentId = await resolveToolAgentId(requestedAgentId);
       await callerPolicy.assertDescendant({ agentId }, "respond to permissions for");
+      for (const modeId of modesSetByPermissionResponse(response)) {
+        await callerPolicy.assertSelfWithinCeiling({ agentId, modeId });
+      }
       await respondToAgentPermission({
         agentManager,
         agentId,

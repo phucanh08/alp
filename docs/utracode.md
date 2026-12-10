@@ -63,6 +63,10 @@ Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, 
 
 `create_worker` and every workflow agent go through `assertChildWithinCeiling` (`agent/agent-caller-policy.ts`), so a Worker cannot be more permissive than its creator. Plain `create_agent` has no ceiling: the caller's own harness decides which providers and modes it may launch. The [Bot](bot.md#delegation) is the exception. A Main in `default` mode cannot create a Worker whose agent mode maps to `auto` (Claude) or `auto-review` (Codex). Start Main in a mode at least as permissive as the Workers you want.
 
+The limit also holds after creation. An agent that changes the mode or options of a Worker, the WorkFlow Maker or a workflow agent must be its ancestor, and cannot give it more than its own mode allows. This covers `set_agent_mode`, `update_agent`, `send_agent_prompt` with `sessionMode`, and a `setMode` update in `respond_to_permission`; the last two also on a connected host, where the caller's daemon checks because the destination does not. The daemon recognises these agents by the `paseo.utracode.depth` label, which no agent can write. Agents made with plain `create_agent` have no such limit.
+
+Approving a Claude Worker's plan is not covered: Claude moves the Worker to `acceptEdits`, or back to the mode it had before planning, whatever mode the approving agent is in.
+
 The Bot ([bot.md](bot.md#delegation)) is an agent that gets the Main instructions by default. It creates project workers with `create_workspace` and `create_agent` rather than `create_worker`, which only places a Worker in the caller's own workspace.
 
 ## Version drift
