@@ -44,6 +44,7 @@ export type RunOptions = {
   resolveAgent: Parameters<typeof createAgentPool>[0]["resolveAgent"];
   workerRole: Parameters<typeof createAgentPool>[0]["workerRole"];
   listReferences?: Parameters<typeof createAgentPool>[0]["listReferences"];
+  roleSkills?: Parameters<typeof createAgentPool>[0]["roleSkills"];
   disabledProviders?: Parameters<typeof createAgentPool>[0]["disabledProviders"];
 };
 

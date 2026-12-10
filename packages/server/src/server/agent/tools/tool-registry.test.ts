@@ -339,6 +339,120 @@ describe("UtraCode tools", () => {
   });
 });
 
+describe("UtraCode project layer tools", () => {
+  test("a worktree agent saves a workflow and reads a skill at the project root", async () => {
+    const { mkdir, mkdtemp, readFile, realpath, rm, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const rootPath = await realpath(await mkdtemp(join(tmpdir(), "alp-project-layer-")));
+    const alpHome = await realpath(await mkdtemp(join(tmpdir(), "alp-project-layer-home-")));
+    const worktree = `${rootPath}-worktree`;
+    try {
+      const base = createMinimalDeps({
+        callerAgentId: "agent-1",
+        toolsConfig: { enabled: true, groups: { orchestration: true } },
+        utracode: {
+          library: createUtracodeLibrary({
+            alpHome,
+            resolveProjectRoot: async (cwd) => (cwd === worktree ? rootPath : undefined),
+          }),
+          models: { catalog: noCatalog, resolve: createWorkerModelResolver() },
+        },
+      });
+      const agentManager = {
+        ...(base.agentManager as unknown as Record<string, unknown>),
+        getAgent: () => ({
+          id: "agent-1",
+          provider: "codex",
+          cwd: worktree,
+          workspaceId: "ws-1",
+          labels: { "paseo.utracode": "main" },
+          lifecycle: "idle",
+          currentModeId: "default",
+          availableModes: [],
+          config: { title: "Test Agent" },
+        }),
+      } as unknown as AgentManager;
+      const catalog = createAlpToolCatalog({
+        ...base,
+        agentManager,
+        workspaceRegistry: {
+          get: async () => ({ projectId: "prj-1", metadata: {} }),
+        } as unknown as AlpToolHostDependencies["workspaceRegistry"],
+      });
+
+      const saved = await catalog.executeTool("write_project_workflow", {
+        id: "ship-it",
+        description: "Ship a change",
+        agent: "implementer",
+        content: "# Ship\n\nSteps.",
+      });
+      expect(saved.isError).toBeFalsy();
+      expect(await readFile(join(rootPath, ".alp", "workflows", "ship-it.md"), "utf8")).toContain(
+        "description: Ship a change",
+      );
+      const bypass = await catalog.executeTool("write_project_agent", {
+        id: "unattended",
+        name: "Unattended",
+        description: "Runs alone",
+        systemPrompt: "Do it.",
+        mode: "bypass",
+      });
+      expect(bypass.isError).toBe(true);
+
+      await mkdir(join(rootPath, ".alp", "skills", "notes", "references"), { recursive: true });
+      await writeFile(
+        join(rootPath, ".alp", "skills", "notes", "SKILL.md"),
+        "---\nname: notes\ndescription: Write release notes\n---\n\nRead references/format.md.\n",
+      );
+      await writeFile(join(rootPath, ".alp", "skills", "notes", "references", "format.md"), "H2s.");
+      const listed = await catalog.executeTool("read_project_skill", {});
+      expect(listed.content[0]?.text).toContain("- notes [project] — Write release notes");
+      const read = await catalog.executeTool("read_project_skill", { name: "notes" });
+      expect(read.content[0]?.text).toContain("Read references/format.md.");
+      expect(read.content[0]?.text).toContain("- references/format.md");
+      const file = await catalog.executeTool("read_project_skill", {
+        name: "notes",
+        file: "references/format.md",
+      });
+      expect(file.content[0]?.text).toBe("H2s.");
+      expect((await catalog.executeTool("read_project_skill", { name: "missing" })).isError).toBe(
+        true,
+      );
+
+      const command = await catalog.executeTool("write_project_command", {
+        name: "review",
+        template: "Review $ARGUMENTS.",
+      });
+      expect(command.isError).toBeFalsy();
+      expect(await readFile(join(rootPath, ".alp", "commands", "review.md"), "utf8")).toBe(
+        "Review $ARGUMENTS.\n",
+      );
+      const skill = await catalog.executeTool("write_project_skill", {
+        name: "standup",
+        description: "Write the daily standup",
+        instructions: "List yesterday, today, blockers.",
+        files: [{ path: "templates/standup.md", content: "- Yesterday:" }],
+      });
+      expect(skill.isError).toBeFalsy();
+      const standup = await catalog.executeTool("read_project_skill", {
+        name: "standup",
+        file: "templates/standup.md",
+      });
+      expect(standup.content[0]?.text).toBe("- Yesterday:");
+      const clash = await catalog.executeTool("write_project_skill", {
+        name: "review",
+        description: "Clash",
+        instructions: "x",
+      });
+      expect(clash.isError).toBe(true);
+    } finally {
+      await rm(rootPath, { recursive: true, force: true });
+      await rm(alpHome, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("project memory tools", () => {
   async function withProjectRoot(run: (rootPath: string) => Promise<void>) {
     const { mkdtemp, realpath, rm } = await import("node:fs/promises");
@@ -352,7 +466,11 @@ describe("project memory tools", () => {
     }
   }
 
-  function memoryCatalog(rootPath: string, callerWorkspaceId: string | null = "ws-1") {
+  function memoryCatalog(
+    rootPath: string,
+    callerWorkspaceId: string | null = "ws-1",
+    metadata?: Record<string, unknown>,
+  ) {
     const base = createMinimalDeps();
     const agentManager = {
       ...(base.agentManager as unknown as Record<string, unknown>),
@@ -362,6 +480,7 @@ describe("project memory tools", () => {
         cwd: `${rootPath}-worktree`,
         workspaceId: callerWorkspaceId ?? undefined,
         labels: {},
+        metadata,
         lifecycle: "idle",
         currentModeId: "default",
         availableModes: [],
@@ -381,6 +500,26 @@ describe("project memory tools", () => {
       } as unknown as AlpToolHostDependencies["projectRegistry"],
     });
   }
+
+  test("the Bot uses the memory tools only when its app tagged it for project memory", async () => {
+    await withProjectRoot(async (rootPath) => {
+      const { readFile } = await import("node:fs/promises");
+      const { join } = await import("node:path");
+      const bot = { "alp.bot": "personal-assistant" };
+      const old = memoryCatalog(rootPath, "ws-1", bot);
+      await expect(old.executeTool("list_project_memory", {})).rejects.toThrow(
+        /Project memory needs/,
+      );
+      const tagged = memoryCatalog(rootPath, "ws-1", { ...bot, "alp.bot.memory": "project" });
+      await tagged.executeTool("write_project_memory", {
+        file: "MEMORY.md",
+        content: "- Name: Cafe\n",
+      });
+      expect(await readFile(join(rootPath, ".alp", "memory", "MEMORY.md"), "utf8")).toBe(
+        "- Name: Cafe\n",
+      );
+    });
+  });
 
   test("write, list, read and delete go to .alp/memory in the project root", async () => {
     await withProjectRoot(async (rootPath) => {

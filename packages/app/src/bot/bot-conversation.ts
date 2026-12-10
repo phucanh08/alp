@@ -1,6 +1,5 @@
 import type { BotCopy } from "./bot-copy";
-import { validateBotIcon } from "./bot-icon";
-import { validateBotName, type BotNameResult } from "./bot-name";
+import type { BotNameResult } from "./bot-name";
 
 export interface BotLine {
   id: string;
@@ -8,35 +7,16 @@ export interface BotLine {
   text: string;
 }
 
-export interface BotProfileProgress {
-  name: string | null;
-  /** The icon the user picked, shown as their answer once the icon question is settled. */
-  icon: string | null;
-  iconDecided: boolean;
-}
-
 /**
- * What the Bot says before it has an agent. Before it has a name those are the greeting and the
- * question; then the icon question; after, the user's answers and the acknowledgement, so a
- * relaunch still shows who the Bot is. The lines are the Bot's onboarding, not a pretend chat:
- * every later message goes to a real agent.
+ * What the Bot says before it has an agent: a greeting and, while it has no name, a suggestion to
+ * give it one. The suggestion never gates the composer; the first message goes to a real agent,
+ * which renames itself in its memory when the user asks in any wording.
  */
-export function buildBotLines(copy: BotCopy, profile: BotProfileProgress): BotLine[] {
-  const intro: BotLine[] = [
+function buildBotIntroLines(copy: BotCopy): BotLine[] {
+  return [
     { id: "greeting", role: "assistant", text: copy.greeting },
     { id: "introduction", role: "assistant", text: copy.introduction },
-    { id: "ask-name", role: "assistant", text: copy.askName },
-  ];
-  if (profile.name === null) return intro;
-  const named: BotLine[] = [...intro, { id: "name", role: "user", text: profile.name }];
-  if (!profile.iconDecided) {
-    return [...named, { id: "ask-icon", role: "assistant", text: copy.askIcon() }];
-  }
-  return [
-    ...named,
-    { id: "ask-icon", role: "assistant", text: copy.askIcon() },
-    { id: "icon", role: "user", text: profile.icon ?? copy.skippedIcon },
-    { id: "acknowledge", role: "assistant", text: copy.acknowledgeName(profile.name) },
+    { id: "suggest-profile", role: "assistant", text: copy.suggestProfile },
   ];
 }
 
@@ -47,35 +27,6 @@ export function describeNameError(
   if (result.reason === "empty") return copy.nameEmpty;
   if (result.reason === "too-long") return copy.nameTooLong;
   return copy.nameInvalid;
-}
-
-/** The composer's answer to Enter: a name, then an icon, then messages. */
-export function resolveBotSubmit(
-  copy: BotCopy,
-  profile: Pick<BotProfileProgress, "name" | "iconDecided">,
-  input: string,
-):
-  | { kind: "name"; name: string }
-  | { kind: "icon"; icon: string }
-  | { kind: "message"; text: string }
-  | { kind: "error"; message: string }
-  | { kind: "ignore" } {
-  if (profile.name === null) {
-    const result = validateBotName(input);
-    return result.ok
-      ? { kind: "name", name: result.name }
-      : { kind: "error", message: describeNameError(copy, result) };
-  }
-  if (!profile.iconDecided) {
-    const result = validateBotIcon(input);
-    if (result.ok) return { kind: "icon", icon: result.icon };
-    return {
-      kind: "error",
-      message: result.reason === "empty" ? copy.iconPlaceholder : copy.iconInvalid,
-    };
-  }
-  const text = input.trim();
-  return text ? { kind: "message", text } : { kind: "ignore" };
 }
 
 export interface BotHostAvailability {
@@ -102,17 +53,16 @@ export function resolveBotSendTarget(hosts: readonly BotHostAvailability[]): Bot
 }
 
 /**
- * What the Bot screen shows before its agent exists. Onboarding replays its transcript only on
- * the visit that ran it; a Bot the host already named opens to an empty chat, so a new device is
- * not asked to name it again. After `/clear` the one line says the conversation is gone.
+ * What the Bot screen shows before its agent exists. An unnamed Bot greets and suggests a name; a
+ * Bot the host already named opens to an empty chat. After `/clear` the one line says the
+ * conversation is gone.
  */
 export function buildBotScreenLines(
   copy: BotCopy,
-  profile: BotProfileProgress,
-  state: { onboardedHere: boolean; cleared: boolean },
+  profile: { name: string | null },
+  state: { cleared: boolean },
 ): BotLine[] {
-  const complete = profile.name !== null && profile.iconDecided;
-  const lines = complete && !state.onboardedHere ? [] : buildBotLines(copy, profile);
+  const lines = profile.name === null ? buildBotIntroLines(copy) : [];
   if (!state.cleared) return lines;
   return [...lines, { id: "cleared", role: "assistant", text: copy.cleared }];
 }

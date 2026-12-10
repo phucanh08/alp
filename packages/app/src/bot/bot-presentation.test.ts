@@ -9,6 +9,13 @@ describe("resolveBotPresentation", () => {
     });
   });
 
+  it("keeps the generic label with the emoji an unnamed Bot was given", () => {
+    expect(resolveBotPresentation({ name: null, icon: "🐱", defaultLabel: "Bot" })).toEqual({
+      label: "Bot",
+      visual: { kind: "emoji", glyph: "🐱" },
+    });
+  });
+
   it("shows the configured name with the chosen emoji", () => {
     expect(resolveBotPresentation({ name: "Cafe", icon: "☕", defaultLabel: "Bot" })).toEqual({
       label: "Cafe",

@@ -5,7 +5,10 @@ import type {
   AlpToolResult,
 } from "../agent/tools/types.js";
 import type { BuiltInToolName } from "../agent/tools/tool-metadata.js";
-import type { UtracodeLibrary } from "./library.js";
+import { AGENT_MODES } from "./definitions.js";
+import { createLibraryAdmin, LibraryChangeError } from "./library-admin.js";
+import { PROJECT_LIBRARY_DIRECTORY, type UtracodeLibrary } from "./library.js";
+import { markCommandConflicts, SKILL_FILE } from "./skills.js";
 import { resolveTier, type UtracodeTier } from "./opt-in.js";
 import { MAIN_INSTRUCTIONS } from "./prompts.js";
 import {
@@ -96,7 +99,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
     {
       title: "Read UtraCode workflow",
       description:
-        "List or read UtraCode workflows (repo .utracode/workflows, host overrides, then bundled). Omit id to list; use utracode:<id> with create_worker to apply one.",
+        "List or read UtraCode workflows (project .alp/workflows, host overrides, then bundled). Omit id to list; use utracode:<id> with create_worker to apply one.",
       inputSchema: {
         id: z
           .string()
@@ -148,7 +151,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
     {
       title: "Read UtraCode agent reference",
       description:
-        "Read a file from an agent's references/ directory (repo, then host, then bundled). Omit path to list the files.",
+        "Read a file from an agent's references/ directory (project .alp/agents, then host, then bundled). Omit path to list the files.",
       inputSchema: {
         agent: z.string().trim().min(1).describe("Agent ID, for example bug-fixer."),
         path: z
@@ -185,6 +188,290 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
         );
       }
     },
+  );
+
+  registerTool(
+    "read_project_skill",
+    {
+      title: "Read skill",
+      description: `Read a skill: its ${SKILL_FILE} instructions, or one of its files. Skills live in ${PROJECT_LIBRARY_DIRECTORY}/skills at the project root and in the host's skills directory. Omit name to list them; omit file to read the instructions and list the skill's files.`,
+      inputSchema: {
+        name: z.string().trim().min(1).optional().describe("Skill name. Omit to list skills."),
+        file: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe(`Path of a file inside the skill directory. Omit to read ${SKILL_FILE}.`),
+      },
+    },
+    async ({ name, file }: { name?: string; file?: string }) => {
+      const enabled = await enabledCaller();
+      if (!enabled) return failure(NOT_ENABLED);
+      const { cwd } = enabled.caller;
+      try {
+        const skills = markCommandConflicts(
+          await library.listSkills(cwd),
+          await library.listCommands(cwd),
+        );
+        if (name === undefined) {
+          if (!skills.length) return success("There are no skills here.");
+          return success(
+            skills
+              .map((skill) =>
+                skill.status === "ok"
+                  ? `- ${skill.name} [${skill.source === "repo" ? "project" : skill.source}] — ${skill.description}`
+                  : `- ${skill.name} — cannot be used: ${skill.problem}`,
+              )
+              .join("\n"),
+          );
+        }
+        const listed = skills.find((skill) => skill.name === name);
+        if (listed?.status === "invalid") {
+          return failure(`Skill ${name} cannot be used: ${listed.problem}`);
+        }
+        const found = await library.loadSkill(name, cwd);
+        if (!found) return failure(`There is no skill ${name}. Call without name to list them.`);
+        if (file === undefined || file === SKILL_FILE) {
+          const others = found.files.filter((entry) => entry !== SKILL_FILE);
+          return success(
+            [
+              `Skill ${name}. Skill directory: ${found.dir}`,
+              found.skill.body,
+              ...(others.length
+                ? [`Files in this skill:\n${others.map((entry) => `- ${entry}`).join("\n")}`]
+                : []),
+            ].join("\n\n"),
+            { name, dir: found.dir, files: found.files },
+          );
+        }
+        const text = await library.readSkillFile(name, file, cwd);
+        return text === undefined
+          ? failure(`Skill ${name} has no file "${file}". Its files: ${found.files.join(", ")}.`)
+          : success(text);
+      } catch (error) {
+        return failure(
+          `Could not read the skill. ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    },
+  );
+
+  const admin = createLibraryAdmin(library);
+
+  /** Saves through the daemon so an agent in a worktree reaches the project root without file prompts. */
+  async function saveToProject(
+    kind: "workflow" | "agent" | "command" | "skill",
+    save: (cwd: string) => Promise<string>,
+  ): Promise<AlpToolResult> {
+    const enabled = await enabledCaller();
+    if (!enabled) return failure(NOT_ENABLED);
+    try {
+      const file = await save(enabled.caller.cwd);
+      return success(`Saved the project ${kind} to ${file}. Commit it to share it with the team.`, {
+        file,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (error instanceof LibraryChangeError) return failure(message);
+      if (message.includes("already exists")) {
+        return failure(`This project ${kind} already exists. Pass overwrite: true to replace it.`);
+      }
+      return failure(`Could not save the project ${kind}. ${message}`);
+    }
+  }
+
+  const overwriteField = z
+    .boolean()
+    .optional()
+    .describe("Replace an existing file with the same id. Default false.");
+  const skillNamesField = z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe("Skills to preload into the system prompt of the Worker that takes this role.");
+
+  registerTool(
+    "write_project_workflow",
+    {
+      title: "Save UtraCode project workflow",
+      description: `Create or replace a workflow in the project's ${PROJECT_LIBRARY_DIRECTORY}/workflows/<id>.md at the project root, shared by every workspace of the project and meant to be committed. Alp writes the metadata header; pass only the body in content. Use this instead of writing the file yourself.`,
+      inputSchema: {
+        id: z.string().trim().min(1).describe("Kebab-case workflow id, for example code-review."),
+        description: z.string().trim().min(1).describe("One line: when to use this workflow."),
+        agent: z
+          .string()
+          .trim()
+          .min(1)
+          .describe("Lead agent id (project, host or bundled), or worker for the generic role."),
+        team: z
+          .array(
+            z.object({
+              agent: z.string().trim().min(1),
+              role: z.string().trim().min(1),
+              when: z.string().trim().min(1),
+            }),
+          )
+          .optional()
+          .describe("Other agents the lead may hand parts to."),
+        skills: skillNamesField,
+        content: z.string().trim().min(1).describe("The workflow steps in Markdown."),
+        overwrite: overwriteField,
+      },
+      outputSchema: { file: z.string() },
+    },
+    async (input: {
+      id: string;
+      description: string;
+      agent: string;
+      team?: { agent: string; role: string; when: string }[];
+      skills?: string[];
+      content: string;
+      overwrite?: boolean;
+    }) =>
+      saveToProject("workflow", (cwd) =>
+        admin.saveProjectGuide(cwd, {
+          guide: {
+            id: input.id,
+            description: input.description,
+            agent: input.agent,
+            team: input.team ?? [],
+            skills: input.skills ?? [],
+            content: input.content,
+          },
+          overwrite: input.overwrite ?? false,
+        }),
+      ),
+  );
+
+  registerTool(
+    "write_project_agent",
+    {
+      title: "Save UtraCode project agent",
+      description: `Create or replace an agent in the project's ${PROJECT_LIBRARY_DIRECTORY}/agents/<id>/AGENT.md at the project root, shared by every workspace of the project and meant to be committed. Alp writes the metadata header; systemPrompt is the body. Project agents cannot use mode bypass.`,
+      inputSchema: {
+        id: z.string().trim().min(1).describe("Kebab-case agent id, for example api-reviewer."),
+        name: z.string().trim().min(1).describe("Display name."),
+        description: z.string().trim().min(1).describe("One line: when to pick this agent."),
+        systemPrompt: z.string().trim().min(1).describe("The agent's instructions in Markdown."),
+        mode: z
+          .enum(AGENT_MODES)
+          .optional()
+          .describe("Permission mode, default or auto. bypass is refused. Default: default."),
+        provider: z.enum(["codex", "claude"]).optional(),
+        model: z.string().trim().min(1).optional(),
+        effort: z.string().trim().min(1).optional(),
+        tools: z.array(z.string().trim().min(1)).optional().describe("Allowed built-in tools."),
+        disallowedTools: z.array(z.string().trim().min(1)).optional(),
+        skills: skillNamesField,
+        overwrite: overwriteField,
+      },
+      outputSchema: { file: z.string() },
+    },
+    async (input: {
+      id: string;
+      name: string;
+      description: string;
+      systemPrompt: string;
+      mode?: (typeof AGENT_MODES)[number];
+      provider?: "codex" | "claude";
+      model?: string;
+      effort?: string;
+      tools?: string[];
+      disallowedTools?: string[];
+      skills?: string[];
+      overwrite?: boolean;
+    }) =>
+      saveToProject("agent", (cwd) =>
+        admin.saveProjectAgent(cwd, {
+          agent: {
+            id: input.id,
+            name: input.name,
+            notes: input.description,
+            mode: input.mode ?? "default",
+            ...(input.provider ? { provider: input.provider } : {}),
+            ...(input.model ? { model: input.model } : {}),
+            ...(input.effort ? { effort: input.effort } : {}),
+            tools: input.tools ?? [],
+            disallowedTools: input.disallowedTools ?? [],
+            skills: input.skills ?? [],
+            systemPrompt: input.systemPrompt,
+          },
+          overwrite: input.overwrite ?? false,
+        }),
+      ),
+  );
+
+  registerTool(
+    "write_project_command",
+    {
+      title: "Save project slash command",
+      description: `Create or replace a slash command in ${PROJECT_LIBRARY_DIRECTORY}/commands/<name>.md at the project root, meant to be committed. Only the user fires a command, by typing /name [args]; the template is sent in place of what they typed, with $ARGUMENTS replaced by their args (or argumentDefault). Agents never see or call commands. Use a skill instead for instructions an agent should pick up on its own.`,
+      inputSchema: {
+        name: z.string().trim().min(1).describe("Kebab-case command name, typed as /name."),
+        description: z.string().trim().optional().describe("One line shown in the composer list."),
+        argumentHint: z.string().trim().optional().describe("Shown after the name, e.g. [branch]."),
+        argumentDefault: z
+          .string()
+          .trim()
+          .optional()
+          .describe("What $ARGUMENTS becomes when the user types no args."),
+        template: z.string().trim().min(1).describe("The prompt sent for the command."),
+        overwrite: overwriteField,
+      },
+      outputSchema: { file: z.string() },
+    },
+    async (input: {
+      name: string;
+      description?: string;
+      argumentHint?: string;
+      argumentDefault?: string;
+      template: string;
+      overwrite?: boolean;
+    }) =>
+      saveToProject("command", (cwd) =>
+        admin.saveProjectCommand(cwd, {
+          command: input,
+          overwrite: input.overwrite ?? false,
+        }),
+      ),
+  );
+
+  registerTool(
+    "write_project_skill",
+    {
+      title: "Save project skill",
+      description: `Create or replace a skill in ${PROJECT_LIBRARY_DIRECTORY}/skills/<name>/ at the project root, meant to be committed: ${SKILL_FILE} with its name and description, plus optional files it ships (references, scripts, templates). Every agent in the project sees the skill's name and description and loads it with read_project_skill; the user calls it with /name. Write the description so an agent can tell when the skill applies.`,
+      inputSchema: {
+        name: z.string().trim().min(1).describe("Kebab-case skill name."),
+        description: z
+          .string()
+          .trim()
+          .min(1)
+          .describe("What the skill does and when to use it; agents choose skills by this."),
+        instructions: z.string().trim().min(1).describe(`The body of ${SKILL_FILE} in Markdown.`),
+        files: z
+          .array(
+            z.object({
+              path: z.string().trim().min(1).describe("Relative path, e.g. references/format.md."),
+              content: z.string(),
+            }),
+          )
+          .optional()
+          .describe("Other files the skill ships; name them in the instructions."),
+        overwrite: overwriteField,
+      },
+      outputSchema: { file: z.string() },
+    },
+    async (input: {
+      name: string;
+      description: string;
+      instructions: string;
+      files?: { path: string; content: string }[];
+      overwrite?: boolean;
+    }) =>
+      saveToProject("skill", (cwd) =>
+        admin.saveProjectSkill(cwd, { skill: input, overwrite: input.overwrite ?? false }),
+      ),
   );
 
   registerTool(
@@ -335,7 +622,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
           .trim()
           .min(1)
           .optional()
-          .describe("Script in .utracode/workflows, a host script, or utracode:<name>"),
+          .describe("Script in .alp/workflows, a host script, or utracode:<name>"),
         scriptPath: z.string().trim().min(1).optional().describe("Path to a .workflow.js file"),
         args: z.json().optional().describe("JSON value passed to the script (max 128 KiB)"),
         resumeFromRunId: z

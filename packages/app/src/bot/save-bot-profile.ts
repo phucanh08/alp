@@ -2,6 +2,7 @@ import { getHostRuntimeStore, isHostRuntimeConnected } from "@/runtime/host-runt
 import { useBotProfileStore } from "@/stores/bot-profile-store";
 import { pickBotHost } from "./bot-host";
 import { writeBotProfile, type BotMemoryClient } from "./bot-host-memory";
+import { botMemoryLayoutForHost } from "./bot-memory-layout";
 import { ensureBotDirectory, type BotAgentClient } from "./start-bot-agent";
 
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -26,11 +27,12 @@ async function saveNow(): Promise<void> {
     remember: (path) => useBotProfileStore.getState().setDirectory(target, path),
   });
   const latest = useBotProfileStore.getState();
-  await writeBotProfile(client as BotMemoryClient, directory, {
-    name: latest.name,
-    icon: latest.icon,
-    iconDecided: latest.iconDecided,
-  });
+  await writeBotProfile(
+    client as BotMemoryClient,
+    directory,
+    { name: latest.name, icon: latest.icon, iconDecided: latest.iconDecided },
+    botMemoryLayoutForHost(target),
+  );
 }
 
 /**

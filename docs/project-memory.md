@@ -1,6 +1,6 @@
 # Project memory
 
-Each project keeps a memory that every agent in it reads: `.alp/memory/` in the project's root checkout. It holds a `MEMORY.md` index and Markdown topic files. Code: `packages/server/src/server/project-memory/`.
+Each project keeps a memory that every agent in it reads: `.alp/memory/` in the project's root checkout. It holds a `MEMORY.md` index and Markdown topic files. Code: `packages/server/src/server/project-memory/`. UtraCode agents, workflows, commands and skills live next to it in `.alp/`, committed rather than ignored; see [UtraCode layers](utracode.md#layers).
 
 Topic files start with a YAML header, then the body. `MEMORY.md` has no header.
 
@@ -42,4 +42,4 @@ A memory that fails to load becomes a one-line notice in the prompt instead of a
 ## Not yet
 
 - No app UI. Read and edit the files in the Explorer, or ask an agent.
-- The [Bot](bot.md) keeps its own memory in `~/alp-bot/`, always on, and does not get project memory or the memory tools: its hidden `~/alp-bot` workspace is not a user project. Workers the Bot creates in a project do get that project's memory.
+- The [Bot](bot.md)'s directory counts as a project: its memory is `~/alp-bot/.alp/memory`, always on regardless of the UtraCode switch. Workers the Bot creates in a project get that project's memory, not the Bot's.

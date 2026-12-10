@@ -82,3 +82,17 @@ export async function listFileNames(directory: string, suffix: string): Promise<
     throw error;
   }
 }
+
+/** Names of the subdirectories of `directory`; symlinks are skipped. */
+export async function listDirectoryNames(directory: string): Promise<string[]> {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true });
+    return entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
+}

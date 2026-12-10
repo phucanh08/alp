@@ -47,6 +47,21 @@ describe("Bot tool policy", () => {
     expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(8);
   });
 
+  test("a Bot tagged for project memory also runs its own memory tools without asking", () => {
+    const tools = botToolPolicyFor({ ...BOT, "alp.bot.memory": "project" })?.preapproved.map(
+      (entry) => (entry.kind === "mcp" ? entry.tool : entry.kind),
+    );
+    expect(tools).toEqual([
+      ...BOT_PREAPPROVED_ALP_TOOLS,
+      "list_project_memory",
+      "read_project_memory",
+      "write_project_memory",
+      "delete_project_memory",
+      "read_project_skill",
+    ]);
+    expect(botToolPolicyFor({ "alp.bot.memory": "project" })).toBeNull();
+  });
+
   const policy = botToolPolicyFor(BOT);
   if (!policy) throw new Error("expected a policy");
 

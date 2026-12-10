@@ -79,6 +79,8 @@ export async function resolveProjectMemoryLocation(input: {
   enabledByDefault: boolean;
   workspaces: Pick<WorkspaceRegistry, "get">;
   projects: Pick<ProjectRegistry, "get">;
+  /** The Bot's memory is its only memory, so the UtraCode switch does not turn it off. */
+  alwaysOn?: boolean;
 }): Promise<ProjectMemoryLocation | null> {
   const workspace = await input.workspaces.get(input.workspaceId);
   if (!workspace) return null;
@@ -87,7 +89,7 @@ export async function resolveProjectMemoryLocation(input: {
     workspaceMetadata: workspace.metadata,
     enabledByDefault: input.enabledByDefault,
   });
-  if (tier.kind === "off") return null;
+  if (tier.kind === "off" && !input.alwaysOn) return null;
   const project = await input.projects.get(workspace.projectId);
   if (!project) return null;
   return {

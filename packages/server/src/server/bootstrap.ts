@@ -126,7 +126,10 @@ import { AgentStorage } from "./agent/agent-storage.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer } from "./agent/mcp-server.js";
 import { createAgentCallerPolicy } from "./agent/agent-caller-policy.js";
-import { createUtracodeLaunchPrompts } from "./utracode/launch-prompts.js";
+import {
+  createSkillsLaunchPrompts,
+  createUtracodeLaunchPrompts,
+} from "./utracode/launch-prompts.js";
 import {
   combineLaunchPrompts,
   createProjectMemoryLaunchPrompts,
@@ -1089,7 +1092,17 @@ async function assembleAlpDaemon({
     const git = daemonConfigStore.get().git;
     if (git) configureGitProcessPolicy(git);
   });
-  const utracodeLibrary = createUtracodeLibrary({ alpHome: config.alpHome });
+  const libraryWorkspaces = workspaceRegistry;
+  const utracodeLibrary = createUtracodeLibrary({
+    alpHome: config.alpHome,
+    // The project layer lives at the project root, so worktrees share it (docs/utracode.md#layers).
+    resolveProjectRoot: async (cwd) => {
+      const workspaceId = resolveWorkspaceIdForPath(cwd, await libraryWorkspaces.listAll());
+      const workspace = workspaceId ? await libraryWorkspaces.get(workspaceId) : null;
+      const project = workspace ? await projectRegistry.get(workspace.projectId) : null;
+      return project?.rootPath;
+    },
+  });
   const hasActiveVoiceTools = (agentId: string): boolean =>
     wsServer?.resolveVoiceCallerContext(agentId)?.enableVoiceTools === true;
   const initialAgentManagerState = providerSnapshotManager.getAgentManagerProviderState();
@@ -1111,6 +1124,11 @@ async function assembleAlpDaemon({
         workspaces: workspaceRegistry,
         projects: projectRegistry,
         enabledByDefault: () => utracodeLibrary.enabledByDefault(),
+        logger,
+      }),
+      createSkillsLaunchPrompts({
+        library: utracodeLibrary,
+        workspace: (workspaceId) => libraryWorkspaces.get(workspaceId),
         logger,
       }),
     ]),

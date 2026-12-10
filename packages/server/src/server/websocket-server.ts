@@ -2693,6 +2693,7 @@ export class VoiceAssistantWebSocketServer {
         workspacePinning: true,
         // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
         botAutonomy: true,
+        botProjectMemory: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,
         // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.

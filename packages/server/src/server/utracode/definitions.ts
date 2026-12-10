@@ -25,6 +25,8 @@ export interface AgentDefinition {
   effort: string | undefined;
   tools: string[];
   disallowedTools: string[];
+  /** Skills (`.alp/skills`, host) loaded into the role's system prompt. */
+  skills: string[];
   systemPrompt: string;
 }
 
@@ -39,6 +41,8 @@ export interface GuideDefinition {
   description: string;
   agent: string;
   team: TeamMember[];
+  /** Skills loaded into the system prompt of the Worker that runs the workflow. */
+  skills: string[];
   content: string;
 }
 
@@ -71,12 +75,20 @@ const toolList = z
   ])
   .pipe(z.array(toolName))
   .optional();
+const skillList = z
+  .union([
+    z.array(z.string().trim().regex(SLUG_PATTERN)),
+    z.string().transform((value) => value.split(",").map((v) => v.trim())),
+  ])
+  .pipe(z.array(z.string().regex(SLUG_PATTERN, "Skill names are lowercase slugs.")))
+  .optional();
 const workerMetadata = z.strictObject({
   name: z.string().regex(SLUG_PATTERN),
   displayName: z.string().trim().min(1).optional(),
   description: z.string().trim().min(1),
   tools: toolList,
   disallowedTools: toolList,
+  skills: skillList,
 });
 const agentMetadata = workerMetadata
   .extend({
@@ -117,6 +129,7 @@ export function parseAgentSource(id: string, source: string): AgentDefinition {
     effort: data.effort,
     tools: data.tools ?? [],
     disallowedTools: data.disallowedTools ?? [],
+    skills: [...new Set(data.skills ?? [])],
     systemPrompt: parts.body.trim(),
   };
 }
@@ -133,6 +146,7 @@ const guideMetadata = z.object({
       }),
     )
     .optional(),
+  skills: skillList,
 });
 
 export function parseGuideSource(id: string, source: string): GuideDefinition {
@@ -145,6 +159,7 @@ export function parseGuideSource(id: string, source: string): GuideDefinition {
     description: result.data.description,
     agent: result.data.agent,
     team: result.data.team ?? [],
+    skills: [...new Set(result.data.skills ?? [])],
     content: source,
   };
 }

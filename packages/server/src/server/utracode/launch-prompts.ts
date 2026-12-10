@@ -1,6 +1,8 @@
+import type { Logger } from "pino";
 import { resolveTier } from "./opt-in.js";
 import { MAIN_INSTRUCTIONS } from "./prompts.js";
 import type { UtracodeLibrary } from "./library.js";
+import { buildSkillsPrompt, markCommandConflicts } from "./skills.js";
 
 /** The providers UtraCode can start Workers on. */
 export const UTRACODE_PROVIDER_IDS = ["claude", "codex"] as const;
@@ -25,6 +27,7 @@ export interface LaunchPromptInput {
   labels: Readonly<Record<string, string>> | undefined;
   workspaceId: string | null | undefined;
   purpose: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface LaunchPromptContribution {
@@ -60,5 +63,47 @@ export function createUtracodeLaunchPrompts(deps: {
       ...(notice ? [notice] : []),
     ];
     return { prompts, supersedes: SUPERSEDED_PLUGIN_PROMPT_PREFIXES };
+  };
+}
+
+/**
+ * Lists the skills an interactive agent can use: names and descriptions, never bodies, like project
+ * memory. Skills follow the UtraCode opt-in and are read again on every launch and resume. The Bot
+ * gets the skills of its own directory and the host's, like any project.
+ */
+export function createSkillsLaunchPrompts(deps: {
+  library: Pick<UtracodeLibrary, "enabledByDefault" | "listSkills" | "listCommands">;
+  workspace: (
+    workspaceId: string,
+  ) => Promise<{ cwd: string; metadata?: Record<string, unknown> } | null | undefined>;
+  logger: Logger;
+}) {
+  return async function skillsLaunchPrompts(
+    input: LaunchPromptInput,
+  ): Promise<LaunchPromptContribution | null> {
+    if (input.purpose !== "interactive" || !input.workspaceId) return null;
+    const workspace = await deps.workspace(input.workspaceId);
+    if (!workspace) return null;
+    const tier = resolveTier({
+      labels: input.labels,
+      workspaceMetadata: workspace.metadata,
+      enabledByDefault: await deps.library.enabledByDefault().catch(() => true),
+    });
+    if (tier.kind === "off") return null;
+    try {
+      const skills = markCommandConflicts(
+        await deps.library.listSkills(workspace.cwd),
+        await deps.library.listCommands(workspace.cwd),
+      );
+      const prompt = buildSkillsPrompt(skills);
+      return prompt ? { prompts: [prompt], supersedes: [] } : null;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      deps.logger.warn({ err: error, cwd: workspace.cwd }, "Failed to load skills");
+      return {
+        prompts: [`# Skills\n\nThe skills could not be loaded: ${message}`],
+        supersedes: [],
+      };
+    }
   };
 }

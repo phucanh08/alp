@@ -1,5 +1,6 @@
 import type { JsonValue } from "@alp/protocol/agent-types";
 import type { Agent } from "@/stores/session-store";
+import type { BotMemoryLayout } from "./bot-memory";
 
 /**
  * The Bot's agent is an ordinary agent that carries this metadata entry, so no protocol or
@@ -10,8 +11,15 @@ import type { Agent } from "@/stores/session-store";
 export const BOT_METADATA_KEY = "alp.bot";
 const BOT_METADATA_VALUE = "personal-assistant";
 
-export function buildBotMetadata(): Record<string, JsonValue> {
-  return { [BOT_METADATA_KEY]: BOT_METADATA_VALUE };
+// COMPAT(botProjectMemory): added in v0.20.0, remove with the "root" layout. Tells the daemon this
+// Bot's system prompt keeps memory in `.alp/memory`, so it adds project memory and moves the old files.
+export const BOT_MEMORY_LAYOUT_KEY = "alp.bot.memory";
+
+export function buildBotMetadata(layout: BotMemoryLayout = "root"): Record<string, JsonValue> {
+  return {
+    [BOT_METADATA_KEY]: BOT_METADATA_VALUE,
+    ...(layout === "project" ? { [BOT_MEMORY_LAYOUT_KEY]: "project" } : {}),
+  };
 }
 
 /** True for a Bot agent live or archived: workers keep pointing at the Bot that created them. */

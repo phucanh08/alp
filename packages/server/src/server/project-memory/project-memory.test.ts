@@ -5,6 +5,7 @@ import pino from "pino";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { PersistedProjectRecord, PersistedWorkspaceRecord } from "../workspace-registry.js";
 import { combineLaunchPrompts, createProjectMemoryLaunchPrompts } from "./launch-prompts.js";
+import { legacyProjectTopicFile, migrateLegacyBotMemory } from "./bot-migration.js";
 import {
   PROJECT_MEMORY_FILE_BYTE_LIMIT,
   buildProjectMemoryPrompt,
@@ -338,7 +339,7 @@ describe("project memory launch prompts", () => {
     ).resolves.toBeNull();
   });
 
-  test("the Bot does not get project memory", async () => {
+  test("a Bot from an older app keeps its root memory and gets no project memory", async () => {
     await writeProjectMemoryIndex(location, "- note");
     const launchPrompts = createProjectMemoryLaunchPrompts({ ...registries({ rootPath }), logger });
     await expect(
@@ -349,6 +350,61 @@ describe("project memory launch prompts", () => {
         metadata: { "alp.bot": "personal-assistant" },
       }),
     ).resolves.toBeNull();
+  });
+
+  test("a Bot tagged for project memory moves its old files in once, and keeps them on disk", async () => {
+    await fs.writeFile(
+      path.join(rootPath, "MEMORY.md"),
+      "# Bot memory\n\n- Name: Cafe\n\n## About you\n- likes tea\n",
+    );
+    await fs.mkdir(path.join(rootPath, "projects"));
+    await fs.writeFile(
+      path.join(rootPath, "projects", "My App.md"),
+      "# My App\n\nLives on mac-mini.\n",
+    );
+    const launchPrompts = createProjectMemoryLaunchPrompts({ ...registries({ rootPath }), logger });
+    const bot = {
+      labels: undefined,
+      workspaceId: "ws-utracode-off",
+      purpose: "interactive",
+      metadata: { "alp.bot": "personal-assistant", "alp.bot.memory": "project" },
+    };
+    const contribution = await launchPrompts(bot);
+    // Always on: the UtraCode switch of the Bot's workspace does not turn its memory off.
+    expect(contribution?.prompts[0]).toContain("- Name: Cafe");
+    expect(contribution?.prompts[0]).toContain("- likes tea");
+    expect(contribution?.prompts[0]).toContain(
+      '- project-my-app.md | Project My App: My App {"type":"project"}',
+    );
+    const topic = await readProjectMemoryFile(location, "project-my-app.md");
+    expect(topic).toContain("Lives on mac-mini.");
+    expect(await readProjectMemoryFile(location, "MEMORY.md")).toContain(
+      "- [Project My App](project-my-app.md): My App",
+    );
+    await expect(fs.readFile(path.join(rootPath, "MEMORY.md"), "utf8")).resolves.toContain("Cafe");
+
+    // A second launch does not move anything again, even after the Bot deleted the topic.
+    await fs.unlink(path.join(location.dir, "project-my-app.md"));
+    await launchPrompts(bot);
+    await expect(readProjectMemoryFile(location, "project-my-app.md")).rejects.toThrow(
+      /does not exist/,
+    );
+  });
+
+  test("the move keeps an index the app already wrote", async () => {
+    await writeProjectMemoryIndex(location, "# Bot memory\n\n- Name: New\n");
+    await fs.writeFile(path.join(rootPath, "MEMORY.md"), "- Name: Old\n");
+    const migration = await migrateLegacyBotMemory(location);
+    expect(migration).toEqual({ migrated: true, topics: [] });
+    expect(await readProjectMemoryFile(location, "MEMORY.md")).toBe(
+      "# Bot memory\n\n- Name: New\n",
+    );
+  });
+
+  test("project notes get a safe topic file name", () => {
+    expect(legacyProjectTopicFile("My App.md")).toBe("project-my-app.md");
+    expect(legacyProjectTopicFile("../x.md")).toBe("project-x.md");
+    expect(legacyProjectTopicFile("!!.md")).toBe("project-unnamed.md");
   });
 
   test("a memory that cannot be read is reported to the agent instead of blocking launch", async () => {
