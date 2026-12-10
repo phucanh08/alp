@@ -1,6 +1,6 @@
 {
   "name": "@alp/desktop",
-  "version": "0.20.0-beta.4",
+  "version": "0.20.3",
   "private": true,
   "description": "Alp desktop app (Electron wrapper)",
   "homepage": "https://paseo.sh",

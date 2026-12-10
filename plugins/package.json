@@ -1,6 +1,6 @@
 {
   "name": "@alp/builtin-plugins",
-  "version": "0.20.0-beta.4",
+  "version": "0.20.3",
   "private": true,
   "type": "module",
   "scripts": {
