@@ -1,6 +1,6 @@
 {
   "name": "alp",
-  "version": "0.20.0-beta.1",
+  "version": "0.20.0-beta.3",
   "private": true,
   "description": "Alp: voice-controlled development environment for local AI coding agents",
   "keywords": [
