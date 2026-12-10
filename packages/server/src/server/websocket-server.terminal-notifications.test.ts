@@ -137,8 +137,11 @@ function createServer(
   const sender = customPushSender ?? pushNotifications;
   const agentManager = {
     setAgentAttentionCallback: vi.fn(),
+    setPermissionAutoApprover: vi.fn(),
     subscribe: vi.fn(() => () => {}),
     onStop: () => () => {},
+    setQueuedFollowUpHook: vi.fn(),
+    releasePendingTurnClaim: vi.fn(),
     getAgent: vi.fn(() => null),
     getLastAssistantMessage: vi.fn(async () => null),
     getMetricsSnapshot: vi.fn(() => ({

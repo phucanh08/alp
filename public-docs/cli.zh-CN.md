@@ -247,6 +247,7 @@ Alp 默认选择目录为当前目录的工作区。传入 `--cwd <path>` 选择
 
 ```bash
 alp plugin init ./plugin
+alp plugin init ./plugin --server-only
 alp plugin install ./plugin
 alp plugin add owner/slug
 alp plugin add git:owner/repository

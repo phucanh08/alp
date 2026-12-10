@@ -1,9 +1,8 @@
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import MoreHorizontal from "lucide-react-native/icons/ellipsis";
 import Pencil from "lucide-react-native/icons/pencil";
 import Play from "lucide-react-native/icons/play";
 import Trash2 from "lucide-react-native/icons/trash";
-import { useCallback, useState, type ReactElement } from "react";
+import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { ScheduleRun } from "@alp/protocol/schedule/types";
@@ -11,7 +10,9 @@ import { BackHeader } from "@/components/headers/back-header";
 import { useProviderIcon } from "@/components/provider-icons";
 import { scheduleStateBadge } from "@/components/schedules/schedule-row";
 import type { ScheduleRowView } from "@/components/schedules/schedules-table";
+import { SettingsCard, SettingsRow } from "@/components/settings";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
+import { SettingsRowHeader } from "@/components/settings/row-header";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,9 +22,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { PressHighlight } from "@/components/ui/press-highlight";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Switch } from "@/components/ui/switch";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { useScheduleMutations } from "@/hooks/use-schedule-mutations";
 import { useScheduleRuns } from "@/hooks/use-schedule-runs";
 import { describeCadenceFrequency } from "@/schedules/schedule-frequency";
@@ -41,7 +42,6 @@ import { formatCadence, resolveScheduleTitle, scheduleProductName } from "@/util
 const ThemedMore = withUnistyles(MoreHorizontal);
 const ThemedPencil = withUnistyles(Pencil);
 const ThemedTrash2 = withUnistyles(Trash2);
-const ThemedChevronRight = withUnistyles(ChevronRight);
 
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const destructiveColorMapping = (theme: Theme) => ({ color: theme.colors.destructive });
@@ -64,6 +64,7 @@ type PendingAction = "toggle" | "runNow" | "delete";
  * Run now, the Active switch and the overflow menu act on the schedule's host.
  */
 export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): ReactElement {
+  const isCompact = useIsCompactFormFactor();
   const { schedule, state } = row;
   const { id, serverId } = schedule;
   const title = resolveScheduleTitle(schedule);
@@ -140,12 +141,15 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
       <BackHeader title={title} onBack={onBack} />
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isCompact ? styles.scrollContentCompact : styles.scrollContentWide,
+        ]}
         testID="schedule-detail"
       >
         <View style={styles.column}>
-          <View style={styles.titleRow}>
-            <View style={styles.titleText}>
+          <View style={[styles.titleRow, isCompact ? styles.titleRowCompact : styles.titleRowWide]}>
+            <View style={[styles.titleText, isCompact ? null : styles.titleTextWide]}>
               <View style={styles.titleLine}>
                 <Text style={styles.title} numberOfLines={2}>
                   {title}
@@ -168,12 +172,8 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
           {actionError ? <Text style={settingsStyles.rowError}>{actionError}</Text> : null}
 
           <SettingsSection title="Details">
-            <View style={settingsStyles.card}>
-              <DetailRow
-                label="Repeats"
-                value={timezone ? `${repeats} · ${timezone}` : repeats}
-                isFirst
-              />
+            <SettingsCard>
+              <DetailRow label="Repeats" value={timezone ? `${repeats} · ${timezone}` : repeats} />
               <DetailRow label={isNewAgent ? "Project" : "Agent"} value={row.targetLabel} />
               {schedule.target.type === "new-agent" ? (
                 <DetailRow
@@ -187,7 +187,7 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
               {schedule.maxRuns ? (
                 <DetailRow label="Max runs" value={String(schedule.maxRuns)} />
               ) : null}
-            </View>
+            </SettingsCard>
           </SettingsSection>
 
           <SettingsSection title="Instructions">
@@ -287,25 +287,22 @@ function DetailRow({
   value,
   provider,
   serverId,
-  isFirst = false,
 }: {
   label: string;
   value: string;
   /** Leads the value with this provider's glyph, for the Model row. */
   provider?: string | null;
   serverId?: string;
-  isFirst?: boolean;
 }): ReactElement {
   return (
-    <View style={isFirst ? settingsStyles.row : detailRowBorderStyle}>
-      <Text style={styles.label}>{label}</Text>
+    <SettingsRow label={label}>
       <View style={styles.valueSlot}>
         {provider && serverId ? <ProviderGlyph provider={provider} serverId={serverId} /> : null}
         <Text style={styles.value} numberOfLines={1}>
           {value}
         </Text>
       </View>
-    </View>
+    </SettingsRow>
   );
 }
 
@@ -342,23 +339,15 @@ function RunHistory({
     );
   }
   return (
-    <View style={settingsStyles.card} testID="schedule-history">
-      {runs.map((run, index) => (
-        <RunRow key={run.id} serverId={serverId} run={run} isFirst={index === 0} />
+    <SettingsCard testID="schedule-history">
+      {runs.map((run) => (
+        <RunRow key={run.id} serverId={serverId} run={run} />
       ))}
-    </View>
+    </SettingsCard>
   );
 }
 
-function RunRow({
-  serverId,
-  run,
-  isFirst,
-}: {
-  serverId: string;
-  run: ScheduleRun;
-  isFirst: boolean;
-}): ReactElement {
+function RunRow({ serverId, run }: { serverId: string; run: ScheduleRun }): ReactElement {
   const badge = runStatusBadge(run.status);
   const duration = formatRunDuration(run);
   const { agentId } = run;
@@ -369,32 +358,23 @@ function RunRow({
   }, [agentId, run.workspaceId, serverId]);
   const meta = [formatScheduleMoment(run.startedAt), duration].filter(Boolean).join(" · ");
   const failure = run.status === "failed" ? run.error : null;
+  const statusBadge = useMemo(
+    () => <StatusBadge label={badge.label} variant={badge.variant} />,
+    [badge.label, badge.variant],
+  );
 
   return (
-    <PressHighlight
+    <SettingsRowHeader
+      label={meta}
+      hint={failure ?? undefined}
+      trailing={statusBadge}
       onPress={handlePress}
       disabled={!agentId}
-      style={isFirst ? settingsStyles.row : detailRowBorderStyle}
-      highlightStyle={styles.rowPressed}
-      accessibilityRole="button"
-      accessibilityLabel={agentId ? `Open run from ${meta}` : meta}
+      accessibilityLabel={
+        agentId ? `Open run from ${meta}, ${badge.label}` : `${meta}, ${badge.label}`
+      }
       testID={`schedule-run-${run.id}`}
-    >
-      <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle} numberOfLines={1}>
-          {meta}
-        </Text>
-        {failure ? (
-          <Text style={settingsStyles.rowError} numberOfLines={2}>
-            {failure}
-          </Text>
-        ) : null}
-      </View>
-      <View style={styles.runTrailing}>
-        <StatusBadge label={badge.label} variant={badge.variant} />
-        {agentId ? <ThemedChevronRight size={16} uniProps={mutedColorMapping} /> : null}
-      </View>
-    </PressHighlight>
+    />
   );
 }
 
@@ -422,26 +402,39 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 0,
   },
   scrollContent: {
-    paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
     paddingTop: theme.spacing[6],
     paddingBottom: theme.spacing[12],
     alignItems: "center",
+  },
+  scrollContentCompact: {
+    paddingHorizontal: theme.spacing[3],
+  },
+  scrollContentWide: {
+    paddingHorizontal: theme.spacing[6],
   },
   column: {
     width: "100%",
     maxWidth: 760,
   },
   titleRow: {
-    flexDirection: { xs: "column", md: "row" },
-    alignItems: { xs: "stretch", md: "flex-start" },
     justifyContent: "space-between",
     gap: theme.spacing[4],
     marginBottom: theme.spacing[6],
   },
+  titleRowCompact: {
+    flexDirection: "column",
+    alignItems: "stretch",
+  },
+  titleRowWide: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
   titleText: {
-    flex: { xs: undefined, md: 1 },
     minWidth: 0,
     gap: theme.spacing[2],
+  },
+  titleTextWide: {
+    flex: 1,
   },
   titleLine: {
     flexDirection: "row",
@@ -473,13 +466,7 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
-  label: {
-    color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.base,
-    marginRight: theme.spacing[4],
-  },
   valueSlot: {
-    flex: 1,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
@@ -508,18 +495,8 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.base,
   },
-  runTrailing: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
-  },
-  rowPressed: {
-    backgroundColor: theme.colors.surface2,
-  },
   // Static color holder for spinners and dynamic icons (no useUnistyles).
   spinner: {
     color: theme.colors.foregroundMuted,
   },
 }));
-
-const detailRowBorderStyle = [settingsStyles.row, settingsStyles.rowBorder];

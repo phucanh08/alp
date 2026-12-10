@@ -1,4 +1,5 @@
 import { ChatFind, ChatFindExpansion } from "@/agent-stream/chat-find";
+import { permissionRequestTitle } from "@/agent-stream/permission-title";
 import { ApprovalGateActions, ApprovalGateCard } from "@/components/approval-gate-card";
 import React, {
   forwardRef,
@@ -111,6 +112,8 @@ import { recordRenderProfileReasons } from "@/utils/render-profiler";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useStreamHistoryWindow } from "./use-stream-history-window";
 import { PluginTimelineItemView, useInstalledTimelineTransform } from "@/plugins/timeline";
+import { PluginChatFooterItems, useInsidePluginChatFooter } from "@/plugins/chat-footer-items";
+import { useInstalledPlugins } from "@/plugins/registry";
 
 function renderLiveAuxiliaryNode(input: {
   pendingPermissions: ReactNode;
@@ -835,6 +838,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
               itemId={item.id}
               onInlineDetailsExpandedChangeByItemId={setInlineDetailsExpanded}
               toolName={data.name}
+              mcp={data.mcp}
               error={data.error}
               status={data.status}
               detail={data.detail}
@@ -1135,6 +1139,17 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
           viewportRef,
         }),
     );
+    const insideChatFooter = useInsidePluginChatFooter();
+    const hasChatFooterItems = useInstalledPlugins().some(
+      (plugin) => plugin.serverId === resolvedServerId && plugin.chatFooterItems.length > 0,
+    );
+    const pluginFooters = useMemo(
+      () =>
+        !readOnly && !insideChatFooter && hasChatFooterItems ? (
+          <PluginChatFooterItems agentId={agentId} serverId={resolvedServerId} />
+        ) : null,
+      [readOnly, insideChatFooter, hasChatFooterItems, agentId, resolvedServerId],
+    );
     const renderLiveAuxiliary = useCallback<StreamSegmentRenderers["renderLiveAuxiliary"]>(() => {
       const existingTailSpacing =
         auxiliary.turnFooter && !auxiliary.pendingPermissions ? TURN_FOOTER_BOTTOM_SPACING : 0;
@@ -1220,6 +1235,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
                     boundary,
                     renderers,
                     listEmptyComponent,
+                    pluginFooters,
                     viewportRef,
                     routeBottomAnchorRequest,
                     isAuthoritativeHistoryReady,
@@ -1234,7 +1250,9 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
                     olderHistoryProgressKey: progressKey,
                     scrollEnabled: streamScrollEnabled,
                     listStyle: stylesheet.list,
-                    baseListContentContainerStyle: stylesheet.listContentContainer,
+                    baseListContentContainerStyle: isMobile
+                      ? stylesheet.listContentContainerCompact
+                      : stylesheet.listContentContainerWide,
                     forwardListContentContainerStyle: stylesheet.forwardListContentContainer,
                     contentMaxWidth,
                     outlineInset,
@@ -1437,7 +1455,7 @@ function ThoughtSlot({
       itemId={itemId}
       onInlineDetailsExpandedChangeByItemId={onInlineDetailsExpandedChangeByItemId}
       toolName="thinking"
-      args={revealedText}
+      args={revealedText.trimEnd()}
       status={status === "ready" ? "completed" : "executing"}
       isLastInSequence={isLastInSequence}
       defaultExpanded={defaultExpanded}
@@ -1475,7 +1493,7 @@ function PermissionRequestCard({
   const isPlanRequest = request.kind === "plan";
   const title = isPlanRequest
     ? t("agentStream.permission.plan")
-    : (request.title ?? request.name ?? t("agentStream.permission.required"));
+    : (permissionRequestTitle(request) ?? t("agentStream.permission.required"));
   const description = request.description ?? "";
   const resolvedToolCallDetail = useMemo(
     () =>
@@ -1668,13 +1686,15 @@ const stylesheet = StyleSheet.create((theme) => ({
     alignSelf: "center",
     paddingHorizontal: theme.spacing[2],
   },
-  listContentContainer: {
+  listContentContainerCompact: {
     paddingVertical: 0,
     flexGrow: 1,
-    paddingHorizontal: {
-      xs: theme.spacing[3],
-      md: theme.spacing[4],
-    },
+    paddingHorizontal: theme.spacing[3],
+  },
+  listContentContainerWide: {
+    paddingVertical: 0,
+    flexGrow: 1,
+    paddingHorizontal: theme.spacing[4],
   },
   forwardListContentContainer: {
     paddingTop: theme.spacing[4],

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { escapeRegex } from "./regex";
 
 /**
@@ -19,6 +21,23 @@ export function getE2EDaemonPort(): string {
     throw new Error("E2E_DAEMON_PORT must not point at the developer daemon (6868).");
   }
   return port;
+}
+
+/**
+ * Returns `requestInit` with the isolated E2E daemon's `local-credential`
+ * bearer header for authenticating direct `/mcp/agents` owner calls.
+ */
+export function getE2EMcpRequestInit(): { headers: Record<string, string> } {
+  const alpHome = process.env.E2E_ALP_HOME;
+  if (!alpHome) {
+    throw new Error("E2E_ALP_HOME is not set (expected from the Playwright worker fixture).");
+  }
+  const token = readFileSync(path.join(alpHome, "local-credential"), "utf8").trim();
+  return {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  };
 }
 
 /**

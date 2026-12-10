@@ -44,7 +44,7 @@ export function summarizeToolCalls(calls: readonly GroupableItem[]): OverviewSum
     if (isTurnTrigger(call)) continue;
     const descriptor = describeToolCall(call);
     const normalizedName = descriptor.name.trim().toLowerCase();
-    const action = getAlpToolActionLabel(descriptor.name);
+    const action = getAlpToolActionLabel(descriptor.name, descriptor.mcp);
     if (action) {
       alpActions[action] = (alpActions[action] ?? 0) + 1;
     } else if (descriptor.detail.type === "edit" || descriptor.detail.type === "write") {

@@ -35,6 +35,13 @@ export function workspaceOptIn(
   return typeof value === "boolean" ? value : undefined;
 }
 
+/** Whether the daemon recorded this agent as a Worker, the WorkFlow Maker or a workflow agent. */
+export function isUtracodeWorker(labels: Readonly<Record<string, string>> | undefined): boolean {
+  return (
+    resolveTier({ labels, workspaceMetadata: undefined, enabledByDefault: false }).kind === "worker"
+  );
+}
+
 export function resolveTier({
   labels,
   workspaceMetadata,

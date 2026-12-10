@@ -1,4 +1,4 @@
-import type { ToolCallDetail, ToolCallIconName } from "@alp/protocol/agent-types";
+import type { McpToolIdentity, ToolCallDetail, ToolCallIconName } from "@alp/protocol/agent-types";
 import { isAlpToolName } from "@alp/protocol/tool-name-normalization";
 
 export type ToolCallIcon = ToolCallIconName | "alp";
@@ -17,7 +17,11 @@ const TOOL_DETAIL_ICON_NAMES: Record<ToolCallDetail["type"], ToolCallIcon> = {
   unknown: "wrench",
 };
 
-export function resolveToolCallIconName(toolName: string, detail?: ToolCallDetail): ToolCallIcon {
+export function resolveToolCallIconName(
+  toolName: string,
+  detail?: ToolCallDetail,
+  mcp?: McpToolIdentity,
+): ToolCallIcon {
   const lowerName = toolName.trim().toLowerCase();
 
   if (detail?.type === "plain_text" && detail.icon) {
@@ -31,7 +35,7 @@ export function resolveToolCallIconName(toolName: string, detail?: ToolCallDetai
   if (lowerName === "speak") {
     return "mic_vocal";
   }
-  if (isAlpToolName(lowerName)) {
+  if (isAlpToolName(lowerName, mcp)) {
     return "alp";
   }
   if (lowerName === "task") {

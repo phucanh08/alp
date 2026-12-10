@@ -13,6 +13,7 @@ the daemon. `init` only writes the project files; it does not run the package ma
 
 ```bash
 alp plugin init /absolute/path/to/my-plugin
+# Or add --server-only for a daemon-only plugin without client UI or React dependencies.
 cd /absolute/path/to/my-plugin
 npm install
 npm run typecheck
@@ -30,17 +31,30 @@ The daemon stores directory sources under the root `plugins` object:
     "my-plugin": {
       "source": "directory",
       "path": "/absolute/path/to/my-plugin",
-      "enabled": true
+      "enabled": true,
+      "required": true
     }
   }
 }
 ```
 
 Installed plugins are disabled unless `pluginsEnabled` is `true`. Built-in plugins remain active.
-Changing that root field is
-runtime-safe: run `alp reload` after editing `config.json`. Enabling starts every configured,
-enabled plugin; disabling tears them all down without restarting the daemon. Plugin source entries
-remain lifecycle-owned and do not reload from manual config edits.
+Changing that root field is runtime-safe: run `alp reload` after editing `config.json`. Enabling
+starts every configured, enabled plugin, while disabling tears them down without restarting the
+daemon unless an enabled plugin is marked `required: true`. Plugin source entries remain
+lifecycle-owned and do not reload from manual config edits.
+
+Setting `required: true` on an enabled plugin makes it a hard dependency of the daemon. During
+startup, `scheduleService.recover()` runs before plugins so downtime recovery keeps its cutoff,
+`pluginRuntime.start()` starts plugins before `scheduleService.start()`, `restartRecovery`, and
+client connections, and startup fails closed if `pluginsEnabled` is not `true` or any enabled
+required plugin fails to start. If a running required plugin exits unexpectedly, the daemon sends
+`alp:fatal` to the supervisor and shuts down with a non-zero exit code without restarting,
+closing active agents and terminals. Reloading a required plugin validates and compiles from disk
+before stopping the running subprocess, and fails closed if restarting still fails. Disabling or
+removing a required plugin clears `required` intentionally without crashing the daemon. Use
+`alp plugin require <id>` and `alp plugin unrequire <id>` (with `--offline` when the daemon is
+stopped) or edit `config.json` to change this flag.
 
 The directory contains a manifest declaring identity and Alp requirements, one optional entry per runtime, runtime-owned
 directories, and local typechecking support. At least one entry is required.

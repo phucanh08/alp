@@ -1,3 +1,4 @@
+import type { McpToolIdentity } from "../agent-types.js";
 import { getAlpToolLeafName } from "../tool-name-normalization.js";
 import { getAlpToolEntry, type AlpToolDetailSpec } from "./catalog.js";
 
@@ -173,8 +174,9 @@ export function buildAlpToolDetailSections(
   toolName: string,
   input: unknown,
   output: unknown,
+  mcp?: McpToolIdentity,
 ): AlpToolDetailSection[] | null {
-  const leafName = getAlpToolLeafName(toolName);
+  const leafName = getAlpToolLeafName(toolName, mcp);
   if (!leafName) return null;
 
   const spec: AlpToolDetailSpec = getAlpToolEntry(leafName)?.detail ?? {};

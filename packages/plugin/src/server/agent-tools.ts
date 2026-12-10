@@ -1,10 +1,12 @@
 import type { AlpApi } from "@alp/client";
 import type { z } from "zod";
 import type { PluginHookAgent } from "./lifecycle.js";
+import type { PluginNotifications } from "./notifications.js";
 
 export interface AgentToolContext {
   agent: PluginHookAgent;
   alp: AlpApi;
+  notifications: PluginNotifications;
   signal: AbortSignal;
 }
 

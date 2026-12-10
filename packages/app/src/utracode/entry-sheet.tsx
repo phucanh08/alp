@@ -153,7 +153,7 @@ export function LibraryEntrySheet(props: {
     <AdaptiveModalSheet header={header} visible onClose={onClose} footer={footer}>
       {draft ? <EntryFields draft={draft} isNew={isNew} onChange={update} /> : null}
       {target.source === "repo" ? (
-        <Text style={settingsStyles.rowHint}>{t("editor.repoReadOnly")}</Text>
+        <Text style={styles.readOnlyHint}>{t("editor.repoReadOnly")}</Text>
       ) : null}
       {error ? <Text style={settingsStyles.rowError}>{error}</Text> : null}
     </AdaptiveModalSheet>
@@ -270,5 +270,10 @@ function EntryFields(props: {
 
 const styles = StyleSheet.create((theme) => ({
   promptInput: { minHeight: 220 },
+  readOnlyHint: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    marginTop: theme.spacing[1],
+  },
   footer: { flexDirection: "row", gap: theme.spacing[2], justifyContent: "flex-end" },
 }));

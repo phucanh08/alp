@@ -1,7 +1,13 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { defineAgentTool } from "@alp/plugin/server";
-import { serializeAgentTool } from "./agent-tools.js";
+import { createAlpApi } from "@alp/client";
+import { DaemonClient } from "@alp/client/internal/daemon-client";
+import {
+  defineAgentTool,
+  type PluginNotificationSendInput,
+  type PluginNotifications,
+} from "@alp/plugin/server";
+import { PluginAgentTools, serializeAgentTool } from "./agent-tools.js";
 import { serializeAlpToolInputParameters } from "../agent/tools/alp-tool-serialization.js";
 
 test("agent tool schemas survive the process boundary and catalog round trip", () => {
@@ -44,4 +50,61 @@ test("agent tool schemas survive the process boundary and catalog round trip", (
   expect(
     restored.safeParse({ title: "", state: "unknown", nested: { enabled: true } }).success,
   ).toBe(false);
+});
+
+test("PluginAgentTools.call passes notifications to tool execute", async () => {
+  const sent: PluginNotificationSendInput[] = [];
+  const notifications: PluginNotifications = {
+    async send(input) {
+      sent.push(input);
+      return { status: "sent", notificationId: "notif-1" };
+    },
+  };
+  const alp = createAlpApi(
+    new DaemonClient({ url: "ws://127.0.0.1:1/ws", clientId: "agent-tools-unit" }),
+  );
+  const tools = new PluginAgentTools();
+  tools.attach("agent-1", [
+    defineAgentTool({
+      name: "notify_user",
+      description: "Send a notification",
+      input: z.object({ message: z.string() }),
+      async execute({ message }, context) {
+        const result = await context.notifications.send({
+          title: "Done",
+          body: message,
+          open: { type: "agent", agentId: context.agent.id },
+        });
+        return { text: JSON.stringify(result) };
+      },
+    }),
+  ]);
+
+  const result = await tools.call({
+    requestId: "req-1",
+    agent: {
+      id: "agent-1",
+      workspaceId: "wks-1",
+      parentAgentId: null,
+      provider: "codex",
+      cwd: "/repo",
+      title: "Agent",
+      background: false,
+      metadata: {},
+    },
+    name: "notify_user",
+    input: { message: "All green" },
+    alp,
+    notifications,
+  });
+
+  expect(result.isError).not.toBe(true);
+  expect(JSON.parse(result.text!)).toEqual({ status: "sent", notificationId: "notif-1" });
+  expect(sent).toEqual([
+    {
+      title: "Done",
+      body: "All green",
+      open: { type: "agent", agentId: "agent-1" },
+    },
+  ]);
 });

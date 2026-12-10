@@ -2,15 +2,22 @@ import type { AgentAddress } from "@alp/protocol/addresses";
 import { getParentAddressFromLabels } from "@alp/protocol/agent-labels";
 import type { ProviderOptions } from "@alp/protocol/agent-types";
 
+import { isUtracodeWorker } from "../utracode/opt-in.js";
 import type { AgentManager, ManagedAgent } from "./agent-manager.js";
-import type { AgentMode, AgentOptionControl, AgentProvider } from "./agent-sdk-types.js";
+import type {
+  AgentMode,
+  AgentOptionControl,
+  AgentPermissionResponse,
+  AgentProvider,
+} from "./agent-sdk-types.js";
 import type { AgentStorage, StoredAgentRecord } from "./agent-storage.js";
+import { isBotAgentMetadata } from "./bot-tool-policy.js";
 import {
   checkModeCeiling,
   formatModePrivilegeLabel,
   type AgentModePrivilege,
 } from "./create-agent-mode.js";
-import { applyProviderOptionsPatch } from "./option-controls.js";
+import { applyProviderOptionsPatch, foldFeatureValues } from "./option-controls.js";
 import type { ProviderSnapshotManager } from "./provider-snapshot-manager.js";
 import { AlpToolInputError } from "./tools/types.js";
 
@@ -18,13 +25,12 @@ import { AlpToolInputError } from "./tools/types.js";
 const RESERVED_AGENT_LABEL_PREFIX = "paseo.";
 
 export type AgentCallerLineage = "self" | "descendant" | "unrelated";
-export type AgentLineageScope = "descendant" | "self-or-descendant";
 
 interface AgentRecordSummary {
-  id: string;
   provider: AgentProvider;
   cwd: string;
   labels: Record<string, string>;
+  metadata: Record<string, unknown> | undefined;
   modeId: string | null;
   providerOptions: ProviderOptions | undefined;
   controls: AgentOptionControl[] | undefined;
@@ -33,38 +39,68 @@ interface AgentRecordSummary {
 
 export interface LineageTarget {
   agentId: string;
+  /** The target's host; omitted for this one. */
   serverId?: string;
   labels?: Record<string, string>;
+  /** Labels of an ancestor on another host, which this daemon's storage does not have. */
   lookupLabels?: (address: AgentAddress) => Promise<Record<string, string> | undefined>;
 }
 
-export type CeilingTarget =
-  | {
-      agentId: string;
-      modeId?: string;
-      featurePatch?: ProviderOptions;
-    }
-  | {
-      provider: AgentProvider;
-      cwd?: string;
-      modeId?: string;
-      inheritedProviderOptions?: ProviderOptions;
-      providerOptions?: ProviderOptions;
-      availableModes?: readonly AgentMode[];
-      /** When true, omitting modeId on the same provider inherits caller's mode. */
-      inheritFromSameProvider?: boolean;
-      /** When true, resolves the target config under `unattended: true` before checking ceiling. */
-      resolveUnattended?: boolean;
-    };
+/** An agent a caller creates, or a mode it gives an agent on another host. */
+export interface ChildCeilingTarget {
+  provider: AgentProvider;
+  cwd?: string;
+  /** Omitted on the caller's own provider, the child inherits the caller's mode. */
+  modeId?: string;
+  inheritedProviderOptions?: ProviderOptions;
+  providerOptions?: ProviderOptions;
+  availableModes?: readonly AgentMode[];
+  /** The target runs on another host, so this host's catalog must not be loaded to rank it. */
+  isRemote?: boolean;
+}
+
+export interface RemoteModeChange {
+  lineage: LineageTarget & { labels: Record<string, string> };
+  provider: AgentProvider;
+  cwd: string;
+  modeId: string;
+  availableModes?: readonly AgentMode[];
+}
+
+export interface SelfModeChange {
+  agentId: string;
+  modeId?: string;
+  featurePatch?: ProviderOptions;
+}
+
+/** The stored config of a schedule that starts a new agent. */
+export interface ScheduleCeilingTarget {
+  provider: AgentProvider;
+  cwd: string;
+  modeId?: string;
+  providerOptions?: ProviderOptions;
+  featureValues?: Record<string, unknown>;
+}
 
 export interface CreateAgentCallerPolicyInput {
   callerAgentId?: string;
   serverId?: string;
   agentManager: Pick<AgentManager, "getAgent" | "effectiveOptionsFor">;
   agentStorage: Pick<AgentStorage, "get">;
-  providerSnapshotManager: Pick<ProviderSnapshotManager, "classifyMode" | "resolveCreateConfig">;
+  providerSnapshotManager: Pick<
+    ProviderSnapshotManager,
+    "classifyMode" | "listModes" | "resolveCreateConfig"
+  >;
 }
 
+/**
+ * The invariants the daemon owns for an agent calling Alp tools. Which providers, modes, and
+ * other agents a caller may act on is the caller's harness decision, as it is for any shell tool.
+ *
+ * Alp keeps a mode ceiling in two cases: UtraCode Workers, which no agent may create or make more
+ * permissive than itself, and the Bot, whose calls a user grant can answer with nobody watching
+ * (docs/utracode.md, docs/bot.md).
+ */
 export interface AgentCallerPolicy {
   /** Rejects caller-supplied labels in the reserved `paseo.*` namespace. */
   assertMutableLabels(labels: Record<string, string> | undefined): void;
@@ -72,14 +108,39 @@ export interface AgentCallerPolicy {
   /** Returns whether the target agent is a descendant of the caller (excluding self). */
   isDescendant(target: LineageTarget): Promise<boolean>;
 
-  /** Enforces `descendant` or `self-or-descendant` lineage against a local or remote target. */
-  assertLineage(target: LineageTarget, scope: AgentLineageScope, action: string): Promise<void>;
+  /** Rejects the action unless the target is a descendant of the caller (excluding self). */
+  assertDescendant(target: LineageTarget, action: string): Promise<void>;
 
-  /** Enforces the caller's mode and unattended-option ceiling against a target agent or config. */
-  assertWithinCeiling(target: CeilingTarget): Promise<void>;
+  /**
+   * When the caller targets itself, rejects a mode or option change that is more permissive
+   * than its current mode. Changes to other agents pass through, with two exceptions that are
+   * limited to the caller's descendants, within the caller's mode: every change the Bot makes, and
+   * a mode or option change to a UtraCode Worker.
+   */
+  assertSelfWithinCeiling(change: SelfModeChange): Promise<void>;
+
+  /** The same limit for a mode given to an agent on another host, which does not check lineage. */
+  assertRemoteModeChange(target: RemoteModeChange): Promise<void>;
+
+  /** Whether the caller is the Bot. */
+  callerIsBot(): Promise<boolean>;
+
+  /** Rejects a schedule of the Bot's whose runs would be more permissive than the Bot. */
+  assertScheduleWithinCeiling(target: ScheduleCeilingTarget): Promise<void>;
+
+  /** Rejects a child more permissive than the caller. Enforced for whichever caller asks for it. */
+  assertChildWithinCeiling(target: ChildCeilingTarget): Promise<void>;
 }
 
-export function isReservedAgentLabel(label: string): boolean {
+/** Modes a permission answer sets on the agent that asked (Claude's `setMode` update). */
+export function modesSetByPermissionResponse(response: AgentPermissionResponse): string[] {
+  if (response.behavior !== "allow") return [];
+  return (response.updatedPermissions ?? [])
+    .filter((update) => update.type === "setMode")
+    .map((update) => String(update.mode));
+}
+
+function isReservedAgentLabel(label: string): boolean {
   return label.trim().toLowerCase().startsWith(RESERVED_AGENT_LABEL_PREFIX);
 }
 
@@ -115,10 +176,10 @@ export async function resolveAgentLineage(input: {
 
 function summarizeLiveAgent(agent: ManagedAgent): AgentRecordSummary {
   return {
-    id: agent.id,
     provider: agent.provider,
     cwd: agent.cwd,
     labels: agent.labels ?? {},
+    metadata: agent.metadata,
     modeId: agent.currentModeId ?? agent.config?.modeId ?? null,
     providerOptions: agent.effectiveOptions ?? agent.config?.providerOptions,
     controls: agent.controls,
@@ -131,10 +192,10 @@ function summarizeStoredAgent(
   providerOptions: ProviderOptions | undefined,
 ): AgentRecordSummary {
   return {
-    id: record.id,
     provider: record.provider,
     cwd: record.cwd,
     labels: record.labels,
+    metadata: record.metadata,
     modeId: record.lastModeId ?? record.config?.modeId ?? null,
     providerOptions,
     controls: record.controls,
@@ -147,8 +208,14 @@ const OWNER_POLICY: AgentCallerPolicy = {
   async isDescendant() {
     return true;
   },
-  async assertLineage() {},
-  async assertWithinCeiling() {},
+  async assertDescendant() {},
+  async assertSelfWithinCeiling() {},
+  async assertRemoteModeChange() {},
+  async callerIsBot() {
+    return false;
+  },
+  async assertScheduleWithinCeiling() {},
+  async assertChildWithinCeiling() {},
 };
 
 export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): AgentCallerPolicy {
@@ -210,28 +277,6 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     });
   }
 
-  async function requireCaller(): Promise<{
-    agent: AgentRecordSummary;
-    privilege: AgentModePrivilege;
-  }> {
-    const agent = await lookupLocalAgent(callerAgentId!);
-    if (!agent) throw new AlpToolInputError(`Parent agent ${callerAgentId} not found`);
-    return { agent, privilege: classifyAgent(agent, { useDefaultModeFallback: true }) };
-  }
-
-  async function lineageOf(target: LineageTarget): Promise<AgentCallerLineage> {
-    const targetServerId = target.serverId ?? localServerId;
-    return resolveAgentLineage({
-      caller: callerAddress,
-      target: { serverId: targetServerId, agentId: target.agentId },
-      targetLabels: target.labels,
-      lookupLabels: async (address) =>
-        address.serverId === localServerId
-          ? (await lookupLocalAgent(address.agentId))?.labels
-          : target.lookupLabels?.(address),
-    });
-  }
-
   function assertMutableLabels(labels: Record<string, string> | undefined): void {
     if (!labels) return;
     const reserved = Object.keys(labels).filter(isReservedAgentLabel);
@@ -242,157 +287,225 @@ export function createAgentCallerPolicy(input: CreateAgentCallerPolicyInput): Ag
     }
   }
 
+  async function lineageOf(target: LineageTarget): Promise<AgentCallerLineage> {
+    return resolveAgentLineage({
+      caller: callerAddress,
+      target: { serverId: target.serverId ?? localServerId, agentId: target.agentId },
+      targetLabels: target.labels,
+      lookupLabels: async (address) =>
+        address.serverId === localServerId
+          ? (await lookupLocalAgent(address.agentId))?.labels
+          : target.lookupLabels?.(address),
+    });
+  }
+
   async function isDescendant(target: LineageTarget): Promise<boolean> {
     return (await lineageOf(target)) === "descendant";
   }
 
-  async function assertLineage(
-    target: LineageTarget,
-    scope: AgentLineageScope,
-    action: string,
-  ): Promise<void> {
+  async function assertDescendant(target: LineageTarget, action: string): Promise<void> {
     const lineage = await lineageOf(target);
-    if (scope === "descendant") {
-      if (lineage === "self") {
-        throw new AlpToolInputError(`Agent ${callerAgentId} cannot ${action} itself`);
-      }
-      if (lineage !== "descendant") {
-        throw new AlpToolInputError(
-          `Agent ${callerAgentId} is not allowed to ${action} agent ${target.agentId}: target must be a descendant agent`,
-        );
-      }
-      return;
+    if (lineage === "self") {
+      throw new AlpToolInputError(`Agent ${callerAgentId} cannot ${action} itself`);
     }
-    if (lineage === "unrelated") {
+    if (lineage !== "descendant") {
       throw new AlpToolInputError(
-        `Agent ${callerAgentId} is not allowed to ${action} agent ${target.agentId}: target must be the caller or a descendant agent`,
+        `Agent ${callerAgentId} is not allowed to ${action} agent ${target.agentId}: target must be a descendant agent`,
       );
     }
   }
 
-  function assertAllowed(caller: AgentModePrivilege, target: AgentModePrivilege): void {
-    const check = checkModeCeiling(caller, target);
+  async function requireCaller(): Promise<{
+    agent: AgentRecordSummary;
+    privilege: AgentModePrivilege;
+  }> {
+    const agent = await lookupLocalAgent(callerAgentId!);
+    if (!agent) throw new AlpToolInputError(`Agent ${callerAgentId} not found`);
+    return { agent, privilege: classifyAgent(agent, { useDefaultModeFallback: true }) };
+  }
+
+  async function callerIsBot(): Promise<boolean> {
+    return isBotAgentMetadata((await lookupLocalAgent(callerAgentId!))?.metadata);
+  }
+
+  async function assertTargetWithinCeiling(
+    caller: AgentModePrivilege,
+    target: Parameters<ProviderSnapshotManager["classifyMode"]>[0],
+    options: { isRemote?: boolean } = {},
+  ): Promise<void> {
+    let privilege = providerSnapshotManager.classifyMode(target);
+    // classifyMode reads only catalogs already loaded for this cwd, and plugin providers define no
+    // static modes, so load the catalog before refusing a mode as unclassified.
+    if (
+      !options.isRemote &&
+      privilege.rank === null &&
+      !checkModeCeiling(caller, privilege).allowed
+    ) {
+      privilege = providerSnapshotManager.classifyMode({
+        ...target,
+        availableModes: await providerSnapshotManager.listModes({
+          provider: target.provider,
+          cwd: target.cwd,
+          wait: true,
+        }),
+      });
+    }
+    const check = checkModeCeiling(caller, privilege);
     if (!check.allowed) throw new AlpToolInputError(check.reason);
   }
 
-  async function assertExistingAgentCeiling(
-    target: Extract<CeilingTarget, { agentId: string }>,
-  ): Promise<void> {
-    if (target.modeId === undefined && target.featurePatch === undefined) return;
-    const { agent: caller, privilege: callerPrivilege } = await requireCaller();
-    if (callerPrivilege.isUnattended) return;
-
-    const existing = target.agentId === caller.id ? caller : await lookupLocalAgent(target.agentId);
-    if (!existing) throw new AlpToolInputError(`Agent ${target.agentId} not found`);
-
-    const mergedFeatures = applyEffectiveOptionPatch(
-      existing.provider,
-      existing.providerOptions,
-      target.featurePatch,
-    );
-    if (target.modeId !== undefined) {
-      assertAllowed(
-        callerPrivilege,
-        classifyAgent(existing, { modeId: target.modeId, providerOptions: mergedFeatures }),
-      );
+  async function assertSelfWithinCeiling(change: SelfModeChange): Promise<void> {
+    if (change.agentId !== callerAgentId) {
+      const changesSettings = change.modeId !== undefined || change.featurePatch !== undefined;
+      if (
+        (await callerIsBot()) ||
+        (changesSettings && isUtracodeWorker((await lookupLocalAgent(change.agentId))?.labels))
+      ) {
+        await assertDescendantChange(change);
+      }
       return;
     }
+    if (change.modeId === undefined && change.featurePatch === undefined) return;
+    const { agent: caller, privilege: current } = await requireCaller();
+    if (current.isUnattended) return;
 
+    const providerOptions = applyEffectiveOptionPatch(
+      caller.provider,
+      caller.providerOptions,
+      change.featurePatch,
+    );
+    if (change.modeId !== undefined) {
+      const check = checkModeCeiling(
+        current,
+        classifyAgent(caller, { modeId: change.modeId, providerOptions }),
+      );
+      if (!check.allowed) throw new AlpToolInputError(check.reason);
+      return;
+    }
+    if (classifyAgent(caller, { providerOptions }).isUnattended) {
+      throw new AlpToolInputError(
+        `Agent caller in mode '${formatModePrivilegeLabel(current)}' (${caller.provider}) cannot enable unattended options on itself`,
+      );
+    }
+  }
+
+  async function assertDescendantChange(change: SelfModeChange): Promise<void> {
+    await assertDescendant({ agentId: change.agentId }, "change");
+    if (change.modeId === undefined && change.featurePatch === undefined) return;
+    const { agent: caller, privilege: current } = await requireCaller();
+    if (current.isUnattended) return;
+    const target = await lookupLocalAgent(change.agentId);
+    if (!target) throw new AlpToolInputError(`Agent ${change.agentId} not found`);
+
+    const providerOptions = applyEffectiveOptionPatch(
+      target.provider,
+      target.providerOptions,
+      change.featurePatch,
+    );
+    if (change.modeId !== undefined) {
+      await assertTargetWithinCeiling(current, {
+        provider: target.provider,
+        cwd: target.cwd,
+        modeId: change.modeId,
+        providerOptions,
+        controls: target.controls,
+        availableModes: target.availableModes,
+      });
+      return;
+    }
     if (
-      !classifyAgent(existing).isUnattended &&
-      classifyAgent(existing, { providerOptions: mergedFeatures }).isUnattended
+      !classifyAgent(target).isUnattended &&
+      classifyAgent(target, { providerOptions }).isUnattended
     ) {
       throw new AlpToolInputError(
-        `Agent caller in mode '${formatModePrivilegeLabel(callerPrivilege)}' (${caller.provider}) cannot enable unattended options on '${existing.provider}'`,
+        `Agent caller in mode '${formatModePrivilegeLabel(current)}' (${caller.provider}) cannot enable unattended options on '${target.provider}'`,
       );
     }
   }
 
-  async function resolveScheduleConfig(
-    callerPrivilege: AgentModePrivilege,
-    provider: AgentProvider,
-    cwd: string,
-    modeId: string | undefined,
-    providerOptions: ProviderOptions | undefined,
-  ): Promise<{ modeId: string; providerOptions: ProviderOptions | undefined }> {
-    let resolvedModeId = modeId;
-    let resolvedOptions = providerOptions;
-    try {
-      const resolved = await providerSnapshotManager.resolveCreateConfig({
-        cwd,
+  async function assertRemoteModeChange(target: RemoteModeChange): Promise<void> {
+    if (!isUtracodeWorker(target.lineage.labels) && !(await callerIsBot())) return;
+    await assertDescendant(target.lineage, "change the mode of");
+    await assertChildWithinCeiling({
+      provider: target.provider,
+      cwd: target.cwd,
+      modeId: target.modeId,
+      availableModes: target.availableModes,
+      isRemote: true,
+    });
+  }
+
+  async function assertScheduleWithinCeiling(target: ScheduleCeilingTarget): Promise<void> {
+    if (!(await callerIsBot())) return;
+    const { privilege: current } = await requireCaller();
+    if (current.isUnattended) return;
+
+    // Resolve what a run resolves: it has no parent and is unattended, so an omitted mode becomes
+    // the provider's unattended one.
+    const { provider, cwd } = target;
+    const resolved = await providerSnapshotManager
+      .resolveCreateConfig({
         provider,
-        requestedMode: modeId,
-        providerOptions,
+        cwd,
+        requestedMode: target.modeId,
+        // COMPAT(featureValues): added in v0.15.0, remove after 2027-05-01.
+        providerOptions: foldFeatureValues(target).providerOptions,
         parent: null,
         unattended: true,
+      })
+      .catch((error: unknown) => {
+        throw new AlpToolInputError(error instanceof Error ? error.message : String(error));
       });
-      resolvedModeId = resolved.modeId;
-      resolvedOptions = resolved.providerOptions;
-    } catch (error) {
-      throw new AlpToolInputError(error instanceof Error ? error.message : String(error));
-    }
-    if (resolvedModeId === undefined) {
+    if (resolved.modeId === undefined) {
       throw new AlpToolInputError(
-        `Agent caller in constrained mode '${formatModePrivilegeLabel(callerPrivilege)}' (${callerPrivilege.provider}) cannot schedule '${provider}' without a classified mode within its ceiling; this requires the user or an unattended caller`,
+        `Agent caller in mode '${formatModePrivilegeLabel(current)}' (${current.provider}) cannot schedule '${provider}' without a mode within its ceiling; this requires the user or an unattended caller`,
       );
     }
-    return { modeId: resolvedModeId, providerOptions: resolvedOptions };
+    await assertTargetWithinCeiling(current, {
+      provider,
+      cwd,
+      modeId: resolved.modeId,
+      providerOptions: effectiveOptions(provider, resolved.providerOptions),
+    });
   }
 
-  async function assertWithinCeiling(target: CeilingTarget): Promise<void> {
-    if ("agentId" in target) {
-      await assertExistingAgentCeiling(target);
-      return;
+  async function assertChildWithinCeiling(target: ChildCeilingTarget): Promise<void> {
+    const { agent: caller, privilege: current } = await requireCaller();
+    if (current.isUnattended) return;
+
+    if (target.modeId === undefined && target.provider !== caller.provider) {
+      throw new AlpToolInputError(
+        `Pass an explicit mode in settings.modeId within the caller's mode ceiling when creating an agent on provider '${target.provider}' (caller is in '${formatModePrivilegeLabel(current)}' on '${caller.provider}'; providers without modes require the user or an unattended caller)`,
+      );
     }
-
-    const { agent: caller, privilege: callerPrivilege } = await requireCaller();
-    if (callerPrivilege.isUnattended) return;
-
-    const sameProvider = target.provider === caller.provider;
-    const cwd = target.cwd ?? caller.cwd;
-    let modeId = target.modeId;
-    const requestedOwn =
+    const requested =
       target.inheritedProviderOptions || target.providerOptions
         ? applyProviderOptionsPatch({
             options: target.inheritedProviderOptions,
             patch: target.providerOptions ?? {},
           })
         : undefined;
-    let providerOptions = requestedOwn;
-
-    if (target.resolveUnattended) {
-      ({ modeId, providerOptions } = await resolveScheduleConfig(
-        callerPrivilege,
-        target.provider,
-        cwd,
-        modeId,
-        requestedOwn,
-      ));
-    } else if (target.inheritFromSameProvider && modeId === undefined) {
-      if (!sameProvider) {
-        throw new AlpToolInputError(
-          `Pass an explicit mode in settings.modeId within the caller's mode ceiling when creating an agent on provider '${target.provider}' (caller is in '${formatModePrivilegeLabel(callerPrivilege)}' on '${caller.provider}'; providers without modes require the user or an unattended caller)`,
-        );
-      }
-      modeId = caller.modeId ?? undefined;
-    }
-
-    const resolvedOptions =
-      target.inheritFromSameProvider || target.resolveUnattended
-        ? effectiveOptions(target.provider, providerOptions)
-        : providerOptions;
-
-    assertAllowed(
-      callerPrivilege,
-      providerSnapshotManager.classifyMode({
+    await assertTargetWithinCeiling(
+      current,
+      {
         provider: target.provider,
-        cwd,
-        modeId: modeId ?? null,
-        providerOptions: resolvedOptions,
+        cwd: target.cwd ?? caller.cwd,
+        modeId: target.modeId ?? caller.modeId,
+        providerOptions: effectiveOptions(target.provider, requested),
         availableModes: target.availableModes,
-      }),
+      },
+      { isRemote: target.isRemote },
     );
   }
 
-  return { assertMutableLabels, isDescendant, assertLineage, assertWithinCeiling };
+  return {
+    assertMutableLabels,
+    isDescendant,
+    assertDescendant,
+    assertSelfWithinCeiling,
+    assertRemoteModeChange,
+    callerIsBot,
+    assertScheduleWithinCeiling,
+    assertChildWithinCeiling,
+  };
 }

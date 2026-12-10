@@ -23,6 +23,7 @@ export const BOT_PREAPPROVED_ALP_TOOLS: readonly string[] = [
   "get_agent_status",
   "get_agent_activity",
   "list_workspaces",
+  "inspect_workspace",
   "list_hosts",
   "list_providers",
   "list_models",

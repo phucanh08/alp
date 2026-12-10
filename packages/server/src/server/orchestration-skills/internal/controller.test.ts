@@ -360,6 +360,67 @@ describe("skills controller", () => {
     expect(await isInstalled(harness.targets, "alp-loop")).toBe(false);
   });
 
+  it("leaves current skills uninstalled at startup when only retired alp-loop exists", async () => {
+    await rm(path.join(harness.targets.sourceDir, "alp-loop"), { recursive: true });
+    const retired = path.join(harness.targets.claudeDir, "alp-loop");
+    await mkdir(retired, { recursive: true });
+    await writeFile(path.join(retired, "SKILL.md"), "loop-v1");
+
+    await harness.controller.autoUpdate();
+
+    expect(await installedEverywhere(harness.targets)).toEqual([[], ["alp-loop"], [], []]);
+    expect(await harness.controller.save({ mode: "all" })).toMatchObject({
+      confirmationRequired: { removals: ["alp-loop"] },
+    });
+  });
+
+  it("requires confirmation before removing retired alp-loop copies", async () => {
+    await harness.controller.install();
+    await writeUserFile(harness.targets, "alp-loop", "SKILL.md", "loop-v1");
+    await writeUserFile(harness.targets, "alp-loop", "notes/mine.md", "keep this");
+    await rm(path.join(harness.targets.sourceDir, "alp-loop"), { recursive: true });
+
+    await harness.controller.autoUpdate();
+    expect(await readUserFile(harness.targets, "alp-loop", "SKILL.md")).toEqual([
+      "loop-v1",
+      "loop-v1",
+      "loop-v1",
+      "loop-v1",
+    ]);
+
+    expect(await harness.controller.save({ mode: "all" })).toEqual({
+      state: "drift",
+      ops: [{ kind: "delete", name: "alp-loop" }],
+      available: ["alp", "alp-advisor"],
+      installed: BUNDLED_SKILLS,
+      selection: { mode: "all" },
+      confirmationRequired: { removals: ["alp-loop"] },
+    });
+    expect(await readUserFile(harness.targets, "alp-loop", "notes/mine.md")).toEqual([
+      "keep this",
+      "keep this",
+      "keep this",
+      "keep this",
+    ]);
+
+    expect(await harness.controller.save({ mode: "all", confirmedRemovals: ["alp-loop"] })).toEqual(
+      {
+        state: "up-to-date",
+        ops: [],
+        available: ["alp", "alp-advisor"],
+        installed: ["alp", "alp-advisor"],
+        selection: { mode: "all" },
+        confirmationRequired: null,
+      },
+    );
+    expect(await installedEverywhere(harness.targets)).toEqual([
+      ["alp", "alp-advisor"],
+      ["alp", "alp-advisor"],
+      [],
+      ["alp", "alp-advisor"],
+    ]);
+  });
+
   it("keeps the saved selection after uninstall so a later install restores it", async () => {
     await harness.controller.save({ mode: "custom", skills: ["alp"] });
 

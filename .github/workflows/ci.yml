@@ -401,9 +401,16 @@ jobs:
             src/server/file-observer \
             src/server/workspace-reconciliation-observation.test.ts \
             src/utils/checkout-git-identity.test.ts \
+            src/utils/watch-directory.test.ts \
             src/server/workspace-git-service.observation.test.ts \
             src/server/workspace-git-service.observation.integration.test.ts \
             --bail=1
+
+      - name: Verify Git process cleanup on macOS
+        run: |
+          npm run test:unit --workspace=@alp/server -- \
+            src/utils/run-git-command.posix.test.ts \
+            src/utils/run-git-command.windows-shell.test.ts --bail=1
 
       - name: Verify path casing on macOS
         run: |

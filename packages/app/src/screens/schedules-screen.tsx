@@ -32,6 +32,7 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { useAggregatedAgents } from "@/hooks/use-aggregated-agents";
 import { useProjects } from "@/hooks/use-projects";
 import {
@@ -91,6 +92,7 @@ export function SchedulesScreen(): ReactElement {
 }
 
 function SchedulesScreenContent(): ReactElement {
+  const isCompact = useIsCompactFormFactor();
   const { loadState, hostWarnings, isError, refetch } = useSchedules();
   const schedules = loadState.status === "loaded" ? loadState.data : EMPTY_SCHEDULES;
   const { agents } = useAggregatedAgents({ includeArchived: true });
@@ -249,12 +251,13 @@ function SchedulesScreenContent(): ReactElement {
     );
   }
 
+  const gutterStyle = isCompact ? styles.horizontalGutterCompact : styles.horizontalGutterWide;
   const filtersActive = statusFilter !== "all" || selectedHost !== ALL_HOSTS_OPTION_ID;
 
   return (
     <View style={styles.container}>
       <MenuHeader title="Schedules" />
-      <View style={styles.toolbar}>
+      <View style={[styles.toolbar, gutterStyle]}>
         <SegmentedControl
           value={tab}
           onValueChange={setTab}
@@ -289,7 +292,7 @@ function SchedulesScreenContent(): ReactElement {
         </View>
       </View>
       {tab === "yours" && searchOpen ? (
-        <View style={styles.searchRow}>
+        <View style={[styles.searchRow, gutterStyle]}>
           <SearchField
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -303,7 +306,7 @@ function SchedulesScreenContent(): ReactElement {
       ) : null}
       {tab === "templates" ? (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-          <View style={styles.listPadding}>
+          <View style={gutterStyle}>
             <ScheduleTemplatesGrid onPick={openTemplate} />
           </View>
         </ScrollView>
@@ -524,8 +527,12 @@ function SchedulesEmptyState({
   onCreate: () => void;
   onPickTemplate: (template: ScheduleTemplate) => void;
 }): ReactElement {
+  const isCompact = useIsCompactFormFactor();
   return (
-    <View style={styles.listPadding} testID="schedules-empty">
+    <View
+      style={isCompact ? styles.horizontalGutterCompact : styles.horizontalGutterWide}
+      testID="schedules-empty"
+    >
       <View style={styles.emptyHero}>
         <ThemedTimer size={48} strokeWidth={1.25} uniProps={mutedColorMapping} />
         <Text style={styles.emptyTitle}>No schedules yet.</Text>
@@ -547,8 +554,9 @@ function ScheduleHostWarningsBanner({
 }: {
   warnings: ScheduleHostWarning[];
 }): ReactElement {
+  const isCompact = useIsCompactFormFactor();
   return (
-    <View style={styles.listPadding}>
+    <View style={isCompact ? styles.horizontalGutterCompact : styles.horizontalGutterWide}>
       <View style={styles.errorsBanner} testID="schedules-host-errors">
         {warnings.map((warning) => (
           <Text key={warning.serverId} style={styles.errorsBannerText}>
@@ -572,13 +580,18 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[6],
     padding: theme.spacing[6],
   },
+  horizontalGutterCompact: {
+    paddingHorizontal: theme.spacing[3],
+  },
+  horizontalGutterWide: {
+    paddingHorizontal: theme.spacing[6],
+  },
   toolbar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     flexWrap: "wrap",
     gap: theme.spacing[3],
-    paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
     paddingTop: theme.spacing[4],
   },
   toolbarActions: {
@@ -587,7 +600,6 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[1],
   },
   searchRow: {
-    paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
     paddingTop: theme.spacing[3],
   },
   scroll: {
@@ -599,9 +611,6 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[3],
     paddingTop: theme.spacing[4],
     paddingBottom: theme.spacing[6],
-  },
-  listPadding: {
-    paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
   },
   errorsBanner: {
     borderWidth: 1,
