@@ -55,6 +55,7 @@ import type {
   AgentAttentionEvent,
   AgentManager,
   AgentMetricsSnapshot,
+  ManagedAgent,
 } from "./agent/agent-manager.js";
 import type { AgentStorage } from "./agent/agent-storage.js";
 import type { DownloadTokenStore } from "./file-download/token-store.js";
@@ -3755,9 +3756,26 @@ export class VoiceAssistantWebSocketServer {
     };
   }
 
+  /** Also for an agent that is not loaded: one that cannot be reopened has an error to report. */
+  private async workspaceOfAgent(agentId: string): Promise<string | undefined> {
+    const live = this.agentManager.getAgent(agentId);
+    return live ? live.workspaceId : (await this.agentStorage.get(agentId))?.workspaceId;
+  }
+
+  private async wantsAgentAttention(
+    session: Session,
+    ws: WebSocketLike,
+    agent: ManagedAgent | null,
+  ): Promise<boolean> {
+    if (session.delivery.isModern(ws))
+      return session.wantsSourceEvent(ws, "agent_attention_required");
+    return agent !== null && (await session.subscribesToAgent(agent, ws));
+  }
+
   private async broadcastAgentAttention(params: AgentAttentionEvent): Promise<void> {
     const agent = this.agentManager.getAgent(params.agentId);
-    if (!agent?.workspaceId) {
+    const workspaceId = await this.workspaceOfAgent(params.agentId);
+    if (!workspaceId) {
       return;
     }
     const clientEntries: Array<{
@@ -3766,12 +3784,7 @@ export class VoiceAssistantWebSocketServer {
     }> = [];
 
     for (const [ws, connection] of this.sessions) {
-      if (
-        connection.session.delivery.isModern(ws)
-          ? !connection.session.wantsSourceEvent(ws, "agent_attention_required")
-          : !(await connection.session.subscribesToAgent(agent, ws))
-      )
-        continue;
+      if (!(await this.wantsAgentAttention(connection.session, ws, agent))) continue;
       clientEntries.push({
         ws,
         state: this.getClientActivityState(connection.session, ws),
@@ -3790,10 +3803,10 @@ export class VoiceAssistantWebSocketServer {
     const notification = buildAgentAttentionNotificationPayload({
       reason: params.reason,
       serverId: this.serverId,
-      workspaceId: agent.workspaceId,
+      workspaceId,
       agentId: params.agentId,
       assistantMessage,
-      permissionRequest: findLatestPermissionRequest(agent.pendingPermissions),
+      permissionRequest: agent ? findLatestPermissionRequest(agent.pendingPermissions) : null,
     });
 
     const plan = this.planOncePerUnreadFinish(

@@ -10226,7 +10226,10 @@ export class Session {
     }
   }
 
+  /** Before a person's message is sent or queued. */
   private async prepareAgentMessage(agentId: string, text: string): Promise<void> {
+    // A command may run beside the turn without prompting the agent.
+    if (!parseSlashInvocation(text)) this.agentManager.notePersonPrompt(agentId, text);
     await ensureAgentLoaded(agentId, {
       agentManager: this.agentManager,
       agentStorage: this.agentStorage,

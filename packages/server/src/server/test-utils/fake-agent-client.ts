@@ -120,7 +120,9 @@ interface FakeAgentSessionOptions {
   onStartTurn?: (prompt: AgentPromptInput, config: AgentSessionConfig) => void;
   beforeTurnComplete?: (prompt: AgentPromptInput) => Promise<void>;
   /** Fail the turn right after it started, as a provider does when the account is limited. */
-  turnFailure?: (prompt: AgentPromptInput) => TurnFailure | undefined;
+  turnFailure?: (
+    prompt: AgentPromptInput,
+  ) => TurnFailure | undefined | Promise<TurnFailure | undefined>;
   steerActiveTurn?: AgentSession["steerActiveTurn"];
   onInterrupt?: () => void;
   beforeSetMode?: (modeId: string) => Promise<void>;
@@ -134,7 +136,9 @@ export interface TestAgentClientOptions {
   onStartTurn?: (prompt: AgentPromptInput, config: AgentSessionConfig) => void;
   beforeTurnComplete?: (prompt: AgentPromptInput) => Promise<void>;
   /** Fail the turn right after it started, as a provider does when the account is limited. */
-  turnFailure?: (prompt: AgentPromptInput) => TurnFailure | undefined;
+  turnFailure?: (
+    prompt: AgentPromptInput,
+  ) => TurnFailure | undefined | Promise<TurnFailure | undefined>;
   steerActiveTurn?: AgentSession["steerActiveTurn"];
   onInterrupt?: () => void;
   beforeSetMode?: (modeId: string) => Promise<void>;
@@ -865,7 +869,7 @@ class FakeAgentSession implements AgentSession {
       await this.appendHistoryEvent(turnStarted);
       this.notifySubscribers(turnStarted);
 
-      const failure = this.turnFailure?.(prompt);
+      const failure = await this.turnFailure?.(prompt);
       if (failure) {
         await this.emitEvent({ type: "turn_failed", provider: this.providerName, ...failure });
         return;

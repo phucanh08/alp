@@ -35,4 +35,4 @@ Request: "nếu main đang chạy mà bị limit thì khi hết limit phải t�
 - [x] Protocol fields, app UI, locales
 - [x] End-to-end on an isolated daemon, screenshots
 - [x] Docs
-- [ ] Review
+- [x] Review, two rounds

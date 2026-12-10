@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -24,6 +24,9 @@ describe("usage limit resume", () => {
   let prompts: Array<{ prompt: string; config: AgentSessionConfig }>;
   /** Runs when a saved session is reopened, before it opens. */
   let onReopen: (() => Promise<void>) | undefined;
+  /** Holds every turn right after it started. */
+  let holdTurn: Promise<void> | undefined;
+  let pushes: string[];
   const now = () => Date.now() + offset;
 
   const boot = () =>
@@ -32,6 +35,10 @@ describe("usage limit resume", () => {
       staticDir: path.join(root, "static"),
       cleanup: false,
       mcpEnabled: true,
+      pushNotificationSender: {
+        send: async (_payload, event) =>
+          void pushes.push(event.kind === "agent" ? event.reason : event.kind),
+      },
       usageLimitClock: {
         now,
         setTimer: (delayMs, callback) => {
@@ -46,10 +53,12 @@ describe("usage limit resume", () => {
             prompt: typeof prompt === "string" ? prompt : JSON.stringify(prompt),
             config: { ...config },
           }),
-        turnFailure: () =>
-          limitedUntil !== null && now() < limitedUntil
+        turnFailure: async () => {
+          await holdTurn;
+          return limitedUntil !== null && now() < limitedUntil
             ? { error: LIMIT_TEXT, usageLimit: { resetsAt: new Date(limitedUntil).toISOString() } }
-            : undefined,
+            : undefined;
+        },
       }),
     });
 
@@ -59,6 +68,8 @@ describe("usage limit resume", () => {
     limitedUntil = null;
     prompts = [];
     onReopen = undefined;
+    holdTurn = undefined;
+    pushes = [];
     ctx = await boot();
   });
   afterEach(async () => {
@@ -171,7 +182,7 @@ describe("usage limit resume", () => {
     }
   }
 
-  test.each(["Cancel", "Stop", "kill_agent"])(
+  test.each(["Cancel", "Stop", "kill_agent", "A new prompt"])(
     "%s counts while the session is being reopened for the continuation",
     async (action) => {
       const main = await createMain();
@@ -196,6 +207,7 @@ describe("usage limit resume", () => {
         },
         Stop: () => ctx.client.cancelAgent(main.id),
         kill_agent: () => callAs(other.id, "kill_agent", { agentId: main.id }),
+        "A new prompt": () => ctx.client.sendMessage(main.id, "Do this instead"),
       };
       const ended = actions[action]!();
       await expect.poll(async () => (await snapshot(main.id)).waitingOn ?? 0).toBe(0);
@@ -203,6 +215,7 @@ describe("usage limit resume", () => {
       await ended;
       await quiet();
       expect(continuations()).toEqual([]);
+      expect(noticesTo("Do this instead")).toHaveLength(action === "A new prompt" ? 1 : 0);
     },
     60_000,
   );
@@ -225,6 +238,21 @@ describe("usage limit resume", () => {
       .toMatchObject({ requiresAttention: true, attentionReason: "error" });
     expect((await snapshot(main.id)).waitingOn ?? 0).toBe(0);
     expect(continuations()).toEqual([]);
+    await expect.poll(() => pushes).toEqual(["error"]);
+  }, 60_000);
+
+  test("killing a continuation that has just started leaves nothing to repeat", async () => {
+    const main = await createMain();
+    const other = await createMain("Other");
+    await runIntoLimit(main.id);
+    let release = () => {};
+    holdTurn = new Promise<void>((resolve) => (release = resolve));
+    passReset();
+    await expect.poll(() => continuations().length, { timeout: 10_000 }).toBe(1);
+    await callAs(other.id, "kill_agent", { agentId: main.id });
+    const saved = path.join(ctx.daemon.alpHome, "usage-limit-resumes.json");
+    await expect.poll(async () => JSON.parse(await readFile(saved, "utf8"))).toEqual([]);
+    release();
   }, 60_000);
 
   const noticesTo = (text: string) => prompts.filter(({ prompt }) => prompt.includes(text));

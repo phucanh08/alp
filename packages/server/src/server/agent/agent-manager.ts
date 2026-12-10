@@ -2247,11 +2247,20 @@ export class AgentManager {
     this.onStop((agentId) => turns.stopped(agentId));
   }
 
-  /** Stop on an agent that only waits for its usage limit: there is no turn to interrupt. */
+  /**
+   * A person's prompt arrived. It replaces a continuation after a usage limit that is still
+   * waiting for the session to open, which this prompt would otherwise line up behind.
+   */
+  notePersonPrompt(agentId: string, text: string): void {
+    this.usageLimitTurns?.promptAccepted(agentId, text);
+  }
+
+  /** Stop or close an agent for good. Returns whether it was waiting for its usage limit. */
   stopUsageLimitWait(agentId: string): boolean {
-    if (!this.usageLimitTurns?.isWaiting(agentId)) return false;
-    this.usageLimitTurns.stopped(agentId);
-    return true;
+    const waiting = this.usageLimitTurns?.isWaiting(agentId) ?? false;
+    // A continuation that is running counts too: closing its session ends it without an event.
+    this.usageLimitTurns?.stopped(agentId);
+    return waiting;
   }
 
   /** The agent will not continue after its usage limit, so its failure needs the user after all. */
