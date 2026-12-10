@@ -288,6 +288,12 @@ function parseHeldToolCallMs(prompt: AgentPromptInput): number | null {
   return Number.isSafeInteger(holdMs) ? Math.min(holdMs, MAX_HELD_TOOL_CALL_MS) : null;
 }
 
+// A turn the account's usage limit ends, with the reset this far away.
+function parseUsageLimitMs(prompt: AgentPromptInput): number | null {
+  const match = /hit a usage limit that resets in (\d+)ms/i.exec(promptToText(prompt));
+  return match ? Number(match[1]) : null;
+}
+
 // A turn that starts a shell command in the background and ends. The command stays in the
 // agent's background work for the given time, so the agent is waiting with no turn running.
 function parseBackgroundShellMs(prompt: AgentPromptInput): number | null {
@@ -972,9 +978,15 @@ export class MockLoadTestAgentSession implements AgentSession {
     const steeringReplayShape = parseSteeringReplayShape(prompt);
     const heldToolCallMs = parseHeldToolCallMs(prompt);
     const backgroundShellMs = parseBackgroundShellMs(prompt);
+    const usageLimitMs = parseUsageLimitMs(prompt);
     const scheduleTurn = () => {
       if (shouldEmitTurnFailure(prompt)) {
         this.scheduleFailedTurn(turn);
+      } else if (usageLimitMs !== null) {
+        this.scheduleFailedTurn(turn, {
+          error: "You've hit your usage limit.",
+          usageLimit: { resetsAt: new Date(Date.now() + usageLimitMs).toISOString() },
+        });
       } else if (promptToText(prompt) === "Stream separate Thinking paragraphs.") {
         this.emitTurnStarted(turn);
         this.emitTimeline(turn.turnId, { type: "reasoning", text: "Diagnostic first paragraph." });
@@ -1287,7 +1299,12 @@ export class MockLoadTestAgentSession implements AgentSession {
     turn.timer.unref?.();
   }
 
-  private scheduleFailedTurn(turn: ActiveTurn): void {
+  private scheduleFailedTurn(
+    turn: ActiveTurn,
+    failure: Pick<Extract<AgentStreamEvent, { type: "turn_failed" }>, "error" | "usageLimit"> = {
+      error: "Requested mock provider failure",
+    },
+  ): void {
     turn.timer = setTimeout(() => {
       if (this.activeTurn !== turn) {
         return;
@@ -1299,7 +1316,7 @@ export class MockLoadTestAgentSession implements AgentSession {
         type: "turn_failed",
         provider: this.provider,
         turnId: turn.turnId,
-        error: "Requested mock provider failure",
+        ...failure,
       });
       turn.resolve({
         sessionId: this.id,

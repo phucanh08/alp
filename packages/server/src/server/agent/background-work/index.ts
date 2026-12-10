@@ -12,12 +12,14 @@ export interface AgentBackgroundWorkInput {
 
 export interface AgentBackgroundWorkItem extends AgentBackgroundWorkInput {
   startedAt: string;
+  /** When the agent continues by itself. Only for a usage limit wait. */
+  resumesAt?: string;
   stopToken?: string;
 }
 
 export interface DaemonBackgroundWorkKey {
   agentId: string;
-  namespace: "heartbeat" | "change-request-watch";
+  namespace: "heartbeat" | "change-request-watch" | "usage-limit";
   id: string;
 }
 
@@ -26,6 +28,7 @@ export interface DaemonBackgroundWorkInput extends DaemonBackgroundWorkKey {
   description: string | null;
   startedAt: string;
   countsAsRunning?: boolean;
+  resumesAt?: string;
   stop: () => Promise<void>;
 }
 
@@ -102,6 +105,7 @@ export class AgentBackgroundWorkStore {
       description,
       startedAt,
       countsAsRunning = true,
+      resumesAt,
       stop,
     } = input;
     const id = daemonItemId(input);
@@ -112,6 +116,7 @@ export class AgentBackgroundWorkStore {
       kind,
       description,
       startedAt,
+      ...(resumesAt ? { resumesAt } : {}),
       canStop: true,
       stopToken: previous?.item.stopToken ?? randomUUID(),
     };
@@ -162,14 +167,17 @@ export class AgentBackgroundWorkStore {
     const count = (items?.length ?? 0) + (daemonItems?.size ?? 0);
     let runningCount = items?.length ?? 0;
     let heartbeatCount = 0;
+    let usageLimitResumesAt: string | undefined;
     for (const work of daemonItems?.values() ?? []) {
       if (work.countsAsRunning) runningCount++;
       if (work.namespace === "heartbeat") heartbeatCount++;
+      if (work.namespace === "usage-limit") usageLimitResumesAt = work.item.resumesAt;
     }
     return {
       count,
       ...(runningCount === count ? {} : { runningCount }),
       ...(heartbeatCount > 0 ? { heartbeatCount } : {}),
+      ...(usageLimitResumesAt ? { usageLimitResumesAt } : {}),
     };
   }
 
@@ -194,7 +202,8 @@ function sameItems(
         item.command === other.command &&
         item.canStop === other.canStop &&
         item.stopToken === other.stopToken &&
-        item.startedAt === other.startedAt
+        item.startedAt === other.startedAt &&
+        item.resumesAt === other.resumesAt
       );
     })
   );

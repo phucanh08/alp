@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  AgentBackgroundWorkSummarySchema,
   ServerInfoStatusPayloadSchema,
   SessionEventSubscriptionSchema,
   SessionInboundMessageSchema,
@@ -59,6 +60,21 @@ describe("agent background work protocol", () => {
       payload: { agentId: "agent-1", items: [ITEM, withCommand] },
     });
     expect(parsed).toMatchObject({ payload: { items: [ITEM, withCommand] } });
+  });
+
+  test("a usage limit wait names when the agent continues, in the item and the summary", () => {
+    const resumesAt = "2026-12-10T09:01:00.000Z";
+    const wait = { ...ITEM, kind: "usage-limit", resumesAt };
+    expect(
+      SessionOutboundMessageSchema.parse({
+        type: "agent.background_work.update",
+        payload: { agentId: "agent-1", items: [ITEM, wait] },
+      }),
+    ).toMatchObject({ payload: { items: [ITEM, wait] } });
+    expect(
+      AgentBackgroundWorkSummarySchema.parse({ count: 1, usageLimitResumesAt: resumesAt }),
+    ).toEqual({ count: 1, usageLimitResumesAt: resumesAt });
+    expect(AgentBackgroundWorkSummarySchema.parse({ count: 1 })).toEqual({ count: 1 });
   });
 
   test("is a subscribable event", () => {

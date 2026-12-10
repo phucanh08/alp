@@ -1,0 +1,243 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { deriveAgentStateBucket } from "@alp/protocol/agent-state-bucket";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import type { AgentPromptInput, AgentSessionConfig } from "../agent/agent-sdk-types.js";
+import { readLocalCredential } from "../local-credential.js";
+import { createDaemonTestContext, type DaemonTestContext } from "../test-utils/index.js";
+import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
+
+const HOUR = 60 * 60_000;
+const LIMIT_TEXT = "You've hit your 5-hour limit · resets 3:50am (Asia/Saigon)";
+const RESET_MESSAGE = "The usage limit that ended your last turn has reset.";
+
+/** An isolated daemon whose provider account can run into a limit, and whose wait clock jumps. */
+describe("usage limit resume", () => {
+  let root: string;
+  let ctx: DaemonTestContext;
+  let offset: number;
+  /** The account is limited until this time on the daemon's clock. */
+  let limitedUntil: number | null;
+  let prompts: Array<{ prompt: string; config: AgentSessionConfig }>;
+  const now = () => Date.now() + offset;
+
+  const boot = () =>
+    createDaemonTestContext({
+      alpHomeRoot: root,
+      staticDir: path.join(root, "static"),
+      cleanup: false,
+      mcpEnabled: true,
+      usageLimitClock: {
+        now,
+        setTimer: (delayMs, callback) => {
+          const timer = setTimeout(callback, Math.min(delayMs, 20));
+          return () => clearTimeout(timer);
+        },
+      },
+      agentClients: createTestAgentClients({
+        onStartTurn: (prompt: AgentPromptInput, config) =>
+          prompts.push({
+            prompt: typeof prompt === "string" ? prompt : JSON.stringify(prompt),
+            config: { ...config },
+          }),
+        turnFailure: () =>
+          limitedUntil !== null && now() < limitedUntil
+            ? { error: LIMIT_TEXT, usageLimit: { resetsAt: new Date(limitedUntil).toISOString() } }
+            : undefined,
+      }),
+    });
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "usage-limit-resume-"));
+    offset = 0;
+    limitedUntil = null;
+    prompts = [];
+    ctx = await boot();
+  });
+  afterEach(async () => {
+    await ctx.cleanup();
+    await rm(root, { recursive: true, force: true });
+  }, 60_000);
+
+  const continuations = () => prompts.filter(({ prompt }) => prompt.includes(RESET_MESSAGE));
+  const createMain = (title = "Main") =>
+    ctx.client.createAgent({
+      provider: "claude",
+      cwd: root,
+      title,
+      modeId: "bypassPermissions",
+      model: "sonnet",
+    });
+  const snapshot = async (agentId: string) => (await ctx.client.fetchAgent(agentId))!.agent;
+
+  async function runIntoLimit(agentId: string, prompt = "Build the report"): Promise<void> {
+    limitedUntil = now() + 2 * HOUR;
+    await ctx.client.sendMessage(agentId, prompt);
+    await expect
+      .poll(async () => (await snapshot(agentId)).backgroundWork?.usageLimitResumesAt)
+      .toBe(new Date(limitedUntil + 60_000).toISOString());
+  }
+  const passReset = () => {
+    offset += 2 * HOUR + 61_000;
+  };
+  /** Longer than the message queue's two-second quiet window. */
+  const quiet = () => new Promise((resolve) => setTimeout(resolve, 3_000));
+
+  test("a limited agent continues in its own session after the reset, across a restart", async () => {
+    const main = await createMain();
+    await runIntoLimit(main.id);
+    const limited = await snapshot(main.id);
+    const sessionId = limited.persistence?.sessionId;
+    expect(limited).toMatchObject({ status: "error", waitingOn: 1, requiresAttention: false });
+    expect(deriveAgentStateBucket({ ...limited, pendingPermissionCount: 0 })).toBe("waiting");
+
+    await ctx.cleanup();
+    passReset();
+    ctx = await boot();
+
+    await expect.poll(() => continuations().length, { timeout: 10_000 }).toBe(1);
+    await expect.poll(async () => (await snapshot(main.id)).status).toBe("idle");
+    const finished = await snapshot(main.id);
+    expect(finished.persistence?.sessionId).toBe(sessionId);
+    expect(finished.waitingOn ?? 0).toBe(0);
+    expect(finished).toMatchObject({ requiresAttention: true, attentionReason: "finished" });
+    expect(continuations()[0]!.config).toMatchObject({
+      modeId: "bypassPermissions",
+      model: "sonnet",
+    });
+    const timeline = await ctx.client.fetchAgentTimeline(main.id, { limit: 50 });
+    expect(
+      timeline.entries.filter(
+        ({ item }) => item.type === "tool_call" && item.name === "usage_limit_reset",
+      ),
+    ).toHaveLength(1);
+    await quiet();
+    expect(continuations()).toHaveLength(1);
+  }, 60_000);
+
+  test("Cancel, Stop, archive and delete each end the wait", async () => {
+    const [canceled, stopped, archived, deleted] = await Promise.all(
+      ["Canceled", "Stopped", "Archived", "Deleted"].map(createMain),
+    );
+    for (const agent of [canceled, stopped, archived, deleted]) await runIntoLimit(agent!.id);
+
+    const [item] = await ctx.client.listAgentBackgroundWork(canceled!.id);
+    expect(item).toMatchObject({ kind: "usage-limit", canStop: true });
+    await ctx.client.stopAgentBackgroundWork(canceled!.id, item!);
+    await ctx.client.cancelAgent(stopped!.id);
+    await ctx.client.archiveAgent(archived!.id);
+    await ctx.client.deleteAgent(deleted!.id);
+    for (const agent of [canceled, stopped])
+      await expect.poll(async () => (await snapshot(agent!.id)).waitingOn ?? 0).toBe(0);
+
+    passReset();
+    await quiet();
+    expect(continuations()).toEqual([]);
+  }, 60_000);
+
+  test("a new prompt ends the wait", async () => {
+    const main = await createMain();
+    await runIntoLimit(main.id);
+    limitedUntil = null;
+    await ctx.client.sendMessage(main.id, "Never mind, say hello");
+    await expect.poll(async () => (await snapshot(main.id)).status).toBe("idle");
+    passReset();
+    await quiet();
+    expect(continuations()).toEqual([]);
+  }, 60_000);
+
+  async function callAs(agentId: string, name: string, args: Record<string, unknown>) {
+    const token = readLocalCredential(ctx.daemon.alpHome);
+    const client = new Client({ name: "usage-limit-test", version: "1" });
+    await client.connect(
+      new StreamableHTTPClientTransport(
+        new URL(`http://127.0.0.1:${ctx.daemon.port}/mcp/agents?callerAgentId=${agentId}`),
+        { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
+      ),
+    );
+    try {
+      return await client.callTool({ name, arguments: args });
+    } finally {
+      await client.close();
+    }
+  }
+  const noticesTo = (text: string) => prompts.filter(({ prompt }) => prompt.includes(text));
+
+  test("an agent that asked it for work hears of the limit once, then of the real result, across a restart", async () => {
+    const asker = await createMain("Asker");
+    const main = await createMain();
+    limitedUntil = now() + 2 * HOUR;
+    await callAs(asker.id, "send_agent_prompt", {
+      agentId: main.id,
+      prompt: "Build the report",
+      background: true,
+      notifyOnFinish: true,
+    });
+    await expect.poll(async () => (await snapshot(main.id)).waitingOn, { timeout: 10_000 }).toBe(1);
+    // The asker's own account is fine, so it can read the notice.
+    const resetAt = limitedUntil;
+    limitedUntil = null;
+    await expect.poll(() => noticesTo("hit its usage limit").length, { timeout: 10_000 }).toBe(1);
+    expect(noticesTo("hit its usage limit")[0]!.prompt).toContain(
+      `continues this work by itself at ${new Date(resetAt + 60_000).toISOString()}`,
+    );
+    expect(noticesTo(`(Main) finished`)).toEqual([]);
+    expect(noticesTo(`(Main) errored`)).toEqual([]);
+
+    await expect.poll(async () => (await snapshot(asker.id)).status).toBe("idle");
+    await ctx.cleanup();
+    ctx = await boot();
+    await quiet();
+    expect(noticesTo("hit its usage limit")).toHaveLength(1);
+
+    passReset();
+    await expect.poll(() => noticesTo(`(Main) finished`).length, { timeout: 15_000 }).toBe(1);
+    expect(continuations()).toHaveLength(1);
+    expect(noticesTo("hit its usage limit")).toHaveLength(1);
+    expect(noticesTo(`(Main) errored`)).toEqual([]);
+  }, 60_000);
+
+  test("canceling the wait tells that agent the work failed", async () => {
+    const asker = await createMain("Asker");
+    const main = await createMain();
+    limitedUntil = now() + 2 * HOUR;
+    await callAs(asker.id, "send_agent_prompt", {
+      agentId: main.id,
+      prompt: "Build the report",
+      background: true,
+      notifyOnFinish: true,
+    });
+    await expect.poll(async () => (await snapshot(main.id)).waitingOn, { timeout: 10_000 }).toBe(1);
+    limitedUntil = null;
+    await expect.poll(() => noticesTo("hit its usage limit").length, { timeout: 10_000 }).toBe(1);
+    const [item] = await ctx.client.listAgentBackgroundWork(main.id);
+    await ctx.client.stopAgentBackgroundWork(main.id, item!);
+    await expect.poll(() => noticesTo(`(Main) errored`).length, { timeout: 10_000 }).toBe(1);
+  }, 60_000);
+
+  test("a subagent that hits the limit fails for its creator and does not resume", async () => {
+    const main = await createMain();
+    limitedUntil = now() + 2 * HOUR;
+    const created = await callAs(main.id, "create_agent", {
+      title: "Child",
+      provider: "claude/sonnet",
+      initialPrompt: "Build a part",
+      background: true,
+      notifyOnFinish: true,
+    });
+    expect(created.isError ?? false, JSON.stringify(created)).toBe(false);
+    const { agentId: childId } = created.structuredContent as { agentId: string };
+    await expect
+      .poll(async () => (await snapshot(childId)).status, { timeout: 10_000 })
+      .toBe("error");
+    expect((await snapshot(childId)).waitingOn ?? 0).toBe(0);
+    limitedUntil = null;
+    await expect.poll(() => noticesTo("(Child) errored").length, { timeout: 10_000 }).toBe(1);
+    passReset();
+    await quiet();
+    expect(continuations()).toEqual([]);
+  }, 60_000);
+});

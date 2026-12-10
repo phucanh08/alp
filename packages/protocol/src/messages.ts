@@ -1049,6 +1049,11 @@ export const AgentBackgroundWorkSummarySchema = z.object({
    * Omitted when there are none, and by daemons that predate it.
    */
   heartbeatCount: z.number().int().nonnegative().optional(),
+  /**
+   * The agent's turn hit a usage limit and it continues by itself at this time. Omitted when it
+   * is not waiting for one, and by daemons that predate it.
+   */
+  usageLimitResumesAt: z.string().optional(),
 });
 
 export type AgentBackgroundWorkSummary = z.infer<typeof AgentBackgroundWorkSummarySchema>;
@@ -5960,12 +5965,14 @@ export const ProviderSubagentListResponseMessageSchema = z.object({
 
 export const AgentBackgroundWorkItemSchema = z.object({
   id: z.string(),
-  // Open string: known kinds include "shell" and "monitor".
+  // Open string: known kinds include "shell", "monitor" and "usage-limit".
   // Clients treat unknown values as "other".
   kind: z.string(),
   description: z.string().nullable(),
   command: z.string().optional(),
   startedAt: z.string(),
+  // Set on "usage-limit": when the agent continues by itself.
+  resumesAt: z.string().optional(),
   canStop: z.boolean().optional(),
   stopToken: z.string().optional(),
 });

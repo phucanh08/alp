@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { backgroundWorkCount, backgroundWorkText, listedBackgroundWork } from "./presentation";
+import {
+  backgroundWorkCount,
+  backgroundWorkText,
+  listedBackgroundWork,
+  splitUsageLimitWait,
+} from "./presentation";
 
 test("shows descriptions and commands once, with useful fallbacks", () => {
   expect(
@@ -42,4 +47,24 @@ test("before the list arrives, counts only work that cannot be a heartbeat", () 
 test("keeps the pill, and so Retry, when the list fails to load", () => {
   const summary = { count: 1, runningCount: 0 };
   expect(backgroundWorkCount({ listed: null, status: "error", summary })).toBe(1);
+});
+
+test("names when a limited agent continues and counts its other work apart", () => {
+  const resumesAt = "2026-12-10T09:01:00.000Z";
+  const limit = { kind: "usage-limit", resumesAt };
+  const summary = { count: 2, usageLimitResumesAt: resumesAt };
+  expect(splitUsageLimitWait({ listed: [limit, watch], count: 2, summary })).toEqual({
+    resumesAt,
+    otherCount: 1,
+  });
+  // Before the list arrives the agent's own summary has the time.
+  expect(splitUsageLimitWait({ listed: null, count: 2, summary })).toEqual({
+    resumesAt,
+    otherCount: 1,
+  });
+  // The list is newer than a summary that still names the wait.
+  expect(splitUsageLimitWait({ listed: [watch], count: 1, summary })).toEqual({
+    resumesAt: null,
+    otherCount: 1,
+  });
 });

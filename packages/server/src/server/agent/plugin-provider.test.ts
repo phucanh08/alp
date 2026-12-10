@@ -670,6 +670,21 @@ test("plugin rewind discards child outcomes from the withdrawn branch", async ()
   );
 });
 
+test("a plugin provider can report that a usage limit failed its turn", async () => {
+  await withPluginRewindSession({}, async (session, harness) => {
+    const events: AgentStreamEvent[] = [];
+    session.subscribe((event) => events.push(event));
+    const { sessionId } = harness.inputs.find((input) => input.type === "session.open")!;
+    const turn = { type: "session.turn", sessionId, turnId: "limited" } as const;
+    harness.emit({ ...turn, state: "started" });
+    const usageLimit = { resetsAt: "2026-12-11T08:56:00.000Z" };
+    harness.emit({ ...turn, state: "failed", error: { message: "Limit reached", usageLimit } });
+    await expect
+      .poll(() => eventsOfType(events, "turn_failed"))
+      .toMatchObject([{ error: "Limit reached", usageLimit }]);
+  });
+});
+
 test("combined plugin rewind replays the retained native branch", async () => {
   await withPluginRewindSession({}, async (session) => {
     await session.revertBoth!({ messageId: "user-B" });

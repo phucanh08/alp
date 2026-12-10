@@ -105,6 +105,11 @@ interface Deferred<T> {
   reject: (err: unknown) => void;
 }
 
+type TurnFailure = Pick<
+  Extract<AgentStreamEvent, { type: "turn_failed" }>,
+  "error" | "code" | "usageLimit"
+>;
+
 interface FakeAgentSessionOptions {
   providerName: string;
   config: AgentSessionConfig;
@@ -114,6 +119,8 @@ interface FakeAgentSessionOptions {
   closeSession?: () => Promise<void>;
   onStartTurn?: (prompt: AgentPromptInput, config: AgentSessionConfig) => void;
   beforeTurnComplete?: (prompt: AgentPromptInput) => Promise<void>;
+  /** Fail the turn right after it started, as a provider does when the account is limited. */
+  turnFailure?: (prompt: AgentPromptInput) => TurnFailure | undefined;
   steerActiveTurn?: AgentSession["steerActiveTurn"];
   onInterrupt?: () => void;
   beforeSetMode?: (modeId: string) => Promise<void>;
@@ -126,6 +133,8 @@ export interface TestAgentClientOptions {
   closeSession?: () => Promise<void>;
   onStartTurn?: (prompt: AgentPromptInput, config: AgentSessionConfig) => void;
   beforeTurnComplete?: (prompt: AgentPromptInput) => Promise<void>;
+  /** Fail the turn right after it started, as a provider does when the account is limited. */
+  turnFailure?: (prompt: AgentPromptInput) => TurnFailure | undefined;
   steerActiveTurn?: AgentSession["steerActiveTurn"];
   onInterrupt?: () => void;
   beforeSetMode?: (modeId: string) => Promise<void>;
@@ -407,6 +416,7 @@ class FakeAgentSession implements AgentSession {
   private readonly closeSession: (() => Promise<void>) | undefined;
   private readonly onStartTurn: TestAgentClientOptions["onStartTurn"];
   private readonly beforeTurnComplete: ((prompt: AgentPromptInput) => Promise<void>) | undefined;
+  private readonly turnFailure: TestAgentClientOptions["turnFailure"];
   private readonly historyEvents: readonly AgentStreamEvent[] | undefined;
 
   constructor(options: FakeAgentSessionOptions) {
@@ -424,6 +434,7 @@ class FakeAgentSession implements AgentSession {
     this.closeSession = options.closeSession;
     this.onStartTurn = options.onStartTurn;
     this.beforeTurnComplete = options.beforeTurnComplete;
+    this.turnFailure = options.turnFailure;
     this.historyEvents = options.historyEvents;
     this.historyPath = path.join(
       tmpdir(),
@@ -853,6 +864,12 @@ class FakeAgentSession implements AgentSession {
       };
       await this.appendHistoryEvent(turnStarted);
       this.notifySubscribers(turnStarted);
+
+      const failure = this.turnFailure?.(prompt);
+      if (failure) {
+        await this.emitEvent({ type: "turn_failed", provider: this.providerName, ...failure });
+        return;
+      }
 
       if (textPrompt === "Emit a provider child") {
         const child: AgentStreamEvent = {
@@ -1348,6 +1365,7 @@ class FakeAgentClient implements AgentClient {
       closeSession: this.options.closeSession,
       onStartTurn: this.options.onStartTurn,
       beforeTurnComplete: this.options.beforeTurnComplete,
+      turnFailure: this.options.turnFailure,
       steerActiveTurn: this.options.steerActiveTurn,
       onInterrupt: this.options.onInterrupt,
       beforeSetMode: this.options.beforeSetMode,
@@ -1379,6 +1397,7 @@ class FakeAgentClient implements AgentClient {
       closeSession: this.options.closeSession,
       onStartTurn: this.options.onStartTurn,
       beforeTurnComplete: this.options.beforeTurnComplete,
+      turnFailure: this.options.turnFailure,
       steerActiveTurn: this.options.steerActiveTurn,
       onInterrupt: this.options.onInterrupt,
       beforeSetMode: this.options.beforeSetMode,

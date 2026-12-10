@@ -448,6 +448,9 @@ export const en = {
       shell: "Shell",
       monitor: "Monitor",
       other: "Other work",
+      usageLimitPill: "Usage limit · continues {{time}}",
+      usageLimit: "Usage limit reached",
+      continuesAt: "Continues by itself at {{time}}",
     },
     todo: {
       title: "Tasks",

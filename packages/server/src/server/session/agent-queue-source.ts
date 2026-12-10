@@ -12,8 +12,16 @@ export type AgentQueueBackend = MemoryCollectionBackend<
   { held: boolean }
 >;
 
+/**
+ * The daemon's own continuation is not in the queue clients see. Its wait is background work with
+ * its own Cancel, and clients reject a sender kind they do not know.
+ */
+function isListed(record: PersistedQueuedMessage): boolean {
+  return record.source?.kind !== "usage-limit-reset";
+}
+
 function toQueuedMessageSender(source: PersistedQueuedMessage["source"]): QueuedMessageSender {
-  if (!source) return { kind: "user" };
+  if (!source || source.kind === "usage-limit-reset") return { kind: "user" };
   switch (source.kind) {
     case "agent-message":
       return {
@@ -67,7 +75,7 @@ export function createAgentQueueBackend(options: {
     resource: AgentQueueCollection,
     read: async ({ agentId }) => {
       const { held, items } = await agentMessages.list(agentId);
-      return { items: items.map(toQueuedAgentMessagePayload), meta: { held } };
+      return { items: items.filter(isListed).map(toQueuedAgentMessagePayload), meta: { held } };
     },
     onChange: (notify) => agentMessages.onChange((agentId) => notify({ agentId })),
     onError: options.onError,

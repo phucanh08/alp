@@ -35,12 +35,24 @@ export interface FinishSubscription {
   followingSince?: string;
   /** The agent message whose completion this reports. Withdrawing it ends the subscription. */
   messageId?: string;
+  /** The usage limit wait the caller was already told about. */
+  usageLimitWaitId?: string;
+}
+/** The child's turn hit a usage limit. It continues by itself at `resumeAt`. */
+export interface UsageLimitWait {
+  id: string;
+  resumeAt: string;
 }
 /**
  * Work that will start the child's next turn without a new prompt from the caller.
  * Recurring triggers such as heartbeats are not pending work: they never settle.
  */
-export type PendingWork = "turn" | "background work" | "queued messages" | "delegated agents";
+export type PendingWork =
+  | "turn"
+  | "background work"
+  | "queued messages"
+  | "delegated agents"
+  | "usage limit";
 export interface FinishSubscriptionStore {
   list(): Promise<FinishSubscription[]>;
   put(subscription: FinishSubscription): Promise<void>;
@@ -66,6 +78,10 @@ export interface FinishObservation {
   pendingWork(subscription: FinishSubscription): readonly PendingWork[];
   /** Whether the child currently has an in-flight turn (including starting turns). */
   isTurnRunning?(subscription: FinishSubscription): boolean;
+  /** Null when the child is not waiting for one, or lives on another host. */
+  usageLimitWait?(subscription: FinishSubscription): UsageLimitWait | null;
+  /** Called with a child that will not continue after its usage limit. Returns the way to stop. */
+  onUsageLimitAbandoned?(listener: (childAgentId: string) => void): () => void;
 }
 interface Dependencies extends FinishObservation {
   store: FinishSubscriptionStore;
@@ -111,6 +127,8 @@ interface Watch {
   task?: Promise<void>;
   /** Decides a followed child's state again; see `createFollowing`. */
   recheck?(): void;
+  /** The child's usage limit wait ended and no turn follows. */
+  limitAbandoned?(): void;
 }
 function key(
   record: Pick<FinishSubscription, "callerAgentId" | "childAgentId" | "serverId">,
@@ -126,6 +144,13 @@ export function createFinishSubscriptions(deps: Dependencies): FinishSubscriptio
   let closed = false;
   let recovering = true;
   let unsubscribeEnqueued: (() => void) | undefined;
+  const unsubscribeAbandoned = deps.onUsageLimitAbandoned?.((childAgentId) => {
+    for (const group of watches.values())
+      for (const watch of group) {
+        const record = watch.records[0]!;
+        if (record.childAgentId === childAgentId && !record.serverId) watch.limitAbandoned?.();
+      }
+  });
   const registering = new Map<string, number>();
   const awaitedListeners = new Set<(callerAgentId: string) => void>();
   let mutations = Promise.resolve();
@@ -333,6 +358,7 @@ export function createFinishSubscriptions(deps: Dependencies): FinishSubscriptio
     permissionId: string | undefined,
   ): string | undefined {
     if (permissionId) return `${record.id}:permission:${permissionId}`;
+    if (notice.usageLimitWait) return `${record.id}:usage-limit:${notice.usageLimitWait.id}`;
     return notice.pendingWork ? undefined : `${record.id}:final`;
   }
   async function deliver(
@@ -364,6 +390,7 @@ export function createFinishSubscriptions(deps: Dependencies): FinishSubscriptio
           permissionRequest: request,
           pendingWork: notice.pendingWork,
           followLimit: notice.followLimit,
+          resumeAt: notice.usageLimitWait?.resumeAt,
         }),
         source: {
           kind: "agent-notification",
@@ -450,11 +477,13 @@ export function createFinishSubscriptions(deps: Dependencies): FinishSubscriptio
       limitMs: deps.followLimitMs ?? DEFAULT_FOLLOW_LIMIT_MS,
       pendingWork: () => pendingWork(record, watch),
       isTurnRunning: () => deps.isTurnRunning?.(record) ?? false,
+      usageLimitWait: () => deps.usageLimitWait?.(record) ?? null,
       reportedToCaller: () => watch.reportTracker.isReported(),
       onTurnCompleted: () => watch.reportTracker.onActivity({ type: "turn_completed" }),
       reasonFor,
     });
     watch.recheck = following.recheck;
+    watch.limitAbandoned = following.limitAbandoned;
     const permissions = new Set<string>();
     let observation: FinishObservationSession | undefined;
     /** One outcome and how far it got. Retries resume it: nothing is lost or sent twice. */
@@ -621,6 +650,7 @@ export function createFinishSubscriptions(deps: Dependencies): FinishSubscriptio
       closed = true;
       unsubscribeEnqueued?.();
       unsubscribeEnqueued = undefined;
+      unsubscribeAbandoned?.();
       await mutations;
       for (const group of watches.values())
         for (const watch of group) {

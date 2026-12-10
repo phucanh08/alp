@@ -72,6 +72,7 @@ $ALP_HOME/
 ├── plugins/
 │   ├── sources.json                      # Managed kind and Git acquisition remote
 │   └── {pluginId}/{uuid}/                # Git checkout or npm package/lockfile/dependency tree
+├── usage-limit-resumes.json             # Agents that continue when their usage limit resets
 └── push-tokens.json                     # Expo push notification tokens
 ```
 

@@ -8,6 +8,7 @@ import { openFinishObservation } from "./observation-stream.js";
 import type { AgentStreamEvent } from "../../agent-sdk-types.js";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { FinishMessages, FinishObservation, PendingWork } from "../index.js";
+import { leavesWorkUnfinished, type UsageLimitResume } from "../../usage-limit-resume/index.js";
 
 export function createFinishObservation(input: {
   agentManager: AgentManager;
@@ -16,6 +17,7 @@ export function createFinishObservation(input: {
   waitForResume(agentId: string, signal: AbortSignal): Promise<void>;
   messages(): FinishMessages;
   hosts(): ToolHosts;
+  usageLimitResume?: Pick<UsageLimitResume, "waitOf" | "onEnded">;
   serverId: string;
   logger: Logger;
   /** Whether a plugin may answer child permissions, so parents are told only after a grace period. */
@@ -148,8 +150,17 @@ export function createFinishObservation(input: {
       if (agentManager.hasPendingWakeup(record.childAgentId)) work.push("background work");
       if (input.messages().hasPending(record.childAgentId, { includeNotifications: false }))
         work.push("queued messages");
+      if (input.usageLimitResume?.waitOf(record.childAgentId)) work.push("usage limit");
       return work;
     },
+    usageLimitWait(record) {
+      if (record.serverId && record.serverId !== input.serverId) return null;
+      return input.usageLimitResume?.waitOf(record.childAgentId) ?? null;
+    },
+    onUsageLimitAbandoned: (listener) =>
+      input.usageLimitResume?.onEnded((agentId, reason) => {
+        if (leavesWorkUnfinished(reason)) listener(agentId);
+      }) ?? (() => undefined),
     isTurnRunning(record) {
       if (record.serverId && record.serverId !== input.serverId) return false;
       return agentManager.hasInFlightRun(record.childAgentId);

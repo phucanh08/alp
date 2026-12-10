@@ -449,6 +449,9 @@ export const zhCN: TranslationResources = {
       shell: "Shell",
       monitor: "监控",
       other: "其他任务",
+      usageLimitPill: "已达用量上限 · {{time}} 继续",
+      usageLimit: "已达到用量上限",
+      continuesAt: "将于 {{time}} 自动继续",
     },
     todo: {
       title: "任务",

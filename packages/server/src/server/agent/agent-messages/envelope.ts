@@ -18,6 +18,8 @@ const agentMessageSourceSchema = z.object({
   serverId: z.string().min(1).optional(),
   title: z.string().min(1).optional(),
 });
+/** The daemon continues an agent whose usage limit has reset. */
+const usageLimitResetSourceSchema = z.object({ kind: z.literal("usage-limit-reset") });
 const agentNotificationSourceSchema = z.object({
   kind: z.literal("agent-notification"),
   agentId: agentIdSchema,
@@ -30,11 +32,13 @@ export const agentPromptSourceSchema = z.discriminatedUnion("kind", [
   changeRequestSourceSchema,
   agentMessageSourceSchema,
   agentNotificationSourceSchema,
+  usageLimitResetSourceSchema,
 ]);
 const markedSourceSchema = z.discriminatedUnion("kind", [
   changeRequestSourceSchema,
   agentMessageSourceSchema,
   agentNotificationSourceSchema,
+  usageLimitResetSourceSchema,
   z.object({ kind: z.literal("schedule") }),
 ]);
 export type AgentPromptSource = z.infer<typeof agentPromptSourceSchema>;
@@ -238,6 +242,21 @@ export function isNotificationOnlyPrompt(prompt: AgentPromptInput): boolean {
   );
 }
 
+/** The marked messages a provider prompt is made of. Null when a person's plain text is in it. */
+export function parsePromptMessages(prompt: AgentPromptInput): AgentMessage[] | null {
+  if (typeof prompt === "string") return parseAgentMessages(prompt);
+  return parseAgentMessages(
+    prompt
+      .flatMap((block) => (block.type === "text" && !("mimeType" in block) ? [block.text] : []))
+      .join("\n"),
+  );
+}
+
+/** True when agents or the daemon wrote the whole prompt, and a person none of it. */
+export function isAutomatedPrompt(prompt: AgentPromptInput): boolean {
+  return parsePromptMessages(prompt)?.every((message) => message.source !== null) ?? false;
+}
+
 export function parseAgentMessage(text: string): AgentMessage | null {
   const messages = parseAgentMessages(text);
   return messages?.length === 1 ? messages[0]! : null;
@@ -303,13 +322,14 @@ export function projectAgentMessages(item: AgentTimelineItem): AgentTimelineItem
 
 const AGENT_MESSAGE_CALL = "paseo-agent-message:";
 const CHANGE_REQUEST_CALL = "paseo-change-request:";
+const USAGE_LIMIT_CALL = "paseo-usage-limit:";
 
 /** The delivery ids a timeline item stands for, as the projection below names them. */
 export function projectedMessageIds(item: AgentTimelineItem): string[] {
   if (item.type === "user_message")
     return [item.clientMessageId, item.messageId].filter((id) => id !== undefined);
   if (item.type !== "tool_call") return [];
-  return [AGENT_MESSAGE_CALL, CHANGE_REQUEST_CALL]
+  return [AGENT_MESSAGE_CALL, CHANGE_REQUEST_CALL, USAGE_LIMIT_CALL]
     .filter((prefix) => item.callId.startsWith(prefix))
     .map((prefix) => item.callId.slice(prefix.length));
 }
@@ -332,6 +352,15 @@ function projectAgentMessage(
         type: "tool_call",
         callId: `paseo-system:${message.id}`,
         name: "heartbeat",
+        status: "completed",
+        error: null,
+        detail: { type: "plain_text", text: message.text, icon: "sparkles" },
+      };
+    case "usage-limit-reset":
+      return {
+        type: "tool_call",
+        callId: `${USAGE_LIMIT_CALL}${message.id}`,
+        name: "usage_limit_reset",
         status: "completed",
         error: null,
         detail: { type: "plain_text", text: message.text, icon: "sparkles" },

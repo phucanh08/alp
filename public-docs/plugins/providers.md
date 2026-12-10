@@ -306,6 +306,11 @@ Publish exactly one `session.prompt_result` for each `clientMessageId`. Copy `cl
 the user timeline item so Alp replaces its optimistic message. Every started turn needs one
 terminal `completed`, `failed`, or `canceled` event.
 
+When the account's usage limit failed the turn, add `usageLimit: { resetsAt }` to the `error` of the
+`failed` event. `resetsAt` is an ISO 8601 time, or `null` when you do not know it. Alp then continues
+an agent without a parent after the reset. Leave it out for overload, short rate limits, and
+exhausted credits: waiting does not clear those.
+
 At this point the provider is usable: users can select a model, open a session, send a message, and
 see the response.
 
@@ -802,7 +807,7 @@ export const vendorFailures: AcpTransformer = {
 ```
 
 Return `{ state: "failed", error }` to fail the turn instead of completing it. `error` takes
-`message`, and optionally `code` and `diagnostic`. Alp calls `turnEnd` for every reply that was not
+`message`, and optionally `code`, `diagnostic` and `usageLimit`. Alp calls `turnEnd` for every reply that was not
 canceled, including replies to follow-up prompts, so it can run more than once in a turn. When a
 follow-up fails while later ones are still queued, Alp shows the failure as a notice, sends the
 queued prompts, and lets the last reply decide the turn. The

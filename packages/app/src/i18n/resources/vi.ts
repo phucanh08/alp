@@ -452,6 +452,9 @@ export const vi: TranslationResources = {
       shell: "Shell",
       monitor: "Giám sát",
       other: "Tác vụ khác",
+      usageLimitPill: "Đã đạt giới hạn · chạy tiếp {{time}}",
+      usageLimit: "Đã đạt giới hạn sử dụng",
+      continuesAt: "Tự chạy tiếp lúc {{time}}",
     },
     todo: {
       title: "Công việc",

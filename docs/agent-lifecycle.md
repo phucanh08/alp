@@ -33,6 +33,33 @@ This is best-effort continuation. A crash between saving intent and dispatching 
 or repeat a continuation. Provider resume owns conversation restoration; there is no recovery retry
 loop or exactly-once turn guarantee.
 
+## Continuing after a usage limit
+
+When a usage limit ends the turn of a top-level agent, the daemon continues that agent itself one
+minute after the limit resets. There is no setting. Subagents, private helpers and Hub executions
+are left to whoever started them: a parent that is told its child hit a limit decides what to do.
+
+The provider adapter decides what a limit is and reports it on `turn_failed`
+([providers](providers.md#usage-limits)). `agent/usage-limit-resume/` owns the rest, and one wait
+per agent is saved in `$ALP_HOME/usage-limit-resumes.json`.
+
+- **The status stays `error`.** The turn did fail. The wait is a background work item of kind
+  `usage-limit`, so the agent shows as waiting, names the time it continues, and has a Cancel. No
+  error attention or push is raised unless the daemon gives up.
+- **The continuation is a queued agent message** with a fixed id, so a retry or a restart cannot
+  deliver it twice. It tells the agent to check the current state first. Clients do not see it in
+  the queue track: released clients reject a queue entry whose sender kind they do not know.
+- **What ends the wait:** a prompt from a person, Stop (also with no turn running), Cancel, archive,
+  delete, or a turn that succeeds before the reset. A heartbeat, an agent message or a finish notice
+  that runs into the same limit does not.
+- **Still limited:** the agent waits for the new reset. With no known reset it uses the account's
+  used-up usage window, then retries after 30 minutes, doubling to a day. Twelve continuations in a
+  row without a reply or tool call end the wait with the usual error attention.
+- **Sleep and downtime:** Node timers stand still while the machine sleeps, so the wall clock is
+  read at least every minute. A wait that came due while the daemon was off runs on startup.
+
+Agents that come due together start ten seconds apart.
+
 ## Runtime residency
 
 An unarchived agent may be `closed` without being deleted or archived. Closing releases its provider
@@ -256,6 +283,11 @@ stored when following starts, so a restart keeps following instead of waiting fo
 After 24 hours of following, the caller gets a final `finished` with the child's last reply and the
 subscription ends. Remote children and providers without the probe report their first turn end as a
 settled `finished`.
+
+A child that waits for its usage limit has not settled either. The caller gets one notice that names
+the limit and the time the child continues, and the subscription stays for the real outcome. If the
+wait ends with nothing to follow (Cancel, Stop, or giving up), the caller gets the final `errored`.
+Remote children report `errored` at once.
 
 Permission requests are notification checkpoints, not the end of that subscription. The caller is notified again after a permission response when the child finishes, errors, or requests another permission.
 The permission notification includes the normalized request plus the child and request IDs, so the caller can inspect it and respond without fetching agent status.

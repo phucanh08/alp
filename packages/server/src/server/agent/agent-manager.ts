@@ -173,6 +173,7 @@ import {
   type DaemonBackgroundWorkInput,
   type DaemonBackgroundWorkKey,
 } from "./background-work/index.js";
+import type { UsageLimitTurns } from "./usage-limit-resume/index.js";
 import { countedBackgroundWork } from "@alp/protocol/agent-state-bucket";
 import { withTimeout } from "../../utils/promise-timeout.js";
 import { buildSessionConfig, extractAttention } from "../persistence-hooks.js";
@@ -998,7 +999,20 @@ function isStartingOrRunning(status: AgentLifecycleStatus): boolean {
   return STARTING_OR_RUNNING.has(status);
 }
 
-function isTurnTerminalEvent(event: AgentStreamEvent): boolean {
+type TurnTerminalEvent = Extract<
+  AgentStreamEvent,
+  { type: "turn_completed" | "turn_failed" | "turn_canceled" }
+>;
+
+/** The agent replied or used a tool, as opposed to only being prompted. */
+function isTurnWork(event: AgentStreamEvent): boolean {
+  return (
+    event.type === "timeline" &&
+    (event.item.type === "tool_call" || event.item.type === "assistant_message")
+  );
+}
+
+function isTurnTerminalEvent(event: AgentStreamEvent): event is TurnTerminalEvent {
   return (
     event.type === "turn_completed" ||
     event.type === "turn_failed" ||
@@ -1327,6 +1341,7 @@ export class AgentManager {
   private readonly runningProviderSubagents = new Map<string, Set<string>>();
   private readonly backgroundWork = new AgentBackgroundWorkStore();
   private awaitedAgents?: AwaitedAgents;
+  private usageLimitTurns?: UsageLimitTurns;
   private readonly agentsAwaitingInitialSnapshotPersist = new Set<string>();
   private readonly sessionEventTails = new Map<string, Promise<void>>();
   private readonly sessionEventQueues = new Map<string, SessionEventQueueItem[]>();
@@ -2224,6 +2239,25 @@ export class AgentManager {
   setAwaitedAgents(awaited: AwaitedAgents): void {
     this.awaitedAgents = awaited;
     awaited.onAwaitedChange((agentId) => this.dispatch({ type: "waiting_on", agentId }));
+  }
+
+  /** Tells who continues agents after a usage limit about prompts, turn ends and Stop. */
+  setUsageLimitTurns(turns: UsageLimitTurns): void {
+    this.usageLimitTurns = turns;
+    this.onStop((agentId) => turns.stopped(agentId));
+  }
+
+  /** Stop on an agent that only waits for its usage limit: there is no turn to interrupt. */
+  stopUsageLimitWait(agentId: string): void {
+    if (this.usageLimitTurns?.isWaiting(agentId)) this.usageLimitTurns.stopped(agentId);
+  }
+
+  /** The agent will not continue after its usage limit, so its failure needs the user after all. */
+  raiseAbandonedFailure(agentId: string): void {
+    const agent = this.agents.get(agentId);
+    if (agent?.lifecycle !== "error") return;
+    this.raiseErrorAttention(agent);
+    this.emitState(agent);
   }
 
   /** The live session started work that will start another turn by itself. */
@@ -5153,6 +5187,7 @@ export class AgentManager {
     const pendingRun = this.runs.createPendingRun(agentId, {
       notificationOnly: isNotificationOnlyPrompt(prompt),
     });
+    this.usageLimitTurns?.promptAccepted(agentId, prompt);
     promptStart?.bind(pendingRun);
     if (switchReservationToken) {
       this.releaseProviderSwitchReservation(agentId, switchReservationToken);
@@ -5507,6 +5542,7 @@ export class AgentManager {
         if (!isNotificationOnlyPrompt(prompt)) {
           this.runs.markHasRealWork(agent.id);
         }
+        this.usageLimitTurns?.promptAccepted(agent.id, prompt);
         await this.recordAcceptedSteer(
           agent,
           prompt,
@@ -5553,6 +5589,7 @@ export class AgentManager {
             if (!isNotificationOnlyPrompt(prompt)) {
               this.runs.markHasRealWork(agent.id);
             }
+            this.usageLimitTurns?.promptAccepted(agent.id, prompt);
             await this.recordAcceptedSteer(
               agent,
               prompt,
@@ -7593,9 +7630,7 @@ export class AgentManager {
     }
 
     if (!options?.fromHistory) {
-      if (streamEventRecordsActivity({ event, lifecycle: agent.lifecycle })) {
-        this.touchUpdatedAt(agent);
-      }
+      this.noteLiveActivity(agent, event);
       if (this.agentStreamCoalescer.handle(agent.id, event)) {
         this.traceCoalescerBuffered(agent, event, eventTurnId);
         return false;
@@ -7607,11 +7642,13 @@ export class AgentManager {
 
     let terminalDisposition: ActiveTurnTerminalDisposition = "untracked";
     if (isTurnTerminalEvent(event)) {
+      const startedAt = agent.activeTurnStartedAt ?? null;
       terminalDisposition = this.applyActiveTurnTerminal(
         agent,
         eventTurnId,
         options?.fromHistory === true,
       );
+      await this.reportTurnEnd(agent, event, startedAt, terminalDisposition);
     }
 
     const flags: StreamEventFlags = { shouldDispatchEvent: true, shouldNotifyWaiters: true };
@@ -7649,6 +7686,24 @@ export class AgentManager {
     this.traceHandleStreamEventEnd(agent, event, eventTurnId, flags);
 
     return flags.shouldNotifyWaiters;
+  }
+
+  private noteLiveActivity(agent: ActiveManagedAgent, event: AgentStreamEvent): void {
+    if (streamEventRecordsActivity({ event, lifecycle: agent.lifecycle })) {
+      this.touchUpdatedAt(agent);
+    }
+    if (isTurnWork(event)) this.usageLimitTurns?.turnWorked(agent.id);
+  }
+
+  /** Comes before the failure is announced: an agent that continues by itself raises none. */
+  private async reportTurnEnd(
+    agent: ActiveManagedAgent,
+    event: TurnTerminalEvent,
+    startedAt: Date | null,
+    disposition: ActiveTurnTerminalDisposition,
+  ): Promise<void> {
+    if (disposition === "stale") return;
+    await this.usageLimitTurns?.turnEnded(agent, { event, startedAt });
   }
 
   private withNextTurnPending(
@@ -8613,7 +8668,7 @@ export class AgentManager {
   // it, including one that keeps the lifecycle at "error". An error outranks an unread finish,
   // which would otherwise make the failure look green.
   private raiseErrorAttention(agent: ManagedAgent): void {
-    if (!raisesAttention(agent)) {
+    if (!raisesAttention(agent) || this.usageLimitTurns?.isWaiting(agent.id)) {
       return;
     }
     if (agent.attention.requiresAttention && agent.attention.attentionReason !== "finished") {

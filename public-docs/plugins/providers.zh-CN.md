@@ -263,6 +263,8 @@ emit({ type: "session.turn", sessionId, turnId, state: "completed" });
 
 对每个 `clientMessageId` 恰好发布一个 `session.prompt_result`。把 `clientMessageId` 复制到用户的时间线条目上，以便 Alp 替换它乐观显示的消息。每个已开始的轮次都需要一个终止的 `completed`、`failed` 或 `canceled` 事件。
 
+如果轮次因账号的用量上限而失败，请在 `failed` 事件的 `error` 中加入 `usageLimit: { resetsAt }`。`resetsAt` 是 ISO 8601 时间；不知道重置时间时用 `null`。对于没有父 Agent 的 Agent，Alp 会在重置后让它继续工作。过载、短时间的速率限制和额度耗尽不要设置它，因为等待无法解除这些问题。
+
 到这一步，Provider 已经可用：用户可以选择模型、打开会话、发送消息并看到回复。
 
 ## 为 Provider 选项添加 Composer 控件 {#add-composer-controls-for-provider-options}
@@ -651,7 +653,7 @@ export const vendorFailures: AcpTransformer = {
 };
 ```
 
-返回 `{ state: "failed", error }` 会让这个回合失败而不是完成。`error` 包含 `message`，还可以包含 `code` 和 `diagnostic`。Alp 会对每一个未被取消的回复调用 `turnEnd`，包括对后续提示词的回复，所以它在一个回合中可能运行多次。如果某条后续提示词失败时后面还有排队的提示词，Alp 会用通知显示这次失败，继续发送排队的提示词，并由最后一个回复决定回合的结果。[Antigravity 转换器](https://github.com/getpaseo/paseo/blob/main/plugins/antigravity-provider/server/provider.ts)用它处理执行器错误。
+返回 `{ state: "failed", error }` 会让这个回合失败而不是完成。`error` 包含 `message`，还可以包含 `code`、`diagnostic` 和 `usageLimit`。Alp 会对每一个未被取消的回复调用 `turnEnd`，包括对后续提示词的回复，所以它在一个回合中可能运行多次。如果某条后续提示词失败时后面还有排队的提示词，Alp 会用通知显示这次失败，继续发送排队的提示词，并由最后一个回复决定回合的结果。[Antigravity 转换器](https://github.com/getpaseo/paseo/blob/main/plugins/antigravity-provider/server/provider.ts)用它处理执行器错误。
 
 ## 测试与发布 {#test-and-publish}
 

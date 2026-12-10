@@ -3232,6 +3232,35 @@ describe("Codex app-server provider", () => {
     },
   );
 
+  test("a turn the usage limit ended says when the limit resets", async () => {
+    const session = createSession();
+    const failures: Extract<AgentStreamEvent, { type: "turn_failed" }>[] = [];
+    session.subscribe((event) => {
+      if (event.type === "turn_failed") failures.push(event);
+    });
+    const resetsAt = Math.floor(Date.now() / 1000) + 7200;
+    const { handleNotification } = asInternals(session);
+    const fail = (codexErrorInfo: unknown, message: string) =>
+      handleNotification.call(session, "turn/completed", {
+        threadId: "test-thread",
+        turn: { id: "turn", status: "failed", error: { message, codexErrorInfo } },
+      });
+    await handleNotification.call(session, "account/rateLimits/updated", {
+      rateLimits: {
+        limitId: "codex",
+        primary: { usedPercent: 100, windowDurationMins: 300, resetsAt },
+      },
+    });
+    await fail("usageLimitExceeded", "You’ve hit your usage limit. Try again later.");
+    await fail("serverOverloaded", "Selected model is at capacity.");
+    expect(failures).toEqual([
+      expect.objectContaining({
+        usageLimit: { resetsAt: new Date(resetsAt * 1000).toISOString() },
+      }),
+      expect.not.objectContaining({ usageLimit: expect.anything() }),
+    ]);
+  });
+
   test("emits usage_observed on account/rateLimits/updated", async () => {
     const appServer = createFakeCodexAppServer();
     const session = new CodexAppServerAgentSession(

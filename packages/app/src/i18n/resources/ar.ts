@@ -449,6 +449,9 @@ export const ar: TranslationResources = {
       shell: "الصدفة",
       monitor: "المراقبة",
       other: "عمل آخر",
+      usageLimitPill: "حد الاستخدام · يُستأنف {{time}}",
+      usageLimit: "تم بلوغ حد الاستخدام",
+      continuesAt: "يُستأنف تلقائيًا في {{time}}",
     },
     todo: {
       title: "المهام",

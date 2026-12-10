@@ -552,6 +552,12 @@ export interface ProviderError {
   message: string;
   code?: string;
   diagnostic?: string;
+  /**
+   * Set when the account's usage limit failed the turn and time alone lifts it. The daemon then
+   * continues a top-level agent after the reset. Leave it out for overload, rate limits you retry,
+   * and exhausted credits. `resetsAt` is an ISO time, or null when you do not know it.
+   */
+  usageLimit?: { resetsAt: string | null };
 }
 
 export interface ProviderNotice {
@@ -896,7 +902,15 @@ export function requireProviderCapabilities(
 const idSchema = z.string().min(1);
 const jsonObjectSchema = z.record(z.string(), z.json());
 const providerErrorSchema = z
-  .object({ message: z.string(), code: z.string().optional(), diagnostic: z.string().optional() })
+  .object({
+    message: z.string(),
+    code: z.string().optional(),
+    diagnostic: z.string().optional(),
+    usageLimit: z
+      .object({ resetsAt: z.iso.datetime({ offset: true }).nullable() })
+      .strip()
+      .optional(),
+  })
   .strip();
 const persistenceSchema = z
   .object({ version: z.number().int().nonnegative(), data: z.json() })

@@ -14,6 +14,7 @@ export interface LifecycleAgentManager {
   getAgent(agentId: string): LifecycleAgentSnapshot | null;
   hasInFlightRun(agentId: string): boolean;
   cancelAgentRun(agentId: string): Promise<AgentRunCancellationResult>;
+  stopUsageLimitWait(agentId: string): void;
   archiveAgentForClient(agentId: string): Promise<{ archivedAt: string }>;
   closeAgent(agentId: string): Promise<void>;
   setLabels(agentId: string, labels: Record<string, string>): Promise<void>;
@@ -62,6 +63,7 @@ async function requestAgentRunCancellation(
   agentId: string,
 ): Promise<RequestedAgentRunCancellation> {
   const { agentManager, logger } = dependencies;
+  agentManager.stopUsageLimitWait(agentId);
   const agent = agentManager.getAgent(agentId);
   if (!agent) {
     logger.trace({ agentId }, "cancelAgentRunCommand: agent not found");
