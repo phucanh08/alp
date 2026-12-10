@@ -13,6 +13,7 @@ describe("Bot tool policy", () => {
       "get_agent_status",
       "get_agent_activity",
       "list_workspaces",
+      "inspect_workspace",
       "list_hosts",
       "list_providers",
       "list_models",
@@ -44,7 +45,7 @@ describe("Bot tool policy", () => {
     expect(botToolPolicyFor(undefined)).toBeNull();
     expect(botToolPolicyFor({})).toBeNull();
     expect(botToolPolicyFor({ "alp.bot": "other" })).toBeNull();
-    expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(8);
+    expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(9);
   });
 
   test("a Bot tagged for project memory also runs its own memory tools without asking", () => {
@@ -71,6 +72,7 @@ describe("Bot tool policy", () => {
       "mcp__paseo__get_agent_status",
       "mcp__paseo__get_agent_activity",
       "mcp__paseo__list_workspaces",
+      "mcp__paseo__inspect_workspace",
       "mcp__paseo__list_hosts",
       "mcp__paseo__list_providers",
       "mcp__paseo__list_models",
@@ -78,13 +80,15 @@ describe("Bot tool policy", () => {
     ]);
   });
 
-  test("Codex (MCP paseo): the preapproved tools are approved; the server exposes only those tools", () => {
-    const config = applyCodexToolPolicy({}, policy);
-    expect(config["mcp_servers.paseo.enabled_tools"]).toEqual([...BOT_PREAPPROVED_ALP_TOOLS]);
-    expect(config["mcp_servers.paseo.default_tools_approval_mode"]).toBe("prompt");
-    expect(config["mcp_servers.paseo.tools"]).toEqual(
-      Object.fromEntries(BOT_PREAPPROVED_ALP_TOOLS.map((t) => [t, { approval_mode: "approve" }])),
-    );
+  test("Codex (MCP paseo): the preapproved tools are approved; other tools stay visible and ask", () => {
+    const server = { url: "http://127.0.0.1:6868/mcp/agents" };
+    const config = applyCodexToolPolicy({ "mcp_servers.paseo": server }, policy);
+    expect(config["mcp_servers.paseo"]).toEqual({
+      ...server,
+      tools: Object.fromEntries(
+        BOT_PREAPPROVED_ALP_TOOLS.map((tool) => [tool, { approval_mode: "approve" }]),
+      ),
+    });
   });
 
   test("OpenCode (native paseo_* tools): exactly the allow rules, nothing else", () => {

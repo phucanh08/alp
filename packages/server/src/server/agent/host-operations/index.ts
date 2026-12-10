@@ -5,10 +5,12 @@ import type { AgentAddress } from "@alp/protocol/addresses";
 import type { AgentPermissionResponse } from "../agent-sdk-types.js";
 import type { AgentActiveTurnBehavior, AgentSnapshotPayload } from "@alp/protocol/messages";
 import { randomUUID } from "node:crypto";
+import { posix, win32 } from "node:path";
 import { z } from "zod";
 import {
   DaemonClient,
   DaemonConnectionError,
+  type FetchAgentsEntry,
   type FetchWorkspacesEntry,
   type WaitForFinishResult,
 } from "@alp/client/internal/daemon-client";
@@ -17,14 +19,19 @@ import type { HostDirectory } from "@alp/protocol/hosts";
 import { OWNER_PERMISSIONS } from "../../authorization/index.js";
 import type { ConnectedHosts } from "../../connected-hosts/index.js";
 import { resolveRequiredProviderModel } from "../mcp-shared.js";
-import { selectAgentListItems } from "../agent-projections.js";
+import {
+  selectCompatAgentMcpList,
+  selectCompatWorkspaceMcpList,
+  toAgentMcpListItem,
+  toWorkspaceMcpInspectPayload,
+  toWorkspaceMcpListItem,
+} from "../discovery-projections.js";
 import { summarizeAgentActivity } from "../activity-curator.js";
 import {
   inheritAgentBackground,
   inheritWorkspaceBackground,
   type BackgroundCaller,
 } from "../create-agent/intent.js";
-import { expandUserPath } from "../../path-utils.js";
 import { applyRecordPatch } from "../../record-patch.js";
 import {
   AlpToolInputError,
@@ -56,6 +63,7 @@ export interface HostOperations {
   createAgent: HostOperation;
   createWorkspace: HostOperation;
   listWorkspaces: HostOperation;
+  inspectWorkspace: HostOperation;
   updateWorkspace: HostOperation;
   sendPrompt: HostOperation;
   respondToPermission: HostOperation;
@@ -212,6 +220,158 @@ const result = (structuredContent: unknown): AlpToolResult => ({
   structuredContent,
 });
 
+interface ParsedListAgentsArgs {
+  query?: string;
+  workspaceId?: string;
+  cwd?: string;
+  statuses?: AgentSnapshotPayload["status"][];
+  labels?: Record<string, string>;
+  hasLabels: boolean;
+  includeArchived: boolean;
+  includeBackground: boolean;
+  limit: number;
+}
+
+interface ParsedListWorkspacesArgs {
+  query?: string;
+  projectId?: string;
+  cwd?: string;
+  includeBackground: boolean;
+  limit: number;
+}
+
+function normalizeOptionalString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function parseListAgentsArgs(args: Record<string, unknown>): ParsedListAgentsArgs {
+  const labels = args.labels as Record<string, string> | undefined;
+  return {
+    query: normalizeOptionalString(args.query),
+    workspaceId: normalizeOptionalString(args.workspaceId),
+    cwd: normalizeOptionalString(args.cwd),
+    statuses: args.statuses as AgentSnapshotPayload["status"][] | undefined,
+    labels,
+    hasLabels: Boolean(labels && Object.keys(labels).length > 0),
+    includeArchived: args.includeArchived === true,
+    includeBackground: args.includeBackground === true,
+    limit: typeof args.limit === "number" ? args.limit : 20,
+  };
+}
+
+function parseListWorkspacesArgs(args: Record<string, unknown>): ParsedListWorkspacesArgs {
+  return {
+    query: normalizeOptionalString(args.query),
+    projectId: normalizeOptionalString(args.projectId),
+    cwd: normalizeOptionalString(args.cwd),
+    includeBackground: args.includeBackground === true,
+    limit: typeof args.limit === "number" ? args.limit : 20,
+  };
+}
+
+async function fetchRemoteAgentsDirect(client: DaemonClient, parsed: ParsedListAgentsArgs) {
+  const filter: Record<string, unknown> = { includeArchived: parsed.includeArchived };
+  if (parsed.query) filter.query = parsed.query;
+  if (parsed.workspaceId) filter.workspaceId = parsed.workspaceId;
+  if (parsed.cwd) filter.cwd = parsed.cwd;
+  if (parsed.statuses?.length) filter.statuses = parsed.statuses;
+  if (parsed.hasLabels && parsed.labels) filter.labels = parsed.labels;
+  if (parsed.includeBackground) filter.includeBackground = true;
+
+  const response = await client.fetchAgents({
+    ...(parsed.includeBackground ? { includeBackground: true } : {}),
+    order: "attention",
+    filter,
+    page: { limit: parsed.limit },
+  });
+  return {
+    agents: response.entries.map((entry) => toAgentMcpListItem(entry.agent)),
+    totalCount: response.pageInfo.totalCount ?? response.entries.length,
+    hasMore: response.pageInfo.hasMore,
+  };
+}
+
+function assertCompatRemoteCwdFilter(cwd: string | undefined): void {
+  if (!cwd) return;
+  if (!posix.isAbsolute(cwd) && !win32.isAbsolute(cwd)) {
+    throw new AlpToolInputError(
+      "Home-relative or relative cwd filters require a destination daemon with discoveryQuery support; pass an absolute path on the target host.",
+    );
+  }
+}
+
+async function fetchAllCompatAgents(
+  client: DaemonClient,
+  parsed: ParsedListAgentsArgs,
+): Promise<FetchAgentsEntry[]> {
+  assertCompatRemoteCwdFilter(parsed.cwd);
+  const filter: Record<string, unknown> = { includeArchived: parsed.includeArchived };
+  if (parsed.statuses?.length) filter.statuses = parsed.statuses;
+  if (parsed.hasLabels && parsed.labels) filter.labels = parsed.labels;
+  if (parsed.includeBackground) filter.includeBackground = true;
+
+  const collected: FetchAgentsEntry[] = [];
+  let cursor: string | undefined;
+  do {
+    const response = await client.fetchAgents({
+      ...(parsed.includeBackground ? { includeBackground: true } : {}),
+      filter,
+      page: { limit: 200, ...(cursor ? { cursor } : {}) },
+    });
+    collected.push(...response.entries);
+    cursor = response.pageInfo.hasMore ? (response.pageInfo.nextCursor ?? undefined) : undefined;
+  } while (cursor);
+  return collected;
+}
+
+async function fetchRemoteWorkspacesDirect(client: DaemonClient, parsed: ParsedListWorkspacesArgs) {
+  const filter: Record<string, unknown> = {};
+  if (parsed.query) filter.query = parsed.query;
+  if (parsed.projectId) filter.projectId = parsed.projectId;
+  if (parsed.cwd) filter.cwd = parsed.cwd;
+  if (parsed.includeBackground) filter.includeBackground = true;
+
+  const response = await client.fetchWorkspaces({
+    ...(parsed.includeBackground ? { includeBackground: true } : {}),
+    filter,
+    page: { limit: parsed.limit },
+  });
+  return {
+    workspaces: response.entries.map(toWorkspaceMcpListItem),
+    totalCount: response.pageInfo.totalCount ?? response.entries.length,
+    hasMore: response.pageInfo.hasMore,
+  };
+}
+
+async function fetchAllCompatWorkspaces(
+  client: DaemonClient,
+  parsed: ParsedListWorkspacesArgs,
+): Promise<FetchWorkspacesEntry[]> {
+  assertCompatRemoteCwdFilter(parsed.cwd);
+  // Request background workspaces when searching by query on hosts that support them so exact ID
+  // lookups can match background rows before client-side visibility filtering runs.
+  const requestBackground =
+    parsed.includeBackground || (Boolean(parsed.query) && client.supportsBackgroundWorkspaces());
+  const filter: Record<string, unknown> = {};
+  if (parsed.projectId) filter.projectId = parsed.projectId;
+  if (requestBackground) filter.includeBackground = true;
+
+  const collected: FetchWorkspacesEntry[] = [];
+  let cursor: string | undefined;
+  do {
+    const response = await client.fetchWorkspaces({
+      ...(requestBackground ? { includeBackground: true } : {}),
+      filter,
+      page: { limit: 200, ...(cursor ? { cursor } : {}) },
+    });
+    collected.push(...response.entries);
+    cursor = response.pageInfo.hasMore ? (response.pageInfo.nextCursor ?? undefined) : undefined;
+  } while (cursor);
+  return collected;
+}
+
 export function createHostResolver(input: {
   serverId: string;
   local: HostOperations;
@@ -221,7 +381,7 @@ export function createHostResolver(input: {
   caller: () => (BackgroundCaller & { provider: string; currentModeId: string | null }) | null;
   callerPolicy: Pick<
     AgentCallerPolicy,
-    "assertMutableLabels" | "assertLineage" | "assertWithinCeiling"
+    "assertMutableLabels" | "assertDescendant" | "callerIsBot" | "assertChildWithinCeiling"
   >;
   lockedCwd?: string;
 }) {
@@ -255,12 +415,14 @@ export function createHostResolver(input: {
             const parsed = remoteCreate.parse(args);
             const { provider, model } = resolveRequiredProviderModel(parsed.provider);
             input.callerPolicy.assertMutableLabels(parsed.labels);
-            await input.callerPolicy.assertWithinCeiling({
-              provider,
-              modeId: parsed.settings?.modeId,
-              providerOptions: parsed.settings?.features,
-              inheritFromSameProvider: true,
-            });
+            if (await input.callerPolicy.callerIsBot()) {
+              await input.callerPolicy.assertChildWithinCeiling({
+                provider,
+                modeId: parsed.settings?.modeId,
+                providerOptions: parsed.settings?.features,
+                isRemote: true,
+              });
+            }
             const caller = input.caller();
             // Same-provider children inherit the caller's mode, as they would on the same host.
             const modeId =
@@ -311,17 +473,17 @@ export function createHostResolver(input: {
             )?.agent;
             if (!agent)
               throw new HostOperationRejectedError(new Error(`Agent ${requestedId} not found`));
-            if (input.callerAgentId && args.sessionMode !== undefined) {
-              await input.callerPolicy.assertLineage(
+            if (args.sessionMode !== undefined && (await input.callerPolicy.callerIsBot())) {
+              await input.callerPolicy.assertDescendant(
                 remoteLineageTarget(agent),
-                "descendant",
                 "change the mode of",
               );
-              await input.callerPolicy.assertWithinCeiling({
+              await input.callerPolicy.assertChildWithinCeiling({
                 provider: agent.provider,
                 cwd: agent.cwd,
                 modeId: args.sessionMode as string,
                 availableModes: agent.availableModes,
+                isRemote: true,
               });
             }
             const agentId = agent.id;
@@ -366,9 +528,8 @@ export function createHostResolver(input: {
             if (!agent) throw new Error(`Agent ${requestedId} not found`);
             // The destination admits this under the link's authority and does not check lineage,
             // so the caller's daemon proves the target is the caller's own descendant first.
-            await input.callerPolicy.assertLineage(
+            await input.callerPolicy.assertDescendant(
               remoteLineageTarget(agent),
-              "descendant",
               "respond to permissions for",
             );
             await client.respondToPermissionAndWait(
@@ -402,29 +563,41 @@ export function createHostResolver(input: {
             });
           },
           async listAgents(args) {
-            const { entries } = await client.fetchAgents({
-              includeBackground: args.includeBackground === true,
-              filter: { includeArchived: args.includeArchived === true },
-            });
-            return result({
-              agents: selectAgentListItems(
-                entries.map((entry) => entry.agent),
-                {
-                  cwd: (args.cwd as string | undefined)?.trim()
-                    ? expandUserPath(args.cwd as string)
-                    : undefined,
-                  statuses: args.statuses as AgentSnapshotPayload["status"][] | undefined,
-                  sinceHours: args.sinceHours as number | undefined,
-                  limit: args.limit as number | undefined,
-                },
-              ),
-            });
+            const parsed = parseListAgentsArgs(args);
+
+            if (client.getLastServerInfoMessage()?.features?.discoveryQuery === true) {
+              return result(await fetchRemoteAgentsDirect(client, parsed));
+            }
+
+            // COMPAT(discoveryQuery): added in v0.20.x, remove fallback after 2027-06-06.
+            const collected = await fetchAllCompatAgents(client, parsed);
+            return result(selectCompatAgentMcpList(collected, parsed));
           },
           async listWorkspaces(args) {
-            const { entries } = await client.fetchWorkspaces({
-              includeBackground: args.includeBackground === true,
-            });
-            return result({ workspaces: entries.map(workspaceSummary) });
+            const parsed = parseListWorkspacesArgs(args);
+
+            if (client.getLastServerInfoMessage()?.features?.discoveryQuery === true) {
+              return result(await fetchRemoteWorkspacesDirect(client, parsed));
+            }
+
+            // COMPAT(discoveryQuery): added in v0.20.x, remove fallback after 2027-06-06.
+            const collected = await fetchAllCompatWorkspaces(client, parsed);
+            return result(selectCompatWorkspaceMcpList(collected, parsed));
+          },
+          async inspectWorkspace(args) {
+            const workspaceId = typeof args.workspaceId === "string" ? args.workspaceId.trim() : "";
+            if (!workspaceId) {
+              throw new AlpToolInputError("workspaceId is required when targeting a remote host");
+            }
+            const workspace =
+              client.getLastServerInfoMessage()?.features?.discoveryQuery === true
+                ? await client.fetchWorkspace(workspaceId)
+                : // COMPAT(discoveryQuery): added in v0.20.x, remove fallback after 2027-06-06.
+                  await client.findWorkspace(workspaceId);
+            if (!workspace) {
+              throw new AlpToolInputError(`Workspace ${workspaceId} not found`);
+            }
+            return result(toWorkspaceMcpInspectPayload(workspace));
           },
           async createWorkspace(args) {
             const isolation = z.enum(["local", "worktree"]).parse(args.isolation);

@@ -31,7 +31,7 @@ import {
 import { toCheckoutError } from "./checkout-git-utils.js";
 import type { CreateAlpWorktreeInput, CreateAlpWorktreeResult } from "./alp-worktree-service.js";
 import type { ArchiveDependencies } from "./workspace-archive-service.js";
-import { toWorktreeWireError } from "./worktree-errors.js";
+import { toWireError } from "./wire-error.js";
 import {
   archiveCommand,
   createAlpWorktreeCommand,
@@ -311,7 +311,7 @@ export async function handleCreateAlpWorktreeRequest(
       },
     });
   } catch (error) {
-    const wireError = toWorktreeWireError(error);
+    const wireError = toWireError(error);
     dependencies.sessionLogger.error(
       { err: error, cwd: request.cwd, worktreeSlug: request.worktreeSlug },
       "Failed to create worktree",

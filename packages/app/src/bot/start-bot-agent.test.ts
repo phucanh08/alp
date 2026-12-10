@@ -166,6 +166,7 @@ describe("startBotAgent", () => {
       /top-level agent, one whose labels in list_agents have no paseo\.parent-agent-id/,
     );
     expect(prompt).toMatch(/pass cwd "\/"/);
+    expect(prompt).toMatch(/When hasMore is true, raise the limit or narrow with query/);
     expect(prompt).toMatch(/Watching is read-only/);
   });
 

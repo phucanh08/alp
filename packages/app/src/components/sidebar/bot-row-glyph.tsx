@@ -6,7 +6,7 @@ import type { BotVisual } from "@/bot/bot-presentation";
 import { densityIconProps } from "@/styles/density";
 
 const DensityProjectIconView = withUnistyles(ProjectIconView);
-const iconBoxProps = densityIconProps("sm", () => ({}));
+const iconBoxProps = densityIconProps("md", () => ({}));
 
 function EmojiGlyph({ glyph, size }: { glyph: string; size: number }) {
   const boxStyle = useMemo(() => [styles.emojiBox, { width: size, height: size }], [size]);
@@ -49,5 +49,5 @@ export function BotRowGlyph({
 
 const styles = StyleSheet.create({
   emojiBox: { alignItems: "center", justifyContent: "center" },
-  letter: { fontSize: 9 },
+  letter: { fontSize: 10 },
 });

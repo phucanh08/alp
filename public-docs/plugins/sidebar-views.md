@@ -3,7 +3,7 @@ title: Build a sidebar view
 description: Replace the content of Alp's sidebar with your own React Native view.
 nav: Sidebar views
 order: 47
-category: Plugins
+category: Guides
 ---
 
 # Build a sidebar view

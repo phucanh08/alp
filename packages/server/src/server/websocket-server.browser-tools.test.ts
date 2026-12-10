@@ -282,8 +282,11 @@ function createVoiceAssistantWebSocketServer(params: {
   const { httpServer, broker } = params;
   const agentManager = {
     setAgentAttentionCallback() {},
+    setPermissionAutoApprover: vi.fn(),
     subscribe: () => () => {},
     onStop: () => () => {},
+    setQueuedFollowUpHook() {},
+    releasePendingTurnClaim() {},
     getMetricsSnapshot: () => ({
       total: 0,
       byLifecycle: {},

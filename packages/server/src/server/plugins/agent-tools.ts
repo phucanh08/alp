@@ -3,6 +3,7 @@ import type {
   AgentToolDefinition,
   AgentToolResult,
   PluginHookContext,
+  PluginNotifications,
   PluginSessionOpenRequest,
   PluginHookAgent,
 } from "@alp/plugin/server";
@@ -120,13 +121,15 @@ export class PluginAgentTools {
     this.agents.clear();
   }
 
-  async call(
-    requestId: string,
-    agent: PluginHookAgent,
-    name: string,
-    input: unknown,
-    alp: PluginHookContext["alp"],
-  ): Promise<AgentToolResult> {
+  async call(options: {
+    requestId: string;
+    agent: PluginHookAgent;
+    name: string;
+    input: unknown;
+    alp: PluginHookContext["alp"];
+    notifications: PluginNotifications;
+  }): Promise<AgentToolResult> {
+    const { requestId, agent, name, input, alp, notifications } = options;
     const controller = new AbortController();
     this.calls.set(requestId, { agentId: agent.id, controller });
     try {
@@ -136,7 +139,7 @@ export class PluginAgentTools {
       controller.signal.throwIfAborted();
       const result = await tool.execute(
         parsed,
-        withPaseoAlias({ agent, alp, signal: controller.signal }),
+        withPaseoAlias({ agent, alp, notifications, signal: controller.signal }),
       );
       controller.signal.throwIfAborted();
       return result;

@@ -258,6 +258,7 @@ Create and manage trusted plugins on a daemon:
 
 ```bash
 alp plugin init ./plugin
+alp plugin init ./plugin --server-only
 alp plugin install ./plugin
 alp plugin add owner/slug
 alp plugin add git:owner/repository

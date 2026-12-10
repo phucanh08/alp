@@ -9,6 +9,7 @@ import { useCallback, type ReactElement } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { describeFrequency, parseFrequency } from "@/schedules/schedule-frequency";
 import {
   SCHEDULE_TEMPLATES,
@@ -39,10 +40,12 @@ export function ScheduleTemplatesGrid({
 }: {
   onPick: (template: ScheduleTemplate) => void;
 }): ReactElement {
+  const isCompact = useIsCompactFormFactor();
+  const cellStyle = isCompact ? styles.cellCompact : styles.cellWide;
   return (
     <View style={styles.grid} testID="schedule-templates">
       {SCHEDULE_TEMPLATES.map((template) => (
-        <View key={template.id} style={styles.cell}>
+        <View key={template.id} style={cellStyle}>
           <TemplateCard template={template} onPick={onPick} />
         </View>
       ))}
@@ -94,8 +97,12 @@ const styles = StyleSheet.create((theme) => ({
     flexWrap: "wrap",
     marginHorizontal: -theme.spacing[2],
   },
-  cell: {
-    width: { xs: "100%", md: "50%" },
+  cellCompact: {
+    width: "100%",
+    padding: theme.spacing[1],
+  },
+  cellWide: {
+    width: "50%",
     padding: theme.spacing[1],
   },
   card: {

@@ -164,6 +164,32 @@ describe("getSkillsStatus", () => {
     expect((await getSkillsStatus(sandbox.targets, ALL_SKILLS)).installed).toEqual(["alp-chat"]);
   });
 
+  it.each(["agentsDir", "claudeDir", "codexDir", "antigravityDir"] as const)(
+    "reports retired alp-loop copies in %s for removal without making them selectable",
+    async (target) => {
+      await writeBundleSkill(sandbox.targets.sourceDir, "alp", { "SKILL.md": "alp-v1" });
+      await installSkills(sandbox.targets, ALL_SKILLS);
+      await writeOnDiskSkill(sandbox.targets[target], "alp-loop", { "SKILL.md": "loop-v1" });
+
+      expect(await getSkillsStatus(sandbox.targets, ALL_SKILLS)).toEqual({
+        state: "drift",
+        ops: [{ kind: "delete", name: "alp-loop" }],
+        available: ["alp"],
+        installed: ["alp", "alp-loop"],
+      });
+    },
+  );
+
+  it("returns not-installed when only a retired alp-loop copy exists", async () => {
+    await writeBundleSkill(sandbox.targets.sourceDir, "alp", { "SKILL.md": "alp-v1" });
+    await writeOnDiskSkill(sandbox.targets.claudeDir, "alp-loop", { "SKILL.md": "loop-v1" });
+
+    const status = await getSkillsStatus(sandbox.targets, ALL_SKILLS);
+
+    expect(status.state).toBe("not-installed");
+    expect(status.ops).toContainEqual({ kind: "delete", name: "alp-loop" });
+  });
+
   it("returns not-installed when only user-personal skill dirs exist (the live bug)", async () => {
     await writeCurrentBundle(sandbox.targets.sourceDir);
     for (const name of ["unslop", "tdd", "devbox"]) {

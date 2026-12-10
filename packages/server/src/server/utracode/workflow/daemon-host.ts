@@ -59,14 +59,10 @@ export function createDaemonWorkflowHost(deps: DaemonWorkflowHostDependencies): 
 
   async function createChild(request: ChildRequest): Promise<{ id: string }> {
     const provider = resolveRequiredProviderModel(request.providerModel).provider;
-    // The same ceiling `create_agent` enforces: a workflow agent is never more permissive than its creator.
-    await deps.callerPolicy(request.parentId).assertWithinCeiling({
+    // The same ceiling `create_worker` enforces: a workflow agent is never more permissive than its creator.
+    await deps.callerPolicy(request.parentId).assertChildWithinCeiling({
       provider,
-      cwd: undefined,
       modeId: request.modeId,
-      inheritedProviderOptions: undefined,
-      providerOptions: undefined,
-      inheritFromSameProvider: true,
     });
     const caller = agentManager.getAgent(request.parentId);
     const inheritedOptions =

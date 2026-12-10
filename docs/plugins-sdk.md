@@ -218,7 +218,8 @@ track is never mounted. The embed publishes itself as a viewer with `useViewedAg
 workspace sheet uses, so the tab and every embed of one agent share the sync's single observation.
 `controls: "none"` is the composer's `message` input mode (`composer/input-mode.ts`). Key focus
 follows the pane rule: the embed the user last pressed owns Escape and send, while its pane or
-screen is in front.
+screen is in front. Cmd+L reaches an embed that has not been pressed yet: `EmbeddedAgentComposer`
+registers a fallback outside the composer's scope that claims focus and focuses its input.
 
 Command Center callbacks use the selected host's existing `AlpApi` for normal Alp operations.
 They use typed plugin RPC only for plugin-specific backend work. Surface and panel navigation
@@ -306,7 +307,9 @@ fails. The guarantee does not cover:
 3. Host-side operations run unwrapped: availability and capability probes (the ACP connection's
    initialize probe included), catalog and session listing, version and update commands, usage
    queries, and Codex native archive and unarchive.
-4. Losing the plugin that chose the wrap is not covered: a later open without it runs unwrapped.
+4. Optional plugins can fail or exit while the daemon keeps running, so a later open runs unwrapped
+   unless you mark the wrap plugin as required (`required: true`). Required plugins block startup
+   until they load and stop the daemon if they exit unexpectedly.
 
 Worktree placement is resolved before Git source planning, so a hook can change the branch and base
 without undoing fetched refs. Restores use the recorded destination and bypass creation hooks.
@@ -352,14 +355,23 @@ Server plugins call `server.notifications.send(input)` over the `notification.se
 `packages/server/src/server/plugins/notifications.ts` trims and truncates `title` (<= 160 chars)
 and `body` (<= 500 chars), validates `key` (<= 128 chars), `open` (IDs <= 256 chars, serialized
 <= 1,024 UTF-8 bytes), and `data` (<= 1,024 UTF-8 bytes so APNs and FCM envelopes stay within
-4 KiB), drops duplicate `(pluginId, key)` pairs for 60 seconds, and enforces a per-plugin token
-bucket (burst 10, refill 1 per 6 seconds). Stopping a plugin clears its deduplication and
-rate-limit state.
+4 KiB), drops duplicate keys for 60 seconds, and enforces a token bucket (burst 10, refill 1 per
+6 seconds). A send takes its token before delivery and records its key only when delivered, so a
+focus-suppressed send is rate limited and leaves the key free.
+
+Deduplication and the bucket are scoped to `(pluginId, agent)` when `open.type === "agent"` and to
+the plugin otherwise, so one agent cannot suppress or starve another's notifications. All agent
+sends from a plugin also draw on one ceiling (burst 60, refill 1 per second), because `agentId` is
+not checked against real agents. A send takes a token from both buckets or from neither. A scope
+with no admitted send for 60 seconds is forgotten, which changes no result, and the ceiling keeps
+the number of tracked scopes small. Stopping a plugin clears all of this state.
 
 `WebSocketServer.sendPluginNotification` stamps the runtime `pluginId`, `serverId`, and
 `notificationId`, runs `computeNotificationPlan` (using `open.agentId` as the focus target when
 `open.type === "agent"`), filters Expo pushes per token with `{ kind: "plugin", pluginId }`, and
-publishes `plugin.notification` to sessions subscribed to that event category. Clients gate their
+publishes `plugin.notification` to sessions subscribed to that event category. Only those sessions
+count as watching the agent, and native apps do not subscribe. A suppressed notification is still
+published, with `shouldNotify: false`. Clients gate their
 `"plugin.notification"` subscription on `server_info.features.pluginNotifications` (`COMPAT(pluginNotifications)`).
 See [notifications.md](notifications.md) for tap routing and cold-launch catalog readiness, and the
 [public notifications reference](../public-docs/plugins/reference.md#notifications) for the author

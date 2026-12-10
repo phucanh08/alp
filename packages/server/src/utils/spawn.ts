@@ -6,6 +6,7 @@ import {
 } from "@alp/plugin/server";
 import {
   createExternalCommandProcessEnv,
+  createAlpInternalEnv,
   stripAppImageRuntimeEnv,
   stripLinuxDesktopRuntimeEnv,
   type ProcessEnvRecord,
@@ -46,7 +47,7 @@ export function spawnProcess(
   const resolvedBaseEnv = env ?? baseEnv ?? process.env;
   const childEnv =
     options?.envMode === "internal"
-      ? ({ ...resolvedBaseEnv, ...envOverlay } as NodeJS.ProcessEnv)
+      ? createAlpInternalEnv({ ...resolvedBaseEnv, ...envOverlay })
       : createExternalCommandProcessEnv(
           command,
           resolvedBaseEnv,
@@ -69,7 +70,7 @@ export async function execCommand(
   const resolvedBaseEnv = env ?? baseEnv ?? process.env;
   const childEnv =
     options?.envMode === "internal"
-      ? ({ ...resolvedBaseEnv, ...envOverlay } as NodeJS.ProcessEnv)
+      ? createAlpInternalEnv({ ...resolvedBaseEnv, ...envOverlay })
       : createExternalCommandProcessEnv(
           command,
           resolvedBaseEnv,

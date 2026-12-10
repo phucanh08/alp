@@ -8,6 +8,7 @@ describe("supervisor lifecycle intents", () => {
 
     expect(source).toContain('"alp:shutdown"');
     expect(source).toContain('"alp:restart"');
+    expect(source).toContain('"alp:fatal"');
     expect(source).not.toContain(legacyShutdownReason);
   });
 });

@@ -1,4 +1,4 @@
-import type { ToolCallDetail } from "../agent-types.js";
+import type { McpToolIdentity, ToolCallDetail } from "../agent-types.js";
 import { getAlpToolLeafName, isAlpToolName } from "../tool-name-normalization.js";
 import { getAlpToolEntry, ALP_TOOL_CATALOG, type AlpToolName } from "./catalog.js";
 import { toSummaryText } from "./summary-text.js";
@@ -14,6 +14,7 @@ export type { AlpToolName };
 
 export interface AlpToolDisplayInput {
   toolName: string;
+  mcp?: McpToolIdentity;
   detail: ToolCallDetail;
   /** Title of the agent named by the call's `agentId`, when the caller knows it. */
   targetAgentTitle?: string;
@@ -30,7 +31,7 @@ export const ALP_TOOL_NAMES = Object.keys(ALP_TOOL_CATALOG) as readonly AlpToolN
 export function buildAlpToolDisplay(input: AlpToolDisplayInput): AlpToolDisplay | null {
   // Canonical details own internal lifecycle rows such as worktree setup.
   if (input.detail.type !== "unknown") return null;
-  const leafName = alpLeafName(input.toolName);
+  const leafName = alpLeafName(input.toolName, input.mcp);
   if (!leafName) return null;
   const entry = getAlpToolEntry(leafName);
   if (!entry) return { displayName: humanizeLeafName(leafName) };
@@ -42,8 +43,8 @@ export function buildAlpToolDisplay(input: AlpToolDisplayInput): AlpToolDisplay 
 }
 
 /** A semantic action label for summaries, sharing the tool presentation catalog. */
-export function getAlpToolActionLabel(toolName: string): string | null {
-  const leafName = alpLeafName(toolName);
+export function getAlpToolActionLabel(toolName: string, mcp?: McpToolIdentity): string | null {
+  const leafName = alpLeafName(toolName, mcp);
   if (!leafName) return null;
   return getAlpToolEntry(leafName)?.completedLabel ?? humanizeLeafName(leafName);
 }
@@ -52,13 +53,15 @@ export function getAlpToolActionLabel(toolName: string): string | null {
 export function getAlpToolTargetAgentId(
   toolName: string,
   detail: ToolCallDetail | undefined,
+  mcp?: McpToolIdentity,
 ): string | null {
-  if (!detail || !alpLeafName(toolName)) return null;
+  if (!detail || !alpLeafName(toolName, mcp)) return null;
   return readString(readToolInput(detail).agentId) ?? null;
 }
 
-function alpLeafName(toolName: string): string | null {
-  if (isAlpToolName(toolName)) return getAlpToolLeafName(toolName);
+function alpLeafName(toolName: string, mcp: McpToolIdentity | undefined): string | null {
+  if (isAlpToolName(toolName, mcp)) return getAlpToolLeafName(toolName, mcp);
+  if (mcp) return null;
   const normalized = toolName.trim().toLowerCase();
   return normalized.startsWith("paseo_") && !normalized.startsWith("paseo__")
     ? normalized.slice("paseo_".length)

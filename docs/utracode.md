@@ -27,7 +27,7 @@ UtraCode is ON by default. A workspace opts out, not in. An agent takes part whe
 
 Workers keep their depth label and are never affected by the default.
 
-The opt-in selects who uses UtraCode; it is not a security boundary. An agent can set workspace metadata itself, and the permission ceiling below is what bounds what it can create.
+The opt-in selects who uses UtraCode; it is not a security boundary. An agent can set workspace metadata itself. The permission ceiling below bounds the Workers it creates.
 
 The tools are registered for every agent, and each call checks the opt-in and returns an error when it is off. The check runs per call because the catalog is built synchronously and workspace records load asynchronously.
 
@@ -61,7 +61,7 @@ Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, 
 
 ## Permissions
 
-`create_worker` and every workflow agent go through the same `assertWithinCeiling` as `create_agent`, so a Worker cannot be more permissive than its creator. A Main in `default` mode cannot create a Worker whose agent mode maps to `auto` (Claude) or `auto-review` (Codex). Start Main in a mode at least as permissive as the Workers you want.
+`create_worker` and every workflow agent go through `assertChildWithinCeiling` (`agent/agent-caller-policy.ts`), so a Worker cannot be more permissive than its creator. Plain `create_agent` has no ceiling: the caller's own harness decides which providers and modes it may launch. The [Bot](bot.md#delegation) is the exception. A Main in `default` mode cannot create a Worker whose agent mode maps to `auto` (Claude) or `auto-review` (Codex). Start Main in a mode at least as permissive as the Workers you want.
 
 The Bot ([bot.md](bot.md#delegation)) is an agent that gets the Main instructions by default. It creates project workers with `create_workspace` and `create_agent` rather than `create_worker`, which only places a Worker in the caller's own workspace.
 
