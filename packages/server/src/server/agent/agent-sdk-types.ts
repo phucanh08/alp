@@ -452,6 +452,15 @@ export type AgentTimelineItem =
   | PluginTimelineItem
   | ProviderSwitchTimelineItem;
 
+/**
+ * A usage limit that resets by itself, such as a 5-hour or weekly plan window. Not for overload,
+ * short rate limits the provider retries, or exhausted credits and spend caps with no reset.
+ */
+export interface AgentUsageLimit {
+  /** ISO time of the reset, or null when the provider did not name one. */
+  resetsAt: string | null;
+}
+
 export type AgentStreamEvent =
   | { type: "thread_started"; sessionId: string; provider: AgentProvider }
   | { type: "turn_started"; provider: AgentProvider; turnId?: string }
@@ -494,6 +503,8 @@ export type AgentStreamEvent =
       error: string;
       code?: string;
       diagnostic?: string;
+      /** Set only when the account's usage limit ended the turn and time alone lifts it. */
+      usageLimit?: AgentUsageLimit;
       turnId?: string;
     }
   | {

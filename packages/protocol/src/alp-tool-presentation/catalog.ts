@@ -331,6 +331,10 @@ export const ALP_TOOL_CATALOG = {
     label: "Change request update",
     completedLabel: "Change request update",
   },
+  usage_limit_reset: {
+    label: "Usage limit reset",
+    completedLabel: "Usage limit reset",
+  },
 
   // Project memory (.alp/memory in the project root)
   list_project_memory: {

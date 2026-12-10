@@ -1,11 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { i18n } from "@/i18n/i18next";
+import { describe, expect, it } from "vitest";
 import type { AggregatedSchedule } from "./aggregated-schedules";
-import {
-  formatHeartbeatRunTime,
-  selectAgentHeartbeats,
-  summarizeAgentHeartbeats,
-} from "./agent-heartbeats";
+import { selectAgentHeartbeats, summarizeAgentHeartbeats } from "./agent-heartbeats";
 
 const AGENT = "11111111-1111-4111-8111-111111111111";
 const OTHER_AGENT = "22222222-2222-4222-8222-222222222222";
@@ -95,27 +90,5 @@ describe("summarizeAgentHeartbeats", () => {
       paused: false,
       nextRunAt: null,
     });
-  });
-});
-
-describe("formatHeartbeatRunTime", () => {
-  const now = new Date(2026, 11, 8, 10, 0);
-  const tomorrow = new Date(2026, 11, 9, 8, 0);
-  const nextMonth = new Date(2027, 0, 5, 8, 0);
-
-  afterEach(async () => {
-    await i18n.changeLanguage("en");
-  });
-
-  it("shows only the time for a run later today", () => {
-    expect(formatHeartbeatRunTime(new Date(2026, 11, 8, 16, 30), now)).not.toMatch(/\d{4}/);
-    expect(formatHeartbeatRunTime(new Date(2026, 11, 8, 16, 30), now)).toMatch(/30/);
-  });
-
-  it("adds the weekday within a week and the date after that, in the app's language", async () => {
-    await i18n.changeLanguage("fr");
-
-    expect(formatHeartbeatRunTime(tomorrow, now)).toContain("mer.");
-    expect(formatHeartbeatRunTime(nextMonth, now)).toContain("5 janv.");
   });
 });

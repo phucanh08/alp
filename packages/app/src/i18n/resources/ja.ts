@@ -454,6 +454,9 @@ export const ja: TranslationResources = {
       shell: "シェル",
       monitor: "監視",
       other: "その他の作業",
+      usageLimitPill: "使用量上限 · {{time}} に再開",
+      usageLimit: "使用量の上限に達しました",
+      continuesAt: "{{time}} に自動で再開します",
     },
     todo: {
       title: "タスク",

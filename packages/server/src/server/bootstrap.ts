@@ -3,6 +3,11 @@ import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
 import { createChangeRequestWatches } from "./agent/change-request-watches/index.js";
+import { isDelegatedAgent } from "@alp/protocol/agent-labels";
+import {
+  createJsonUsageLimitResumeStore,
+  createUsageLimitResume,
+} from "./agent/usage-limit-resume/index.js";
 import { createIdleRuntimeCleanup } from "./agent/idle-runtime-cleanup/index.js";
 import {
   createFinishSubscriptions,
@@ -488,6 +493,8 @@ export interface AlpDaemon {
 export interface AlpDaemonDependencies {
   builtinPlugins?: BuiltinPluginLoader;
   lazyTerminalWorker?: boolean;
+  /** Tests drive the wait for a usage limit with their own clock. */
+  usageLimitClock?: Pick<Parameters<typeof createUsageLimitResume>[0], "now" | "setTimer">;
   speechService?: SpeechService;
   getTailscaleNetwork?: () => TailscaleNetwork;
   hubRelationshipRemote?: HubRelationshipRemote;
@@ -1642,7 +1649,40 @@ async function assembleAlpDaemon({
     },
   });
 
+  const usageLimitResume = createUsageLimitResume({
+    store: createJsonUsageLimitResumeStore(config.alpHome),
+    logger: logger.child({ module: "usage-limit-resume" }),
+    backgroundWork: agentManager,
+    messages: () => {
+      if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+      return wsServer.agentMessages;
+    },
+    receipts: () => {
+      if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+      return wsServer.messageReceipts;
+    },
+    mayResume: async (agentId) => {
+      const record = await agentStorage.get(agentId);
+      return Boolean(record && !record.archivedAt && !isDelegatedAgent(record));
+    },
+    isBusy: (agentId) => agentManager.hasInFlightRun(agentId),
+    waitForRestartRecovery: (agentId) =>
+      restartRecovery.waitForResume(agentId, new AbortController().signal),
+    ...dependencies.usageLimitClock,
+  });
+  agentManager.setUsageLimitTurns(usageLimitResume);
+  agentManager.onUsageObserved((_agentId, { provider, windows }) =>
+    usageLimitResume.observeUsage(provider, windows),
+  );
+  usageLimitResume.onEnded((agentId, reason) => {
+    if (reason !== "gave_up") return;
+    agentManager
+      .raiseAbandonedFailure(agentId)
+      .catch((err) => logger.error({ err, agentId }, "Could not report an abandoned usage limit"));
+  });
+
   agentManager.setAgentArchivedCallback(async (agentId) => {
+    await usageLimitResume.remove(agentId);
     await wsServer?.agentMessages
       .clearRecipient(agentId)
       .catch((err) => logger.warn({ err, agentId }, "Could not clear archived agent's queue"));
@@ -1687,6 +1727,7 @@ async function assembleAlpDaemon({
       agentManager,
       agentStorage,
       waitForResume: restartRecovery.waitForResume,
+      usageLimitResume,
       serverId,
       logger,
       holdPermissionNotices: () => pluginRuntime.hasHook("agent.permission.before"),
@@ -1717,6 +1758,7 @@ async function assembleAlpDaemon({
             logger.warn({ err, agentId: event.agentId }, "Could not clear deleted agent's queue"),
           );
         agentQueue.evict({ agentId: event.agentId });
+        void usageLimitResume.remove(event.agentId);
       },
       { replayState: false, includeInternal: true },
     );
@@ -2222,6 +2264,7 @@ async function assembleAlpDaemon({
             );
             pluginRuntime.bindAlpSessionHost(wsServer);
             await pluginRuntime.start();
+            await usageLimitResume.restore();
             // Scheduled runs open agents, so dispatch waits until plugins have started.
             await scheduleService.start();
             providerSnapshotManager.settlePluginProviders();
@@ -2232,6 +2275,8 @@ async function assembleAlpDaemon({
                 restartRecovery.waitForResume(agentId, new AbortController().signal),
             });
             restartRecovery.resumePending();
+            // Finish subscriptions read the waits to tell a limited child from a failed one.
+            await usageLimitResume.start();
             await finishSubscriptions.start();
             await changeRequestWatches.start();
             await listeners.apply(config.listen);
@@ -2339,6 +2384,7 @@ async function assembleAlpDaemon({
       // Freeze both ingress and registration before taking the agent closure snapshot.
       wsServer?.prepareForShutdown();
       await changeRequestWatches.close();
+      await usageLimitResume.close();
       await finishSubscriptions.close();
       // Queued messages stay saved. Only a dispatch already in flight is given time to commit.
       await withTimeout({

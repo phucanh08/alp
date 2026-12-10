@@ -7,7 +7,7 @@ import type {
   ProviderCommand,
   McpToolIdentity,
   ProviderConfigState,
-  ProviderError,
+  ProviderTurnError,
   ProviderMode,
   ProviderNotice,
   ProviderPersistence,
@@ -205,7 +205,7 @@ export interface AcpTransformer {
    */
   turnEnd?(
     context: AcpTurnEndContext,
-  ): { state: "failed"; error: ProviderError } | null | undefined;
+  ): { state: "failed"; error: ProviderTurnError } | null | undefined;
 }
 
 function buildDefaultAcpCatalogCacheKey(options: ProviderCatalogOptions): string {

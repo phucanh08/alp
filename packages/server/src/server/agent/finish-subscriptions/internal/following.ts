@@ -1,5 +1,10 @@
 import { setTimeout as pause } from "node:timers/promises";
-import type { FinishSubscription, FinishSubscriptionStore, PendingWork } from "../index.js";
+import type {
+  FinishSubscription,
+  FinishSubscriptionStore,
+  PendingWork,
+  UsageLimitWait,
+} from "../index.js";
 import type { FinishObservationResult } from "./observation-buffer.js";
 import type { FinishNotificationReason } from "./notification.js";
 
@@ -15,6 +20,8 @@ export interface Notice {
   pendingWork?: readonly PendingWork[];
   /** The follow limit passed while the child still had pending work; the watch ends. */
   followLimit?: true;
+  /** The child waits for its usage limit; the watch waits with it. */
+  usageLimitWait?: UsageLimitWait;
 }
 
 /** What one outcome means for the watch: what to tell the caller, and whether to stop watching. */
@@ -34,6 +41,8 @@ interface Options {
   pendingWork(): readonly PendingWork[];
   /** Whether the child currently has an in-flight turn (including starting turns). */
   isTurnRunning?: () => boolean;
+  /** The child's wait for its usage limit. While it lasts, a failure is not its outcome. */
+  usageLimitWait?: () => UsageLimitWait | null;
   /** Fallback when an outcome did not carry its own stream-captured report snapshot. */
   reportedToCaller?: () => boolean;
   /** Called once a turn completes so a subsequent turn_started resets per-turn report state. */
@@ -55,6 +64,9 @@ export function createFollowing(options: Options) {
     .filter((value) => value !== undefined)
     .sort()[0];
   let latest: FinishObservationResult | null = null;
+  let limitNotified = options.records.find((record) => record.usageLimitWaitId)?.usageLimitWaitId;
+  /** The child gave up waiting for its limit, so its last outcome stands. */
+  let abandoned = false;
   /** Set when something outside the child's own events may have settled it. */
   let stale = false;
   let wake: (() => void) | undefined;
@@ -62,6 +74,10 @@ export function createFollowing(options: Options) {
   /** The child's last idle outcome, decided again. Nothing while it waits on a permission. */
   function recheckOutcome(): FinishObservationResult | undefined {
     stale = false;
+    if (abandoned) {
+      abandoned = false;
+      return latest ?? undefined;
+    }
     if (latest?.status !== "idle") return undefined;
     return { ...latest, workChanged: true };
   }
@@ -69,24 +85,50 @@ export function createFollowing(options: Options) {
   async function follow(): Promise<void> {
     const followingSince = new Date().toISOString();
     // A restart keeps following instead of waiting for another turn end.
-    for (const record of options.records) await options.store.put({ ...record, followingSince });
+    await update({ followingSince });
     since = followingSince;
+  }
+
+  async function update(change: Partial<FinishSubscription>): Promise<void> {
+    for (const record of options.records) {
+      await options.store.put({ ...record, ...change });
+      Object.assign(record, change);
+    }
+  }
+
+  /**
+   * The child failed on a usage limit and continues by itself. Like a permission request this is
+   * a checkpoint: the caller hears of it once, and the follow limit does not run.
+   */
+  async function decideLimited(outcome: FinishObservationResult): Promise<Decision | null> {
+    const wait = options.usageLimitWait?.() ?? null;
+    if (!wait) {
+      // The same failure can arrive again after the child already continued.
+      return limitNotified && options.isTurnRunning?.() ? KEEP_WATCHING : null;
+    }
+    if (wait.id === limitNotified) return KEEP_WATCHING;
+    await update({ usageLimitWaitId: wait.id });
+    limitNotified = wait.id;
+    return {
+      notice: { reason: "hit its usage limit", result: outcome, usageLimitWait: wait },
+      done: false,
+    };
   }
 
   return {
     /** The observed outcome, or the follow limit once a followed child runs out of time. */
     async next(observed: Promise<FinishObservationResult>, signal: AbortSignal) {
-      if (!since) return observed;
+      if (!since && !limitNotified) return observed;
       // The losing side settles when the observation closes.
       observed.catch(() => undefined);
-      const rechecked = stale && recheckOutcome();
+      const rechecked = (stale || abandoned) && recheckOutcome();
       if (rechecked) return rechecked;
       const timer = new AbortController();
-      const limit = pause(
-        Math.max(0, Date.parse(since) + options.limitMs - Date.now()),
-        FOLLOW_LIMIT,
-        { signal: AbortSignal.any([signal, timer.signal]) },
-      );
+      const limit = since
+        ? pause(Math.max(0, Date.parse(since) + options.limitMs - Date.now()), FOLLOW_LIMIT, {
+            signal: AbortSignal.any([signal, timer.signal]),
+          })
+        : new Promise<never>(() => undefined);
       limit.catch(() => undefined);
       const recheck = new Promise<FinishObservationResult>((resolve) => {
         wake = () => {
@@ -110,11 +152,21 @@ export function createFollowing(options: Options) {
       stale = true;
       wake?.();
     },
+    /** The child's usage limit wait ended and no turn follows: report its last outcome. */
+    limitAbandoned() {
+      if (!limitNotified || !latest) return;
+      abandoned = true;
+      wake?.();
+    },
     async decide(outcome: FollowOutcome): Promise<Decision> {
       if (outcome === FOLLOW_LIMIT)
         return { notice: { reason: "finished", result: latest, followLimit: true }, done: true };
       latest = outcome;
       const reason = options.reasonFor(outcome);
+      if (reason === "errored" || reason === "was closed") {
+        const limited = await decideLimited(outcome);
+        if (limited) return limited;
+      }
       // A permission request is a checkpoint; the caller still hears how the child ends.
       if (reason !== "finished")
         return { notice: { reason, result: outcome }, done: reason !== "needs permission" };

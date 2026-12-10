@@ -2,13 +2,24 @@ import { useCallback, useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
-import { ComposerTrackPill, ComposerTrackRow } from "@/composer/tracks";
+import {
+  ComposerTrackPill,
+  ComposerTrackRow,
+  type ComposerTrackPillSegment,
+} from "@/composer/tracks";
 import { LiveElapsed } from "@/components/message";
 import { Button } from "@/components/ui/button";
 import type { AlpAgentBackgroundWorkItem } from "@alp/client";
 import type { AgentBackgroundWorkSummary } from "@alp/protocol/messages";
 import { createHostBackgroundWorkModel } from "./host";
-import { backgroundWorkCount, backgroundWorkText, listedBackgroundWork } from "./presentation";
+import { formatUpcomingTime } from "@/utils/upcoming-time";
+import {
+  backgroundWorkCount,
+  backgroundWorkText,
+  isUsageLimitWait,
+  listedBackgroundWork,
+  splitUsageLimitWait,
+} from "./presentation";
 export { createHostBackgroundWorkModel } from "./host";
 
 function kindKey(kind: string): "shell" | "monitor" | "other" {
@@ -42,19 +53,31 @@ export function BackgroundWorkTrack({
   const rows = [...(listed ?? []), ...missing.map((entry) => entry.item)];
   const visibleCount = backgroundWorkCount({ listed, status, summary }) || rows.length;
   if (visibleCount === 0) return null;
+  const { resumesAt, otherCount } = splitUsageLimitWait({ listed, count: visibleCount, summary });
+  const segments: ComposerTrackPillSegment[] = [];
+  if (resumesAt) {
+    segments.push({
+      // The wait goes on while an automated prompt runs a turn of its own.
+      bucket: "waiting",
+      text: t("message.backgroundWork.usageLimitPill", {
+        time: formatUpcomingTime(new Date(resumesAt)),
+      }),
+    });
+  }
+  if (otherCount > 0) {
+    segments.push({
+      bucket,
+      text:
+        otherCount === 1
+          ? t("message.backgroundWork.pillOne")
+          : t("message.backgroundWork.pillMany", { count: otherCount }),
+    });
+  }
   return (
     <ComposerTrackPill
       testID="background-work"
       panelTitle={t("message.backgroundWork.title")}
-      segments={[
-        {
-          bucket,
-          text:
-            visibleCount === 1
-              ? t("message.backgroundWork.pillOne")
-              : t("message.backgroundWork.pillMany", { count: visibleCount }),
-        },
-      ]}
+      segments={segments}
     >
       {status === "loading" || status === "stale" ? (
         <ComposerTrackRow>
@@ -113,25 +136,34 @@ function BackgroundWorkRow({
   );
   let detail = t("message.backgroundWork.notRunning");
   if (stopStatus === "pending") detail = t("message.backgroundWork.stopping");
-  const { title, command } = backgroundWorkText(item, kind);
+  const isLimit = isUsageLimitWait(item);
+  const { title, command } = isLimit
+    ? { title: t("message.backgroundWork.usageLimit"), command: null }
+    : backgroundWorkText(item, kind);
   const action = item.canStop && ready && live;
-  const label =
-    stopStatus === "pending"
-      ? t("message.backgroundWork.stopping")
-      : t("message.backgroundWork.stop");
+  const stopLabel = isLimit ? t("common.actions.cancel") : t("message.backgroundWork.stop");
+  const label = stopStatus === "pending" ? t("message.backgroundWork.stopping") : stopLabel;
   return (
     <ComposerTrackRow>
       <View style={styles.row}>
         <Text style={styles.title}>{title}</Text>
         {command ? <Text style={styles.facts}>{command}</Text> : null}
-        <Text style={styles.facts}>
-          {kind} ·{" "}
-          {live ? (
-            <LiveElapsed startedAt={new Date(item.startedAt)} active style={styles.facts} />
-          ) : (
-            detail
-          )}
-        </Text>
+        {isLimit && live && item.resumesAt ? (
+          <Text style={styles.facts}>
+            {t("message.backgroundWork.continuesAt", {
+              time: formatUpcomingTime(new Date(item.resumesAt)),
+            })}
+          </Text>
+        ) : (
+          <Text style={styles.facts}>
+            {kind} ·{" "}
+            {live ? (
+              <LiveElapsed startedAt={new Date(item.startedAt)} active style={styles.facts} />
+            ) : (
+              detail
+            )}
+          </Text>
+        )}
         {stopStatus === "error" ? (
           <Text style={styles.facts}>{t("message.backgroundWork.stopError")}</Text>
         ) : null}
@@ -140,7 +172,7 @@ function BackgroundWorkRow({
         <Button
           variant="ghost"
           size="sm"
-          accessibilityLabel={`${t("message.backgroundWork.stop")} ${title}`}
+          accessibilityLabel={`${stopLabel} ${title}`}
           disabled={stopStatus === "pending"}
           onPress={stop}
         >

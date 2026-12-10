@@ -554,6 +554,17 @@ export interface ProviderError {
   diagnostic?: string;
 }
 
+/** Why a started turn failed. */
+export interface ProviderTurnError extends ProviderError {
+  /**
+   * Set when the account's usage limit failed the turn and time alone lifts it. The daemon then
+   * continues a top-level agent after the reset, in the same session, so the session must hold the
+   * prompt. Leave it out for overload, rate limits you retry, and exhausted credits. `resetsAt` is
+   * an ISO time, or null when you do not know it.
+   */
+  usageLimit?: { resetsAt: string | null };
+}
+
 export interface ProviderNotice {
   id: string;
   severity: "info" | "warning" | "error";
@@ -795,7 +806,7 @@ export type ProviderEvent =
       sessionId: string;
       turnId: string;
       state: "started" | "completed" | "failed" | "canceled";
-      error?: ProviderError;
+      error?: ProviderTurnError;
       /** Shown on the turn's footer. Read when `state` is `"completed"`. */
       metrics?: readonly ProviderMetric[];
     }
@@ -898,6 +909,12 @@ const jsonObjectSchema = z.record(z.string(), z.json());
 const providerErrorSchema = z
   .object({ message: z.string(), code: z.string().optional(), diagnostic: z.string().optional() })
   .strip();
+const providerTurnErrorSchema = providerErrorSchema.extend({
+  usageLimit: z
+    .object({ resetsAt: z.iso.datetime({ offset: true }).nullable() })
+    .strip()
+    .optional(),
+});
 const persistenceSchema = z
   .object({ version: z.number().int().nonnegative(), data: z.json() })
   .strip();
@@ -1649,7 +1666,7 @@ export const ProviderEventSchema: z.ZodType<ProviderEvent> = z.discriminatedUnio
       sessionId: idSchema,
       turnId: idSchema,
       state: z.enum(["started", "completed", "failed", "canceled"]),
-      error: providerErrorSchema.optional(),
+      error: providerTurnErrorSchema.optional(),
       metrics: z.array(metricSchema).optional(),
     })
     .strip(),

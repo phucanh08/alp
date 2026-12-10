@@ -1,8 +1,10 @@
 export {
   formatAgentMessage,
+  isAutomatedPrompt,
   isNotificationOnlyPrompt,
   parseAgentMessage,
   parseAgentMessages,
+  parsePromptMessages,
   prepareAgentMessage,
   projectAgentMessages,
   formatSystemNotificationPrompt,

@@ -1942,6 +1942,7 @@ class PluginAgentSession implements AgentSession {
       error: event.error?.message ?? "Provider turn failed",
       code: event.error?.code,
       diagnostic: event.error?.diagnostic,
+      usageLimit: event.error?.usageLimit,
     };
   }
 

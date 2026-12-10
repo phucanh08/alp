@@ -93,6 +93,7 @@ import {
   type ResolvedProviderLaunch,
 } from "../provider-launch-config.js";
 import { CODEX_USAGE_SOURCE_ID, readCodexRateLimitUsage } from "./codex/rate-limit-usage.js";
+import { readCodexUsageLimit } from "./codex/usage-limit.js";
 import {
   findExecutable,
   probeExecutable,
@@ -2862,6 +2863,7 @@ type ParsedCodexNotification =
       kind: "turn_completed";
       status: string;
       errorMessage: string | null;
+      errorInfo?: unknown;
       threadId: string | null;
     }
   | {
@@ -3049,6 +3051,7 @@ const CodexNotificationSchema = z.union([
         kind: "turn_completed",
         status: params.turn.status,
         errorMessage: params.turn.error?.message ?? null,
+        errorInfo: params.turn.error?.codexErrorInfo,
         threadId: params.threadId ?? null,
       }),
     ),
@@ -3905,6 +3908,7 @@ export class CodexAppServerAgentSession implements AgentSession {
   private pendingFileChangeOutputDeltas = new Map<string, string[]>();
   private pendingToolCallDetails = new Map<string, ToolCallTimelineItem["detail"]>();
   private pendingAssistantMessageBoundary = false;
+  private latestRateLimits: unknown;
   // The root turn's model-stream reconnect run that has not yet resumed or ended.
   private activeStreamRetry: CodexStreamRetry | null = null;
   private readonly shownWarningMessages = new Set<string>();
@@ -7501,7 +7505,17 @@ export class CodexAppServerAgentSession implements AgentSession {
     if (parsed.status === "failed") {
       const error = parsed.errorMessage ?? "Codex turn failed";
       this.settleStreamRetry({ status: "failed", error });
-      this.emitEvent({ type: "turn_failed", provider: CODEX_PROVIDER, error });
+      const usageLimit = readCodexUsageLimit({
+        errorInfo: parsed.errorInfo,
+        errorText: error,
+        rateLimits: this.latestRateLimits,
+      });
+      this.emitEvent({
+        type: "turn_failed",
+        provider: CODEX_PROVIDER,
+        error,
+        ...(usageLimit ? { usageLimit } : {}),
+      });
     } else if (parsed.status === "interrupted") {
       this.finishInterruptedTurn();
       return;
@@ -7634,6 +7648,7 @@ export class CodexAppServerAgentSession implements AgentSession {
   private handleRateLimitsUpdatedNotification(
     parsed: Extract<ParsedCodexNotification, { kind: "rate_limits_updated" }>,
   ): void {
+    this.latestRateLimits = parsed.rateLimits;
     const observed = readCodexRateLimitUsage(parsed.rateLimits);
     if (!observed || (observed.windows.length === 0 && observed.balances.length === 0)) return;
     this.emitEvent({

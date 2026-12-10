@@ -454,6 +454,9 @@ export const es: TranslationResources = {
       shell: "Consola",
       monitor: "Monitor",
       other: "Otro trabajo",
+      usageLimitPill: "Límite de uso · continúa {{time}}",
+      usageLimit: "Límite de uso alcanzado",
+      continuesAt: "Continúa automáticamente: {{time}}",
     },
     todo: {
       title: "Tareas",

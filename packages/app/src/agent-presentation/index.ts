@@ -7,6 +7,7 @@ import { resolveAgentLabel } from "@/panels/tab-labels";
 import { useSessionStore, selectAgentTurnPresentation, type Agent } from "@/stores/session-store";
 import { countedBackgroundWork } from "@alp/protocol/agent-state-bucket";
 import { deriveSidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { formatUpcomingTime } from "@/utils/upcoming-time";
 
 export { resolveAgentLabel };
 
@@ -55,9 +56,15 @@ export function useAgentDescriptor(
 
 /**
  * What a waiting agent waits on. It counts its own running background work plus the agents it
- * awaits, so with none of the first running, it is waiting on agents.
+ * awaits, so with none of the first running, it is waiting on agents. A usage limit comes first:
+ * until it resets, the rest cannot move the agent on.
  */
 function describeWaiting(backgroundWork: Agent["backgroundWork"]): string {
+  if (backgroundWork?.usageLimitResumesAt) {
+    return i18n.t("message.backgroundWork.usageLimitPill", {
+      time: formatUpcomingTime(new Date(backgroundWork.usageLimitResumesAt)),
+    });
+  }
   return countedBackgroundWork(backgroundWork) > 0
     ? i18n.t("message.backgroundWork.running")
     : i18n.t("message.waitingOnAgents");

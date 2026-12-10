@@ -15,8 +15,8 @@ import { useScheduleMutations } from "@/hooks/use-schedule-mutations";
 import { useHostSchedules } from "@/hooks/use-schedules";
 import { buildSchedulesRoute } from "@/utils/host-routes";
 import { formatCadence, resolveScheduleTitle } from "@/utils/schedule-format";
+import { formatUpcomingTime } from "@/utils/upcoming-time";
 import {
-  formatHeartbeatRunTime,
   selectAgentHeartbeats,
   summarizeAgentHeartbeats,
   type AgentHeartbeatsSummary,
@@ -86,7 +86,7 @@ function whenText(t: TFunction, paused: boolean, nextRunAt: string | null): stri
   if (paused) return t("message.agentHeartbeats.paused");
   if (!nextRunAt) return null;
   return t("message.agentHeartbeats.next", {
-    time: formatHeartbeatRunTime(new Date(nextRunAt)),
+    time: formatUpcomingTime(new Date(nextRunAt)),
   });
 }
 

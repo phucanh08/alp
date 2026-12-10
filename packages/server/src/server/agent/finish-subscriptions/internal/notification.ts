@@ -5,6 +5,7 @@ export type FinishNotificationReason =
   | "host removed"
   | "finished"
   | "errored"
+  | "hit its usage limit"
   | "needs permission"
   | "is unavailable"
   | "was closed"
@@ -15,6 +16,8 @@ export const finishNotificationEvents = {
   "host removed": "errored",
   finished: "finished",
   errored: "errored",
+  // Clients and provider history know a fixed set of events.
+  "hit its usage limit": "errored",
   "needs permission": "permission-required",
   "was closed": "closed",
   "is unavailable": "closed",
@@ -26,6 +29,7 @@ const PENDING_WORK_DESCRIPTIONS: Record<PendingWork, string> = {
   "background work": "background work that will wake it",
   "queued messages": "queued messages",
   "delegated agents": "agents it is waiting on",
+  "usage limit": "work to continue after its usage limit",
 };
 
 const FINISH_NOTIFICATION_MESSAGE_LIMIT = 4000;
@@ -41,6 +45,8 @@ interface FinishNotificationBodyInput {
   pendingWork?: readonly PendingWork[];
   /** The follow limit ended the subscription while the child still had pending work. */
   followLimit?: true;
+  /** When a child that hit its usage limit continues by itself. */
+  resumeAt?: string;
 }
 
 export function formatFinishNotificationBody(params: FinishNotificationBodyInput): string {
@@ -57,6 +63,10 @@ export function formatFinishNotificationBody(params: FinishNotificationBodyInput
   if (params.pendingWork?.length)
     sections.push(
       `It still has ${params.pendingWork.map((work) => PENDING_WORK_DESCRIPTIONS[work]).join(", ")}. You will be notified again when it settles, errors, or needs permission.`,
+    );
+  if (params.resumeAt)
+    sections.push(
+      `It continues this work by itself at ${params.resumeAt}. You will be notified again when it finishes, errors, or needs permission.`,
     );
   if (params.followLimit)
     sections.push(

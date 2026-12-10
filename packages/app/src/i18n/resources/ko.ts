@@ -450,6 +450,9 @@ export const ko: TranslationResources = {
       shell: "셸",
       monitor: "모니터",
       other: "기타 작업",
+      usageLimitPill: "사용량 한도 · {{time}}에 재개",
+      usageLimit: "사용량 한도에 도달함",
+      continuesAt: "{{time}}에 자동으로 재개",
     },
     todo: {
       title: "작업",

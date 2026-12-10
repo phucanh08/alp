@@ -453,6 +453,9 @@ export const ru: TranslationResources = {
       shell: "Оболочка",
       monitor: "Монитор",
       other: "Другая задача",
+      usageLimitPill: "Лимит использования · продолжит {{time}}",
+      usageLimit: "Достигнут лимит использования",
+      continuesAt: "Продолжит автоматически: {{time}}",
     },
     todo: {
       title: "Задачи",

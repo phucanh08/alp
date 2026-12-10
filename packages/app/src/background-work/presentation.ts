@@ -31,3 +31,28 @@ export function backgroundWorkText(
   const title = item.description ?? item.command ?? kind;
   return { title, command: item.command && item.command !== title ? item.command : null };
 }
+
+const USAGE_LIMIT_KIND = "usage-limit";
+
+export function isUsageLimitWait(item: { kind: string }): boolean {
+  return item.kind === USAGE_LIMIT_KIND;
+}
+
+/**
+ * The pill separates a wait for the usage limit from work the agent started: the first names the
+ * time it continues, the second a count.
+ */
+export function splitUsageLimitWait({
+  listed,
+  count,
+  summary,
+}: {
+  listed: readonly { kind: string; resumesAt?: string }[] | null;
+  count: number;
+  summary: AgentBackgroundWorkSummary | undefined;
+}): { resumesAt: string | null; otherCount: number } {
+  const resumesAt = listed
+    ? listed.find(isUsageLimitWait)?.resumesAt
+    : summary?.usageLimitResumesAt;
+  return resumesAt ? { resumesAt, otherCount: count - 1 } : { resumesAt: null, otherCount: count };
+}

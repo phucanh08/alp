@@ -65,6 +65,7 @@ import { withClaudeReplayHistory, type ClaudeReplayHistory } from "./transcript-
 import { ClaudeSidechainTracker } from "./sidechain-tracker.js";
 import { readClaudeSubagentHandback } from "./subagent-handback.js";
 import { ClaudeTaskState } from "./task-state.js";
+import { readClaudeUsageLimit } from "./usage-limit.js";
 import { CLAUDE_USAGE_SOURCE_ID, readClaudeRateLimitUsage } from "./rate-limit-usage.js";
 import {
   ClaudeTaskProtocolSource,
@@ -2727,6 +2728,10 @@ class ClaudeAgentSession implements AgentSession {
    * failed turn shows the same text as its error, so showing both would repeat it.
    */
   private withheldErrorReply: AgentTimelineItem[] = [];
+  /** `error` of the withheld reply: what kind of API error it reports. */
+  private withheldErrorKind: string | undefined;
+  /** The latest `rate_limit_info`. Claude Code repeats it only when it changes. */
+  private rateLimitInfo: unknown;
   private readonly contextUsage: ClaudeContextUsageState;
   private userMessageIds: string[] = [];
   private readonly emittedUserMessageIds = new Set<string>();
@@ -2894,6 +2899,7 @@ class ClaudeAgentSession implements AgentSession {
     this.foregroundHasVisibleActivity = false;
     this.activeTurnHasAssistantText = false;
     this.withheldErrorReply = [];
+    this.withheldErrorKind = undefined;
     this.contextUsage.beginTurn();
     this.transitionTurnState("foreground", "foreground turn started");
     this.clearRecentStderr();
@@ -4978,6 +4984,7 @@ class ClaudeAgentSession implements AgentSession {
    */
   private observeRateLimitUsage(message: SDKMessage): void {
     if (message.type !== "rate_limit_event") return;
+    this.rateLimitInfo = message.rate_limit_info;
     const windows = readClaudeRateLimitUsage(message.rate_limit_info);
     if (!windows?.length) return;
     this.dispatchEvents([
@@ -5096,6 +5103,7 @@ class ClaudeAgentSession implements AgentSession {
     if (!readClaudeParentToolUseId(message)) {
       if (message.type === "assistant" && message.error) {
         this.withheldErrorReply.push(...assistantTimelineEvents.map((event) => event.item));
+        this.withheldErrorKind = message.error;
         return messageEvents;
       }
       if (
@@ -5769,7 +5777,9 @@ class ClaudeAgentSession implements AgentSession {
     // rejected request) as `success` with `is_error`, carrying the error text in `result`.
     if (message.subtype === "success" && message.is_error) {
       const withheld = this.withheldErrorReply;
+      const errorKind = this.withheldErrorKind;
       this.withheldErrorReply = [];
+      this.withheldErrorKind = undefined;
       const resultText = typeof message.result === "string" ? message.result.trim() : "";
       const withheldText = withheld
         .map((item) => (item.type === "assistant_message" ? item.text : ""))
@@ -5777,7 +5787,16 @@ class ClaudeAgentSession implements AgentSession {
         .trim();
       if (usage) events.push({ type: "usage_updated", provider: "claude", usage });
       events.push(...this.sidechainTracker.finishAll("failed"));
-      events.push(this.buildTurnFailedEvent(resultText || withheldText || "Claude run failed"));
+      const errorText = resultText || withheldText || "Claude run failed";
+      const usageLimit = readClaudeUsageLimit({
+        errorKind,
+        errorText,
+        rateLimitInfo: this.rateLimitInfo,
+      });
+      events.push({
+        ...this.buildTurnFailedEvent(errorText),
+        ...(usageLimit ? { usageLimit } : {}),
+      });
       return;
     }
     const releasedErrorReply = this.withheldErrorReply.length > 0;
@@ -5825,6 +5844,7 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   private releaseWithheldErrorReply(events: AgentStreamEvent[]): void {
+    this.withheldErrorKind = undefined;
     if (this.withheldErrorReply.length === 0) return;
     for (const item of this.withheldErrorReply) {
       events.push({ type: "timeline", item, provider: "claude" });

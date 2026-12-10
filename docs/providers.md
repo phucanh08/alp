@@ -202,6 +202,27 @@ Submitted user-message wire items carry the same Alp ID in `messageId` and `clie
 
 Provider adapters must terminalize every transient timeline row before emitting the turn's terminal event. Codex may omit the completed `contextCompaction` item when a turn ends during compaction, so its adapter closes any pending root compaction before forwarding `turn_completed`, `turn_failed`, or `turn_canceled`. A terminal turn must never leave the client showing an operation as still loading.
 
+### Usage limits
+
+Set `usageLimit: { resetsAt }` on `turn_failed` when the account's plan limit ended the turn and the
+limit lifts by itself. The daemon then
+[continues the agent after the reset](agent-lifecycle.md#continuing-after-a-usage-limit). Use `null`
+when the reset is unknown. Plugin providers set the same field on the `error` of a failed
+`session.turn`. A prompt refused before its turn started has no such field: it is not in the
+provider's session, so there is nothing to continue.
+
+Leave it out for overload, short API rate limits, authentication, and credit, billing or spend caps:
+waiting does not clear those. Read the provider's structured signal and parse its message only for
+what the signal lacks:
+
+| Provider | Limit                                                                 | Reset                                                                |
+| -------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Claude   | a `rate_limit` API error while `rate_limit_info.status` is `rejected` | `rate_limit_info`, then the message                                  |
+| Codex    | `codexErrorInfo: "usageLimitExceeded"` on the failed turn             | the used-up window in `account/rateLimits/updated`, then the message |
+
+Codex uses the same error code for exhausted credits and spend caps, so its reader also requires a
+used-up window or the plan-limit sentence.
+
 Draft metadata lookups should avoid creating provider sessions when the upstream provider has top-level APIs for that metadata. Prefer `AgentClient.fetchCatalog`, `listCommands`, or `listControls` over creating a scratch `AgentSession`; scratch sessions can show up as empty native sessions in provider import/history UIs. `fetchCatalog` is the single discovery API for models and modes — provider implementations may use one process, separate upstream calls, or static data internally, but callers outside the provider do not get separate runtime model/mode probes. Draft command listing and scratch-session control listing require an explicit draft model. Do not resolve a default model through catalog discovery. A client-level `listControls` implementation may return controls from an incomplete, model-less draft and owns which features are valid in that state. It returns `{ controls, options }`: the options a session opened from the draft would run with, so a value the provider resolves natively (an ACP select nobody set) shows in the draft the same way it would on the agent.
 
 Provider session import has its own contract. The picker calls `listImportableSessions` and receives rows only: provider handle, cwd, title, prompt previews, and last activity. Import calls `importSession({ providerHandleId, cwd })` for the selected row and must not call listing again. The provider returns the resumed session, storage config, persistence handle, and hydrated timeline for that one native session; `AgentManager.importProviderSession` seeds the daemon timeline and publishes the Alp agent only after it is ready.

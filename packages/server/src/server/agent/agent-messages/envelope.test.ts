@@ -7,11 +7,13 @@ import type { AgentTimelineItem } from "../agent-sdk-types.js";
 import {
   formatAgentMessage,
   formatSystemNotificationPrompt,
+  isAutomatedPrompt,
   isNotificationOnlyPrompt,
   parseAgentMessage,
   parseAgentMessages,
   prepareAgentMessage,
   projectAgentMessages,
+  projectedMessageIds,
   type AgentPromptSource,
 } from "./envelope.js";
 
@@ -282,6 +284,36 @@ describe("projection", () => {
         detail: { type: "plain_text", label: "https://github.com/o/r/pull/1", text: "CI green" },
       },
     ]);
+  });
+
+  test("a usage limit continuation reads as a daemon event, live and from history", () => {
+    const text = formatAgentMessage({
+      id: "limit",
+      source: { kind: "usage-limit-reset" },
+      text: "Continue.",
+    });
+    const items = project(text);
+    expect(items).toMatchObject([{ type: "tool_call", name: "usage_limit_reset" }]);
+    expect(project(text, "provider-message")).toEqual(items);
+    // Startup recovery finds a delivered message in the history by this id.
+    expect(projectedMessageIds(items[0]!)).toEqual(["limit"]);
+  });
+});
+
+describe("automated prompts", () => {
+  const marked = (source: AgentPromptSource | null) =>
+    formatAgentMessage({ id: "m", source, text: "Text" });
+
+  test("are prompts no person had a part in", () => {
+    const notice = marked({ kind: "agent-notification", agentId: "child", event: "finished" });
+    const heartbeat = formatSystemNotificationPrompt("Check CI");
+    expect(isAutomatedPrompt(notice)).toBe(true);
+    expect(isAutomatedPrompt(heartbeat)).toBe(true);
+    expect(isAutomatedPrompt(marked({ kind: "agent-message", agentId: "peer" }))).toBe(true);
+    expect(isAutomatedPrompt([{ type: "text", text: notice }])).toBe(true);
+    expect(isAutomatedPrompt("Text")).toBe(false);
+    expect(isAutomatedPrompt([{ type: "text", text: "Text" }])).toBe(false);
+    expect(isAutomatedPrompt(`${notice}\n\n${marked(null)}`)).toBe(false);
   });
 });
 

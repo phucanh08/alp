@@ -9,6 +9,10 @@ const LIMIT = "You've hit your session limit · resets 5:20pm (Asia/Singapore)";
 interface ScriptedTurn {
   // An API error reply as Claude Code writes it: a synthetic assistant message with `error`.
   errorReply?: string;
+  // What kind of API error the reply reports. Defaults to `rate_limit`.
+  errorKind?: string;
+  // The account state Claude Code sends when it changes.
+  rateLimitInfo?: Record<string, unknown>;
   // Assistant text the model wrote before or after it.
   before?: string;
   after?: string;
@@ -45,6 +49,17 @@ function scriptedQuery(turns: ScriptedTurn[]): ClaudeQueryFactory {
       },
       ...(error ? { error } : {}),
     });
+    function* errorMessages(turn: ScriptedTurn, turnNumber: number) {
+      if (turn.rateLimitInfo)
+        yield {
+          type: "rate_limit_event",
+          rate_limit_info: turn.rateLimitInfo,
+          uuid: `limit-${turnNumber}`,
+          session_id: "error-session",
+        };
+      if (turn.errorReply)
+        yield assistant(`error-${turnNumber}`, turn.errorReply, turn.errorKind ?? "rate_limit");
+    }
     const messages = (async function* () {
       if (typeof prompt === "string") throw new Error("Expected streaming input");
       for await (const _message of prompt) {
@@ -58,7 +73,7 @@ function scriptedQuery(turns: ScriptedTurn[]): ClaudeQueryFactory {
           model: "claude-opus-5-5",
         };
         if (turn.before) yield assistant(`before-${index}`, turn.before);
-        if (turn.errorReply) yield assistant(`error-${index}`, turn.errorReply, "rate_limit");
+        yield* errorMessages(turn, index);
         if (turn.after) yield assistant(`after-${index}`, turn.after);
         yield {
           type: "result",
@@ -223,4 +238,24 @@ test.each([
   expect(assistantTexts(failed)).toEqual(["Running the command."]);
   expect(terminal(next)).toMatchObject({ type: "turn_completed" });
   expect(assistantTexts(next)).toEqual(["Done."]);
+});
+
+test("a turn the usage limit ended says when the limit resets", async () => {
+  const resetsAt = Math.floor(Date.now() / 1000) + 7200;
+  const limit = "You've hit your weekly limit · resets 3pm (Asia/Saigon)";
+  const [first, again, overloaded] = await runTurns([
+    {
+      errorReply: limit,
+      isError: true,
+      rateLimitInfo: { status: "rejected", resetsAt, rateLimitType: "seven_day" },
+    },
+    // Claude Code does not repeat an unchanged account state.
+    { errorReply: limit, isError: true },
+    { errorReply: "API Error: 529 Overloaded", errorKind: "overloaded", isError: true },
+  ]);
+  const usageLimit = { resetsAt: new Date(resetsAt * 1000).toISOString() };
+  expect(terminal(first!)).toMatchObject({ type: "turn_failed", usageLimit });
+  expect(terminal(again!)).toMatchObject({ type: "turn_failed", usageLimit });
+  expect(terminal(overloaded!)).toMatchObject({ type: "turn_failed" });
+  expect(terminal(overloaded!)).not.toHaveProperty("usageLimit");
 });

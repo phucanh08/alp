@@ -453,6 +453,9 @@ export const ptBR: TranslationResources = {
       shell: "Shell",
       monitor: "Monitor",
       other: "Outro trabalho",
+      usageLimitPill: "Limite de uso · continua {{time}}",
+      usageLimit: "Limite de uso atingido",
+      continuesAt: "Continua automaticamente: {{time}}",
     },
     todo: {
       title: "Tarefas",

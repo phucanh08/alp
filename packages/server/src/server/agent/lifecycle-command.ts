@@ -14,6 +14,7 @@ export interface LifecycleAgentManager {
   getAgent(agentId: string): LifecycleAgentSnapshot | null;
   hasInFlightRun(agentId: string): boolean;
   cancelAgentRun(agentId: string): Promise<AgentRunCancellationResult>;
+  stopUsageLimitWait(agentId: string): boolean;
   archiveAgentForClient(agentId: string): Promise<{ archivedAt: string }>;
   closeAgent(agentId: string): Promise<void>;
   setLabels(agentId: string, labels: Record<string, string>): Promise<void>;
@@ -49,7 +50,9 @@ export interface AgentLifecycleCommandDependencies {
 }
 
 export interface CancelAgentRunResult {
-  agent: LifecycleAgentSnapshot;
+  /** Null when the agent only waited for its usage limit and has no open session. */
+  agent: LifecycleAgentSnapshot | null;
+  /** A turn, or the wait for a usage limit, was ended. */
   cancelled: boolean;
 }
 
@@ -62,8 +65,10 @@ async function requestAgentRunCancellation(
   agentId: string,
 ): Promise<RequestedAgentRunCancellation> {
   const { agentManager, logger } = dependencies;
+  const endedWait = agentManager.stopUsageLimitWait(agentId);
   const agent = agentManager.getAgent(agentId);
   if (!agent) {
+    if (endedWait) return { agent: null, cancelled: true, cancellation: { status: "not_running" } };
     logger.trace({ agentId }, "cancelAgentRunCommand: agent not found");
     throw new Error(`Agent ${agentId} not found`);
   }
@@ -74,7 +79,7 @@ async function requestAgentRunCancellation(
       { agentId, lifecycle: agent.lifecycle, hasInFlightRun },
       "cancelAgentRunCommand: skipping because agent is not running",
     );
-    return { agent, cancelled: false, cancellation: { status: "not_running" } };
+    return { agent, cancelled: endedWait, cancellation: { status: "not_running" } };
   }
 
   logger.debug(
@@ -131,6 +136,7 @@ export async function closeAgentCommand(
   dependencies: Pick<AgentLifecycleCommandDependencies, "agentManager">,
   agentId: string,
 ): Promise<void> {
+  dependencies.agentManager.stopUsageLimitWait(agentId);
   await dependencies.agentManager.closeAgent(agentId);
 }
 

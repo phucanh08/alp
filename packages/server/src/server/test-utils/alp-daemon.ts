@@ -62,6 +62,7 @@ interface TestAlpDaemonOptions {
   pluginRegistryUrl?: AlpDaemonConfig["pluginRegistryUrl"];
   builtinPlugins?: BuiltinPluginLoader;
   lazyTerminalWorker?: boolean;
+  usageLimitClock?: NonNullable<Parameters<typeof createAlpDaemon>[2]>["usageLimitClock"];
   plugins?: AlpDaemonConfig["plugins"];
   onLifecycleIntent?: AlpDaemonConfig["onLifecycleIntent"];
 }
@@ -118,6 +119,7 @@ export async function createTestAlpDaemon(
       getTailscaleNetwork: options.getTailscaleNetwork,
       builtinPlugins: options.builtinPlugins ?? new BuiltinPluginLoader(undefined, []),
       lazyTerminalWorker: options.lazyTerminalWorker ?? true,
+      usageLimitClock: options.usageLimitClock,
       serverFeatureOverrides: {
         daemonStatusRpc: options.daemonStatusRpcCapability,
         relayConfig: options.relayConfigCapability,
