@@ -22,6 +22,8 @@ describe("usage limit resume", () => {
   /** The account is limited until this time on the daemon's clock. */
   let limitedUntil: number | null;
   let prompts: Array<{ prompt: string; config: AgentSessionConfig }>;
+  /** Runs when a saved session is reopened, before it opens. */
+  let onReopen: (() => Promise<void>) | undefined;
   const now = () => Date.now() + offset;
 
   const boot = () =>
@@ -38,6 +40,7 @@ describe("usage limit resume", () => {
         },
       },
       agentClients: createTestAgentClients({
+        beforeResumeSession: async () => onReopen?.(),
         onStartTurn: (prompt: AgentPromptInput, config) =>
           prompts.push({
             prompt: typeof prompt === "string" ? prompt : JSON.stringify(prompt),
@@ -55,6 +58,7 @@ describe("usage limit resume", () => {
     offset = 0;
     limitedUntil = null;
     prompts = [];
+    onReopen = undefined;
     ctx = await boot();
   });
   afterEach(async () => {
@@ -79,6 +83,8 @@ describe("usage limit resume", () => {
     await expect
       .poll(async () => (await snapshot(agentId)).backgroundWork?.usageLimitResumesAt)
       .toBe(new Date(limitedUntil + 60_000).toISOString());
+    // The wait is saved before the failed turn settles.
+    await expect.poll(async () => (await snapshot(agentId)).status).toBe("error");
   }
   const passReset = () => {
     offset += 2 * HOUR + 61_000;
@@ -164,6 +170,63 @@ describe("usage limit resume", () => {
       await client.close();
     }
   }
+
+  test.each(["Cancel", "Stop", "kill_agent"])(
+    "%s counts while the session is being reopened for the continuation",
+    async (action) => {
+      const main = await createMain();
+      const other = await createMain("Other");
+      await runIntoLimit(main.id);
+      await ctx.cleanup();
+      let reopening = false;
+      let open = () => {};
+      const opened = new Promise<void>((resolve) => (open = resolve));
+      onReopen = () => {
+        reopening = true;
+        return opened;
+      };
+      passReset();
+      ctx = await boot();
+      await expect.poll(() => reopening, { timeout: 10_000 }).toBe(true);
+
+      const actions: Record<string, () => Promise<unknown>> = {
+        Cancel: async () => {
+          const [item] = await ctx.client.listAgentBackgroundWork(main.id);
+          await ctx.client.stopAgentBackgroundWork(main.id, item!);
+        },
+        Stop: () => ctx.client.cancelAgent(main.id),
+        kill_agent: () => callAs(other.id, "kill_agent", { agentId: main.id }),
+      };
+      const ended = actions[action]!();
+      await expect.poll(async () => (await snapshot(main.id)).waitingOn ?? 0).toBe(0);
+      open();
+      await ended;
+      await quiet();
+      expect(continuations()).toEqual([]);
+    },
+    60_000,
+  );
+
+  test("an agent whose session cannot be reopened ends up asking for the user", async () => {
+    const main = await createMain();
+    await runIntoLimit(main.id);
+    await ctx.cleanup();
+    onReopen = () => Promise.reject(new Error("provider is gone"));
+    passReset();
+    ctx = await boot();
+    await expect
+      .poll(
+        async () => {
+          offset += 60_000;
+          return await snapshot(main.id);
+        },
+        { timeout: 40_000, interval: 250 },
+      )
+      .toMatchObject({ requiresAttention: true, attentionReason: "error" });
+    expect((await snapshot(main.id)).waitingOn ?? 0).toBe(0);
+    expect(continuations()).toEqual([]);
+  }, 60_000);
+
   const noticesTo = (text: string) => prompts.filter(({ prompt }) => prompt.includes(text));
 
   test("an agent that asked it for work hears of the limit once, then of the real result, across a restart", async () => {

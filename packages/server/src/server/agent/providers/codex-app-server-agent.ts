@@ -3908,8 +3908,8 @@ export class CodexAppServerAgentSession implements AgentSession {
   private pendingFileChangeOutputDeltas = new Map<string, string[]>();
   private pendingToolCallDetails = new Map<string, ToolCallTimelineItem["detail"]>();
   private pendingAssistantMessageBoundary = false;
-  // The root turn's model-stream reconnect run that has not yet resumed or ended.
   private latestRateLimits: unknown;
+  // The root turn's model-stream reconnect run that has not yet resumed or ended.
   private activeStreamRetry: CodexStreamRetry | null = null;
   private readonly shownWarningMessages = new Set<string>();
   private terminalCommandByProcessId = new Map<string, string>();

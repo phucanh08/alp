@@ -41,7 +41,7 @@ class FakeLifecycleAgentManager implements LifecycleAgentManager {
   readonly notifiedAgentIds: string[] = [];
   readonly modeUpdates: Array<{ agentId: string; modeId: string }> = [];
   readonly detachedAgentIds: string[] = [];
-  readonly endedLimitWaits: string[] = [];
+  readonly limitedAgentIds = new Set<string>();
   inFlightAgentIds = new Set<string>();
   readonly settledDuringCancellationAgentIds = new Set<string>();
   constructor(private readonly storage: FakeLifecycleAgentStorage) {}
@@ -54,8 +54,8 @@ class FakeLifecycleAgentManager implements LifecycleAgentManager {
     return this.inFlightAgentIds.has(agentId);
   }
 
-  stopUsageLimitWait(agentId: string): void {
-    this.endedLimitWaits.push(agentId);
+  stopUsageLimitWait(agentId: string): boolean {
+    return this.limitedAgentIds.delete(agentId);
   }
 
   async cancelAgentRun(agentId: string) {
@@ -157,15 +157,17 @@ describe("agent lifecycle commands", () => {
     expect(manager.cancelledAgentIds).toEqual(["agent-1"]);
   });
 
-  test("Stop ends a usage limit wait even when no run is in flight", async () => {
+  test("Stop ends a usage limit wait with no run in flight and no open session", async () => {
     const manager = new FakeLifecycleAgentManager(new FakeLifecycleAgentStorage());
-    manager.liveAgents.set("agent-1", managedAgent("agent-1", "error"));
+    manager.liveAgents.set("open", managedAgent("open", "error"));
+    manager.limitedAgentIds.add("open").add("closed");
+    const stop = (id: string) => cancelAgentRunCommand({ agentManager: manager, logger }, id);
 
-    const result = await cancelAgentRunCommand({ agentManager: manager, logger }, "agent-1");
-
-    expect(result.cancelled).toBe(false);
-    expect(manager.endedLimitWaits).toEqual(["agent-1"]);
+    await expect(stop("open")).resolves.toMatchObject({ cancelled: true });
+    await expect(stop("closed")).resolves.toEqual({ agent: null, cancelled: true });
+    expect(manager.limitedAgentIds.size).toBe(0);
     expect(manager.cancelledAgentIds).toEqual([]);
+    await expect(stop("closed")).rejects.toThrow("not found");
   });
 
   test("accepts a stop when the run settles during cancellation", async () => {

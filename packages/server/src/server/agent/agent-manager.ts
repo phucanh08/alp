@@ -2248,16 +2248,47 @@ export class AgentManager {
   }
 
   /** Stop on an agent that only waits for its usage limit: there is no turn to interrupt. */
-  stopUsageLimitWait(agentId: string): void {
-    if (this.usageLimitTurns?.isWaiting(agentId)) this.usageLimitTurns.stopped(agentId);
+  stopUsageLimitWait(agentId: string): boolean {
+    if (!this.usageLimitTurns?.isWaiting(agentId)) return false;
+    this.usageLimitTurns.stopped(agentId);
+    return true;
   }
 
   /** The agent will not continue after its usage limit, so its failure needs the user after all. */
-  raiseAbandonedFailure(agentId: string): void {
+  async raiseAbandonedFailure(agentId: string): Promise<void> {
     const agent = this.agents.get(agentId);
-    if (agent?.lifecycle !== "error") return;
-    this.raiseErrorAttention(agent);
-    this.emitState(agent);
+    if (agent) {
+      this.raiseErrorAttention(agent);
+      this.emitState(agent);
+      return;
+    }
+    // Its session could not be reopened, so only the saved record can carry the error.
+    const registry = this.requireRegistry();
+    const record = await registry.get(agentId);
+    if (!record || record.archivedAt || !raisesAttention(record)) return;
+    const updatedAt = this.nextStoredUpdatedAt(record);
+    const nextRecord: StoredAgentRecord = {
+      ...record,
+      updatedAt,
+      requiresAttention: true,
+      attentionReason: "error",
+      attentionTimestamp: updatedAt,
+    };
+    await registry.upsert(nextRecord);
+    this.dispatchStoredAgentState(nextRecord);
+    this.broadcastAgentAttention(
+      {
+        id: agentId,
+        provider: record.provider,
+        labels: record.labels,
+        attention: {
+          requiresAttention: true,
+          attentionReason: "error",
+          attentionTimestamp: new Date(updatedAt),
+        },
+      },
+      "error",
+    );
   }
 
   /** The live session started work that will start another turn by itself. */
@@ -8740,7 +8771,7 @@ export class AgentManager {
   }
 
   private broadcastAgentAttention(
-    agent: ManagedAgent,
+    agent: Pick<ManagedAgent, "id" | "provider" | "labels" | "attention">,
     reason: "finished" | "error" | "permission",
     finishedTurnId?: string,
   ): void {

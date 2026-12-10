@@ -263,7 +263,7 @@ emit({ type: "session.turn", sessionId, turnId, state: "completed" });
 
 对每个 `clientMessageId` 恰好发布一个 `session.prompt_result`。把 `clientMessageId` 复制到用户的时间线条目上，以便 Alp 替换它乐观显示的消息。每个已开始的轮次都需要一个终止的 `completed`、`failed` 或 `canceled` 事件。
 
-如果轮次因账号的用量上限而失败，请在 `failed` 事件的 `error` 中加入 `usageLimit: { resetsAt }`。`resetsAt` 是 ISO 8601 时间；不知道重置时间时用 `null`。对于没有父 Agent 的 Agent，Alp 会在重置后让它继续工作。过载、短时间的速率限制和额度耗尽不要设置它，因为等待无法解除这些问题。
+如果轮次因账号的用量上限而失败，请在 `failed` 事件的 `error` 中加入 `usageLimit: { resetsAt }`。`resetsAt` 是 ISO 8601 时间；不知道重置时间时用 `null`。对于没有父 Agent 的 Agent，Alp 会在重置后让它在同一会话中继续工作。请先开始轮次再让它失败，不要返回失败的 `session.prompt_result`，并把提示词保留在会话中。过载、短时间的速率限制和额度耗尽不要设置它，因为等待无法解除这些问题。
 
 到这一步，Provider 已经可用：用户可以选择模型、打开会话、发送消息并看到回复。
 

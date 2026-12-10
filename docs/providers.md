@@ -207,7 +207,9 @@ Provider adapters must terminalize every transient timeline row before emitting 
 Set `usageLimit: { resetsAt }` on `turn_failed` when the account's plan limit ended the turn and the
 limit lifts by itself. The daemon then
 [continues the agent after the reset](agent-lifecycle.md#continuing-after-a-usage-limit). Use `null`
-when the reset is unknown. Plugin providers set the same field on the turn's `error`.
+when the reset is unknown. Plugin providers set the same field on the `error` of a failed
+`session.turn`. A prompt refused before its turn started has no such field: it is not in the
+provider's session, so there is nothing to continue.
 
 Leave it out for overload, short API rate limits, authentication, and credit, billing or spend caps:
 waiting does not clear those. Read the provider's structured signal and parse its message only for

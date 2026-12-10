@@ -32,6 +32,11 @@ const STAGGER_MS = 10_000;
 const BUSY_RETRY_MS = 5_000;
 /** A continuation still queued on an idle agent after this long was refused. */
 const STUCK_MS = 3 * MINUTE_MS;
+/**
+ * Waits after a continuation that failed for another reason before doing anything, as when a
+ * machine wakes up without a network. Kept short: the error is the user's to see after that.
+ */
+const FAILURE_RETRIES_MS = [2 * MINUTE_MS, 10 * MINUTE_MS, 30 * MINUTE_MS];
 const FIRST_RETRY_MS = 30 * MINUTE_MS;
 const LONGEST_RETRY_MS = 24 * HOUR_MS;
 /** With the delays above, the last attempt comes after more than a week: one weekly window. */
@@ -101,7 +106,7 @@ export interface UsageLimitResume extends UsageLimitTurns {
 interface Dependencies {
   store: UsageLimitResumeStore;
   logger: Logger;
-  messages(): Pick<AgentMessageDelivery, "enqueue" | "withdraw">;
+  messages(): Pick<AgentMessageDelivery, "enqueue" | "withdrawPending">;
   receipts(): Pick<MessageReceipts, "accept">;
   backgroundWork: {
     setDaemonBackgroundWork(input: DaemonBackgroundWorkInput): void;
@@ -204,12 +209,10 @@ export function createUsageLimitResume(deps: Dependencies): UsageLimitResume {
 
   function withdraw(record: UsageLimitResumeRecord): void {
     sentAt.delete(record.agentId);
-    void deps
+    // Also takes back one whose dispatch began, as long as the provider has not got it yet.
+    deps
       .messages()
-      .withdraw(record.agentId, messageIdOf(record))
-      .catch((err) =>
-        deps.logger.warn({ err, agentId: record.agentId }, "Could not withdraw a continuation"),
-      );
+      .withdrawPending(record.agentId, (source) => source.kind === "usage-limit-reset");
   }
 
   function end(agentId: string, reason: UsageLimitResumeEnd): Promise<void> {
@@ -262,6 +265,23 @@ export function createUsageLimitResume(deps: Dependencies): UsageLimitResume {
       resetsAt,
       resumeAt: resumeTime(resetsAt, fruitless),
       fruitless,
+      failures: 0,
+    });
+  }
+
+  /** The continuation failed for another reason than the limit, without doing any work. */
+  function retryFailed(
+    record: UsageLimitResumeRecord,
+    lastResort: UsageLimitResumeEnd,
+  ): Promise<void> {
+    const delay = FAILURE_RETRIES_MS[record.failures];
+    if (delay === undefined) return end(record.agentId, lastResort);
+    return put({
+      ...record,
+      phase: "waiting",
+      round: record.round + 1,
+      resumeAt: new Date(now() + delay).toISOString(),
+      failures: record.failures + 1,
     });
   }
 
@@ -278,6 +298,7 @@ export function createUsageLimitResume(deps: Dependencies): UsageLimitResume {
         phase: "waiting",
         round: 0,
         fruitless: 0,
+        failures: 0,
       });
     }
     if (record.phase === "running") {
@@ -303,6 +324,9 @@ export function createUsageLimitResume(deps: Dependencies): UsageLimitResume {
     if (record.phase === "running") {
       // Refused before a turn existed: the message goes back to the queue, held.
       if (event.type === "turn_failed" && !startedAt) return put({ ...record, phase: "sent" });
+      // The turn itself failed, so after the last retry its own error is what the user sees.
+      if (event.type === "turn_failed" && !worked.has(record.agentId))
+        return retryFailed(record, "resumed");
       return end(record.agentId, "resumed");
     }
     if (event.type !== "turn_completed" || record.phase === "sent") return saving;
@@ -351,7 +375,7 @@ export function createUsageLimitResume(deps: Dependencies): UsageLimitResume {
         continue;
       }
       withdraw(record);
-      await waitAgain(record, null, record.fruitless + 1);
+      await retryFailed(record, "gave_up");
     }
   }
 

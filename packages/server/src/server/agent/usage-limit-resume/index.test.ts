@@ -107,8 +107,12 @@ function bootDaemon(queue = new Map<string, { agentId: string; text: string }>()
           dispatched: new Promise(() => undefined),
         };
       },
-      withdraw: async (_agentId, id) =>
-        queue.delete(id) ? ({ status: "withdrawn" } as never) : { status: "not_found" },
+      withdrawPending: (agentId, matches) => {
+        if (!matches({ kind: "usage-limit-reset" })) return 0;
+        const ids = [...queue].flatMap(([id, entry]) => (entry.agentId === agentId ? [id] : []));
+        for (const id of ids) queue.delete(id);
+        return ids.length;
+      },
     }),
     mayResume: async (agentId) => {
       hooks.onLookup?.(agentId);
@@ -412,8 +416,44 @@ describe("still limited", () => {
     await clock.advance(4 * MINUTE);
     expect(daemon.queue.size).toBe(0);
     expect(daemon.resume.isWaiting("main")).toBe(true);
-    await clock.advance(HOUR);
+    await clock.advance(2 * MINUTE);
     expect(daemon.sent).toHaveLength(2);
+  });
+
+  test("an agent that cannot be reopened is given up within the hour", async () => {
+    await daemon.turn(main, "build it", limitFor(HOUR));
+    // Nothing takes the message out of the queue.
+    await clock.advance(2 * HOUR);
+    expect(daemon.sent).toHaveLength(4);
+    expect(daemon.ends).toEqual(["gave_up"]);
+    expect(daemon.queue.size).toBe(0);
+  });
+
+  test("a continuation that fails before doing anything is tried three more times", async () => {
+    await daemon.turn(main, "build it", limitFor(HOUR));
+    await clock.advance(HOUR + MINUTE);
+    for (const minutes of [2, 10, 30]) {
+      await daemon.deliver("main");
+      await daemon.finish(main, "failed");
+      expect(daemon.resume.waitOf("main")?.resumeAt).toBe(iso(clock.time + minutes * MINUTE));
+      await clock.advance(minutes * MINUTE);
+    }
+    await daemon.deliver("main");
+    await daemon.finish(main, "failed");
+    expect(daemon.ends).toEqual(["resumed"]);
+    await clock.advance(48 * HOUR);
+    expect(daemon.sent).toHaveLength(4);
+  });
+
+  test("a continuation that fails after doing some work is not repeated", async () => {
+    await daemon.turn(main, "build it", limitFor(HOUR));
+    await clock.advance(HOUR + MINUTE);
+    await daemon.deliver("main");
+    daemon.resume.turnWorked("main");
+    await daemon.finish(main, "failed");
+    expect(daemon.ends).toEqual(["resumed"]);
+    await clock.advance(48 * HOUR);
+    expect(daemon.sent).toHaveLength(1);
   });
 });
 
@@ -513,7 +553,10 @@ describe("automated prompts while limited", () => {
     daemon.begin("main", automated());
     await clock.advance(10 * MINUTE);
     await daemon.finish(main, "failed");
-    await clock.advance(HOUR);
+    await clock.advance(MINUTE);
+    await daemon.deliver("main");
+    await daemon.finish(main, "completed");
+    await clock.advance(5 * HOUR);
     expect(daemon.sent).toHaveLength(1);
   });
 

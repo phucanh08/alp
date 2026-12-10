@@ -16,6 +16,8 @@ const recordSchema = z.object({
   round: z.number().int().nonnegative(),
   /** Continuations in a row that met the limit again without doing any work. */
   fruitless: z.number().int().nonnegative(),
+  /** Continuations in a row that failed for another reason without doing any work. */
+  failures: z.number().int().nonnegative(),
 });
 
 /** One agent's wait for its usage limit. An agent has at most one. */

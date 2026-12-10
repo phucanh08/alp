@@ -2106,7 +2106,6 @@ class PluginAgentSession implements AgentSession {
       error: error.message,
       code: error.code,
       diagnostic: error.diagnostic,
-      usageLimit: error.usageLimit,
     };
   }
 

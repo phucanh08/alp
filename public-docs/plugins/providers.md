@@ -308,7 +308,8 @@ terminal `completed`, `failed`, or `canceled` event.
 
 When the account's usage limit failed the turn, add `usageLimit: { resetsAt }` to the `error` of the
 `failed` event. `resetsAt` is an ISO 8601 time, or `null` when you do not know it. Alp then continues
-an agent without a parent after the reset. Leave it out for overload, short rate limits, and
+an agent without a parent after the reset, in the same session. Start the turn and then fail it, rather
+than answering with a failed `session.prompt_result`, and keep the prompt in the session. Leave it out for overload, short rate limits, and
 exhausted credits: waiting does not clear those.
 
 At this point the provider is usable: users can select a model, open a session, send a message, and

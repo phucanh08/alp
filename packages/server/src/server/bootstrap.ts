@@ -1675,7 +1675,10 @@ async function assembleAlpDaemon({
     usageLimitResume.observeUsage(provider, windows),
   );
   usageLimitResume.onEnded((agentId, reason) => {
-    if (reason === "gave_up") agentManager.raiseAbandonedFailure(agentId);
+    if (reason !== "gave_up") return;
+    agentManager
+      .raiseAbandonedFailure(agentId)
+      .catch((err) => logger.error({ err, agentId }, "Could not report an abandoned usage limit"));
   });
 
   agentManager.setAgentArchivedCallback(async (agentId) => {

@@ -49,12 +49,15 @@ per agent is saved in `$ALP_HOME/usage-limit-resumes.json`.
 - **The continuation is a queued agent message** with a fixed id, so a retry or a restart cannot
   deliver it twice. It tells the agent to check the current state first. Clients do not see it in
   the queue track: released clients reject a queue entry whose sender kind they do not know.
-- **What ends the wait:** a prompt from a person, Stop (also with no turn running), Cancel, archive,
-  delete, or a turn that succeeds before the reset. A heartbeat, an agent message or a finish notice
+- **What ends the wait:** a prompt from a person, Stop (also with no turn running), Cancel,
+  `kill_agent`, archive, delete, or a turn that succeeds before the reset. A heartbeat, an agent message or a finish notice
   that runs into the same limit does not.
 - **Still limited:** the agent waits for the new reset. With no known reset it uses the account's
   used-up usage window, then retries after 30 minutes, doubling to a day. Twelve continuations in a
   row without a reply or tool call end the wait with the usual error attention.
+- **Failing for another reason:** a continuation that fails before it does anything, or an agent whose
+  session cannot be reopened, is tried three more times over about 45 minutes. A machine often wakes
+  up before its network does. After that the error is raised as usual.
 - **Sleep and downtime:** Node timers stand still while the machine sleeps, so the wall clock is
   read at least every minute. A wait that came due while the daemon was off runs on startup.
 
