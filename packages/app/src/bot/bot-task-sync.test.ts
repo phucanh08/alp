@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBotTaskStore } from "@/stores/bot-task-store";
 import {
   acquireBotTaskSync,
-  BOT_TASK_POLL_MS,
   refreshBotTasks,
+  type BotTaskObservation,
   type BotTaskSyncClient,
 } from "./bot-task-sync";
+
+type Observer = Parameters<BotTaskObservation["subscribe"]>[0];
 
 function task(botId: string, number: number, overrides: Partial<BotTask> = {}): BotTask {
   return {
@@ -30,35 +32,48 @@ function task(botId: string, number: number, overrides: Partial<BotTask> = {}): 
 
 const queue = (botId: string, blocked: string | null = null): BotTaskQueue => ({ botId, blocked });
 
+/** A client whose `observeBotTasks` behaves like the real one: snapshot on subscribe and reconnect. */
 class FakeClient implements BotTaskSyncClient {
   list = vi.fn<() => Promise<{ tasks: BotTask[]; queues: BotTaskQueue[] }>>();
-  private updateHandlers = new Set<(message: never) => void>();
-  private statusListeners = new Set<(state: { status: string }) => void>();
-  status = "connected";
+  observeCalls = 0;
+  released = 0;
+  observeError: Error | null = null;
+  private observers = new Set<Observer>();
 
   listBotTasks() {
     return this.list();
   }
-  on(_type: "bot.tasks.update", handler: (message: never) => void) {
-    this.updateHandlers.add(handler);
-    return () => this.updateHandlers.delete(handler);
+  observeBotTasks(): BotTaskObservation {
+    this.observeCalls += 1;
+    if (this.observeError) throw this.observeError;
+    return {
+      subscribe: (observer) => {
+        this.observers.add(observer);
+        // The first snapshot comes with the subscription, as on a connected client.
+        observer.snapshot({});
+        return () => {
+          this.observers.delete(observer);
+        };
+      },
+      release: async () => {
+        this.released += 1;
+      },
+    };
   }
-  subscribeConnectionStatus(listener: (state: { status: string }) => void) {
-    this.statusListeners.add(listener);
-    listener({ status: this.status });
-    return () => this.statusListeners.delete(listener);
+  /** A reconnect: the subscription is made again and its snapshot runs again. */
+  reconnect() {
+    for (const observer of this.observers) observer.snapshot({});
   }
   push(tasks: BotTask[], queues: BotTaskQueue[]) {
-    for (const handler of this.updateHandlers) {
-      handler({ type: "bot.tasks.update", payload: { tasks, queues } } as never);
+    for (const observer of this.observers) {
+      observer.update({ type: "bot.tasks.update", payload: { tasks, queues } });
     }
   }
-  setStatus(status: string) {
-    this.status = status;
-    for (const listener of this.statusListeners) listener({ status });
+  fail(error: Error) {
+    for (const observer of this.observers) observer.error?.(error);
   }
-  get updateListeners() {
-    return this.updateHandlers.size;
+  get subscribers() {
+    return this.observers.size;
   }
 }
 
@@ -71,7 +86,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("acquireBotTaskSync", () => {
-  it("lists once on connect and applies updates for the Bots they name", async () => {
+  it("lists once after subscribing and applies updates for the Bots they name", async () => {
     const client = new FakeClient();
     client.list.mockResolvedValue({
       tasks: [task("default", 1), task("devops", 1)],
@@ -79,6 +94,7 @@ describe("acquireBotTaskSync", () => {
     });
     const release = acquireBotTaskSync("s1", client);
     await flush();
+    expect(client.observeCalls).toBe(1);
     expect(client.list).toHaveBeenCalledTimes(1);
     expect(entry().tasks.map((t) => t.id)).toEqual(["default-1", "devops-1"]);
 
@@ -95,105 +111,63 @@ describe("acquireBotTaskSync", () => {
     release();
   });
 
-  it("lists again after the connection comes back, so the list is right again", async () => {
-    const client = new FakeClient();
-    client.list.mockResolvedValueOnce({ tasks: [task("devops", 1)], queues: [queue("devops")] });
-    const release = acquireBotTaskSync("s1", client);
-    await flush();
+  it("reads the list again each time the subscription comes back, and never on a timer", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = new FakeClient();
+      client.list.mockResolvedValueOnce({ tasks: [task("devops", 1)], queues: [queue("devops")] });
+      const release = acquireBotTaskSync("s1", client);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(client.list).toHaveBeenCalledTimes(1);
 
-    client.setStatus("disconnected");
-    client.list.mockResolvedValueOnce({
-      tasks: [task("devops", 1, { status: "done" }), task("devops", 2)],
-      queues: [queue("devops")],
-    });
-    client.setStatus("connected");
-    await flush();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(client.list).toHaveBeenCalledTimes(1);
 
-    expect(client.list).toHaveBeenCalledTimes(2);
-    expect(entry().tasks.map((t) => `${t.number}:${t.status}`)).toEqual(["1:done", "2:queued"]);
-    release();
+      client.list.mockResolvedValueOnce({
+        tasks: [task("devops", 1, { status: "done" }), task("devops", 2)],
+        queues: [queue("devops")],
+      });
+      client.reconnect();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(client.list).toHaveBeenCalledTimes(2);
+      expect(entry().tasks.map((t) => `${t.number}:${t.status}`)).toEqual(["1:done", "2:queued"]);
+      release();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("waits for a connection before it lists", async () => {
-    const client = new FakeClient();
-    client.status = "connecting";
-    client.list.mockResolvedValue({ tasks: [], queues: [] });
-    const release = acquireBotTaskSync("s1", client);
-    await flush();
-    expect(client.list).not.toHaveBeenCalled();
-    client.setStatus("connected");
-    await flush();
-    expect(client.list).toHaveBeenCalledTimes(1);
-    release();
-  });
-
-  it("shares one subscription between holders and stops with the last release", async () => {
+  it("shares one subscription between holders and releases it with the last one", async () => {
     const client = new FakeClient();
     client.list.mockResolvedValue({ tasks: [], queues: [] });
     const releaseA = acquireBotTaskSync("s1", client);
     const releaseB = acquireBotTaskSync("s1", client);
     await flush();
-    expect(client.updateListeners).toBe(1);
+    expect(client.observeCalls).toBe(1);
     expect(client.list).toHaveBeenCalledTimes(1);
     releaseA();
     releaseA();
-    expect(client.updateListeners).toBe(1);
+    expect(client.subscribers).toBe(1);
     releaseB();
-    expect(client.updateListeners).toBe(0);
+    expect(client.subscribers).toBe(0);
+    expect(client.released).toBe(1);
   });
-});
 
-describe("while the daemon's push does not arrive", () => {
-  it("reads the list again on an interval, only while connected, and stops on release", async () => {
-    vi.useFakeTimers();
-    try {
-      const client = new FakeClient();
-      client.list.mockResolvedValue({ tasks: [task("devops", 1)], queues: [queue("devops")] });
-      const release = acquireBotTaskSync("s1", client);
-      await vi.advanceTimersByTimeAsync(0);
-      expect(client.list).toHaveBeenCalledTimes(1);
+  it("says why when the host cannot push, and when the subscription fails", async () => {
+    const old = new FakeClient();
+    old.observeError = new Error("Update the host to see Bot tasks live.");
+    acquireBotTaskSync("s1", old)();
+    expect(entry().status).toBe("failed");
+    expect(entry().error).toBe("Update the host to see Bot tasks live.");
 
-      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS);
-      expect(client.list).toHaveBeenCalledTimes(2);
-
-      client.setStatus("disconnected");
-      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 2);
-      expect(client.list).toHaveBeenCalledTimes(2);
-
-      release();
-      client.setStatus("connected");
-      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 2);
-      expect(client.list).toHaveBeenCalledTimes(2);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
-
-function slowFailingRead(): Promise<never> {
-  return new Promise((_resolve, reject) => {
-    setTimeout(() => reject(new Error("timed out")), BOT_TASK_POLL_MS + 1000);
-  });
-}
-
-describe("a read slower than the poll", () => {
-  it("ends, and shows its failure, instead of being asked again every tick", async () => {
-    vi.useFakeTimers();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      const client = new FakeClient();
-      client.list.mockImplementation(slowFailingRead);
-      const release = acquireBotTaskSync("s1", client);
-      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 3);
-      expect(entry().status).toBe("failed");
-      expect(entry().error).toBe("timed out");
-      expect(client.list.mock.calls.length).toBeLessThanOrEqual(3);
-      release();
-      // Let a read still out end, so it does not hold the host's slot for the next test.
-      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 2);
-    } finally {
-      vi.useRealTimers();
-    }
+    useBotTaskStore.setState({ byHost: {}, changes: {} });
+    const client = new FakeClient();
+    client.list.mockResolvedValue({ tasks: [], queues: [] });
+    const release = acquireBotTaskSync("s1", client);
+    await flush();
+    client.fail(new Error("not allowed"));
+    expect(entry().error).toBe("not allowed");
+    release();
   });
 });
 

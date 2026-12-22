@@ -1,21 +1,21 @@
 import type { BotTask, BotTaskQueue } from "@alp/protocol/bot-tasks";
 import { useBotTaskStore } from "@/stores/bot-task-store";
 
+/** What the sync needs of `client.observeBotTasks()`: the observer callbacks and a release. */
+export interface BotTaskObservation {
+  subscribe(observer: {
+    snapshot(snapshot: unknown): void;
+    update(message: { type: string; payload?: unknown }): void;
+    error?(error: unknown): void;
+  }): () => void;
+  release(): Promise<void>;
+}
+
 /** The slice of the daemon client the task sync needs. */
 export interface BotTaskSyncClient {
   listBotTasks(): Promise<{ tasks: BotTask[]; queues: BotTaskQueue[] }>;
-  on(
-    type: "bot.tasks.update",
-    handler: (message: {
-      type: "bot.tasks.update";
-      payload: { tasks: BotTask[]; queues: BotTaskQueue[] };
-    }) => void,
-  ): () => void;
-  subscribeConnectionStatus(listener: (state: { status: string }) => void): () => void;
+  observeBotTasks(): BotTaskObservation;
 }
-
-/** How often the list is read again while the push is not delivered. */
-export const BOT_TASK_POLL_MS = 3000;
 
 const inFlight = new Map<string, Promise<void>>();
 const refreshAgain = new Set<string>();
@@ -74,30 +74,36 @@ interface ActiveSync {
 
 const active = new Map<string, ActiveSync>();
 
+/**
+ * The order that loses nothing: subscribe first, then list. The subscription's `snapshot` runs the
+ * first time and after every reconnect (changes made while the connection was down are not
+ * replayed), and each time the whole list is read; an update replaces the list of the Bots it names.
+ */
 function startSync(serverId: string, client: BotTaskSyncClient): () => void {
-  const stopUpdates = client.on("bot.tasks.update", (message) => {
-    useBotTaskStore.getState().applyUpdate(serverId, message.payload.tasks, message.payload.queues);
+  let observation: BotTaskObservation;
+  try {
+    observation = client.observeBotTasks();
+  } catch (error) {
+    useBotTaskStore
+      .getState()
+      .setFailed(serverId, error instanceof Error ? error.message : String(error));
+    return () => {};
+  }
+  const stop = observation.subscribe({
+    snapshot: () => void refreshBotTasks(serverId, client),
+    update: (message) => {
+      if (message.type !== "bot.tasks.update") return;
+      const { tasks, queues } = message.payload as { tasks: BotTask[]; queues: BotTaskQueue[] };
+      useBotTaskStore.getState().applyUpdate(serverId, tasks, queues);
+    },
+    error: (error) =>
+      useBotTaskStore
+        .getState()
+        .setFailed(serverId, error instanceof Error ? error.message : String(error)),
   });
-  // A session that ends stops its updates, so every time the connection comes back the list is read
-  // again, and updates then flow until the next break. The first call is the current state.
-  let wasConnected = false;
-  const stopStatus = client.subscribeConnectionStatus((state) => {
-    const connected = state.status === "connected";
-    if (connected && !wasConnected) void refreshBotTasks(serverId, client);
-    wasConnected = connected;
-  });
-  // COMPAT(botTasksPush): the daemon sends `bot.tasks.update` as an unsolicited message, which a
-  // modern session does not deliver (`delivery.permits`), so the push never arrives. Until the
-  // daemon sends it as a subscribed event, read the list again on a short interval. Remove with
-  // the interval once `bot.tasks.update` reaches the client.
-  const timer = setInterval(() => {
-    // A read still out is not asked again: a slow one would otherwise never end.
-    if (wasConnected && !inFlight.has(serverId)) void refreshBotTasks(serverId, client);
-  }, BOT_TASK_POLL_MS);
   return () => {
-    clearInterval(timer);
-    stopUpdates();
-    stopStatus();
+    stop();
+    void observation.release().catch(() => undefined);
   };
 }
 

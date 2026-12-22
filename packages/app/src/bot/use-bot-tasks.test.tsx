@@ -22,11 +22,13 @@ const mocks = vi.hoisted(() => ({
     listBotTasks: vi.fn(),
     createBotTask: vi.fn(),
     updateBotTask: vi.fn(),
-    on: vi.fn(() => () => {}),
-    subscribeConnectionStatus: vi.fn((listener: (state: { status: string }) => void) => {
-      listener({ status: "connected" });
-      return () => {};
-    }),
+    observeBotTasks: vi.fn(() => ({
+      subscribe: (observer: { snapshot: (value: unknown) => void }) => {
+        observer.snapshot({});
+        return () => {};
+      },
+      release: async () => {},
+    })),
   },
 }));
 vi.mock("@/runtime/host-runtime", () => ({
@@ -78,7 +80,7 @@ describe("a host without botTasks", () => {
     expect(tasks.result.current.status).toBe("idle");
     expect(counts.result.current.size).toBe(0);
     expect(mocks.client.listBotTasks).not.toHaveBeenCalled();
-    expect(mocks.client.on).not.toHaveBeenCalled();
+    expect(mocks.client.observeBotTasks).not.toHaveBeenCalled();
   });
 
   it("starts reading as soon as the host says it has tasks", async () => {
