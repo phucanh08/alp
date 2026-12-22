@@ -36,6 +36,8 @@ class Harness {
   deliveredBefore = new Set<string>();
   failSends = 0;
   withdrawn: string[] = [];
+  /** What `withdraw` answers: false is a message the provider already admitted. */
+  withdrawResult: boolean | "throws" = true;
   stopHook: ((agentId: string) => void) | null = null;
   /** What the daemon would do to open an agent: null opens one, a string is why it cannot. */
   cannotOpen: string | null = "no_ready_provider";
@@ -55,7 +57,9 @@ class Harness {
       this.stopHook?.(agentId);
     },
     withdraw: async (_agentId, messageId) => {
-      this.withdrawn.push(messageId);
+      if (this.withdrawResult === "throws") throw new Error("store down");
+      if (this.withdrawResult) this.withdrawn.push(messageId);
+      return this.withdrawResult;
     },
     openAgent: async (botId) => {
       this.openCalls.push(botId);
@@ -1121,6 +1125,31 @@ describe("BotTaskDispatcher", () => {
       expect(h.withdrawn).toEqual(["bot-task:t1:1"]);
       await d.reconcile();
       expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t1:2"]);
+    });
+
+    it("keeps a message the provider already admitted or that could not be taken back", async () => {
+      await add("one");
+      await d.reconcile();
+      h.withdrawResult = false; // already_dispatching
+      await h.advance(61_000, d);
+      h.withdrawResult = "throws";
+      await h.advance(10_000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect((await only("one")).status).toBe("running");
+      h.withdrawResult = true; // a recheck is still booked
+      await h.advance(10_000, d);
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t1:2"]);
+    });
+
+    it("counts the minute from when the agent went idle, not from the send", async () => {
+      await add("one");
+      await d.reconcile();
+      h.turnRunning.add("agent-1"); // a chat turn runs ahead of the message
+      await h.advance(59_000, d);
+      h.turnRunning.delete("agent-1");
+      await h.advance(2000, d);
+      expect(h.withdrawn).toEqual([]);
     });
 
     it("looks again while a turn runs, in case the last thing that kept the Bot busy went away", async () => {

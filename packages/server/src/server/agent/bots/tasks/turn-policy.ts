@@ -19,10 +19,17 @@
  *    interrupt for a cancelled task are ignored.
  * 5. A delivery callback never moves the turn (it can come after the turn), and one the store
  *    refuses (an attempt that is over) is not folded. An error stays until it was acted on.
- * 6. A message that starts no turn and leaves the agent idle for a minute is taken back and the
- *    task is handed over again (a Stop holds the agent's queue); while a turn runs or a message
- *    waits the dispatcher looks again every 10 s, because nothing tells it when a message is
- *    withdrawn.
+ * 6. A message that starts no turn and leaves the agent idle for a minute (time with a turn
+ *    running does not count) is taken back and the task is handed over again (a Stop holds the
+ *    agent's queue). It goes only if the provider had not admitted it, and a failed withdraw or
+ *    release is tried again 10 s later; while a turn runs or a message waits the dispatcher looks
+ *    again every 10 s, because nothing tells it when a message is withdrawn.
+ *
+ * Edges the events cannot tell apart (a turn carries no message id): a Stop followed within
+ * STOP_WINDOW_MS by a cancel from a replacing prompt counts as the Stop; a Stop whose turn ends
+ * later than that is a turn end; a chat turn that starts while the task or reminder is still
+ * queued counts as the task's turn, and a Stop of it parks the task. All three err toward what the
+ * user last did.
  *
  * What ended the turn × when it ended (rows) → the task's state, and who wakes the queue:
  *
@@ -126,6 +133,11 @@ export function restoredTurnTrack(): TurnTrack {
   return { ...freshTurnTrack(), started: true, turn: "over", end: { kind: "completed" } };
 }
 
+/** An error that has not been acted on is not replaced by a later turn that went well. */
+function endAfter(prior: TurnOutcome | null, next: TurnOutcome): TurnOutcome {
+  return prior?.kind === "failed" ? prior : next;
+}
+
 export function foldTurnEvent(track: TurnTrack, event: TurnEvent): TurnTrack {
   switch (event.kind) {
     case "started":
@@ -174,7 +186,7 @@ export function foldTurnEvent(track: TurnTrack, event: TurnEvent): TurnTrack {
         turn: "over",
         stopAt: null,
         parkStopAt: stopped ? event.now : track.parkStopAt,
-        end: stopped ? null : event.outcome,
+        end: stopped ? null : endAfter(track.end, event.outcome),
         idleSince: null,
       };
     }

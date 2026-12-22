@@ -52,7 +52,8 @@ export interface BotTaskRuntimeDependencies {
 
 /** The daemon's agents, queue and receipts as the dispatcher sees them. */
 export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskRuntime & {
-  withdraw(agentId: string, messageId: string): Promise<void>;
+  /** True when the message was taken back before the provider admitted it. */
+  withdraw(agentId: string, messageId: string): Promise<boolean>;
 } {
   return {
     findAgent: (botId) => findOpenBotAgent(deps.agentStorage, botId),
@@ -101,7 +102,8 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
     },
 
     async withdraw(agentId, messageId) {
-      await deps.messages().withdraw(agentId, messageId);
+      const result = await deps.messages().withdraw(agentId, messageId);
+      return result.status === "withdrawn";
     },
   };
 }

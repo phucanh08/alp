@@ -49,7 +49,8 @@ export interface BotTaskRuntime {
   /** Stops the turn that runs. */
   interrupt(agentId: string): Promise<void>;
   /** Takes a message back out of the agent's queue (it may already be gone). */
-  withdraw(agentId: string, messageId: string): Promise<void>;
+  /** True when the message was taken back before the provider admitted it. */
+  withdraw(agentId: string, messageId: string): Promise<boolean>;
   /**
    * Puts the message in the agent's durable queue behind the turn that runs, without cutting it
    * short. Idempotent per `messageId`: "already_delivered" says an earlier process delivered it.
@@ -125,6 +126,8 @@ export class BotTaskDispatcher {
   private readonly tracks = new Map<string, TurnTrack>();
   /** Messages this process sent (or found delivered), so a pass does not send them twice. */
   private readonly sent = new Set<string>();
+  /** Messages withdrawn whose task is not yet released (the store write failed). */
+  private readonly takenBack = new Set<string>();
   private readonly timers = new Map<string, () => void>();
   private readonly lastBlocked = new Map<string, string | null>();
   private readonly blocks = new Map<string, QueueBlock>();
@@ -514,22 +517,50 @@ export class BotTaskDispatcher {
   private async watchUnstarted(task: StoredBotTask, agentId: string, key: string): Promise<void> {
     const { runtime } = this.options;
     const track = this.tracks.get(agentId);
-    const waited = track ? this.options.now() - track.sentAt : 0;
-    if (track && waited >= UNSTARTED_MS && !runtime.isTurnRunning(agentId)) {
-      const nudge = this.parseKeyIsNudge(key);
-      const messageId = nudge ? nudgeMessageId(task) : taskMessageId(task);
-      await runtime.withdraw(agentId, messageId).catch((error: unknown) => {
-        this.options.logger.warn({ err: error, taskId: task.id }, "Could not take back a message");
-      });
-      this.sent.delete(key);
-      this.tracks.delete(agentId);
-      await this.options.store.release(task.id, { attempts: task.attempts });
+    const now = this.options.now();
+    if (track && runtime.isTurnRunning(agentId)) {
+      // The minute counts idle time: a chat turn ahead of the message is not a stuck message.
+      track.sentAt = now;
+    } else if (
+      track &&
+      now - track.sentAt >= UNSTARTED_MS &&
+      (await this.takeBack(task, agentId, key))
+    ) {
       this.poke();
       return;
     }
     const timer = `turn:${agentId}`;
     this.cancelTimer(timer);
     this.wakeIn(timer, RECHECK_MS);
+  }
+
+  /**
+   * Take the message back and put the task at the front again. Only a message the provider did not
+   * admit may go: otherwise the next attempt would run the task a second time. Any failure leaves
+   * everything as it was, and the caller books another look.
+   */
+  private async takeBack(task: StoredBotTask, agentId: string, key: string): Promise<boolean> {
+    const messageId = this.parseKeyIsNudge(key) ? nudgeMessageId(task) : taskMessageId(task);
+    if (!this.takenBack.has(key)) {
+      try {
+        if (!(await this.options.runtime.withdraw(agentId, messageId))) return false;
+      } catch (error) {
+        this.options.logger.warn({ err: error, taskId: task.id }, "Could not take back a message");
+        return false;
+      }
+      this.takenBack.add(key);
+    }
+    try {
+      await this.options.store.release(task.id, { attempts: task.attempts });
+    } catch (error) {
+      // The message is gone but the task is still `running`: the next look only has to release it.
+      this.options.logger.warn({ err: error, taskId: task.id }, "Could not release a task");
+      return false;
+    }
+    this.takenBack.delete(key);
+    this.sent.delete(key);
+    this.tracks.delete(agentId);
+    return true;
   }
 
   private parseKeyIsNudge(key: string): boolean {

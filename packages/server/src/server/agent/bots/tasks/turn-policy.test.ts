@@ -198,6 +198,16 @@ describe("turn policy: how a turn ends", () => {
     expect(decide(failed, 0, { blocked: true }).action).toEqual({ kind: "failed", error: "x" });
   });
 
+  it("an error is not replaced by a chat turn that ran and ended before delivery was recorded", () => {
+    const failed = fold([
+      ...delivered,
+      { kind: "ended", outcome: { kind: "failed", error: "x" }, now: 0 },
+      { kind: "started" },
+      { kind: "ended", outcome: COMPLETED, now: 1 },
+    ]);
+    expect(decide(failed, 1, { blocked: false }).action).toEqual({ kind: "failed", error: "x" });
+  });
+
   it("a reminder starts a new round: turns ahead of it say nothing until it is delivered", () => {
     const over = fold([...delivered, { kind: "ended", outcome: COMPLETED, now: 0 }]);
     const sent = foldTurnEvent(over, { kind: "reminderSent", now: 7 });

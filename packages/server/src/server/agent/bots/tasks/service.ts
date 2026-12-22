@@ -9,7 +9,7 @@ export interface BotTaskServiceDependencies {
   store: BotTaskStore;
   dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork" | "blockedOf" | "onBlockedChange">;
   runtime: {
-    withdraw(agentId: string, messageId: string): Promise<void>;
+    withdraw(agentId: string, messageId: string): Promise<unknown>;
   };
   /** Whether a Bot with this id exists. */
   hasBot: (botId: string) => Promise<boolean>;
