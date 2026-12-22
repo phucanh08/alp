@@ -202,6 +202,13 @@ describe("refreshBotTasks", () => {
     expect(entry().status).toBe("failed");
     expect(entry().error).toBe("offline");
     expect(entry().tasks).toHaveLength(1);
+    // A read in the background does not flip a failed screen to "loading" and back.
+    const seen: string[] = [];
+    const stop = useBotTaskStore.subscribe((state) => seen.push(state.byHost.s1.status));
+    client.list.mockRejectedValueOnce(new Error("offline"));
+    await refreshBotTasks("s1", client);
+    stop();
+    expect(seen).not.toContain("loading");
     client.list.mockResolvedValueOnce({ tasks: [], queues: [] });
     await refreshBotTasks("s1", client);
     expect(entry().status).toBe("ready");

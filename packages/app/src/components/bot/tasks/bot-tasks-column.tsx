@@ -17,7 +17,27 @@ import { BotTaskFormSheet, type BotTaskFormTarget } from "./bot-task-form-sheet"
 import type { BotTaskRowHandlers } from "./bot-task-row";
 import { BotTasksPanel } from "./bot-tasks-panel";
 
-type FormState = { kind: "closed" } | { kind: "add" } | { kind: "edit"; task: BotTask };
+export type BotTaskFormState =
+  | { kind: "closed" }
+  | { kind: "add" }
+  | { kind: "edit"; task: BotTask };
+
+/**
+ * The open form and detail of the Việc column. The frame owns them, so a column that moves between
+ * the side and a sheet (the window was resized) does not take an open form and its text with it.
+ */
+export interface BotTaskSheetsState {
+  form: BotTaskFormState;
+  setForm: (form: BotTaskFormState) => void;
+  detailId: string | null;
+  setDetailId: (id: string | null) => void;
+}
+
+export function useBotTaskSheetsState(): BotTaskSheetsState {
+  const [form, setForm] = useState<BotTaskFormState>({ kind: "closed" });
+  const [detailId, setDetailId] = useState<string | null>(null);
+  return useMemo(() => ({ form, setForm, detailId, setDetailId }), [form, detailId]);
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -37,6 +57,7 @@ export function BotTasksColumn({
   onSelectReply,
   onAfterOpenBot,
   onError,
+  sheets,
   children,
 }: {
   copy: BotCopy;
@@ -52,12 +73,12 @@ export function BotTasksColumn({
   onAfterOpenBot?: () => void;
   /** Where a refused action is told to the user; the column may sit in a sheet with no toasts. */
   onError: (message: string) => void;
+  sheets: BotTaskSheetsState;
   children?: ReactNode;
 }): ReactElement {
   const tasksCopy = copy.tasks;
   const actions = useBotTaskActions(serverId);
-  const [form, setForm] = useState<FormState>({ kind: "closed" });
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const { setForm, setDetailId } = sheets;
 
   const agents = useSessionStore((state) =>
     serverId ? state.sessions[serverId]?.agents : undefined,
@@ -72,11 +93,6 @@ export function BotTasksColumn({
     () => isBlockedWithoutAgent(controller.tasks, botId, controller.blocked),
     [botId, controller.blocked, controller.tasks],
   );
-  const detailTask = useMemo(
-    () => (detailId ? (controller.tasks.find((task) => task.id === detailId) ?? null) : null),
-    [controller.tasks, detailId],
-  );
-
   const report = useCallback(
     (error: unknown) => onError(tasksCopy.actionFailed(errorMessage(error))),
     [onError, tasksCopy],
@@ -87,10 +103,10 @@ export function BotTasksColumn({
       if (taskAcceptsReply(task) && chatAvailable) onSelectReply(task);
       else setDetailId(task.id);
     },
-    [chatAvailable, onSelectReply],
+    [chatAvailable, onSelectReply, setDetailId],
   );
-  const handleDetails = useCallback((task: BotTask) => setDetailId(task.id), []);
-  const handleEdit = useCallback((task: BotTask) => setForm({ kind: "edit", task }), []);
+  const handleDetails = useCallback((task: BotTask) => setDetailId(task.id), [setDetailId]);
+  const handleEdit = useCallback((task: BotTask) => setForm({ kind: "edit", task }), [setForm]);
   const handleFirst = useCallback(
     (task: BotTask) => void actions.moveFirst(task.id).catch(report),
     [actions, report],
@@ -103,7 +119,7 @@ export function BotTasksColumn({
     (task: BotTask) => {
       void (async () => {
         try {
-          // Cancelling a task the Bot is working on does not stop its turn, so ask first.
+          // Cancelling a running task stops the Bot's turn and its workers, so ask first.
           if (task.status === "running") {
             const confirmed = await confirmDialog({
               title: tasksCopy.cancelRunning.title(task.number),
@@ -134,9 +150,68 @@ export function BotTasksColumn({
     [handleCancel, handleDetails, handleEdit, handleFirst, handlePress, handleRetry],
   );
 
-  const openAdd = useCallback(() => setForm({ kind: "add" }), []);
-  const closeForm = useCallback(() => setForm({ kind: "closed" }), []);
-  const closeDetail = useCallback(() => setDetailId(null), []);
+  const openAdd = useCallback(() => setForm({ kind: "add" }), [setForm]);
+  const handleOpenBot = useCallback(() => {
+    onAfterOpenBot?.();
+    requestBotInputFocus();
+  }, [onAfterOpenBot]);
+  const handleRetryLoad = useCallback(() => void controller.refresh(), [controller]);
+
+  return (
+    <BotTasksPanel
+      copy={tasksCopy}
+      retryLabel={copy.retry}
+      showTitle={showTitle}
+      status={controller.status}
+      error={controller.error}
+      groups={groups}
+      tasks={controller.tasks}
+      agentTitle={agentTitle}
+      blockedWithoutAgent={blockedWithoutAgent}
+      handlers={handlers}
+      onAdd={openAdd}
+      onRetryLoad={handleRetryLoad}
+      onOpenBot={handleOpenBot}
+    >
+      {children}
+    </BotTasksPanel>
+  );
+}
+
+/** The add/edit form and the detail of a task, drawn by the frame beside the column. */
+export function BotTaskSheets({
+  copy,
+  serverId,
+  botId,
+  controller,
+  chatAvailable,
+  sheets,
+  onSelectReply,
+}: {
+  copy: BotCopy;
+  serverId: string | null;
+  botId: string;
+  controller: BotTasksController;
+  chatAvailable: boolean;
+  sheets: BotTaskSheetsState;
+  onSelectReply: (task: BotTask) => void;
+}): ReactElement {
+  const tasksCopy = copy.tasks;
+  const actions = useBotTaskActions(serverId);
+  const { form, setForm, detailId, setDetailId } = sheets;
+  const agents = useSessionStore((state) =>
+    serverId ? state.sessions[serverId]?.agents : undefined,
+  );
+  const agentTitle = useCallback(
+    (agentId: string) => agents?.get(agentId)?.title ?? null,
+    [agents],
+  );
+  const detailTask = useMemo(
+    () => (detailId ? (controller.tasks.find((task) => task.id === detailId) ?? null) : null),
+    [controller.tasks, detailId],
+  );
+  const closeForm = useCallback(() => setForm({ kind: "closed" }), [setForm]);
+  const closeDetail = useCallback(() => setDetailId(null), [setDetailId]);
   const handleSubmitForm = useCallback(
     async (draft: BotTaskDraft) => {
       if (form.kind === "edit") await actions.edit({ id: form.task.id, ...draft });
@@ -149,34 +224,11 @@ export function BotTasksColumn({
       setDetailId(null);
       onSelectReply(task);
     },
-    [onSelectReply],
+    [onSelectReply, setDetailId],
   );
-  const handleOpenBot = useCallback(() => {
-    onAfterOpenBot?.();
-    requestBotInputFocus();
-  }, [onAfterOpenBot]);
-  const handleRetryLoad = useCallback(() => void controller.refresh(), [controller]);
-
   const formTarget: BotTaskFormTarget | null = form.kind === "edit" ? form.task : null;
   return (
     <>
-      <BotTasksPanel
-        copy={tasksCopy}
-        retryLabel={copy.retry}
-        showTitle={showTitle}
-        status={controller.status}
-        error={controller.error}
-        groups={groups}
-        tasks={controller.tasks}
-        agentTitle={agentTitle}
-        blockedWithoutAgent={blockedWithoutAgent}
-        handlers={handlers}
-        onAdd={openAdd}
-        onRetryLoad={handleRetryLoad}
-        onOpenBot={handleOpenBot}
-      >
-        {children}
-      </BotTasksPanel>
       {form.kind !== "closed" ? (
         <BotTaskFormSheet
           key={form.kind === "edit" ? form.task.id : "add"}

@@ -46,18 +46,13 @@ export const useBotTaskStore = create<BotTaskState>()((set) => ({
   changes: {},
   setLoading: (serverId) =>
     set((state) => {
-      const entry = state.byHost[serverId];
-      // A host that already has a list keeps showing it while the next read is out.
-      if (entry?.status === "ready") return state;
+      // A host that already has a state (a list, or the reason a read failed) keeps showing it
+      // while the next read is out, so a background read never flips the screen to "loading".
+      if (state.byHost[serverId]) return state;
       return {
         byHost: {
           ...state.byHost,
-          [serverId]: {
-            status: "loading",
-            tasks: entry?.tasks ?? EMPTY_TASKS,
-            queues: entry?.queues ?? EMPTY_QUEUES,
-            error: null,
-          },
+          [serverId]: { status: "loading", tasks: EMPTY_TASKS, queues: EMPTY_QUEUES, error: null },
         },
       };
     }),

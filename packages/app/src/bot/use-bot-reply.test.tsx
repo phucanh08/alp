@@ -1,0 +1,156 @@
+/**
+ * @vitest-environment jsdom
+ */
+import type { BotTask } from "@alp/protocol/bot-tasks";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getBotCopy } from "./bot-copy";
+import { useBotReplyController } from "./use-bot-reply";
+import type { BotTasksController } from "./use-bot-tasks";
+
+const mocks = vi.hoisted(() => ({
+  reply: vi.fn<(request: { id: string; replyId: string; text: string }) => Promise<void>>(),
+}));
+vi.mock("./use-bot-tasks", () => {
+  const actions = { reply: (request: never) => mocks.reply(request) };
+  return { useBotTaskActions: () => actions };
+});
+vi.mock("@/components/bot/tasks/bot-reply-chip", () => ({ BotReplyChip: () => null }));
+
+function task(number: number, overrides: Partial<BotTask> = {}): BotTask {
+  return {
+    id: `t${number}`,
+    botId: "devops",
+    number,
+    title: `Việc ${number}`,
+    description: "",
+    createdBy: { kind: "user" },
+    status: "waiting_user",
+    question: "?",
+    result: null,
+    error: null,
+    replies: [],
+    attempts: 1,
+    createdAt: "2026-12-22T10:00:00.000Z",
+    updatedAt: "2026-12-22T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+const copy = getBotCopy("en");
+const controller = (tasks: BotTask[]) =>
+  ({
+    tasks,
+    supported: true,
+    status: "ready",
+    error: null,
+    blocked: null,
+  }) as unknown as BotTasksController;
+
+function setup(initial: BotTask[], chatAvailable = true) {
+  const onSent = vi.fn();
+  const hook = renderHook(
+    ({ tasks }: { tasks: BotTask[] }) =>
+      useBotReplyController({
+        serverId: "s1",
+        botId: "devops",
+        controller: controller(tasks),
+        copy,
+        chatAvailable,
+        onSent,
+      }),
+    { initialProps: { tasks: initial } },
+  );
+  return { hook, onSent };
+}
+
+beforeEach(() => {
+  mocks.reply.mockReset();
+  mocks.reply.mockResolvedValue(undefined);
+});
+
+describe("useBotReplyController", () => {
+  it("answers only the picked task and leaves the other waiting", async () => {
+    const { hook, onSent } = setup([task(14), task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    await act(() => hook.result.current.reply!.submit({ text: "yes", hasAttachments: false }));
+    expect(mocks.reply).toHaveBeenCalledTimes(1);
+    expect(mocks.reply.mock.calls[0][0]).toMatchObject({ id: "t17", text: "yes" });
+    expect(onSent).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.reply).toBeNull();
+  });
+
+  it("has no chip without a chat, and refuses files", async () => {
+    expect(setup([task(17)], false).hook.result.current.reply).toBeNull();
+    const { hook } = setup([task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    await expect(
+      hook.result.current.reply!.submit({ text: "x", hasAttachments: true }),
+    ).rejects.toThrow(copy.tasks.reply.noAttachments);
+    expect(mocks.reply).not.toHaveBeenCalled();
+  });
+
+  it("drops the chip when the task stops waiting, and does not bring it back", () => {
+    const { hook } = setup([task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    expect(hook.result.current.reply).not.toBeNull();
+    hook.rerender({ tasks: [task(17, { status: "queued" })] });
+    expect(hook.result.current.reply).toBeNull();
+    hook.rerender({ tasks: [task(17)] });
+    expect(hook.result.current.reply).toBeNull();
+  });
+
+  it("keeps the chip after a failed send, even if the task stopped waiting, so a retry is not a chat message", async () => {
+    mocks.reply.mockRejectedValueOnce(new Error("offline"));
+    const { hook } = setup([task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "yes", hasAttachments: false })),
+    ).rejects.toThrow("offline");
+
+    hook.rerender({ tasks: [task(17, { status: "queued" })] });
+    const chip = hook.result.current.reply;
+    expect(chip).not.toBeNull();
+    // The daemon did not save it: the text stays and nothing goes to chat.
+    await expect(act(() => chip!.submit({ text: "yes", hasAttachments: false }))).rejects.toThrow(
+      copy.tasks.reply.notWaiting,
+    );
+    expect(mocks.reply).toHaveBeenCalledTimes(1);
+  });
+
+  it("finishes a retry when the daemon had saved the answer after all", async () => {
+    mocks.reply.mockRejectedValueOnce(new Error("lost response"));
+    const { hook, onSent } = setup([task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "yes", hasAttachments: false })),
+    ).rejects.toThrow();
+    const replyId = mocks.reply.mock.calls[0][0].replyId;
+
+    hook.rerender({
+      tasks: [task(17, { status: "queued", replies: [{ id: replyId, text: "yes", at: "x" }] })],
+    });
+    await act(() => hook.result.current.reply!.submit({ text: "yes", hasAttachments: false }));
+    expect(mocks.reply).toHaveBeenCalledTimes(1);
+    expect(onSent).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.reply).toBeNull();
+  });
+
+  it("ignores another pick while an answer is out, and a slow success does not remove it", async () => {
+    let finish: () => void = () => {};
+    mocks.reply.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { hook } = setup([task(14), task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    let sending: Promise<void> = Promise.resolve();
+    act(() => {
+      sending = hook.result.current.reply!.submit({ text: "yes", hasAttachments: false });
+    });
+    act(() => hook.result.current.select(task(14)));
+    await act(async () => {
+      finish();
+      await sending;
+    });
+    expect(mocks.reply.mock.calls[0][0].id).toBe("t17");
+    expect(hook.result.current.reply).toBeNull();
+  });
+});

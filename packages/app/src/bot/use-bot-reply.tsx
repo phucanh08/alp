@@ -1,0 +1,115 @@
+import type { BotTask } from "@alp/protocol/bot-tasks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { EmbeddedReply } from "@/agent-embed";
+import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
+import type { BotCopy } from "./bot-copy";
+import { createReplySender } from "./bot-reply";
+import { resolveReplyTask } from "./bot-task-view";
+import { useBotTaskActions, type BotTasksController } from "./use-bot-tasks";
+
+/**
+ * Answers one task from the chat: the pick, the chip above the message box, and the send. The
+ * pick lives here, so another Bot's screen never inherits it.
+ *
+ * - The chip goes when the task stops waiting, unless an answer for it was sent and not confirmed:
+ *   then the chip stays, so a retry cannot turn into a chat message. If the daemon did save that
+ *   answer (its `replyId` is on the task) the retry just finishes; if not, the send says the task
+ *   no longer waits and keeps the text until the user drops the chip.
+ * - Picking another task while an answer is out is ignored, so a failed send never lands under the
+ *   wrong chip and a finished one never removes the chip of another task.
+ */
+export function useBotReplyController(input: {
+  serverId: string | null;
+  botId: string;
+  controller: BotTasksController;
+  copy: BotCopy;
+  chatAvailable: boolean;
+  onSent: (task: BotTask) => void;
+}): { select: (task: BotTask) => void; reply: EmbeddedReply | null } {
+  const { serverId, botId, controller, copy, chatAvailable, onSent } = input;
+  const actions = useBotTaskActions(serverId);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [unconfirmedId, setUnconfirmedId] = useState<string | null>(null);
+  const tasksRef = useRef(controller.tasks);
+  tasksRef.current = controller.tasks;
+  const sendingRef = useRef(false);
+  const sender = useMemo(
+    () =>
+      createReplySender({
+        reply: (request) => actions.reply(request),
+        newId: () => crypto.randomUUID(),
+      }),
+    [actions],
+  );
+
+  const task = chatAvailable && pickedId ? findBotTask(controller.tasks, botId, pickedId) : null;
+  const waiting = task !== null && resolveReplyTask(controller.tasks, botId, pickedId) !== null;
+  const visible = task !== null && (waiting || unconfirmedId === pickedId);
+  // A pick that is no longer shown is forgotten, so it cannot come back when the task waits again.
+  useEffect(() => {
+    if (pickedId && !visible && !sendingRef.current) setPickedId(null);
+  }, [pickedId, visible]);
+
+  const select = useCallback((next: BotTask) => {
+    if (sendingRef.current) return;
+    setUnconfirmedId(null);
+    setPickedId(next.id);
+  }, []);
+  const dismiss = useCallback(() => {
+    if (sendingRef.current) return;
+    setUnconfirmedId(null);
+    setPickedId(null);
+  }, []);
+  const shownId = visible ? pickedId : null;
+  const shownNumber = task?.number ?? 0;
+  const shownTitle = task?.title ?? "";
+  const tasksCopy = copy.tasks;
+  const reply = useMemo<EmbeddedReply | null>(() => {
+    if (!shownId) return null;
+    return {
+      key: shownId,
+      submit: async ({ text, hasAttachments }) => {
+        const current = findBotTask(tasksRef.current, botId, shownId);
+        if (!current) throw new Error(tasksCopy.reply.notWaiting);
+        if (hasAttachments) throw new Error(tasksCopy.reply.noAttachments);
+        if (sendingRef.current) return;
+        const finish = () => {
+          setPickedId((id) => (id === current.id ? null : id));
+          setUnconfirmedId(null);
+          onSent(current);
+        };
+        if (!resolveReplyTask(tasksRef.current, botId, current.id)) {
+          // It stopped waiting. If it is because the answer that was out got through, that is done.
+          const pending = sender.pendingId(current.id, text);
+          if (pending && current.replies.some((entry) => entry.id === pending)) {
+            finish();
+            return;
+          }
+          throw new Error(tasksCopy.reply.notWaiting);
+        }
+        sendingRef.current = true;
+        try {
+          await sender.send(current.id, text);
+        } catch (error) {
+          setUnconfirmedId(current.id);
+          throw error;
+        } finally {
+          sendingRef.current = false;
+        }
+        finish();
+      },
+      slot: (
+        <BotReplyChip
+          label={tasksCopy.reply.chip(shownNumber, shownTitle)}
+          removeLabel={tasksCopy.reply.remove}
+          onRemove={dismiss}
+        />
+      ),
+    };
+  }, [botId, dismiss, onSent, sender, shownId, shownNumber, shownTitle, tasksCopy]);
+  return { select, reply };
+}
+
+function findBotTask(tasks: readonly BotTask[], botId: string, id: string): BotTask | null {
+  return tasks.find((candidate) => candidate.id === id && candidate.botId === botId) ?? null;
+}

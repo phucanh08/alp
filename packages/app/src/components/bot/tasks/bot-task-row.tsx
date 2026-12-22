@@ -182,7 +182,7 @@ export const BotTaskRowView = memo(function BotTaskRowView({
         style={styles.press}
         onPress={handlePress}
         accessibilityRole="button"
-        accessibilityLabel={`${copy.rowMeta(task.number, author)}. ${task.title}. ${statusLabel(copy, state)}`}
+        accessibilityLabel={`${copy.rowMeta(task.number, author)}. ${task.title}. ${statusLabel(copy, state)}${note ? `. ${note}` : ""}`}
         testID={`bot-task-press-${task.number}`}
       >
         <View style={styles.text}>

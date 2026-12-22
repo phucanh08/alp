@@ -109,7 +109,11 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
       return current as unknown as ActionClient;
     };
     const apply = (task: BotTask) => {
-      if (serverId) useBotTaskStore.getState().upsertTask(serverId, task);
+      if (!serverId) return;
+      useBotTaskStore.getState().upsertTask(serverId, task);
+      // A task that moved (first, run again, answered) changed the order of its queue: read it.
+      const current = getHostRuntimeStore().getClient(serverId);
+      if (current) void refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
     };
     return {
       add: async ({ botId, title, description }) =>

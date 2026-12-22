@@ -58,6 +58,17 @@ describe("createReplySender", () => {
     expect(failing.calls.map((call) => call.replyId)).toEqual(["r1", "r2"]);
   });
 
+  it("knows the id of an answer that was sent and not confirmed", async () => {
+    const { sender } = setup(async () => {
+      throw new Error("x");
+    });
+    expect(sender.pendingId("t1", "a")).toBeNull();
+    await expect(sender.send("t1", "a")).rejects.toThrow();
+    expect(sender.pendingId("t1", "a")).toBe("r1");
+    expect(sender.pendingId("t1", "b")).toBeNull();
+    expect(sender.pendingId("t2", "a")).toBeNull();
+  });
+
   it("answers only the task it was asked about", async () => {
     const { sender, calls } = setup(async () => {});
     await sender.send("t17", "ok deploy");

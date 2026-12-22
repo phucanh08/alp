@@ -6,7 +6,7 @@ import { AppearanceText as Text } from "@/appearance/text";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
 import type { BotTasksCopy } from "@/bot/bot-tasks-copy";
-import { taskAcceptsReply } from "@/bot/bot-task-view";
+import { describeTaskNote, taskAcceptsReply } from "@/bot/bot-task-view";
 
 function Section({
   title,
@@ -51,6 +51,7 @@ export function BotTaskDetailSheet({
     [author, copy, task.number, task.title],
   );
   const handleReply = useCallback(() => onReply(task), [onReply, task]);
+  const note = describeTaskNote(task, copy.reasons);
   const answers = task.replies.map((reply) => reply.text).join("\n\n");
   return (
     <AdaptiveModalSheet visible onClose={onClose} header={header} testID="bot-task-detail">
@@ -58,6 +59,11 @@ export function BotTaskDetailSheet({
         {task.description ? (
           <Section title={copy.detail.description} testID="bot-task-detail-description">
             {task.description}
+          </Section>
+        ) : null}
+        {task.waitingReason && note ? (
+          <Section title={copy.detail.why} testID="bot-task-detail-why">
+            {note}
           </Section>
         ) : null}
         {task.question ? (

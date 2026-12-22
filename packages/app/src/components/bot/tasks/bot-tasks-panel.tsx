@@ -45,7 +45,9 @@ function GroupView({
   return (
     <View style={styles.group} testID={`bot-task-group-${group.id}`}>
       <View style={styles.groupHeader}>
-        <Text style={styles.groupTitle}>{groupTitle(copy, group.id)}</Text>
+        <Text style={styles.groupTitle} accessibilityRole="header">
+          {groupTitle(copy, group.id)}
+        </Text>
         <Text style={styles.groupCount}>{group.rows.length}</Text>
       </View>
       <View style={styles.list}>

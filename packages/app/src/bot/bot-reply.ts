@@ -10,6 +10,8 @@
  */
 export interface ReplySender {
   send: (taskId: string, text: string) => Promise<void>;
+  /** The `replyId` of an answer that was sent and not confirmed, or null. */
+  pendingId: (taskId: string, text: string) => string | null;
 }
 
 export function createReplySender(input: {
@@ -20,6 +22,9 @@ export function createReplySender(input: {
   let inFlight: { taskId: string; text: string; promise: Promise<void> } | null = null;
 
   return {
+    pendingId(taskId, text) {
+      return attempt && attempt.taskId === taskId && attempt.text === text ? attempt.replyId : null;
+    },
     send(taskId, text) {
       if (inFlight && inFlight.taskId === taskId && inFlight.text === text) {
         return inFlight.promise;

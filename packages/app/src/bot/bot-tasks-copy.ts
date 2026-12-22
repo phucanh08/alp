@@ -59,6 +59,8 @@ export interface BotTasksCopy {
   };
   detail: {
     description: string;
+    /** Why the daemon itself parked the task. */
+    why: string;
     question: string;
     result: string;
     error: string;
@@ -75,6 +77,8 @@ export interface BotTasksCopy {
     sent: (number: number) => string;
     /** A reply is text only; files attached to the message cannot go with it. */
     noAttachments: string;
+    /** The task no longer waits, so the answer cannot go to it. */
+    notWaiting: string;
   };
   /** The codes of `waitingReason` the daemon sets, and the line for a code this app does not know. */
   reasons: { known: Record<string, string>; unknown: string };
@@ -142,6 +146,7 @@ export const botTasksEn: BotTasksCopy = {
   },
   detail: {
     description: "Description",
+    why: "Why it waits",
     question: "The Bot asks",
     result: "Result",
     error: "Error",
@@ -159,6 +164,8 @@ export const botTasksEn: BotTasksCopy = {
     chip: (number, title) => `Reply to #${number} · ${title}`,
     remove: "Stop replying to this task",
     sent: (number) => `Answer sent for #${number}`,
+    notWaiting:
+      "This task no longer waits for an answer. Remove the reply chip to send the text as a chat message.",
     noAttachments:
       "An answer to a task is text only. Remove the attachments, or stop replying to the task to send them in the chat.",
   },
@@ -232,6 +239,7 @@ export const botTasksVi: BotTasksCopy = {
   },
   detail: {
     description: "Mô tả",
+    why: "Vì sao đang chờ",
     question: "Bot hỏi",
     result: "Kết quả",
     error: "Lỗi",
@@ -249,6 +257,8 @@ export const botTasksVi: BotTasksCopy = {
     chip: (number, title) => `Trả lời #${number} · ${title}`,
     remove: "Bỏ trả lời việc này",
     sent: (number) => `Đã gửi câu trả lời cho #${number}`,
+    notWaiting:
+      "Việc này không còn chờ câu trả lời. Bỏ chip trả lời để gửi chữ này thành tin chat.",
     noAttachments:
       "Câu trả lời cho việc chỉ gửi được chữ. Bỏ tệp đính kèm, hoặc bỏ trả lời việc để gửi chúng trong chat.",
   },

@@ -47,17 +47,18 @@ import { WorkingSection } from "@/components/bot/working-section";
 import { AutonomySection } from "@/components/bot/autonomy-section";
 import { useAutonomyProjects, useBotAutonomy } from "@/bot/use-bot-autonomy";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
-import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
-import { BotTasksColumn } from "@/components/bot/tasks/bot-tasks-column";
-import { createReplySender } from "@/bot/bot-reply";
+import {
+  BotTaskSheets,
+  BotTasksColumn,
+  useBotTaskSheetsState,
+} from "@/components/bot/tasks/bot-tasks-column";
 import { BotReplyProvider, useBotReply } from "@/bot/bot-reply-context";
 import { subscribeBotInputFocus } from "@/bot/bot-focus";
-import { resolveReplyTask, taskNeedsUser } from "@/bot/bot-task-view";
-import { useBotTaskActions, useBotTasks, type BotTasksController } from "@/bot/use-bot-tasks";
+import { taskNeedsUser } from "@/bot/bot-task-view";
+import { useBotTasks, type BotTasksController } from "@/bot/use-bot-tasks";
+import { useBotReplyController } from "@/bot/use-bot-reply";
 import { useBotTasksColumnStore } from "@/stores/bot-tasks-column-store";
 import type { BotTask } from "@alp/protocol/bot-tasks";
-import type { EmbeddedReply } from "@/agent-embed";
-import { ICON_SIZE } from "@/styles/theme";
 import { botMemoryLayoutForHost } from "@/bot/bot-memory-layout";
 import {
   NoReadyProviderError,
@@ -92,6 +93,13 @@ function useExistingBotAgent(botId: string, onlyServerId?: string | null): BotAg
     const [serverId, agentId] = key.split("\u0000");
     return { serverId, agentId };
   }, [key]);
+}
+
+/** The last host that was non-null, so a Bot whose host goes offline keeps the host it had. */
+function useLastHost(serverId: string | null): string | null {
+  const last = useRef<string | null>(null);
+  if (serverId) last.current = serverId;
+  return last.current;
 }
 
 function useConnectedServerIds(): string[] {
@@ -207,63 +215,6 @@ function useOpenAgentRow() {
 const TASKS_COLUMN_WIDTH = 320;
 const TASKS_COLUMN_MIN_FRAME_WIDTH = 760;
 
-/**
- * Answers one task from the chat: the pick, the chip above the message box, and the send. The
- * pick lives here, so another Bot's screen never inherits it, and it falls away when the task no
- * longer waits.
- */
-function useBotReplyController(input: {
-  serverId: string | null;
-  botId: string;
-  controller: BotTasksController;
-  copy: BotCopy;
-  chatAvailable: boolean;
-  onSent: (task: BotTask) => void;
-}): { select: (task: BotTask) => void; reply: EmbeddedReply | null } {
-  const { serverId, botId, controller, copy, chatAvailable, onSent } = input;
-  const actions = useBotTaskActions(serverId);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const picked = chatAvailable ? resolveReplyTask(controller.tasks, botId, pickedId) : null;
-  const pickedRef = useRef(picked);
-  pickedRef.current = picked;
-  const sender = useMemo(
-    () =>
-      createReplySender({
-        reply: (request) => actions.reply(request),
-        newId: () => crypto.randomUUID(),
-      }),
-    [actions],
-  );
-  const select = useCallback((task: BotTask) => setPickedId(task.id), []);
-  const dismiss = useCallback(() => setPickedId(null), []);
-  const pickedTaskId = picked?.id ?? null;
-  const pickedNumber = picked?.number ?? 0;
-  const pickedTitle = picked?.title ?? "";
-  const tasksCopy = copy.tasks;
-  const reply = useMemo<EmbeddedReply | null>(() => {
-    if (!pickedTaskId) return null;
-    return {
-      key: pickedTaskId,
-      submit: async ({ text, hasAttachments }) => {
-        const task = pickedRef.current;
-        if (!task) throw new Error(tasksCopy.actionFailed("task is not waiting"));
-        if (hasAttachments) throw new Error(tasksCopy.reply.noAttachments);
-        await sender.send(task.id, text);
-        setPickedId(null);
-        onSent(task);
-      },
-      slot: (
-        <BotReplyChip
-          label={tasksCopy.reply.chip(pickedNumber, pickedTitle)}
-          removeLabel={tasksCopy.reply.remove}
-          onRemove={dismiss}
-        />
-      ),
-    };
-  }, [dismiss, onSent, pickedNumber, pickedTaskId, pickedTitle, sender, tasksCopy]);
-  return { select, reply };
-}
-
 function BotTasksFrame({
   botId,
   title,
@@ -280,6 +231,7 @@ function BotTasksFrame({
   const setOpen = useBotTasksColumnStore((state) => state.setOpen);
   const [frameWidth, setFrameWidth] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const sheets = useBotTaskSheetsState();
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => setFrameWidth(Math.round(event.nativeEvent.layout.width)),
     [],
@@ -338,6 +290,7 @@ function BotTasksFrame({
       onSelectReply={handleSelect}
       onAfterOpenBot={handleCloseSheet}
       onError={handleError}
+      sheets={sheets}
     >
       {botId === DEFAULT_BOT_ID ? (
         <NeedsYouSection rows={needsYouRows} copy={needsYouCopy} onOpen={openAgentRow} column />
@@ -369,10 +322,9 @@ function BotTasksFrame({
           onPress={handleToggleColumn}
           accessibilityLabel={open ? copy.tasks.hideColumn : copy.tasks.showColumn}
           accessibilityState={toggleState}
+          leftIcon={PanelRight}
           testID="bot-tasks-toggle"
-        >
-          <PanelRight size={ICON_SIZE.md} />
-        </Button>
+        ></Button>
       ) : (
         <Button
           variant="ghost"
@@ -400,6 +352,15 @@ function BotTasksFrame({
             {columnContent}
           </View>
         ) : null}
+        <BotTaskSheets
+          copy={copy}
+          serverId={autonomyServerId}
+          botId={botId}
+          controller={tasks}
+          chatAvailable={chatAvailable}
+          sheets={sheets}
+          onSelectReply={handleSelect}
+        />
         {inline ? null : (
           <AdaptiveModalSheet
             visible={sheetOpen}
@@ -548,6 +509,8 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   }, []);
   const embedComposer = useBotComposer(handleClear);
   const featureKnown = useHostFeatureAvailability(list.serverId, "bots");
+  // The Bot's host while it is offline: the Việc column keeps its state instead of folding away.
+  const lastHost = useLastHost(list.serverId);
 
   // A Bot the host no longer has (removed, or a stale link) and a host that never had several
   // Bots both lead back to the first Bot, which is always there.
@@ -629,7 +592,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
       botId={botId}
       workersServerId={list.serverId ?? ""}
       title={profile?.name ?? copy.title}
-      autonomyServerId={agent?.serverId ?? list.serverId}
+      autonomyServerId={agent?.serverId ?? list.serverId ?? lastHost}
       chatAvailable={agent !== null}
     >
       {body}
