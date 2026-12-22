@@ -298,6 +298,26 @@ describe("projection", () => {
     // Startup recovery finds a delivered message in the history by this id.
     expect(projectedMessageIds(items[0]!)).toEqual(["limit"]);
   });
+
+  test("a Bot task reads as a daemon event labelled with its title, never as a user bubble", () => {
+    const text = formatAgentMessage({
+      id: "bot-task:t1:1",
+      source: { kind: "bot-task", taskId: "t1", title: '#3 Deploy "staging" <now>' },
+      text: "Task #3.",
+    });
+    const items = project(text);
+    expect(items).toMatchObject([
+      {
+        type: "tool_call",
+        name: "bot_task",
+        callId: "paseo-bot-task:bot-task:t1:1",
+        detail: { type: "plain_text", label: '#3 Deploy "staging" <now>', text: "Task #3." },
+      },
+    ]);
+    expect(project(text, "provider-message")).toEqual(items);
+    expect(projectedMessageIds(items[0]!)).toEqual(["bot-task:t1:1"]);
+    expect(isAutomatedPrompt(text)).toBe(true);
+  });
 });
 
 describe("automated prompts", () => {

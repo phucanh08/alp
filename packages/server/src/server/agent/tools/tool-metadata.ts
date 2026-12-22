@@ -125,6 +125,10 @@ export const BUILTIN_TOOL_METADATA = {
   write_project_memory: { group: "memory", scope: "agent", permission: "workspace.write" },
   delete_project_memory: { group: "memory", scope: "agent", permission: "workspace.write" },
 
+  // Bot tasks (the Bot's own list and report; see server/agent/bots/tasks)
+  list_bot_tasks: { group: "bot", scope: "agent", permission: "workspace.read" },
+  report_bot_task: { group: "bot", scope: "agent", permission: "workspace.write" },
+
   // Change request watching (PR/MR subscriptions)
   subscribe_change_request: {
     group: "changeRequests",

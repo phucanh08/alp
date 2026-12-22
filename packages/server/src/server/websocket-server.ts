@@ -25,6 +25,7 @@ import { createToolHosts } from "./agent/host-operations/index.js";
 import { createBotAutonomy } from "./agent/bot-autonomy/wiring.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
 import { createBotProfiles } from "./agent/bots/wiring.js";
+import { createBotTasks, type BotTasks } from "./agent/bots/tasks/wiring.js";
 import type { BotProfileService } from "./agent/bots/service.js";
 import type { AlpMcpServer } from "./mcp-server/index.js";
 import { DaemonLinkEndpoint, VirtualHostSocket } from "./connected-hosts/index.js";
@@ -823,6 +824,8 @@ export class VoiceAssistantWebSocketServer {
   private readonly connectedHosts: ConnectedHosts;
   private readonly botAutonomyStore: BotAutonomyStore;
   private readonly botProfileService: BotProfileService;
+  public readonly botTasks: BotTasks;
+  private stopBotTasks: (() => void) | null = null;
   private readonly connectedClientsNotifier = createConnectedClientsNotifier();
 
   toolHosts(permissions: readonly DaemonPermission[]) {
@@ -1019,6 +1022,8 @@ export class VoiceAssistantWebSocketServer {
             messageId: id,
             fingerprint,
           });
+        // After the receipt, so a restart that finds the receipt also finds the task delivered.
+        await this.botTasks.dispatcher.delivered(recipientId, id);
       },
       tryRunOutOfBand: (request, onAccepted) =>
         agentManager.tryRunOutOfBand(
@@ -1153,11 +1158,21 @@ export class VoiceAssistantWebSocketServer {
       hosts: () => this.toolHosts(OWNER_PERMISSIONS),
       logger: this.logger,
     }).store;
+    this.botTasks = createBotTasks({
+      alpHome,
+      agentManager,
+      agentStorage,
+      messages: () => this.agentMessages,
+      receipts: () => this.messageReceipts,
+      hasBot: (botId) => this.botProfileService.has(botId),
+      logger: this.logger,
+    });
     this.botProfileService = createBotProfiles({
       alpHome,
       agentManager,
       agentStorage,
       autonomyStore: this.botAutonomyStore,
+      cancelBotTasks: (botId) => this.botTasks.service.cancelOpenForBot(botId),
       logger: this.logger,
     });
     this.passwordStore = this.resolvePasswordStore(auth, daemonConfigStore);
@@ -1585,7 +1600,16 @@ export class VoiceAssistantWebSocketServer {
     );
   }
 
+  /** Starts the Bot task queue: it listens to the agents and hands out what was left waiting. */
+  public async startBotTasks(): Promise<void> {
+    this.stopBotTasks?.();
+    this.stopBotTasks = this.botTasks.attach();
+    await this.botTasks.dispatcher.start();
+  }
+
   public async close(): Promise<void> {
+    this.stopBotTasks?.();
+    this.stopBotTasks = null;
     this.prepareForShutdown();
     this.networkTunnel.close();
     this.agentQueue.close();
@@ -2199,6 +2223,7 @@ export class VoiceAssistantWebSocketServer {
       scheduleService: this.scheduleService,
       botAutonomyStore: this.botAutonomyStore,
       botProfileService: this.botProfileService,
+      botTaskService: this.botTasks.service,
       checkoutDiffManager: this.checkoutDiffManager,
       github: this.github,
       workspaceGitService: this.workspaceGitService,
@@ -2852,6 +2877,8 @@ export class VoiceAssistantWebSocketServer {
         botAutonomy: true,
         // COMPAT(bots): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         bots: true,
+        // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        botTasks: true,
         botProjectMemory: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,

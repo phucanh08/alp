@@ -108,6 +108,7 @@ export {
 import { z } from "zod";
 import { BotAutonomyGrantSchema } from "./bot-autonomy.js";
 import { BotProfileSchema } from "./bots.js";
+import { BotTaskQueueSchema, BotTaskSchema } from "./bot-tasks.js";
 import { defineSyncCollectionSchemas } from "./sync/schemas.js";
 import { TerminalActivitySchema } from "./terminal-activity.js";
 import { CLIENT_CAPS } from "./client-capabilities.js";
@@ -1371,6 +1372,58 @@ export const BotProfileUpdateRequestSchema = z.object({
 export const BotProfileDeleteRequestSchema = z.object({
   type: z.literal("bot.profile.delete.request"),
   id: z.string(),
+  requestId: z.string(),
+});
+
+export const BotTasksListRequestSchema = z.object({
+  type: z.literal("bot.tasks.list.request"),
+  // Omitted lists every Bot's tasks.
+  botId: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotTaskCreateRequestSchema = z.object({
+  type: z.literal("bot.task.create.request"),
+  botId: z.string(),
+  title: z.string(),
+  description: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotTaskUpdateRequestSchema = z.object({
+  type: z.literal("bot.task.update.request"),
+  id: z.string(),
+  title: z.string().optional(),
+  description: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotTaskCancelRequestSchema = z.object({
+  type: z.literal("bot.task.cancel.request"),
+  id: z.string(),
+  requestId: z.string(),
+});
+
+export const BotTaskMoveRequestSchema = z.object({
+  type: z.literal("bot.task.move.request"),
+  id: z.string(),
+  // "first" puts a queued task in front of the other queued tasks of its Bot.
+  to: z.literal("first"),
+  requestId: z.string(),
+});
+
+export const BotTaskRequeueRequestSchema = z.object({
+  type: z.literal("bot.task.requeue.request"),
+  id: z.string(),
+  requestId: z.string(),
+});
+
+export const BotTaskReplyRequestSchema = z.object({
+  type: z.literal("bot.task.reply.request"),
+  id: z.string(),
+  // The client's own id for this answer; sending the same one again saves it once.
+  replyId: z.string(),
+  text: z.string(),
   requestId: z.string(),
 });
 
@@ -3007,6 +3060,60 @@ export const BotProfileDeleteResponseSchema = z.object({
   }),
 });
 
+const BotTaskResponsePayloadSchema = z.object({
+  requestId: z.string(),
+  task: BotTaskSchema.nullable(),
+  error: z.string().nullable(),
+});
+
+export const BotTasksListResponseSchema = z.object({
+  type: z.literal("bot.tasks.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    tasks: z.array(BotTaskSchema),
+    queues: z.array(BotTaskQueueSchema),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotTaskCreateResponseSchema = z.object({
+  type: z.literal("bot.task.create.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskUpdateResponseSchema = z.object({
+  type: z.literal("bot.task.update.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskCancelResponseSchema = z.object({
+  type: z.literal("bot.task.cancel.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskMoveResponseSchema = z.object({
+  type: z.literal("bot.task.move.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskRequeueResponseSchema = z.object({
+  type: z.literal("bot.task.requeue.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskReplyResponseSchema = z.object({
+  type: z.literal("bot.task.reply.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+
+/**
+ * Pushed to a client that listed tasks after a change. `queues` names the Bots that changed and
+ * `tasks` is the whole list of each of them, in queue order: replace what the client holds for
+ * those Bots.
+ */
+export const BotTasksUpdateMessageSchema = z.object({
+  type: z.literal("bot.tasks.update"),
+  payload: z.object({
+    tasks: z.array(BotTaskSchema),
+    queues: z.array(BotTaskQueueSchema),
+  }),
+});
+
 export const WorkspacePinSetResponsePayloadSchema = z.object({
   requestId: z.string(),
   workspaceId: z.string(),
@@ -4398,6 +4505,13 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   BotProfileCreateRequestSchema,
   BotProfileUpdateRequestSchema,
   BotProfileDeleteRequestSchema,
+  BotTasksListRequestSchema,
+  BotTaskCreateRequestSchema,
+  BotTaskUpdateRequestSchema,
+  BotTaskCancelRequestSchema,
+  BotTaskMoveRequestSchema,
+  BotTaskRequeueRequestSchema,
+  BotTaskReplyRequestSchema,
   WorkspaceBaseBranchSetRequestSchema,
   WorkspaceLabelListRequestSchema,
   WorkspaceLabelAssignmentSetRequestSchema,
@@ -5007,6 +5121,9 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(bots): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         // The daemon keeps one profile per Bot (`bot.profiles.*`), the first being `default`.
         bots: z.boolean().optional(),
+        // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        // Each Bot has a task list on the daemon (`bot.tasks.*`, `bot.task.*`).
+        botTasks: z.boolean().optional(),
         // COMPAT(botProjectMemory): added in v0.20.0, remove gate after the next stable release.
         // The Bot's memory lives in `.alp/memory` of its directory when the Bot is tagged for it.
         botProjectMemory: z.boolean().optional(),
@@ -9130,6 +9247,14 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   BotProfileCreateResponseSchema,
   BotProfileUpdateResponseSchema,
   BotProfileDeleteResponseSchema,
+  BotTasksListResponseSchema,
+  BotTaskCreateResponseSchema,
+  BotTaskUpdateResponseSchema,
+  BotTaskCancelResponseSchema,
+  BotTaskMoveResponseSchema,
+  BotTaskRequeueResponseSchema,
+  BotTaskReplyResponseSchema,
+  BotTasksUpdateMessageSchema,
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceRecoveryInspectResponseSchema,
   WorkspaceRecoveryRestoreResponseSchema,
@@ -9368,6 +9493,9 @@ export type BotProfilesListResponse = z.infer<typeof BotProfilesListResponseSche
 export type BotProfileCreateResponse = z.infer<typeof BotProfileCreateResponseSchema>;
 export type BotProfileUpdateResponse = z.infer<typeof BotProfileUpdateResponseSchema>;
 export type BotProfileDeleteResponse = z.infer<typeof BotProfileDeleteResponseSchema>;
+export type BotTasksListResponse = z.infer<typeof BotTasksListResponseSchema>;
+export type BotTaskResponse = z.infer<typeof BotTaskCreateResponseSchema>;
+export type BotTasksUpdateMessage = z.infer<typeof BotTasksUpdateMessageSchema>;
 export type WorkspacePinSetResponse = z.infer<typeof WorkspacePinSetResponseSchema>;
 export type WorkspacePinSetResponsePayload = z.infer<typeof WorkspacePinSetResponsePayloadSchema>;
 export type WorkspaceRecoveryState = z.infer<typeof WorkspaceRecoveryStateSchema>;

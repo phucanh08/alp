@@ -15,6 +15,8 @@ export interface BotProfilesDependencies {
   agentManager: Pick<AgentManager, "archiveAgentForClient">;
   agentStorage: Pick<AgentStorage, "listActive">;
   autonomyStore: Pick<BotAutonomyStore, "revokeAllForBot">;
+  /** Ends the Bot's unfinished tasks. */
+  cancelBotTasks: (botId: string) => Promise<number>;
   logger: Logger;
   homeDir?: () => string;
 }
@@ -47,6 +49,9 @@ export function createBotProfiles(deps: BotProfilesDependencies): BotProfileServ
       },
       revokeBotGrants: async (botId, revokedBy) => {
         await deps.autonomyStore.revokeAllForBot(botId, revokedBy);
+      },
+      cancelBotTasks: async (botId) => {
+        await deps.cancelBotTasks(botId);
       },
     },
   });

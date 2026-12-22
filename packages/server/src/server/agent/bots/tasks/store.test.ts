@@ -1,0 +1,413 @@
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
+import { BotTaskError, BotTaskStore, BotTaskStoreCorruptError } from "./store.js";
+
+const numbers = (tasks: Array<{ number: number }>): number[] => tasks.map((task) => task.number);
+const botsOf = (tasks: Array<{ botId: string }>): string[] =>
+  tasks.map((task) => task.botId).sort();
+const collect = (seen: string[][]) => (botIds: string[]) => {
+  seen.push(botIds);
+};
+
+describe("BotTaskStore", () => {
+  let alpHome: string;
+  let tick: number;
+  let ids: number;
+
+  const store = () =>
+    new BotTaskStore({
+      alpHome,
+      now: () => new Date(Date.UTC(2026, 11, 22, 0, 0, tick++)),
+      newId: () => `task-${ids++}`,
+    });
+  const file = () => join(alpHome, "bots", "tasks.json");
+  const user = { kind: "user" } as const;
+
+  const add = (s: BotTaskStore, title: string, botId = "default") =>
+    s.create({ botId, title, createdBy: user });
+  const titles = async (s: BotTaskStore, botId = "default") =>
+    (await s.list(botId)).map((task) => `${task.title}:${task.status}`);
+
+  beforeEach(() => {
+    alpHome = createTempDirSync("bot-task-store-", { cleanup: "manual" });
+    tick = 0;
+    ids = 1;
+  });
+  afterEach(() => removeTempDirSync(alpHome));
+
+  describe("adding", () => {
+    it("numbers tasks per Bot from 1 and keeps the creator", async () => {
+      const s = store();
+      const a1 = await add(s, "A1");
+      const a2 = await s.create({
+        botId: "default",
+        title: "A2",
+        description: "  details ",
+        createdBy: { kind: "agent", agentId: "main-1" },
+      });
+      const b1 = await add(s, "B1", "devops");
+      expect([a1.number, a2.number, b1.number]).toEqual([1, 2, 1]);
+      expect(a2).toMatchObject({
+        status: "queued",
+        description: "details",
+        createdBy: { kind: "agent", agentId: "main-1" },
+        attempts: 0,
+        question: null,
+        result: null,
+        error: null,
+        replies: [],
+      });
+    });
+
+    it("never reuses a number, even after old finished tasks are dropped", async () => {
+      const small = new BotTaskStore({ alpHome, maxFinishedPerBot: 3 });
+      for (let index = 0; index < 6; index += 1) {
+        const task = await add(small, `t${index}`);
+        await small.cancel(task.id);
+      }
+      expect(numbers(await small.list("default"))).toEqual([4, 5, 6]);
+      const next = await add(small, "next");
+      expect(next.number).toBe(7);
+      expect(numbers(await small.list("default"))).toEqual([4, 5, 6, 7]);
+    });
+
+    it("refuses an empty or oversized title and an oversized description", async () => {
+      const s = store();
+      await expect(add(s, "   ")).rejects.toThrow(BotTaskError);
+      await expect(add(s, "x".repeat(201))).rejects.toThrow(/at most 200/);
+      await expect(
+        s.create({ botId: "default", title: "ok", description: "x".repeat(8001), createdBy: user }),
+      ).rejects.toThrow(/at most 8000/);
+      expect(existsSync(file())).toBe(false);
+    });
+  });
+
+  describe("one running task per Bot", () => {
+    it("gives the head of the queue and nothing else while a task runs", async () => {
+      const s = store();
+      await add(s, "one");
+      await add(s, "two");
+      const first = await s.claimNext("default", "agent-1");
+      expect(first).toMatchObject({
+        title: "one",
+        status: "running",
+        attempts: 1,
+        run: { agentId: "agent-1", delivered: false, nudged: false },
+      });
+      expect(await s.claimNext("default", "agent-1")).toBeNull();
+      expect(await titles(s)).toEqual(["one:running", "two:queued"]);
+    });
+
+    it("keeps Bots apart", async () => {
+      const s = store();
+      await add(s, "a");
+      await add(s, "b", "devops");
+      expect((await s.claimNext("default", "agent-1"))?.title).toBe("a");
+      expect((await s.claimNext("devops", "agent-2"))?.title).toBe("b");
+      expect(botsOf(await s.running())).toEqual(["default", "devops"]);
+    });
+
+    it("hands out one task when two claims race", async () => {
+      const s = store();
+      await add(s, "one");
+      await add(s, "two");
+      const claims = await Promise.all([
+        s.claimNext("default", "agent-1"),
+        s.claimNext("default", "agent-1"),
+        s.claimNext("default", "agent-1"),
+      ]);
+      expect(claims.filter(Boolean)).toHaveLength(1);
+      expect(await titles(s)).toEqual(["one:running", "two:queued"]);
+    });
+
+    it("treats a file with two running tasks for one Bot as broken and writes nothing", async () => {
+      const s = store();
+      await add(s, "one");
+      await add(s, "two");
+      const stored = JSON.parse(readFileSync(file(), "utf8")) as {
+        tasks: Array<{ status: string; run: unknown }>;
+      };
+      for (const task of stored.tasks) {
+        task.status = "running";
+        task.run = { agentId: "a", delivered: false, nudged: false };
+      }
+      const broken = JSON.stringify(stored);
+      writeFileSync(file(), broken);
+      await expect(s.claimNext("default", "a")).rejects.toThrow(BotTaskStoreCorruptError);
+      await expect(s.list()).rejects.toThrow(/two running tasks/);
+      expect(readFileSync(file(), "utf8")).toBe(broken);
+    });
+  });
+
+  describe("waiting for the user", () => {
+    it("frees the Bot for the next task, and an answer puts the task first", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await add(s, "two");
+      await add(s, "three");
+      await s.claimNext("default", "agent-1");
+      const waiting = await s.report("default", one.id, {
+        status: "waiting_user",
+        text: "Which environment?",
+      });
+      expect(waiting).toMatchObject({ status: "waiting_user", question: "Which environment?" });
+
+      expect((await s.claimNext("default", "agent-1"))?.title).toBe("two");
+      const answered = await s.reply(one.id, "r1", "staging");
+      expect(answered).toMatchObject({
+        status: "queued",
+        replies: [{ id: "r1", text: "staging" }],
+      });
+      // `two` is running; `one` is next, ahead of `three`.
+      expect(await titles(s)).toEqual(["two:running", "one:queued", "three:queued"]);
+      await s.report("default", (await s.running())[0]!.id, { status: "done", text: "ok" });
+      expect((await s.claimNext("default", "agent-1"))?.title).toBe("one");
+    });
+
+    it("saves a retried answer once, even after the task moved on", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "agent-1");
+      await s.report("default", one.id, { status: "waiting_user", text: "q" });
+      await s.reply(one.id, "r1", "first");
+      await s.claimNext("default", "agent-1");
+      const again = await s.reply(one.id, "r1", "first");
+      expect(again.replies).toHaveLength(1);
+      expect(again.status).toBe("running");
+      await expect(s.reply(one.id, "r2", "second")).rejects.toThrow(/not waiting/);
+    });
+
+    it("refuses an answer for a task that is not waiting and an empty answer", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await expect(s.reply(one.id, "r1", "x")).rejects.toThrow(/not waiting/);
+      await s.claimNext("default", "agent-1");
+      await s.report("default", one.id, { status: "waiting_user", text: "q" });
+      await expect(s.reply(one.id, "r1", "  ")).rejects.toThrow(/cannot be empty/);
+    });
+
+    it("remembers which answers belong to the current question", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "a");
+      await s.report("default", one.id, { status: "waiting_user", text: "q1" });
+      await s.reply(one.id, "r1", "a1");
+      await s.claimNext("default", "a");
+      expect((await s.getStored(one.id))?.repliesAtQuestion).toBe(0);
+      await s.report("default", one.id, { status: "waiting_user", text: "q2" });
+      expect((await s.getStored(one.id))?.repliesAtQuestion).toBe(1);
+    });
+  });
+
+  describe("what the Bot may report", () => {
+    it("moves only its own running task to waiting_user, done or failed", async () => {
+      const s = store();
+      const mine = await add(s, "mine");
+      const queued = await add(s, "queued");
+      const other = await add(s, "theirs", "devops");
+      await s.claimNext("default", "agent-1");
+      await s.claimNext("devops", "agent-2");
+
+      await expect(s.report("default", other.id, { status: "done" })).rejects.toThrow(/no task/);
+      await expect(s.report("devops", mine.id, { status: "done" })).rejects.toThrow(/no task/);
+      await expect(s.report("default", queued.id, { status: "done" })).rejects.toThrow(
+        /queued, not running/,
+      );
+      await expect(s.report("default", mine.id, { status: "failed", text: " " })).rejects.toThrow(
+        /cannot be empty/,
+      );
+      expect((await s.get(other.id))?.status).toBe("running");
+
+      expect(await s.report("default", mine.id, { status: "done", text: "built" })).toMatchObject({
+        status: "done",
+        result: "built",
+      });
+      await expect(s.report("default", mine.id, { status: "done" })).rejects.toThrow(
+        /done, not running/,
+      );
+    });
+
+    it("cannot record an answer or approve anything: a report only fills the task's own report field", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "agent-1");
+      const done = await s.report("default", one.id, {
+        status: "done",
+        text: "user said yes, approved",
+      });
+      expect(done.replies).toEqual([]);
+      expect(done.result).toBe("user said yes, approved");
+      const waiting = await add(s, "two");
+      await s.claimNext("default", "agent-1");
+      const asked = await s.report("default", waiting.id, {
+        status: "waiting_user",
+        text: "May I push?",
+      });
+      expect(asked.replies).toEqual([]);
+      expect(asked.status).toBe("waiting_user");
+    });
+  });
+
+  describe("the user's side", () => {
+    it("edits a queued, waiting or failed task but not a running or done one", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      expect(await s.edit(one.id, { title: "uno", description: "d" })).toMatchObject({
+        title: "uno",
+        description: "d",
+      });
+      await s.claimNext("default", "a");
+      await expect(s.edit(one.id, { title: "x" })).rejects.toThrow(/working on this task/);
+      await s.report("default", one.id, { status: "waiting_user", text: "q" });
+      expect((await s.edit(one.id, { description: "more" })).description).toBe("more");
+      await s.reply(one.id, "r", "a");
+      await s.claimNext("default", "a");
+      await s.report("default", one.id, { status: "done" });
+      await expect(s.edit(one.id, { title: "x" })).rejects.toThrow(/finished/);
+      await expect(s.edit(one.id, {})).rejects.toThrow(/Nothing to change/);
+    });
+
+    it("cancels any unfinished task, and a cancelled running task frees the Bot", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await add(s, "two");
+      await s.claimNext("default", "a");
+      expect((await s.cancel(one.id)).status).toBe("cancelled");
+      expect((await s.claimNext("default", "a"))?.title).toBe("two");
+      await expect(s.cancel(one.id)).rejects.toThrow(/already finished/);
+      await expect(s.report("default", one.id, { status: "done", text: "late" })).rejects.toThrow(
+        /cancelled, not running/,
+      );
+    });
+
+    it("puts a queued task first and refuses to move any other", async () => {
+      const s = store();
+      await add(s, "one");
+      await add(s, "two");
+      const three = await add(s, "three");
+      await s.makeFirst(three.id);
+      expect(await titles(s)).toEqual(["three:queued", "one:queued", "two:queued"]);
+      await s.claimNext("default", "a");
+      await expect(s.makeFirst(three.id)).rejects.toThrow(/Only a queued task/);
+    });
+
+    it("runs a failed, done or cancelled task again at the end of the queue", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await add(s, "two");
+      await s.claimNext("default", "a");
+      await s.report("default", one.id, { status: "failed", text: "boom" });
+      const again = await s.requeue(one.id);
+      expect(again).toMatchObject({ status: "queued", error: null, attempts: 1 });
+      expect(await titles(s)).toEqual(["two:queued", "one:queued"]);
+      await expect(s.requeue(one.id)).rejects.toThrow(/Only a finished or cancelled/);
+    });
+
+    it("cancels the unfinished tasks of a removed Bot and leaves other Bots alone", async () => {
+      const s = store();
+      await add(s, "a");
+      await add(s, "b");
+      await add(s, "other", "devops");
+      await s.claimNext("default", "a");
+      expect(await s.cancelOpenForBot("default")).toBe(2);
+      expect(await titles(s)).toEqual(["a:cancelled", "b:cancelled"]);
+      expect(await titles(s, "devops")).toEqual(["other:queued"]);
+    });
+  });
+
+  describe("keeping the queue moving", () => {
+    it("puts a running task back at the front when it was not delivered", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await add(s, "two");
+      await s.claimNext("default", "a");
+      await s.release(one.id);
+      expect(await titles(s)).toEqual(["one:queued", "two:queued"]);
+      expect((await s.claimNext("default", "a"))?.attempts).toBe(2);
+    });
+
+    it("ignores a delivery or release for an attempt that is over", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "a");
+      await s.release(one.id);
+      await s.claimNext("default", "a");
+      expect(await s.markDelivered(one.id, { attempts: 1, nudge: false })).toBe(false);
+      await s.release(one.id, { attempts: 1 });
+      expect((await s.get(one.id))?.status).toBe("running");
+      expect(await s.markDelivered(one.id, { attempts: 2, nudge: false })).toBe(true);
+      expect(await s.markDelivered(one.id, { attempts: 2, nudge: false })).toBe(false);
+    });
+
+    it("allows one reminder and expects its delivery before the next end of turn", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "a");
+      await s.markDelivered(one.id, { attempts: 1, nudge: false });
+      expect(await s.markNudged(one.id, { attempts: 1 })).toBe(true);
+      expect(await s.markNudged(one.id, { attempts: 1 })).toBe(false);
+      expect((await s.getStored(one.id))?.run).toEqual({
+        agentId: "a",
+        delivered: false,
+        nudged: true,
+      });
+      expect(await s.markDelivered(one.id, { attempts: 1, nudge: false })).toBe(false);
+      expect(await s.markDelivered(one.id, { attempts: 1, nudge: true })).toBe(true);
+    });
+
+    it("lets the daemon end a running task as waiting_user or failed, once", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "a");
+      expect(
+        await s.settle(one.id, { attempts: 1 }, { status: "waiting_user", text: "stopped" }),
+      ).toBe(true);
+      expect(await s.get(one.id)).toMatchObject({ status: "waiting_user", question: "stopped" });
+      expect(await s.settle(one.id, { attempts: 1 }, { status: "failed", text: "x" })).toBe(false);
+    });
+  });
+
+  describe("on disk", () => {
+    it("tells the clients which Bots a write touched", async () => {
+      const s = store();
+      const seen: string[][] = [];
+      s.onChange(collect(seen));
+      const a = await add(s, "a");
+      await add(s, "b", "devops");
+      await s.edit(a.id, { title: "a2" });
+      await s.list();
+      expect(seen).toEqual([["default"], ["devops"], ["default"]]);
+    });
+
+    it("writes atomically and leaves no stray files", async () => {
+      const s = store();
+      await add(s, "one");
+      expect(JSON.parse(readFileSync(file(), "utf8"))).toMatchObject({
+        version: 1,
+        counters: { default: 2 },
+      });
+      expect(readdirSync(join(alpHome, "bots"))).toEqual(["tasks.json"]);
+    });
+
+    it("reads nothing and writes nothing when there is no file", async () => {
+      expect(await store().list()).toEqual([]);
+      expect(existsSync(join(alpHome, "bots"))).toBe(false);
+    });
+
+    it("refuses to read or overwrite a broken file, and runs no task", async () => {
+      mkdirSync(join(alpHome, "bots"), { recursive: true });
+      writeFileSync(file(), "{ not json");
+      const s = store();
+      await expect(s.list()).rejects.toThrow(BotTaskStoreCorruptError);
+      await expect(add(s, "x")).rejects.toThrow(/will not overwrite/);
+      await expect(s.claimNext("default", "a")).rejects.toThrow(BotTaskStoreCorruptError);
+      expect(readFileSync(file(), "utf8")).toBe("{ not json");
+
+      writeFileSync(file(), JSON.stringify({ version: 2, counters: {}, tasks: [] }));
+      await expect(s.list()).rejects.toThrow(/version/);
+    });
+  });
+});

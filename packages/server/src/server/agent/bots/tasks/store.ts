@@ -1,0 +1,542 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+import {
+  BOT_TASK_TEXT_MAX_LENGTH,
+  BOT_TASK_TITLE_MAX_LENGTH,
+  BotTaskSchema,
+  type BotTask,
+  type BotTaskCreator,
+} from "@alp/protocol/bot-tasks";
+import { z } from "zod";
+
+import { writeJsonFileAtomic } from "../../../atomic-file.js";
+
+/** Finished tasks a Bot keeps; the oldest go first. Numbers are not reused after that. */
+const MAX_FINISHED_TASKS_PER_BOT = 500;
+
+/** The hand-over of one task to the Bot's agent, while the task is `running`. */
+const RunSchema = z.object({
+  agentId: z.string(),
+  /** The message in flight (the task, or the nudge once `nudged`) reached the agent. */
+  delivered: z.boolean(),
+  /** The daemon has already reminded the Bot once that the task needs a report. */
+  nudged: z.boolean(),
+});
+export type BotTaskRun = z.infer<typeof RunSchema>;
+
+const StoredBotTaskSchema = BotTaskSchema.extend({
+  /** Which replies the Bot has already seen: those before this index belong to older questions. */
+  repliesAtQuestion: z.number().int(),
+  run: RunSchema.nullable(),
+});
+export type StoredBotTask = z.infer<typeof StoredBotTaskSchema>;
+
+const TasksFileSchema = z.object({
+  version: z.literal(1),
+  /** The next `#N` of each Bot. */
+  counters: z.record(z.string(), z.number().int()),
+  tasks: z.array(StoredBotTaskSchema),
+});
+type TasksFile = z.infer<typeof TasksFileSchema>;
+
+/** A request the store refuses. The message is for the person or the Bot that asked. */
+export class BotTaskError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BotTaskError";
+  }
+}
+
+/** The file exists but cannot be read; it is left exactly as it is and no task runs. */
+export class BotTaskStoreCorruptError extends Error {
+  constructor(
+    readonly filePath: string,
+    reason: string,
+  ) {
+    super(
+      `${filePath} cannot be read (${reason}). Fix or remove it; Alp will not overwrite it while it is broken, and no Bot task runs until then.`,
+    );
+    this.name = "BotTaskStoreCorruptError";
+  }
+}
+
+/** What a Bot may do to its running task. Anything else is the user's or the daemon's. */
+export type BotTaskReport =
+  | { status: "waiting_user"; text: string }
+  | { status: "done"; text?: string }
+  | { status: "failed"; text: string };
+
+const FINISHED = new Set(["done", "failed", "cancelled"]);
+
+/** The wire form of a stored task: the daemon's bookkeeping stays behind. */
+export function toBotTask(task: StoredBotTask): BotTask {
+  const { repliesAtQuestion: _repliesAtQuestion, run: _run, ...wire } = task;
+  return wire;
+}
+
+function titleOrThrow(raw: string): string {
+  const title = raw.trim();
+  if (title.length === 0) throw new BotTaskError("The task needs a title");
+  if (title.length > BOT_TASK_TITLE_MAX_LENGTH) {
+    throw new BotTaskError(`The title can have at most ${BOT_TASK_TITLE_MAX_LENGTH} characters`);
+  }
+  return title;
+}
+
+function textOrThrow(raw: string, what: string, options: { required: boolean }): string {
+  const text = raw.trim();
+  if (options.required && text.length === 0) throw new BotTaskError(`The ${what} cannot be empty`);
+  if (text.length > BOT_TASK_TEXT_MAX_LENGTH) {
+    throw new BotTaskError(`The ${what} can have at most ${BOT_TASK_TEXT_MAX_LENGTH} characters`);
+  }
+  return text;
+}
+
+/** Throws when a Bot would have two running tasks. Every write passes through here. */
+function assertOneRunningPerBot(tasks: readonly StoredBotTask[]): void {
+  const seen = new Set<string>();
+  for (const task of tasks) {
+    if (task.status !== "running") continue;
+    if (seen.has(task.botId)) {
+      throw new BotTaskError(`Bot "${task.botId}" would have two running tasks`);
+    }
+    seen.add(task.botId);
+  }
+}
+
+/**
+ * The tasks of every Bot, in `$ALP_HOME/bots/tasks.json`. The daemon is their only owner. The
+ * array order is the queue order: the first `queued` task of a Bot is the next one it gets. All
+ * writes go through one queue and one check, so a Bot never has two `running` tasks, whoever
+ * asks.
+ */
+export class BotTaskStore {
+  private readonly filePath: string;
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly listeners = new Set<(botIds: string[]) => void>();
+
+  constructor(
+    private readonly options: {
+      alpHome: string;
+      now?: () => Date;
+      newId?: () => string;
+      /** How many finished tasks a Bot keeps. */
+      maxFinishedPerBot?: number;
+    },
+  ) {
+    this.filePath = path.join(options.alpHome, "bots", "tasks.json");
+  }
+
+  private now(): string {
+    return (this.options.now?.() ?? new Date()).toISOString();
+  }
+
+  private newId(): string {
+    return this.options.newId?.() ?? randomUUID();
+  }
+
+  /** Called after each write with the Bots whose tasks changed (or changed order). */
+  onChange(listener: (botIds: string[]) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private serialize<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task, task);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async read(): Promise<TasksFile> {
+    let raw: string;
+    try {
+      raw = await readFile(this.filePath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        return { version: 1, counters: {}, tasks: [] };
+      }
+      throw new BotTaskStoreCorruptError(this.filePath, (error as Error).message);
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch (error) {
+      throw new BotTaskStoreCorruptError(this.filePath, (error as Error).message);
+    }
+    const parsed = TasksFileSchema.safeParse(json);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw new BotTaskStoreCorruptError(
+        this.filePath,
+        issue ? `${issue.path.join(".") || "file"}: ${issue.message}` : "invalid",
+      );
+    }
+    try {
+      assertOneRunningPerBot(parsed.data.tasks);
+    } catch (error) {
+      throw new BotTaskStoreCorruptError(this.filePath, (error as Error).message);
+    }
+    return parsed.data;
+  }
+
+  /**
+   * Reads, lets `change` edit the file, checks it and writes it. A refused change or a broken
+   * file writes nothing.
+   */
+  private mutate<T>(change: (file: TasksFile) => T): Promise<T> {
+    return this.serialize(async () => {
+      const file = await this.read();
+      const before = tasksByBot(file);
+      const result = change(file);
+      assertOneRunningPerBot(file.tasks);
+      for (const botId of new Set(file.tasks.map((task) => task.botId))) {
+        pruneFinished(file, botId, this.options.maxFinishedPerBot ?? MAX_FINISHED_TASKS_PER_BOT);
+      }
+      const after = tasksByBot(file);
+      const botIds = [...new Set([...before.keys(), ...after.keys()])].filter(
+        (botId) => before.get(botId) !== after.get(botId),
+      );
+      if (botIds.length === 0) return result;
+      await writeJsonFileAtomic(this.filePath, file);
+      for (const listener of this.listeners) {
+        try {
+          listener(botIds);
+        } catch {
+          // A listener must not undo a write that already happened.
+        }
+      }
+      return result;
+    });
+  }
+
+  private readOnly<T>(read: (file: TasksFile) => T): Promise<T> {
+    return this.serialize(async () => read(await this.read()));
+  }
+
+  list(botId?: string): Promise<BotTask[]> {
+    return this.readOnly((file) =>
+      file.tasks.filter((task) => botId === undefined || task.botId === botId).map(toBotTask),
+    );
+  }
+
+  get(id: string): Promise<BotTask | null> {
+    return this.readOnly((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id);
+      return task ? toBotTask(task) : null;
+    });
+  }
+
+  /** The running tasks with their hand-over state. For the dispatcher. */
+  running(): Promise<StoredBotTask[]> {
+    return this.readOnly((file) => file.tasks.filter((task) => task.status === "running"));
+  }
+
+  /** Whether any task of the Bot waits for a live agent. */
+  hasQueued(botId: string): Promise<boolean> {
+    return this.readOnly((file) =>
+      file.tasks.some((task) => task.botId === botId && task.status === "queued"),
+    );
+  }
+
+  /** The Bots that have a `queued` or `running` task. */
+  botsWithOpenWork(): Promise<string[]> {
+    return this.readOnly((file) => [
+      ...new Set(
+        file.tasks
+          .filter((task) => task.status === "queued" || task.status === "running")
+          .map((task) => task.botId),
+      ),
+    ]);
+  }
+
+  /** The stored form of one task, for the dispatcher. */
+  getStored(id: string): Promise<StoredBotTask | null> {
+    return this.readOnly((file) => file.tasks.find((task) => task.id === id) ?? null);
+  }
+
+  // The user's side: adding, editing, cancelling, ordering, retrying and answering.
+
+  async create(input: {
+    botId: string;
+    title: string;
+    description?: string;
+    createdBy: BotTaskCreator;
+  }): Promise<BotTask> {
+    const title = titleOrThrow(input.title);
+    const description = textOrThrow(input.description ?? "", "description", { required: false });
+    return this.mutate((file) => {
+      const number = file.counters[input.botId] ?? 1;
+      file.counters[input.botId] = number + 1;
+      const now = this.now();
+      const task: StoredBotTask = {
+        id: this.newId(),
+        botId: input.botId,
+        number,
+        title,
+        description,
+        createdBy: input.createdBy,
+        status: "queued",
+        question: null,
+        result: null,
+        error: null,
+        replies: [],
+        attempts: 0,
+        createdAt: now,
+        updatedAt: now,
+        repliesAtQuestion: 0,
+        run: null,
+      };
+      file.tasks.push(task);
+      return toBotTask(task);
+    });
+  }
+
+  async edit(id: string, changes: { title?: string; description?: string }): Promise<BotTask> {
+    const title = changes.title === undefined ? undefined : titleOrThrow(changes.title);
+    const description =
+      changes.description === undefined
+        ? undefined
+        : textOrThrow(changes.description, "description", { required: false });
+    if (title === undefined && description === undefined) {
+      throw new BotTaskError("Nothing to change");
+    }
+    return this.mutate((file) => {
+      const task = find(file, id);
+      if (task.status === "running" || task.status === "done") {
+        throw new BotTaskError(
+          task.status === "running"
+            ? "The Bot is working on this task; cancel it first to change it"
+            : "A finished task cannot be changed",
+        );
+      }
+      if (title !== undefined) task.title = title;
+      if (description !== undefined) task.description = description;
+      task.updatedAt = this.now();
+      return toBotTask(task);
+    });
+  }
+
+  cancel(id: string): Promise<BotTask> {
+    return this.mutate((file) => {
+      const task = find(file, id);
+      if (FINISHED.has(task.status)) throw new BotTaskError("The task is already finished");
+      task.status = "cancelled";
+      task.run = null;
+      task.updatedAt = this.now();
+      return toBotTask(task);
+    });
+  }
+
+  /** Puts a queued task in front of the other queued tasks of its Bot. */
+  makeFirst(id: string): Promise<BotTask> {
+    return this.mutate((file) => {
+      const task = find(file, id);
+      if (task.status !== "queued") throw new BotTaskError("Only a queued task can go first");
+      moveToHeadOfQueue(file, task);
+      task.updatedAt = this.now();
+      return toBotTask(task);
+    });
+  }
+
+  /** Puts a finished or cancelled task at the end of its Bot's queue to run again. */
+  requeue(id: string): Promise<BotTask> {
+    return this.mutate((file) => {
+      const task = find(file, id);
+      if (task.status !== "done" && task.status !== "failed" && task.status !== "cancelled") {
+        throw new BotTaskError("Only a finished or cancelled task can be run again");
+      }
+      task.status = "queued";
+      task.result = null;
+      task.error = null;
+      task.run = null;
+      task.updatedAt = this.now();
+      file.tasks.splice(file.tasks.indexOf(task), 1);
+      file.tasks.push(task);
+      return toBotTask(task);
+    });
+  }
+
+  /**
+   * The user's answer to a waiting task: it goes to the front of the queue. `replyId` is the
+   * client's own, so sending it again changes nothing, whatever the task did meanwhile.
+   */
+  async reply(id: string, replyId: string, text: string): Promise<BotTask> {
+    const answer = textOrThrow(text, "answer", { required: true });
+    if (replyId.length === 0) throw new BotTaskError("The answer needs an id");
+    return this.mutate((file) => {
+      const task = find(file, id);
+      if (task.replies.some((existing) => existing.id === replyId)) return toBotTask(task);
+      if (task.status !== "waiting_user") {
+        throw new BotTaskError("The task is not waiting for an answer");
+      }
+      const now = this.now();
+      task.replies.push({ id: replyId, text: answer, at: now });
+      task.status = "queued";
+      task.updatedAt = now;
+      moveToHeadOfQueue(file, task);
+      return toBotTask(task);
+    });
+  }
+
+  /** The Bot is gone: its unfinished tasks end. Returns how many. */
+  cancelOpenForBot(botId: string): Promise<number> {
+    return this.mutate((file) => {
+      let count = 0;
+      for (const task of file.tasks) {
+        if (task.botId !== botId || FINISHED.has(task.status)) continue;
+        task.status = "cancelled";
+        task.run = null;
+        task.updatedAt = this.now();
+        count += 1;
+      }
+      return count;
+    });
+  }
+
+  // The daemon's side: handing a task to the Bot and keeping the queue moving.
+
+  /**
+   * The Bot's next task, now `running`. Returns null when the Bot has a running task already or
+   * nothing is queued. This is where a Bot gets its one task at a time.
+   */
+  claimNext(botId: string, agentId: string): Promise<StoredBotTask | null> {
+    return this.mutate((file) => {
+      if (file.tasks.some((task) => task.botId === botId && task.status === "running")) return null;
+      const task = file.tasks.find(
+        (candidate) => candidate.botId === botId && candidate.status === "queued",
+      );
+      if (!task) return null;
+      task.status = "running";
+      task.attempts += 1;
+      task.run = { agentId, delivered: false, nudged: false };
+      task.updatedAt = this.now();
+      return { ...task };
+    });
+  }
+
+  /** A running task goes back to the front of its queue: its agent is gone or it was not sent. */
+  release(id: string, expected?: { attempts: number }): Promise<void> {
+    return this.mutate((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id);
+      if (!task || task.status !== "running") return;
+      if (expected && task.attempts !== expected.attempts) return;
+      task.status = "queued";
+      task.run = null;
+      task.updatedAt = this.now();
+      moveToHeadOfQueue(file, task);
+    });
+  }
+
+  /** The message in flight for a running task reached its agent. A stale `attempts` is ignored. */
+  markDelivered(id: string, expected: { attempts: number; nudge: boolean }): Promise<boolean> {
+    return this.mutate((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id);
+      if (!task || task.status !== "running" || !task.run) return false;
+      if (task.attempts !== expected.attempts || task.run.nudged !== expected.nudge) return false;
+      if (task.run.delivered) return false;
+      task.run.delivered = true;
+      task.updatedAt = this.now();
+      return true;
+    });
+  }
+
+  /** Records the one reminder about to be sent; the next message in flight is that reminder. */
+  markNudged(id: string, expected: { attempts: number }): Promise<boolean> {
+    return this.mutate((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id);
+      if (!task || task.status !== "running" || !task.run) return false;
+      if (task.attempts !== expected.attempts || task.run.nudged) return false;
+      task.run = { ...task.run, nudged: true, delivered: false };
+      task.updatedAt = this.now();
+      return true;
+    });
+  }
+
+  /**
+   * What the Bot may say about its own running task: wait for the user, done, or failed. A Bot
+   * can only reach this for a task of its own that is running; it has no way to write an answer.
+   */
+  async report(botId: string, id: string, report: BotTaskReport): Promise<BotTask> {
+    const text =
+      report.status === "done"
+        ? textOrThrow(report.text ?? "", "result", { required: false })
+        : textOrThrow(report.text, report.status === "waiting_user" ? "question" : "error", {
+            required: true,
+          });
+    return this.mutate((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id && candidate.botId === botId);
+      if (!task) throw new BotTaskError(`This Bot has no task ${id}`);
+      if (task.status !== "running") {
+        throw new BotTaskError(`Task #${task.number} is ${task.status}, not running`);
+      }
+      settleRunning(task, report.status, text, this.now());
+      return toBotTask(task);
+    });
+  }
+
+  /** The daemon ends a running task itself (the Bot stopped or its turn failed). */
+  settle(
+    id: string,
+    expected: { attempts: number },
+    outcome: { status: "waiting_user" | "failed"; text: string },
+  ): Promise<boolean> {
+    return this.mutate((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id);
+      if (!task || task.status !== "running" || task.attempts !== expected.attempts) return false;
+      settleRunning(task, outcome.status, outcome.text, this.now());
+      return true;
+    });
+  }
+}
+
+/** Each Bot's tasks as one string, in queue order, to see which Bots a change touched. */
+function tasksByBot(file: TasksFile): Map<string, string> {
+  const byBot = new Map<string, StoredBotTask[]>();
+  for (const task of file.tasks) byBot.set(task.botId, [...(byBot.get(task.botId) ?? []), task]);
+  return new Map([...byBot].map(([botId, tasks]) => [botId, JSON.stringify(tasks)]));
+}
+
+function find(file: TasksFile, id: string): StoredBotTask {
+  const task = file.tasks.find((candidate) => candidate.id === id);
+  if (!task) throw new BotTaskError(`No task ${id}`);
+  return task;
+}
+
+function settleRunning(
+  task: StoredBotTask,
+  status: "waiting_user" | "done" | "failed",
+  text: string,
+  now: string,
+): void {
+  task.status = status;
+  task.run = null;
+  task.updatedAt = now;
+  if (status === "waiting_user") {
+    task.question = text;
+    task.repliesAtQuestion = task.replies.length;
+  } else if (status === "done") {
+    task.result = text.length > 0 ? text : null;
+  } else {
+    task.error = text;
+  }
+}
+
+/** Puts a task before the first queued task of its Bot. */
+function moveToHeadOfQueue(file: TasksFile, task: StoredBotTask): void {
+  const others = file.tasks.filter((candidate) => candidate !== task);
+  const head = others.findIndex(
+    (candidate) => candidate.botId === task.botId && candidate.status === "queued",
+  );
+  const rest = head < 0 ? others.length : head;
+  file.tasks.splice(0, file.tasks.length, ...others.slice(0, rest), task, ...others.slice(rest));
+}
+
+function pruneFinished(file: TasksFile, botId: string, max: number): void {
+  const finished = file.tasks.filter((task) => task.botId === botId && FINISHED.has(task.status));
+  const excess = finished.length - max;
+  if (excess <= 0) return;
+  const drop = new Set(finished.slice(0, excess));
+  file.tasks.splice(0, file.tasks.length, ...file.tasks.filter((task) => !drop.has(task)));
+}

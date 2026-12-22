@@ -11,6 +11,7 @@ import type {
 } from "../../output/index.js";
 import { withOutput } from "../../output/index.js";
 import { addJsonAndDaemonHostOptions, collectMultiple } from "../../utils/command-options.js";
+import { createBotTaskCommand } from "./task.js";
 
 interface GrantRow {
   id: string;
@@ -289,6 +290,7 @@ export function createBotCommand(): Command {
       .description("Remove a Bot; its directory and memory stay on disk")
       .argument("<id>", "Bot ID"),
   ).action(withOutput(runBotRemoveCommand));
+  bot.addCommand(createBotTaskCommand());
   const autonomy = bot.command("autonomy").description("List and revoke autonomy grants");
   addJsonAndDaemonHostOptions(
     autonomy.command("ls").description("List active autonomy grants"),

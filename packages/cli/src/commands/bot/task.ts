@@ -1,0 +1,296 @@
+import { randomUUID } from "node:crypto";
+
+import { Command } from "commander";
+import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
+import type { BotTask } from "@alp/protocol/bot-tasks";
+
+import { connectToDaemon } from "../../utils/client.js";
+import type {
+  CommandError,
+  CommandOptions,
+  ListResult,
+  OutputSchema,
+  SingleResult,
+} from "../../output/index.js";
+import { withOutput } from "../../output/index.js";
+import { addJsonAndDaemonHostOptions } from "../../utils/command-options.js";
+
+interface TaskRow {
+  id: string;
+  number: string;
+  bot: string;
+  status: string;
+  title: string;
+  note: string;
+  tries: string;
+  by: string;
+}
+
+const taskSchema: OutputSchema<TaskRow> = {
+  idField: "id",
+  columns: [
+    { header: "#", field: "number", width: 5 },
+    { header: "BOT", field: "bot", width: 14 },
+    { header: "STATUS", field: "status", width: 13 },
+    { header: "TITLE", field: "title", width: 34 },
+    { header: "NOTE", field: "note", width: 40 },
+    { header: "TRIES", field: "tries", width: 6 },
+    { header: "BY", field: "by", width: 14 },
+    { header: "ID", field: "id", width: 38 },
+  ],
+};
+
+function oneLine(text: string, max = 60): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
+/** What the user needs next: the question a waiting task asks, or how a finished one ended. */
+function noteOf(task: BotTask): string {
+  switch (task.status) {
+    case "waiting_user":
+      return `asks: ${oneLine(task.question ?? "")}`;
+    case "done":
+      return task.result ? `result: ${oneLine(task.result)}` : "";
+    case "failed":
+      return `error: ${oneLine(task.error ?? "")}`;
+    default:
+      return "";
+  }
+}
+
+function toRow(task: BotTask): TaskRow {
+  return {
+    id: task.id,
+    number: `#${task.number}`,
+    bot: task.botId,
+    status: task.status,
+    title: task.title,
+    note: noteOf(task),
+    tries: String(task.attempts),
+    by: task.createdBy.kind === "user" ? "user" : `agent ${task.createdBy.agentId}`,
+  };
+}
+
+async function connectTasks(options: CommandOptions) {
+  const client = await connectToDaemon({ target: options.daemonTarget });
+  if (!client.supportsBotTasks()) {
+    await client.close().catch(() => {});
+    throw {
+      code: "BOT_TASKS_UNSUPPORTED",
+      message: "This daemon does not keep Bot tasks. Update it first.",
+    } satisfies CommandError;
+  }
+  return client;
+}
+
+/** A daemon refusal is a message for the user, not a crash with a stack trace. */
+async function asCommandError<T>(task: () => Promise<T>): Promise<T> {
+  try {
+    return await task();
+  } catch (error) {
+    throw {
+      code: "BOT_TASK_REQUEST_FAILED",
+      message: error instanceof Error ? error.message : String(error),
+    } satisfies CommandError;
+  }
+}
+
+function botOf(options: CommandOptions): string {
+  return options.bot === undefined ? DEFAULT_BOT_ID : String(options.bot);
+}
+
+/** `3`, `#3` (that Bot's task number) or the task's own id. */
+async function resolveTask(
+  client: Awaited<ReturnType<typeof connectTasks>>,
+  ref: string,
+  botId: string,
+): Promise<string> {
+  const number = /^#?(\d+)$/.exec(ref);
+  if (!number) return ref;
+  const { tasks } = await client.listBotTasks({ botId });
+  const found = tasks.find((task) => task.number === Number(number[1]));
+  if (!found) {
+    throw {
+      code: "TASK_NOT_FOUND",
+      message: `Bot "${botId}" has no task #${number[1]}`,
+    } satisfies CommandError;
+  }
+  return found.id;
+}
+
+const OPEN = new Set(["queued", "running", "waiting_user"]);
+
+export async function runTaskListCommand(
+  options: CommandOptions,
+  _command: Command,
+): Promise<ListResult<TaskRow>> {
+  const client = await connectTasks(options);
+  try {
+    const { tasks, queues } = await asCommandError(() =>
+      client.listBotTasks({ botId: options.allBots ? undefined : botOf(options) }),
+    );
+    const shown = options.all ? tasks : tasks.filter((task) => OPEN.has(task.status));
+    for (const queue of queues) {
+      if (queue.blocked === "no_agent" && shown.some((task) => task.botId === queue.botId)) {
+        process.stderr.write(
+          `Bot "${queue.botId}" has no open chat yet; its queued tasks start when it has one.\n`,
+        );
+      }
+    }
+    return { type: "list", data: shown.map(toRow), schema: taskSchema };
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+export async function runTaskAddCommand(
+  title: string,
+  options: CommandOptions,
+  _command: Command,
+): Promise<SingleResult<TaskRow>> {
+  const client = await connectTasks(options);
+  try {
+    const task = await asCommandError(() =>
+      client.createBotTask({
+        botId: botOf(options),
+        title,
+        description: options.description === undefined ? undefined : String(options.description),
+      }),
+    );
+    return { type: "single", data: toRow(task), schema: taskSchema };
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+export async function runTaskEditCommand(
+  ref: string,
+  options: CommandOptions,
+  _command: Command,
+): Promise<SingleResult<TaskRow>> {
+  const client = await connectTasks(options);
+  try {
+    const id = await resolveTask(client, ref, botOf(options));
+    const task = await asCommandError(() =>
+      client.updateBotTask({
+        id,
+        title: options.title === undefined ? undefined : String(options.title),
+        description: options.description === undefined ? undefined : String(options.description),
+      }),
+    );
+    return { type: "single", data: toRow(task), schema: taskSchema };
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+type SimpleChange = "cancelBotTask" | "moveBotTaskFirst" | "requeueBotTask";
+
+function simpleCommand(change: SimpleChange) {
+  return async function run(
+    ref: string,
+    options: CommandOptions,
+    _command: Command,
+  ): Promise<SingleResult<TaskRow>> {
+    const client = await connectTasks(options);
+    try {
+      const id = await resolveTask(client, ref, botOf(options));
+      const task = await asCommandError(() => client[change](id));
+      return { type: "single", data: toRow(task), schema: taskSchema };
+    } finally {
+      await client.close().catch(() => {});
+    }
+  };
+}
+
+export const runTaskCancelCommand = simpleCommand("cancelBotTask");
+export const runTaskFirstCommand = simpleCommand("moveBotTaskFirst");
+export const runTaskRetryCommand = simpleCommand("requeueBotTask");
+
+export async function runTaskReplyCommand(
+  ref: string,
+  text: string[],
+  options: CommandOptions,
+  _command: Command,
+): Promise<SingleResult<TaskRow>> {
+  const client = await connectTasks(options);
+  try {
+    const id = await resolveTask(client, ref, botOf(options));
+    const task = await asCommandError(() =>
+      client.replyBotTask({
+        id,
+        // A fresh id per command; pass --reply-id to retry the same answer safely.
+        replyId: options.replyId === undefined ? randomUUID() : String(options.replyId),
+        text: text.join(" "),
+      }),
+    );
+    return { type: "single", data: toRow(task), schema: taskSchema };
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+const botOption = ["--bot <id>", "The Bot (default: default)"] as const;
+
+export function createBotTaskCommand(): Command {
+  const task = new Command("task").description(
+    "A Bot's task list: it works on one task at a time. A task is a number (3 or #3, with --bot) or an id",
+  );
+  addJsonAndDaemonHostOptions(
+    task
+      .command("ls")
+      .description("List a Bot's open tasks, in the order it gets them")
+      .option(...botOption)
+      .option("--all-bots", "List every Bot's tasks")
+      .option("--all", "Include finished and cancelled tasks"),
+  ).action(withOutput(runTaskListCommand));
+  addJsonAndDaemonHostOptions(
+    task
+      .command("add")
+      .description("Add a task to a Bot's queue")
+      .argument("<title>", "What to do, in a line")
+      .option(...botOption)
+      .option("--description <text>", "Details"),
+  ).action(withOutput(runTaskAddCommand));
+  addJsonAndDaemonHostOptions(
+    task
+      .command("edit")
+      .description("Change a task that is not running or done")
+      .argument("<task>", "Task number or id")
+      .option(...botOption)
+      .option("--title <text>", "New title")
+      .option("--description <text>", "New description"),
+  ).action(withOutput(runTaskEditCommand));
+  addJsonAndDaemonHostOptions(
+    task
+      .command("cancel")
+      .description("Cancel a task that is not finished")
+      .argument("<task>", "Task number or id")
+      .option(...botOption),
+  ).action(withOutput(runTaskCancelCommand));
+  addJsonAndDaemonHostOptions(
+    task
+      .command("first")
+      .description("Put a queued task in front of the others")
+      .argument("<task>", "Task number or id")
+      .option(...botOption),
+  ).action(withOutput(runTaskFirstCommand));
+  addJsonAndDaemonHostOptions(
+    task
+      .command("retry")
+      .description("Run a done, failed or cancelled task again, after the queued ones")
+      .argument("<task>", "Task number or id")
+      .option(...botOption),
+  ).action(withOutput(runTaskRetryCommand));
+  addJsonAndDaemonHostOptions(
+    task
+      .command("reply")
+      .description("Answer a task that waits for you; it goes to the front of the queue")
+      .argument("<task>", "Task number or id")
+      .argument("<text...>", "Your answer")
+      .option(...botOption)
+      .option("--reply-id <id>", "Your own id for this answer; the same id is saved once"),
+  ).action(withOutput(runTaskReplyCommand));
+  return task;
+}

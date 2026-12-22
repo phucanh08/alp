@@ -139,6 +139,7 @@ import {
   createSkillsLaunchPrompts,
   createUtracodeLaunchPrompts,
 } from "./utracode/launch-prompts.js";
+import { createBotTaskLaunchPrompts } from "./agent/bots/tasks/launch-prompt.js";
 import {
   combineLaunchPrompts,
   createProjectMemoryLaunchPrompts,
@@ -1218,6 +1219,7 @@ async function assembleAlpDaemon({
         enabledByDefault: () => utracodeLibrary.enabledByDefault(),
         logger,
       }),
+      createBotTaskLaunchPrompts(),
       createSkillsLaunchPrompts({
         library: utracodeLibrary,
         workspace: (workspaceId) => libraryWorkspaces.get(workspaceId),
@@ -1966,6 +1968,10 @@ async function assembleAlpDaemon({
       if (!wsServer) throw new Error("Daemon is not accepting agent messages");
       return wsServer.agentMessages;
     },
+    botTasks: () => {
+      if (!wsServer) throw new Error("Daemon is not accepting Bot tasks");
+      return wsServer.botTasks.service;
+    },
     serverId,
     hosts: () => {
       if (!wsServer) throw new Error("Daemon is not accepting host operations");
@@ -2480,6 +2486,7 @@ async function assembleAlpDaemon({
                 restartRecovery.waitForResume(agentId, new AbortController().signal),
             });
             restartRecovery.resumePending();
+            await wsServer.startBotTasks();
             await usageLimitResume.start();
             // Restore PR watches before subscriptions evaluate whether targets have settled.
             await changeRequestWatches.start();

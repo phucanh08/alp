@@ -59,6 +59,8 @@ export interface BotRemovalEffects {
   archiveBotAgents(botId: string): Promise<void>;
   /** Revokes every autonomy grant the Bot holds. */
   revokeBotGrants(botId: string, revokedBy: string): Promise<void>;
+  /** Cancels the Bot's tasks that are not finished. */
+  cancelBotTasks(botId: string): Promise<void>;
 }
 
 function nameOrThrow(raw: string): string {
@@ -327,6 +329,7 @@ export class BotProfileService {
       try {
         await this.options.removal.revokeBotGrants(id, removedBy);
         await this.options.removal.archiveBotAgents(id);
+        await this.options.removal.cancelBotTasks(id);
       } catch (error) {
         this.options.logger.warn({ err: error, botId: id }, "cleanup after removing a Bot failed");
       }

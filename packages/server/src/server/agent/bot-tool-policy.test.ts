@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   BOT_PREAPPROVED_ALP_TOOLS,
+  BOT_TASK_TOOLS,
   botIdOf,
   botToolPolicyFor,
   isBotAgentMetadata,
@@ -51,7 +52,15 @@ describe("Bot tool policy", () => {
     expect(botToolPolicyFor(undefined)).toBeNull();
     expect(botToolPolicyFor({})).toBeNull();
     expect(botToolPolicyFor({ "alp.bot": "other" })).toBeNull();
-    expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(9);
+    expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(11);
+  });
+
+  test("a specialist with no valid id has a Bot's limits but no task tools", () => {
+    const tools = botToolPolicyFor({ "alp.bot": "specialist" })?.preapproved.map((entry) =>
+      entry.kind === "mcp" ? entry.tool : entry.kind,
+    );
+    expect(tools).not.toContain("report_bot_task");
+    expect(tools).not.toContain("list_bot_tasks");
   });
 
   test("a specialist gets the same read tools and its memory tools without a layout tag", () => {
@@ -66,6 +75,8 @@ describe("Bot tool policy", () => {
       "write_project_memory",
       "delete_project_memory",
       "read_project_skill",
+      "list_bot_tasks",
+      "report_bot_task",
     ]);
     // Even a specialist with a broken id keeps the limits and the read tools of a Bot.
     expect(botToolPolicyFor({ "alp.bot": "specialist" })).not.toBeNull();
@@ -119,6 +130,8 @@ describe("Bot tool policy", () => {
       "write_project_memory",
       "delete_project_memory",
       "read_project_skill",
+      "list_bot_tasks",
+      "report_bot_task",
     ]);
     expect(botToolPolicyFor({ "alp.bot.memory": "project" })).toBeNull();
   });
@@ -137,6 +150,8 @@ describe("Bot tool policy", () => {
       "mcp__paseo__list_providers",
       "mcp__paseo__list_models",
       "mcp__paseo__inspect_provider",
+      "mcp__paseo__list_bot_tasks",
+      "mcp__paseo__report_bot_task",
     ]);
   });
 
@@ -146,14 +161,17 @@ describe("Bot tool policy", () => {
     expect(config["mcp_servers.paseo"]).toEqual({
       ...server,
       tools: Object.fromEntries(
-        BOT_PREAPPROVED_ALP_TOOLS.map((tool) => [tool, { approval_mode: "approve" }]),
+        [...BOT_PREAPPROVED_ALP_TOOLS, ...BOT_TASK_TOOLS].map((tool) => [
+          tool,
+          { approval_mode: "approve" },
+        ]),
       ),
     });
   });
 
   test("OpenCode (native paseo_* tools): exactly the allow rules, nothing else", () => {
     expect(permissionRules({ provider: "opencode", cwd: "/tmp", toolPolicy: policy })).toEqual(
-      BOT_PREAPPROVED_ALP_TOOLS.map((tool) => ({
+      [...BOT_PREAPPROVED_ALP_TOOLS, ...BOT_TASK_TOOLS].map((tool) => ({
         action: `paseo_${tool}`,
         resource: "*",
         effect: "allow",

@@ -1,0 +1,141 @@
+import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
+import type { BotTask } from "@alp/protocol/bot-tasks";
+import type { Logger } from "pino";
+
+import type { BotTaskService } from "./service.js";
+
+type Inbound<T extends SessionInboundMessage["type"]> = Extract<SessionInboundMessage, { type: T }>;
+
+export interface BotTasksSessionHost {
+  emit(message: SessionOutboundMessage): void;
+}
+
+type TaskResponseType =
+  | "bot.task.create.response"
+  | "bot.task.update.response"
+  | "bot.task.cancel.response"
+  | "bot.task.move.response"
+  | "bot.task.requeue.response"
+  | "bot.task.reply.response";
+
+/**
+ * RPC surface for Bot tasks. Only a client reaches it: the user adds, edits, cancels, reorders,
+ * retries and answers here, and an answer exists only because a client sent one. A Bot has its
+ * own tools (`report_bot_task`), which cannot do any of this. Reading needs `workspace.read`;
+ * every change needs `workspace.write`, the permission to send an agent a prompt, because a
+ * task is a prompt the daemon sends to the Bot ([docs/bot-tasks.md]).
+ */
+export class BotTasksSession {
+  private unsubscribe: (() => void) | null = null;
+
+  constructor(
+    private readonly options: {
+      host: BotTasksSessionHost;
+      /** Absent on a daemon without Bot tasks; every request is then ignored. */
+      service: BotTaskService | undefined;
+      logger: Logger;
+    },
+  ) {}
+
+  dispatch(msg: SessionInboundMessage): Promise<void> | undefined {
+    const service = this.options.service;
+    if (!service) return undefined;
+    switch (msg.type) {
+      case "bot.tasks.list.request":
+        return this.handleList(msg, service);
+      case "bot.task.create.request":
+        return this.respond(msg.requestId, "bot.task.create.response", () =>
+          service.create({
+            botId: msg.botId,
+            title: msg.title,
+            description: msg.description,
+            createdBy: { kind: "user" },
+          }),
+        );
+      case "bot.task.update.request":
+        return this.respond(msg.requestId, "bot.task.update.response", () =>
+          service.update(msg.id, { title: msg.title, description: msg.description }),
+        );
+      case "bot.task.cancel.request":
+        return this.respond(msg.requestId, "bot.task.cancel.response", () =>
+          service.cancel(msg.id),
+        );
+      case "bot.task.move.request":
+        return this.respond(msg.requestId, "bot.task.move.response", () =>
+          service.makeFirst(msg.id),
+        );
+      case "bot.task.requeue.request":
+        return this.respond(msg.requestId, "bot.task.requeue.response", () =>
+          service.requeue(msg.id),
+        );
+      case "bot.task.reply.request":
+        return this.respond(msg.requestId, "bot.task.reply.response", () =>
+          service.reply(msg.id, msg.replyId, msg.text),
+        );
+      default:
+        return undefined;
+    }
+  }
+
+  /** Stops pushing updates. Called when the client's session ends. */
+  dispose(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+  }
+
+  private async handleList(
+    msg: Inbound<"bot.tasks.list.request">,
+    service: BotTaskService,
+  ): Promise<void> {
+    try {
+      // A client that listed tasks keeps hearing about changes until its session ends.
+      this.unsubscribe ??= service.store.onChange((botIds) => {
+        void this.push(service, botIds);
+      });
+      const { tasks, queues } = await service.list(msg.botId);
+      this.options.host.emit({
+        type: "bot.tasks.list.response",
+        payload: { requestId: msg.requestId, tasks, queues, error: null },
+      });
+    } catch (error) {
+      this.options.host.emit({
+        type: "bot.tasks.list.response",
+        payload: {
+          requestId: msg.requestId,
+          tasks: [],
+          queues: [],
+          error: error instanceof Error ? error.message : "Failed to list tasks",
+        },
+      });
+    }
+  }
+
+  private async push(service: BotTaskService, botIds: string[]): Promise<void> {
+    try {
+      const { tasks, queues } = await service.snapshot(botIds);
+      this.options.host.emit({ type: "bot.tasks.update", payload: { tasks, queues } });
+    } catch (error) {
+      this.options.logger.warn({ err: error }, "Could not push Bot task changes");
+    }
+  }
+
+  private async respond(
+    requestId: string,
+    type: TaskResponseType,
+    run: () => Promise<BotTask>,
+  ): Promise<void> {
+    try {
+      const task = await run();
+      this.options.host.emit({ type, payload: { requestId, task, error: null } });
+    } catch (error) {
+      this.options.host.emit({
+        type,
+        payload: {
+          requestId,
+          task: null,
+          error: error instanceof Error ? error.message : "The task request failed",
+        },
+      });
+    }
+  }
+}

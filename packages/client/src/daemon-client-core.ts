@@ -6,6 +6,7 @@ import {
 } from "./diff/index.js";
 import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
 import type { BotProfile } from "@alp/protocol/bots";
+import type { BotTask, BotTaskQueue } from "@alp/protocol/bot-tasks";
 import {
   FrameTransport,
   FrameTransportProtocolError,
@@ -4537,6 +4538,101 @@ export class DaemonClientCore {
         message: { type: "bot.profile.delete.request", id },
       });
     if (!payload.deleted) throw new Error(payload.error ?? "Removing the Bot failed");
+  }
+
+  supportsBotTasks(): boolean {
+    return this.lastServerInfoMessage?.features?.botTasks === true;
+  }
+
+  /** The tasks of one Bot, or of every Bot, in queue order, and whether each Bot's queue can move. */
+  async listBotTasks(options?: {
+    botId?: string;
+    requestId?: string;
+  }): Promise<{ tasks: BotTask[]; queues: BotTaskQueue[] }> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.tasks.list.response">({
+      requestId: options?.requestId,
+      message: { type: "bot.tasks.list.request", botId: options?.botId },
+    });
+    if (payload.error) throw new Error(payload.error);
+    return { tasks: payload.tasks, queues: payload.queues };
+  }
+
+  async createBotTask(options: {
+    botId: string;
+    title: string;
+    description?: string;
+    requestId?: string;
+  }): Promise<BotTask> {
+    const { requestId, ...fields } = options;
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.create.response">({
+      requestId,
+      message: { type: "bot.task.create.request", ...fields },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Adding the task failed");
+    return payload.task;
+  }
+
+  async updateBotTask(options: {
+    id: string;
+    title?: string;
+    description?: string;
+    requestId?: string;
+  }): Promise<BotTask> {
+    const { requestId, ...fields } = options;
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.update.response">({
+      requestId,
+      message: { type: "bot.task.update.request", ...fields },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Changing the task failed");
+    return payload.task;
+  }
+
+  async cancelBotTask(id: string, requestId?: string): Promise<BotTask> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.cancel.response">({
+      requestId,
+      message: { type: "bot.task.cancel.request", id },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Cancelling the task failed");
+    return payload.task;
+  }
+
+  /** Puts a queued task in front of the other queued tasks of its Bot. */
+  async moveBotTaskFirst(id: string, requestId?: string): Promise<BotTask> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.move.response">({
+      requestId,
+      message: { type: "bot.task.move.request", id, to: "first" },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Moving the task failed");
+    return payload.task;
+  }
+
+  /** Runs a finished, failed or cancelled task again. */
+  async requeueBotTask(id: string, requestId?: string): Promise<BotTask> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.requeue.response">({
+      requestId,
+      message: { type: "bot.task.requeue.request", id },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Running the task again failed");
+    return payload.task;
+  }
+
+  /**
+   * Answers a task that waits for the user. `replyId` is yours: sending the same one again
+   * saves the answer once, so a retry after a lost response is safe.
+   */
+  async replyBotTask(options: {
+    id: string;
+    replyId: string;
+    text: string;
+    requestId?: string;
+  }): Promise<BotTask> {
+    const { requestId, ...fields } = options;
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.reply.response">({
+      requestId,
+      message: { type: "bot.task.reply.request", ...fields },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Answering the task failed");
+    return payload.task;
   }
 
   async setWorkspaceBaseBranch(options: {
