@@ -22,7 +22,7 @@ daemon 启动 Provider 的 CLI，保持会话存活，并把会话流式传输�
 - Node.js 22 或更高版本。
 - 一个正在运行的 Alp daemon。可以在本地用以下命令启动：
 
-参见[服务器设置](/docs#server--cli)，构建并启动 daemon。
+参见[服务器设置](/docs/installation#server-and-cli)，构建并启动 daemon。
 
 默认情况下，本地 daemon 监听 `ws://127.0.0.1:6868/ws`。
 

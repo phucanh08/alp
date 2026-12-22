@@ -621,7 +621,7 @@ jobs:
 
   finalize-rollout:
     needs: [publish-macos, publish-linux, publish-windows]
-    if: ${{ always() && github.repository != 'phucanh08/alp' && (github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false') }}
+    if: ${{ always() && github.repository != 'phucanh08/alp' && (github.event_name != 'workflow_dispatch' || (github.event.inputs.publish != 'false' && !github.event.inputs.nightly_version)) }}
     permissions:
       contents: write
     runs-on: ubuntu-latest

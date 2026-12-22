@@ -24,7 +24,7 @@ Use the SDK to:
 - Node.js 22 or newer.
 - A running Alp daemon. Start one locally with:
 
-Follow the [server setup](/docs#server--cli) to build and start the daemon.
+Follow the [server setup](/docs/installation#server-and-cli) to build and start the daemon.
 
 By default, the local daemon listens on `ws://127.0.0.1:6868/ws`.
 

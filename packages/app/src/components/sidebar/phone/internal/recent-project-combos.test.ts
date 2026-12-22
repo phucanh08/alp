@@ -103,14 +103,14 @@ describe("selectRecentProjectCombos", () => {
 
     // Alphabetical by projectName, then tie-broken by hostLabel ("dev" < "mac").
     expect(result.map((c) => `${c.projectName}@${c.hostLabel}`)).toEqual([
-      "leads@mac",
       "alp@dev",
       "alp@mac",
+      "leads@mac",
     ]);
-    expect(result[1]?.sourceDirectory).toBe("/dev/alp");
-    expect(result[1]?.projectId).toBe("p-alp-dev");
-    expect(result[2]?.sourceDirectory).toBe("/mac/alp");
-    expect(result[2]?.projectId).toBe("p-alp-mac");
+    expect(result[0]?.sourceDirectory).toBe("/dev/alp");
+    expect(result[0]?.projectId).toBe("p-alp-dev");
+    expect(result[1]?.sourceDirectory).toBe("/mac/alp");
+    expect(result[1]?.projectId).toBe("p-alp-mac");
   });
 
   it("sorts case-insensitively and tie-breaks by host label", () => {
@@ -352,9 +352,9 @@ describe("host badge visibility via shouldShowSidebarHostLabels", () => {
 
     // All 3 selected pills live on srv-dev, yet the sidebar spans srv-dev + srv-mac.
     expect(combos.map((c) => `${c.projectName}@${c.hostLabel}`)).toEqual([
+      "alp@dev",
       "game@dev",
       "leads@dev",
-      "alp@dev",
     ]);
     expect(shouldShowSidebarHostLabels({ projects, unownedWorkspaces: [] })).toBe(true);
   });

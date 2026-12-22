@@ -2384,7 +2384,7 @@ exit 1
       }
       // gh resolves the base repository for a clone with an upstream remote.
       const ghReplies = [
-        JSON.stringify({ owner: { login: "getpaseo" }, name: "alp", parent: null }),
+        JSON.stringify({ owner: { login: "getpaseo" }, name: "paseo", parent: null }),
         JSON.stringify({
           data: {
             repository: {

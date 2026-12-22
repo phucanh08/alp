@@ -51,7 +51,7 @@ In Alp Desktop, open **Settings → Add host → Remote SSH** and enter the same
 
 If the remote daemon has a password, enter it in **Daemon password**. Alp saves it with the host profile and sends it on each connection, matching direct TCP connections. SSH authentication remains key-based, and Alp never prompts for an SSH password.
 
-## Alp relay
+## Alp relay {#paseo-relay}
 
 The Alp relay lets your phone and desktop reach a daemon behind NAT or a firewall without VPN configuration or port forwarding. The daemon opens an outbound connection through the [end-to-end encrypted relay](/docs/security/relay-encryption), so the relay cannot read or alter traffic.
 

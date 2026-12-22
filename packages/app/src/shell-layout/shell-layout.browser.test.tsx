@@ -40,6 +40,7 @@ import {
 } from "@/screens/workspace/workspace-desktop-tabs-row";
 import { workspaceRef } from "@/workspace/ref";
 import { type MobilePanelView, usePanelStore } from "@/stores/panel-store";
+import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { WindowChromeProvider } from "@/utils/desktop-window";
 import { NewTabLauncherProvider, type NewTabLauncher } from "@/workspace-tabs/launcher";
 import {
@@ -1227,7 +1228,15 @@ const THEMED_STACK_OWNED_APPEARANCE = ["workspace/[workspaceId]/index"] as const
 describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and viewport snap", () => {
   it("keeps real LeftSidebar mounted in RegionSlot without unmounting across 480 <-> 800 <-> 1280px", async () => {
     const initialPanelState = usePanelStore.getState();
+    const previousGroupMode = useSidebarViewStore.getState().groupMode;
+    // Alp groups the sidebar by status by default; this test measures the project-grouped list.
+    useSidebarViewStore.setState({ groupMode: "project" });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Alp shows the Bot as a desktop nav row by default; this test measures the list without one.
+    queryClient.setQueryData(APP_SETTINGS_QUERY_KEY, {
+      ...DEFAULT_APP_SETTINGS,
+      sidebarNavItems: [{ key: "bot", visible: false }],
+    });
     const hostRuntime = getHostRuntimeStore() as unknown as {
       hostRegistryLoaded: boolean;
       markHostRegistryLoaded: () => void;
@@ -1307,6 +1316,7 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
     } finally {
       hostRuntime.hostRegistryLoaded = previousRegistryLoaded;
       usePanelStore.setState(initialPanelState, true);
+      useSidebarViewStore.setState({ groupMode: previousGroupMode });
     }
   });
 

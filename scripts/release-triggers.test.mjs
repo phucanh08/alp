@@ -272,11 +272,11 @@ test("Nightly unifies GPUI without separate workflow chaining or GPUI_NIGHTLY_UP
   );
 });
 
-test("nightly-ios.yml is workflow_dispatch-only and distributes to the Alp Beta TestFlight group", () => {
+test("nightly-ios.yml is workflow_dispatch-only and distributes to the Paseo Beta TestFlight group", () => {
   const path = "packages/app/.eas/workflows/nightly-ios.yml";
   const workflow = workflows.get(path);
   assert.deepEqual(Object.keys(triggersOf(workflow)), ["workflow_dispatch"]);
-  assert.deepEqual(workflow.jobs.distribute_ios.params.external_groups, ["Alp Beta"]);
+  assert.deepEqual(workflow.jobs.distribute_ios.params.external_groups, ["Paseo Beta"]);
   assert.equal(workflow.jobs.distribute_ios.params.wait_processing_timeout_seconds, 3600);
   for (const tag of ["v0.21.4", "v0.21.4-beta.1", NIGHTLY_TAG]) {
     assert.ok(!startedWorkflows({ name: "push", tag }).includes(path), tag);
@@ -403,7 +403,10 @@ test("a Nightly desktop dispatch builds every platform without creating or final
     ref_name: "main",
     event: { inputs },
   };
-  const needs = { "create-release": { result: "skipped" } };
+  const needs = {
+    "validate-desktop-release": { result: "skipped" },
+    "create-release": { result: "skipped" },
+  };
   assert.deepEqual(
     startedWorkflows({ name: "workflow_dispatch", workflow: "desktop-release.yml" }),
     [path],
@@ -432,7 +435,13 @@ test("a Nightly npm dispatch runs the publish job", () => {
     package: "@alp/highlight",
     dry_run: false,
   };
-  const github = { event_name: "workflow_dispatch", ref: "refs/heads/main", ref_name: "main" };
+  // npm publishing stays gated to the upstream repository; the Alp fork publishes no npm packages.
+  const github = {
+    event_name: "workflow_dispatch",
+    repository: "getpaseo/paseo",
+    ref: "refs/heads/main",
+    ref_name: "main",
+  };
   assert.deepEqual(runningJobs(path, { github, inputs }), ["publish"]);
 });
 
@@ -442,7 +451,12 @@ test("a Stable tag still starts every production release workflow", () => {
     startedWorkflows({ name: "push", tag }),
     PRODUCTION_PUBLISHERS.filter((path) => !path.endsWith("deploy-website.yml")),
   );
-  const github = { event_name: "push", ref: `refs/tags/${tag}`, ref_name: tag };
+  const github = {
+    event_name: "push",
+    repository: "getpaseo/paseo",
+    ref: `refs/tags/${tag}`,
+    ref_name: tag,
+  };
   assert.deepEqual(runningJobs(".github/workflows/npm-release.yml", { github }), ["publish"]);
 
   const release = { tag_name: tag, prerelease: false, draft: false };

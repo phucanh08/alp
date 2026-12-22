@@ -130,9 +130,9 @@ function createFakeArchiveClient(
         {
           id: "prj-1",
           projectKey: "prj-1",
-          name: "alp",
+          name: "studio",
           customName: null,
-          rootPath: "/tmp/alp",
+          rootPath: "/tmp/studio",
           kind: "git" as const,
         },
       ],
@@ -220,9 +220,9 @@ function activeWorkspaceDescriptor(): WorkspaceDescriptor {
     lastUserMessageAt: null,
     id: "active-1",
     projectId: "prj-1",
-    projectDisplayName: "alp",
-    projectRootPath: "/tmp/alp",
-    workspaceDirectory: "/tmp/alp",
+    projectDisplayName: "studio",
+    projectRootPath: "/tmp/studio",
+    workspaceDirectory: "/tmp/studio",
     projectKind: "git",
     workspaceKind: "local_checkout",
     name: "Billing dashboard",
@@ -245,7 +245,7 @@ function archivedPayload(
   return {
     workspaceId: id,
     projectId: "prj-1",
-    projectName: "alp",
+    projectName: "studio",
     name,
     branch: "main",
     archivedAt,
@@ -284,7 +284,7 @@ function unarchivedAgent(id: string, title: string): Agent {
     persistence: null,
     lastError: null,
     title,
-    cwd: "/tmp/alp",
+    cwd: "/tmp/studio",
     workspaceId: "active-1",
     model: null,
     archivedAt: null,
@@ -506,7 +506,7 @@ describe("CommandCenter jank-free search", () => {
     );
     for (const row of [activeRow, archivedRow]) {
       expect(within(row).getByTestId("command-center-no-project-icon")).toBeTruthy();
-      expect(row.textContent).not.toContain("alp");
+      expect(row.textContent).not.toContain("studio");
     }
 
     await userEvent.keyboard("{Enter}");

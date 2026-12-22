@@ -77,6 +77,7 @@ function createSlowRequestHarness(options?: {
     setQueuedFollowUpHook: vi.fn(),
     releasePendingTurnClaim: vi.fn(),
     setAgentAttentionCallback: vi.fn(),
+    setPermissionAutoApprover: vi.fn(),
     getMetricsSnapshot: vi.fn(() => ({
       total: 0,
       byLifecycle: {},

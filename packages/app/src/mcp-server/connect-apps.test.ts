@@ -144,10 +144,10 @@ describe("setup snippets", () => {
   it("writes an mcpServers entry for Cursor", () => {
     const cursor = app("cursor");
     expect(JSON.parse(snippetText(cursor, { url, mode: tokensOff, token: null }) ?? "")).toEqual({
-      mcpServers: { paseo: { url } },
+      mcpServers: { alp: { url } },
     });
     expect(JSON.parse(snippetText(cursor, { url, mode: tokensOn, token: "pmcp_x" }) ?? "")).toEqual(
-      { mcpServers: { paseo: { url, headers: { Authorization: "Bearer pmcp_x" } } } },
+      { mcpServers: { alp: { url, headers: { Authorization: "Bearer pmcp_x" } } } },
     );
   });
 

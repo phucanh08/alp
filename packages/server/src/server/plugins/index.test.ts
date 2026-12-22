@@ -2062,7 +2062,7 @@ export default function contribute() {
     ).toEqual({ kind: "npm" });
     expect(
       JSON.parse(await readFile(path.join(installRoot, "package-lock.json"), "utf8")).packages[
-        "node_modules/paseo-fixture-dependency"
+        "node_modules/alp-fixture-dependency"
       ].version,
     ).toBe("1.0.0");
     expect(

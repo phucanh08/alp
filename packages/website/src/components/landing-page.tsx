@@ -584,7 +584,7 @@ function TurnkeySection() {
             icon={Laptop}
             title={t("landing.runAnywhere.remoteTitle")}
             description={t("landing.runAnywhere.remoteDescription")}
-            ctaHref={localize("/docs#server--cli")}
+            ctaHref={localize("/docs/installation#server-and-cli")}
             ctaLabel={t("landing.runAnywhere.remoteCta")}
           />
           <TurnkeyExtensionCard

@@ -30,7 +30,7 @@ import { listPrunedNightlyReleases } from "../../../../scripts/nightly-release.m
 import { configureAppUpdateFeed } from "./app-update-feed";
 import type { AppReleaseChannel } from "./app-update-types";
 
-const RELEASES_PATH = "/getpaseo/paseo/releases";
+const RELEASES_PATH = "/getpaseo/alp/releases";
 // GitHub's releases.atom lists this many of the newest releases and tags.
 const ATOM_FEED_SIZE = 10;
 
@@ -356,15 +356,15 @@ describe("updates across 30 pruned per-Nightly releases followed by a Stable", (
     const expectedByPlatform: [NodeJS.Platform, string][] = [
       [
         "darwin",
-        `https://github.com/getpaseo/paseo/releases/download/v${version}/Alp-${version}-arm64.zip`,
+        `https://github.com/getpaseo/alp/releases/download/v${version}/Alp-${version}-arm64.zip`,
       ],
       [
         "linux",
-        `https://github.com/getpaseo/paseo/releases/download/v${version}/Alp-x86_64.AppImage`,
+        `https://github.com/getpaseo/alp/releases/download/v${version}/Alp-x86_64.AppImage`,
       ],
       [
         "win32",
-        `https://github.com/getpaseo/paseo/releases/download/v${version}/Alp-Setup-${version}.exe`,
+        `https://github.com/getpaseo/alp/releases/download/v${version}/Alp-Setup-${version}.exe`,
       ],
     ];
 

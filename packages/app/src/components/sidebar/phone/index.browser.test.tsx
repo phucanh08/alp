@@ -618,9 +618,8 @@ describe("Phone sidebar top line", () => {
     expect(pointerHostsRect.right).toBeCloseTo(pointerCloseRect.left, 0.5);
     expect(pointerTitleRect.left).toBeCloseTo(16, 1);
 
-    // Optical left ink edge (minX 13.29 minus half-stroke 12.49/2, scaled to 22/144) lands on x=16pt.
-    const expectedInkLeftX = pointerLogoSlotRect.left + ((13.29 - 12.49 / 2) * 22) / 144;
-    expect(expectedInkLeftX).toBeCloseTo(16, 1);
+    // The Alp logo has no optical inset, so its slot sits on the 16pt rail.
+    expect(pointerLogoSlotRect.left).toBeCloseTo(16, 1);
 
     // Lockup and inline capsule share the same horizontal midline with zero floating shadow.
     const pointerLogoMidY = pointerLogoSlotRect.top + pointerLogoSlotRect.height / 2;
@@ -1117,6 +1116,8 @@ describe("Phone sidebar usage strip", () => {
       JSON.stringify({
         ...DEFAULT_CLIENT_SETTINGS,
         sidebarFooterItems: [{ key: "usage", visible: false }],
+        // The Bot row also leads the phone list in Alp; hide it to measure the bare top line.
+        sidebarNavItems: [{ key: "bot", visible: false }],
       }),
     );
     await act(async () => {
