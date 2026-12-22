@@ -2,8 +2,9 @@
  * @vitest-environment jsdom
  */
 import type { BotTask } from "@alp/protocol/bot-tasks";
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { getBotCopy } from "./bot-copy";
 import { useBotReplyController } from "./use-bot-reply";
 import type { BotTasksController } from "./use-bot-tasks";
@@ -64,12 +65,33 @@ function setup(initial: BotTask[], chatAvailable = true) {
   return { hook, onSent };
 }
 
+// A hook left mounted would still listen to the store and take a request meant for the next test.
+afterEach(cleanup);
+
 beforeEach(() => {
+  useBotReplyIntentStore.setState({ intent: null });
   mocks.reply.mockReset();
   mocks.reply.mockResolvedValue(undefined);
 });
 
 describe("useBotReplyController", () => {
+  it("picks the task a Main's strip asked for, once the chat can take the answer", () => {
+    useBotReplyIntentStore.getState().request({ serverId: "s1", botId: "devops", taskId: "t17" });
+    const { hook } = setup([task(14), task(17)]);
+    expect(hook.result.current.reply?.key).toBe("t17");
+    expect(useBotReplyIntentStore.getState().intent).toBeNull();
+  });
+
+  it("keeps the request for a chat that is not there yet, and ignores one for another Bot", () => {
+    useBotReplyIntentStore.getState().request({ serverId: "s1", botId: "devops", taskId: "t17" });
+    const { hook } = setup([task(17)], false);
+    expect(hook.result.current.reply).toBeNull();
+    expect(useBotReplyIntentStore.getState().intent?.taskId).toBe("t17");
+    useBotReplyIntentStore.getState().request({ serverId: "s1", botId: "other", taskId: "t17" });
+    const second = setup([task(17)]);
+    expect(second.hook.result.current.reply).toBeNull();
+  });
+
   it("answers only the picked task and leaves the other waiting", async () => {
     const { hook, onSent } = setup([task(14), task(17)]);
     act(() => hook.result.current.select(task(17)));

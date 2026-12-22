@@ -4,6 +4,7 @@ import type { EmbeddedReply } from "@/agent-embed";
 import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
 import type { BotCopy } from "./bot-copy";
 import { createReplySender } from "./bot-reply";
+import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { resolveReplyTask } from "./bot-task-view";
 import { useBotTaskActions, type BotTasksController } from "./use-bot-tasks";
 
@@ -50,6 +51,22 @@ export function useBotReplyController(input: {
   useEffect(() => {
     if (pickedId && chatAvailable && !visible && !sendingRef.current) setPickedId(null);
   }, [chatAvailable, pickedId, visible]);
+
+  // A tap on a waiting task in a Main's chat opens this Bot with the task already picked. The
+  // request is used once, and only if the task still waits and the chat can take the answer.
+  const intent = useBotReplyIntentStore((state) => state.intent);
+  const waitingIntentId = useMemo(() => {
+    if (!intent || intent.serverId !== serverId || intent.botId !== botId) return null;
+    return resolveReplyTask(controller.tasks, botId, intent.taskId)?.id ?? null;
+  }, [botId, controller.tasks, intent, serverId]);
+  useEffect(() => {
+    if (!serverId || !chatAvailable || !waitingIntentId || sendingRef.current) return;
+    const taken = useBotReplyIntentStore.getState().take(serverId, botId);
+    if (taken && taken.taskId === waitingIntentId) {
+      setUnconfirmedId(null);
+      setPickedId(taken.taskId);
+    }
+  }, [botId, chatAvailable, serverId, waitingIntentId]);
 
   const select = useCallback((next: BotTask) => {
     if (sendingRef.current) return;

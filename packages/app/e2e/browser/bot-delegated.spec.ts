@@ -1,0 +1,370 @@
+import { mkdir, realpath, rename, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../support/fixtures";
+import { gotoAppShell } from "../support/helpers/app";
+import type { SeedDaemonClient } from "../support/helpers/seed-client";
+import {
+  openAgentRoute,
+  seedMockAgentWorkspace,
+  type MockAgentWorkspace,
+} from "../support/helpers/mock-agent";
+
+// The daemon of these specs lives under a throwaway HOME: the developer's own `~/alp-bot` and
+// `~/alp-bots` are never read or created.
+const HOME = path.join(tmpdir(), `alp-bot-delegated-home-${process.pid}`);
+test.use({ e2eDaemonEnvironment: { HOME, USERPROFILE: HOME } });
+
+const SHOTS = process.env.E2E_BOT_SHOTS ?? "";
+
+interface BotTask {
+  id: string;
+  botId: string;
+  number: number;
+  status: string;
+  title: string;
+  replies: { id: string; text: string }[];
+}
+
+/** The Bot calls of the daemon client that the seed client's type does not list. */
+interface BotClient {
+  createBot(options: {
+    name: string;
+    icon?: string | null;
+    specialty?: string;
+    provider?: string | null;
+    model?: string | null;
+  }): Promise<{ id: string; directory: string }>;
+  deleteBot(id: string): Promise<void>;
+  listBots(): Promise<{ id: string }[]>;
+  listBotTasks(options?: { botId?: string }): Promise<{ tasks: BotTask[] }>;
+  cancelBotTask(id: string): Promise<BotTask>;
+  createBotTask(options: {
+    botId: string;
+    title: string;
+    callerAgentId?: string;
+  }): Promise<BotTask>;
+}
+const botApi = (client: SeedDaemonClient) => client as unknown as BotClient;
+
+interface SeedTask {
+  botId: string;
+  number: number;
+  title: string;
+  status: "queued" | "waiting_user" | "failed" | "done" | "cancelled";
+  question?: string | null;
+  waitingReason?: string | null;
+  error?: string | null;
+  createdBy?: { kind: "user" } | { kind: "agent"; agentId: string };
+  replies?: { id: string; text: string; at: string }[];
+}
+
+/**
+ * Writes the daemon's task file, which it reads on every request. A Bot that is not driven by a
+ * live model cannot reach "waiting" or "failed" on its own, and these specs are about how those
+ * states look and what the user can do with them.
+ */
+async function seedTasks(tasks: SeedTask[]): Promise<void> {
+  const alpHome = process.env.E2E_ALP_HOME;
+  if (!alpHome) throw new Error("E2E_ALP_HOME is not set");
+  const counters: Record<string, number> = {};
+  const at = (index: number) => new Date(Date.UTC(2026, 11, 22, 10, 0, index)).toISOString();
+  const stored = tasks.map((task, index) => {
+    counters[task.botId] = Math.max(counters[task.botId] ?? 0, task.number + 1);
+    return {
+      id: `seed-${task.botId}-${task.number}`,
+      botId: task.botId,
+      number: task.number,
+      title: task.title,
+      description: "",
+      createdBy: task.createdBy ?? { kind: "user" },
+      status: task.status,
+      question: task.question ?? null,
+      waitingReason: task.waitingReason ?? null,
+      result: task.status === "done" ? "Xong." : null,
+      error: task.error ?? null,
+      replies: task.replies ?? [],
+      attempts: 1,
+      createdAt: at(index),
+      updatedAt: at(index),
+      repliesAtQuestion: 0,
+      run: null,
+    };
+  });
+  await mkdir(path.join(alpHome, "bots"), { recursive: true });
+  // Written whole and renamed in, as the daemon writes it, so it never reads half a file.
+  const target = path.join(alpHome, "bots", "tasks.json");
+  const staging = `${target}.seed`;
+  await writeFile(staging, JSON.stringify({ version: 1, counters, tasks: stored }));
+  await rename(staging, target);
+}
+
+async function removeBotProjects(client: SeedDaemonClient): Promise<void> {
+  const { entries } = await client.fetchWorkspaces();
+  // The daemon reports real paths; a temp HOME is often a symlink (macOS keeps /var in /private).
+  const home = await realpath(HOME);
+  const ids = new Set(
+    entries
+      .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
+      .map((workspace) => workspace.projectId),
+  );
+  for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+}
+
+async function clearTasks(): Promise<void> {
+  await seedTasks([]);
+}
+
+async function shot(page: Page, name: string): Promise<void> {
+  if (!SHOTS) return;
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+}
+
+async function makeDevops(client: SeedDaemonClient) {
+  return botApi(client).createBot({
+    name: "DevOps",
+    icon: "🚀",
+    specialty: "deploy, CI and servers",
+    provider: "mock",
+    model: "e2e-fast-stream",
+  });
+}
+
+async function openBot(page: Page, id: string): Promise<void> {
+  const row = page.getByTestId(`sidebar-bot-${id}`);
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+  await expect(page.getByTestId("bot-screen")).toBeVisible();
+}
+
+const row = (page: Page, number: number) => page.getByTestId(`bot-task-row-${number}`);
+
+/** Long enough that a poll of a few seconds would have shown a change by now. */
+const QUIET_MS = 4500;
+
+test.describe("Bot tasks follow the daemon without polling", () => {
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await clearTasks();
+    await removeBotProjects(e2eWorkerClient);
+  });
+
+  test("a task added by another client shows in the column and the sidebar at once", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const bot = await makeDevops(e2eWorkerClient);
+    await seedTasks([]);
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    await expect(page.getByTestId("bot-tasks-empty")).toBeVisible({ timeout: 30_000 });
+
+    // A change that reaches the file but no RPC raises no event: nothing may appear by polling.
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 1,
+        title: "Deploy staging",
+        status: "waiting_user",
+        question: "Deploy?",
+      },
+    ]);
+    await page.waitForTimeout(QUIET_MS);
+    await expect(row(page, 1)).toHaveCount(0);
+    const badge = page.getByTestId("sidebar-bot-needs-user");
+    await expect(badge).toHaveCount(0);
+
+    // An RPC from another client does: the daemon pushes the Bot's tasks.
+    await botApi(e2eWorkerClient).createBotTask({ botId: bot.id, title: "Renew SSL" });
+    await expect(row(page, 1)).toBeVisible({ timeout: 3000 });
+    await expect(row(page, 2)).toBeVisible({ timeout: 3000 });
+    await expect(badge).toContainText("1", { timeout: 3000 });
+    await shot(page, "live-column");
+  });
+});
+
+test.describe("The Main's delegated tasks", () => {
+  test.describe.configure({ timeout: 120_000 });
+
+  let main: MockAgentWorkspace | null = null;
+
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await clearTasks();
+    await removeBotProjects(e2eWorkerClient);
+    await main?.cleanup();
+    main = null;
+  });
+
+  async function openMain(): Promise<MockAgentWorkspace> {
+    main = await seedMockAgentWorkspace({
+      repoPrefix: "bot-delegated-",
+      title: "Main session",
+      initialPrompt: "Finish this turn.",
+    });
+    await main.client.waitForFinish(main.agentId, 20_000);
+    return main;
+  }
+
+  test("lists this session's tasks, follows their state, and opens the Bot to answer", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const bot = await makeDevops(e2eWorkerClient);
+    const subject = await openMain();
+    // The Bot needs an open chat to be answered in, as it does when it is working a task.
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    await page.getByTestId("bot-input").fill("hello");
+    await page.getByTestId("bot-send").click();
+    await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 1,
+        title: "Deploy staging shop-api",
+        status: "queued",
+        createdBy: { kind: "agent", agentId: subject.agentId },
+      },
+      {
+        botId: bot.id,
+        number: 2,
+        title: "Another session's task",
+        status: "waiting_user",
+        question: "Not yours",
+        createdBy: { kind: "agent", agentId: "some-other-main" },
+      },
+      { botId: bot.id, number: 3, title: "My own task", status: "queued" },
+    ]);
+    // The first RPC makes the daemon push, and the app reads the file as the daemon sees it.
+    await botApi(e2eWorkerClient).listBotTasks();
+    await openAgentRoute(page, { workspaceId: subject.workspaceId, agentId: subject.agentId });
+    const pill = page.getByTestId("delegated-tasks");
+    await expect(pill).toContainText("1 task given", { timeout: 30_000 });
+    await pill.click();
+    const panel = page.getByTestId("delegated-tasks-panel");
+    await expect(panel).toContainText("Deploy staging shop-api");
+    await expect(panel).toContainText("DevOps · #1 · Queued");
+    await expect(panel).not.toContainText("Another session");
+    await expect(panel).not.toContainText("My own task");
+    await shot(page, "delegated-given");
+    await page.keyboard.press("Escape");
+
+    // The task starts waiting for the user: only the file changes, then an RPC pushes it.
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 1,
+        title: "Deploy staging shop-api",
+        status: "waiting_user",
+        question: "There is a migration. Deploy?",
+        createdBy: { kind: "agent", agentId: subject.agentId },
+      },
+    ]);
+    await page.waitForTimeout(QUIET_MS);
+    await expect(pill).toContainText("1 task given");
+    await botApi(e2eWorkerClient).createBotTask({ botId: bot.id, title: "Unrelated" });
+    await expect(pill).toContainText("DevOps · Needs you", { timeout: 3000 });
+    await shot(page, "delegated-waiting");
+
+    // Tapping the waiting task opens its Bot with the answer chip already on.
+    await pill.click();
+    await page.getByTestId(`delegated-task-seed-${bot.id}-1`).click();
+    await expect(page.getByTestId("bot-screen")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("bot-reply-chip")).toContainText("#1", { timeout: 30_000 });
+  });
+});
+
+test.describe("The Main's delegated tasks in Vietnamese", () => {
+  test.use({ locale: "vi-VN" });
+  test.describe.configure({ timeout: 120_000 });
+
+  let main: MockAgentWorkspace | null = null;
+
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await clearTasks();
+    await removeBotProjects(e2eWorkerClient);
+    await main?.cleanup();
+    main = null;
+  });
+
+  test("reads in Vietnamese at wide, 900px and 390px", async ({ page, e2eWorkerClient }) => {
+    const bot = await makeDevops(e2eWorkerClient);
+    main = await seedMockAgentWorkspace({
+      repoPrefix: "bot-delegated-vi-",
+      title: "Main",
+      initialPrompt: "Finish this turn.",
+    });
+    await main.client.waitForFinish(main.agentId, 20_000);
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 14,
+        title: "Deploy staging shop-api",
+        status: "waiting_user",
+        question: "Có một migration. Deploy nhé?",
+        createdBy: { kind: "agent", agentId: main.agentId },
+      },
+    ]);
+    await botApi(e2eWorkerClient).listBotTasks();
+    await openAgentRoute(page, { workspaceId: main.workspaceId, agentId: main.agentId });
+    const pill = page.getByTestId("delegated-tasks");
+    await expect(pill).toContainText("DevOps · Chờ anh", { timeout: 30_000 });
+    for (const [name, width, height] of [
+      ["wide", 1280, 800],
+      ["900", 900, 800],
+      ["390", 390, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(pill).toBeVisible();
+      await shot(page, `vi-delegated-${name}-pill`);
+      await pill.click();
+      // A narrow screen opens the list as a sheet with its own title; a wide one as a panel.
+      if (width < 500) {
+        await expect(page.getByText("Việc đã giao", { exact: true })).toBeVisible();
+        await expect(page.getByText("DevOps · #14 · Chờ anh")).toBeVisible();
+      } else {
+        await expect(page.getByTestId("delegated-tasks-panel")).toContainText(
+          "DevOps · #14 · Chờ anh",
+        );
+      }
+      await shot(page, `vi-delegated-${name}-panel`);
+      await page.keyboard.press("Escape");
+    }
+
+    // The same pill and list in the dark theme.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // The narrow sheet may still be on screen; opening the route again starts from a clean page.
+    await openAgentRoute(page, { workspaceId: main.workspaceId, agentId: main.agentId });
+    await expect(pill).toBeVisible({ timeout: 30_000 });
+    await shot(page, "vi-delegated-dark-pill");
+    await pill.click();
+    await expect(page.getByTestId("delegated-tasks-panel")).toBeVisible();
+    await shot(page, "vi-delegated-dark-panel");
+  });
+});

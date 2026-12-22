@@ -1,0 +1,114 @@
+import type { BotTask } from "@alp/protocol/bot-tasks";
+import { describe, expect, it } from "vitest";
+import {
+  DELEGATED_FINISHED_VISIBLE_MS,
+  delegatedPillSegments,
+  selectDelegatedTasks,
+  summarizeDelegated,
+} from "./bot-delegated";
+
+const NOW = Date.parse("2026-12-23T10:00:00.000Z");
+
+function task(number: number, overrides: Partial<BotTask> = {}): BotTask {
+  return {
+    id: `t${number}`,
+    botId: "devops",
+    number,
+    title: `Việc ${number}`,
+    description: "",
+    createdBy: { kind: "agent", agentId: "main-1" },
+    status: "queued",
+    question: null,
+    result: null,
+    error: null,
+    replies: [],
+    attempts: 0,
+    createdAt: "2026-12-23T09:59:00.000Z",
+    updatedAt: "2026-12-23T09:59:00.000Z",
+    ...overrides,
+  };
+}
+
+const copy = {
+  waitingOne: (bot: string) => `${bot} · Chờ anh`,
+  waitingMany: (count: number) => `${count} việc chờ anh`,
+  failed: (count: number) => `${count} việc lỗi`,
+  given: (count: number) => `${count} việc đã giao`,
+};
+const names = (id: string) => (id === "devops" ? "DevOps" : id);
+const segments = (tasks: BotTask[]) =>
+  delegatedPillSegments(
+    summarizeDelegated(selectDelegatedTasks(tasks, "main-1", NOW)),
+    names,
+    copy,
+  );
+
+describe("selectDelegatedTasks", () => {
+  it("keeps only tasks that this session, and no other, gave to a Bot", () => {
+    const tasks = [
+      task(1),
+      task(2, { createdBy: { kind: "agent", agentId: "main-2" } }),
+      task(3, { createdBy: { kind: "user" } }),
+    ];
+    expect(selectDelegatedTasks(tasks, "main-1", NOW).map((t) => t.number)).toEqual([1]);
+    expect(selectDelegatedTasks(tasks, "main-2", NOW).map((t) => t.number)).toEqual([2]);
+    expect(selectDelegatedTasks(tasks, "nobody", NOW)).toEqual([]);
+  });
+
+  it("lists waiting, then failed, running, queued and finished work, newest finished first", () => {
+    const tasks = [
+      task(1, { status: "done", updatedAt: "2026-12-23T09:50:00.000Z" }),
+      task(2, { status: "queued" }),
+      task(3, { status: "running" }),
+      task(4, { status: "failed" }),
+      task(5, { status: "waiting_user" }),
+      task(6, { status: "done", updatedAt: "2026-12-23T09:55:00.000Z" }),
+    ];
+    expect(selectDelegatedTasks(tasks, "main-1", NOW).map((t) => t.number)).toEqual([
+      5, 4, 3, 2, 6, 1,
+    ]);
+  });
+
+  it("drops finished work after a while, and never open work", () => {
+    const old = new Date(NOW - DELEGATED_FINISHED_VISIBLE_MS - 1000).toISOString();
+    const tasks = [
+      task(1, { status: "done", updatedAt: old }),
+      task(2, { status: "cancelled", updatedAt: old }),
+      task(3, { status: "waiting_user", updatedAt: old }),
+      task(4, { status: "queued", updatedAt: old }),
+    ];
+    expect(selectDelegatedTasks(tasks, "main-1", NOW).map((t) => t.number)).toEqual([3, 4]);
+  });
+});
+
+describe("the pill", () => {
+  it("is nothing when the session gave no task", () => {
+    expect(segments([])).toEqual([]);
+    expect(segments([task(1, { createdBy: { kind: "user" } })])).toEqual([]);
+  });
+
+  it("names the Bot of a single waiting task, with the orange mark", () => {
+    expect(
+      segments([task(14, { status: "waiting_user" }), task(15, { status: "running" })]),
+    ).toEqual([{ bucket: "needs_input", text: "DevOps · Chờ anh" }]);
+  });
+
+  it("merges several waiting tasks into a count, and marks failures apart", () => {
+    expect(
+      segments([
+        task(1, { status: "waiting_user" }),
+        task(2, { status: "waiting_user", botId: "cafe" }),
+        task(3, { status: "failed" }),
+      ]),
+    ).toEqual([
+      { bucket: "needs_input", text: "2 việc chờ anh" },
+      { bucket: "failed", text: "1 việc lỗi" },
+    ]);
+  });
+
+  it("says how many were given when nothing needs the user", () => {
+    expect(segments([task(1, { status: "done" }), task(2, { status: "running" })])).toEqual([
+      { bucket: null, text: "2 việc đã giao" },
+    ]);
+  });
+});

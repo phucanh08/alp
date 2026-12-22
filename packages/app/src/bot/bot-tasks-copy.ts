@@ -88,6 +88,17 @@ export interface BotTasksCopy {
   reasons: { known: Record<string, string>; unknown: string };
   showMoreDone: (count: number) => string;
   showLessDone: string;
+  /** The tasks this Main session gave to Bots, as a pill above its message box. */
+  delegated: {
+    panelTitle: string;
+    waitingOne: (botName: string) => string;
+    waitingMany: (count: number) => string;
+    failed: (count: number) => string;
+    given: (count: number) => string;
+    /** The line under a task's title: the Bot, the number, the state. */
+    rowMeta: (botName: string, number: number, status: string) => string;
+    pillLabel: (text: string) => string;
+  };
   /** Read out with the number on a Bot's sidebar row. */
   sidebarNeedsUser: (count: number) => string;
 }
@@ -185,6 +196,15 @@ export const botTasksEn: BotTasksCopy = {
   },
   showMoreDone: (count) => `Show more (${count})`,
   showLessDone: "Show less",
+  delegated: {
+    panelTitle: "Tasks given",
+    waitingOne: (botName) => `${botName} · Needs you`,
+    waitingMany: (count) => `${count} tasks need you`,
+    failed: (count) => `${count} failed`,
+    given: (count) => (count === 1 ? "1 task given" : `${count} tasks given`),
+    rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
+    pillLabel: (text) => `Tasks given to Bots: ${text}`,
+  },
   sidebarNeedsUser: (count) => `${count} tasks need you`,
 };
 
@@ -281,5 +301,14 @@ export const botTasksVi: BotTasksCopy = {
   },
   showMoreDone: (count) => `Xem thêm (${count})`,
   showLessDone: "Thu gọn",
+  delegated: {
+    panelTitle: "Việc đã giao",
+    waitingOne: (botName) => `${botName} · Chờ anh`,
+    waitingMany: (count) => `${count} việc chờ anh`,
+    failed: (count) => `${count} việc lỗi`,
+    given: (count) => `${count} việc đã giao`,
+    rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
+    pillLabel: (text) => `Việc đã giao cho Bot: ${text}`,
+  },
   sidebarNeedsUser: (count) => `${count} việc cần anh`,
 };
