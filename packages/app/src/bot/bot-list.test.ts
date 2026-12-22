@@ -1,7 +1,13 @@
 import type { BotProfile } from "@alp/protocol/bots";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBotListStore } from "@/stores/bot-list-store";
-import { anyBotTurnEnded, findBotProfile, orderedBotIds, refreshBotList } from "./bot-list";
+import {
+  anyBotTurnEnded,
+  botSettingsMode,
+  findBotProfile,
+  orderedBotIds,
+  refreshBotList,
+} from "./bot-list";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: vi.fn(async () => null), setItem: vi.fn(), removeItem: vi.fn() },
@@ -119,5 +125,30 @@ describe("list helpers", () => {
     expect(anyBotTurnEnded(new Map([["a", "idle"]]), new Map([["a", "running"]]))).toBe(false);
     expect(anyBotTurnEnded(new Map([["a", "idle"]]), new Map([["a", "idle"]]))).toBe(false);
     expect(anyBotTurnEnded(new Map(), new Map([["a", "idle"]]))).toBe(false);
+  });
+});
+
+describe("botSettingsMode", () => {
+  const ready = {
+    supported: true,
+    serverId: "s1",
+    status: "ready" as const,
+    bots: [bot("default")],
+  };
+
+  it("keeps the single name and icon fields for an older host, no host, or a failed first read", () => {
+    expect(botSettingsMode({ ...ready, supported: false })).toBe("single");
+    expect(botSettingsMode({ ...ready, serverId: null })).toBe("single");
+    expect(botSettingsMode({ ...ready, status: "failed", bots: [] })).toBe("single");
+  });
+
+  it("waits for the first answer, then shows the list", () => {
+    expect(botSettingsMode({ ...ready, status: "idle", bots: [] })).toBe("loading");
+    expect(botSettingsMode({ ...ready, status: "loading", bots: [] })).toBe("loading");
+    expect(botSettingsMode(ready)).toBe("several");
+  });
+
+  it("keeps the list when a later read fails", () => {
+    expect(botSettingsMode({ ...ready, status: "failed" })).toBe("several");
   });
 });

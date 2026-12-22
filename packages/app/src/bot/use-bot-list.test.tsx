@@ -87,7 +87,7 @@ describe("useBotList", () => {
     let renders = 0;
     const { result } = renderHook(() => {
       renders += 1;
-      return useBotList({ explicit: false });
+      return useBotList();
     });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     await waitFor(() => expect(result.current.settled).toBe(true));
@@ -104,7 +104,7 @@ describe("useBotList", () => {
     mocks.client.listBots.mockReturnValue(
       new Promise<BotProfile[]>((resolve) => (finish = resolve)),
     );
-    const { result } = renderHook(() => useBotList({ explicit: false }));
+    const { result } = renderHook(() => useBotList());
     expect(result.current.status).toBe("ready");
     expect(result.current.settled).toBe(false);
     await act(async () => finish([bot("default"), bot("cafe")]));
@@ -114,17 +114,35 @@ describe("useBotList", () => {
 
   it("asks nothing of a host without the capability and lists no Bots", async () => {
     seed({});
-    const { result } = renderHook(() => useBotList({ explicit: false }));
+    const { result } = renderHook(() => useBotList());
     await Promise.resolve();
     expect(mocks.client.listBots).not.toHaveBeenCalled();
     expect(result.current.supported).toBe(false);
     expect(result.current.bots).toEqual([]);
   });
 
+  it("finds the Bot host by its capability on a device that never opened the Bot", async () => {
+    useBotProfileStore.setState({ directoryByHost: {}, botHostId: null });
+    seed({ bots: true });
+    mocks.client.listBots.mockResolvedValue([bot("default"), bot("devops")]);
+    const { result } = renderHook(() => useBotList());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.serverId).toBe("s1");
+    expect(result.current.bots.map((b) => b.id)).toEqual(["default", "devops"]);
+  });
+
+  it("skips a connected host that cannot keep several Bots", () => {
+    useBotProfileStore.setState({ directoryByHost: {}, botHostId: null });
+    seed({});
+    const { result } = renderHook(() => useBotList());
+    expect(result.current.serverId).toBeNull();
+    expect(mocks.client.listBots).not.toHaveBeenCalled();
+  });
+
   it("shows no Bots while the Bot host is offline", () => {
     seed({ bots: true });
     mocks.connected = new Set();
-    const { result } = renderHook(() => useBotList({ explicit: false }));
+    const { result } = renderHook(() => useBotList());
     expect(mocks.client.listBots).not.toHaveBeenCalled();
     expect(result.current.serverId).toBeNull();
   });
@@ -134,7 +152,7 @@ describe("useBotList", () => {
       agent("a1", { metadata: buildSpecialistMetadata("devops"), status: "running" }),
     ]);
     mocks.client.listBots.mockResolvedValue([bot("default"), bot("devops")]);
-    const { result } = renderHook(() => useBotList({ explicit: false }));
+    const { result } = renderHook(() => useBotList());
     await waitFor(() => expect(result.current.status).toBe("ready"));
     const reads = mocks.client.listBots.mock.calls.length;
     mocks.client.listBots.mockResolvedValue([bot("default"), bot("devops", { name: "Ops" })]);

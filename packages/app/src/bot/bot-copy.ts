@@ -35,6 +35,35 @@ export interface BotCopy {
   specialistIntro: (name: string, specialty: string) => string;
   /** Shown on a Bot's screen when its host does not answer with the Bot's profile. */
   botLoadFailed: string;
+  /** Settings > Sidebar > Bot when the host keeps several Bots: the list and the form. */
+  manage: {
+    edit: string;
+    addRowLabel: string;
+    add: string;
+    createTitle: string;
+    editTitle: (name: string) => string;
+    newNamePlaceholder: string;
+    specialtyLabel: string;
+    specialtyPlaceholder: string;
+    specialtyHint: string;
+    specialtyTooLong: (max: number) => string;
+    projectsLabel: string;
+    projectsSummary: (count: number) => string;
+    noProjects: string;
+    modelLabel: string;
+    modelDefault: string;
+    modelChoose: string;
+    useDefaultModel: string;
+    save: string;
+    saving: string;
+    cancel: string;
+    remove: string;
+    removeTitle: (name: string) => string;
+    removeMessage: (name: string, directory: string) => string;
+    removeConfirm: string;
+    removeFailed: (message: string) => string;
+    saveFailed: (message: string) => string;
+  };
   /** The "Needs you" list at the top of the Bot screen. */
   needsYou: {
     title: string;
@@ -122,6 +151,38 @@ const en: BotCopy = {
       ? `I'm ${name}, in charge of ${specialty}. Send me work here.`
       : `I'm ${name}. Send me work here.`,
   botLoadFailed: "I couldn't load this Bot from its host.",
+  manage: {
+    edit: "Edit",
+    addRowLabel: "Add a specialist Bot",
+    add: "Add Bot",
+    createTitle: "Add a Bot",
+    editTitle: (name) => `Edit ${name}`,
+    newNamePlaceholder: "For example DevOps",
+    specialtyLabel: "Specialty",
+    specialtyPlaceholder: "What it looks after, for example deploy, CI, servers and domains",
+    specialtyHint: "Main reads this to know when to hand work to this Bot.",
+    specialtyTooLong: (max) => `Keep it to ${max} characters or fewer.`,
+    projectsLabel: "Projects it looks after",
+    projectsSummary: (count) => {
+      if (count === 0) return "None";
+      return count === 1 ? "1 project" : `${count} projects`;
+    },
+    noProjects: "This host has no projects yet.",
+    modelLabel: "Model",
+    modelDefault: "Default",
+    modelChoose: "Choose a model",
+    useDefaultModel: "Use the default",
+    save: "Save",
+    saving: "Saving…",
+    cancel: "Cancel",
+    remove: "Remove Bot",
+    removeTitle: (name) => `Remove ${name}?`,
+    removeMessage: (name, directory) =>
+      `${name} leaves the sidebar and its open chats are archived. Its memory and folder stay on this machine, in ${directory}.`,
+    removeConfirm: "Remove",
+    removeFailed: (message) => `Couldn't remove the Bot: ${message}`,
+    saveFailed: (message) => `Couldn't save: ${message}`,
+  },
   needsYou: {
     title: "Needs you",
     untitled: "Untitled agent",
@@ -216,6 +277,35 @@ const vi: BotCopy = {
       ? `Em là ${name}, phụ trách ${specialty}. Anh nhắn việc ở đây.`
       : `Em là ${name}. Anh nhắn việc ở đây.`,
   botLoadFailed: "Không tải được bot này từ máy chủ.",
+  manage: {
+    edit: "Sửa",
+    addRowLabel: "Thêm bot chuyên trách",
+    add: "Thêm bot",
+    createTitle: "Thêm bot",
+    editTitle: (name) => `Sửa ${name}`,
+    newNamePlaceholder: "Ví dụ DevOps",
+    specialtyLabel: "Chuyên môn",
+    specialtyPlaceholder: "Bot phụ trách việc gì, ví dụ deploy, CI, server và tên miền",
+    specialtyHint: "Main đọc phần này để biết khi nào giao việc cho bot.",
+    specialtyTooLong: (max) => `Tối đa ${max} ký tự thôi anh.`,
+    projectsLabel: "Dự án phụ trách",
+    projectsSummary: (count) => (count === 0 ? "Chưa có" : `${count} dự án`),
+    noProjects: "Máy chủ này chưa có dự án nào.",
+    modelLabel: "Model",
+    modelDefault: "Mặc định",
+    modelChoose: "Chọn model",
+    useDefaultModel: "Dùng mặc định",
+    save: "Lưu",
+    saving: "Đang lưu…",
+    cancel: "Huỷ",
+    remove: "Xoá bot",
+    removeTitle: (name) => `Xoá ${name}?`,
+    removeMessage: (name, directory) =>
+      `${name} sẽ biến mất khỏi thanh bên và các cuộc trò chuyện đang mở được lưu trữ. Bộ nhớ và thư mục của bot vẫn còn trên máy, ở ${directory}.`,
+    removeConfirm: "Xoá",
+    removeFailed: (message) => `Không xoá được bot: ${message}`,
+    saveFailed: (message) => `Không lưu được: ${message}`,
+  },
   needsYou: {
     title: "Cần anh",
     untitled: "Agent chưa đặt tên",

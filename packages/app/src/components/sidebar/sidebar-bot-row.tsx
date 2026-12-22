@@ -106,7 +106,7 @@ function SidebarOtherBotRow({
  * Bots (an older daemon, no host, offline) leaves the first Bot's row as it always was.
  */
 export function SidebarBotRows({ variant = "inline", onBeforeNavigate }: SidebarBotRowProps) {
-  const { bots } = useBotList({ explicit: false });
+  const { bots } = useBotList();
   const ids = useMemo(() => orderedBotIds(bots), [bots]);
   const byId = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots]);
   return (

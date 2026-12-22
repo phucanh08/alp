@@ -1,13 +1,12 @@
 import type { AgentLifecycleStatus } from "@alp/protocol/agent-lifecycle";
 import type { BotProfile } from "@alp/protocol/bots";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useHostFeature } from "@/runtime/host-features";
+import { hostSupportsFeature, useHostFeature } from "@/runtime/host-features";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useBotListStore, type BotListStatus } from "@/stores/bot-list-store";
 import { useBotProfileStore } from "@/stores/bot-profile-store";
 import { useSessionStore } from "@/stores/session-store";
 import { botIdOfAgent, DEFAULT_BOT_ID, hasBotMetadata } from "./bot-agent";
-import { pickBotHost } from "./bot-host";
 import { anyBotTurnEnded, refreshBotList, type BotListClient } from "./bot-list";
 import { useHostsWithBot } from "./use-bot-host-sync";
 
@@ -31,40 +30,57 @@ function useHostsWithAnyBotAgent(): string[] {
   return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
 }
 
+/** Connected-or-not hosts that report `server_info.features.bots`, as one stable string. */
+function useHostsWithBotsFeature(): string[] {
+  const key = useSessionStore((state) => {
+    const found: string[] = [];
+    for (const [serverId, session] of Object.entries(state.sessions)) {
+      if (hostSupportsFeature(session.serverInfo, "bots")) found.push(serverId);
+    }
+    return found.join(SEPARATOR);
+  });
+  return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
+}
+
 /**
- * The host whose Bots the app lists: the one that holds the Bot, else (`explicit`, the settings
- * screen where the user asked to add one) the first connected host. Only a connected host counts,
- * so an offline Bot host shows no extra rows rather than a stale list.
+ * The host whose Bots the app lists: the one that already holds the Bot (a remembered host, or a
+ * host with a Bot agent or directory), else the first connected host that keeps several Bots, so a
+ * device that never opened the Bot still shows the Bots made elsewhere. Reading the list creates
+ * nothing. A host that holds the Bots is never swapped for another while it is offline.
  */
-function useBotListHost(options: { explicit: boolean }): string | null {
+function useBotListHost(): string | null {
   const hosts = useHosts();
   const runtime = getHostRuntimeStore();
   const withBot = useHostsWithBot();
   const withAnyBotAgent = useHostsWithAnyBotAgent();
+  const withBotsFeature = useHostsWithBotsFeature();
   const remembered = useBotProfileStore((state) => state.directoryByHost);
   const botHostId = useBotProfileStore((state) => state.botHostId);
   const connection = hosts
     .map((host) => `${host.serverId}:${isHostRuntimeConnected(runtime.getSnapshot(host.serverId))}`)
     .join(SEPARATOR);
-  return useMemo(
-    () =>
-      pickBotHost({
-        hosts: hosts.map((host) => ({
-          serverId: host.serverId,
-          connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
-        })),
-        knownServerIds: [
-          ...(botHostId ? [botHostId] : []),
-          ...Object.keys(remembered),
-          ...withBot,
-          ...withAnyBotAgent,
-        ],
-        explicit: options.explicit,
-      }),
+  return useMemo(() => {
+    const known = [
+      ...(botHostId ? [botHostId] : []),
+      ...Object.keys(remembered),
+      ...withBot,
+      ...withAnyBotAgent,
+    ];
+    const connected = (serverId: string) => isHostRuntimeConnected(runtime.getSnapshot(serverId));
+    const candidates = known.length > 0 ? known : withBotsFeature;
+    return candidates.find((serverId) => connected(serverId)) ?? null;
     // `connection` stands for the hosts' live state, which the runtime snapshot hides from deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [botHostId, connection, hosts, options.explicit, remembered, runtime, withAnyBotAgent, withBot],
-  );
+  }, [
+    botHostId,
+    connection,
+    hosts,
+    remembered,
+    runtime,
+    withAnyBotAgent,
+    withBot,
+    withBotsFeature,
+  ]);
 }
 
 /** Each live Bot agent's status on one host, as one string so the selector stays stable. */
@@ -110,8 +126,8 @@ export interface BotListController {
  * is mounted, and after any Bot turn ends (a Bot renames itself in its own memory). Mount it
  * wherever the list shows; reads from several places share one request.
  */
-export function useBotList(options: { explicit: boolean }): BotListController {
-  const serverId = useBotListHost(options);
+export function useBotList(): BotListController {
+  const serverId = useBotListHost();
   const supported = useHostFeature(serverId, "bots");
   const entry = useBotListStore((state) => (serverId ? state.byHost[serverId] : undefined));
   const statuses = useBotAgentStatuses(serverId);

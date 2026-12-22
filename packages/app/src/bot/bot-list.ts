@@ -75,3 +75,19 @@ export function anyBotTurnEnded(
   }
   return false;
 }
+
+/**
+ * What Settings > Sidebar > Bot shows. "single" is the name and icon fields the Bot always had: an
+ * older host, no connected host, or a host whose list could not be read. "several" is the list
+ * with Edit and Add. "loading" waits for the first answer so neither flashes in place of the other.
+ */
+export function botSettingsMode(list: {
+  supported: boolean;
+  serverId: string | null;
+  status: "idle" | "loading" | "ready" | "failed";
+  bots: readonly BotProfile[];
+}): "single" | "several" | "loading" {
+  if (!list.supported || list.serverId === null) return "single";
+  if (list.status === "failed") return list.bots.length === 0 ? "single" : "several";
+  return list.status === "ready" ? "several" : "loading";
+}

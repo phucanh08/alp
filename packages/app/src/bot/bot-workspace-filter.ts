@@ -34,6 +34,14 @@ function isInBotsParent(directory: string): boolean {
   return parts.length >= 3 && parts[parts.length - 2] === BOTS_PARENT_DIRECTORY_NAME;
 }
 
+/** True when `directory` is one of `known` or sits directly inside `alp-bots`. */
+export function isBotOwnedDirectory(directory: string, known: readonly string[]): boolean {
+  const normalized = normalizeDirectory(directory);
+  return (
+    isInBotsParent(normalized) || known.some((other) => normalizeDirectory(other) === normalized)
+  );
+}
+
 function isBotDirectory(
   directoryByHost: BotDirectoryByHost,
   otherByHost: BotDirectoriesByHost,

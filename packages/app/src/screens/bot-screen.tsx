@@ -263,7 +263,7 @@ function DefaultBotContent(): ReactElement {
 /** A Bot other than the first: its profile comes from the daemon, its agent from the store. */
 function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   const copy = useBotCopy();
-  const list = useBotList({ explicit: true });
+  const list = useBotList();
   const profile = findBotProfile(list.bots, botId);
   const existing = useExistingBotAgent(botId);
   const [created, setCreated] = useState<BotAgentRef | null>(null);
@@ -282,7 +282,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
 
   // A Bot the host no longer has (removed, or a stale link) and a host that never had several
   // Bots both lead back to the first Bot, which is always there.
-  const gone = list.settled && list.status === "ready" && profile === null && agent === null;
+  const gone = list.settled && list.status === "ready" && profile === null && existing === null;
   const unsupported = list.serverId !== null && featureKnown === false;
   useEffect(() => {
     if (gone || unsupported) router.replace(buildBotRoute());
