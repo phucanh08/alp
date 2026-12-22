@@ -12798,3 +12798,14 @@ test("listProviderSubagents passes includeArchived and archiveProviderSubagents 
     error: null,
   });
 });
+
+test("observing Bot tasks needs a host that keeps them", () => {
+  // No server_info yet, so the host has not said it keeps Bot tasks.
+  const client = new DaemonClient({
+    url: "ws://127.0.0.1:1/ws",
+    clientId: "bot-tasks-gate",
+    reconnect: { enabled: false },
+  });
+  expect(client.supportsBotTasks()).toBe(false);
+  expect(() => client.observeBotTasks()).toThrow("Update the host to see Bot tasks.");
+});

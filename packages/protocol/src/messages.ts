@@ -5132,16 +5132,11 @@ export const ServerInfoStatusPayloadSchema = z
         // The daemon keeps one profile per Bot (`bot.profiles.*`), the first being `default`.
         bots: z.boolean().optional(),
         // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
-        // Each Bot has a task list on the daemon (`bot.tasks.*`, `bot.task.*`).
+        // Each Bot has a task list on the daemon (`bot.tasks.*`, `bot.task.*`). The flag covers the
+        // whole feature: the `bot.tasks.update` event (`session.events.set_subscription`), and
+        // `callerAgentId` on `bot.task.create|cancel.request`, where an agent adds or cancels as
+        // itself under the Main-to-Bot rules.
         botTasks: z.boolean().optional(),
-        // COMPAT(botTasksEvents): added after v0.23.0-beta.1, remove gate after 2027-12-22.
-        // `session.events.set_subscription` accepts "bot.tasks.update". A daemon that has `botTasks`
-        // without this flag drops that event from the request and still answers with an id.
-        botTasksEvents: z.boolean().optional(),
-        // COMPAT(botTaskDelegation): added after v0.23.0-beta.1, remove gate after 2027-12-22.
-        // `bot.task.create|cancel.request` take `callerAgentId` and apply the Main-to-Bot rules.
-        // A client that sends it to a daemon without this flag would add the task as the user.
-        botTaskDelegation: z.boolean().optional(),
         // COMPAT(botProjectMemory): added in v0.20.0, remove gate after the next stable release.
         // The Bot's memory lives in `.alp/memory` of its directory when the Bot is tagged for it.
         botProjectMemory: z.boolean().optional(),

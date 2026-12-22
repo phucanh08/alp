@@ -3,7 +3,6 @@ import type { Command } from "commander";
 
 const client = vi.hoisted(() => ({
   supportsBotTasks: vi.fn(() => true),
-  supportsBotTaskDelegation: vi.fn(() => true),
   fetchAgent: vi.fn(),
   listBotTasks: vi.fn(),
   createBotTask: vi.fn(),
@@ -61,7 +60,6 @@ describe("alp bot task", () => {
   beforeEach(() => {
     for (const fn of Object.values(client)) if ("mockReset" in fn) fn.mockReset();
     client.supportsBotTasks.mockReturnValue(true);
-    client.supportsBotTaskDelegation.mockReturnValue(true);
     client.close.mockResolvedValue(undefined);
     // The suite may run inside an agent's shell; a user runs these commands with no agent id.
     vi.stubEnv("ALP_AGENT_ID", "");
@@ -286,13 +284,13 @@ describe("alp bot task", () => {
       expect(client.cancelBotTask).toHaveBeenCalledWith("task-id-1", undefined, "main-1");
     });
 
-    it("says to update a daemon that cannot tell an agent from the user, instead of adding as the user", async () => {
-      client.supportsBotTaskDelegation.mockReturnValue(false);
+    it("refuses an agent on a host without Bot tasks, and sends nothing", async () => {
+      client.supportsBotTasks.mockReturnValue(false);
       await expect(runTaskAddCommand("Deploy", options, command)).rejects.toMatchObject({
-        code: "BOT_TASK_DELEGATION_UNSUPPORTED",
+        code: "BOT_TASKS_UNSUPPORTED",
       });
       await expect(runTaskCancelCommand("3", options, command)).rejects.toMatchObject({
-        code: "BOT_TASK_DELEGATION_UNSUPPORTED",
+        code: "BOT_TASKS_UNSUPPORTED",
       });
       expect(hasRun()).toBe(false);
     });

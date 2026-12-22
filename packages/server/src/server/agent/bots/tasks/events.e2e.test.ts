@@ -139,7 +139,6 @@ describe("bot.tasks.update is a subscribable event", () => {
     const watcher = makeClient("events-watcher");
     await watcher.connect();
     expect(watcher.supportsBotTasks()).toBe(true);
-    expect(watcher.supportsBotTasksEvents()).toBe(true);
     const updates: Update[] = [];
     const snapshots: string[] = [];
     const observation = watcher.observeBotTasks();

@@ -115,15 +115,6 @@ function refusedForAgent(action: string): never {
   } satisfies CommandError;
 }
 
-/** An agent's request goes through the daemon's Main rules, which an older daemon does not have. */
-function requireDelegation(client: TasksClient): void {
-  if (client.supportsBotTaskDelegation()) return;
-  throw {
-    code: "BOT_TASK_DELEGATION_UNSUPPORTED",
-    message: "This daemon cannot tell a task given by an agent from the user's. Update it first.",
-  } satisfies CommandError;
-}
-
 /** A daemon refusal is a message for the user, not a crash with a stack trace. */
 async function asCommandError<T>(task: () => Promise<T>): Promise<T> {
   try {
@@ -188,7 +179,6 @@ export async function runTaskAddCommand(
   const client = await connectTasks(options);
   try {
     const callerAgentId = await callerAgentOf(client);
-    if (callerAgentId !== undefined) requireDelegation(client);
     const task = await asCommandError(() =>
       client.createBotTask({
         botId: botOf(options),
@@ -245,7 +235,6 @@ function simpleCommand(change: SimpleChange) {
       const callerAgentId = await callerAgentOf(client);
       const refused = SIMPLE_CHANGE_FOR_AGENT[change];
       if (callerAgentId !== undefined && refused !== null) refusedForAgent(refused);
-      if (callerAgentId !== undefined) requireDelegation(client);
       const id = await resolveTask(client, ref, botOf(options));
       const task = await asCommandError(() =>
         change === "cancelBotTask" && callerAgentId !== undefined

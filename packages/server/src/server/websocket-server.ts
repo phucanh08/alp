@@ -2901,10 +2901,6 @@ export class VoiceAssistantWebSocketServer {
         bots: true,
         // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         botTasks: true,
-        // COMPAT(botTasksEvents): added after v0.23.0-beta.1, remove gate after 2027-12-22.
-        botTasksEvents: true,
-        // COMPAT(botTaskDelegation): added after v0.23.0-beta.1, remove gate after 2027-12-22.
-        botTaskDelegation: true,
         botProjectMemory: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,
