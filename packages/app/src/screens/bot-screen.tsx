@@ -23,7 +23,7 @@ import { DEFAULT_BOT_ID, findBotAgent } from "@/bot/bot-agent";
 import { findBotProfile } from "@/bot/bot-list";
 import { useBotList } from "@/bot/use-bot-list";
 import { router } from "expo-router";
-import { useHostFeatureAvailability } from "@/runtime/host-features";
+import { useHostFeatureAvailability, useHostFeatureAvailabilityMap } from "@/runtime/host-features";
 import { buildBotRoute } from "@/utils/host-routes";
 import {
   buildBotScreenLines,
@@ -63,9 +63,10 @@ interface BotAgentRef {
 }
 
 /** The agent of one Bot already on any host, so a reopened Bot continues its real conversation. */
-function useExistingBotAgent(botId: string): BotAgentRef | null {
+function useExistingBotAgent(botId: string, onlyServerId?: string | null): BotAgentRef | null {
   const key = useSessionStore((state) => {
     for (const [serverId, session] of Object.entries(state.sessions)) {
+      if (onlyServerId !== undefined && serverId !== onlyServerId) continue;
       const bot = findBotAgent(session.agents.values(), botId);
       if (bot) return `${serverId}\u0000${bot.id}`;
     }
@@ -76,6 +77,15 @@ function useExistingBotAgent(botId: string): BotAgentRef | null {
     const [serverId, agentId] = key.split("\u0000");
     return { serverId, agentId };
   }, [key]);
+}
+
+function useConnectedServerIds(): string[] {
+  const hosts = useHostAvailability();
+  const key = hosts
+    .filter((host) => host.connected)
+    .map((host) => host.serverId)
+    .join("\u0000");
+  return useMemo(() => (key ? key.split("\u0000") : []), [key]);
 }
 
 function useHostAvailability(): BotHostAvailability[] {
@@ -115,9 +125,12 @@ function BotFrame({
   botId,
   title,
   autonomyServerId,
+  workersServerId,
   children,
 }: {
   botId: string;
+  /** The host that holds the Bot, when ids are only unique per host. */
+  workersServerId?: string;
   title: string;
   /** The host that holds the Bot's grants, even while it has no agent. */
   autonomyServerId: string | null;
@@ -127,7 +140,7 @@ function BotFrame({
   const autonomy = useBotAutonomy(autonomyServerId, botId);
   const autonomyProjects = useAutonomyProjects();
   const needsYouRows = useNeedsYouRows(copy);
-  const workingRows = useWorkingRows(copy, botId);
+  const workingRows = useWorkingRows(copy, botId, workersServerId);
   const openAgentRow = useCallback((row: NeedsYouRow | WorkingRow) => {
     navigateToAgent({
       serverId: row.serverId,
@@ -265,7 +278,8 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   const copy = useBotCopy();
   const list = useBotList();
   const profile = findBotProfile(list.bots, botId);
-  const existing = useExistingBotAgent(botId);
+  // Bot ids are unique per host only: another host's Bot of the same id is not this one.
+  const existing = useExistingBotAgent(botId, list.serverId);
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);
   const agent = existing ?? created;
@@ -283,7 +297,14 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   // A Bot the host no longer has (removed, or a stale link) and a host that never had several
   // Bots both lead back to the first Bot, which is always there.
   const gone = list.settled && list.status === "ready" && profile === null && existing === null;
-  const unsupported = list.serverId !== null && featureKnown === false;
+  // Online hosts that all answered without `bots` are an older setup, not an offline one.
+  const connectedIds = useConnectedServerIds();
+  const featureByHost = useHostFeatureAvailabilityMap(connectedIds, "bots");
+  const onlyOldHosts =
+    list.serverId === null &&
+    connectedIds.length > 0 &&
+    connectedIds.every((id) => featureByHost.get(id) === false);
+  const unsupported = (list.serverId !== null && featureKnown === false) || onlyOldHosts;
   useEffect(() => {
     if (gone || unsupported) router.replace(buildBotRoute());
   }, [gone, unsupported]);
@@ -351,6 +372,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   return (
     <BotFrame
       botId={botId}
+      workersServerId={list.serverId ?? ""}
       title={profile?.name ?? copy.title}
       autonomyServerId={agent?.serverId ?? list.serverId}
     >

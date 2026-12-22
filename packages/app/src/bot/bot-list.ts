@@ -29,7 +29,11 @@ export function refreshBotList(serverId: string, client: BotListClient): Promise
     try {
       for (;;) {
         refreshAgain.delete(serverId);
+        const editsBefore = useBotListStore.getState().edits[serverId] ?? 0;
         const bots = await client.listBots();
+        // An edit applied while this read was out (a Bot just made or removed) is newer than the
+        // answer, which may predate it: read again instead of putting the old list back.
+        if ((useBotListStore.getState().edits[serverId] ?? 0) !== editsBefore) continue;
         useBotListStore.getState().setBots(serverId, bots);
         if (!refreshAgain.has(serverId)) return;
       }

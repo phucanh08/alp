@@ -30,12 +30,12 @@ export function useNeedsYouRows(copy: BotCopy): NeedsYouRow[] {
 }
 
 /** The workers of one Bot on every host. */
-export function useWorkingRows(copy: BotCopy, botId: string): WorkingRow[] {
+export function useWorkingRows(copy: BotCopy, botId: string, botServerId?: string): WorkingRow[] {
   const sessions = useSessions();
   const hostLabels = useHostLabels();
   const untitled = copy.working.untitled;
   return useMemo(
-    () => selectWorkingRows({ sessions, hostLabels, untitled, botId }),
-    [sessions, hostLabels, untitled, botId],
+    () => selectWorkingRows({ sessions, hostLabels, untitled, botId, botServerId }),
+    [sessions, hostLabels, untitled, botId, botServerId],
   );
 }

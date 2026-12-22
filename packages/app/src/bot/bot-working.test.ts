@@ -176,3 +176,28 @@ describe("selectWorkingRows by Bot", () => {
     ).toEqual(["devops-worker", "first-worker"]);
   });
 });
+
+describe("selectWorkingRows with the same Bot id on two hosts", () => {
+  it("counts only the parent on the host that holds the Bot", () => {
+    const sameId = agent("ops-a", { metadata: buildSpecialistMetadata("ops") });
+    const otherSameId = agent("ops-b", { metadata: buildSpecialistMetadata("ops") });
+    const sessions = {
+      h1: session([
+        sameId,
+        agent("w-a", { labels: parentAddressLabels({ serverId: "h1", agentId: "ops-a" }) }),
+      ]),
+      h2: session([
+        otherSameId,
+        agent("w-b", { labels: parentAddressLabels({ serverId: "h2", agentId: "ops-b" }) }),
+      ]),
+    };
+    const rows = selectWorkingRows({
+      sessions,
+      hostLabels,
+      untitled: "Untitled",
+      botId: "ops",
+      botServerId: "h1",
+    });
+    expect(rows.map((row) => row.agentId)).toEqual(["w-a"]);
+  });
+});

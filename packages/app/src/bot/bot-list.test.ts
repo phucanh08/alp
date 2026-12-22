@@ -38,7 +38,7 @@ function deferred<T>() {
 }
 
 afterEach(() => {
-  useBotListStore.setState({ byHost: {} });
+  useBotListStore.setState({ byHost: {}, edits: {} });
   vi.restoreAllMocks();
 });
 
@@ -64,6 +64,21 @@ describe("refreshBotList", () => {
     await Promise.all([one, two]);
     expect(listBots).toHaveBeenCalledTimes(2);
     expect(useBotListStore.getState().byHost.s1.bots.map((b) => b.id)).toEqual(["default", "cafe"]);
+  });
+
+  it("does not put back a list that predates an edit made while it was out", async () => {
+    const stale = deferred<BotProfile[]>();
+    const listBots = vi
+      .fn<() => Promise<BotProfile[]>>()
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce([bot("default"), bot("ops")]);
+    useBotListStore.getState().setBots("s1", [bot("default")]);
+    const reading = refreshBotList("s1", { listBots });
+    useBotListStore.getState().upsertBot("s1", bot("ops"));
+    stale.resolve([bot("default")]);
+    await reading;
+    expect(useBotListStore.getState().byHost.s1.bots.map((b) => b.id)).toEqual(["default", "ops"]);
+    expect(listBots).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the last good list when a read fails and says so", async () => {

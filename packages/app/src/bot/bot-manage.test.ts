@@ -32,7 +32,7 @@ function client(overrides: Partial<BotManageClient> = {}): BotManageClient {
 }
 
 afterEach(() => {
-  useBotListStore.setState({ byHost: {} });
+  useBotListStore.setState({ byHost: {}, edits: {} });
   useBotProfileStore.setState({ name: null, icon: null, iconDecided: false, botHostId: null });
 });
 

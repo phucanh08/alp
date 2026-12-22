@@ -29,10 +29,11 @@ function resolveStatus(agent: Agent): WorkingStatus {
 function botAddresses(
   sessions: Readonly<Record<string, NeedsYouSession | undefined>>,
   botId: string | undefined,
+  botServerId: string | undefined,
 ): ReadonlySet<string> {
   const addresses = new Set<string>();
   for (const [serverId, session] of Object.entries(sessions)) {
-    if (!session) continue;
+    if (!session || (botServerId !== undefined && serverId !== botServerId)) continue;
     for (const agent of session.agents.values()) {
       // An archived Bot still owns the workers it started before `/clear`.
       if (!hasBotMetadata(agent)) continue;
@@ -57,8 +58,10 @@ export function selectWorkingRows(input: {
   untitled: string;
   /** Only the workers of this Bot; omit for the workers of every Bot. */
   botId?: string;
+  /** With `botId`, the host that holds that Bot: another host's Bot of the same id is not it. */
+  botServerId?: string;
 }): WorkingRow[] {
-  const bots = botAddresses(input.sessions, input.botId);
+  const bots = botAddresses(input.sessions, input.botId, input.botServerId);
   if (bots.size === 0) return [];
   const ranked: { row: WorkingRow; time: number }[] = [];
   for (const [serverId, session] of Object.entries(input.sessions)) {

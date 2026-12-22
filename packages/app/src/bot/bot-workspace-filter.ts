@@ -45,12 +45,14 @@ export function isBotOwnedDirectory(directory: string, known: readonly string[])
 function isBotDirectory(
   directoryByHost: BotDirectoryByHost,
   otherByHost: BotDirectoriesByHost,
+  botsHosts: ReadonlySet<string>,
   serverId: string,
   directory: string | undefined,
 ): boolean {
   if (!directory) return false;
   const normalized = normalizeDirectory(directory);
-  if (isInBotsParent(normalized)) return true;
+  // Only a host that keeps several Bots makes directories in `alp-bots`.
+  if (botsHosts.has(serverId) && isInBotsParent(normalized)) return true;
   const botDirectory = directoryByHost[serverId];
   if (botDirectory && normalizeDirectory(botDirectory) === normalized) return true;
   return (otherByHost[serverId] ?? []).some((other) => normalizeDirectory(other) === normalized);
@@ -66,6 +68,8 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
   projects: readonly P[],
   directoryByHost: BotDirectoryByHost,
   otherByHost: BotDirectoriesByHost = {},
+  /** Hosts that report `bots`: only there is a folder named `alp-bots` the daemon's. */
+  botsHosts: ReadonlySet<string> = new Set(),
 ): P[] {
   const result: P[] = [];
   for (const project of projects) {
@@ -74,12 +78,14 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
         !isBotDirectory(
           directoryByHost,
           otherByHost,
+          botsHosts,
           workspace.serverId,
           workspace.workspaceDirectory,
         ) &&
         !isBotDirectory(
           directoryByHost,
           otherByHost,
+          botsHosts,
           workspace.serverId,
           workspace.projectRootPath,
         ),
@@ -88,7 +94,13 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
       const emptyBotProject =
         workspaces.length === 0 &&
         project.hosts.some((host) =>
-          isBotDirectory(directoryByHost, otherByHost, host.serverId, project.iconWorkingDir),
+          isBotDirectory(
+            directoryByHost,
+            otherByHost,
+            botsHosts,
+            host.serverId,
+            project.iconWorkingDir,
+          ),
         );
       if (!emptyBotProject) result.push(project);
     } else if (workspaces.length > 0) {

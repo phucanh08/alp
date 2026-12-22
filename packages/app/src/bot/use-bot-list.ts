@@ -31,7 +31,7 @@ function useHostsWithAnyBotAgent(): string[] {
 }
 
 /** Connected-or-not hosts that report `server_info.features.bots`, as one stable string. */
-function useHostsWithBotsFeature(): string[] {
+export function useHostsWithBotsFeature(): string[] {
   const key = useSessionStore((state) => {
     const found: string[] = [];
     for (const [serverId, session] of Object.entries(state.sessions)) {

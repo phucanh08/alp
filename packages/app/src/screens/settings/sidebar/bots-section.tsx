@@ -1,5 +1,5 @@
 import type { BotProfile } from "@alp/protocol/bots";
-import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactElement } from "react";
 import { BotForm } from "@/components/bot/bot-form";
 import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
 import { Button } from "@/components/ui/button";
@@ -18,13 +18,17 @@ import { useSessionStore } from "@/stores/session-store";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { BotProfileSection } from "./bot-profile-section";
 
-type Panel = { kind: "none" } | { kind: "create" } | { kind: "edit"; botId: string };
+/** `openId` is one per opening, so a save from an earlier opening of the same Bot cannot close this one. */
+type Panel =
+  | { kind: "none" }
+  | { kind: "create"; openId: number }
+  | { kind: "edit"; botId: string; openId: number };
 
 const NO_PANEL: Panel = { kind: "none" };
 
 function panelKey(panel: Panel): string {
-  if (panel.kind === "edit") return `edit:${panel.botId}`;
-  return panel.kind;
+  if (panel.kind === "none") return "none";
+  return `${panel.kind === "edit" ? panel.botId : "create"}:${panel.openId}`;
 }
 
 function BotListRow({
@@ -80,13 +84,16 @@ function BotsManager({
   const ids = useMemo(() => orderedBotIds(bots), [bots]);
   const byId = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots]);
 
+  const openCounter = useRef(0);
   const openCreate = useCallback(() => {
     setRemoveError(null);
-    setPanel({ kind: "create" });
+    openCounter.current += 1;
+    setPanel({ kind: "create", openId: openCounter.current });
   }, []);
   const openEdit = useCallback((botId: string) => {
     setRemoveError(null);
-    setPanel({ kind: "edit", botId });
+    openCounter.current += 1;
+    setPanel({ kind: "edit", botId, openId: openCounter.current });
   }, []);
   const closePanel = useCallback(() => {
     setRemoveError(null);
@@ -119,15 +126,16 @@ function BotsManager({
   );
 
   const submit = useCallback(
-    async (submission: BotFormSubmission): Promise<string | null> => {
+    async (submission: BotFormSubmission, openId: number): Promise<string | null> => {
       const client = getHostRuntimeStore().getClient(serverId);
       if (!client) return copy.manage.saveFailed(copy.offlineBody);
       // The form that sent this may be gone by the time the host answers: close the panel only if
       // it is still the same one, never one the user opened since.
-      const sent = submission.kind === "create" ? "create" : `edit:${submission.request.id}`;
       try {
         await submitBotForm({ client: client as BotManageClient, serverId, submission });
-        setPanel((current) => (panelKey(current) === sent ? NO_PANEL : current));
+        setPanel((current) =>
+          current.kind !== "none" && current.openId === openId ? NO_PANEL : current,
+        );
         return null;
       } catch (error) {
         return copy.manage.saveFailed(error instanceof Error ? error.message : String(error));
@@ -136,32 +144,42 @@ function BotsManager({
     [copy.manage, copy.offlineBody, serverId],
   );
 
-  const remove = useCallback(async () => {
-    if (!editing) return;
-    const confirmed = await confirmDialog({
-      title: copy.manage.removeTitle(editing.name ?? copy.title),
-      message: copy.manage.removeMessage(editing.name ?? copy.title, editing.directory),
-      confirmLabel: copy.manage.removeConfirm,
-      cancelLabel: copy.manage.cancel,
-      destructive: true,
-    });
-    if (!confirmed) return;
-    const client = getHostRuntimeStore().getClient(serverId);
-    if (!client) return;
-    setRemoving(true);
-    setRemoveError(null);
-    try {
-      await removeBotProfile({ client: client as BotManageClient, serverId, botId: editing.id });
-      setPanel((current) => (panelKey(current) === `edit:${editing.id}` ? NO_PANEL : current));
-    } catch (error) {
-      setRemoveError(
-        copy.manage.removeFailed(error instanceof Error ? error.message : String(error)),
-      );
-    } finally {
-      setRemoving(false);
-    }
-  }, [copy.manage, copy.title, editing, serverId]);
-  const handleRemove = useCallback(() => void remove(), [remove]);
+  const remove = useCallback(
+    async (openId: number) => {
+      if (!editing) return;
+      const confirmed = await confirmDialog({
+        title: copy.manage.removeTitle(editing.name ?? copy.title),
+        message: copy.manage.removeMessage(editing.name ?? copy.title, editing.directory),
+        confirmLabel: copy.manage.removeConfirm,
+        cancelLabel: copy.manage.cancel,
+        destructive: true,
+      });
+      if (!confirmed) return;
+      const client = getHostRuntimeStore().getClient(serverId);
+      if (!client) return;
+      setRemoving(true);
+      setRemoveError(null);
+      try {
+        await removeBotProfile({ client: client as BotManageClient, serverId, botId: editing.id });
+        setPanel((current) =>
+          current.kind !== "none" && current.openId === openId ? NO_PANEL : current,
+        );
+      } catch (error) {
+        setRemoveError(
+          copy.manage.removeFailed(error instanceof Error ? error.message : String(error)),
+        );
+      } finally {
+        setRemoving(false);
+      }
+    },
+    [copy.manage, copy.title, editing, serverId],
+  );
+  const openId = panel.kind === "none" ? 0 : panel.openId;
+  const submitOpen = useCallback(
+    (submission: BotFormSubmission) => submit(submission, openId),
+    [submit, openId],
+  );
+  const handleRemove = useCallback(() => void remove(openId), [remove, openId]);
 
   return (
     <>
@@ -182,7 +200,7 @@ function BotsManager({
       </SettingsSection>
       {seed ? (
         <BotForm
-          key={panelKey(panel)}
+          key={`${serverId}:${panelKey(panel)}`}
           seed={seed}
           serverId={serverId}
           copy={copy}
@@ -190,7 +208,7 @@ function BotsManager({
           projectChoices={projectChoices}
           canRemove={panel.kind === "edit" && panel.botId !== DEFAULT_BOT_ID}
           removing={removing}
-          onSubmit={submit}
+          onSubmit={submitOpen}
           onRemove={handleRemove}
           onCancel={closePanel}
         />
@@ -208,5 +226,6 @@ export function BotsSettingsSection(): ReactElement | null {
   const mode = botSettingsMode(list);
   if (mode === "single" || !list.serverId) return <BotProfileSection />;
   if (mode === "loading") return null;
-  return <BotsManager serverId={list.serverId} bots={list.bots} />;
+  // Keyed by host: another host's Bots, even with the same ids, never inherit an open form.
+  return <BotsManager key={list.serverId} serverId={list.serverId} bots={list.bots} />;
 }

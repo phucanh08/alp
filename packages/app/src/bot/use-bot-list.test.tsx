@@ -76,7 +76,7 @@ beforeEach(() => {
 
 afterEach(() => {
   useSessionStore.getState().clearSession("s1");
-  useBotListStore.setState({ byHost: {} });
+  useBotListStore.setState({ byHost: {}, edits: {} });
   vi.clearAllMocks();
 });
 

@@ -15,6 +15,8 @@ interface BotListState {
    * is only a cache, never persisted, so a restart cannot show a Bot the host no longer has.
    */
   byHost: Record<string, BotListEntry>;
+  /** Counts the edits applied from a daemon reply, so a read that began before one is not trusted. */
+  edits: Record<string, number>;
   setLoading: (serverId: string) => void;
   setBots: (serverId: string, bots: readonly BotProfile[]) => void;
   setFailed: (serverId: string) => void;
@@ -27,6 +29,7 @@ const EMPTY: readonly BotProfile[] = [];
 
 export const useBotListStore = create<BotListState>()((set) => ({
   byHost: {},
+  edits: {},
   setLoading: (serverId) =>
     set((state) => ({
       byHost: {
@@ -50,7 +53,10 @@ export const useBotListStore = create<BotListState>()((set) => ({
       const bots = exists
         ? entry.bots.map((candidate) => (candidate.id === bot.id ? bot : candidate))
         : [...entry.bots, bot];
-      return { byHost: { ...state.byHost, [serverId]: { ...entry, bots } } };
+      return {
+        byHost: { ...state.byHost, [serverId]: { ...entry, bots } },
+        edits: { ...state.edits, [serverId]: (state.edits[serverId] ?? 0) + 1 },
+      };
     }),
   removeBot: (serverId, botId) =>
     set((state) => {
@@ -61,6 +67,7 @@ export const useBotListStore = create<BotListState>()((set) => ({
           ...state.byHost,
           [serverId]: { ...entry, bots: entry.bots.filter((bot) => bot.id !== botId) },
         },
+        edits: { ...state.edits, [serverId]: (state.edits[serverId] ?? 0) + 1 },
       };
     }),
 }));
