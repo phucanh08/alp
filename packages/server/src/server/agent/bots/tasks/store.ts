@@ -26,10 +26,27 @@ const RunSchema = z.object({
 });
 export type BotTaskRun = z.infer<typeof RunSchema>;
 
+/**
+ * The result of a task another agent (a Main) gave the Bot, on its way back to that agent. The
+ * daemon's bookkeeping, never on the wire. `attempt` is the attempt the result belongs to: with
+ * the task id it names the one message, `bot-task-result:<id>:<attempt>`, so a result is sent once
+ * however often the daemon looks again. The outcome is copied here so a task that is run again
+ * before the result is delivered still tells what happened.
+ */
+const ResultDeliverySchema = z.object({
+  attempt: z.number().int(),
+  outcome: z.enum(["done", "failed", "cancelled", "bot_removed"]),
+  text: z.string().nullable(),
+  state: z.enum(["pending", "delivered", "recipient_closed"]),
+});
+export type BotTaskResultDelivery = z.infer<typeof ResultDeliverySchema>;
+
 const StoredBotTaskSchema = BotTaskSchema.extend({
   /** Which replies the Bot has already seen: those before this index belong to older questions. */
   repliesAtQuestion: z.number().int(),
   run: RunSchema.nullable(),
+  /** Absent in a file written before results went back to the Main. */
+  resultDelivery: ResultDeliverySchema.nullable().optional(),
 });
 export type StoredBotTask = z.infer<typeof StoredBotTaskSchema>;
 
@@ -69,10 +86,34 @@ export type BotTaskReport =
   | { status: "failed"; text: string };
 
 const FINISHED = new Set(["done", "failed", "cancelled"]);
+const OPEN = new Set(["queued", "running", "waiting_user"]);
+
+/** Who ends a task by cancelling it: the user, or the agent that gave it. */
+export type BotTaskCanceller = { kind: "user" } | { kind: "creator"; agentId: string };
+
+/**
+ * Starts the return of a result to the agent that gave the task. A user's own task has no
+ * recipient, and a result already returned for this attempt is not returned again (the message id
+ * would repeat).
+ */
+function markResultPending(
+  task: StoredBotTask,
+  outcome: BotTaskResultDelivery["outcome"],
+  text: string | null,
+): void {
+  if (task.createdBy.kind !== "agent") return;
+  if (task.resultDelivery?.attempt === task.attempts) return;
+  task.resultDelivery = { attempt: task.attempts, outcome, text, state: "pending" };
+}
 
 /** The wire form of a stored task: the daemon's bookkeeping stays behind. */
 export function toBotTask(task: StoredBotTask): BotTask {
-  const { repliesAtQuestion: _repliesAtQuestion, run: _run, ...wire } = task;
+  const {
+    repliesAtQuestion: _repliesAtQuestion,
+    run: _run,
+    resultDelivery: _resultDelivery,
+    ...wire
+  } = task;
   return wire;
 }
 
@@ -258,15 +299,33 @@ export class BotTaskStore {
 
   // The user's side: adding, editing, cancelling, ordering, retrying and answering.
 
-  async create(input: {
-    botId: string;
-    title: string;
-    description?: string;
-    createdBy: BotTaskCreator;
-  }): Promise<BotTask> {
+  async create(
+    input: {
+      botId: string;
+      title: string;
+      description?: string;
+      createdBy: BotTaskCreator;
+    },
+    /** The most open tasks the author may have at once, counted over every Bot. */
+    limits?: { maxOpenForAgent?: number },
+  ): Promise<BotTask> {
     const title = titleOrThrow(input.title);
     const description = textOrThrow(input.description ?? "", "description", { required: false });
     return this.mutate((file) => {
+      if (input.createdBy.kind === "agent" && limits?.maxOpenForAgent !== undefined) {
+        const agentId = input.createdBy.agentId;
+        const open = file.tasks.filter(
+          (task) =>
+            task.createdBy.kind === "agent" &&
+            task.createdBy.agentId === agentId &&
+            OPEN.has(task.status),
+        ).length;
+        if (open >= limits.maxOpenForAgent) {
+          throw new BotTaskError(
+            `You already have ${open} open Bot tasks (the limit is ${limits.maxOpenForAgent}). Wait for results or cancel one before giving another.`,
+          );
+        }
+      }
       const number = file.counters[input.botId] ?? 1;
       file.counters[input.botId] = number + 1;
       const now = this.now();
@@ -288,6 +347,7 @@ export class BotTaskStore {
         updatedAt: now,
         repliesAtQuestion: 0,
         run: null,
+        resultDelivery: null,
       };
       file.tasks.push(task);
       return toBotTask(task);
@@ -319,13 +379,24 @@ export class BotTaskStore {
     });
   }
 
-  cancel(id: string): Promise<BotTask> {
+  /**
+   * The user cancels any task; an agent cancels only a task it gave. The agent that gave a task
+   * is told when the user cancels it, and is not told about its own cancel.
+   */
+  cancel(id: string, by: BotTaskCanceller = { kind: "user" }): Promise<BotTask> {
     return this.mutate((file) => {
       const task = find(file, id);
+      if (
+        by.kind === "creator" &&
+        !(task.createdBy.kind === "agent" && task.createdBy.agentId === by.agentId)
+      ) {
+        throw new BotTaskError(`No task ${id} of yours`);
+      }
       if (FINISHED.has(task.status)) throw new BotTaskError("The task is already finished");
       task.status = "cancelled";
       task.run = null;
       task.updatedAt = this.now();
+      if (by.kind === "user") markResultPending(task, "cancelled", null);
       return toBotTask(task);
     });
   }
@@ -391,9 +462,48 @@ export class BotTaskStore {
         task.status = "cancelled";
         task.run = null;
         task.updatedAt = this.now();
+        markResultPending(task, "bot_removed", null);
         count += 1;
       }
       return count;
+    });
+  }
+
+  // The daemon's side: returning results to the agents that gave tasks.
+
+  /** Tasks whose result still has to reach the agent that gave them. */
+  pendingResults(): Promise<StoredBotTask[]> {
+    return this.readOnly((file) =>
+      file.tasks.filter((task) => task.resultDelivery?.state === "pending"),
+    );
+  }
+
+  /** The tasks an agent gave, newest last, in queue order. */
+  listGivenBy(agentId: string): Promise<BotTask[]> {
+    return this.readOnly((file) =>
+      file.tasks
+        .filter((task) => task.createdBy.kind === "agent" && task.createdBy.agentId === agentId)
+        .map(toBotTask),
+    );
+  }
+
+  /**
+   * The result of this attempt reached its agent, or the agent is gone (`recipient_closed`).
+   * A result of another attempt, or one already settled, is left as it is.
+   */
+  settleResult(
+    id: string,
+    attempt: number,
+    state: "delivered" | "recipient_closed",
+  ): Promise<boolean> {
+    return this.mutate((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id);
+      const delivery = task?.resultDelivery;
+      if (!task || !delivery || delivery.attempt !== attempt || delivery.state !== "pending") {
+        return false;
+      }
+      task.resultDelivery = { ...delivery, state };
+      return true;
     });
   }
 
@@ -542,8 +652,10 @@ function settleRunning(
     task.repliesAtQuestion = task.replies.length;
   } else if (status === "done") {
     task.result = text.length > 0 ? text : null;
+    markResultPending(task, "done", task.result);
   } else {
     task.error = text;
+    markResultPending(task, "failed", text);
   }
 }
 

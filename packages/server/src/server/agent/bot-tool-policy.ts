@@ -64,6 +64,18 @@ export const BOT_PROJECT_MEMORY_TOOLS: readonly string[] = [
 export const BOT_TASK_TOOLS: readonly string[] = ["list_bot_tasks", "report_bot_task"];
 
 /**
+ * The tools a Main has to give work to the Bots of its project. Preapproved for every agent that is
+ * not a Bot: the handlers answer only to a top-level agent in a project a Bot looks after, so the
+ * grant gives a worker or a stray agent nothing (`bots/tasks/delegation.ts`).
+ */
+export const MAIN_BOT_TASK_TOOLS: readonly string[] = [
+  "list_project_bots",
+  "give_bot_task",
+  "list_given_bot_tasks",
+  "cancel_given_bot_task",
+];
+
+/**
  * True for the default Bot and for a specialist, whether or not the specialist names a valid id.
  * Every limit on the Bot (read tools, mode ceiling, schedule ceiling, no parent) hangs on this, so
  * a specialist with a missing or broken id still gets the limits and none of the grants.
@@ -113,10 +125,22 @@ export function botToolPolicyFor(metadata: Record<string, unknown> | undefined):
   };
 }
 
+/** What every agent runs without asking: a Bot's tools for a Bot, the Main's tools for any other. */
+export function launchToolPolicyFor(metadata: Record<string, unknown> | undefined): ToolPolicy {
+  return (
+    botToolPolicyFor(metadata) ?? {
+      preapproved: MAIN_BOT_TASK_TOOLS.map((tool) => ({
+        kind: "mcp" as const,
+        server: ALP_MCP_SERVER_NAME,
+        tool,
+      })),
+    }
+  );
+}
+
 export function attachBotToolPreapproval(
   context: AgentLaunchContext,
   metadata: Record<string, unknown> | undefined,
 ): void {
-  const policy = botToolPolicyFor(metadata);
-  if (policy) context.preapprovedAlpTools = policy;
+  context.preapprovedAlpTools = launchToolPolicyFor(metadata);
 }

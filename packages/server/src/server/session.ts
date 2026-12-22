@@ -5,6 +5,7 @@ import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
 import { BotProfilesSession } from "./agent/bots/session.js";
 import type { BotProfileService } from "./agent/bots/service.js";
 import { BotTasksSession } from "./agent/bots/tasks/session.js";
+import type { BotDelegation } from "./agent/bots/tasks/delegation.js";
 import type { BotTaskService } from "./agent/bots/tasks/service.js";
 import {
   commandListing,
@@ -644,6 +645,7 @@ export interface SessionOptions {
   botAutonomyStore?: BotAutonomyStore;
   botProfileService?: BotProfileService;
   botTaskService?: BotTaskService;
+  botTaskDelegation?: BotDelegation;
   checkoutDiffManager: CheckoutDiffManager;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
@@ -1126,6 +1128,7 @@ export class Session {
       botAutonomyStore,
       botProfileService,
       botTaskService,
+      botTaskDelegation,
       checkoutDiffManager,
       github,
       renameCurrentBranch,
@@ -1456,6 +1459,7 @@ export class Session {
     this.botTasksSession = new BotTasksSession({
       host: { emit: (msg) => this.emit(msg) },
       service: botTaskService,
+      delegation: botTaskDelegation,
       logger: this.sessionLogger,
     });
     this.providerCatalogSession = new ProviderCatalogSession({

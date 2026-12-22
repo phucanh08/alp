@@ -128,6 +128,11 @@ export const BUILTIN_TOOL_METADATA = {
   // Bot tasks (the Bot's own list and report; see server/agent/bots/tasks)
   list_bot_tasks: { group: "bot", scope: "agent", permission: "workspace.read" },
   report_bot_task: { group: "bot", scope: "agent", permission: "workspace.write" },
+  // A Main's side: the Bots of its project, giving them tasks, and cancelling them
+  list_project_bots: { group: "bot", scope: "agent", permission: "workspace.read" },
+  give_bot_task: { group: "bot", scope: "agent", permission: "workspace.write" },
+  list_given_bot_tasks: { group: "bot", scope: "agent", permission: "workspace.read" },
+  cancel_given_bot_task: { group: "bot", scope: "agent", permission: "workspace.write" },
 
   // Change request watching (PR/MR subscriptions)
   subscribe_change_request: {

@@ -699,7 +699,8 @@ Simple set of Expo push notification tokens. Loaded with permissive parsing (fil
       "createdAt": "…",
       "updatedAt": "…",
       "repliesAtQuestion": 0,
-      "run": { "agentId": "…", "delivered": true, "nudged": false }
+      "run": { "agentId": "…", "delivered": true, "nudged": false },
+      "resultDelivery": null
     }
   ]
 }
@@ -707,7 +708,8 @@ Simple set of Expo push notification tokens. Loaded with permissive parsing (fil
 
 - **The array is the queue.** A Bot's next task is its first `queued` one. Putting a task first or answering one moves it in the array.
 - **`counters`** holds each Bot's next `#N`, so a number is not reused after old finished tasks are dropped.
-- **`repliesAtQuestion` and `run`** are the daemon's own and never go on the wire. `repliesAtQuestion` marks which replies belong to older questions; `run` is the hand-over in flight (`delivered`: the message reached the agent; `nudged`: the one reminder was used).
+- **`repliesAtQuestion`, `run` and `resultDelivery`** are the daemon's own and never go on the wire. `repliesAtQuestion` marks which replies belong to older questions; `run` is the hand-over in flight (`delivered`: the message reached the agent; `nudged`: the one reminder was used).
+- **`resultDelivery`** is set when a task a Main gave ends (`{ attempt, outcome, text, state }`, state `pending`, `delivered` or `recipient_closed`). Absent in a file from before it. See [results go back to the Main](bot-tasks.md#results-go-back-to-the-main).
 - **One running task per Bot** is checked on every write and on every read; a file that breaks it is treated as broken.
 - **A broken file is never overwritten.** Every list and write fails with an error naming the path until the user fixes or removes it. No file means no tasks, and nothing is written until the first task.
 

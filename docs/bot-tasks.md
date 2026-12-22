@@ -1,6 +1,6 @@
 # Bot tasks
 
-Each Bot has a task list on the daemon. The daemon hands the Bot one task at a time, the Bot reports on it, and a task that needs the user waits without blocking the next one. The user works the list through `bot.task.*` or `alp bot task`; the Bot has two tools, `list_bot_tasks` and `report_bot_task`. Code: `packages/server/src/server/agent/bots/tasks/`. Wire shapes: `packages/protocol/src/bot-tasks.ts`. The file: [data model](data-model.md#8-bot-tasks). The Bot itself: [Bot](bot.md).
+Each Bot has a task list on the daemon. The daemon hands the Bot one task at a time, the Bot reports on it, and a task that needs the user waits without blocking the next one. The user works the list through `bot.task.*` or `alp bot task`; the Bot has two tools, `list_bot_tasks` and `report_bot_task`; a Main has four to give a Bot work and hear back ([below](#a-main-gives-a-bot-a-task)). Code: `packages/server/src/server/agent/bots/tasks/`. Wire shapes: `packages/protocol/src/bot-tasks.ts`. The file: [data model](data-model.md#8-bot-tasks). The Bot itself: [Bot](bot.md).
 
 ## States
 
@@ -20,12 +20,13 @@ A task has a `#N` that rises by one per Bot and is never reused, even after old 
 
 ## Who can do what
 
-| Action                                               | User (client) |        Bot         |           Daemon           |
-| ---------------------------------------------------- | :-----------: | :----------------: | :------------------------: |
-| add, edit, cancel, put first, run again              |      yes      |         no         |             no             |
-| answer a waiting task                                |      yes      |         no         |             no             |
-| report waiting, done, failed on its own running task |      no       |        yes         | yes (stopped, failed turn) |
-| read the list                                        |      yes      | its own tasks only |                            |
+| Action                                               | User (client)  |        Bot         |           Daemon           |
+| ---------------------------------------------------- | :------------: | :----------------: | :------------------------: |
+| add, edit, cancel, put first, run again              |      yes       |         no         |             no             |
+| answer a waiting task                                |      yes       |         no         |             no             |
+| report waiting, done, failed on its own running task |       no       |        yes         | yes (stopped, failed turn) |
+| read the list                                        |      yes       | its own tasks only |                            |
+| add a task as itself, cancel one it added            | a Main (below) |         no         |             no             |
 
 The Bot has no path to `replies`, to another Bot's task or to a task that is not running: `BotTaskStore.report` takes a Bot id, a task id and a status, and writes only the task's own `question`, `result` or `error`. The tools answer only to a Bot's own agent: tagged for a Bot with a valid id and no `paseo.parent-agent-id` label. A worker of the Bot, a plain agent and a specialist with a broken id are refused. A report must come from the agent the task was given to and may carry the `attempt` from the task message: a report for an attempt that is over (the task was cancelled and run again) is refused, so it cannot end the new attempt. They are preapproved for the Bot (`BOT_TASK_TOOLS` in `bot-tool-policy.ts`), so a report never prompts.
 
@@ -61,6 +62,42 @@ A task is `running` until the Bot reports. After the task message is delivered, 
   - The turn the daemon stops carries a mark. The end of that turn, whether it is `canceled`, `completed` or `failed` (a turn can finish just as it is stopped), uses the mark up and is not recorded, so it does not park the next task. A turn that starts clears the mark, so an interrupt that stopped nothing cannot swallow a later Stop by the user. `AgentManager.cancelAgentRun` returns only after the stopped run has settled, so the old turn's end reaches the daemon before the next task is claimed (checked on a real daemon: the stopped turn ends `completed`, then the next turn starts).
   - A late report from the cancelled attempt is refused. Removing a Bot goes through archiving its agents, which cancels their runs and workers, so it needs no separate path.
 
+## A Main gives a Bot a task
+
+A Main is a top-level agent that is not a Bot: no `alp.bot` metadata and no `paseo.parent-agent-id` label. The Bots that look after the Main's project are the Bots whose `projects` hold the project root of the Main's workspace (worktrees share their project's root, compared by real path). Code: `delegation.ts` (the rules), `delegation-tools.ts` (the tools), `delegation-wiring.ts` (who the caller is, the launch prompt).
+
+| Tool                    | What it does                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_project_bots`     | `{}` → `{ bots: [{ id, name, specialty }] }`: the Bots of the Main's project                                                                          |
+| `give_bot_task`         | `{ botId, title, description? }` → `{ taskId, number, botId }`. Returns at once; the Main does not wait                                               |
+| `list_given_bot_tasks`  | `{}` → `{ tasks: [{ id, botId, number, title, status, question, waitingReason }] }`: this Main's unfinished tasks, with the question of a waiting one |
+| `cancel_given_bot_task` | `{ taskId }` → `{ taskId, status }`. A running task is stopped like the user's cancel                                                                 |
+
+The daemon decides every condition; the launch prompt only explains them.
+
+- **The caller is never a parameter.** The tools read the agent the MCP call was issued for. `alp bot task add` and `cancel` from an agent send `callerAgentId` (the CLI's `ALP_AGENT_ID`); the daemon looks that agent up in agent storage. An archived or unknown agent has no work to give.
+- **Who may give:** a Main, never a Bot, a specialist with a broken id, a worker or a subagent. **To whom:** only a Bot that looks after the Main's project. **What it sees and cancels:** only tasks it gave; a task of the user or of another Main is refused before anything is stopped. The Main never sees the user's replies.
+- **A limit of 10 open tasks per Main** (`MAX_OPEN_TASKS_PER_MAIN`, queued, running or waiting, over every Bot), checked inside the store's write so two calls cannot pass it together. The user's own tasks do not count.
+- **Preapproved.** The four tools are in the launch preapprovals of every agent that is not a Bot (`MAIN_BOT_TASK_TOOLS`); a worker holds the grant and the handlers refuse it. They are registered for every agent from launch, so no running agent has to learn a tool mid-session: the tool catalog test keeps them present even with every tool group switched off.
+- **The task is the Main's request.** The Bot is told "another agent added this task" (`createdBy: {kind:"agent", agentId}`), so deploy, push, delete and spending still wait for the user in the Bot's chat. A task the Main thought of without the user asking is the Main's to ask about first; the launch prompt says so. Nothing enforces it.
+- **Launch prompt.** A Main in a project with at least one Bot gets the list (id, name, specialty) and the rules (`createBotDelegationLaunchPrompts`): give work to the Bot whose specialty fits even when the user did not name it, ask first for work the user did not ask for, do not wait or poll, the user answers a waiting task in the Bot's chat. No Bot, no addition. The list is the one at launch; a Bot added later is found with `list_project_bots`. A Main that was already running when the daemon updated has neither prompt nor tools until it is opened again. Whether a live Claude or Codex session picks up a changed tool list or system prompt mid-session was not tested with a real provider; nothing here depends on it, because the tools do not vary with the Bots and the prompt is read once at launch.
+
+### Results go back to the Main
+
+When a task a Main gave ends, the daemon sends the Main one message, `bot-task-result:<taskId>:<attempt>`, with the `bot-task` source (it reads as a completed `bot_task` call, not a user bubble).
+
+| The task                              | The Main is told                            |
+| ------------------------------------- | ------------------------------------------- |
+| `done`, `failed`                      | the Bot's result or reason                  |
+| cancelled by the user                 | that the user cancelled it                  |
+| cancelled because the Bot was removed | that it was cancelled for that reason       |
+| `waiting_user`                        | nothing; the user answers in the Bot's chat |
+| cancelled by the Main itself          | nothing                                     |
+
+- **Where it is kept.** `resultDelivery: { attempt, outcome, text, state }` on the stored task, never on the wire. The state is `pending`, `delivered` or `recipient_closed`; the outcome is copied in, so a task run again before delivery still tells what happened. A task run again that ends again has a new `attempt`, so a new message. A cancel of a task that has not run since its last result keeps the same `attempt` and is not told again (the id would repeat).
+- **Behind the Main's turn.** The message is queued with the default behavior and `unarchive: false`: it never cuts a turn short and never wakes an archived Main. A Main archived or deleted before it arrives ends the record as `recipient_closed` (`BotTaskResultNotifier` looks again whenever an agent record changes).
+- **Delivered once.** The send goes through `MessageReceipts.accept`; the queue completes the receipt when the Main takes the message, and only then does `onDelivered` mark the record `delivered`. A restart that finds the receipt marks the record without sending (tested through the real queue). A restart with the message still in the queue finds it there. What this does not cover: the queue decides whether an interrupted dispatch reached the Main by reading the Main's history, and when that read fails it sends again ("a repeat is recoverable and a lost message is not", `agent-messages/delivery.ts`). So the guarantee is once under the queue's own rule, and a second copy is possible only when the history cannot be read at a restart.
+
 ## Restart and a missing agent
 
 | Moment of the restart                                 | After it                                                                                                        |
@@ -84,9 +121,10 @@ The CLI is `alp bot task ls|add|edit|cancel|first|retry|reply`. A task is its `#
 
 ## Known edges
 
-- `alp bot task add` and `reply` write as the user. The CLI reaches the daemon over the owner's local connection, so an agent that can run shell commands as the user can use them too, as it can with any other command of the CLI. Grants differ: the CLI cannot create one. `reply` stays because trying the queue from a terminal needs it; an agent's shell access is already the user's shell authority.
+- **An agent in the CLI** (`ALP_AGENT_ID` set, and the daemon knows that agent): `reply`, `edit`, `first` and `retry` are refused with a message; `add` goes through the Main rules above and records the agent as the author; `cancel` works only on a task that agent gave; `ls` is unchanged. A daemon without `server_info.features.botTaskDelegation` would add the task as the user, so the CLI refuses instead of sending. A user in their own terminal (no `ALP_AGENT_ID`) changes nothing: `add`, `reply` and the rest write as the user. The check trusts the environment variable: an agent that unsets it in the user's shell, or runs the client some other way, is the user's shell authority and is not stopped. The CLI cannot create a grant either way.
 - Tasks of a removed Bot cannot be changed, answered or run again; they stay as a record.
 - A cancel interrupts the turn that is running when the task was delivered and not yet over. If the user chatted into that same turn, the chat is stopped with it: a turn is not split.
 - Workers a Bot started before the daemon stops its turn are only told about the cancel when the Bot waits for them; the Bot decides what to stop.
 - The worker flow (a Bot ending its turn while its worker runs) relies on `getAgentWaitingOn`; it is covered by unit tests with fakes and not by a real worker.
-- A task from another agent (`createdBy.kind: "agent"`) is stored and told to the Bot as such, but nothing creates one yet: that is the Main-to-Bot hand-off, not built.
+- Main and Bot must be on the same host. A Main on another host cannot give a task.
+- A Main archived while its Bot works never hears the result (`recipient_closed`); the task itself is unaffected.

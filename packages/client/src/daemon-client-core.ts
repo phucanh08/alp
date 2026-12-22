@@ -4544,6 +4544,11 @@ export class DaemonClientCore {
     return this.lastServerInfoMessage?.features?.botTasks === true;
   }
 
+  /** Whether the daemon applies the Main-to-Bot rules to a task added or cancelled by an agent. */
+  supportsBotTaskDelegation(): boolean {
+    return this.lastServerInfoMessage?.features?.botTaskDelegation === true;
+  }
+
   /** The tasks of one Bot, or of every Bot, in queue order, and whether each Bot's queue can move. */
   async listBotTasks(options?: {
     botId?: string;
@@ -4561,6 +4566,8 @@ export class DaemonClientCore {
     botId: string;
     title: string;
     description?: string;
+    /** The agent adding the task; check `supportsBotTaskDelegation()` first. */
+    callerAgentId?: string;
     requestId?: string;
   }): Promise<BotTask> {
     const { requestId, ...fields } = options;
@@ -4587,10 +4594,15 @@ export class DaemonClientCore {
     return payload.task;
   }
 
-  async cancelBotTask(id: string, requestId?: string): Promise<BotTask> {
+  async cancelBotTask(
+    id: string,
+    requestId?: string,
+    /** The agent cancelling; it may cancel only a task it gave. Check `supportsBotTaskDelegation()` first. */
+    callerAgentId?: string,
+  ): Promise<BotTask> {
     const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.cancel.response">({
       requestId,
-      message: { type: "bot.task.cancel.request", id },
+      message: { type: "bot.task.cancel.request", id, callerAgentId },
     });
     if (!payload.task) throw new Error(payload.error ?? "Cancelling the task failed");
     return payload.task;

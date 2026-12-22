@@ -2,6 +2,7 @@ import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protoco
 import type { BotTask } from "@alp/protocol/bot-tasks";
 import type { Logger } from "pino";
 
+import type { BotDelegation } from "./delegation.js";
 import type { BotTaskService } from "./service.js";
 
 type Inbound<T extends SessionInboundMessage["type"]> = Extract<SessionInboundMessage, { type: T }>;
@@ -33,6 +34,8 @@ export class BotTasksSession {
       host: BotTasksSessionHost;
       /** Absent on a daemon without Bot tasks; every request is then ignored. */
       service: BotTaskService | undefined;
+      /** Applies the Main-to-Bot rules to a request that names a calling agent. */
+      delegation?: BotDelegation | undefined;
       logger: Logger;
     },
   ) {}
@@ -45,12 +48,20 @@ export class BotTasksSession {
         return this.handleList(msg, service);
       case "bot.task.create.request":
         return this.respond(msg.requestId, "bot.task.create.response", () =>
-          service.create({
-            botId: msg.botId,
-            title: msg.title,
-            description: msg.description,
-            createdBy: { kind: "user" },
-          }),
+          // An agent that runs the CLI names itself: it gives the task as a Main, under the Main's
+          // rules, and the task says so. Anyone else adds it as the user.
+          msg.callerAgentId === undefined
+            ? service.create({
+                botId: msg.botId,
+                title: msg.title,
+                description: msg.description,
+                createdBy: { kind: "user" },
+              })
+            : this.requireDelegation().give(msg.callerAgentId, {
+                botId: msg.botId,
+                title: msg.title,
+                description: msg.description,
+              }),
         );
       case "bot.task.update.request":
         return this.respond(msg.requestId, "bot.task.update.response", () =>
@@ -58,7 +69,9 @@ export class BotTasksSession {
         );
       case "bot.task.cancel.request":
         return this.respond(msg.requestId, "bot.task.cancel.response", () =>
-          service.cancel(msg.id),
+          msg.callerAgentId === undefined
+            ? service.cancel(msg.id)
+            : this.requireDelegation().cancel(msg.callerAgentId, msg.id),
         );
       case "bot.task.move.request":
         return this.respond(msg.requestId, "bot.task.move.response", () =>
@@ -75,6 +88,11 @@ export class BotTasksSession {
       default:
         return undefined;
     }
+  }
+
+  private requireDelegation(): BotDelegation {
+    if (!this.options.delegation) throw new Error("This daemon does not keep Bot tasks");
+    return this.options.delegation;
   }
 
   /** Stops pushing updates. Called when the client's session ends. */

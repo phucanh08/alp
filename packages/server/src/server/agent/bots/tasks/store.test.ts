@@ -8,6 +8,14 @@ import { BotTaskError, BotTaskStore, BotTaskStoreCorruptError } from "./store.js
 const numbers = (tasks: Array<{ number: number }>): number[] => tasks.map((task) => task.number);
 const botsOf = (tasks: Array<{ botId: string }>): string[] =>
   tasks.map((task) => task.botId).sort();
+const deliveryOf = (task: { resultDelivery?: unknown }) => task.resultDelivery;
+const attemptOf = (task: { resultDelivery?: { attempt: number } | null }) =>
+  task.resultDelivery?.attempt;
+const outcomeRow = (task: { title: string; resultDelivery?: { outcome: string } | null }) => [
+  task.title,
+  task.resultDelivery?.outcome,
+];
+const titleOf = (task: { title: string }) => task.title;
 const collect = (seen: string[][]) => (botIds: string[]) => {
   seen.push(botIds);
 };
@@ -478,6 +486,174 @@ describe("BotTaskStore", () => {
 
       writeFileSync(file(), JSON.stringify({ version: 2, counters: {}, tasks: [] }));
       await expect(s.list()).rejects.toThrow(/version/);
+    });
+  });
+  describe("results that go back to the agent that gave the task", () => {
+    const main = { kind: "agent", agentId: "main-1" } as const;
+    const givenByMain = (s: BotTaskStore, title: string, botId = "default") =>
+      s.create({ botId, title, createdBy: main });
+    /** Runs the next task of the Bot and ends it the way the Bot says. */
+    const finish = async (
+      s: BotTaskStore,
+      report: Parameters<BotTaskStore["report"]>[2],
+      botId = "default",
+    ) => {
+      const running = await s.claimNext(botId, "bot-agent");
+      await s.report(botId, running!.id, report);
+      return running!.id;
+    };
+
+    it("keeps the result of a done task, with its attempt, until it is delivered", async () => {
+      const s = store();
+      await givenByMain(s, "build");
+      const id = await finish(s, { status: "done", text: "built" });
+      expect((await s.pendingResults()).map(deliveryOf)).toEqual([
+        { attempt: 1, outcome: "done", text: "built", state: "pending" },
+      ]);
+      expect(await s.settleResult(id, 1, "delivered")).toBe(true);
+      expect(await s.pendingResults()).toEqual([]);
+      // Once settled, a second settle changes nothing.
+      expect(await s.settleResult(id, 1, "recipient_closed")).toBe(false);
+      expect((await s.getStored(id))?.resultDelivery?.state).toBe("delivered");
+    });
+
+    it("keeps the reason of a failed task", async () => {
+      const s = store();
+      await givenByMain(s, "build");
+      await finish(s, { status: "failed", text: "no disk" });
+      expect((await s.pendingResults())[0]?.resultDelivery).toMatchObject({
+        outcome: "failed",
+        text: "no disk",
+      });
+    });
+
+    it("does not report a task that waits for the user, and reports it when it ends", async () => {
+      const s = store();
+      const task = await givenByMain(s, "deploy");
+      await finish(s, { status: "waiting_user", text: "Which env?" });
+      expect(await s.pendingResults()).toEqual([]);
+      await s.reply(task.id, "r1", "staging");
+      await finish(s, { status: "done", text: "deployed" });
+      expect((await s.pendingResults()).map(attemptOf)).toEqual([2]);
+    });
+
+    it("keeps nothing for a task the user gave", async () => {
+      const s = store();
+      await add(s, "mine");
+      await finish(s, { status: "done", text: "ok" });
+      await add(s, "mine too");
+      const second = (await s.list()).at(-1)!;
+      await s.cancel(second.id);
+      expect(await s.pendingResults()).toEqual([]);
+    });
+
+    it("tells the agent that the user cancelled its task, and not that it cancelled it itself", async () => {
+      const s = store();
+      const byUser = await givenByMain(s, "a");
+      const byMain = await givenByMain(s, "b");
+      await s.cancel(byUser.id, { kind: "user" });
+      await s.cancel(byMain.id, { kind: "creator", agentId: "main-1" });
+      expect((await s.pendingResults()).map(outcomeRow)).toEqual([["a", "cancelled"]]);
+    });
+
+    it("tells the agent when the Bot is removed", async () => {
+      const s = store();
+      await givenByMain(s, "a");
+      await s.cancelOpenForBot("default");
+      expect((await s.pendingResults())[0]?.resultDelivery).toMatchObject({
+        outcome: "bot_removed",
+        state: "pending",
+      });
+    });
+
+    it("does not report a second time for the same attempt (the message id would repeat)", async () => {
+      const s = store();
+      const task = await givenByMain(s, "a");
+      const id = await finish(s, { status: "done", text: "ok" });
+      await s.settleResult(id, 1, "delivered");
+      // The user runs it again and cancels it before it starts: still attempt 1.
+      await s.requeue(task.id);
+      await s.cancel(task.id, { kind: "user" });
+      expect(await s.pendingResults()).toEqual([]);
+      // Run again and done: attempt 2, a new message.
+      await s.requeue(task.id);
+      await finish(s, { status: "done", text: "again" });
+      expect((await s.pendingResults())[0]?.resultDelivery).toMatchObject({
+        attempt: 2,
+        text: "again",
+      });
+    });
+
+    it("ignores a settle for another attempt, and a file from before results", async () => {
+      const s = store();
+      await givenByMain(s, "a");
+      const id = await finish(s, { status: "done", text: "ok" });
+      expect(await s.settleResult(id, 7, "delivered")).toBe(false);
+      expect(await s.pendingResults()).toHaveLength(1);
+
+      const saved = JSON.parse(readFileSync(file(), "utf8"));
+      delete saved.tasks[0].resultDelivery;
+      writeFileSync(file(), JSON.stringify(saved));
+      expect(await s.pendingResults()).toEqual([]);
+      expect((await s.list())[0]?.status).toBe("done");
+    });
+
+    it("does not put the delivery on the wire", async () => {
+      const s = store();
+      await givenByMain(s, "a");
+      await finish(s, { status: "done", text: "ok" });
+      expect(Object.keys((await s.list())[0]!)).not.toContain("resultDelivery");
+    });
+
+    it("lets an agent cancel only its own task", async () => {
+      const s = store();
+      const mine = await givenByMain(s, "mine");
+      const theirs = await s.create({
+        botId: "default",
+        title: "theirs",
+        createdBy: { kind: "agent", agentId: "main-2" },
+      });
+      const users = await add(s, "users");
+      for (const other of [theirs, users]) {
+        await expect(s.cancel(other.id, { kind: "creator", agentId: "main-1" })).rejects.toThrow(
+          /of yours/,
+        );
+      }
+      expect((await s.cancel(mine.id, { kind: "creator", agentId: "main-1" })).status).toBe(
+        "cancelled",
+      );
+      expect((await s.get(theirs.id))?.status).toBe("queued");
+    });
+
+    it("lists what an agent gave, and only that", async () => {
+      const s = store();
+      await givenByMain(s, "a");
+      await add(s, "users");
+      await s.create({
+        botId: "default",
+        title: "other",
+        createdBy: { kind: "agent", agentId: "main-2" },
+      });
+      expect((await s.listGivenBy("main-1")).map(titleOf)).toEqual(["a"]);
+    });
+
+    it("limits the open tasks of one agent over every Bot, and counts only open ones", async () => {
+      const s = store();
+      const limit = { maxOpenForAgent: 2 };
+      const first = await s.create({ botId: "default", title: "1", createdBy: main }, limit);
+      await s.create({ botId: "devops", title: "2", createdBy: main }, limit);
+      await expect(
+        s.create({ botId: "default", title: "3", createdBy: main }, limit),
+      ).rejects.toThrow(/limit is 2/);
+      // The user and another agent are not counted against it.
+      await s.create({ botId: "default", title: "u", createdBy: user }, limit);
+      await s.create(
+        { botId: "default", title: "o", createdBy: { kind: "agent", agentId: "main-2" } },
+        limit,
+      );
+      // A task that ends frees a place.
+      await s.cancel(first.id);
+      await s.create({ botId: "default", title: "3", createdBy: main }, limit);
     });
   });
 });

@@ -157,7 +157,7 @@ import {
   type AgentPromptSource,
 } from "./agent-messages/index.js";
 import { isStaleProviderSessionError } from "./stale-provider-session-error.js";
-import { attachBotToolPreapproval, botToolPolicyFor } from "./bot-tool-policy.js";
+import { attachBotToolPreapproval, launchToolPolicyFor } from "./bot-tool-policy.js";
 import { CWD_PIN_ENV, pinsBashWorkingDirectory } from "./bot-autonomy/cwd-pin.js";
 import { DefaultProviderExecutableNotFoundError } from "./provider-launch-config.js";
 import { AgentMcpTokenRegistry } from "./mcp-token-registry.js";
@@ -10030,9 +10030,9 @@ export function commandMayHaveChangedExternalState(command: string): boolean {
   );
 }
 
-/** The stored policy plus the Bot's read-tool grants, which follow its metadata and are never stored. */
+/** The stored policy plus the grants that follow the agent's metadata (a Bot's read tools, a Main's Bot-task tools) and are never stored. */
 function liveToolPolicy(agent: ActiveManagedAgent): ToolPolicy | undefined {
-  return withPreapprovals(agent.config.toolPolicy, botToolPolicyFor(agent.metadata) ?? undefined);
+  return withPreapprovals(agent.config.toolPolicy, launchToolPolicyFor(agent.metadata));
 }
 type AlpToolsDelivery = "native" | "http" | "none";
 

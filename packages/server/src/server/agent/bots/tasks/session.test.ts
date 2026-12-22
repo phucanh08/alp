@@ -3,11 +3,25 @@ import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
+import { BotDelegation } from "./delegation.js";
 import { BotTaskService } from "./service.js";
 import { BotTaskStore } from "./store.js";
 import { BotTasksSession } from "./session.js";
 
 const logger = pino({ level: "silent" });
+
+const callers: Record<
+  string,
+  { metadata: object; labels: Record<string, string>; projectRoot: string }
+> = {
+  "main-1": { metadata: {}, labels: {}, projectRoot: "/project" },
+  "worker-1": {
+    metadata: {},
+    labels: { "paseo.parent-agent-id": "main-1" },
+    projectRoot: "/project",
+  },
+  "stray-1": { metadata: {}, labels: {}, projectRoot: "/elsewhere" },
+};
 
 describe("BotTasksSession", () => {
   let alpHome: string;
@@ -15,6 +29,7 @@ describe("BotTasksSession", () => {
   let emitted: SessionOutboundMessage[];
   let session: BotTasksSession;
   let n: number;
+  let delegation: BotDelegation;
 
   const send = async (msg: Record<string, unknown>) => {
     await session.dispatch(msg as never);
@@ -34,9 +49,28 @@ describe("BotTasksSession", () => {
       hasBot: async (botId) => botId === "default",
       logger,
     });
+    delegation = new BotDelegation({
+      service,
+      bots: {
+        list: async () => [
+          {
+            id: "default",
+            name: null,
+            icon: null,
+            specialty: "",
+            provider: null,
+            model: null,
+            projects: ["/project"],
+            directory: "/d",
+          },
+        ],
+      },
+      callerOf: async (id) => callers[id] ?? null,
+    });
     session = new BotTasksSession({
       host: { emit: (message) => emitted.push(message) },
       service,
+      delegation,
       logger,
     });
   });
@@ -150,5 +184,90 @@ describe("BotTasksSession", () => {
     await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
     await flush();
     expect(emitted).toEqual([]);
+  });
+
+  describe("a request from an agent that runs the CLI", () => {
+    const create = (callerAgentId: string, over: Record<string, unknown> = {}) =>
+      send({
+        type: "bot.task.create.request",
+        requestId: "r1",
+        botId: "default",
+        title: "Deploy",
+        callerAgentId,
+        ...over,
+      });
+
+    it("adds the task as that agent, under the Main's rules", async () => {
+      await create("main-1");
+      expect(last()).toMatchObject({
+        payload: { error: null, task: { createdBy: { kind: "agent", agentId: "main-1" } } },
+      });
+    });
+
+    it.each([
+      ["a worker", "worker-1", /Only a Main/],
+      ["an agent in another project", "stray-1", /does not look after this project/],
+      ["an agent the daemon does not know", "ghost", /Only a Main/],
+    ])("refuses %s, and adds nothing", async (_name, agentId, message) => {
+      await create(agentId);
+      expect(last()).toMatchObject({ payload: { task: null } });
+      expect(String(last().payload.error)).toMatch(message);
+      expect(await store.list()).toEqual([]);
+    });
+
+    it("cancels only a task that agent gave", async () => {
+      await create("main-1");
+      const mine = (await store.list())[0]!;
+      const users = await store.create({
+        botId: "default",
+        title: "users",
+        createdBy: { kind: "user" },
+      });
+      await send({
+        type: "bot.task.cancel.request",
+        requestId: "r2",
+        id: users.id,
+        callerAgentId: "main-1",
+      });
+      expect(last()).toMatchObject({ payload: { task: null } });
+      expect((await store.get(users.id))?.status).toBe("queued");
+      await send({
+        type: "bot.task.cancel.request",
+        requestId: "r3",
+        id: mine.id,
+        callerAgentId: "main-1",
+      });
+      expect(last()).toMatchObject({ payload: { task: { status: "cancelled" }, error: null } });
+    });
+
+    it("keeps the user's own requests as they were", async () => {
+      await send({
+        type: "bot.task.create.request",
+        requestId: "r1",
+        botId: "default",
+        title: "mine",
+      });
+      const mine = (await store.list())[0]!;
+      expect(mine.createdBy).toEqual({ kind: "user" });
+      await send({ type: "bot.task.cancel.request", requestId: "r2", id: mine.id });
+      expect(last()).toMatchObject({ payload: { task: { status: "cancelled" } } });
+    });
+
+    it("says so when the daemon has no rules for agents", async () => {
+      const off = new BotTasksSession({
+        host: { emit: (message) => emitted.push(message) },
+        service: (session as unknown as { options: { service: BotTaskService } }).options.service,
+        logger,
+      });
+      await off.dispatch({
+        type: "bot.task.create.request",
+        requestId: "r9",
+        botId: "default",
+        title: "x",
+        callerAgentId: "main-1",
+      } as never);
+      expect(last()).toMatchObject({ payload: { task: null } });
+      expect(await store.list()).toEqual([]);
+    });
   });
 });

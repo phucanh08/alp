@@ -1387,6 +1387,9 @@ export const BotTaskCreateRequestSchema = z.object({
   botId: z.string(),
   title: z.string(),
   description: z.string().optional(),
+  // The agent that runs the CLI (`ALP_AGENT_ID`), when an agent adds the task. The daemon then
+  // applies the Main-to-Bot rules and records the agent as the author. Absent: the user adds it.
+  callerAgentId: z.string().optional(),
   requestId: z.string(),
 });
 
@@ -1401,6 +1404,8 @@ export const BotTaskUpdateRequestSchema = z.object({
 export const BotTaskCancelRequestSchema = z.object({
   type: z.literal("bot.task.cancel.request"),
   id: z.string(),
+  // The agent that runs the CLI. It may cancel only a task it gave itself. Absent: the user cancels.
+  callerAgentId: z.string().optional(),
   requestId: z.string(),
 });
 
@@ -5124,6 +5129,10 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         // Each Bot has a task list on the daemon (`bot.tasks.*`, `bot.task.*`).
         botTasks: z.boolean().optional(),
+        // COMPAT(botTaskDelegation): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        // `bot.task.create|cancel.request` take `callerAgentId` and apply the Main-to-Bot rules.
+        // A client that sends it to a daemon without this flag would add the task as the user.
+        botTaskDelegation: z.boolean().optional(),
         // COMPAT(botProjectMemory): added in v0.20.0, remove gate after the next stable release.
         // The Bot's memory lives in `.alp/memory` of its directory when the Bot is tagged for it.
         botProjectMemory: z.boolean().optional(),
