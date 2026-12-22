@@ -153,35 +153,38 @@ export function isBlockedWithoutAgent(
   return tasks.some((task) => task.botId === botId && task.status === "queued");
 }
 
+/** The words for the codes in `BotTask.waitingReason`, and the line for a code this app does not know. */
+export interface WaitingReasonCopy {
+  known: Readonly<Record<string, string>>;
+  unknown: string;
+}
+
 /**
- * What a waiting or failed task says about why. The daemon writes its own reasons (the Bot stopped
- * without reporting, the user stopped the turn) as Vietnamese text into `question`; a coded reason
- * is meant to replace that, and this is the one place that reads it.
+ * Why a task waits, as a line: the daemon sets `waitingReason` when it parked the task itself, and
+ * the app translates the code; a code it does not know reads as a plain wait, never as the raw
+ * code. A Bot that asked has `waitingReason` null and its own words in `question`.
  */
-export function describeTaskNote(
-  task: BotTask,
-  reasons: Readonly<Record<string, string>>,
-): string | null {
+function describeWaitingReason(task: BotTask, reasons: WaitingReasonCopy): string | null {
+  const code = task.waitingReason;
+  if (!code) return null;
+  return reasons.known[code] ?? reasons.unknown;
+}
+
+/** What a waiting or failed task says about why, for the detail. */
+export function describeTaskNote(task: BotTask, reasons: WaitingReasonCopy): string | null {
   if (task.status === "failed") return task.error;
   if (task.status !== "waiting_user") return null;
-  // COMPAT(waitingReason): the daemon will add a coded reason; until it does, `question` is the text.
-  const code = (task as BotTask & { waitingReason?: string | null }).waitingReason;
-  if (code && reasons[code]) return reasons[code];
-  return task.question;
+  return describeWaitingReason(task, reasons) ?? task.question;
 }
 
 /**
  * The line under a row: why a task failed, or the coded reason it waits. A waiting task's
  * question is the Bot's own words and shows in the chat and the detail, not here.
  */
-export function describeRowNote(
-  task: BotTask,
-  reasons: Readonly<Record<string, string>>,
-): string | null {
+export function describeRowNote(task: BotTask, reasons: WaitingReasonCopy): string | null {
   if (task.status === "failed") return task.error;
   if (task.status !== "waiting_user") return null;
-  const code = (task as BotTask & { waitingReason?: string | null }).waitingReason;
-  return code && reasons[code] ? reasons[code] : null;
+  return describeWaitingReason(task, reasons);
 }
 
 export interface TaskAuthorCopy {

@@ -1,7 +1,12 @@
 import type { BotTask, BotTaskQueue } from "@alp/protocol/bot-tasks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBotTaskStore } from "@/stores/bot-task-store";
-import { acquireBotTaskSync, refreshBotTasks, type BotTaskSyncClient } from "./bot-task-sync";
+import {
+  acquireBotTaskSync,
+  BOT_TASK_POLL_MS,
+  refreshBotTasks,
+  type BotTaskSyncClient,
+} from "./bot-task-sync";
 
 function task(botId: string, number: number, overrides: Partial<BotTask> = {}): BotTask {
   return {
@@ -135,6 +140,33 @@ describe("acquireBotTaskSync", () => {
     expect(client.updateListeners).toBe(1);
     releaseB();
     expect(client.updateListeners).toBe(0);
+  });
+});
+
+describe("while the daemon's push does not arrive", () => {
+  it("reads the list again on an interval, only while connected, and stops on release", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = new FakeClient();
+      client.list.mockResolvedValue({ tasks: [task("devops", 1)], queues: [queue("devops")] });
+      const release = acquireBotTaskSync("s1", client);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(client.list).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS);
+      expect(client.list).toHaveBeenCalledTimes(2);
+
+      client.setStatus("disconnected");
+      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 2);
+      expect(client.list).toHaveBeenCalledTimes(2);
+
+      release();
+      client.setStatus("connected");
+      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 2);
+      expect(client.list).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

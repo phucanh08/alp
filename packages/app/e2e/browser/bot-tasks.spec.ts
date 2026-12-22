@@ -1,0 +1,468 @@
+import { mkdir, realpath, rename, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../support/fixtures";
+import { gotoAppShell } from "../support/helpers/app";
+import type { SeedDaemonClient } from "../support/helpers/seed-client";
+
+// The daemon of these specs lives under a throwaway HOME: the developer's own `~/alp-bot` and
+// `~/alp-bots` are never read or created.
+const HOME = path.join(tmpdir(), `alp-bot-tasks-home-${process.pid}`);
+test.use({ e2eDaemonEnvironment: { HOME, USERPROFILE: HOME } });
+
+const SHOTS = process.env.E2E_BOT_SHOTS ?? "";
+
+interface BotTask {
+  id: string;
+  botId: string;
+  number: number;
+  status: string;
+  title: string;
+  replies: { id: string; text: string }[];
+}
+
+/** The Bot calls of the daemon client that the seed client's type does not list. */
+interface BotClient {
+  createBot(options: {
+    name: string;
+    icon?: string | null;
+    specialty?: string;
+    provider?: string | null;
+    model?: string | null;
+  }): Promise<{ id: string; directory: string }>;
+  deleteBot(id: string): Promise<void>;
+  listBots(): Promise<{ id: string }[]>;
+  listBotTasks(options?: { botId?: string }): Promise<{ tasks: BotTask[] }>;
+  cancelBotTask(id: string): Promise<BotTask>;
+}
+const botApi = (client: SeedDaemonClient) => client as unknown as BotClient;
+
+interface SeedTask {
+  botId: string;
+  number: number;
+  title: string;
+  status: "queued" | "waiting_user" | "failed" | "done" | "cancelled";
+  question?: string | null;
+  waitingReason?: string | null;
+  error?: string | null;
+  createdBy?: { kind: "user" } | { kind: "agent"; agentId: string };
+  replies?: { id: string; text: string; at: string }[];
+}
+
+/**
+ * Writes the daemon's task file, which it reads on every request. A Bot that is not driven by a
+ * live model cannot reach "waiting" or "failed" on its own, and these specs are about how those
+ * states look and what the user can do with them.
+ */
+async function seedTasks(tasks: SeedTask[]): Promise<void> {
+  const alpHome = process.env.E2E_ALP_HOME;
+  if (!alpHome) throw new Error("E2E_ALP_HOME is not set");
+  const counters: Record<string, number> = {};
+  const at = (index: number) => new Date(Date.UTC(2026, 11, 22, 10, 0, index)).toISOString();
+  const stored = tasks.map((task, index) => {
+    counters[task.botId] = Math.max(counters[task.botId] ?? 0, task.number + 1);
+    return {
+      id: `seed-${task.botId}-${task.number}`,
+      botId: task.botId,
+      number: task.number,
+      title: task.title,
+      description: "",
+      createdBy: task.createdBy ?? { kind: "user" },
+      status: task.status,
+      question: task.question ?? null,
+      waitingReason: task.waitingReason ?? null,
+      result: task.status === "done" ? "Xong." : null,
+      error: task.error ?? null,
+      replies: task.replies ?? [],
+      attempts: 1,
+      createdAt: at(index),
+      updatedAt: at(index),
+      repliesAtQuestion: 0,
+      run: null,
+    };
+  });
+  await mkdir(path.join(alpHome, "bots"), { recursive: true });
+  // Written whole and renamed in, as the daemon writes it, so it never reads half a file.
+  const target = path.join(alpHome, "bots", "tasks.json");
+  const staging = `${target}.seed`;
+  await writeFile(staging, JSON.stringify({ version: 1, counters, tasks: stored }));
+  await rename(staging, target);
+}
+
+async function removeBotProjects(client: SeedDaemonClient): Promise<void> {
+  const { entries } = await client.fetchWorkspaces();
+  // The daemon reports real paths; a temp HOME is often a symlink (macOS keeps /var in /private).
+  const home = await realpath(HOME);
+  const ids = new Set(
+    entries
+      .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
+      .map((workspace) => workspace.projectId),
+  );
+  for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+}
+
+async function clearTasks(): Promise<void> {
+  await seedTasks([]);
+}
+
+async function shot(page: Page, name: string): Promise<void> {
+  if (!SHOTS) return;
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+}
+
+async function makeDevops(client: SeedDaemonClient) {
+  return botApi(client).createBot({
+    name: "DevOps",
+    icon: "🚀",
+    specialty: "deploy, CI and servers",
+    provider: "mock",
+    model: "e2e-fast-stream",
+  });
+}
+
+async function openBot(page: Page, id: string): Promise<void> {
+  const row = page.getByTestId(`sidebar-bot-${id}`);
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+  await expect(page.getByTestId("bot-screen")).toBeVisible();
+}
+
+const row = (page: Page, number: number) => page.getByTestId(`bot-task-row-${number}`);
+const group = (page: Page, id: string) => page.getByTestId(`bot-task-group-${id}`);
+
+async function addTask(page: Page, title: string, description = ""): Promise<void> {
+  await page.getByTestId("bot-tasks-add").click();
+  await page.getByTestId("bot-task-form-title").fill(title);
+  if (description) await page.getByTestId("bot-task-form-description").fill(description);
+  await page.getByTestId("bot-task-form-submit").click();
+  await expect(page.getByTestId("bot-task-form")).toHaveCount(0, { timeout: 30_000 });
+}
+
+async function rowAction(page: Page, number: number, action: string): Promise<void> {
+  await page.getByTestId(`bot-task-menu-${number}`).click();
+  await page.getByTestId(`bot-task-action-${action}-${number}`).click();
+}
+
+async function numbersOf(client: SeedDaemonClient, botId: string): Promise<number[]> {
+  return (await tasksOf(client, botId)).map((task) => task.number);
+}
+
+async function replyTextsOf(
+  client: SeedDaemonClient,
+  botId: string,
+  number: number,
+): Promise<string[] | undefined> {
+  const task = (await tasksOf(client, botId)).find((candidate) => candidate.number === number);
+  return task?.replies.map((reply) => reply.text);
+}
+
+async function tasksOf(client: SeedDaemonClient, botId: string): Promise<BotTask[]> {
+  return (await botApi(client).listBotTasks({ botId })).tasks;
+}
+
+test.describe("Bot tasks", () => {
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await clearTasks();
+    await removeBotProjects(e2eWorkerClient);
+  });
+
+  test("add, edit, do first, cancel and run again on a Bot that is not open", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    await clearTasks();
+    const bot = await makeDevops(e2eWorkerClient);
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+
+    await expect(page.getByTestId("bot-tasks-empty")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("bot-tasks-column")).toBeVisible();
+    await shot(page, "tasks-wide-empty");
+
+    // A task with no title is refused in place and nothing is sent.
+    await page.getByTestId("bot-tasks-add").click();
+    await page.getByTestId("bot-task-form-submit").click();
+    await expect(page.getByTestId("bot-task-form-title-field-error")).toBeVisible();
+    await page.getByTestId("bot-task-form-cancel").click();
+
+    await addTask(page, "Renew SSL");
+    await addTask(page, "Add admin domain", "point admin.example.com at the new server");
+    await addTask(page, "Turn on staging logs");
+
+    // Not open yet: the queue waits and says how to open the Bot.
+    await expect(group(page, "queued")).toBeVisible();
+    await expect(group(page, "queued").locator('[data-testid^="bot-task-row-"]')).toHaveCount(3);
+    await expect(page.getByTestId("bot-tasks-blocked")).toBeVisible();
+    await shot(page, "tasks-wide-queued-blocked");
+
+    // Edit.
+    await rowAction(page, 2, "edit");
+    await page.getByTestId("bot-task-form-title").fill("Add admin domain (www)");
+    await page.getByTestId("bot-task-form-submit").click();
+    await expect(page.getByTestId("bot-task-form")).toHaveCount(0, { timeout: 30_000 });
+    await expect(row(page, 2)).toContainText("Add admin domain (www)");
+    expect((await tasksOf(e2eWorkerClient, bot.id)).find((t) => t.number === 2)?.title).toBe(
+      "Add admin domain (www)",
+    );
+
+    // Do first: #3 jumps the queue; the first task has no such action.
+    await page.getByTestId("bot-task-menu-1").click();
+    await expect(page.getByTestId("bot-task-action-first-1")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await rowAction(page, 3, "first");
+    await expect.poll(() => numbersOf(e2eWorkerClient, bot.id)).toEqual([3, 1, 2]);
+    await expect(
+      group(page, "queued").locator('[data-testid^="bot-task-row-"]').first(),
+    ).toHaveAttribute("data-testid", "bot-task-row-3");
+
+    // Cancel a queued task: it moves to Done as Cancelled, and can run again.
+    await rowAction(page, 1, "cancel");
+    await expect(group(page, "done")).toContainText("Renew SSL");
+    await expect(page.getByTestId("bot-task-status-1")).toHaveText("Cancelled");
+    await rowAction(page, 1, "retry");
+    await expect(group(page, "queued")).toContainText("Renew SSL");
+    await expect(group(page, "done")).toHaveCount(0);
+  });
+
+  test("the sidebar counts what needs you, even for a Bot that was never opened", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const bot = await makeDevops(e2eWorkerClient);
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 14,
+        title: "Deploy staging",
+        status: "waiting_user",
+        question: "There is a migration. Deploy?",
+        createdBy: { kind: "agent", agentId: "main-1" },
+      },
+      {
+        botId: bot.id,
+        number: 15,
+        title: "Clean old images",
+        status: "waiting_user",
+        question: null,
+        waitingReason: "no_report",
+      },
+      {
+        botId: bot.id,
+        number: 16,
+        title: "Drop old server",
+        status: "waiting_user",
+        question: null,
+        waitingReason: "a_code_from_the_future",
+      },
+      {
+        botId: bot.id,
+        number: 17,
+        title: "Add log shipping",
+        status: "failed",
+        error: "The provider refused the request",
+      },
+      { botId: bot.id, number: 18, title: "Rotate keys", status: "queued" },
+      { botId: bot.id, number: 13, title: "Renew SSL", status: "done" },
+    ]);
+    await gotoAppShell(page);
+    const sidebarRow = page.getByTestId(`sidebar-bot-${bot.id}`);
+    await expect(sidebarRow).toBeVisible({ timeout: 30_000 });
+    // No Bot screen was opened: the count comes from the same tasks as the column.
+    await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveText("4", {
+      timeout: 30_000,
+    });
+    await expect(sidebarRow).toHaveAttribute("aria-label", /4 tasks need you/);
+    await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveCount(1);
+
+    await sidebarRow.click();
+    await expect(group(page, "needs_you").locator('[data-testid^="bot-task-row-"]')).toHaveCount(4);
+    // Where it came from: a Main, by name when known, else just "Main".
+    await expect(row(page, 14)).toContainText("#14 · Main gave it");
+    // The daemon's own reasons are translated; a code this app does not know is a plain wait.
+    await expect(page.getByTestId("bot-task-note-15")).toHaveText(
+      "The Bot stopped without reporting a result",
+    );
+    await expect(page.getByTestId("bot-task-note-16")).toHaveText("Waiting for you");
+    await expect(page.getByTestId("bot-task-note-16")).not.toContainText("future");
+    // A failed task says why, and can run again.
+    await expect(page.getByTestId("bot-task-note-17")).toHaveText(
+      "The provider refused the request",
+    );
+    await expect(page.getByTestId("bot-task-status-17")).toHaveText("Failed");
+    await shot(page, "tasks-wide-needs-you");
+
+    // The row of a task with a question opens its detail from the menu.
+    await rowAction(page, 14, "details");
+    await expect(page.getByTestId("bot-task-detail-question")).toContainText("Deploy?");
+    await shot(page, "tasks-wide-detail");
+    await page.getByTestId("bot-task-detail-close").click();
+
+    await rowAction(page, 17, "retry");
+    await expect(group(page, "queued")).toContainText("Add log shipping");
+    await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveText("3");
+  });
+
+  test("answering #17 sends the answer to #17 only, once", async ({ page, e2eWorkerClient }) => {
+    const bot = await makeDevops(e2eWorkerClient);
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 14,
+        title: "Deploy staging",
+        status: "waiting_user",
+        question: "Deploy to staging?",
+      },
+      {
+        botId: bot.id,
+        number: 17,
+        title: "Delete old server",
+        status: "waiting_user",
+        question: "Delete ci-old for good?",
+      },
+    ]);
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    // Without a chat there is nothing to answer in: the row opens its detail instead.
+    await page.getByTestId("bot-task-press-17").click();
+    await expect(page.getByTestId("bot-task-detail-question")).toContainText("Delete ci-old");
+    await page.getByTestId("bot-task-detail-close").click();
+    await expect(page.getByTestId("bot-reply-chip")).toHaveCount(0);
+
+    await page.getByTestId("bot-input").fill("hello");
+    await page.getByTestId("bot-send").click();
+    await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
+    await expect(row(page, 17)).toBeVisible();
+    await shot(page, "tasks-wide-two-waiting");
+
+    await page.getByTestId("bot-task-press-17").click();
+    await expect(page.getByTestId("bot-reply-chip-label")).toHaveText(
+      "Reply to #17 · Delete old server",
+    );
+    await shot(page, "tasks-wide-reply-chip");
+
+    // The chip can be dropped; picking the task again brings it back.
+    await page.getByTestId("bot-reply-chip-remove").click();
+    await expect(page.getByTestId("bot-reply-chip")).toHaveCount(0);
+    await page.getByTestId("bot-task-press-17").click();
+    await expect(page.getByTestId("bot-reply-chip")).toBeVisible();
+
+    // Two Enters in a row are one answer.
+    await page.getByRole("textbox").last().fill("yes, delete it");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("bot-reply-chip")).toHaveCount(0, { timeout: 30_000 });
+
+    await expect.poll(() => replyTextsOf(e2eWorkerClient, bot.id, 17)).toEqual(["yes, delete it"]);
+    expect(await replyTextsOf(e2eWorkerClient, bot.id, 14)).toEqual([]);
+    await expect(page.getByTestId("bot-task-status-14")).toHaveText("Needs you");
+  });
+
+  test("a screen too narrow for the column puts the same tasks in a sheet", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const bot = await makeDevops(e2eWorkerClient);
+    await seedTasks([
+      { botId: bot.id, number: 1, title: "Deploy staging", status: "waiting_user", question: "?" },
+      { botId: bot.id, number: 2, title: "Rotate keys", status: "queued" },
+    ]);
+
+    // A medium window: the sidebar is docked, so there is no room beside the chat for 320 more.
+    await page.setViewportSize({ width: 900, height: 800 });
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    await expect(page.getByTestId("bot-tasks-column")).toHaveCount(0);
+    const opener = page.getByTestId("bot-tasks-open");
+    await expect(opener).toContainText("1");
+    await opener.click();
+    await expect(page.getByTestId("bot-tasks-sheet")).toBeVisible();
+    await expect(row(page, 1)).toBeVisible();
+    await shot(page, "tasks-medium-sheet");
+    await page.keyboard.press("Escape");
+
+    // A phone.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.getByTestId("menu-button").first().click();
+    await page.getByTestId(`sidebar-bot-${bot.id}`).click();
+    await expect(page.getByTestId("bot-tasks-open")).toBeVisible({ timeout: 30_000 });
+    await shot(page, "tasks-compact-closed");
+    await page.getByTestId("bot-tasks-open").click();
+    await expect(row(page, 2)).toBeVisible();
+    await shot(page, "tasks-compact-sheet");
+    await page.getByTestId("bot-task-menu-2").click();
+    await shot(page, "tasks-compact-menu");
+  });
+
+  test("the column folds away and stays folded", async ({ page, e2eWorkerClient }) => {
+    await clearTasks();
+    const bot = await makeDevops(e2eWorkerClient);
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    await expect(page.getByTestId("bot-tasks-column")).toBeVisible();
+    await page.getByTestId("bot-tasks-toggle").click();
+    await expect(page.getByTestId("bot-tasks-column")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("bot-screen")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("bot-tasks-column")).toHaveCount(0);
+    await page.getByTestId("bot-tasks-toggle").click();
+    await expect(page.getByTestId("bot-tasks-column")).toBeVisible();
+  });
+});
+
+test.describe("Bot tasks in Vietnamese", () => {
+  test.use({ locale: "vi-VN" });
+
+  test("the column reads in Vietnamese", async ({ page, e2eWorkerClient }) => {
+    const bot = await makeDevops(e2eWorkerClient);
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 14,
+        title: "Deploy staging shop-api",
+        status: "waiting_user",
+        question: "Có một migration. Deploy nhé?",
+        createdBy: { kind: "agent", agentId: "main-1" },
+      },
+      {
+        botId: bot.id,
+        number: 17,
+        title: "Xoá server cũ",
+        status: "waiting_user",
+        waitingReason: "stopped",
+      },
+      {
+        botId: bot.id,
+        number: 19,
+        title: "Bật log cho staging",
+        status: "failed",
+        error: "Hết hạn mức",
+      },
+      { botId: bot.id, number: 16, title: "Thêm tên miền admin", status: "queued" },
+      { botId: bot.id, number: 13, title: "Gia hạn chứng chỉ SSL", status: "done" },
+    ]);
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    await expect(page.getByTestId("bot-tasks-add")).toHaveText("Thêm việc", { timeout: 30_000 });
+    await expect(group(page, "needs_you")).toContainText("Cần anh");
+    await expect(page.getByTestId("bot-task-status-14")).toHaveText("Chờ anh");
+    await expect(page.getByTestId("bot-task-note-17")).toHaveText(
+      "Lượt làm việc bị dừng trước khi bot báo kết quả",
+    );
+    await expect(group(page, "queued")).toContainText("Hàng chờ");
+    await expect(group(page, "done")).toContainText("Đã xong");
+    await shot(page, "vi-tasks-wide");
+    await page.getByTestId("bot-task-menu-16").click();
+    await shot(page, "vi-tasks-wide-menu");
+  });
+});

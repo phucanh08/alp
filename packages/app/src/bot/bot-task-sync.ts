@@ -14,6 +14,9 @@ export interface BotTaskSyncClient {
   subscribeConnectionStatus(listener: (state: { status: string }) => void): () => void;
 }
 
+/** How often the list is read again while the push is not delivered. */
+export const BOT_TASK_POLL_MS = 3000;
+
 const inFlight = new Map<string, Promise<void>>();
 const refreshAgain = new Set<string>();
 
@@ -73,7 +76,15 @@ function startSync(serverId: string, client: BotTaskSyncClient): () => void {
     if (connected && !wasConnected) void refreshBotTasks(serverId, client);
     wasConnected = connected;
   });
+  // COMPAT(botTasksPush): the daemon sends `bot.tasks.update` as an unsolicited message, which a
+  // modern session does not deliver (`delivery.permits`), so the push never arrives. Until the
+  // daemon sends it as a subscribed event, read the list again on a short interval. Remove with
+  // the interval once `bot.tasks.update` reaches the client.
+  const timer = setInterval(() => {
+    if (wasConnected) void refreshBotTasks(serverId, client);
+  }, BOT_TASK_POLL_MS);
   return () => {
+    clearInterval(timer);
     stopUpdates();
     stopStatus();
   };

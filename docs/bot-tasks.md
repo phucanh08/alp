@@ -82,6 +82,17 @@ A task file that cannot be read is never overwritten. Every list and write fails
 
 The CLI is `alp bot task ls|add|edit|cancel|first|retry|reply`. A task is its `#N` (with `--bot`, default `default`) or its id.
 
+## In the app
+
+Code: `packages/app/src/bot/` (`bot-task-view.ts`, `bot-task-sync.ts`, `use-bot-tasks.ts`, `bot-reply.ts`), `stores/bot-task-store.ts`, `components/bot/tasks/`. Everything is behind `features.botTasks`: a host without it keeps the lists above the chat and no column.
+
+- **One cache per host.** `stores/bot-task-store.ts` holds every Bot's tasks and queue state, never persisted. `acquireBotTaskSync` is reference-counted, so the Bot screen and the sidebar share one subscription and one list read. The list is read again each time the connection comes back, because a session that ends stops its updates.
+- **Groups.** `groupBotTasks`: "Cần anh" (`waiting_user` and `failed`), "Đang làm", "Hàng chờ", "Đã xong" (`done` and `cancelled`, newest first). The sidebar count is `countTasksNeedingUser`, the same rule as the first group. The first queued task that has a reply is "Kế tiếp".
+- **Layout.** The column sits beside the chat when the Bot's own area is at least 760 wide and the form factor is not compact; below that the same content opens in a sheet from a header button that carries the count. The open state is kept (`stores/bot-tasks-column-store.ts`). It is not the workspace `ExplorerFrame`.
+- **`waitingReason`.** The app translates the code (`describeTaskNote`, `reasons` in `bot-tasks-copy.ts`); a code it does not know reads as a plain wait, never as the code. A Bot that asked has no code and its question shows in the chat and the detail.
+- **Answering one task.** Picking a waiting row puts a chip above the Bot's message box (`EmbeddedComposer.reply`); the next send goes to `bot.task.reply` with a `replyId` of its own and is not a chat message. `createReplySender` makes a double tap one request and reuses the id when the same text is retried after a failure, so an answer the daemon did save is not saved twice. The pick lives in the Bot screen's frame: another Bot never inherits it, and it falls away when the task stops waiting. A failed send keeps the text and the chip. With no agent there is no chat, so the row opens its detail.
+- **Push.** The daemon sends `bot.tasks.update` as an unsolicited message, and a modern session does not deliver those (`SessionDelivery.permits`, `applicationJsonRejected` in the metrics), so the push never reaches the app. `startSync` reads the list every 3 seconds as a stopgap, tagged `COMPAT(botTasksPush)`. The fix is on the daemon: send it as a subscribed event.
+
 ## Known edges
 
 - `alp bot task add` and `reply` write as the user. The CLI reaches the daemon over the owner's local connection, so an agent that can run shell commands as the user can use them too, as it can with any other command of the CLI. Grants differ: the CLI cannot create one. `reply` stays because trying the queue from a terminal needs it; an agent's shell access is already the user's shell authority.

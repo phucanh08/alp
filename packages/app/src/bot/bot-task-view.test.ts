@@ -163,42 +163,44 @@ describe("isBlockedWithoutAgent", () => {
   });
 });
 
-describe("describeTaskNote", () => {
-  const reasons = { no_report: "Bot dừng mà chưa báo kết quả" };
+const reasons = {
+  known: { no_report: "Bot dừng mà chưa báo kết quả", stopped: "Lượt làm việc bị dừng" },
+  unknown: "Đang chờ anh",
+};
+const withReason = (code: string | null, overrides: Partial<BotTask> = {}): BotTask =>
+  task(1, { status: "waiting_user", waitingReason: code, ...overrides });
 
-  it("shows the error of a failed task and the question of a waiting one", () => {
+describe("describeTaskNote", () => {
+  it("shows the error of a failed task and the question of a Bot that asked", () => {
     expect(describeTaskNote(task(1, { status: "failed", error: "hết hạn mức" }), reasons)).toBe(
       "hết hạn mức",
     );
-    expect(
-      describeTaskNote(task(2, { status: "waiting_user", question: "Deploy?" }), reasons),
-    ).toBe("Deploy?");
+    expect(describeTaskNote(withReason(null, { question: "Deploy?" }), reasons)).toBe("Deploy?");
     expect(describeTaskNote(task(3, { status: "done" }), reasons)).toBeNull();
   });
 
-  it("prefers a coded reason from the daemon, and falls back for one it does not know", () => {
-    const coded = (code: string) =>
-      ({
-        ...task(1, { status: "waiting_user", question: "câu tiếng Việt" }),
-        waitingReason: code,
-      }) as BotTask;
-    expect(describeTaskNote(coded("no_report"), reasons)).toBe("Bot dừng mà chưa báo kết quả");
-    expect(describeTaskNote(coded("later_code"), reasons)).toBe("câu tiếng Việt");
+  it("translates the code the daemon set, and never shows a code it does not know", () => {
+    expect(describeTaskNote(withReason("no_report"), reasons)).toBe("Bot dừng mà chưa báo kết quả");
+    expect(describeTaskNote(withReason("stopped"), reasons)).toBe("Lượt làm việc bị dừng");
+    expect(describeTaskNote(withReason("later_code"), reasons)).toBe("Đang chờ anh");
+  });
+
+  it("reads an older daemon that sends no code as the Bot's question", () => {
+    expect(describeTaskNote(withReason(null, { question: "câu cũ" }), reasons)).toBe("câu cũ");
+    const older = { ...withReason(null, { question: "câu cũ" }) };
+    delete older.waitingReason;
+    expect(describeTaskNote(older, reasons)).toBe("câu cũ");
   });
 });
 
 describe("describeRowNote", () => {
-  const reasons = { stopped: "Lượt làm việc bị dừng" };
-
-  it("shows why a task failed, and a coded wait, but not the Bot's question", () => {
+  it("shows why a task failed, and a daemon wait reason, but not the Bot's question", () => {
     expect(describeRowNote(task(1, { status: "failed", error: "hết hạn mức" }), reasons)).toBe(
       "hết hạn mức",
     );
-    expect(
-      describeRowNote(task(2, { status: "waiting_user", question: "Deploy?" }), reasons),
-    ).toBeNull();
-    const coded = { ...task(3, { status: "waiting_user" }), waitingReason: "stopped" } as BotTask;
-    expect(describeRowNote(coded, reasons)).toBe("Lượt làm việc bị dừng");
+    expect(describeRowNote(withReason(null, { question: "Deploy?" }), reasons)).toBeNull();
+    expect(describeRowNote(withReason("stopped"), reasons)).toBe("Lượt làm việc bị dừng");
+    expect(describeRowNote(withReason("zzz"), reasons)).toBe("Đang chờ anh");
     expect(describeRowNote(task(4, { status: "queued" }), reasons)).toBeNull();
   });
 });

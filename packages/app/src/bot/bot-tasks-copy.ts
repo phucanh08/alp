@@ -76,8 +76,8 @@ export interface BotTasksCopy {
     /** A reply is text only; files attached to the message cannot go with it. */
     noAttachments: string;
   };
-  /** The coded reasons a task can wait; the daemon writes the text itself until it sends the code. */
-  reasons: Record<string, string>;
+  /** The codes of `waitingReason` the daemon sets, and the line for a code this app does not know. */
+  reasons: { known: Record<string, string>; unknown: string };
   showMoreDone: (count: number) => string;
   showLessDone: string;
   /** Read out with the number on a Bot's sidebar row. */
@@ -121,7 +121,7 @@ export const botTasksEn: BotTasksCopy = {
   },
   cancelRunning: {
     title: (number) => `Cancel task #${number}?`,
-    body: "The Bot is working on it. Cancelling drops its report, but the turn already running does not stop.",
+    body: "The Bot is working on it. Cancelling stops its running turn and tells it to stop the workers it started for this task.",
     confirm: "Cancel task",
     keep: "Keep it",
   },
@@ -163,8 +163,11 @@ export const botTasksEn: BotTasksCopy = {
       "An answer to a task is text only. Remove the attachments, or stop replying to the task to send them in the chat.",
   },
   reasons: {
-    no_report: "The Bot stopped without reporting a result",
-    stopped: "The turn was stopped before the Bot reported",
+    known: {
+      no_report: "The Bot stopped without reporting a result",
+      stopped: "The turn was stopped before the Bot reported",
+    },
+    unknown: "Waiting for you",
   },
   showMoreDone: (count) => `Show more (${count})`,
   showLessDone: "Show less",
@@ -208,7 +211,7 @@ export const botTasksVi: BotTasksCopy = {
   },
   cancelRunning: {
     title: (number) => `Huỷ việc #${number}?`,
-    body: "Bot đang làm việc này. Huỷ thì báo cáo muộn của bot bị bỏ, nhưng lượt đang chạy không dừng lại.",
+    body: "Bot đang làm việc này. Huỷ sẽ dừng lượt đang chạy của bot và báo bot dừng các worker đã mở cho việc này.",
     confirm: "Huỷ việc",
     keep: "Giữ lại",
   },
@@ -250,8 +253,11 @@ export const botTasksVi: BotTasksCopy = {
       "Câu trả lời cho việc chỉ gửi được chữ. Bỏ tệp đính kèm, hoặc bỏ trả lời việc để gửi chúng trong chat.",
   },
   reasons: {
-    no_report: "Bot dừng mà chưa báo kết quả",
-    stopped: "Lượt làm việc bị dừng trước khi bot báo kết quả",
+    known: {
+      no_report: "Bot dừng mà chưa báo kết quả",
+      stopped: "Lượt làm việc bị dừng trước khi bot báo kết quả",
+    },
+    unknown: "Đang chờ anh",
   },
   showMoreDone: (count) => `Xem thêm (${count})`,
   showLessDone: "Thu gọn",
