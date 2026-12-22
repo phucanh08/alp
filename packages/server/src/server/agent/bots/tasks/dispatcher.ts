@@ -1,8 +1,6 @@
 import type { Logger } from "pino";
 
 import {
-  NO_REPORT_QUESTION,
-  STOPPED_QUESTION,
   buildNudgeMessage,
   buildTaskMessage,
   nudgeMessageId,
@@ -218,7 +216,7 @@ export class BotTaskDispatcher {
       await this.options.store.settle(
         task.id,
         { attempts: task.attempts },
-        { status: "waiting_user", text: STOPPED_QUESTION },
+        { status: "waiting_user", reason: "stopped" },
       );
       return;
     }
@@ -252,7 +250,7 @@ export class BotTaskDispatcher {
     await this.options.store.settle(
       task.id,
       { attempts: task.attempts },
-      { status: "waiting_user", text: NO_REPORT_QUESTION },
+      { status: "waiting_user", reason: "no_report" },
     );
   }
 

@@ -45,11 +45,22 @@ function oneLine(text: string, max = 60): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
+/** The daemon's own reasons, in words. An unknown code (a newer daemon) is shown as it is. */
+const WAITING_REASONS: Record<string, string> = {
+  no_report: "the Bot stopped without reporting a result",
+  stopped: "its turn was stopped before it reported",
+};
+function describeReason(code: string): string {
+  return WAITING_REASONS[code] ?? code;
+}
+
 /** What the user needs next: the question a waiting task asks, or how a finished one ended. */
 function noteOf(task: BotTask): string {
   switch (task.status) {
     case "waiting_user":
-      return `asks: ${oneLine(task.question ?? "")}`;
+      return task.waitingReason
+        ? `parked: ${describeReason(task.waitingReason)}`
+        : `asks: ${oneLine(task.question ?? "")}`;
     case "done":
       return task.result ? `result: ${oneLine(task.result)}` : "";
     case "failed":

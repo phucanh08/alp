@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
 import { BotTaskDispatcher, type BotTaskRuntime } from "./dispatcher.js";
-import { NO_REPORT_QUESTION, STOPPED_QUESTION } from "./messages.js";
 import { BotTaskStore } from "./store.js";
 
 const logger = pino({ level: "silent" });
@@ -159,6 +158,23 @@ describe("BotTaskDispatcher", () => {
       expect(again.text).toContain("1. staging");
     });
 
+    it("tells the Bot why it stopped last time when the daemon parked the task", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d);
+      await d.delivered("agent-1", "bot-task-nudge:t1:1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d);
+      await store.reply((await only("one")).id, "r1", "carry on");
+      await d.reconcile();
+      const again = h.sent.at(-1)!;
+      expect(again.messageId).toBe("bot-task:t1:2");
+      expect(again.text).toContain("your turn ended twice without a report");
+      expect(again.text).toContain("1. carry on");
+    });
+
     it("tells the Bot who added the task and that an agent's request is no approval", async () => {
       await store.create({
         botId: "default",
@@ -201,7 +217,7 @@ describe("BotTaskDispatcher", () => {
       await endTurn("agent-1", { kind: "completed" });
       await h.advance(3000, d);
       expect(await statuses()).toEqual(["one:waiting_user", "two:running"]);
-      expect((await only("one")).question).toBe(NO_REPORT_QUESTION);
+      expect(await only("one")).toMatchObject({ question: null, waitingReason: "no_report" });
       expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1", "bot-task:t2:1"]);
     });
 
@@ -314,7 +330,8 @@ describe("BotTaskDispatcher", () => {
       await h.advance(60_000, d);
       expect(await only("one")).toMatchObject({
         status: "waiting_user",
-        question: STOPPED_QUESTION,
+        question: null,
+        waitingReason: "stopped",
       });
       expect(h.ids()).toEqual(["bot-task:t1:1"]);
     });

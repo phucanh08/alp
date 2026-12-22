@@ -181,7 +181,7 @@ describe("Bot tasks on a real daemon", () => {
         interval: 500,
       })
       .toEqual(["waiting_user", "done"]);
-    expect((await status("silent"))?.question).toBe("Bot dừng mà chưa báo kết quả");
+    expect(await status("silent")).toMatchObject({ question: null, waitingReason: "no_report" });
     expect(
       prompts.map((text) => (text.includes("still marked running") ? "nudge" : titleOf(text))),
     ).toEqual(["silent", "nudge", "after"]);

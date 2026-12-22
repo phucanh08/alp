@@ -691,6 +691,7 @@ Simple set of Expo push notification tokens. Loaded with permissive parsing (fil
       "createdBy": { "kind": "user" },
       "status": "running",
       "question": null,
+      "waitingReason": null,
       "result": null,
       "error": null,
       "replies": [],

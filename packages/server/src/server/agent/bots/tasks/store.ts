@@ -279,6 +279,7 @@ export class BotTaskStore {
         createdBy: input.createdBy,
         status: "queued",
         question: null,
+        waitingReason: null,
         result: null,
         error: null,
         replies: [],
@@ -350,6 +351,7 @@ export class BotTaskStore {
       task.status = "queued";
       task.result = null;
       task.error = null;
+      task.waitingReason = null;
       task.run = null;
       task.updatedAt = this.now();
       file.tasks.splice(file.tasks.indexOf(task), 1);
@@ -495,12 +497,16 @@ export class BotTaskStore {
   settle(
     id: string,
     expected: { attempts: number },
-    outcome: { status: "waiting_user" | "failed"; text: string },
+    outcome: { status: "waiting_user"; reason: string } | { status: "failed"; text: string },
   ): Promise<boolean> {
     return this.mutate((file) => {
       const task = file.tasks.find((candidate) => candidate.id === id);
       if (!task || task.status !== "running" || task.attempts !== expected.attempts) return false;
-      settleRunning(task, outcome.status, outcome.text, this.now());
+      if (outcome.status === "waiting_user") {
+        settleRunning(task, "waiting_user", "", this.now(), outcome.reason);
+      } else {
+        settleRunning(task, "failed", outcome.text, this.now());
+      }
       return true;
     });
   }
@@ -524,12 +530,15 @@ function settleRunning(
   status: "waiting_user" | "done" | "failed",
   text: string,
   now: string,
+  /** Set when the daemon parks the task: the Bot said nothing, so there is no question. */
+  reason?: string,
 ): void {
   task.status = status;
   task.run = null;
   task.updatedAt = now;
+  task.waitingReason = reason ?? null;
   if (status === "waiting_user") {
-    task.question = text;
+    task.question = reason ? null : text;
     task.repliesAtQuestion = task.replies.length;
   } else if (status === "done") {
     task.result = text.length > 0 ? text : null;

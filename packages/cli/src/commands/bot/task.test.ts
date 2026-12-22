@@ -88,6 +88,14 @@ describe("alp bot task", () => {
     const tasks = [
       task({ number: 1, status: "running", title: "A" }),
       task({ id: "b", number: 2, status: "waiting_user", title: "B", question: "Which env?" }),
+      task({ id: "e", number: 5, status: "waiting_user", title: "E", waitingReason: "no_report" }),
+      task({
+        id: "f",
+        number: 6,
+        status: "waiting_user",
+        title: "F",
+        waitingReason: "future_code",
+      }),
       task({ id: "c", number: 3, status: "done", title: "C", result: "built" }),
       task({ id: "d", number: 4, status: "failed", title: "D", error: "boom" }),
     ];
@@ -102,6 +110,8 @@ describe("alp bot task", () => {
       expect(result.data.map(summary)).toEqual([
         ["#1", "running", ""],
         ["#2", "waiting_user", "asks: Which env?"],
+        ["#5", "waiting_user", "parked: the Bot stopped without reporting a result"],
+        ["#6", "waiting_user", "parked: future_code"],
       ]);
     });
 
@@ -112,6 +122,8 @@ describe("alp bot task", () => {
       expect(result.data.map(noteOfRow)).toEqual([
         "",
         "asks: Which env?",
+        "parked: the Bot stopped without reporting a result",
+        "parked: future_code",
         "result: built",
         "error: boom",
       ]);
