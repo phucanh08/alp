@@ -4,6 +4,7 @@ import type { AgentMessageDelivery } from "../../agent-messages/index.js";
 import { botIdOf } from "../../bot-tool-policy.js";
 import type { MessageReceipts } from "../../../message-receipts/index.js";
 import { fingerprintRequest } from "../../../message-receipts/index.js";
+import type { BotAgentOpening } from "../agent-opener.js";
 import type { BotTaskRuntime } from "./dispatcher.js";
 
 /** Wire label namespace shared with Paseo clients; an agent that has this label has a parent. */
@@ -15,6 +16,22 @@ export function isTopLevelBotAgent(record: {
   labels?: Record<string, string> | undefined;
 }): boolean {
   return botIdOf(record.metadata) !== null && !record.labels?.[PARENT_AGENT_LABEL];
+}
+
+/**
+ * The Bot's live agent: the oldest one without a parent, as the app's Bot screen picks it, so a
+ * stray second agent never takes the Bot over. Read from storage, so an idle agent that is not
+ * loaded still counts; archived agents do not.
+ */
+export async function findOpenBotAgent(
+  agentStorage: Pick<AgentStorage, "listActive">,
+  botId: string,
+): Promise<string | null> {
+  const records = (await agentStorage.listActive()).filter(
+    (record) => botIdOf(record.metadata) === botId && isTopLevelBotAgent(record),
+  );
+  records.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  return records[0]?.id ?? null;
 }
 
 export interface BotTaskRuntimeDependencies {
@@ -29,6 +46,8 @@ export interface BotTaskRuntimeDependencies {
   agentStorage: Pick<AgentStorage, "listActive">;
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;
   receipts: () => Pick<MessageReceipts, "accept">;
+  /** Opens the agent of a Bot that has none (`BotAgentOpener.open`). */
+  openAgent: (botId: string) => Promise<BotAgentOpening>;
 }
 
 /** The daemon's agents, queue and receipts as the dispatcher sees them. */
@@ -36,14 +55,9 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
   withdraw(agentId: string, messageId: string): Promise<void>;
 } {
   return {
-    async findAgent(botId) {
-      const records = (await deps.agentStorage.listActive()).filter(
-        (record) => botIdOf(record.metadata) === botId && isTopLevelBotAgent(record),
-      );
-      // The oldest, as the app's Bot screen picks it: a stray second agent never takes the Bot over.
-      records.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-      return records[0]?.id ?? null;
-    },
+    findAgent: (botId) => findOpenBotAgent(deps.agentStorage, botId),
+
+    openAgent: (botId) => deps.openAgent(botId),
 
     isBlocked(agentId) {
       const { agentManager } = deps;

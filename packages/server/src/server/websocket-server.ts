@@ -24,7 +24,11 @@ import { loadAgentHistory } from "./agent/agent-loading.js";
 import { createToolHosts } from "./agent/host-operations/index.js";
 import { createBotAutonomy } from "./agent/bot-autonomy/wiring.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
+import { BotAgentGate } from "./agent/bots/agent-gate.js";
+import { BotAgentOpener, type BotAgentCreation } from "./agent/bots/agent-opener.js";
+import { readBotIdentity } from "./agent/bots/identity.js";
 import { createBotProfiles } from "./agent/bots/wiring.js";
+import { findOpenBotAgent } from "./agent/bots/tasks/runtime.js";
 import { createBotTasks, type BotTasks } from "./agent/bots/tasks/wiring.js";
 import type { BotProfileService } from "./agent/bots/service.js";
 import type { AlpMcpServer } from "./mcp-server/index.js";
@@ -825,6 +829,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly botAutonomyStore: BotAutonomyStore;
   private readonly botProfileService: BotProfileService;
   public readonly botTasks: BotTasks;
+  private readonly botAgentGate: BotAgentGate;
   private stopBotTasks: (() => void) | null = null;
   private readonly connectedClientsNotifier = createConnectedClientsNotifier();
 
@@ -964,6 +969,8 @@ export class VoiceAssistantWebSocketServer {
     private readonly mcpServer?: AlpMcpServer,
     private readonly createWorkspaceArchive?: WorkspaceArchiveFactory,
     projectIconStore?: ProjectIconStore,
+    /** Creates a Bot's agent the way a client's create does; the daemon opens Bots that have tasks. */
+    createBotAgent?: (creation: BotAgentCreation) => Promise<{ agentId: string }>,
   ) {
     this.logger = logger.child({ module: "websocket-server" });
     this.workspaceFileObserver = wsConfig.workspaceFileObserver;
@@ -1158,6 +1165,19 @@ export class VoiceAssistantWebSocketServer {
       hosts: () => this.toolHosts(OWNER_PERMISSIONS),
       logger: this.logger,
     }).store;
+    this.botAgentGate = new BotAgentGate((botId) => findOpenBotAgent(agentStorage, botId));
+    const botAgentOpener = new BotAgentOpener({
+      gate: this.botAgentGate,
+      registry: { get: (botId) => this.botProfileService.record(botId) },
+      readIdentity: readBotIdentity,
+      listProviders: () => this.providerSnapshotManager.listProviders(),
+      findAgent: (botId) => findOpenBotAgent(agentStorage, botId),
+      createAgent: async (creation) => {
+        if (!createBotAgent) throw new Error("This daemon cannot create a Bot's agent");
+        return createBotAgent(creation);
+      },
+      logger: logger.child({ module: "bot-agent-opener" }),
+    });
     this.botTasks = createBotTasks({
       alpHome,
       agentManager,
@@ -1165,6 +1185,11 @@ export class VoiceAssistantWebSocketServer {
       messages: () => this.agentMessages,
       receipts: () => this.messageReceipts,
       hasBot: (botId) => this.botProfileService.has(botId),
+      openAgent: (botId) => botAgentOpener.open(botId),
+      onOpenConditionsChange: (listener) => {
+        this.providerSnapshotManager.on("change", listener);
+        return () => this.providerSnapshotManager.off("change", listener);
+      },
       logger: this.logger,
     });
     this.botProfileService = createBotProfiles({
@@ -1173,6 +1198,8 @@ export class VoiceAssistantWebSocketServer {
       agentStorage,
       autonomyStore: this.botAutonomyStore,
       cancelBotTasks: (botId) => this.botTasks.service.cancelOpenForBot(botId),
+      // A new or edited profile may fix what kept the Bot's agent from opening.
+      onChange: () => this.botTasks.dispatcher.openConditionsChanged({ retryFailures: true }),
       logger: this.logger,
     });
     this.passwordStore = this.resolvePasswordStore(auth, daemonConfigStore);
@@ -2224,6 +2251,7 @@ export class VoiceAssistantWebSocketServer {
       botAutonomyStore: this.botAutonomyStore,
       botProfileService: this.botProfileService,
       botTaskService: this.botTasks.service,
+      botAgentGate: this.botAgentGate,
       checkoutDiffManager: this.checkoutDiffManager,
       github: this.github,
       workspaceGitService: this.workspaceGitService,

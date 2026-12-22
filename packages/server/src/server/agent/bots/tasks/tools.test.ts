@@ -41,8 +41,8 @@ describe("Bot task tools", () => {
     store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
     service = new BotTaskService({
       store,
-      dispatcher: { poke: () => undefined },
-      runtime: { findAgent: async () => "agent", withdraw: async () => undefined },
+      dispatcher: { poke: () => undefined, blockedOf: async () => null },
+      runtime: { withdraw: async () => undefined },
       hasBot: async () => true,
       logger,
     });

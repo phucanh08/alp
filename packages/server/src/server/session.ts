@@ -3,6 +3,7 @@ import { DiffSession } from "./diff/index.js";
 import { BotAutonomySession } from "./agent/bot-autonomy/session.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
 import { BotProfilesSession } from "./agent/bots/session.js";
+import type { BotAgentGate } from "./agent/bots/agent-gate.js";
 import type { BotProfileService } from "./agent/bots/service.js";
 import { BotTasksSession } from "./agent/bots/tasks/session.js";
 import type { BotTaskService } from "./agent/bots/tasks/service.js";
@@ -644,6 +645,8 @@ export interface SessionOptions {
   botAutonomyStore?: BotAutonomyStore;
   botProfileService?: BotProfileService;
   botTaskService?: BotTaskService;
+  /** Keeps a Bot to one live agent when a client and the daemon both try to open it. */
+  botAgentGate?: BotAgentGate;
   checkoutDiffManager: CheckoutDiffManager;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
@@ -961,6 +964,7 @@ export class Session {
   private readonly botAutonomySession: BotAutonomySession;
   private readonly botProfilesSession: BotProfilesSession;
   private readonly botTasksSession: BotTasksSession;
+  private readonly botAgentGate: BotAgentGate | undefined;
   private readonly authorization: SessionAuthorization;
   private appVersion: string | null;
   private clientCapabilities: ReadonlySet<ClientCapability>;
@@ -1126,6 +1130,7 @@ export class Session {
       botAutonomyStore,
       botProfileService,
       botTaskService,
+      botAgentGate,
       checkoutDiffManager,
       github,
       renameCurrentBranch,
@@ -1453,6 +1458,7 @@ export class Session {
       service: botProfileService,
       clientId,
     });
+    this.botAgentGate = botAgentGate;
     this.botTasksSession = new BotTasksSession({
       host: { emit: (msg) => this.emit(msg) },
       service: botTaskService,
@@ -6093,7 +6099,22 @@ export class Session {
       );
   }
 
-  private async createSessionAgent(
+  /**
+   * A Bot has one live agent. The daemon opens it when the Bot has tasks, so a create from a
+   * client that arrives after is refused with `bot_agent_exists` and the client opens that agent.
+   */
+  private createSessionAgent(
+    msg: CreateAgentRequestMessage,
+    agentId?: string,
+    onAgentReady?: (agent: AgentSnapshotPayload) => Promise<void>,
+    preResolvedPrompt?: ResolvedAgentPrompt,
+  ): Promise<CreatedAgent> {
+    const create = () =>
+      this.createUnguardedSessionAgent(msg, agentId, onAgentReady, preResolvedPrompt);
+    return this.botAgentGate ? this.botAgentGate.guardCreate(msg, create) : create();
+  }
+
+  private async createUnguardedSessionAgent(
     msg: CreateAgentRequestMessage,
     agentId?: string,
     onAgentReady?: (agent: AgentSnapshotPayload) => Promise<void>,

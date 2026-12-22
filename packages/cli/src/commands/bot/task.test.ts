@@ -115,6 +115,28 @@ describe("alp bot task", () => {
       ]);
     });
 
+    it("says on stderr why a Bot's open tasks cannot start", async () => {
+      const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+      try {
+        client.listBotTasks.mockResolvedValue({
+          tasks,
+          queues: [{ botId: "default", blocked: "no_ready_provider" }],
+        });
+        await runTaskListCommand(options, command);
+        expect(write).toHaveBeenCalledWith(expect.stringContaining("no agent provider is ready"));
+
+        write.mockClear();
+        client.listBotTasks.mockResolvedValue({
+          tasks,
+          queues: [{ botId: "default", blocked: "a_code_from_the_future" }],
+        });
+        await runTaskListCommand(options, command);
+        expect(write).toHaveBeenCalledWith(expect.stringContaining("no open chat yet"));
+      } finally {
+        write.mockRestore();
+      }
+    });
+
     it("shows finished tasks with --all, and every Bot with --all-bots", async () => {
       client.listBotTasks.mockResolvedValue({ tasks, queues: [] });
       const result = await runTaskListCommand({ ...options, all: true, allBots: true }, command);

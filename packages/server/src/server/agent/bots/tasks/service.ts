@@ -1,14 +1,14 @@
 import type { BotTask, BotTaskCreator, BotTaskQueue } from "@alp/protocol/bot-tasks";
 import type { Logger } from "pino";
 
-import type { BotTaskDispatcher, BotTaskRuntime } from "./dispatcher.js";
+import type { BotTaskDispatcher } from "./dispatcher.js";
 import { nudgeMessageId, taskMessageId } from "./messages.js";
 import { BotTaskError, type BotTaskReport, type BotTaskStore } from "./store.js";
 
 export interface BotTaskServiceDependencies {
   store: BotTaskStore;
-  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork">;
-  runtime: Pick<BotTaskRuntime, "findAgent"> & {
+  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork" | "blockedOf">;
+  runtime: {
     withdraw(agentId: string, messageId: string): Promise<void>;
   };
   /** Whether a Bot with this id exists. */
@@ -42,8 +42,7 @@ export class BotTaskService {
   }
 
   private async queueOf(botId: string): Promise<BotTaskQueue> {
-    const agentId = await this.deps.runtime.findAgent(botId);
-    return { botId, blocked: agentId === null ? "no_agent" : null };
+    return { botId, blocked: await this.deps.dispatcher.blockedOf(botId) };
   }
 
   private async queuesFor(tasks: readonly BotTask[], botId?: string): Promise<BotTaskQueue[]> {

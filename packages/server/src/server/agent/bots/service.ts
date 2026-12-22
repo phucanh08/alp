@@ -191,6 +191,8 @@ export class BotProfileService {
       registry: BotRegistry;
       homeDir: () => string;
       removal: BotRemovalEffects;
+      /** Called after a Bot is created or changed, for what depends on its profile. */
+      onChange?: (botId: string) => void;
       logger: Logger;
     },
   ) {}
@@ -231,6 +233,19 @@ export class BotProfileService {
     return (await this.options.registry.get(id)) !== null;
   }
 
+  /** The stored profile of a Bot, with what the daemon needs to open its agent. */
+  record(id: string): Promise<BotRecord | null> {
+    return this.options.registry.get(id);
+  }
+
+  private changed(botId: string): void {
+    try {
+      this.options.onChange?.(botId);
+    } catch (error) {
+      this.options.logger.warn({ err: error, botId }, "a Bot profile listener failed");
+    }
+  }
+
   create(input: BotCreateInput): Promise<BotProfile> {
     return this.serialize(async () => {
       const name = nameOrThrow(input.name);
@@ -257,6 +272,7 @@ export class BotProfileService {
         await writeBotIdentity(directory, identity);
         const record: BotRecord = { id, specialty, provider, model, projects, directory };
         await this.options.registry.mutate((bots) => ({ bots: [...bots, record], result: null }));
+        this.changed(id);
         return await this.toProfile(record);
       } catch (error) {
         // The directory is new and only this request knows it, so nothing else lives in it.
@@ -304,6 +320,7 @@ export class BotProfileService {
           throw error;
         }
       }
+      this.changed(record.id);
       return this.toProfile(next);
     });
   }

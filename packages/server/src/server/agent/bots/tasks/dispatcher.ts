@@ -1,5 +1,7 @@
+import { BOT_QUEUE_BLOCKED } from "@alp/protocol/bot-tasks";
 import type { Logger } from "pino";
 
+import type { BotAgentOpening } from "../agent-opener.js";
 import {
   buildCancelMessage,
   buildNudgeMessage,
@@ -18,6 +20,12 @@ export interface BotTaskRuntime {
    * agents do not count, so after `/clear` the Bot has none until the next chat opens one.
    */
   findAgent(botId: string): Promise<string | null>;
+  /**
+   * Opens the agent of a Bot that has none, once: if the Bot has one by the time it looks, that
+   * one is the answer. It makes the agent and sends nothing. A Bot that cannot be opened now
+   * (no provider ready, a model that is gone) answers with the reason; a failure throws.
+   */
+  openAgent(botId: string): Promise<BotAgentOpening>;
   /**
    * True while the agent is not finished: a turn runs, a permission waits, a worker it awaits is
    * running, background work is counted, a wakeup is planned or a message is queued for it.
@@ -58,10 +66,22 @@ export interface BotTaskDispatcherOptions {
   settleMs?: number;
   /** How long to wait before sending a message again after the send failed. */
   retryMs?: number;
+  /** The first wait before opening a Bot's agent again; it doubles up to `openRetryMaxMs`. */
+  openRetryMs?: number;
+  openRetryMaxMs?: number;
 }
 
 const DEFAULT_SETTLE_MS = 3000;
 const DEFAULT_RETRY_MS = 5000;
+const DEFAULT_OPEN_RETRY_MS = 30_000;
+const DEFAULT_OPEN_RETRY_MAX_MS = 5 * 60_000;
+
+/** Why the last attempt to open a Bot's agent did not work, and when the next one may start. */
+interface OpenBlock {
+  reason: string;
+  attempts: number;
+  retryAt: number;
+}
 
 /**
  * Gives each Bot its tasks one at a time and keeps its queue from getting stuck. It reacts to
@@ -86,14 +106,16 @@ export class BotTaskDispatcher {
   private readonly ownInterrupts = new Set<string>();
   private readonly unblockedSince = new Map<string, number>();
   private readonly timers = new Map<string, () => void>();
-  private readonly lastBlocked = new Map<string, boolean>();
+  private readonly lastBlocked = new Map<string, string | null>();
+  private readonly openBlocks = new Map<string, OpenBlock>();
+  private readonly opening = new Set<string>();
   private readonly blockedListeners = new Set<(botId: string) => void>();
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
 
   constructor(private readonly options: BotTaskDispatcherOptions) {}
 
-  /** Calls `listener` when a Bot gains or loses its agent. */
+  /** Calls `listener` when what keeps a Bot's queue from moving changes (`blockedOf`). */
   onBlockedChange(listener: (botId: string) => void): () => void {
     this.blockedListeners.add(listener);
     return () => this.blockedListeners.delete(listener);
@@ -113,6 +135,37 @@ export class BotTaskDispatcher {
       // A broken task file must not stop the daemon: no task runs until it is fixed.
       this.options.logger.error({ err: error }, "Bot tasks could not start");
     }
+  }
+
+  /**
+   * Why a Bot's queue cannot move, as `queues[].blocked` says it: null when the Bot has an agent,
+   * else the reason the last attempt to open one failed, `opening` while one is being made, and
+   * `no_agent` when nothing has tried.
+   */
+  async blockedOf(botId: string): Promise<string | null> {
+    if ((await this.options.runtime.findAgent(botId)) !== null) return null;
+    return this.reasonWithoutAgent(botId);
+  }
+
+  private reasonWithoutAgent(botId: string): string {
+    if (this.opening.has(botId)) return BOT_QUEUE_BLOCKED.opening;
+    return this.openBlocks.get(botId)?.reason ?? BOT_QUEUE_BLOCKED.noAgent;
+  }
+
+  /**
+   * Something that kept a Bot's agent from opening may have changed (a provider became ready, a
+   * profile was edited): try again now instead of at the end of the wait. A create that failed
+   * keeps its wait unless `retryFailures` says the change was made on purpose (a profile edit),
+   * because nothing else told us it would work this time.
+   */
+  openConditionsChanged(options: { retryFailures?: boolean } = {}): void {
+    let cleared = false;
+    for (const [botId, block] of this.openBlocks) {
+      if (block.reason === BOT_QUEUE_BLOCKED.openFailed && !options.retryFailures) continue;
+      this.openBlocks.delete(botId);
+      cleared = true;
+    }
+    if (cleared) this.poke();
   }
 
   close(): void {
@@ -228,28 +281,79 @@ export class BotTaskDispatcher {
   }
 
   private async reconcileBot(botId: string, running: StoredBotTask | undefined): Promise<void> {
-    const agentId = await this.options.runtime.findAgent(botId);
-    this.noteBlocked(botId, agentId === null);
+    let agentId = await this.options.runtime.findAgent(botId);
 
     if (running) {
       if (agentId !== null && running.run?.agentId === agentId) {
+        this.openBlocks.delete(botId);
+        this.noteBlocked(botId, null);
         await this.advance(running, agentId);
         return;
       }
       // Its agent is gone (archived, cleared) or was replaced: the work goes to the next one.
       await this.options.store.release(running.id, { attempts: running.attempts });
     }
-    // L5b: when `agentId` is null and tasks are queued, open the Bot's agent here.
-    if (agentId === null) return;
+    // A Bot with work and no agent gets one: nothing else would, and the user may not be looking.
+    if (agentId === null && (await this.options.store.hasQueued(botId))) {
+      agentId = await this.openAgent(botId);
+    }
+    if (agentId === null) {
+      this.noteBlocked(botId, this.reasonWithoutAgent(botId));
+      return;
+    }
+    this.openBlocks.delete(botId);
+    this.noteBlocked(botId, null);
 
     const claimed = await this.options.store.claimNext(botId, agentId);
     if (claimed) await this.sendMessage(claimed, agentId, false);
   }
 
-  private noteBlocked(botId: string, blocked: boolean): void {
+  /** The agent of a Bot that has none, or null with the reason kept for `blockedOf`. */
+  private async openAgent(botId: string): Promise<string | null> {
+    const waiting = this.openBlocks.get(botId);
+    if (waiting && this.options.now() < waiting.retryAt) {
+      this.wakeIn(`open:${botId}`, waiting.retryAt - this.options.now());
+      return null;
+    }
+    this.opening.add(botId);
+    let outcome: BotAgentOpening;
+    try {
+      outcome = await this.options.runtime.openAgent(botId);
+    } catch (error) {
+      this.options.logger.warn({ err: error, botId }, "Could not open a Bot's agent");
+      outcome = { kind: "blocked", reason: BOT_QUEUE_BLOCKED.openFailed };
+    } finally {
+      this.opening.delete(botId);
+    }
+    if (outcome.kind === "ready") {
+      this.openBlocks.delete(botId);
+      return outcome.agentId;
+    }
+    const attempts = (waiting?.attempts ?? 0) + 1;
+    const delay = Math.min(
+      (this.options.openRetryMs ?? DEFAULT_OPEN_RETRY_MS) * 2 ** (attempts - 1),
+      this.options.openRetryMaxMs ?? DEFAULT_OPEN_RETRY_MAX_MS,
+    );
+    this.openBlocks.set(botId, {
+      reason: outcome.reason,
+      attempts,
+      retryAt: this.options.now() + delay,
+    });
+    if (waiting?.reason !== outcome.reason) {
+      this.options.logger.warn(
+        { botId, reason: outcome.reason, detail: outcome.detail },
+        "A Bot's agent cannot be opened yet; its tasks wait",
+      );
+    }
+    this.wakeIn(`open:${botId}`, delay);
+    return null;
+  }
+
+  private noteBlocked(botId: string, blocked: string | null): void {
+    const known = this.lastBlocked.has(botId);
     const before = this.lastBlocked.get(botId);
     this.lastBlocked.set(botId, blocked);
-    if (before === undefined || before === blocked) return;
+    if (!known || before === blocked) return;
     for (const listener of this.blockedListeners) listener(botId);
   }
 

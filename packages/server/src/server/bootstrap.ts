@@ -139,6 +139,7 @@ import {
   createSkillsLaunchPrompts,
   createUtracodeLaunchPrompts,
 } from "./utracode/launch-prompts.js";
+import type { BotAgentCreation } from "./agent/bots/agent-opener.js";
 import { createBotTaskLaunchPrompts } from "./agent/bots/tasks/launch-prompt.js";
 import {
   combineLaunchPrompts,
@@ -1584,6 +1585,38 @@ async function assembleAlpDaemon({
   };
   const createAgent = (input: Parameters<typeof createAgentCommand>[1]) =>
     createAgentCommand(createAgentCommandDependencies, input);
+  // The daemon opens a Bot's agent when the Bot has tasks and none running. It goes the way a
+  // client's create goes (the Bot's directory becomes a workspace, the config is resolved, the
+  // agent is stored and announced), except that it has no first message: the task arrives
+  // through the agent's message queue.
+  const createBotAgentExternal = async (
+    creation: BotAgentCreation,
+  ): Promise<{ agentId: string }> => {
+    const workspaceId = await workspaceProvisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+      createdWorktree: null,
+      cwd: creation.cwd,
+      initialTitle: null,
+      background: false,
+    });
+    await emitWorkspaceUpdatesExternal([workspaceId]);
+    const { snapshot } = await createAgent({
+      kind: "session",
+      config: {
+        provider: creation.provider,
+        cwd: creation.cwd,
+        systemPrompt: creation.systemPrompt,
+        ...(creation.modeId ? { modeId: creation.modeId } : {}),
+        ...(creation.model ? { model: creation.model } : {}),
+      },
+      workspaceId,
+      background: false,
+      labels: {},
+      metadata: creation.metadata,
+      provisionalTitle: null,
+      firstAgentContext: {},
+    });
+    return { agentId: snapshot.id };
+  };
   const archiveWorkspaceByIdExternal = async (
     workspaceId: string,
     requestId: string,
@@ -2470,6 +2503,7 @@ async function assembleAlpDaemon({
               mcpServer,
               workspaceArchiveFactory,
               projectIconStore,
+              createBotAgentExternal,
             );
             pluginRuntime.bindAlpSessionHost(wsServer);
             await pluginRuntime.start();

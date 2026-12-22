@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
-import { BOT_METADATA_KEY } from "./bot-agent";
+import * as shared from "@alp/protocol/bot-agent-launch";
+import { BOT_METADATA_KEY, buildBotMetadata } from "./bot-agent";
 import {
   BOT_DIRECTORY_NAME,
   buildBotSystemPrompt,
@@ -29,6 +30,20 @@ function fakeClient(overrides: Partial<BotAgentClient> = {}) {
   };
   return { client, createAgent };
 }
+
+describe("what the app and the daemon share", () => {
+  // The daemon opens a Bot's agent with `bot-agent-launch.ts`; the app must not keep its own copy.
+  it("builds the prompt and picks the start mode and provider with the protocol's functions", () => {
+    expect(buildBotSystemPrompt).toBe(shared.buildBotSystemPrompt);
+    expect(pickReadyProvider).toBe(shared.pickReadyProvider);
+  });
+
+  it("tags the default Bot as the daemon expects", () => {
+    expect(buildBotMetadata("project")).toEqual(shared.buildBotMetadata("project"));
+    expect(buildBotMetadata("root")).toEqual(shared.buildBotMetadata("root"));
+    expect(BOT_METADATA_KEY).toBe(shared.BOT_METADATA_KEY);
+  });
+});
 
 describe("pickReadyProvider", () => {
   it("skips disabled and not-ready providers", () => {

@@ -144,6 +144,8 @@ export interface TestAgentClientOptions {
   beforeSetMode?: (modeId: string) => Promise<void>;
   supportsMcpServers?: boolean;
   historyEvents?: readonly AgentStreamEvent[];
+  /** The modes the provider lists; defaults to the plain test set. */
+  modes?: readonly AgentMode[];
 }
 
 function createDeferred<T>(): Deferred<T> {
@@ -1424,7 +1426,7 @@ class FakeAgentClient implements AgentClient {
         thinkingOptions: TEST_THINKING_OPTIONS,
         defaultThinkingOptionId: "low",
       })),
-      modes: TEST_MODES,
+      modes: this.options.modes ? [...this.options.modes] : TEST_MODES,
     };
   }
 

@@ -63,16 +63,37 @@ A task is `running` until the Bot reports. After the task message is delivered, 
 
 ## Restart and a missing agent
 
-| Moment of the restart                                 | After it                                                                                                        |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| task `queued`, nothing sent                           | handed over as normal                                                                                           |
-| `running`, the store was written, the message was not | the same message id is sent again; the receipt makes it once                                                    |
-| `running`, the message saved in the queue             | the queue restores it; sending again finds it                                                                   |
-| `running`, delivered                                  | the turn died with the process: one reminder once the Bot is idle, then `waiting_user`                          |
-| `waiting_user`                                        | unchanged; the next task runs                                                                                   |
-| the Bot's agent is gone (`/clear`, archive)           | a `running` task goes to the front of the queue, a new attempt starts with the next agent; `waiting_user` stays |
+| Moment of the restart                                 | After it                                                                                                                       |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| task `queued`, nothing sent                           | handed over as normal                                                                                                          |
+| `running`, the store was written, the message was not | the same message id is sent again; the receipt makes it once                                                                   |
+| `running`, the message saved in the queue             | the queue restores it; sending again finds it                                                                                  |
+| `running`, delivered                                  | the turn died with the process: one reminder once the Bot is idle, then `waiting_user`                                         |
+| `waiting_user`                                        | unchanged; the next task runs                                                                                                  |
+| the Bot's agent is gone (`/clear`, archive)           | a `running` task goes to the front of the queue, the daemon opens an agent, a new attempt starts with it; `waiting_user` stays |
+| the daemon stops while it opens the Bot's agent       | the task is still `queued`; the next start finds the agent if the record was written, else opens it once                       |
 
-A Bot with no live agent keeps its queued tasks. `bot.tasks.list.response` and `bot.tasks.update` carry `queues[].blocked: "no_agent"` for it. Opening the Bot's agent is not done here: the place for it is the `agentId === null` branch of `BotTaskDispatcher.reconcileBot`.
+## Opening the Bot's agent
+
+A Bot with a queued task and no live agent (never opened, just cleared, archived) gets one from the daemon, once. Nothing opens for a Bot with no queued task: `/clear` with an empty queue leaves the Bot without an agent until the user writes.
+
+- **Same agent as the app's.** `BotAgentOpener` (`agent/bots/agent-opener.ts`) creates it through the path a client's `create_agent_request` takes: the Bot's directory becomes a workspace and project (so project memory works), the config is resolved the same way, and the stored record, the launch prompt (project memory, task rules) and the preapproved tools come out the same. The prompt, the start mode, the provider pick and the metadata live in `packages/protocol/src/bot-agent-launch.ts`; the app and the daemon both import them, so there is one copy. The provider and model are the profile's; a profile that names none gets the first provider the host reports ready, as the app picks. The mode is the app's too (`acceptEdits` for Claude), so the ceiling for workers and schedules is unchanged. Daemon-opened agents differ only in what has no source: no first message (the task arrives through the queue) and so no title or workspace name taken from it.
+- **Default Bot.** It opens in its own directory, tagged `personal-assistant` with the project layout, which is what the app does on a host with `botProjectMemory`; the existing move of old memory runs at launch and the opener touches no file of the directory. It does not open while the Bot has no name or no icon decision, because the app shows the naming conversation, not the chat, in that state: an agent opened then would work out of sight and the user's first message would try to make a second one. A specialist opens at once; its directory exists from the day the profile was made.
+- **One agent.** Every creation for a Bot, the daemon's and the client's, runs through `BotAgentGate` (`agent-gate.ts`) one at a time and looks for the Bot's agent again once it has its turn. The daemon's pass is serial, so two tasks arriving together make one open. A client that creates an agent for a Bot (`alp.bot`, no parent) that already has a live one is refused with code `bot_agent_exists`; the message names the agent. The gate lives in the process: a restart takes the creation that was running with it, and what survives is the stored agent record, which `findAgent` reads. See [Known edges](#known-edges) for what the app does with it today.
+- **Failure keeps the task.** A Bot that cannot be opened keeps its queued tasks; nothing is marked `failed`. `queues[].blocked` says why, and the daemon tries again after 30 s, then 60 s, then 120 s up to 5 min. A change that may fix it (a provider's state changes, a profile is created or edited) tries at once; a failed create waits out its time, except after a profile edit.
+
+| `blocked`            | Meaning                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `null`               | the Bot has an agent                                                                             |
+| `opening`            | the daemon is making the agent now                                                               |
+| `no_agent`           | no agent and nothing has tried yet, or no queued task                                            |
+| `no_ready_provider`  | the profile names no provider and none is enabled and ready                                      |
+| `provider_not_ready` | the profile's provider is missing, disabled, not signed in or in error                           |
+| `model_not_found`    | the profile's model is not one its provider lists                                                |
+| `not_set_up`         | the default Bot has no name or icon decision yet; its first chat in the app sets them up         |
+| `open_failed`        | creating the agent threw (for example a mode the provider does not offer); the daemon log has it |
+
+The values are `BOT_QUEUE_BLOCKED` in `packages/protocol/src/bot-tasks.ts`. Clients turn a code into words and show an unknown one as "waiting".
 
 A task file that cannot be read is never overwritten. Every list and write fails with an error naming the path, and no task runs until it is fixed; the daemon still starts.
 
@@ -89,4 +110,7 @@ The CLI is `alp bot task ls|add|edit|cancel|first|retry|reply`. A task is its `#
 - A cancel interrupts the turn that is running when the task was delivered and not yet over. If the user chatted into that same turn, the chat is stopped with it: a turn is not split.
 - Workers a Bot started before the daemon stops its turn are only told about the cancel when the Bot waits for them; the Bot decides what to stop.
 - The worker flow (a Bot ending its turn while its worker runs) relies on `getAgentWaitingOn`; it is covered by unit tests with fakes and not by a real worker.
+- An agent the daemon opened has no title until the Bot's first turn names it, and its workspace is named after the directory.
+- A create the app sends in the same moment the daemon opens the Bot's agent fails with `bot_agent_exists` and the app shows its generic error until the user sends again. The app should catch the code, open the Bot's agent and send the message there; that change is not made.
+- The app's first-Bot start ignores the profile's provider and model (it picks the first ready provider); the daemon uses the profile's, so a default Bot with a provider set in its profile starts on that provider only when the daemon opens it.
 - A task from another agent (`createdBy.kind: "agent"`) is stored and told to the Bot as such, but nothing creates one yet: that is the Main-to-Bot hand-off, not built.

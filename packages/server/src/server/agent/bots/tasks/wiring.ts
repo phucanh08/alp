@@ -5,6 +5,7 @@ import type { AgentStorage } from "../../agent-storage.js";
 import type { AgentMessageDelivery } from "../../agent-messages/index.js";
 import { botIdOf } from "../../bot-tool-policy.js";
 import type { MessageReceipts } from "../../../message-receipts/index.js";
+import type { BotAgentOpening } from "../agent-opener.js";
 import { BotTaskDispatcher } from "./dispatcher.js";
 import { createBotTaskRuntime, isTopLevelBotAgent } from "./runtime.js";
 import { BotTaskService } from "./service.js";
@@ -26,6 +27,13 @@ export interface BotTasksDependencies {
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;
   receipts: () => Pick<MessageReceipts, "accept">;
   hasBot: (botId: string) => Promise<boolean>;
+  /** Opens the agent of a Bot that has tasks and none running. */
+  openAgent: (botId: string) => Promise<BotAgentOpening>;
+  /**
+   * Calls `listener` when something that kept a Bot's agent from opening may have changed (a
+   * provider's state). Returns what stops it.
+   */
+  onOpenConditionsChange?: (listener: () => void) => () => void;
   logger: Logger;
 }
 
@@ -108,6 +116,9 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
           },
           { replayState: false },
         ),
+        ...(deps.onOpenConditionsChange
+          ? [deps.onOpenConditionsChange(() => dispatcher.openConditionsChanged())]
+          : []),
         // An agent archived or created while it was not loaded still changes where tasks go.
         deps.agentStorage.onRecordChange(({ previous, next }) => {
           const record = next ?? previous;

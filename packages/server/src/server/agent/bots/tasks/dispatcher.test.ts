@@ -19,6 +19,7 @@ interface SentMessage {
 const whoGot = (entry: SentMessage): string => `${entry.agentId} ${entry.messageId}`;
 const isCancelNotice = (entry: SentMessage): boolean =>
   entry.messageId.startsWith("bot-task-cancel");
+const agentOf = (entry: SentMessage): string => entry.agentId;
 const noteBot = (events: string[]) => (botId: string) => {
   events.push(botId);
 };
@@ -34,6 +35,12 @@ class Harness {
   /** Message ids an earlier process already delivered. */
   deliveredBefore = new Set<string>();
   failSends = 0;
+  /** What the daemon would do to open an agent: null opens one, a string is why it cannot. */
+  cannotOpen: string | null = "no_ready_provider";
+  openCalls: string[] = [];
+  openThrows = false;
+  /** Runs while the daemon is opening an agent, before it answers. */
+  duringOpen: (() => Promise<void>) | null = null;
   timers: Array<{ at: number; callback: () => void; cancelled: boolean }> = [];
   runtime: BotTaskRuntime = {
     findAgent: async (botId) => this.agents.get(botId) ?? null,
@@ -42,6 +49,17 @@ class Harness {
     hasWaitingWork: (agentId) => this.waiting.has(agentId),
     interrupt: async (agentId) => {
       this.interrupted.push(agentId);
+    },
+    openAgent: async (botId) => {
+      this.openCalls.push(botId);
+      await this.duringOpen?.();
+      if (this.openThrows) throw new Error("provider exploded");
+      if (this.cannotOpen !== null) return { kind: "blocked", reason: this.cannotOpen };
+      const existing = this.agents.get(botId) ?? null;
+      if (existing !== null) return { kind: "ready", agentId: existing, created: false };
+      const agentId = `opened-${this.openCalls.length}`;
+      this.agents.set(botId, agentId);
+      return { kind: "ready", agentId, created: true };
     },
     send: async (message) => {
       if (this.failSends > 0) {
@@ -69,6 +87,8 @@ class Harness {
       now: () => this.time,
       settleMs: options.settleMs ?? 3000,
       retryMs: 5000,
+      openRetryMs: 30_000,
+      openRetryMaxMs: 120_000,
       schedule: (delayMs, callback) => {
         const timer = { at: this.time + delayMs, callback, cancelled: false };
         this.timers.push(timer);
@@ -576,6 +596,182 @@ describe("BotTaskDispatcher", () => {
       h.agents.set("default", "agent-2");
       await d.reconcile();
       expect(h.sent.map(whoGot)).toEqual(["agent-1 bot-task:t1:1", "agent-2 bot-task:t1:2"]);
+    });
+  });
+
+  describe("opening a Bot's agent", () => {
+    beforeEach(() => {
+      h.agents.set("default", null);
+    });
+
+    it("opens the agent of a Bot that has a task and hands the task over", async () => {
+      h.cannotOpen = null;
+      await add("one");
+      await d.reconcile();
+      expect(h.openCalls).toEqual(["default"]);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect(h.sent[0]?.agentId).toBe("opened-1");
+      expect(await d.blockedOf("default")).toBeNull();
+    });
+
+    it("opens nothing for a Bot with no queued task", async () => {
+      h.cannotOpen = null;
+      await d.reconcile();
+      expect(h.openCalls).toEqual([]);
+      expect(await d.blockedOf("default")).toBe("no_agent");
+      const waiting = await add("wait");
+      await store.cancel(waiting.id);
+      await d.reconcile();
+      expect(h.openCalls).toEqual([]);
+    });
+
+    it("opens nothing when the Bot has an agent", async () => {
+      h.agents.set("default", "agent-1");
+      h.cannotOpen = null;
+      await add("one");
+      await d.reconcile();
+      expect(h.openCalls).toEqual([]);
+      expect(h.sent[0]?.agentId).toBe("agent-1");
+    });
+
+    it("after /clear opens a new agent only while there is work", async () => {
+      h.agents.set("default", "agent-1");
+      h.cannotOpen = null;
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+
+      h.agents.set("default", null); // /clear with the task running
+      await d.reconcile();
+      expect(await statuses()).toEqual(["one:running"]);
+      expect(h.openCalls).toEqual(["default"]);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t1:2"]);
+      expect(h.sent.at(-1)?.agentId).toBe("opened-1");
+
+      await store.report("default", (await only("one")).id, { status: "done", text: "ok" });
+      h.agents.set("default", null); // /clear with nothing left to do
+      await d.reconcile();
+      expect(h.openCalls).toEqual(["default"]);
+    });
+
+    it("tells the client why it cannot open and keeps the task queued", async () => {
+      const events: string[] = [];
+      d.onBlockedChange(noteBot(events));
+      await add("one");
+      await d.reconcile();
+      expect(await statuses()).toEqual(["one:queued"]);
+      expect(await d.blockedOf("default")).toBe("no_ready_provider");
+
+      h.cannotOpen = "provider_not_ready";
+      await h.advance(30_000, d);
+      expect(await d.blockedOf("default")).toBe("provider_not_ready");
+      expect(events).toEqual(["default"]);
+    });
+
+    it("tries again with growing gaps, not on every pass", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.reconcile();
+      await add("two");
+      await d.reconcile();
+      expect(h.openCalls).toHaveLength(1);
+
+      await h.advance(29_999, d);
+      expect(h.openCalls).toHaveLength(1);
+      await h.advance(1, d);
+      expect(h.openCalls).toHaveLength(2);
+      await h.advance(59_999, d);
+      expect(h.openCalls).toHaveLength(2);
+      await h.advance(1, d);
+      expect(h.openCalls).toHaveLength(3);
+      await h.advance(120_000, d);
+      expect(h.openCalls).toHaveLength(4);
+      await h.advance(120_000, d);
+      expect(h.openCalls).toHaveLength(5);
+      expect(await statuses()).toEqual(["one:queued", "two:queued"]);
+    });
+
+    it("runs the queue by itself once the provider is ready", async () => {
+      await add("one");
+      await d.reconcile();
+      expect(h.sent).toEqual([]);
+      h.cannotOpen = null;
+      await h.advance(30_000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect(await d.blockedOf("default")).toBeNull();
+    });
+
+    it("tries at once when the conditions change, except after a failed create", async () => {
+      await add("one");
+      await d.reconcile();
+      h.cannotOpen = null;
+      d.openConditionsChanged();
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+
+      h.agents.set("default", null);
+      await store.cancel((await only("one")).id);
+      await add("two");
+      h.openThrows = true;
+      await d.reconcile();
+      expect(await d.blockedOf("default")).toBe("open_failed");
+      const calls = h.openCalls.length;
+      h.openThrows = false;
+      d.openConditionsChanged();
+      await d.reconcile();
+      expect(h.openCalls).toHaveLength(calls);
+      await h.advance(30_000, d);
+      expect(h.openCalls).toHaveLength(calls + 1);
+    });
+
+    it("tries a failed create again at once when the profile is edited", async () => {
+      h.openThrows = true;
+      await add("one");
+      await d.reconcile();
+      expect(await d.blockedOf("default")).toBe("open_failed");
+      h.openThrows = false;
+      h.cannotOpen = null;
+      d.openConditionsChanged({ retryFailures: true });
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect(await d.blockedOf("default")).toBeNull();
+    });
+
+    it("does not call the task failed when opening fails", async () => {
+      h.openThrows = true;
+      await add("one");
+      await d.reconcile();
+      expect(await statuses()).toEqual(["one:queued"]);
+      expect(await d.blockedOf("default")).toBe("open_failed");
+      expect((await only("one")).attempts).toBe(0);
+    });
+
+    it("says it is opening while the agent is being made", async () => {
+      h.cannotOpen = null;
+      let seen: string | null = null;
+      h.duringOpen = async () => {
+        seen = await d.blockedOf("default");
+      };
+      await add("one");
+      await d.reconcile();
+      expect(seen).toBe("opening");
+    });
+
+    it("opens one agent for two tasks that arrive together", async () => {
+      h.cannotOpen = null;
+      await Promise.all([add("one"), add("two")]);
+      await Promise.all([d.reconcile(), d.reconcile()]);
+      expect(h.openCalls).toHaveLength(1);
+      expect(h.sent.map(agentOf)).toEqual(["opened-1"]);
+    });
+
+    it("opens the agent when the daemon starts with a queued task", async () => {
+      h.cannotOpen = null;
+      await add("one");
+      const restarted = h.dispatcher(store);
+      await restarted.start();
+      expect(h.openCalls).toEqual(["default"]);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
     });
   });
 

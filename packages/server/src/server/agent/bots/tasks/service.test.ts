@@ -26,8 +26,12 @@ describe("BotTaskService", () => {
     stopWork = vi.fn(async () => undefined);
     service = new BotTaskService({
       store,
-      dispatcher: { poke: () => undefined, stopWork },
-      runtime: { findAgent: async (botId) => agents.get(botId) ?? null, withdraw },
+      dispatcher: {
+        poke: () => undefined,
+        stopWork,
+        blockedOf: async (botId) => (agents.get(botId) ? null : "no_agent"),
+      },
+      runtime: { withdraw },
       hasBot: async (botId) => agents.has(botId),
       logger,
     });
