@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "../support/fixtures";
 import {
   chooseReleaseChannel,
@@ -7,12 +9,19 @@ import {
   storedReleaseChannel,
 } from "../support/helpers/release-channel";
 
+// The app reads its version from package.json. A Beta build keeps its two links on Stable, until a
+// Stable catches up; a Stable build shows none.
+const { version } = JSON.parse(
+  readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"),
+) as { version: string };
+const LINKS_ON_STABLE = version.includes("-beta.") ? 2 : 0;
+
 const BETA_WARNING =
   "Beta builds arrive before Stable and may break. Choose Stable if you rely on Alp for everyday work.";
 
 test("choosing Beta warns first, then links to issues and changes", async ({ page }) => {
   await openDesktopUpdateSettings(page);
-  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
+  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(LINKS_ON_STABLE);
 
   await chooseReleaseChannel(page, "Beta");
 
@@ -30,7 +39,7 @@ test("choosing Beta warns first, then links to issues and changes", async ({ pag
 
   expect(await betaQuestions(page)).toHaveLength(1);
   await expect.poll(() => storedReleaseChannel(page)).toBe("stable");
-  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
+  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(LINKS_ON_STABLE);
 });
 
 test("declining the Beta warning stays on Stable", async ({ page }) => {
@@ -40,7 +49,7 @@ test("declining the Beta warning stays on Stable", async ({ page }) => {
 
   expect(await betaQuestions(page)).toEqual([BETA_WARNING]);
   expect(await storedReleaseChannel(page)).toBe("stable");
-  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
+  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(LINKS_ON_STABLE);
 });
 
 test("a stored Beta preference shows as Beta", async ({ page }) => {
