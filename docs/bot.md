@@ -26,6 +26,7 @@ The daemon keeps one profile per Bot ([data model](data-model.md#7-bot-profiles)
 - **Grants belong to one Bot.** A grant names a Bot id and the gate looks up grants by the caller's id, so one Bot's grant never approves another's request. `bot.autonomy.grant.create.request` refuses an id the daemon does not know.
 - **Only the user changes profiles.** `bot.profiles.list`, `bot.profile.create`, `bot.profile.update` and `bot.profile.delete` (each a `.request`/`.response` pair) are gated on `server_info.features.bots`. Create, update and delete need `access.manage`. No agent tool reaches them, as with grants. The CLI is `alp bot ls|add|edit|rm`.
 - **Removing a Bot** archives its live agents (and their workers through the archive cascade), revokes its grants, then drops the profile. The directory and memory stay on disk. The default Bot cannot be removed.
+- **Known edges.** A specialist agent that is created while its Bot is being removed can outlive the removal; it holds no grant, and ids are not reused while the old directory exists, but deleting that directory by hand and adding a Bot of the same name gives the id back. The name and icon edit retries when the memory file changed under it and leaves a window of a few milliseconds before the rename. Two entries of `bots.json` that reach one directory through a symlink are not caught.
 
 ## Delegation
 

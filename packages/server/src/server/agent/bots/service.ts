@@ -22,6 +22,10 @@ const PROVIDER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/u;
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export class BotRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -286,7 +290,15 @@ export class BotProfileService {
           }));
         } catch (error) {
           // Report one outcome: a failed edit changes neither the name nor the profile.
-          if (before) await writeBotIdentity(record.directory, before).catch(() => undefined);
+          if (before) {
+            try {
+              await writeBotIdentity(record.directory, before);
+            } catch (undoError) {
+              throw new BotRequestError(
+                `Saving the profile failed (${errorText(error)}) and the old name could not be restored (${errorText(undoError)}); the Bot's name was changed`,
+              );
+            }
+          }
           throw error;
         }
       }
@@ -310,9 +322,14 @@ export class BotProfileService {
         result: null,
       }));
       // A grant or an agent that was being created while the Bot was removed lands before this
-      // point or sees the Bot gone; this second pass catches the first kind.
-      await this.options.removal.revokeBotGrants(id, removedBy);
-      await this.options.removal.archiveBotAgents(id);
+      // point or sees the Bot gone; this second pass catches the first kind. The Bot is already
+      // gone, so a failure here is logged and not reported as a failed removal.
+      try {
+        await this.options.removal.revokeBotGrants(id, removedBy);
+        await this.options.removal.archiveBotAgents(id);
+      } catch (error) {
+        this.options.logger.warn({ err: error, botId: id }, "cleanup after removing a Bot failed");
+      }
     });
   }
 

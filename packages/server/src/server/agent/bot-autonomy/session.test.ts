@@ -168,4 +168,32 @@ describe("BotAutonomySession", () => {
     expect(response.payload).toMatchObject({ grant: null, error: 'No Bot with id "devops"' });
     expect(await store.list("devops")).toEqual([]);
   });
+
+  it("drops the grant when the second check of the Bot fails", async () => {
+    let calls = 0;
+    const flaky = new BotAutonomySession({
+      host: { emit: (message) => sent.push(message) },
+      store,
+      bots: {
+        has: async () => {
+          calls += 1;
+          if (calls === 2) throw new Error("registry unreadable");
+          return true;
+        },
+      },
+      localServerId: "srv_local",
+      clientId: "app-1",
+    });
+    await flaky.dispatch({
+      type: "bot.autonomy.grant.create.request",
+      requestId: "r",
+      serverId: "srv_local",
+      directory: project,
+      botId: "devops",
+    } as never);
+    expect((sent.at(-1) as { payload: { error: string | null } }).payload.error).toBe(
+      "registry unreadable",
+    );
+    expect(await store.list("devops")).toEqual([]);
+  });
 });

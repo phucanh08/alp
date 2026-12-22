@@ -112,11 +112,16 @@ export class BotAutonomySession {
         expiresInMs: msg.expiresInMs,
         createdBy: `client:${this.options.clientId}`,
       });
-      // The Bot may have been removed while the directory was checked; removal revoked its grants
-      // before this one existed, so drop it again.
-      if (this.options.bots && !(await this.options.bots.has(botId))) {
-        await store.revoke(grant.id, `client:${this.options.clientId}`);
-        throw new Error(`No Bot with id "${botId}"`);
+      // The Bot may have been removed while the directory was checked. Removal revokes again after
+      // the profile is gone, so a grant saved before then is dropped there and one saved after
+      // sees the Bot missing here. If this check itself fails, the grant is dropped too.
+      try {
+        if (this.options.bots && !(await this.options.bots.has(botId))) {
+          throw new Error(`No Bot with id "${botId}"`);
+        }
+      } catch (error) {
+        await store.revoke(grant.id, `client:${this.options.clientId}`).catch(() => undefined);
+        throw error;
       }
       this.options.host.emit({
         type: "bot.autonomy.grant.create.response",

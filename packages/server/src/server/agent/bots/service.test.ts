@@ -315,6 +315,18 @@ describe("BotProfileService", () => {
       expect(await service.list()).toMatchObject([{}, { name: "Keep", specialty: "a" }]);
     });
 
+    it("says so when the old name cannot be restored either", async () => {
+      const bot = await service.create({ name: "Keep" });
+      vi.spyOn(BotRegistry.prototype, "mutate").mockRejectedValueOnce(new Error("disk full"));
+      const identity = await import("./identity.js");
+      const write = vi.spyOn(identity, "writeBotIdentity");
+      write.mockResolvedValueOnce(undefined);
+      write.mockRejectedValueOnce(new Error("read only"));
+      const attempt = service.update({ id: bot.id, name: "Changed", specialty: "b" });
+      await expect(attempt).rejects.toThrow(/could not be restored.*name was changed/);
+      vi.restoreAllMocks();
+    });
+
     it("saves the default Bot's profile fields in bots.json on its first change", async () => {
       const updated = await service.update({ id: "default", specialty: "Everything" });
       expect(updated).toMatchObject({ id: "default", specialty: "Everything" });
@@ -353,6 +365,13 @@ describe("BotProfileService", () => {
       expect(readFileSync(join(bot.directory, ".alp/memory/MEMORY.md"), "utf8")).toContain(
         "DevOps",
       );
+    });
+
+    it("still reports success when the cleanup after the profile is gone fails", async () => {
+      const bot = await service.create({ name: "DevOps" });
+      archiveBotAgents.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("busy"));
+      await service.remove(bot.id, "client:app");
+      expect(idsOf(await service.list())).toEqual(["default"]);
     });
 
     it("never removes the default Bot and says so", async () => {
