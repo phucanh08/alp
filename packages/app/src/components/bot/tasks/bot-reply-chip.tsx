@@ -36,6 +36,6 @@ export function BotReplyChip({
   );
 }
 
-const styles = StyleSheet.create((theme) => ({
-  chip: { alignSelf: "flex-start", maxWidth: "100%", marginBottom: theme.spacing[2] },
-}));
+const styles = StyleSheet.create({
+  chip: { alignSelf: "flex-start", maxWidth: "100%" },
+});

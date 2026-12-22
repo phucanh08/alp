@@ -3,7 +3,6 @@ import {
   useComposerFullscreen,
   type ComposerEditingSession,
 } from "./editing-session";
-import { COMPOSER_PADDING_HORIZONTAL } from "@/composer/input/toolbar-rails";
 import type { ComposerTextSource } from "./text-source";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
@@ -2357,6 +2356,7 @@ function ComposerContentImpl({
         onFocusChange={handleFocusChange}
         inputWrapperStyle={inputWrapperStyle}
         attachmentSlot={attachmentTray}
+        fullscreenHeader={topSlot}
         inputMode={inputMode}
         readOnly={readOnly}
         textReplacement={textReplacement}
@@ -2412,9 +2412,7 @@ function ComposerContentImpl({
             ) : null}
             {isFullscreen ? null : stagedSwitchBannerNode}
             {!isFullscreen && sendErrorNode}
-            {topSlot ? (
-              <View style={isFullscreen ? styles.topSlotFullscreen : undefined}>{topSlot}</View>
-            ) : null}
+            {topSlot && !isFullscreen ? <View style={styles.topSlot}>{topSlot}</View> : null}
 
             <ComposerInputCap fullscreen={isFullscreen}>
               <ComposerAutocompleteBinding
@@ -2495,10 +2493,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
   inputAreaLocked: {
     opacity: 0.6,
   },
-  topSlotFullscreen: {
-    paddingHorizontal: COMPOSER_PADDING_HORIZONTAL,
-    paddingTop: theme.spacing[2],
-  },
+  topSlot: { paddingBottom: theme.spacing[2] },
   inputAreaFullscreen: {
     flex: 1,
     minHeight: 0,
