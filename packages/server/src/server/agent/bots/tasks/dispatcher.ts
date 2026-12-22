@@ -49,7 +49,7 @@ export interface BotTaskRuntime {
   /** Stops the turn that runs. */
   interrupt(agentId: string): Promise<void>;
   /** Takes a message back out of the agent's queue (it may already be gone). */
-  /** True when the message was taken back before the provider admitted it. */
+  /** True when the message is gone and the provider never admitted it. */
   withdraw(agentId: string, messageId: string): Promise<boolean>;
   /**
    * Puts the message in the agent's durable queue behind the turn that runs, without cutting it
@@ -518,12 +518,14 @@ export class BotTaskDispatcher {
     const { runtime } = this.options;
     const track = this.tracks.get(agentId);
     const now = this.options.now();
-    if (track && runtime.isTurnRunning(agentId)) {
+    // A message already taken back only waits for its task to be released.
+    const done = this.takenBack.has(key);
+    if (track && !done && runtime.isTurnRunning(agentId)) {
       // The minute counts idle time: a chat turn ahead of the message is not a stuck message.
       track.sentAt = now;
     } else if (
       track &&
-      now - track.sentAt >= UNSTARTED_MS &&
+      (done || now - track.sentAt >= UNSTARTED_MS) &&
       (await this.takeBack(task, agentId, key))
     ) {
       this.poke();

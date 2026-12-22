@@ -52,7 +52,7 @@ export interface BotTaskRuntimeDependencies {
 
 /** The daemon's agents, queue and receipts as the dispatcher sees them. */
 export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskRuntime & {
-  /** True when the message was taken back before the provider admitted it. */
+  /** True when the message is gone and the provider never admitted it. */
   withdraw(agentId: string, messageId: string): Promise<boolean>;
 } {
   return {
@@ -103,7 +103,8 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
 
     async withdraw(agentId, messageId) {
       const result = await deps.messages().withdraw(agentId, messageId);
-      return result.status === "withdrawn";
+      // `not_found` means someone else (a client) already took it back: it is gone all the same.
+      return result.status !== "already_dispatching";
     },
   };
 }
