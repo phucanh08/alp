@@ -83,14 +83,16 @@ async function fetchLatestTag(fetchText: AppUpdateFetchText): Promise<string | n
  * to the Atom feed plus the "Latest" pointer, which is not rate limited.
  */
 async function listReleaseTags(fetchText: AppUpdateFetchText): Promise<string[]> {
+  let tags: string[];
   try {
-    return await listTagsFromApi(fetchText);
+    tags = await listTagsFromApi(fetchText);
   } catch {
     const atom = await fetchText(`${RELEASES_URL}.atom`, "application/atom+xml, application/xml");
-    const latestTag = await fetchLatestTag(fetchText);
-    const tags = listReleaseTagsFromAtom(atom);
-    return latestTag ? [...tags, latestTag] : tags;
+    tags = listReleaseTagsFromAtom(atom);
   }
+  // 100 newer Android or Beta releases can still push the newest Stable out of either list.
+  const latestTag = await fetchLatestTag(fetchText);
+  return latestTag ? [...tags, latestTag] : tags;
 }
 
 /** Reads the release list and returns the release the channel installs, or throws "no published". */

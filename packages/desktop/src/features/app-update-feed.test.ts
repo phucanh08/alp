@@ -478,6 +478,17 @@ describe("checking against the release list", () => {
     expect(await check(github, "beta", "0.20.0")).toBe("error ERR_UPDATER_NO_PUBLISHED_VERSIONS");
   });
 
+  it("finds a Stable that 100 newer releases pushed out of the API list through Latest", async () => {
+    const github = new FakeGitHub();
+    github.publishDesktop("0.20.3");
+    for (let build = 1; build <= 100; build += 1) {
+      github.publishOther(`android-v0.21.0-${build}`);
+    }
+    github.latestTag = "desktop-v0.20.3";
+
+    expect(await check(github, "stable", "0.20.0")).toBe("update 0.20.3");
+  });
+
   it("resolves the installer of each platform from the selected release", async () => {
     const github = githubWithHistory();
     github.publishDesktop("0.21.1-beta.1");

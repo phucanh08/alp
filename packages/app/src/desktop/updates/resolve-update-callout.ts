@@ -74,7 +74,9 @@ function resolveCalloutPresentation(input: {
   }
   if (input.isInstalling) {
     return {
-      title: i18n.t("desktop.updates.callout.installingTitle"),
+      title: input.opensReleasePage
+        ? i18n.t("desktop.updates.callout.availableTitle")
+        : i18n.t("desktop.updates.callout.installingTitle"),
       body: input.opensReleasePage
         ? { kind: "installing", opensReleasePage: true }
         : { kind: "installing" },

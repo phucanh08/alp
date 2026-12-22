@@ -95,6 +95,7 @@ describe("resolveUpdateCalloutDescriptor", () => {
         availableUpdate: { latestVersion: "1.2.3", installMethod: "release-page" },
       }),
     );
+    expect(opening?.title).toBe("Update available");
     expect(opening?.body).toEqual({ kind: "installing", opensReleasePage: true });
     expect(opening?.actions[1]).toMatchObject({ label: "Opening...", disabled: true });
   });
