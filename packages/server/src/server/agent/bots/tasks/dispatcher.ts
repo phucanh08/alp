@@ -14,7 +14,7 @@ import type { BotTaskStore, StoredBotTask } from "./store.js";
 /** What the dispatcher needs from the daemon. Tests give it fakes. */
 export interface BotTaskRuntime {
   /**
-   * The agent a Bot's tasks go to: its newest live agent without a parent, or null. Archived
+   * The agent a Bot's tasks go to: its oldest live agent without a parent (as the app picks it), or null. Archived
    * agents do not count, so after `/clear` the Bot has none until the next chat opens one.
    */
   findAgent(botId: string): Promise<string | null>;
@@ -124,12 +124,15 @@ export class BotTaskDispatcher {
     this.poke();
   }
 
+  /** A turn started: an end seen before it belongs to an earlier turn. */
+  turnStarted(agentId: string): void {
+    this.ended.delete(agentId);
+  }
+
   /** A message reached its agent. Only task messages matter here. */
-  async delivered(agentId: string, messageId: string): Promise<void> {
+  async delivered(_agentId: string, messageId: string): Promise<void> {
     const parsed = parseTaskMessageId(messageId);
     if (!parsed) return;
-    // An end that happened before this delivery belongs to an earlier turn.
-    this.ended.delete(agentId);
     await this.options.store.markDelivered(parsed.taskId, {
       attempts: parsed.attempts,
       nudge: parsed.nudge,

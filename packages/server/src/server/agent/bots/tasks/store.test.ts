@@ -251,6 +251,40 @@ describe("BotTaskStore", () => {
     });
   });
 
+  describe("a report from an attempt or agent that is over", () => {
+    it("cannot end the attempt that runs now after the task was cancelled and run again", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "agent-1");
+      await s.markDelivered(one.id, { attempts: 1, nudge: false });
+      await s.cancel(one.id);
+      await s.requeue(one.id);
+      await s.claimNext("default", "agent-1");
+      await expect(
+        s.report(
+          "default",
+          one.id,
+          { status: "done", text: "late" },
+          { agentId: "agent-1", attempt: 1 },
+        ),
+      ).rejects.toThrow(/attempt 2, not 1/);
+      expect((await s.get(one.id))?.status).toBe("running");
+      expect(
+        (await s.report("default", one.id, { status: "done" }, { agentId: "agent-1", attempt: 2 }))
+          .status,
+      ).toBe("done");
+    });
+
+    it("refuses a report from an agent the task was not given to", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "agent-1");
+      await expect(
+        s.report("default", one.id, { status: "done" }, { agentId: "agent-2" }),
+      ).rejects.toThrow(/another agent/);
+    });
+  });
+
   describe("the user's side", () => {
     it("edits a queued, waiting or failed task but not a running or done one", async () => {
       const s = store();

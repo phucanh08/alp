@@ -260,10 +260,22 @@ describe("BotTaskDispatcher", () => {
       expect(h.ids()).toEqual(["bot-task:t1:1"]);
       expect((await only("one")).status).toBe("running");
 
-      // The task message is delivered after that chat turn: the end before it does not count.
+      // The task message starts the next turn: the end before it does not count.
+      d.turnStarted("agent-1");
       await d.delivered("agent-1", "bot-task:t1:1");
       await h.advance(60_000, d);
       expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("still reminds a Bot whose turn ended before the daemon recorded the delivery", async () => {
+      await add("one");
+      await d.reconcile();
+      // The turn is done by the time the delivery is recorded.
+      await endTurn("agent-1", { kind: "completed" });
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await d.reconcile();
+      await h.advance(3000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
     });
 
     it("does not remind a Bot because a user chat turn runs while its worker works", async () => {

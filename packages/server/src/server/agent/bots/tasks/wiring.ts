@@ -89,7 +89,9 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
               case "agent_stream": {
                 if (!isBotAgent(event.agentId)) return;
                 const turn = event.event;
-                if (turn.type === "turn_completed") {
+                if (turn.type === "turn_started") {
+                  dispatcher.turnStarted(event.agentId);
+                } else if (turn.type === "turn_completed") {
                   dispatcher.turnEnded(event.agentId, { kind: "completed" });
                 } else if (turn.type === "turn_canceled") {
                   dispatcher.turnEnded(event.agentId, { kind: "canceled" });

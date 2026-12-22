@@ -21,6 +21,7 @@ export interface RegisterBotTaskToolsOptions {
   ) => void;
   /** The calling agent, or null for a caller that is not an agent. */
   resolveCaller: () => {
+    id?: string;
     metadata?: Record<string, unknown> | undefined;
     labels?: Record<string, string> | undefined;
   } | null;
@@ -40,7 +41,9 @@ function textResult(text: string, structuredContent: Record<string, unknown>): A
  * the user's, through `bot.task.*` ([docs/bot-tasks.md]).
  */
 export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void {
-  const withBot = async <T>(run: (botId: string, service: BotTaskService) => Promise<T>) => {
+  const withBot = async <T>(
+    run: (botId: string, service: BotTaskService, agentId: string | undefined) => Promise<T>,
+  ) => {
     const caller = options.resolveCaller();
     const botId = caller ? botIdOf(caller.metadata) : null;
     // Only the Bot's own agent: a worker (it has a parent) or any other agent is refused, even one
@@ -51,7 +54,7 @@ export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void
     const service = options.service();
     if (!service) throw new AlpToolInputError("This daemon does not keep Bot tasks.");
     try {
-      return await run(botId, service);
+      return await run(botId, service, caller.id);
     } catch (error) {
       if (error instanceof BotTaskError) throw new AlpToolInputError(error.message);
       throw error;
@@ -119,6 +122,11 @@ export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void
       inputSchema: {
         taskId: z.string().min(1).describe("The task id from the message that gave you the task."),
         status: z.enum(["done", "failed", "waiting_user"]),
+        attempt: z
+          .number()
+          .int()
+          .optional()
+          .describe("The attempt number from the message that gave you the task."),
         text: z
           .string()
           .optional()
@@ -126,13 +134,23 @@ export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void
       },
       outputSchema: { taskId: z.string(), status: z.string() },
     },
-    async (input: { taskId: string; status: "done" | "failed" | "waiting_user"; text?: string }) =>
-      withBot(async (botId, service) => {
+    async (input: {
+      taskId: string;
+      status: "done" | "failed" | "waiting_user";
+      attempt?: number;
+      text?: string;
+    }) =>
+      withBot(async (botId, service, agentId) => {
         const report =
           input.status === "done"
             ? { status: "done" as const, text: input.text }
             : { status: input.status, text: input.text ?? "" };
-        const task = await service.report(botId, input.taskId, report);
+        const task = await service.report(
+          botId,
+          input.taskId,
+          report,
+          agentId === undefined ? undefined : { agentId, attempt: input.attempt },
+        );
         return textResult(`Task #${task.number} is now ${task.status}.`, {
           taskId: task.id,
           status: task.status,

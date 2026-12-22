@@ -27,7 +27,7 @@ A task has a `#N` that rises by one per Bot and is never reused, even after old 
 | report waiting, done, failed on its own running task |      no       |        yes         | yes (stopped, failed turn) |
 | read the list                                        |      yes      | its own tasks only |                            |
 
-The Bot has no path to `replies`, to another Bot's task or to a task that is not running: `BotTaskStore.report` takes a Bot id, a task id and a status, and writes only the task's own `question`, `result` or `error`. The tools answer only to a Bot's own agent: tagged for a Bot with a valid id and no `paseo.parent-agent-id` label. A worker of the Bot, a plain agent and a specialist with a broken id are refused. They are preapproved for the Bot (`BOT_TASK_TOOLS` in `bot-tool-policy.ts`), so a report never prompts.
+The Bot has no path to `replies`, to another Bot's task or to a task that is not running: `BotTaskStore.report` takes a Bot id, a task id and a status, and writes only the task's own `question`, `result` or `error`. The tools answer only to a Bot's own agent: tagged for a Bot with a valid id and no `paseo.parent-agent-id` label. A worker of the Bot, a plain agent and a specialist with a broken id are refused. A report must come from the agent the task was given to and may carry the `attempt` from the task message: a report for an attempt that is over (the task was cancelled and run again) is refused, so it cannot end the new attempt. They are preapproved for the Bot (`BOT_TASK_TOOLS` in `bot-tool-policy.ts`), so a report never prompts.
 
 Permissions: reading is `workspace.read`; every change is `["workspace.write", "hub.execute"]`, what sending an agent a prompt takes, because a task is a prompt the daemon sends to the Bot. `access.manage` stays for profiles and grants: tasks are daily work, not security configuration.
 
@@ -37,7 +37,7 @@ The limit is in the store, not only in the dispatcher. `claimNext` refuses while
 
 ## Hand-over
 
-`BotTaskDispatcher` (`dispatcher.ts`) reacts to what happens to the agents and the queue. For each Bot with work it finds the Bot's agent (the newest non-archived agent tagged for the Bot with no parent, read from agent storage so an idle agent that is not loaded still counts), claims the next task and sends one message.
+`BotTaskDispatcher` (`dispatcher.ts`) reacts to what happens to the agents and the queue. For each Bot with work it finds the Bot's agent (the oldest non-archived agent tagged for the Bot with no parent, as the app's Bot screen picks it, so a stray second agent never takes the Bot over; read from agent storage so an idle agent that is not loaded still counts), claims the next task and sends one message.
 
 - **Queued behind the turn.** The message goes into the agent's durable queue with the default behavior, not steer or interrupt, and `unarchive: false`. A user chat in progress is never cut short, and an archived Bot stays archived.
 - **Message ids.** `bot-task:<taskId>:<attempt>` for the task, `bot-task-nudge:<taskId>:<attempt>` for the reminder. The send goes through `MessageReceipts.accept`, so a retry or a restart finds the receipt and does not hand the task over twice.
@@ -51,7 +51,7 @@ A task is `running` until the Bot reports. After the task message is delivered, 
 
 - **A turn ends and the Bot is idle** (no turn, permission, awaited worker, counted background work, planned wakeup or queued message, for 3 seconds): the daemon sends one reminder. After the reminder is delivered and a turn ends the same way, the task goes to `waiting_user` with "Bot dừng mà chưa báo kết quả" and the Bot gets its next task.
 - **A Bot that hands work to a worker and ends its turn** is not idle: `getAgentWaitingOn` counts the worker, so nothing is sent. The worker's finish notice starts a new turn, and the rule applies to the end of that one.
-- **A turn before the delivery does not count.** The end of the user's own chat turn, while the task message still waits behind it, is cleared when the task is delivered.
+- **A turn before the task does not count.** The end of the user's own chat turn, while the task message still waits behind it, is cleared when the next turn starts. A turn that ends before the daemon has recorded the delivery still counts.
 - **A failed turn** sets `failed` with the provider's error, unless the failure is a usage limit that lifts by itself.
 - **A turn the user stopped** sets `waiting_user` ("Lượt làm việc bị dừng trước khi bot báo kết quả") without a reminder.
 - **Cancelling** a running task takes back its message if the Bot has not received it. A turn already working is not stopped; its late report is refused.
@@ -79,6 +79,8 @@ The CLI is `alp bot task ls|add|edit|cancel|first|retry|reply`. A task is its `#
 
 ## Known edges
 
+- `alp bot task add` and `reply` write as the user. The CLI reaches the daemon over the owner's local connection, so an agent that can run shell commands as the user can use them too, as it can with any other command of the CLI. Grants differ: the CLI cannot create one. `reply` stays because trying the queue from a terminal needs it; an agent's shell access is already the user's shell authority.
+- Tasks of a removed Bot cannot be changed, answered or run again; they stay as a record.
 - Cancelling a task the Bot is already working on does not stop its turn.
 - The worker flow (a Bot ending its turn while its worker runs) relies on `getAgentWaitingOn`; it is covered by unit tests with fakes and not by a real worker.
 - A task from another agent (`createdBy.kind: "agent"`) is stored and told to the Bot as such, but nothing creates one yet: that is the Main-to-Bot hand-off, not built.

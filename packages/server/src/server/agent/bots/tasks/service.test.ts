@@ -95,6 +95,17 @@ describe("BotTaskService", () => {
     ).rejects.toThrow(BotTaskError);
   });
 
+  it("does not change, answer or run again a task of a Bot that is gone", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    await store.report("default", one.id, { status: "waiting_user", text: "q" });
+    agents.delete("default");
+    await expect(service.reply(one.id, "r", "ok")).rejects.toThrow(/no longer exists/);
+    await expect(service.update(one.id, { title: "x" })).rejects.toThrow(/no longer exists/);
+    await expect(service.requeue(one.id)).rejects.toThrow(/no longer exists/);
+    await expect(service.makeFirst(one.id)).rejects.toThrow(/no longer exists/);
+  });
+
   it("ends a removed Bot's unfinished tasks", async () => {
     await service.create({ botId: "default", title: "a", createdBy: user });
     expect(await service.cancelOpenForBot("default")).toBe(1);

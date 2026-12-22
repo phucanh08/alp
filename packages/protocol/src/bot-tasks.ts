@@ -58,6 +58,7 @@ export type BotTask = z.infer<typeof BotTaskSchema>;
  */
 export const BotTaskQueueSchema = z.object({
   botId: z.string(),
-  blocked: z.enum(["no_agent"]).nullable(),
+  // "no_agent" today; a string so a reason added later still parses on an older client.
+  blocked: z.string().nullable(),
 });
 export type BotTaskQueue = z.infer<typeof BotTaskQueueSchema>;

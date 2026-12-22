@@ -67,7 +67,7 @@ describe("isTopLevelBotAgent", () => {
 
 describe("Bot task runtime", () => {
   describe("finding a Bot's agent", () => {
-    it("takes the newest agent of that Bot, and only its own", async () => {
+    it("takes the oldest agent of that Bot, as the app does, and only its own", async () => {
       const { runtime } = setup([
         bot("old", "2026-01-01T00:00:00Z"),
         bot("new", "2026-02-01T00:00:00Z"),
@@ -75,7 +75,7 @@ describe("Bot task runtime", () => {
         bot("worker", "2026-04-01T00:00:00Z", "default", { "paseo.parent-agent-id": "new" }),
         { id: "plain", createdAt: "2026-05-01T00:00:00Z", metadata: {}, labels: {} },
       ]);
-      expect(await runtime.findAgent("default")).toBe("new");
+      expect(await runtime.findAgent("default")).toBe("old");
       expect(await runtime.findAgent("devops")).toBe("other");
       expect(await runtime.findAgent("missing")).toBeNull();
     });

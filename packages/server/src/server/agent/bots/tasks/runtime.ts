@@ -36,7 +36,8 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
       const records = (await deps.agentStorage.listActive()).filter(
         (record) => botIdOf(record.metadata) === botId && isTopLevelBotAgent(record),
       );
-      records.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      // The oldest, as the app's Bot screen picks it: a stray second agent never takes the Bot over.
+      records.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
       return records[0]?.id ?? null;
     },
 

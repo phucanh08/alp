@@ -13,7 +13,11 @@ const user = { kind: "user" } as const;
 const titlesOf = (result: AlpToolResult): string[] =>
   (result.structuredContent as { tasks: Array<{ title: string }> }).tasks.map((t) => t.title);
 
-type Caller = { metadata?: Record<string, unknown>; labels?: Record<string, string> } | null;
+type Caller = {
+  id?: string;
+  metadata?: Record<string, unknown>;
+  labels?: Record<string, string>;
+} | null;
 const DEFAULT: Caller = { metadata: { "alp.bot": "personal-assistant" }, labels: {} };
 const DEVOPS: Caller = {
   metadata: { "alp.bot": "specialist", "alp.bot-id": "devops" },
@@ -110,6 +114,24 @@ describe("Bot task tools", () => {
         call("report_bot_task", { taskId: hers.id, status: "done", text: "hijack" }),
       ).rejects.toThrow(/no task/);
       expect((await store.get(hers.id))?.status).toBe("running");
+    });
+  });
+
+  describe("a report is for the attempt and the agent that were given the task", () => {
+    it("refuses an old attempt and another agent of the same Bot", async () => {
+      caller = { ...DEFAULT, id: "agent-1" } as Caller;
+      const one = await add("one");
+      await store.claimNext("default", "agent-1");
+      await expect(
+        call("report_bot_task", { taskId: one.id, status: "done", attempt: 5 }),
+      ).rejects.toThrow(/attempt 1, not 5/);
+      caller = { ...DEFAULT, id: "agent-2" } as Caller;
+      await expect(call("report_bot_task", { taskId: one.id, status: "done" })).rejects.toThrow(
+        /another agent/,
+      );
+      caller = { ...DEFAULT, id: "agent-1" } as Caller;
+      await call("report_bot_task", { taskId: one.id, status: "done", attempt: 1 });
+      expect((await store.get(one.id))?.status).toBe("done");
     });
   });
 

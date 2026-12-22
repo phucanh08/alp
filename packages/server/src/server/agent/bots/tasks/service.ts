@@ -64,7 +64,16 @@ export class BotTaskService {
     return this.deps.store.create(input);
   }
 
-  update(id: string, changes: { title?: string; description?: string }): Promise<BotTask> {
+  /** A task of a Bot that is gone cannot be changed: it stays as the record it became. */
+  private async requireBot(id: string): Promise<void> {
+    const task = await this.deps.store.get(id);
+    if (task && !(await this.deps.hasBot(task.botId))) {
+      throw new BotTaskError(`Bot "${task.botId}" no longer exists`);
+    }
+  }
+
+  async update(id: string, changes: { title?: string; description?: string }): Promise<BotTask> {
+    await this.requireBot(id);
     return this.deps.store.edit(id, changes);
   }
 
@@ -81,21 +90,29 @@ export class BotTaskService {
     return task;
   }
 
-  makeFirst(id: string): Promise<BotTask> {
+  async makeFirst(id: string): Promise<BotTask> {
+    await this.requireBot(id);
     return this.deps.store.makeFirst(id);
   }
 
-  requeue(id: string): Promise<BotTask> {
+  async requeue(id: string): Promise<BotTask> {
+    await this.requireBot(id);
     return this.deps.store.requeue(id);
   }
 
-  reply(id: string, replyId: string, text: string): Promise<BotTask> {
+  async reply(id: string, replyId: string, text: string): Promise<BotTask> {
+    await this.requireBot(id);
     return this.deps.store.reply(id, replyId, text);
   }
 
   /** A Bot's report on its own running task. */
-  report(botId: string, id: string, report: BotTaskReport): Promise<BotTask> {
-    return this.deps.store.report(botId, id, report);
+  report(
+    botId: string,
+    id: string,
+    report: BotTaskReport,
+    from?: { agentId: string; attempt?: number },
+  ): Promise<BotTask> {
+    return this.deps.store.report(botId, id, report, from);
   }
 
   /** The Bot is removed: its unfinished tasks are cancelled. */

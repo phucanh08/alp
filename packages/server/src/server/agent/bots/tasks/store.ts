@@ -458,7 +458,12 @@ export class BotTaskStore {
    * What the Bot may say about its own running task: wait for the user, done, or failed. A Bot
    * can only reach this for a task of its own that is running; it has no way to write an answer.
    */
-  async report(botId: string, id: string, report: BotTaskReport): Promise<BotTask> {
+  async report(
+    botId: string,
+    id: string,
+    report: BotTaskReport,
+    from?: { agentId: string; attempt?: number },
+  ): Promise<BotTask> {
     const text =
       report.status === "done"
         ? textOrThrow(report.text ?? "", "result", { required: false })
@@ -470,6 +475,16 @@ export class BotTaskStore {
       if (!task) throw new BotTaskError(`This Bot has no task ${id}`);
       if (task.status !== "running") {
         throw new BotTaskError(`Task #${task.number} is ${task.status}, not running`);
+      }
+      // A report from an agent or an attempt that is over (the task was cancelled and run again,
+      // or moved to another agent) must not end the attempt that runs now.
+      if (from && task.run && task.run.agentId !== from.agentId) {
+        throw new BotTaskError(`Task #${task.number} was given to another agent`);
+      }
+      if (from?.attempt !== undefined && from.attempt !== task.attempts) {
+        throw new BotTaskError(
+          `Task #${task.number} is on attempt ${task.attempts}, not ${from.attempt}`,
+        );
       }
       settleRunning(task, report.status, text, this.now());
       return toBotTask(task);
