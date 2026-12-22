@@ -670,7 +670,11 @@ function moveToHeadOfQueue(file: TasksFile, task: StoredBotTask): void {
 }
 
 function pruneFinished(file: TasksFile, botId: string, max: number): void {
-  const finished = file.tasks.filter((task) => task.botId === botId && FINISHED.has(task.status));
+  // A result still on its way to the Main that gave the task is kept until it has arrived.
+  const finished = file.tasks.filter(
+    (task) =>
+      task.botId === botId && FINISHED.has(task.status) && task.resultDelivery?.state !== "pending",
+  );
   const excess = finished.length - max;
   if (excess <= 0) return;
   const drop = new Set(finished.slice(0, excess));

@@ -598,6 +598,22 @@ describe("BotTaskStore", () => {
       expect((await s.list())[0]?.status).toBe("done");
     });
 
+    it("keeps a result that has not arrived when old finished tasks are dropped", async () => {
+      const s = new BotTaskStore({ alpHome, maxFinishedPerBot: 1, newId: () => `task-${ids++}` });
+      await givenByMain(s, "a");
+      const first = await finish(s, { status: "done", text: "ok" });
+      await add(s, "b");
+      await finish(s, { status: "done", text: "ok" });
+      await add(s, "c");
+      await finish(s, { status: "done", text: "ok" });
+      // `a` is the oldest finished task but its result is pending, so it stays.
+      expect((await s.getStored(first))?.resultDelivery?.state).toBe("pending");
+      await s.settleResult(first, 1, "delivered");
+      await add(s, "d");
+      await finish(s, { status: "done", text: "ok" });
+      expect(await s.getStored(first)).toBeNull();
+    });
+
     it("does not put the delivery on the wire", async () => {
       const s = store();
       await givenByMain(s, "a");

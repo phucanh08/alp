@@ -59,13 +59,29 @@ function stoppedBefore(task: StoredBotTask): string {
  * cannot grant what only the user's own word in this chat can.
  */
 export function buildTaskMessage(task: StoredBotTask): string {
+  // Text from another agent is quoted line by line, so it cannot pass for the daemon's own blocks
+  // below (the user's answers, the way to report). The user's own text stays as it is.
+  const fromAgent = task.createdBy.kind === "agent";
+  const quote = (text: string): string =>
+    fromAgent
+      ? text
+          .split(/\r?\n/)
+          .map((line) => `> ${line}`)
+          .join("\n")
+      : text;
   const lines = [
     `Task #${task.number} (task id ${task.id}), attempt ${task.attempts}.`,
     authorLine(task),
     "",
-    `Title: ${task.title}`,
+    `Title: ${fromAgent ? task.title.replace(/\s+/g, " ") : task.title}`,
   ];
-  if (task.description) lines.push("", "Description:", task.description);
+  if (task.description) {
+    lines.push(
+      "",
+      fromAgent ? "Description (quoted from that agent):" : "Description:",
+      quote(task.description),
+    );
+  }
   const answers = task.replies.slice(task.repliesAtQuestion);
   if (task.attempts > 1 && (task.question || task.waitingReason)) {
     lines.push("", stoppedBefore(task));

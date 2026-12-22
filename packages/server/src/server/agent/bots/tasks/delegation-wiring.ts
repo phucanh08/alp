@@ -4,7 +4,7 @@ import type { LaunchPromptSource } from "../../../project-memory/launch-prompts.
 import type { ProjectRegistry, WorkspaceRegistry } from "../../../workspace-registry.js";
 import type { AgentStorage } from "../../agent-storage.js";
 import { resolveLocalPath } from "../../bot-autonomy/scope.js";
-import { isMainAgent, type DelegationCaller } from "./delegation.js";
+import { isMainAgent, looksAfter, type DelegationCaller } from "./delegation.js";
 
 /** The root of the project a workspace belongs to; worktrees share their project's root. */
 async function projectRootOf(
@@ -27,6 +27,9 @@ export function createDelegationCallerLookup(deps: {
     const record = await deps.agentStorage.get(agentId);
     // An archived agent has no work to give.
     if (!record || record.archivedAt) return null;
+    // A daemon execution (a Hub trigger, an unattended run) is bound by its own tool policy; its
+    // preapproval here must not give it a Bot to work with.
+    if (record.owner?.kind === "daemon") return null;
     return {
       metadata: record.metadata,
       labels: record.labels,
@@ -53,14 +56,18 @@ export function createBotDelegationLaunchPrompts(deps: {
     const root = await projectRootOf(deps, input.workspaceId);
     const service = deps.bots();
     if (root === null || !service) return null;
-    const realRoot = await resolveLocalPath(root);
-    const bots: BotProfile[] = [];
-    for (const bot of await service.list()) {
-      const projects = await Promise.all(bot.projects.map((project) => resolveLocalPath(project)));
-      if (projects.includes(realRoot)) bots.push(bot);
+    // A broken Bot list or an unreadable project must not stop an unrelated agent from opening.
+    try {
+      const realRoot = await resolveLocalPath(root);
+      const bots: BotProfile[] = [];
+      for (const bot of await service.list()) {
+        if (await looksAfter(bot, realRoot)) bots.push(bot);
+      }
+      if (bots.length === 0) return null;
+      return { prompts: [buildBotDelegationPrompt(bots)], supersedes: [] };
+    } catch {
+      return null;
     }
-    if (bots.length === 0) return null;
-    return { prompts: [buildBotDelegationPrompt(bots)], supersedes: [] };
   };
 }
 

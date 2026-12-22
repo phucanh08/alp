@@ -254,8 +254,10 @@ describe("a Main giving a Bot a task on a real daemon", () => {
     expect(resultsSeen).toEqual([]);
 
     await client.close();
-    releaseMain?.();
     await daemon.close();
+    // Only now does the old Main's held turn end; nothing reached it before the restart.
+    releaseMain?.();
+    expect(resultsSeen).toEqual([]);
     holdMain = null;
     await startDaemon();
     await expect.poll(() => resultsSeen.length, { timeout: 60_000 }).toBe(1);

@@ -56,6 +56,15 @@ export function isMainAgent(agent: {
   return !isBotAgentMetadata(agent.metadata) && !agent.labels?.[PARENT_AGENT_LABEL];
 }
 
+/** Whether the Bot looks after the project at `realRoot`. A project that cannot be resolved is skipped. */
+export async function looksAfter(bot: BotProfile, realRoot: string): Promise<boolean> {
+  for (const project of bot.projects) {
+    const real = await resolveLocalPath(project).catch(() => null);
+    if (real === realRoot) return true;
+  }
+  return false;
+}
+
 /**
  * What a Main may do with Bot tasks: see the Bots of its project, give them tasks, see what it
  * gave and cancel it. The daemon decides who the Main is and which project it is in; the tools and
@@ -81,8 +90,7 @@ export class BotDelegation {
     const bots = await this.deps.bots.list();
     const matches: BotProfile[] = [];
     for (const bot of bots) {
-      const projects = await Promise.all(bot.projects.map((project) => resolveLocalPath(project)));
-      if (projects.includes(root)) matches.push(bot);
+      if (await looksAfter(bot, root)) matches.push(bot);
     }
     return matches;
   }

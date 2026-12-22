@@ -129,7 +129,7 @@ describe("BotTaskResultNotifier", () => {
     expect(await settled(id)).toBe("delivered");
   });
 
-  it("sends a pending result once after a restart, and not again when the queue holds it", async () => {
+  it("asks again with the same id after a restart, so the receipt and the queue make it one message", async () => {
     await give("a");
     await finish("default", { status: "done", text: "ok" });
     await notifier.reconcile();
