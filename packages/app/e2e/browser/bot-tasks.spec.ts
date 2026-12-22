@@ -397,10 +397,14 @@ test.describe("Bot tasks", () => {
     await page.getByTestId("bot-task-press-3").click();
     await expect(page.getByTestId("bot-reply-chip")).toBeVisible();
 
-    // The Bot is mid-turn: the composer still offers Stop, and the answer is not queued.
-    await expect(page.getByRole("button", { name: /stop|interrupt/i }).first()).toBeVisible({
-      timeout: 30_000,
-    });
+    // The Bot is mid-turn: the composer still offers Stop. Pressing it stops the turn and sends
+    // no answer, and the chip stays.
+    const stop = page.getByRole("button", { name: "Stop agent", exact: true });
+    await expect(stop).toBeVisible({ timeout: 30_000 });
+    await stop.click();
+    await expect(stop).toHaveCount(0, { timeout: 30_000 });
+    expect(await replyTextsOf(e2eWorkerClient, bot.id, 3)).toEqual([]);
+    await expect(page.getByTestId("bot-reply-chip")).toBeVisible();
 
     await page.getByRole("textbox").last().fill("line one\nline two\nline three\nline four");
     const fullscreen = page.getByRole("button", { name: "Fullscreen", exact: true });

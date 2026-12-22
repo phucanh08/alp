@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   client: {
     listBotTasks: vi.fn(),
     createBotTask: vi.fn(),
+    updateBotTask: vi.fn(),
     on: vi.fn(() => () => {}),
     subscribeConnectionStatus: vi.fn((listener: (state: { status: string }) => void) => {
       listener({ status: "connected" });
@@ -105,7 +106,7 @@ describe("adding a task twice after a lost answer", () => {
       queues: [],
     });
     const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await actions.add({ ...input, previouslySeen: new Set(["old"]) });
+    await actions.add({ ...input, retry: { seen: new Set(["old"]), drafts: [input] } });
     expect(mocks.client.createBotTask).not.toHaveBeenCalled();
   });
 
@@ -115,7 +116,7 @@ describe("adding a task twice after a lost answer", () => {
     mocks.client.listBotTasks.mockResolvedValue({ tasks: [task("old")], queues: [] });
     mocks.client.createBotTask.mockResolvedValue(task("new", { title: "New job", number: 2 }));
     const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await actions.add({ ...input, previouslySeen: new Set(["old"]) });
+    await actions.add({ ...input, retry: { seen: new Set(["old"]), drafts: [input] } });
     expect(mocks.client.createBotTask).toHaveBeenCalledTimes(1);
   });
 
@@ -124,10 +125,33 @@ describe("adding a task twice after a lost answer", () => {
     seedHost({ botTasks: true });
     mocks.client.listBotTasks.mockRejectedValue(new Error("offline"));
     const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await expect(actions.add({ ...input, previouslySeen: new Set() })).rejects.toBeInstanceOf(
-      BotTaskAddUnverifiedError,
-    );
+    await expect(
+      actions.add({ ...input, retry: { seen: new Set(), drafts: [input] } }),
+    ).rejects.toBeInstanceOf(BotTaskAddUnverifiedError);
     expect(mocks.client.createBotTask).not.toHaveBeenCalled();
+  });
+
+  it("edits the saved task to the new words when the user changed them before retrying", async () => {
+    seedHost({ botTasks: true });
+    useBotTaskStore.getState().setList("s1", [task("old")], []);
+    mocks.client.listBotTasks.mockResolvedValue({
+      tasks: [task("old"), task("new", { title: "New job", number: 2 })],
+      queues: [],
+    });
+    mocks.client.updateBotTask.mockResolvedValue(task("new", { title: "New job v2", number: 2 }));
+    const actions = renderHook(() => useBotTaskActions("s1")).result.current;
+    await actions.add({
+      botId: "devops",
+      title: "New job v2",
+      description: "",
+      retry: { seen: new Set(["old"]), drafts: [input, { title: "New job v2", description: "" }] },
+    });
+    expect(mocks.client.createBotTask).not.toHaveBeenCalled();
+    expect(mocks.client.updateBotTask).toHaveBeenCalledWith({
+      id: "new",
+      title: "New job v2",
+      description: "",
+    });
   });
 
   it("creates it straight away on a first try", async () => {

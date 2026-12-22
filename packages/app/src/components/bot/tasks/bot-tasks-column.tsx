@@ -201,25 +201,29 @@ export function BotTaskSheets({
   );
   const closeForm = useCallback(() => setForm({ kind: "closed" }), [setForm]);
   const closeDetail = useCallback(() => setDetailId(null), [setDetailId]);
-  // The ids the Bot had when this add was first tried, so a retry can tell if it was saved.
-  const seenBeforeAdd = useRef<ReadonlySet<string> | null>(null);
-  const tasksRef = useRef(controller.tasks);
-  tasksRef.current = controller.tasks;
+  // An add that failed, kept here and not in the form: closing the form and typing the task again
+  // is still a retry. It holds the ids the Bot had before the first try and each draft tried.
+  const addAttempt = useRef<{
+    seen: ReadonlySet<string>;
+    drafts: { title: string; description: string }[];
+  } | null>(null);
   const handleSubmitForm = useCallback(
-    async (draft: BotTaskDraft, attempt: { retry: boolean }) => {
+    async (draft: BotTaskDraft) => {
       if (form.kind === "edit") {
         await actions.edit({ id: form.task.id, ...draft });
         return;
       }
-      if (!attempt.retry || !seenBeforeAdd.current) {
-        seenBeforeAdd.current = new Set(tasksRef.current.map((task) => task.id));
-      }
+      // Without a list there is nothing to tell a first try from a retry by: read it first.
+      const previous = addAttempt.current;
+      const attempt = previous ?? { seen: await actions.listedIds(), drafts: [] };
+      attempt.drafts.push(draft);
+      addAttempt.current = attempt;
       await actions.add({
         botId,
         ...draft,
-        previouslySeen: attempt.retry ? seenBeforeAdd.current : undefined,
+        retry: previous ? { seen: attempt.seen, drafts: attempt.drafts } : undefined,
       });
-      seenBeforeAdd.current = null;
+      addAttempt.current = null;
     },
     [actions, botId, form],
   );

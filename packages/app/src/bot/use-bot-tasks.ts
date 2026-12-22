@@ -83,16 +83,22 @@ export class BotTaskAddUnverifiedError extends Error {
 }
 
 export interface BotTaskActions {
+  /** The ids of the Bot's tasks, read fresh; throws `BotTaskAddUnverifiedError` if they cannot be. */
+  listedIds: () => Promise<Set<string>>;
   /**
-   * Adds a task. On a retry of an add that failed, pass `previouslySeen`, the ids the Bot had
-   * before the first try: the list is read first, and a task that is new and the same as this one
-   * is the first try having been saved, so nothing is created twice.
+   * Adds a task. On a retry of an add that failed, pass `retry`: the ids the Bot had before the
+   * first try and every draft tried since. The list is read first. A task that is new and matches
+   * a draft already tried is that try having been saved, so nothing is created twice; if the user
+   * has changed the words since, that task is edited to the new words instead.
    */
   add: (input: {
     botId: string;
     title: string;
     description: string;
-    previouslySeen?: ReadonlySet<string>;
+    retry?: {
+      seen: ReadonlySet<string>;
+      drafts: readonly { title: string; description: string }[];
+    };
   }) => Promise<void>;
   edit: (input: { id: string; title: string; description: string }) => Promise<void>;
   moveFirst: (id: string) => Promise<void>;
@@ -130,6 +136,15 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
       if (!current) throw new Error("Host offline");
       return current as unknown as ActionClient;
     };
+    const readFreshTasks = async (): Promise<readonly BotTask[]> => {
+      if (!serverId) throw new BotTaskAddUnverifiedError();
+      const current = getHostRuntimeStore().getClient(serverId);
+      if (!current) throw new Error("Host offline");
+      await refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
+      const entry = useBotTaskStore.getState().byHost[serverId];
+      if (!entry || entry.status !== "ready") throw new BotTaskAddUnverifiedError();
+      return entry.tasks;
+    };
     const apply = (task: BotTask) => {
       if (!serverId) return;
       useBotTaskStore.getState().upsertTask(serverId, task);
@@ -138,22 +153,25 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
       if (current) void refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
     };
     return {
-      add: async ({ botId, title, description, previouslySeen }) => {
-        if (previouslySeen && serverId) {
-          const current = getHostRuntimeStore().getClient(serverId);
-          if (!current) throw new Error("Host offline");
-          await refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
-          const entry = useBotTaskStore.getState().byHost[serverId];
-          if (!entry || entry.status !== "ready") throw new BotTaskAddUnverifiedError();
-          const saved = entry.tasks.some(
+      listedIds: async () => new Set((await readFreshTasks()).map((task) => task.id)),
+      add: async ({ botId, title, description, retry }) => {
+        if (retry) {
+          const listed = await readFreshTasks();
+          const saved = listed.find(
             (task) =>
               task.botId === botId &&
               task.createdBy.kind === "user" &&
-              !previouslySeen.has(task.id) &&
-              task.title === title &&
-              task.description === description,
+              !retry.seen.has(task.id) &&
+              retry.drafts.some(
+                (draft) => draft.title === task.title && draft.description === task.description,
+              ),
           );
-          if (saved) return;
+          if (saved) {
+            if (saved.title !== title || saved.description !== description) {
+              apply(await client().updateBotTask({ id: saved.id, title, description }));
+            }
+            return;
+          }
         }
         apply(await client().createBotTask({ botId, title, description }));
       },

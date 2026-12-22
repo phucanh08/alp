@@ -3,6 +3,7 @@ import {
   useComposerFullscreen,
   type ComposerEditingSession,
 } from "./editing-session";
+import { COMPOSER_PADDING_HORIZONTAL } from "@/composer/input/toolbar-rails";
 import type { ComposerTextSource } from "./text-source";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
@@ -2234,7 +2235,9 @@ function ComposerContentImpl({
 
   // Focusing the composer on a touch screen raises the on-screen keyboard over the conversation.
   const messageInputAutoFocus = autoFocus && isDesktopWebBreakpoint && hasFinePointer;
-  const submitLoadingPressHandler = isAgentRunning ? handleCancelAgent : undefined;
+  // A caller-owned send (an answer to a task) never doubles as the stop button while it is sent.
+  const submitLoadingPressHandler =
+    isAgentRunning && !bypassAgentQueue ? handleCancelAgent : undefined;
   const displayError = externalError || sendError || failedStartupSettings?.errorMessage;
   const sendErrorNode = useMemo(
     () =>
@@ -2409,7 +2412,9 @@ function ComposerContentImpl({
             ) : null}
             {isFullscreen ? null : stagedSwitchBannerNode}
             {!isFullscreen && sendErrorNode}
-            {topSlot}
+            {topSlot ? (
+              <View style={isFullscreen ? styles.topSlotFullscreen : undefined}>{topSlot}</View>
+            ) : null}
 
             <ComposerInputCap fullscreen={isFullscreen}>
               <ComposerAutocompleteBinding
@@ -2489,6 +2494,10 @@ const styles = StyleSheet.create((theme: Theme) => ({
   },
   inputAreaLocked: {
     opacity: 0.6,
+  },
+  topSlotFullscreen: {
+    paddingHorizontal: COMPOSER_PADDING_HORIZONTAL,
+    paddingTop: theme.spacing[2],
   },
   inputAreaFullscreen: {
     flex: 1,

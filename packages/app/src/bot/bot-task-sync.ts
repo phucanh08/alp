@@ -91,7 +91,8 @@ function startSync(serverId: string, client: BotTaskSyncClient): () => void {
   // daemon sends it as a subscribed event, read the list again on a short interval. Remove with
   // the interval once `bot.tasks.update` reaches the client.
   const timer = setInterval(() => {
-    if (wasConnected) void refreshBotTasks(serverId, client);
+    // A read still out is not asked again: a slow one would otherwise never end.
+    if (wasConnected && !inFlight.has(serverId)) void refreshBotTasks(serverId, client);
   }, BOT_TASK_POLL_MS);
   return () => {
     clearInterval(timer);

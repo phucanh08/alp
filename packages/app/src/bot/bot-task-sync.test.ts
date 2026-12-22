@@ -170,6 +170,33 @@ describe("while the daemon's push does not arrive", () => {
   });
 });
 
+function slowFailingRead(): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    setTimeout(() => reject(new Error("timed out")), BOT_TASK_POLL_MS + 1000);
+  });
+}
+
+describe("a read slower than the poll", () => {
+  it("ends, and shows its failure, instead of being asked again every tick", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const client = new FakeClient();
+      client.list.mockImplementation(slowFailingRead);
+      const release = acquireBotTaskSync("s1", client);
+      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 3);
+      expect(entry().status).toBe("failed");
+      expect(entry().error).toBe("timed out");
+      expect(client.list.mock.calls.length).toBeLessThanOrEqual(3);
+      release();
+      // Let a read still out end, so it does not hold the host's slot for the next test.
+      await vi.advanceTimersByTimeAsync(BOT_TASK_POLL_MS * 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("refreshBotTasks", () => {
   it("does not put back an older list over an update that arrived while it was out", async () => {
     const client = new FakeClient();

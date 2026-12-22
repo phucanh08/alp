@@ -39,8 +39,7 @@ export function BotTaskFormSheet({
   copy: BotTasksCopy;
   target: BotTaskFormTarget | null;
   onClose: () => void;
-  /** `retry` is true when an earlier try of this same form failed. */
-  onSubmit: (draft: BotTaskDraft, attempt: { retry: boolean }) => Promise<void>;
+  onSubmit: (draft: BotTaskDraft) => Promise<void>;
 }): ReactElement {
   const [draft, setDraft] = useState<BotTaskDraft>(() => ({
     title: target?.title ?? "",
@@ -50,7 +49,6 @@ export function BotTaskFormSheet({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const pendingRef = useRef(false);
-  const failedBeforeRef = useRef(false);
   const titleRef = useRef<EditingTextInputHandle>(null);
 
   const errors = validateBotTaskDraft(draft);
@@ -66,6 +64,11 @@ export function BotTaskFormSheet({
     [],
   );
 
+  // While a save is out, closing would leave it to finish under whatever opens next.
+  const requestClose = useCallback(() => {
+    if (!pendingRef.current) onClose();
+  }, [onClose]);
+
   const submit = useCallback(async () => {
     if (pendingRef.current) return;
     setTouched(true);
@@ -74,10 +77,9 @@ export function BotTaskFormSheet({
     setPending(true);
     setFailure(null);
     try {
-      await onSubmit(normalizeBotTaskDraft(draft), { retry: failedBeforeRef.current });
+      await onSubmit(normalizeBotTaskDraft(draft));
       onClose();
     } catch (error) {
-      failedBeforeRef.current = true;
       setFailure(
         error instanceof BotTaskAddUnverifiedError
           ? copy.form.unverified
@@ -107,7 +109,12 @@ export function BotTaskFormSheet({
   const footer = useMemo(
     () => (
       <View style={styles.footer}>
-        <Button variant="secondary" onPress={onClose} testID="bot-task-form-cancel">
+        <Button
+          variant="secondary"
+          onPress={requestClose}
+          disabled={pending}
+          testID="bot-task-form-cancel"
+        >
           {copy.form.cancel}
         </Button>
         <Button
@@ -120,13 +127,13 @@ export function BotTaskFormSheet({
         </Button>
       </View>
     ),
-    [changed, copy.form, handleSubmit, onClose, pending, target, touched, valid],
+    [changed, copy.form, handleSubmit, pending, requestClose, target, touched, valid],
   );
 
   return (
     <AdaptiveModalSheet
       visible
-      onClose={onClose}
+      onClose={requestClose}
       header={header}
       footer={footer}
       testID="bot-task-form"
