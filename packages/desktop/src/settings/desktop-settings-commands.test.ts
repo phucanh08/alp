@@ -8,11 +8,11 @@ function createStoreMock(): DesktopSettingsStore {
     get: vi.fn(async () => DEFAULT_DESKTOP_SETTINGS),
     patch: vi.fn(async () => ({
       ...DEFAULT_DESKTOP_SETTINGS,
-      releaseChannel: "nightly",
+      releaseChannel: "beta",
     })),
     migrateLegacyRendererSettings: vi.fn(async () => ({
       ...DEFAULT_DESKTOP_SETTINGS,
-      releaseChannel: "nightly",
+      releaseChannel: "beta",
       daemon: {
         manageBuiltInDaemon: false,
         keepRunningAfterQuit: true,
@@ -33,7 +33,7 @@ describe("desktop-settings-commands", () => {
       }),
     ).resolves.toEqual({
       ...DEFAULT_DESKTOP_SETTINGS,
-      releaseChannel: "nightly",
+      releaseChannel: "beta",
     });
 
     expect(store.get).toHaveBeenCalledTimes(1);
@@ -47,20 +47,20 @@ describe("desktop-settings-commands", () => {
     const handlers = createDesktopSettingsCommandHandlers({ settingsStore: store });
 
     const result = await handlers.migrate_legacy_desktop_settings({
-      releaseChannel: "nightly",
+      releaseChannel: "beta",
       manageBuiltInDaemon: false,
     });
 
     expect(result).toEqual({
       ...DEFAULT_DESKTOP_SETTINGS,
-      releaseChannel: "nightly",
+      releaseChannel: "beta",
       daemon: {
         manageBuiltInDaemon: false,
         keepRunningAfterQuit: true,
       },
     });
     expect(store.migrateLegacyRendererSettings).toHaveBeenCalledWith({
-      releaseChannel: "nightly",
+      releaseChannel: "beta",
       manageBuiltInDaemon: false,
     });
   });

@@ -28,6 +28,8 @@ export interface DesktopAppUpdaterSnapshot {
   lastCheckedAt: number | null;
   isChecking: boolean;
   isInstalling: boolean;
+  /** The last check said updates open a release page instead of installing (macOS). */
+  installsFromReleasePage: boolean;
 }
 
 export interface DesktopAppUpdaterPort {
@@ -74,6 +76,7 @@ interface InternalState {
   installMessage: string | null;
   lastCheckedAt: number | null;
   isInstalling: boolean;
+  installsFromReleasePage: boolean;
   requestVersion: number;
 }
 
@@ -85,6 +88,7 @@ const INITIAL_STATE: InternalState = {
   installMessage: null,
   lastCheckedAt: null,
   isInstalling: false,
+  installsFromReleasePage: false,
   requestVersion: 0,
 };
 
@@ -98,6 +102,7 @@ function buildSnapshot(state: InternalState): DesktopAppUpdaterSnapshot {
     lastCheckedAt: state.lastCheckedAt,
     isChecking: state.status === "checking",
     isInstalling: state.status === "installing" || state.isInstalling,
+    installsFromReleasePage: state.installsFromReleasePage,
   };
 }
 
@@ -173,6 +178,14 @@ function formatAvailableStatusText(input: {
     availableUpdate?.hasUpdate === true && availableUpdate.readyToInstall === false;
   if (availableUpdate?.latestVersion) {
     const version = formatVersion(availableUpdate.latestVersion);
+    if (availableUpdate.installMethod === "release-page") {
+      return i18n.t(
+        time !== undefined
+          ? "desktop.updates.status.releasePageAvailableWithVersionAndLastChecked"
+          : "desktop.updates.status.releasePageAvailableWithVersion",
+        { version, time },
+      );
+    }
     if (isDownloadRequired) {
       return i18n.t(
         time !== undefined
@@ -317,6 +330,7 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
       }
 
       const nextLastCheckedAt = intent === "manual" ? deps.now() : state.lastCheckedAt;
+      const installsFromReleasePage = result.installMethod === "release-page";
       if (result.errorMessage) {
         if (silent && !result.hasUpdate) {
           console.warn("[DesktopUpdater] Silent update check failed", result.errorMessage);
@@ -331,6 +345,7 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
           errorMessage: result.errorMessage,
           installMessage: null,
           lastCheckedAt: nextLastCheckedAt,
+          installsFromReleasePage,
         });
         return result;
       }
@@ -345,6 +360,7 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
         errorMessage: null,
         installMessage: null,
         lastCheckedAt: nextLastCheckedAt,
+        installsFromReleasePage,
       });
 
       return result;
@@ -394,6 +410,18 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
           status: "error",
           downloadProgress: null,
           errorMessage: result.errorMessage,
+          installMessage: null,
+          lastCheckedAt: nextLastCheckedAt,
+          isInstalling: false,
+        });
+        return result;
+      }
+      if (result.openedReleasePage) {
+        // The update is still waiting: the user downloads it from the page that just opened.
+        commit({
+          ...state,
+          status: "available",
+          downloadProgress: null,
           installMessage: null,
           lastCheckedAt: nextLastCheckedAt,
           isInstalling: false,

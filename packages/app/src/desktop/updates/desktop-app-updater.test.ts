@@ -43,9 +43,9 @@ describe("desktop app updater — check", () => {
     const { updater, port } = createUpdater();
     port.nextCheckResult(buildFakeCheckResult());
 
-    await updater.checkForUpdates({ releaseChannel: "nightly" });
+    await updater.checkForUpdates({ releaseChannel: "beta" });
 
-    expect(port.recordedChecks).toEqual([{ releaseChannel: "nightly", intent: "manual" }]);
+    expect(port.recordedChecks).toEqual([{ releaseChannel: "beta", intent: "manual" }]);
   });
 
   it("forwards automatic check intent independently from silent UI state", async () => {
@@ -348,9 +348,9 @@ describe("desktop app updater — install", () => {
     const { updater, port } = createUpdater();
     port.nextInstallResult(buildFakeInstallResult({ installed: true }));
 
-    await updater.installUpdate({ releaseChannel: "nightly" });
+    await updater.installUpdate({ releaseChannel: "beta" });
 
-    expect(port.recordedInstalls).toEqual([{ releaseChannel: "nightly" }]);
+    expect(port.recordedInstalls).toEqual([{ releaseChannel: "beta" }]);
   });
 
   it("moves to 'installed' when the install reports installation succeeded", async () => {
@@ -365,6 +365,33 @@ describe("desktop app updater — install", () => {
       status: "installed",
       installMessage: "Restart to finish",
       isInstalling: false,
+    });
+  });
+
+  it("keeps the update available after the release page opens, without installing", async () => {
+    const { updater, port } = createUpdater();
+    port.nextCheckResult(
+      buildFakeCheckResult({
+        installMethod: "release-page",
+        hasUpdate: true,
+        downloading: false,
+        latestVersion: "0.24.0",
+      }),
+    );
+    await updater.checkForUpdates({ releaseChannel: "stable" });
+    expect(updater.getSnapshot()).toMatchObject({
+      status: "available",
+      installsFromReleasePage: true,
+    });
+
+    port.nextInstallResult(buildFakeInstallResult({ installed: false, openedReleasePage: true }));
+    await updater.installUpdate({ releaseChannel: "stable" });
+
+    expect(updater.getSnapshot()).toMatchObject({
+      status: "available",
+      isInstalling: false,
+      errorMessage: null,
+      availableUpdate: { latestVersion: "0.24.0", installMethod: "release-page" },
     });
   });
 
@@ -520,6 +547,25 @@ describe("formatStatusText", () => {
         formatLastCheckedAt,
       }),
     ).toBe("Update ready: v1.2.3. Last checked at time-42.");
+  });
+
+  it("tells a release-page update to be downloaded from the release page", () => {
+    expect(
+      formatStatusText({
+        status: "available",
+        availableUpdate: buildFakeCheckResult({
+          installMethod: "release-page",
+          hasUpdate: true,
+          latestVersion: "0.24.0",
+        }),
+        installMessage: null,
+        lastCheckedAt: 42,
+        formatVersion,
+        formatLastCheckedAt,
+      }),
+    ).toBe(
+      "Update available: v0.24.0. Download it from the release page. Last checked at time-42.",
+    );
   });
 
   it("falls back to a generic 'available' message when no version is reported", () => {

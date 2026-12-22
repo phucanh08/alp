@@ -92,8 +92,8 @@ interface DesktopDaemonLogs {
 function parseReleaseChannel(
   args: Record<string, unknown> | undefined,
 ): AppReleaseChannel | undefined {
-  if (args?.releaseChannel === "nightly") {
-    return "nightly";
+  if (args?.releaseChannel === "beta" || args?.releaseChannel === "nightly") {
+    return "beta";
   }
   if (args?.releaseChannel === "stable") {
     return "stable";

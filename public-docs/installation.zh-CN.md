@@ -68,7 +68,7 @@ Alp 通过两个发布通道分发：**稳定版**（默认）和 **Nightly**。
 
 | 平台    | 获取 Nightly 的方式                                                                                                                                                                                                                                                                |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 桌面端  | 打开 **设置 → 关于**，在 **发布通道** 下选择 **Nightly** 并确认。                                                                                                                                                                                                                  |
+| 桌面端  | 不适用。Alp 桌面端提供 **稳定版** 和 **Beta** 通道：打开 **设置 → 关于**，在 **发布通道** 下选择 **Beta** 并确认。Beta 构建来自 [Alp 发布页](https://github.com/phucanh08/alp/releases)。在 macOS 上，**更新** 会打开该页面，请自行下载新版本并替换 Alp。                          |
 | CLI     | 运行 `npm install -g @alp/cli@nightly`。直接运行 `npm install -g @alp/cli` 会保持在稳定版。                                                                                                                                                                                        |
 | Android | 从 [paseo.sh/download?channel=nightly](https://paseo.sh/download?channel=nightly) 下载 Nightly APK。它会作为 **Alp Nightly**（`sh.paseo.nightly`）与稳定版 **Alp**（`sh.paseo`）并行安装。                                                                                         |
 | iOS     | 加入 [Alp Beta TestFlight 群组](https://testflight.apple.com/join/Y5HpSQjJ)。TestFlight 构建会直接覆盖 App Store 版 Alp，并以 `0.999.0` 版本号加每日构建号（例如 `2026121501`）显示。可在 **设置 → 关于** 或 TestFlight 的 **测试内容**（What to Test）中查看确切的 Nightly 版本。 |
@@ -89,7 +89,7 @@ App Store 和 Google Play 仅提供稳定版构建。TestFlight 群组会同时�
 
 ### 切换回稳定版 {#going-back-to-stable}
 
-- **桌面端**：在 **设置 → 关于** 的 **发布通道** 下选择 **稳定版**。此后不再接收 Nightly 构建。自动更新不会降级，因此当前 Nightly 会保留到有更新的稳定版发布为止。如需立即切换，请从 [paseo.sh/download](https://paseo.sh/download) 安装稳定版。
+- **桌面端**：在 **设置 → 关于** 的 **发布通道** 下选择 **稳定版**。此后不再接收 Beta 构建。更新不会降级，因此当前 Beta 会保留到有更新的稳定版发布为止。如需立即切换，请从 [Alp 发布页](https://github.com/phucanh08/alp/releases) 安装稳定版。
 - **CLI**：运行 `npm install -g @alp/cli@latest`。即使稳定版版本号低于当前 Nightly，npm 也会安装稳定版。
 - **Android**：由于两个应用分开安装，你可以随时继续使用稳定版 **Alp** 或卸载 **Alp Nightly**。
 - **iOS**：从 App Store 重新安装 **Alp**，即可立即将 TestFlight 构建替换为稳定版。

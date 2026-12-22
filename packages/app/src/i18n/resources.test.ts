@@ -383,7 +383,7 @@ describe("translation resources", () => {
         "panels.file.filePanels.option",
         "providerCatalog.types.acp",
         "providerUsage.timing.resetsAtWeekday",
-        "settings.about.releaseChannel.nightly",
+        "settings.about.releaseChannel.beta",
         "settings.appearance.theme.options.claude",
         "settings.appearance.theme.options.ghostty",
         "settings.appearance.theme.options.midnight",

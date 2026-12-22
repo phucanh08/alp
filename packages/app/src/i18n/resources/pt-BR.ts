@@ -1838,6 +1838,10 @@ export const ptBR: TranslationResources = {
         downloadAvailableWithVersion: "Atualização disponível: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "Atualização disponível: {{version}}. Última verificação às {{time}}.",
+        releasePageAvailableWithVersion:
+          "Atualização disponível: {{version}}. Baixe-a na página da versão.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "Atualização disponível: {{version}}. Baixe-a na página da versão. Última verificação às {{time}}.",
         downloadAvailable: "Há uma atualização do app disponível.",
         downloadAvailableWithLastChecked:
           "Há uma atualização do app disponível. Última verificação às {{time}}.",
@@ -3226,22 +3230,24 @@ export const ptBR: TranslationResources = {
       versionDiffers: "A versão é diferente da deste dispositivo",
       releaseChannel: {
         label: "Canal de lançamento",
-        description: "Builds Nightly ficam disponíveis nos dias em que a main muda",
-        nightlyDescription: "Gerado a partir da main nos dias em que ela muda. Algo pode quebrar.",
-        leavingNightly: "Esta Nightly continua instalada até a Stable alcançá-la",
+        description: "Stable recebe versões testadas. Beta recebe antes as compilações iniciais.",
+        betaDescription: "Compilações iniciais da página de versões do Alp. Algo pode quebrar.",
+        leavingBeta: "Esta Beta continua instalada até a Stable alcançá-la",
         stable: "Stable",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "Relatar um problema",
         viewChanges: "Ver mudanças",
-        confirmTitle: "Mudar para Nightly?",
+        confirmTitle: "Mudar para Beta?",
         confirmMessage:
-          "Uma nova Nightly é gerada a partir da main nos dias em que ela muda. Algo pode quebrar. Escolha Stable se você depende do Alp no trabalho do dia a dia.",
-        confirmLabel: "Usar Nightly",
+          "As compilações Beta chegam antes da Stable e podem quebrar. Escolha Stable se você depende do Alp no trabalho do dia a dia.",
+        confirmLabel: "Usar Beta",
       },
       autoUpdate: {
         label: "Atualizações automáticas",
         options: {
           automatic: "Auto",
+          automaticReleasePage:
+            "Verificar atualizações em segundo plano. No macOS, baixe-as na página de versões do GitHub",
           notify: "Notificar",
           off: "Desativado",
         },
@@ -3268,6 +3274,12 @@ export const ptBR: TranslationResources = {
         installing: "Instalando...",
         check: "Verificar",
         checking: "Verificando...",
+        openReleasePage: "Abrir página de download",
+        openingReleasePage: "Abrindo...",
+        releasePageTitle: "Abrir a página de download",
+        releasePageMessage:
+          "O Alp não instala atualizações no macOS. Isso abre a página da versão no navegador. Baixe a nova versão lá e substitua o Alp em Aplicativos.",
+        releasePageConfirm: "Abrir página",
         alertTitle: "Erro",
         alertMessage: "Não foi possível abrir o diálogo de confirmação da atualização.",
       },

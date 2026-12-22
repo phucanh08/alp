@@ -1844,6 +1844,10 @@ export const ru: TranslationResources = {
         downloadAvailableWithVersion: "Доступно обновление: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "Доступно обновление: {{version}}. Последняя проверка: {{time}}.",
+        releasePageAvailableWithVersion:
+          "Доступно обновление: {{version}}. Скачайте его со страницы релиза.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "Доступно обновление: {{version}}. Скачайте его со страницы релиза. Последняя проверка: {{time}}.",
         downloadAvailable: "Доступно обновление приложения.",
         downloadAvailableWithLastChecked:
           "Доступно обновление приложения. Последняя проверка: {{time}}.",
@@ -3282,22 +3286,24 @@ export const ru: TranslationResources = {
       versionDiffers: "Версия отличается от версии на этом устройстве",
       releaseChannel: {
         label: "Канал выпуска",
-        description: "Сборки Nightly выходят в дни, когда меняется main",
-        nightlyDescription: "Собирается из main в дни, когда он меняется. Что-то может сломаться.",
-        leavingNightly: "Эта сборка Nightly останется, пока стабильный канал её не догонит",
+        description: "Stable получает проверенные релизы. Beta получает ранние сборки первой",
+        betaDescription: "Ранние сборки со страницы релизов Alp. Что-то может сломаться.",
+        leavingBeta: "Эта сборка Beta останется, пока стабильный канал её не догонит",
         stable: "Стабильный",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "Сообщить о проблеме",
         viewChanges: "Посмотреть изменения",
-        confirmTitle: "Переключиться на Nightly?",
+        confirmTitle: "Переключиться на Beta?",
         confirmMessage:
-          "Новая сборка Nightly собирается из main в дни, когда он меняется. Что-то может сломаться. Выберите стабильный канал, если вы используете Alp в повседневной работе.",
-        confirmLabel: "Использовать Nightly",
+          "Сборки Beta выходят раньше Stable и могут ломаться. Выберите стабильный канал, если вы используете Alp в повседневной работе.",
+        confirmLabel: "Использовать Beta",
       },
       autoUpdate: {
         label: "Автообновления",
         options: {
           automatic: "Авто",
+          automaticReleasePage:
+            "Проверять обновления в фоне. В macOS скачивайте их со страницы релизов GitHub",
           notify: "Уведомлять",
           off: "Выкл.",
         },
@@ -3324,6 +3330,12 @@ export const ru: TranslationResources = {
         installing: "Установка...",
         check: "Проверить",
         checking: "Проверка...",
+        openReleasePage: "Открыть страницу загрузки",
+        openingReleasePage: "Открываем...",
+        releasePageTitle: "Открыть страницу загрузки",
+        releasePageMessage:
+          "Alp не устанавливает обновления в macOS. Страница релиза откроется в браузере. Скачайте там новую версию и замените Alp в папке «Программы».",
+        releasePageConfirm: "Открыть страницу",
         alertTitle: "Ошибка",
         alertMessage: "Не удалось открыть диалог подтверждения обновления.",
       },

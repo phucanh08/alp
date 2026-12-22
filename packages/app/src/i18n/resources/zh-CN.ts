@@ -1809,6 +1809,9 @@ export const zhCN: TranslationResources = {
         downloadAvailableWithVersion: "有可用更新：{{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "有可用更新：{{version}}。上次检查时间：{{time}}。",
+        releasePageAvailableWithVersion: "有可用更新：{{version}}。请从发布页下载。",
+        releasePageAvailableWithVersionAndLastChecked:
+          "有可用更新：{{version}}。请从发布页下载。上次检查时间：{{time}}。",
         downloadAvailable: "有 app 更新可用。",
         downloadAvailableWithLastChecked: "有 app 更新可用。上次检查时间：{{time}}。",
         availableWithVersion: "更新已就绪：{{version}}",
@@ -3192,22 +3195,23 @@ export const zhCN: TranslationResources = {
       versionDiffers: "版本与此设备不同",
       releaseChannel: {
         label: "发布通道",
-        description: "main 有更改的日子会发布 Nightly 构建",
-        nightlyDescription: "在 main 有更改的日子构建，可能会出问题。",
-        leavingNightly: "在 Stable 追上之前，当前 Nightly 会保持安装",
+        description: "Stable 获得经过测试的发布，Beta 会先获得早期构建",
+        betaDescription: "来自 Alp 发布页的早期构建，可能会出问题。",
+        leavingBeta: "在 Stable 追上之前，当前 Beta 会保持安装",
         stable: "稳定版",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "报告问题",
         viewChanges: "查看更改",
-        confirmTitle: "切换到 Nightly？",
+        confirmTitle: "切换到 Beta？",
         confirmMessage:
-          "main 有更改的日子会构建新的 Nightly，可能会出问题。如果你日常工作依赖 Alp，请选择 Stable。",
-        confirmLabel: "使用 Nightly",
+          "Beta 构建早于 Stable 提供，可能会出问题。如果你日常工作依赖 Alp，请选择 Stable。",
+        confirmLabel: "使用 Beta",
       },
       autoUpdate: {
         label: "自动更新",
         options: {
           automatic: "自动",
+          automaticReleasePage: "在后台检查更新。在 macOS 上，请从 GitHub 发布页下载",
           notify: "仅通知",
           off: "关闭",
         },
@@ -3234,6 +3238,12 @@ export const zhCN: TranslationResources = {
         installing: "正在安装...",
         check: "检查",
         checking: "正在检查...",
+        openReleasePage: "打开下载页面",
+        openingReleasePage: "正在打开...",
+        releasePageTitle: "打开下载页面",
+        releasePageMessage:
+          "Alp 在 macOS 上不会自行安装更新。这会在浏览器中打开发布页。请在那里下载新版本，并替换“应用程序”中的 Alp。",
+        releasePageConfirm: "打开页面",
         alertTitle: "错误",
         alertMessage: "无法打开更新确认对话框。",
       },

@@ -275,6 +275,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Verify updater manifests against the build output
+        if: env.ALP_DESKTOP_RELEASE == 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_dir="${DESKTOP_PACKAGE_PATH}/release"
+          node scripts/desktop-release-manifests.mjs verify \
+            --version "$RELEASE_VERSION" --assets "$release_dir" "$release_dir/${RELEASE_CHANNEL}-mac.yml"
+
       - name: Generate desktop checksums
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         run: node scripts/release-checksums.mjs "${{ env.DESKTOP_PACKAGE_PATH }}/release" "SHA256SUMS-desktop-macos-${{ matrix.electron_arch }}.txt"
@@ -317,7 +326,7 @@ jobs:
           retention-days: 7
 
       - name: Upload manifest artifact
-        if: env.ALP_DESKTOP_RELEASE != 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mac-manifest-${{ matrix.electron_arch }}
@@ -428,6 +437,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Verify updater manifests against the build output
+        if: env.ALP_DESKTOP_RELEASE == 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_dir="${DESKTOP_PACKAGE_PATH}/release"
+          node scripts/desktop-release-manifests.mjs verify \
+            --version "$RELEASE_VERSION" --assets "$release_dir" "$release_dir/${RELEASE_CHANNEL}-linux.yml"
+
       - name: Generate desktop checksums
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         run: node scripts/release-checksums.mjs "${{ env.DESKTOP_PACKAGE_PATH }}/release" "SHA256SUMS-desktop-linux.txt"
@@ -466,7 +484,7 @@ jobs:
           retention-days: 7
 
       - name: Upload manifest artifact
-        if: env.ALP_DESKTOP_RELEASE != 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-manifest
@@ -574,6 +592,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Verify updater manifests against the build output
+        if: env.ALP_DESKTOP_RELEASE == 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_dir="${DESKTOP_PACKAGE_PATH}/release"
+          node scripts/desktop-release-manifests.mjs verify \
+            --version "$RELEASE_VERSION" --assets "$release_dir" "$release_dir/${RELEASE_CHANNEL}.yml"
+
       - name: Generate desktop checksums
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         run: node scripts/release-checksums.mjs "${{ env.DESKTOP_PACKAGE_PATH }}/release" "SHA256SUMS-desktop-windows.txt"
@@ -612,7 +639,7 @@ jobs:
           retention-days: 7
 
       - name: Upload manifest artifact
-        if: env.ALP_DESKTOP_RELEASE != 'true' && env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
+        if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-manifest
@@ -789,10 +816,36 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          sparse-checkout: scripts
+          sparse-checkout: |
+            package.json
+            package-lock.json
+            scripts
           ref: ${{ env.CHECKOUT_REF }}
 
-      - name: Verify installers and publish the GitHub Release
+      - name: Resolve release metadata
+        run: node scripts/emit-release-env.mjs --source-tag "$SOURCE_TAG" >> "$GITHUB_ENV"
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@boudra"
+
+      - name: Install JS dependencies
+        run: node scripts/npm-retry.mjs ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download updater manifests
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: "*-manifest*"
+          path: release-manifests
+
+      - name: Verify installers, upload updater manifests and publish the GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -820,6 +873,28 @@ jobs:
               exit 1
             fi
           done
+
+          # The app finds updates only through these manifests, so a release without them is
+          # never published. Every file they name must already be an asset of this draft.
+          gh release view "$release_lookup" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | "\(.name)\t\(.size)"' > release-assets.tsv
+          node scripts/desktop-release-manifests.mjs assemble \
+            --tag "$SOURCE_TAG" --out release-manifests/final \
+            --mac-arm64 "release-manifests/mac-manifest-arm64/${RELEASE_CHANNEL}-mac.yml" \
+            --mac-x64 "release-manifests/mac-manifest-x64/${RELEASE_CHANNEL}-mac.yml" \
+            --linux "release-manifests/linux-manifest/${RELEASE_CHANNEL}-linux.yml" \
+            --windows "release-manifests/windows-manifest/${RELEASE_CHANNEL}.yml" \
+            --release-assets release-assets.tsv
+          gh release upload "$release_lookup" release-manifests/final/*.yml --clobber --repo "$GITHUB_REPOSITORY"
+
+          assets="$(gh release view "$release_lookup" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for manifest in "${RELEASE_CHANNEL}-mac.yml" "${RELEASE_CHANNEL}-linux.yml" "${RELEASE_CHANNEL}.yml"; do
+            if ! grep -Fxq "$manifest" <<< "$assets"; then
+              echo "::error::Updater manifest $manifest is not on the release; it stays a draft"
+              exit 1
+            fi
+          done
+
           release_args=(--latest)
           if [[ "$version" == *-beta.* ]]; then
             release_args=(--prerelease --latest=false)

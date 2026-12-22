@@ -1861,6 +1861,10 @@ export const fr: TranslationResources = {
         downloadAvailableWithVersion: "Mise à jour disponible : {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "Mise à jour disponible : {{version}}. Dernière vérification à {{time}}.",
+        releasePageAvailableWithVersion:
+          "Mise à jour disponible : {{version}}. Téléchargez-la depuis la page de la version.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "Mise à jour disponible : {{version}}. Téléchargez-la depuis la page de la version. Dernière vérification à {{time}}.",
         downloadAvailable: "Une mise à jour de l’application est disponible.",
         downloadAvailableWithLastChecked:
           "Une mise à jour de l’application est disponible. Dernière vérification à {{time}}.",
@@ -3306,23 +3310,25 @@ export const fr: TranslationResources = {
       versionDiffers: "Version différente de celle de cet appareil",
       releaseChannel: {
         label: "Canal de publication",
-        description: "Des builds Nightly sont disponibles les jours où main change",
-        nightlyDescription:
-          "Compilée depuis main les jours où elle change. Des choses peuvent casser.",
-        leavingNightly: "Cette Nightly reste installée jusqu'à ce que Stable la rattrape",
+        description: "Stable reçoit les versions testées. Beta reçoit d'abord les builds précoces.",
+        betaDescription:
+          "Builds précoces de la page des versions d'Alp. Des choses peuvent casser.",
+        leavingBeta: "Cette Beta reste installée jusqu'à ce que Stable la rattrape",
         stable: "Stable",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "Signaler un problème",
         viewChanges: "Voir les modifications",
-        confirmTitle: "Passer à Nightly ?",
+        confirmTitle: "Passer à Beta ?",
         confirmMessage:
-          "Une nouvelle Nightly est compilée depuis main les jours où elle change. Des choses peuvent casser. Choisissez Stable si vous comptez sur Alp au quotidien.",
-        confirmLabel: "Utiliser Nightly",
+          "Les builds Beta arrivent avant Stable et peuvent casser. Choisissez Stable si vous comptez sur Alp au quotidien.",
+        confirmLabel: "Utiliser Beta",
       },
       autoUpdate: {
         label: "Mises à jour automatiques",
         options: {
           automatic: "Auto",
+          automaticReleasePage:
+            "Vérifier les mises à jour en arrière-plan. Sur macOS, téléchargez-les depuis la page des versions GitHub",
           notify: "Notifier",
           off: "Désactivé",
         },
@@ -3349,6 +3355,12 @@ export const fr: TranslationResources = {
         installing: "Installation…",
         check: "Vérifier",
         checking: "Vérification…",
+        openReleasePage: "Ouvrir la page de téléchargement",
+        openingReleasePage: "Ouverture…",
+        releasePageTitle: "Ouvrir la page de téléchargement",
+        releasePageMessage:
+          "Alp n'installe pas les mises à jour sur macOS. Cela ouvre la page de la version dans votre navigateur. Téléchargez-y la nouvelle version et remplacez Alp dans Applications.",
+        releasePageConfirm: "Ouvrir la page",
         alertTitle: "Erreur",
         alertMessage: "Impossible d’ouvrir la boîte de dialogue de confirmation de mise à jour.",
       },

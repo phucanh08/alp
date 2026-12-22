@@ -172,7 +172,8 @@ function parseDesktopSettings(raw: unknown): DesktopSettings {
   const daemon = isRecord(record.daemon) ? record.daemon : {};
 
   return {
-    releaseChannel: record.releaseChannel === "nightly" ? "nightly" : "stable",
+    releaseChannel:
+      record.releaseChannel === "beta" || record.releaseChannel === "nightly" ? "beta" : "stable",
     updates: {
       mode: parseUpdateMode(updates.mode),
     },

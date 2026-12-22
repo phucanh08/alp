@@ -35,9 +35,14 @@ extraResources:
     to: app-dist
   - from: assets/editor-targets
     to: editor-target-icons
-# alp: no publish target. Auto-update is off so this build never updates itself to a Alp release,
-# and electron-builder does not infer the upstream GitHub repo from package.json.
-publish: null
+# Alp publishes desktop releases to its own GitHub repo. Builds always run with --publish never
+# (releases are uploaded by hand or by desktop-release.yml); this block makes electron-builder write
+# app-update.yml and the latest*/beta* update manifests, and pins the repo so it is never inferred
+# from package.json. The channel comes from the version: X.Y.Z-beta.N writes beta*.yml.
+publish:
+  provider: github
+  owner: phucanh08
+  repo: alp
 mac:
   artifactName: "Alp-${version}-${arch}.${ext}"
   minimumSystemVersion: "13.0.0"

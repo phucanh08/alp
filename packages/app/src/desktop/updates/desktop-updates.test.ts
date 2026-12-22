@@ -114,41 +114,42 @@ describe("desktop-updates helpers", () => {
   it("builds the direct Apple Silicon DMG URL from a version", async () => {
     const { buildMacAppleSiliconDownloadUrl } = await loadModuleForPlatform("web");
 
-    expect(buildMacAppleSiliconDownloadUrl("v0.1.64")).toBe(
-      "https://github.com/getpaseo/paseo/releases/download/v0.1.64/Paseo-0.1.64-arm64.dmg",
+    expect(buildMacAppleSiliconDownloadUrl("v0.20.3")).toBe(
+      "https://github.com/phucanh08/alp/releases/download/desktop-v0.20.3/Alp-0.20.3-arm64.dmg",
+    );
+    expect(buildMacAppleSiliconDownloadUrl("0.23.0-beta.1")).toBe(
+      "https://github.com/phucanh08/alp/releases/download/desktop-v0.23.0-beta.1/Alp-0.23.0-beta.1-arm64.dmg",
     );
     expect(buildMacAppleSiliconDownloadUrl(null)).toBeNull();
   });
 
-  it("leaves a Nightly's Apple Silicon download to the download page", async () => {
+  it("leaves an unknown version's Apple Silicon download to the download page", async () => {
     const { buildMacAppleSiliconDownloadUrl } = await loadModuleForPlatform("web");
 
-    // Older Nightly releases are pruned, so send Nightlies to the download page.
     expect(buildMacAppleSiliconDownloadUrl("0.21.4-nightly.20261214.1")).toBeNull();
+    expect(buildMacAppleSiliconDownloadUrl("0.20.3/../x")).toBeNull();
   });
 
-  it("links Nightly changes to the installed Nightly tag and falls back to releases while on Stable", async () => {
-    const { buildNightlyChangesUrl } = await loadModuleForPlatform("web");
+  it("links Beta changes to the installed Beta tag and falls back to releases while on Stable", async () => {
+    const { buildBetaChangesUrl } = await loadModuleForPlatform("web");
 
-    expect(buildNightlyChangesUrl("0.21.8-nightly.20261218.1")).toBe(
-      "https://github.com/getpaseo/paseo/releases/tag/v0.21.8-nightly.20261218.1",
+    expect(buildBetaChangesUrl("0.23.0-beta.1")).toBe(
+      "https://github.com/phucanh08/alp/releases/tag/desktop-v0.23.0-beta.1",
     );
-    expect(buildNightlyChangesUrl("v0.21.8-nightly.20261218.1")).toBe(
-      "https://github.com/getpaseo/paseo/releases/tag/v0.21.8-nightly.20261218.1",
+    expect(buildBetaChangesUrl("v0.23.0-beta.1")).toBe(
+      "https://github.com/phucanh08/alp/releases/tag/desktop-v0.23.0-beta.1",
     );
-    expect(buildNightlyChangesUrl("0.21.7")).toBe("https://github.com/getpaseo/paseo/releases");
-    expect(buildNightlyChangesUrl(null)).toBe("https://github.com/getpaseo/paseo/releases");
+    expect(buildBetaChangesUrl("0.20.3")).toBe("https://github.com/phucanh08/alp/releases");
+    expect(buildBetaChangesUrl(null)).toBe("https://github.com/phucanh08/alp/releases");
   });
 
-  it("tells a Stable user still running a Nightly that it stays until Stable catches up", async () => {
+  it("tells a Stable user still running a Beta that it stays until Stable catches up", async () => {
     const { resolveReleaseChannelStatus } = await loadModuleForPlatform("web");
 
-    expect(resolveReleaseChannelStatus("stable", "0.21.3")).toBe("stable");
-    expect(resolveReleaseChannelStatus("nightly", "0.21.3")).toBe("nightly");
-    expect(resolveReleaseChannelStatus("nightly", "0.21.4-nightly.20261214.1")).toBe("nightly");
-    expect(resolveReleaseChannelStatus("stable", "0.21.4-nightly.20261214.1")).toBe(
-      "leavingNightly",
-    );
+    expect(resolveReleaseChannelStatus("stable", "0.20.3")).toBe("stable");
+    expect(resolveReleaseChannelStatus("beta", "0.20.3")).toBe("beta");
+    expect(resolveReleaseChannelStatus("beta", "0.23.0-beta.1")).toBe("beta");
+    expect(resolveReleaseChannelStatus("stable", "0.23.0-beta.1")).toBe("leavingBeta");
     expect(resolveReleaseChannelStatus("stable", null)).toBe("stable");
   });
 });

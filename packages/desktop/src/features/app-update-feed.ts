@@ -1,32 +1,110 @@
+import { newError } from "builder-util-runtime";
+import { isNewerVersion } from "./app-update-version.js";
 import type { AppReleaseChannel } from "./app-update-types.js";
 
-const REPOSITORY = { owner: "getpaseo", repo: "alp" } as const;
+/** The only repository Alp Desktop updates from. Never a Paseo repository. */
+export const APP_UPDATE_REPOSITORY = { owner: "phucanh08", repo: "alp" } as const;
+
+const RELEASES_URL = `https://github.com/${APP_UPDATE_REPOSITORY.owner}/${APP_UPDATE_REPOSITORY.repo}/releases`;
+
+// Desktop releases are tagged `desktop-vX.Y.Z` (Stable) and `desktop-vX.Y.Z-beta.N` (Beta). The
+// repository also lists other tags (older `v*` tags, Android), which are never updates.
+const DESKTOP_TAG = /^desktop-v(\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?)$/;
+const DESKTOP_VERSION = /^\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?$/;
+
+export interface AppUpdateRelease {
+  tag: string;
+  version: string;
+  /** Manifest family published with this release: `latest*.yml` or `beta*.yml`. */
+  manifestChannel: "latest" | "beta";
+}
+
+export type AppUpdateFetchText = (url: string, accept: string) => Promise<string>;
+
+export function parseDesktopReleaseTag(tag: string): AppUpdateRelease | null {
+  const version = DESKTOP_TAG.exec(tag)?.[1];
+  if (!version) return null;
+  return { tag, version, manifestChannel: version.includes("-beta.") ? "beta" : "latest" };
+}
 
 /**
- * Configures an electron-updater instance for `releaseChannel`.
+ * Picks the newest release the channel accepts. Stable accepts only Stable releases. Beta accepts
+ * both, so a Stable newer than the last Beta reaches Beta installs. Order is by version, not by
+ * publish date, so a Stable hotfix of an older line never hides a newer Beta.
+ */
+export function selectAppUpdateRelease(
+  tags: readonly string[],
+  channel: AppReleaseChannel,
+): AppUpdateRelease | null {
+  let selected: AppUpdateRelease | null = null;
+  for (const tag of tags) {
+    const release = parseDesktopReleaseTag(tag);
+    if (!release) continue;
+    if (channel === "stable" && release.manifestChannel !== "latest") continue;
+    if (!selected || isNewerVersion(release.version, selected.version)) {
+      selected = release;
+    }
+  }
+  return selected;
+}
+
+export function listReleaseTagsFromAtom(atomXml: string): string[] {
+  return [...atomXml.matchAll(/href="[^"]*\/releases\/tag\/([^"/]+)"/g)].map((match) => match[1]);
+}
+
+/** The GitHub Release page of one desktop version. Null for anything that is not a desktop version. */
+export function buildAppReleaseUrl(version: string): string | null {
+  return DESKTOP_VERSION.test(version) ? `${RELEASES_URL}/tag/desktop-v${version}` : null;
+}
+
+async function fetchLatestTag(fetchText: AppUpdateFetchText): Promise<string | null> {
+  try {
+    const body = JSON.parse(await fetchText(`${RELEASES_URL}/latest`, "application/json"));
+    return typeof body?.tag_name === "string" ? body.tag_name : null;
+  } catch {
+    // The release list still answers. The "Latest" pointer only covers a Stable that has fallen
+    // out of the 10 newest entries of releases.atom.
+    return null;
+  }
+}
+
+/** Reads the release list and returns the release the channel installs, or throws "no published". */
+export async function resolveAppUpdateRelease(
+  channel: AppReleaseChannel,
+  fetchText: AppUpdateFetchText,
+): Promise<AppUpdateRelease> {
+  const atom = await fetchText(`${RELEASES_URL}.atom`, "application/atom+xml, application/xml");
+  const tags = listReleaseTagsFromAtom(atom);
+  const latestTag = await fetchLatestTag(fetchText);
+  const release = selectAppUpdateRelease(latestTag ? [...tags, latestTag] : tags, channel);
+  if (!release) {
+    throw newError(
+      `No ${channel} desktop release is published at ${RELEASES_URL}`,
+      "ERR_UPDATER_NO_PUBLISHED_VERSIONS",
+    );
+  }
+  return release;
+}
+
+/**
+ * Points an electron-updater instance at one release's download folder. The folder holds that
+ * release's manifests and installers, so electron-updater never chooses a release itself.
  *
- * Stable reads the latest GitHub release (`allowPrerelease = false`), which
- * never includes prereleases. Nightly reads per-Nightly `v*-nightly.*` GitHub
- * prereleases (`allowPrerelease = true`, `channel = "nightly"`). Neither allows
- * a downgrade, so switching from Nightly to Stable keeps the installed build
- * until a newer Stable ships.
- *
- * Applies properties in the required order: setting `channel` enables
- * downgrades inside electron-updater, so `allowDowngrade = false` must follow.
+ * Applies properties in the required order: setting `channel` enables downgrades inside
+ * electron-updater, so `allowDowngrade = false` must follow. An install never moves to an older
+ * build, so switching from Beta to Stable keeps the installed Beta until a newer Stable ships.
  */
 export function configureAppUpdateFeed(
   updater: {
-    setFeedURL(options: { provider: "github"; owner: string; repo: string }): void;
+    setFeedURL(options: { provider: "generic"; url: string }): void;
     allowPrerelease: boolean;
     channel: string | null;
     allowDowngrade: boolean;
   },
-  releaseChannel: AppReleaseChannel,
+  release: AppUpdateRelease,
 ): void {
-  const isNightly = releaseChannel === "nightly";
-  updater.setFeedURL({ provider: "github", ...REPOSITORY });
-  updater.allowPrerelease = isNightly;
-  // Setting the channel allows downgrades, so turn them off afterwards.
-  updater.channel = isNightly ? "nightly" : "latest";
+  updater.setFeedURL({ provider: "generic", url: `${RELEASES_URL}/download/${release.tag}` });
+  updater.allowPrerelease = release.manifestChannel === "beta";
+  updater.channel = release.manifestChannel;
   updater.allowDowngrade = false;
 }

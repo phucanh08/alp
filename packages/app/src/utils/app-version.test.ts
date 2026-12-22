@@ -20,7 +20,7 @@ describe("app-version", () => {
     const resolved = resolveAppVersion(iosNightlySource);
     expect(resolved).toBe("0.21.4-nightly.20261214.1");
     expect(buildBugReportUrl(resolved)).toBe(
-      "https://github.com/getpaseo/paseo/issues/new?template=bug-report.yml&alp-version=0.21.4-nightly.20261214.1",
+      "https://github.com/phucanh08/alp/issues/new?template=bug-report.yml&alp-version=0.21.4-nightly.20261214.1",
     );
     expect(formatNightlyBuildDetails(iosNightlySource)).toBe("428d938 · 0.999.0 (2026121401)");
   });
