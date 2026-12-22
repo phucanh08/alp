@@ -12,6 +12,8 @@ export interface ReplySender {
   send: (taskId: string, text: string) => Promise<void>;
   /** The `replyId` of an answer that was sent and not confirmed, or null. */
   pendingId: (taskId: string, text: string) => string | null;
+  /** Forgets an unconfirmed answer whose id the daemon already holds, so the same words can be said again. */
+  discard: (taskId: string, text: string) => void;
 }
 
 export function createReplySender(input: {
@@ -24,6 +26,9 @@ export function createReplySender(input: {
   return {
     pendingId(taskId, text) {
       return attempt && attempt.taskId === taskId && attempt.text === text ? attempt.replyId : null;
+    },
+    discard(taskId, text) {
+      if (attempt && attempt.taskId === taskId && attempt.text === text) attempt = null;
     },
     send(taskId, text) {
       if (inFlight && inFlight.taskId === taskId && inFlight.text === text) {

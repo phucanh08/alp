@@ -146,11 +146,57 @@ describe("useBotReplyController", () => {
       sending = hook.result.current.reply!.submit({ text: "yes", hasAttachments: false });
     });
     act(() => hook.result.current.select(task(14)));
+    expect(hook.result.current.reply?.key).toBe("t17");
     await act(async () => {
       finish();
       await sending;
     });
     expect(mocks.reply.mock.calls[0][0].id).toBe("t17");
     expect(hook.result.current.reply).toBeNull();
+  });
+
+  it("keeps the pick and the unconfirmed answer while the chat is away, and brings the chip back", async () => {
+    mocks.reply.mockRejectedValueOnce(new Error("offline"));
+    const tasks = [task(17)];
+    const onSent = vi.fn();
+    const hook = renderHook(
+      ({ chat }: { chat: boolean }) =>
+        useBotReplyController({
+          serverId: "s1",
+          botId: "devops",
+          controller: controller(tasks),
+          copy,
+          chatAvailable: chat,
+          onSent,
+        }),
+      { initialProps: { chat: true } },
+    );
+    act(() => hook.result.current.select(task(17)));
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "yes", hasAttachments: false })),
+    ).rejects.toThrow("offline");
+
+    hook.rerender({ chat: false });
+    expect(hook.result.current.reply).toBeNull();
+    hook.rerender({ chat: true });
+    expect(hook.result.current.reply?.key).toBe("t17");
+  });
+
+  it("sends the same words again as a new answer once the saved one is on the task", async () => {
+    mocks.reply.mockRejectedValueOnce(new Error("lost response"));
+    const { hook } = setup([task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow();
+    const firstId = mocks.reply.mock.calls[0][0].replyId;
+
+    // The Bot asked again; the first "ok" is on the task, and the user says "ok" once more.
+    hook.rerender({
+      tasks: [task(17, { replies: [{ id: firstId, text: "ok", at: "x" }] })],
+    });
+    await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
+    expect(mocks.reply).toHaveBeenCalledTimes(2);
+    expect(mocks.reply.mock.calls[1][0].replyId).not.toBe(firstId);
   });
 });

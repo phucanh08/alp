@@ -42,13 +42,14 @@ export function useBotReplyController(input: {
     [actions],
   );
 
-  const task = chatAvailable && pickedId ? findBotTask(controller.tasks, botId, pickedId) : null;
+  const task = pickedId ? findBotTask(controller.tasks, botId, pickedId) : null;
   const waiting = task !== null && resolveReplyTask(controller.tasks, botId, pickedId) !== null;
-  const visible = task !== null && (waiting || unconfirmedId === pickedId);
-  // A pick that is no longer shown is forgotten, so it cannot come back when the task waits again.
+  // No chat (the host dropped for a moment) only hides the chip; the pick and the text wait for it.
+  const visible = chatAvailable && task !== null && (waiting || unconfirmedId === pickedId);
+  // A pick the task has left is forgotten, so it cannot come back when the task waits again.
   useEffect(() => {
-    if (pickedId && !visible && !sendingRef.current) setPickedId(null);
-  }, [pickedId, visible]);
+    if (pickedId && chatAvailable && !visible && !sendingRef.current) setPickedId(null);
+  }, [chatAvailable, pickedId, visible]);
 
   const select = useCallback((next: BotTask) => {
     if (sendingRef.current) return;
@@ -86,6 +87,11 @@ export function useBotReplyController(input: {
             return;
           }
           throw new Error(tasksCopy.reply.notWaiting);
+        }
+        // The same words again, while the saved answer is on the task: it is a new answer.
+        const saved = sender.pendingId(current.id, text);
+        if (saved && current.replies.some((entry) => entry.id === saved)) {
+          sender.discard(current.id, text);
         }
         sendingRef.current = true;
         try {
