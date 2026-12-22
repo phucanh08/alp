@@ -494,6 +494,58 @@ describe("Bot tasks on a real daemon", () => {
     if (outcome !== "created") expect(outcome).toContain("already has an agent");
   }, 90_000);
 
+  test("a chat message that interrupts the task's turn is not a Stop: the task stays running", async () => {
+    behave = async (text, bot) => {
+      if (titleOf(text) === "long") {
+        await new Promise<void>((resolve) => {
+          releaseHold = resolve;
+        });
+        return;
+      }
+      await reportDone(text, bot);
+    };
+    await startDaemon();
+    await client.createBot({ name: "Dee", provider: "claude" });
+    await client.createBotTask({ botId: "dee", title: "long" });
+    await client.createBotTask({ botId: "dee", title: "after" });
+    await expect.poll(() => releaseHold !== null, { timeout: 30_000 }).toBe(true);
+    const [agent] = await liveAgents("dee");
+
+    await client.sendAgentMessage(agent!.id, "quick question", { activeTurnBehavior: "interrupt" });
+    await expect.poll(() => interrupts, { timeout: 30_000 }).toBe(1);
+    // Long enough for the settle time to pass: the task is not parked and the next one waits.
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    expect(await statusOf("dee", "long")).toMatchObject({ status: "running", waitingReason: null });
+    expect((await statusOf("dee", "after"))?.status).toBe("queued");
+  }, 90_000);
+
+  test("the user's Stop parks the task as stopped and the next task runs", async () => {
+    behave = async (text, bot) => {
+      if (titleOf(text) === "long") {
+        await new Promise<void>((resolve) => {
+          releaseHold = resolve;
+        });
+        return;
+      }
+      await reportDone(text, bot);
+    };
+    await startDaemon();
+    await client.createBot({ name: "Dee", provider: "claude" });
+    await client.createBotTask({ botId: "dee", title: "long" });
+    await client.createBotTask({ botId: "dee", title: "after" });
+    await expect.poll(() => releaseHold !== null, { timeout: 30_000 }).toBe(true);
+    const [agent] = await liveAgents("dee");
+
+    await client.cancelAgent(agent!.id);
+    await expect
+      .poll(async () => (await statusOf("dee", "after"))?.status, { timeout: 60_000 })
+      .toBe("done");
+    expect(await statusOf("dee", "long")).toMatchObject({
+      status: "waiting_user",
+      waitingReason: "stopped",
+    });
+  }, 90_000);
+
   test("a client that creates a second agent for a Bot is told the Bot already has one", async () => {
     await startDaemon();
     const bot = await client.createBot({ name: "Dee", provider: "claude" });

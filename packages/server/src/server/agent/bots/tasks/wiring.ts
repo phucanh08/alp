@@ -22,6 +22,7 @@ export interface BotTasksDependencies {
     | "getAgentWaitingOn"
     | "hasPendingWakeup"
     | "cancelAgentRun"
+    | "onStop"
   >;
   agentStorage: Pick<AgentStorage, "listActive" | "onRecordChange">;
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;
@@ -116,6 +117,10 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
           },
           { replayState: false },
         ),
+        // Only a real Stop parks a task; a message that replaces the turn does not.
+        deps.agentManager.onStop((agentId) => {
+          if (isBotAgent(agentId)) dispatcher.stopped(agentId);
+        }),
         ...(deps.onOpenConditionsChange
           ? [deps.onOpenConditionsChange(() => dispatcher.openConditionsChanged())]
           : []),

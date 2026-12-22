@@ -139,6 +139,12 @@ describe("BotTaskDispatcher", () => {
     d.turnEnded(agentId, outcome);
     await d.reconcile();
   };
+  /** The user presses Stop on a turn that began after the task was handed over. */
+  const userStop = async (agentId: string) => {
+    d.turnStarted(agentId);
+    d.stopped(agentId);
+    await endTurn(agentId, { kind: "canceled" });
+  };
   const only = async (title: string) => (await store.list()).find((task) => task.title === title)!;
 
   beforeEach(() => {
@@ -476,10 +482,65 @@ describe("BotTaskDispatcher", () => {
       await add("two");
       await d.reconcile();
       await d.delivered("agent-1", "bot-task:t1:1");
-      await endTurn("agent-1", { kind: "canceled" });
+      await userStop("agent-1");
       d.turnStarted("agent-1"); // the user's next message starts a turn
       await h.advance(3000, d);
       expect(await only("one")).toMatchObject({ status: "waiting_user", waitingReason: "stopped" });
+    });
+
+    it("keeps a Stop that lands before the delivery is recorded", async () => {
+      await add("one");
+      await add("two");
+      await d.reconcile();
+      await userStop("agent-1"); // the task's turn is running and the user stops it
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await d.reconcile();
+      await h.advance(3000, d);
+      expect(await statuses()).toEqual(["one:waiting_user", "two:running"]);
+    });
+
+    it("does not leave the task running when the daemon restarts after such a Stop", async () => {
+      await add("one");
+      await d.reconcile();
+      await userStop("agent-1");
+      await d.delivered("agent-1", "bot-task:t1:1");
+      // The process ends before the settle time; the next one finds a delivered task.
+      d.close();
+      const restarted = h.dispatcher(store);
+      await restarted.start();
+      await h.advance(3000, restarted);
+      await h.advance(3000, restarted);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+      await restarted.delivered("agent-1", "bot-task-nudge:t1:1");
+      restarted.turnEnded("agent-1", { kind: "completed" });
+      await restarted.reconcile();
+      await h.advance(3000, restarted);
+      expect((await only("one")).status).toBe("waiting_user");
+    });
+
+    it("ignores a Stop of a turn that began before the task was handed over", async () => {
+      await add("one");
+      d.turnStarted("agent-1"); // the user's chat turn is running
+      await d.reconcile(); // the task is handed over behind it
+      d.stopped("agent-1"); // the user stops the chat turn
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await d.reconcile();
+      await h.advance(3000, d);
+      expect((await only("one")).status).toBe("running");
+    });
+
+    it("does not count a turn that a new message replaced as the user's Stop", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      d.turnStarted("agent-1");
+      await endTurn("agent-1", { kind: "canceled" }); // replaced: no Stop came before it
+      d.turnStarted("agent-1");
+      await h.advance(3000, d);
+      expect((await only("one")).status).toBe("running");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
     });
 
     it("forgets a Stop when the agent was archived, so a later /clear cannot park the task", async () => {
@@ -487,7 +548,7 @@ describe("BotTaskDispatcher", () => {
       await add("one");
       await d.reconcile();
       await d.delivered("agent-1", "bot-task:t1:1");
-      await endTurn("agent-1", { kind: "canceled" });
+      await userStop("agent-1");
       d.turnStarted("agent-1");
       h.agents.set("default", null);
       await d.reconcile();
@@ -538,7 +599,7 @@ describe("BotTaskDispatcher", () => {
       await endTurn("agent-1", { kind: "completed" });
       d.turnStarted("agent-1");
       await d.delivered("agent-1", "bot-task:t2:1");
-      await endTurn("agent-1", { kind: "canceled" }); // the user's Stop
+      await userStop("agent-1"); // the user's Stop
       await h.advance(3000, d);
       expect(await only("next")).toMatchObject({
         status: "waiting_user",
@@ -557,7 +618,7 @@ describe("BotTaskDispatcher", () => {
       d.turnStarted("agent-1");
       await d.delivered("agent-1", "bot-task:t2:1");
       expect((await only("next")).status).toBe("running");
-      await endTurn("agent-1", { kind: "canceled" });
+      await userStop("agent-1");
       await h.advance(3000, d);
       expect(await only("next")).toMatchObject({
         status: "waiting_user",
@@ -575,7 +636,7 @@ describe("BotTaskDispatcher", () => {
       await d.reconcile();
       d.turnStarted("agent-1");
       await d.delivered("agent-1", "bot-task:t2:1");
-      await endTurn("agent-1", { kind: "canceled" }); // the user's Stop
+      await userStop("agent-1"); // the user's Stop
       await h.advance(3000, d);
       expect(await only("next")).toMatchObject({
         status: "waiting_user",
@@ -594,7 +655,7 @@ describe("BotTaskDispatcher", () => {
       await h.advance(3000, d);
       d.turnStarted("agent-1");
       await d.delivered("agent-1", "bot-task:t2:1");
-      await endTurn("agent-1", { kind: "canceled" }); // the user's Stop
+      await userStop("agent-1"); // the user's Stop
       await h.advance(3000, d);
       expect(await only("next")).toMatchObject({ waitingReason: "stopped" });
     });
@@ -618,7 +679,7 @@ describe("BotTaskDispatcher", () => {
       await add("one");
       await d.reconcile();
       await d.delivered("agent-1", "bot-task:t1:1");
-      await endTurn("agent-1", { kind: "canceled" });
+      await userStop("agent-1");
       await h.advance(3000, d);
       await h.advance(60_000, d);
       expect(await only("one")).toMatchObject({
@@ -870,7 +931,7 @@ describe("BotTaskDispatcher", () => {
       await flush();
       await d.delivered("agent-1", "bot-task:t1:1");
       // `/clear` stops the turn first and marks the agent archived a moment later.
-      await endTurn("agent-1", { kind: "canceled" });
+      await userStop("agent-1");
       expect((await only("one")).status).toBe("running");
       h.agents.set("default", null);
       await flush();

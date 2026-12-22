@@ -126,8 +126,10 @@ export class BotTaskDispatcher {
   private readonly openInFlight = new Map<string, Promise<void>>();
   /** Whether the running task's own turn has not started, runs, or is over, per agent. */
   private readonly taskTurn = new Map<string, "pending" | "running" | "over">();
-  /** When a turn of the agent was cancelled after a task reached it: the user's Stop, or an archive. */
+  /** When the agent was told to Stop after a task reached it: the user's Stop, or an archive. */
   private readonly stops = new Map<string, number>();
+  /** Agents that started a turn since a task was last handed to them. */
+  private readonly startedSinceClaim = new Set<string>();
   private readonly blockedListeners = new Set<(botId: string) => void>();
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
@@ -224,7 +226,6 @@ export class BotTaskDispatcher {
       this.poke();
       return;
     }
-    if (outcome.kind === "canceled") this.stops.set(agentId, this.options.now());
     this.ended.set(agentId, outcome);
     this.poke();
   }
@@ -275,8 +276,22 @@ export class BotTaskDispatcher {
     }
   }
 
+  /**
+   * The agent was told to Stop (the user's Stop, `cancel_agent`, or an archive, which stops the
+   * turn first). A prompt that replaces the running turn, a reload or a rewind cancels the turn
+   * without this, and is not a Stop. A Stop of a turn that began before the task was handed over is
+   * not one either. The daemon's own interrupt for a cancelled task passes through here too; the
+   * next hand-over clears it.
+   */
+  stopped(agentId: string): void {
+    if (!this.startedSinceClaim.has(agentId)) return;
+    this.stops.set(agentId, this.options.now());
+    this.poke();
+  }
+
   /** A turn started: an end seen before it belongs to an earlier turn. */
   turnStarted(agentId: string): void {
+    this.startedSinceClaim.add(agentId);
     // A new turn is not the one that was stopped; a mark left by an interrupt that stopped
     // nothing must not swallow this turn's own end.
     this.ownInterrupts.delete(agentId);
@@ -289,8 +304,6 @@ export class BotTaskDispatcher {
     const parsed = parseTaskMessageId(messageId);
     if (!parsed) return;
     this.taskTurn.set(agentId, "pending");
-    // A Stop from before the message reached the Bot is not about this task.
-    this.stops.delete(agentId);
     await this.options.store.markDelivered(parsed.taskId, {
       attempts: parsed.attempts,
       nudge: parsed.nudge,
@@ -544,6 +557,7 @@ export class BotTaskDispatcher {
     if (!nudge) {
       this.taskTurn.delete(agentId);
       this.stops.delete(agentId);
+      this.startedSinceClaim.delete(agentId);
     }
     try {
       const result = await this.options.runtime.send({
