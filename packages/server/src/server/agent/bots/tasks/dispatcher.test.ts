@@ -35,6 +35,7 @@ class Harness {
   /** Message ids an earlier process already delivered. */
   deliveredBefore = new Set<string>();
   failSends = 0;
+  withdrawn: string[] = [];
   stopHook: ((agentId: string) => void) | null = null;
   /** What the daemon would do to open an agent: null opens one, a string is why it cannot. */
   cannotOpen: string | null = "no_ready_provider";
@@ -52,6 +53,9 @@ class Harness {
       this.interrupted.push(agentId);
       // The daemon's interrupt goes through `cancelAgentRun`, which tells the stop listeners.
       this.stopHook?.(agentId);
+    },
+    withdraw: async (_agentId, messageId) => {
+      this.withdrawn.push(messageId);
     },
     openAgent: async (botId) => {
       this.openCalls.push(botId);
@@ -312,8 +316,7 @@ describe("BotTaskDispatcher", () => {
       await d.reconcile();
       // The user's own chat turn ends; the task message still waits behind it.
       await endTurn("agent-1", { kind: "completed" });
-      h.blocked.delete("agent-1");
-      await h.advance(60_000, d);
+      await h.advance(30_000, d);
       expect(h.ids()).toEqual(["bot-task:t1:1"]);
       expect((await only("one")).status).toBe("running");
 
@@ -1085,15 +1088,78 @@ describe("BotTaskDispatcher", () => {
       expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
     });
 
-    it("the daemon's own interrupt for a cancelled task does not park the next task", async () => {
+    it("cancelling a task whose turn began before the delivery was recorded stops that turn", async () => {
+      await add("one");
+      await d.reconcile();
+      d.turnStarted("agent-1"); // the message was dispatched; delivered() has not run yet
+      h.turnRunning.add("agent-1");
+      const task = (await store.getStored((await only("one")).id))!;
+      await d.stopWork(task);
+      expect(h.interrupted).toEqual(["agent-1"]);
+    });
+
+    it("a delivery callback for an attempt that is over changes nothing for the task that runs now", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:9"); // no such attempt: the store refuses it
+      d.stopped("agent-1"); // the user stops the chat turn ahead of the task message
+      d.turnEnded("agent-1", { kind: "canceled" });
+      await d.delivered("agent-1", "bot-task:t1:1");
+      h.blocked.add("agent-1"); // the task's turn runs
+      await d.reconcile();
+      await h.advance(5000, d);
+      expect((await only("one")).status).toBe("running");
+    });
+
+    it("takes back a message that starts no turn for a minute and hands the task over again", async () => {
+      await add("one");
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      await h.advance(59_000, d);
+      expect(h.withdrawn).toEqual([]);
+      await h.advance(2000, d);
+      expect(h.withdrawn).toEqual(["bot-task:t1:1"]);
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t1:2"]);
+    });
+
+    it("looks again while a turn runs, in case the last thing that kept the Bot busy went away", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      d.turnStarted("agent-1");
+      h.blocked.add("agent-1"); // a queued message keeps the Bot busy
+      await d.reconcile();
+      h.blocked.delete("agent-1"); // withdrawn: no event reaches the dispatcher
+      await h.advance(10_000, d);
+      await h.advance(3000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+    });
+
+    it("the daemon's own interrupt for a cancelled task does not park the next task, and a real Stop still does", async () => {
       await running();
       h.turnRunning.add("agent-1");
-      await cancel("one"); // interrupts the turn and tells the stop listeners, as the daemon does
-      await endTurn("agent-1", { kind: "canceled" });
+      // As the daemon does it: the stop listeners hear it, the turn ends cancelled, then
+      // `interrupt` returns and the next task is claimed.
+      h.stopHook = (agentId) => {
+        d.stopped(agentId);
+        d.turnEnded(agentId, { kind: "canceled" });
+      };
+      await cancel("one");
+      expect(h.interrupted).toEqual(["agent-1"]);
+      h.stopHook = (agentId) => d.stopped(agentId);
+      await d.reconcile(); // the next task is claimed
       await d.delivered("agent-1", "bot-task:t2:1");
       d.turnStarted("agent-1");
+      h.blocked.add("agent-1");
+      await d.reconcile();
       await h.advance(5000, d);
       expect((await only("two")).status).toBe("running");
+      d.stopped("agent-1"); // the user's Stop
+      h.blocked.delete("agent-1");
+      await endTurn("agent-1", { kind: "canceled" });
+      await h.advance(3000, d);
+      expect((await only("two")).waitingReason).toBe("stopped");
     });
   });
 

@@ -14,16 +14,23 @@
  * 3. A task that is `running` on a live agent always has a turn running, or a check booked: when
  *    nothing runs and no end was seen (a restart, a lost event) the idle rule starts anyway.
  * 4. A Stop that was not carried out (refused, or the turn finished first) is forgotten at the
- *    end of that turn. A Stop of a turn that began before the task was handed over is ignored,
- *    and so is the daemon's own interrupt for a cancelled task.
+ *    end of that turn, and lapses after STOP_WINDOW_MS. A Stop of a turn that began before the
+ *    task was handed over, of a chat that runs after the task's turn, and the daemon's own
+ *    interrupt for a cancelled task are ignored.
+ * 5. A delivery callback never moves the turn (it can come after the turn), and one the store
+ *    refuses (an attempt that is over) is not folded. An error stays until it was acted on.
+ * 6. A message that starts no turn and leaves the agent idle for a minute is taken back and the
+ *    task is handed over again (a Stop holds the agent's queue); while a turn runs or a message
+ *    waits the dispatcher looks again every 10 s, because nothing tells it when a message is
+ *    withdrawn.
  *
  * What ended the turn × when it ended (rows) → the task's state, and who wakes the queue:
  *
  *   how the turn ends / is replaced        before the receipt        receipt written, not        after run.delivered
  *                                                                    yet run.delivered
  *   ------------------------------------------------------------------------------------------------------------------------
- *   Bot reports done in the turn           (not possible: the        report -> done; the         report -> done; the store
- *                                          Bot has no task yet)      store change wakes it       change wakes the queue
+ *   Bot reports done in the turn           message queued, not       report -> done; the         report -> done; the store
+ *                                          started: not possible     store change wakes it       change wakes the queue
  *   ends normally, no report               ignored (turn of a        idle rule once delivered    idle 3 s -> reminder ->
  *                                          chat before the task)     (delivered() wakes it)      waiting_user no_report;
  *                                                                                                timer `turn:<agent>`
@@ -44,6 +51,9 @@
  *                                                                                                  and finds the agent gone
  *   reload, rewind (turn cancelled,        ignored                   idle rule                   idle 3 s -> reminder
  *   no Stop, no replacing turn)
+ *   message never starts a turn            taken back after 60 s     (same)                      (not applicable)
+ *   (a Stop holds the agent's queue)       idle; task handed over
+ *                                          again
  *   cancelling the task                    message taken back        stopWork interrupts the     stopWork interrupts the
  *                                                                    task's turn (own mark)      task's turn (own mark), or
  *                                                                                                sends the cancel notice
@@ -67,8 +77,8 @@ export interface TurnTrack {
   started: boolean;
   /** The task's own turn: not begun, running, or over. Later turns (chat, notices) are strays. */
   turn: "none" | "running" | "over";
-  /** A Stop was asked and the turn it was for has not ended. */
-  stopPending: boolean;
+  /** When a Stop was asked for the task's turn and that turn has not ended; it lapses (STOP_WINDOW_MS). */
+  stopAt: number | null;
   /** When the task's turn ended as cancelled after a Stop; it is parked once the agent is still there. */
   parkStopAt: number | null;
   /** How the last turn ended, until a turn starts or the end is acted on. */
@@ -77,24 +87,37 @@ export interface TurnTrack {
   own: boolean;
   /** Since when nothing has run, for the idle rule. */
   idleSince: number | null;
+  /** When the message was handed to the agent (task or reminder), for a message that never starts. */
+  sentAt: number;
 }
+
+/**
+ * A Stop whose turn ends cancelled this long after it counts. The agent tells its stop listeners
+ * before it knows whether the provider takes the Stop, so a refused Stop must not turn a later
+ * reload or replacing prompt into a Stop.
+ */
+export const STOP_WINDOW_MS = 30_000;
 
 export type TurnEvent =
   | { kind: "started" }
   | { kind: "ended"; outcome: TurnOutcome; now: number }
-  | { kind: "stopped" }
+  | { kind: "stopped"; now: number }
+  /** The task's or the reminder's message reached the Bot (the store accepted it). */
   | { kind: "delivered" }
+  /** The reminder was handed to the agent: its next turn is the task's again. */
+  | { kind: "reminderSent"; now: number }
   | { kind: "ownInterrupt" };
 
-export function freshTurnTrack(): TurnTrack {
+export function freshTurnTrack(now = 0): TurnTrack {
   return {
     started: false,
     turn: "none",
-    stopPending: false,
+    stopAt: null,
     parkStopAt: null,
     end: null,
     own: false,
     idleSince: null,
+    sentAt: now,
   };
 }
 
@@ -106,34 +129,50 @@ export function restoredTurnTrack(): TurnTrack {
 export function foldTurnEvent(track: TurnTrack, event: TurnEvent): TurnTrack {
   switch (event.kind) {
     case "started":
-      // A new turn is not the one a Stop or an interrupt was for.
+      // A new turn is not the one a Stop or an interrupt was for. An error stays until it has been
+      // acted on, so a turn that starts right after a failed one cannot hide the failure.
       return {
         ...track,
         started: true,
         own: false,
-        stopPending: false,
-        end: null,
+        stopAt: null,
+        end: track.end?.kind === "failed" ? track.end : null,
         idleSince: null,
         turn: track.turn === "none" ? "running" : track.turn,
       };
     case "delivered":
-      // A task or reminder message reached the Bot (the turn ahead of it, if any, is over): its
-      // next turn is the task's, and a Stop or an end from now on is about it.
-      return { ...track, started: true, turn: "none" };
+      // The message left the queue (the turn ahead of it, if any, is over): a Stop or an end from
+      // now on is about the task. This never moves `turn`: the callback can come after the turn.
+      return { ...track, started: true };
+    case "reminderSent":
+      // The reminder's turn is the task's again. Turns ahead of it say nothing until it is delivered.
+      return {
+        ...track,
+        started: false,
+        turn: "none",
+        stopAt: null,
+        end: null,
+        idleSince: null,
+        sentAt: event.now,
+      };
     case "ownInterrupt":
       return { ...track, own: true };
     case "stopped":
-      if (!track.started || track.own) return track;
-      return { ...track, stopPending: true };
+      // Only the task's own turn can be stopped for it; a chat that runs after it cannot.
+      if (!track.started || track.own || track.turn === "over") return track;
+      return { ...track, stopAt: event.now };
     case "ended": {
-      if (track.own) return { ...track, own: false, stopPending: false, end: null, turn: "over" };
+      if (track.own) return { ...track, own: false, stopAt: null, end: null, turn: "over" };
       // The end of a turn that began before the task was handed over says nothing about it.
       if (!track.started) return track;
-      const stopped = event.outcome.kind === "canceled" && track.stopPending;
+      const stopped =
+        event.outcome.kind === "canceled" &&
+        track.stopAt !== null &&
+        event.now - track.stopAt <= STOP_WINDOW_MS;
       return {
         ...track,
         turn: "over",
-        stopPending: false,
+        stopAt: null,
         parkStopAt: stopped ? event.now : track.parkStopAt,
         end: stopped ? null : event.outcome,
         idleSince: null,

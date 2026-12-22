@@ -5,6 +5,7 @@ import {
   foldTurnEvent,
   freshTurnTrack,
   restoredTurnTrack,
+  STOP_WINDOW_MS,
   type TurnAction,
   type TurnEvent,
   type TurnTrack,
@@ -79,7 +80,7 @@ describe("turn policy: how a turn ends", () => {
   it("a Stop the provider confirms parks the task after the settle time", () => {
     const stopped = fold([
       ...delivered,
-      { kind: "stopped" },
+      { kind: "stopped", now: 0 },
       { kind: "ended", outcome: CANCELED, now: 1000 },
     ]);
     expect(actionsAt(stopped, [1000, 3999, 4000])).toEqual([
@@ -90,7 +91,7 @@ describe("turn policy: how a turn ends", () => {
   });
 
   it("a Stop slower than the settle time counts from the end of the turn, not from the Stop", () => {
-    const stopping = fold([...delivered, { kind: "stopped" }]);
+    const stopping = fold([...delivered, { kind: "stopped", now: 0 }]);
     expect(decide(stopping, 9000, { blocked: true }).action).toEqual({ kind: "wait" });
     const ended = foldTurnEvent(stopping, { kind: "ended", outcome: CANCELED, now: 9000 });
     expect(actionsAt(ended, [9000, 12000])).toEqual(["recheck 3000", "park stopped"]);
@@ -99,7 +100,7 @@ describe("turn policy: how a turn ends", () => {
   it("a Stop that was refused, or that the turn outran, is forgotten at the turn's end", () => {
     const outran = fold([
       ...delivered,
-      { kind: "stopped" },
+      { kind: "stopped", now: 0 },
       { kind: "ended", outcome: COMPLETED, now: 50 },
     ]);
     expect(outran.parkStopAt).toBeNull();
@@ -109,7 +110,7 @@ describe("turn policy: how a turn ends", () => {
   it("a user Stop followed by a new turn within the settle time still parks the task", () => {
     const track = fold([
       ...delivered,
-      { kind: "stopped" },
+      { kind: "stopped", now: 0 },
       { kind: "ended", outcome: CANCELED, now: 0 },
       { kind: "started" },
     ]);
@@ -131,13 +132,13 @@ describe("turn policy: how a turn ends", () => {
 
   it("a Stop or an end from before the task was handed over says nothing about it", () => {
     const fresh = freshTurnTrack();
-    expect(foldTurnEvent(fresh, { kind: "stopped" })).toEqual(fresh);
+    expect(foldTurnEvent(fresh, { kind: "stopped", now: 0 })).toEqual(fresh);
     expect(foldTurnEvent(fresh, { kind: "ended", outcome: CANCELED, now: 1 })).toEqual(fresh);
   });
 
   it("the daemon's own interrupt neither parks the task nor leaves an end behind", () => {
-    const own = fold([...delivered, { kind: "ownInterrupt" }, { kind: "stopped" }]);
-    expect(own.stopPending).toBe(false);
+    const own = fold([...delivered, { kind: "ownInterrupt" }, { kind: "stopped", now: 0 }]);
+    expect(own.stopAt).toBeNull();
     const ended = foldTurnEvent(own, { kind: "ended", outcome: CANCELED, now: 5 });
     expect(ended).toMatchObject({ parkStopAt: null, end: null, own: false, turn: "over" });
   });
@@ -159,10 +160,55 @@ describe("turn policy: how a turn ends", () => {
     expect(decide(busy.track, 2500).action).toEqual({ kind: "recheck", inMs: 3000 });
   });
 
-  it("a message that reaches the Bot makes its next turn the task's, and the turns after it strays", () => {
+  it("a delivery callback that comes after the turn did not start it over", () => {
+    const over = fold([{ kind: "started" }, { kind: "ended", outcome: COMPLETED, now: 0 }]);
+    const late = foldTurnEvent(over, { kind: "delivered" });
+    expect(late.turn).toBe("over");
+    expect(foldTurnEvent(late, { kind: "started" }).turn).toBe("over");
+  });
+
+  it("a Stop of a chat turn that runs after the task's turn is over does not park the task", () => {
+    const chat = fold([
+      ...delivered,
+      { kind: "ended", outcome: COMPLETED, now: 0 },
+      { kind: "started" },
+      { kind: "stopped", now: 10 },
+      { kind: "ended", outcome: CANCELED, now: 11 },
+    ]);
+    expect(chat.parkStopAt).toBeNull();
+  });
+
+  it("a Stop that was refused lapses: a reload long after it is not a Stop", () => {
+    const refused = fold([...delivered, { kind: "stopped", now: 0 }]);
+    const reloaded = foldTurnEvent(refused, {
+      kind: "ended",
+      outcome: CANCELED,
+      now: STOP_WINDOW_MS + 1,
+    });
+    expect(reloaded.parkStopAt).toBeNull();
+    expect(reloaded.end).toEqual(CANCELED);
+  });
+
+  it("an error stays until it has been acted on, even if the next turn starts first", () => {
+    const failed = fold([
+      ...delivered,
+      { kind: "ended", outcome: { kind: "failed", error: "x" }, now: 0 },
+      { kind: "started" },
+    ]);
+    expect(decide(failed, 0, { blocked: true }).action).toEqual({ kind: "failed", error: "x" });
+  });
+
+  it("a reminder starts a new round: turns ahead of it say nothing until it is delivered", () => {
+    const over = fold([...delivered, { kind: "ended", outcome: COMPLETED, now: 0 }]);
+    const sent = foldTurnEvent(over, { kind: "reminderSent", now: 7 });
+    expect(sent).toMatchObject({ started: false, turn: "none", end: null, sentAt: 7 });
+    expect(foldTurnEvent(sent, { kind: "ended", outcome: CANCELED, now: 8 })).toEqual(sent);
+    expect(foldTurnEvent(sent, { kind: "delivered" }).started).toBe(true);
+  });
+
+  it("after the task's turn the turns that follow are strays", () => {
     const over = fold([...delivered, { kind: "ended", outcome: COMPLETED, now: 0 }]);
     expect(over.turn).toBe("over");
     expect(foldTurnEvent(over, { kind: "started" }).turn).toBe("over");
-    expect(foldTurnEvent(over, { kind: "delivered" }).turn).toBe("none");
   });
 });
