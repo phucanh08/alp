@@ -25,6 +25,7 @@ function setup(records: Record[] = []) {
     hasPendingPermissions: vi.fn(() => false),
     getAgentWaitingOn: vi.fn(() => 0),
     hasPendingWakeup: vi.fn(() => false),
+    cancelAgentRun: vi.fn(async () => ({ status: "settled" }) as never),
   };
   const enqueue = vi.fn(async () => ({}) as never);
   const hasPending = vi.fn(() => false);
@@ -108,6 +109,20 @@ describe("Bot task runtime", () => {
       expect(s.runtime.isBlocked("a")).toBe(false);
       block(s);
       expect(s.runtime.isBlocked("a")).toBe(true);
+    });
+  });
+
+  describe("stopping work", () => {
+    it("reads the turn, the workers it waits for, and stops the turn", async () => {
+      const s = setup();
+      expect(s.runtime.isTurnRunning("a")).toBe(false);
+      s.manager.hasInFlightRun.mockReturnValue(true);
+      expect(s.runtime.isTurnRunning("a")).toBe(true);
+      expect(s.runtime.hasWaitingWork("a")).toBe(false);
+      s.manager.getAgentWaitingOn.mockReturnValue(2);
+      expect(s.runtime.hasWaitingWork("a")).toBe(true);
+      await s.runtime.interrupt("a");
+      expect(s.manager.cancelAgentRun).toHaveBeenCalledWith("a");
     });
   });
 

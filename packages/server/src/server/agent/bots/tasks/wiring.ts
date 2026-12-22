@@ -20,6 +20,7 @@ export interface BotTasksDependencies {
     | "hasPendingPermissions"
     | "getAgentWaitingOn"
     | "hasPendingWakeup"
+    | "cancelAgentRun"
   >;
   agentStorage: Pick<AgentStorage, "listActive" | "onRecordChange">;
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;

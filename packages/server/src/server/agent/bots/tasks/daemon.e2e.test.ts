@@ -33,6 +33,8 @@ describe("Bot tasks on a real daemon", () => {
   let botConfig: AgentSessionConfig | null;
   let prompts: string[];
   let maxRunning: number;
+  let interrupts: number;
+  let releaseHold: (() => void) | null;
   /** What the scripted Bot does with each prompt it gets. */
   let behave: (text: string, bot: { report: McpTool["callTool"] }) => Promise<void>;
 
@@ -53,6 +55,10 @@ describe("Bot tasks on a real daemon", () => {
   const clients = () =>
     createTestAgentClients({
       supportsMcpServers: true,
+      onInterrupt: () => {
+        interrupts += 1;
+        releaseHold?.();
+      },
       onStartTurn: (_prompt, config) => {
         botConfig = config;
       },
@@ -106,6 +112,8 @@ describe("Bot tasks on a real daemon", () => {
     botConfig = null;
     prompts = [];
     maxRunning = 0;
+    interrupts = 0;
+    releaseHold = null;
     behave = async () => undefined;
   });
   afterEach(async () => {
@@ -181,7 +189,7 @@ describe("Bot tasks on a real daemon", () => {
         interval: 500,
       })
       .toEqual(["waiting_user", "done"]);
-    expect((await status("silent"))?.question).toBe("Bot dừng mà chưa báo kết quả");
+    expect(await status("silent")).toMatchObject({ question: null, waitingReason: "no_report" });
     expect(
       prompts.map((text) => (text.includes("still marked running") ? "nudge" : titleOf(text))),
     ).toEqual(["silent", "nudge", "after"]);
@@ -217,6 +225,41 @@ describe("Bot tasks on a real daemon", () => {
       prompts.map((text) => (text.includes("still marked running") ? "nudge" : titleOf(text))),
     ).toEqual(["nudge", "next"]);
   }, 120_000);
+
+  test("cancelling a task that runs stops its turn, and the next task runs and finishes", async () => {
+    behave = async (text, bot) => {
+      if (titleOf(text) === "deploy") {
+        // The Bot is deploying: the turn lasts until the daemon stops it.
+        await new Promise<void>((resolve) => {
+          releaseHold = resolve;
+        });
+        return;
+      }
+      await bot.report({
+        name: "report_bot_task",
+        args: { taskId: taskId(text), status: "done", text: "ok" },
+      });
+    };
+    await startDaemon();
+    await startBot();
+    await client.createBotTask({ botId: "default", title: "deploy" });
+    await client.createBotTask({ botId: "default", title: "after" });
+    await expect.poll(() => releaseHold !== null, { timeout: 30_000 }).toBe(true);
+
+    const deploy = (await status("deploy"))!;
+    expect((await client.cancelBotTask(deploy.id)).status).toBe("cancelled");
+    expect(interrupts).toBe(1);
+
+    await expect
+      .poll(async () => (await status("after"))?.status, { timeout: 60_000 })
+      .toBe("done");
+    // The stop did not count against the next task, and the cancelled one was not reminded.
+    expect(await status("after")).toMatchObject({ waitingReason: null, error: null });
+    expect(await status("deploy")).toMatchObject({ status: "cancelled" });
+    expect(
+      prompts.map((text) => (text.includes("still marked running") ? "nudge" : titleOf(text))),
+    ).toEqual(["deploy", "after"]);
+  }, 90_000);
 
   test("an agent that is not a Bot cannot use the Bot's task tools", async () => {
     await startDaemon();

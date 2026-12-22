@@ -16,7 +16,7 @@ Each Bot has a task list on the daemon. The daemon hands the Bot one task at a t
 | `queued`, `waiting_user`, `running` | `cancelled`      | the user, or removing the Bot                                          |
 | `done`, `failed`, `cancelled`       | `queued` (last)  | the user (`requeue`, `alp bot task retry`)                             |
 
-A task has a `#N` that rises by one per Bot and is never reused, even after old finished tasks are dropped (the newest 500 finished tasks of a Bot are kept). `attempts` counts hand-overs. `question`, `result` and `error` are the Bot's own words; `replies` are the user's.
+A task has a `#N` that rises by one per Bot and is never reused, even after old finished tasks are dropped (the newest 500 finished tasks of a Bot are kept). `attempts` counts hand-overs. `question`, `result` and `error` are the Bot's own words; `replies` are the user's. When the daemon parks a task itself, `question` is null and `waitingReason` holds a code (`no_report`: the Bot ended its turn twice without reporting; `stopped`: the user stopped its turn). The field is optional and a string, so a client that does not know a code shows it as it is; clients translate the code, the daemon writes no prose. The message that runs the task again says why it stopped last time.
 
 ## Who can do what
 
@@ -49,12 +49,17 @@ The limit is in the store, not only in the dispatcher. `claimNext` refuses while
 
 A task is `running` until the Bot reports. After the task message is delivered, the dispatcher watches the Bot's turns.
 
-- **A turn ends and the Bot is idle** (no turn, permission, awaited worker, counted background work, planned wakeup or queued message, for 3 seconds): the daemon sends one reminder. After the reminder is delivered and a turn ends the same way, the task goes to `waiting_user` with "Bot dừng mà chưa báo kết quả" and the Bot gets its next task.
+- **A turn ends and the Bot is idle** (no turn, permission, awaited worker, counted background work, planned wakeup or queued message, for 3 seconds): the daemon sends one reminder. After the reminder is delivered and a turn ends the same way, the task goes to `waiting_user` with `waitingReason: "no_report"` and the Bot gets its next task.
 - **A Bot that hands work to a worker and ends its turn** is not idle: `getAgentWaitingOn` counts the worker, so nothing is sent. The worker's finish notice starts a new turn, and the rule applies to the end of that one.
 - **A turn before the task does not count.** The end of the user's own chat turn, while the task message still waits behind it, is cleared when the next turn starts. A turn that ends before the daemon has recorded the delivery still counts.
 - **A failed turn** sets `failed` with the provider's error, unless the failure is a usage limit that lifts by itself.
-- **A turn the user stopped** sets `waiting_user` ("Lượt làm việc bị dừng trước khi bot báo kết quả") without a reminder.
-- **Cancelling** a running task takes back its message if the Bot has not received it. A turn already working is not stopped; its late report is refused.
+- **A turn the user stopped** sets `waiting_user` with `waitingReason: "stopped"`, without a reminder.
+- **Cancelling** a running task stops the work (`BotTaskDispatcher.stopWork`, before the store ends the task, so the next task cannot be claimed meanwhile):
+  - The message was not delivered yet: it is taken back, and a chat turn in front of it is not touched.
+  - It was delivered and its turn is still running: the daemon interrupts that turn. A turn that started after the task's own turn ended is the user's chat and is left alone.
+  - The Bot waits for workers or background work it started: it gets one short message that the task was cancelled and the workers must stop. Nothing is sent when it waits for nothing, so no turn is wasted.
+  - The `canceled` end of the turn the daemon stopped is not recorded, so it does not park the next task. A Stop by the user later still does.
+  - A late report from the cancelled attempt is refused. Removing a Bot goes through archiving its agents, which cancels their runs and workers, so it needs no separate path.
 
 ## Restart and a missing agent
 
@@ -81,6 +86,7 @@ The CLI is `alp bot task ls|add|edit|cancel|first|retry|reply`. A task is its `#
 
 - `alp bot task add` and `reply` write as the user. The CLI reaches the daemon over the owner's local connection, so an agent that can run shell commands as the user can use them too, as it can with any other command of the CLI. Grants differ: the CLI cannot create one. `reply` stays because trying the queue from a terminal needs it; an agent's shell access is already the user's shell authority.
 - Tasks of a removed Bot cannot be changed, answered or run again; they stay as a record.
-- Cancelling a task the Bot is already working on does not stop its turn.
+- A cancel interrupts the turn that is running when the task was delivered and not yet over. If the user chatted into that same turn, the chat is stopped with it: a turn is not split.
+- Workers a Bot started before the daemon stops its turn are only told about the cancel when the Bot waits for them; the Bot decides what to stop.
 - The worker flow (a Bot ending its turn while its worker runs) relies on `getAgentWaitingOn`; it is covered by unit tests with fakes and not by a real worker.
 - A task from another agent (`createdBy.kind: "agent"`) is stored and told to the Bot as such, but nothing creates one yet: that is the Main-to-Bot hand-off, not built.

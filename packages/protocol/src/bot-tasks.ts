@@ -12,6 +12,14 @@ export const BOT_TASK_STATUSES = [
 export const BotTaskStatusSchema = z.enum(BOT_TASK_STATUSES);
 export type BotTaskStatus = z.infer<typeof BotTaskStatusSchema>;
 
+/**
+ * Why the daemon, not the Bot, parked a task for the user. A string, so a code added later still
+ * parses on an older client; show an unknown one as the plain code.
+ * - `no_report`: the Bot ended its turn twice without reporting.
+ * - `stopped`: the user stopped the Bot's turn.
+ */
+export const BOT_TASK_WAITING_REASONS = ["no_report", "stopped"] as const;
+
 export const BOT_TASK_TITLE_MAX_LENGTH = 200;
 /** The longest description, question, result, error or reply. */
 export const BOT_TASK_TEXT_MAX_LENGTH = 8000;
@@ -40,8 +48,13 @@ export const BotTaskSchema = z.object({
   description: z.string(),
   createdBy: BotTaskCreatorSchema,
   status: BotTaskStatusSchema,
-  /** Why the task waits for the user. Set while `waiting_user`, kept afterwards for the record. */
+  /** The Bot's own question. Set while `waiting_user` when the Bot asked, kept afterwards. */
   question: z.string().nullable(),
+  /**
+   * Set instead of `question` when the daemon parked the task (one of `BOT_TASK_WAITING_REASONS`).
+   * Absent from a daemon that predates it; null when the Bot asked or the task does not wait.
+   */
+  waitingReason: z.string().nullable().optional(),
   result: z.string().nullable(),
   error: z.string().nullable(),
   replies: z.array(BotTaskReplySchema),

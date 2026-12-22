@@ -32,6 +32,16 @@ describe("Bot task messages", () => {
     ]);
   });
 
+  it("reads a task from a daemon that predates waitingReason, and a reason it does not know", () => {
+    expect(BotTaskSchema.parse(task).waitingReason).toBeUndefined();
+    expect(BotTaskSchema.parse({ ...task, waitingReason: "no_report" }).waitingReason).toBe(
+      "no_report",
+    );
+    expect(BotTaskSchema.parse({ ...task, waitingReason: "from_the_future" }).waitingReason).toBe(
+      "from_the_future",
+    );
+  });
+
   it("records an agent as the creator", () => {
     expect(
       BotTaskSchema.parse({ ...task, createdBy: { kind: "agent", agentId: "main-1" } }).createdBy,

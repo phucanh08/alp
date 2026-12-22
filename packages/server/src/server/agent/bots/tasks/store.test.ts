@@ -397,10 +397,46 @@ describe("BotTaskStore", () => {
       const one = await add(s, "one");
       await s.claimNext("default", "a");
       expect(
-        await s.settle(one.id, { attempts: 1 }, { status: "waiting_user", text: "stopped" }),
+        await s.settle(one.id, { attempts: 1 }, { status: "waiting_user", reason: "stopped" }),
       ).toBe(true);
-      expect(await s.get(one.id)).toMatchObject({ status: "waiting_user", question: "stopped" });
+      expect(await s.get(one.id)).toMatchObject({
+        status: "waiting_user",
+        question: null,
+        waitingReason: "stopped",
+      });
       expect(await s.settle(one.id, { attempts: 1 }, { status: "failed", text: "x" })).toBe(false);
+    });
+  });
+
+  describe("why a task waits", () => {
+    it("keeps the Bot's own question apart from a reason the daemon gives, and clears it", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "a");
+      const asked = await s.report("default", one.id, {
+        status: "waiting_user",
+        text: "Which env?",
+      });
+      expect(asked).toMatchObject({ question: "Which env?", waitingReason: null });
+      await s.reply(one.id, "r1", "staging");
+      await s.claimNext("default", "a");
+      await s.settle(one.id, { attempts: 2 }, { status: "waiting_user", reason: "no_report" });
+      expect(await s.get(one.id)).toMatchObject({ question: null, waitingReason: "no_report" });
+      await s.reply(one.id, "r2", "go on");
+      expect((await s.getStored(one.id))?.waitingReason).toBe("no_report");
+      await s.claimNext("default", "a");
+      expect(await s.report("default", one.id, { status: "done", text: "ok" })).toMatchObject({
+        waitingReason: null,
+      });
+    });
+
+    it("reads a task file written before the field existed", async () => {
+      const s = store();
+      await add(s, "one");
+      const saved = JSON.parse(readFileSync(file(), "utf8"));
+      delete saved.tasks[0].waitingReason;
+      writeFileSync(file(), JSON.stringify(saved));
+      expect((await s.list())[0]?.title).toBe("one");
     });
   });
 

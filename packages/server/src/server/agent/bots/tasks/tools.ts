@@ -31,6 +31,10 @@ export interface RegisterBotTaskToolsOptions {
 const NOT_A_BOT =
   "Only a Bot's own agent can use the task tools. This agent is not a Bot, or it was created by another agent.";
 
+function parkedNote(reason: string | null): string {
+  return reason ? ` — parked: ${reason}` : "";
+}
+
 function textResult(text: string, structuredContent: Record<string, unknown>): AlpToolResult {
   return { content: [{ type: "text", text }], structuredContent };
 }
@@ -68,6 +72,7 @@ export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void
     description: z.string(),
     status: z.string(),
     question: z.string().nullable(),
+    waitingReason: z.string().nullable(),
     createdBy: z.string(),
   });
 
@@ -97,6 +102,7 @@ export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void
             description: task.description,
             status: task.status,
             question: task.question,
+            waitingReason: task.waitingReason ?? null,
             createdBy:
               task.createdBy.kind === "user" ? "the user" : `agent ${task.createdBy.agentId}`,
           }));
@@ -106,7 +112,7 @@ export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void
             : open
                 .map(
                   (task) =>
-                    `#${task.number} [${task.status}] ${task.title} (id ${task.id}, from ${task.createdBy})${task.question ? ` — asked: ${task.question}` : ""}`,
+                    `#${task.number} [${task.status}] ${task.title} (id ${task.id}, from ${task.createdBy})${task.question ? ` — asked: ${task.question}` : parkedNote(task.waitingReason)}`,
                 )
                 .join("\n");
         return textResult(text, { tasks: open });

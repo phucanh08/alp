@@ -20,7 +20,11 @@ export function isTopLevelBotAgent(record: {
 export interface BotTaskRuntimeDependencies {
   agentManager: Pick<
     AgentManager,
-    "hasInFlightRun" | "hasPendingPermissions" | "getAgentWaitingOn" | "hasPendingWakeup"
+    | "hasInFlightRun"
+    | "hasPendingPermissions"
+    | "getAgentWaitingOn"
+    | "hasPendingWakeup"
+    | "cancelAgentRun"
   >;
   agentStorage: Pick<AgentStorage, "listActive">;
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;
@@ -50,6 +54,12 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
         agentManager.hasPendingWakeup(agentId) ||
         deps.messages().hasPending(agentId)
       );
+    },
+
+    isTurnRunning: (agentId) => deps.agentManager.hasInFlightRun(agentId),
+    hasWaitingWork: (agentId) => deps.agentManager.getAgentWaitingOn(agentId) > 0,
+    async interrupt(agentId) {
+      await deps.agentManager.cancelAgentRun(agentId);
     },
 
     async send({ agentId, messageId, taskId, title, text }) {
