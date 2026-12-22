@@ -29,13 +29,13 @@ export function useNeedsYouRows(copy: BotCopy): NeedsYouRow[] {
   );
 }
 
-/** The Bot's own workers on every host. */
-export function useWorkingRows(copy: BotCopy): WorkingRow[] {
+/** The workers of one Bot on every host. */
+export function useWorkingRows(copy: BotCopy, botId: string): WorkingRow[] {
   const sessions = useSessions();
   const hostLabels = useHostLabels();
   const untitled = copy.working.untitled;
   return useMemo(
-    () => selectWorkingRows({ sessions, hostLabels, untitled }),
-    [sessions, hostLabels, untitled],
+    () => selectWorkingRows({ sessions, hostLabels, untitled, botId }),
+    [sessions, hostLabels, untitled, botId],
   );
 }

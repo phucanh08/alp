@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildBotRoute,
   buildHostAgentDetailRoute,
   buildHostRootRoute,
   buildHostWorkspaceOpenRoute,
@@ -323,5 +324,19 @@ describe("resolveKnownHostRoute", () => {
         hosts: [],
       }),
     ).toEqual({ kind: "redirect", href: "/welcome" });
+  });
+});
+
+describe("buildBotRoute", () => {
+  it("keeps the first Bot on the bare /bot", () => {
+    expect(buildBotRoute()).toBe("/bot");
+    expect(buildBotRoute(null)).toBe("/bot");
+    expect(buildBotRoute("default")).toBe("/bot");
+    expect(buildBotRoute("  ")).toBe("/bot");
+  });
+
+  it("opens any other Bot by id", () => {
+    expect(buildBotRoute("devops")).toBe("/bot?id=devops");
+    expect(buildBotRoute("a b&c")).toBe("/bot?id=a%20b%26c");
   });
 });

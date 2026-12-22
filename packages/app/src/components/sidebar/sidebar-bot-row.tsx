@@ -1,26 +1,43 @@
-import { usePathname } from "expo-router";
+import type { BotProfile } from "@alp/protocol/bots";
+import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { DEFAULT_BOT_ID } from "@/bot/bot-agent";
+import { orderedBotIds } from "@/bot/bot-list";
 import { resolveBotPresentation } from "@/bot/bot-presentation";
+import { useBotList } from "@/bot/use-bot-list";
 import { useOpenBot } from "@/bot/use-open-bot";
 import { BotRowGlyph } from "@/components/sidebar/bot-row-glyph";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
 import { builtinSidebarNavIcon, builtinSidebarNavLabelKey } from "@/sidebar-nav";
 import { useBotProfileStore } from "@/stores/bot-profile-store";
 
-/** Opens the Bot, under the name and emoji the user gave it. */
-export function SidebarBotRow({
-  variant = "inline",
-  onBeforeNavigate,
-}: {
+interface SidebarBotRowProps {
   /** "compact" in the docked header group, "inline" on the phone's padded top line. */
   variant?: "compact" | "inline";
   onBeforeNavigate?: () => void;
-}) {
-  const { t } = useTranslation();
+}
+
+function routeBotId(raw: string | string[] | undefined): string {
+  const id = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+  return id ? id : DEFAULT_BOT_ID;
+}
+
+/** True while `/bot` shows this Bot, so exactly one Bot row is lit. */
+function useIsBotOpen(botId: string): boolean {
   const pathname = usePathname();
-  const name = useBotProfileStore((state) => state.name);
-  const icon = useBotProfileStore((state) => state.icon);
+  const params = useGlobalSearchParams<{ id?: string }>();
+  return pathname === "/bot" && routeBotId(params.id) === botId;
+}
+
+function BotRow({
+  botId,
+  name,
+  icon,
+  variant,
+  onBeforeNavigate,
+}: SidebarBotRowProps & { botId: string; name: string | null; icon: string | null }) {
+  const { t } = useTranslation();
   const defaultLabel = t(builtinSidebarNavLabelKey("bot"));
   const presentation = useMemo(
     () => resolveBotPresentation({ name, icon, defaultLabel }),
@@ -33,11 +50,12 @@ export function SidebarBotRow({
       ),
     [presentation.label, presentation.visual],
   );
-  const openBot = useOpenBot();
+  const openBot = useOpenBot(botId);
   const handlePress = useCallback(() => {
     onBeforeNavigate?.();
     openBot();
   }, [onBeforeNavigate, openBot]);
+  const isActive = useIsBotOpen(botId);
 
   return (
     <SidebarHeaderRow
@@ -45,9 +63,67 @@ export function SidebarBotRow({
       leading={leading}
       label={presentation.label}
       onPress={handlePress}
-      isActive={pathname === "/bot"}
-      testID="sidebar-bot"
+      isActive={isActive}
+      testID={botId === DEFAULT_BOT_ID ? "sidebar-bot" : `sidebar-bot-${botId}`}
       variant={variant}
     />
+  );
+}
+
+/** Opens the first Bot, under the name and emoji the user gave it. */
+export function SidebarBotRow({ variant = "inline", onBeforeNavigate }: SidebarBotRowProps) {
+  const name = useBotProfileStore((state) => state.name);
+  const icon = useBotProfileStore((state) => state.icon);
+  return (
+    <BotRow
+      botId={DEFAULT_BOT_ID}
+      name={name}
+      icon={icon}
+      variant={variant}
+      onBeforeNavigate={onBeforeNavigate}
+    />
+  );
+}
+
+function SidebarOtherBotRow({
+  bot,
+  variant,
+  onBeforeNavigate,
+}: SidebarBotRowProps & { bot: BotProfile }) {
+  return (
+    <BotRow
+      botId={bot.id}
+      name={bot.name}
+      icon={bot.icon}
+      variant={variant}
+      onBeforeNavigate={onBeforeNavigate}
+    />
+  );
+}
+
+/**
+ * The Bot item of the sidebar: one row per Bot, in the daemon's order. A host that does not list
+ * Bots (an older daemon, no host, offline) leaves the first Bot's row as it always was.
+ */
+export function SidebarBotRows({ variant = "inline", onBeforeNavigate }: SidebarBotRowProps) {
+  const { bots } = useBotList({ explicit: false });
+  const ids = useMemo(() => orderedBotIds(bots), [bots]);
+  const byId = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots]);
+  return (
+    <>
+      {ids.map((id) => {
+        const bot = byId.get(id);
+        return id === DEFAULT_BOT_ID || !bot ? (
+          <SidebarBotRow key={id} variant={variant} onBeforeNavigate={onBeforeNavigate} />
+        ) : (
+          <SidebarOtherBotRow
+            key={id}
+            bot={bot}
+            variant={variant}
+            onBeforeNavigate={onBeforeNavigate}
+          />
+        );
+      })}
+    </>
   );
 }

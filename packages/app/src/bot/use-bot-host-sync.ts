@@ -44,7 +44,7 @@ function basename(path: string): string {
 }
 
 /** Hosts holding a live Bot agent or a workspace in a directory named like the Bot's. */
-function useHostsWithBot(): string[] {
+export function useHostsWithBot(): string[] {
   const key = useSessionStore((state) => {
     const found: string[] = [];
     for (const [serverId, session] of Object.entries(state.sessions)) {

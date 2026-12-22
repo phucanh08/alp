@@ -416,8 +416,13 @@ export function buildSchedulesRoute() {
   return "/schedules" as const;
 }
 
-export function buildBotRoute() {
-  return "/bot" as const;
+/** The default Bot keeps the bare `/bot`; every other Bot is `/bot?id=<id>`. */
+export function buildBotRoute(botId?: string | null) {
+  const id = trimNonEmpty(botId);
+  if (!id || id === "default") {
+    return "/bot" as const;
+  }
+  return `/bot?id=${encodeURIComponent(id)}` as const;
 }
 
 interface NewWorkspaceRouteOptions {

@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import { SidebarBotRow } from "@/components/sidebar/sidebar-bot-row";
+import { SidebarBotRows } from "@/components/sidebar/sidebar-bot-row";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import { canCreateWorktreeForProjectKind } from "@/projects/host-projects";
 import { selectHostFeature } from "@/runtime/host-features";
@@ -49,7 +49,7 @@ export function SidebarNavRows({ style, onBeforeNavigate }: SidebarNavRowsProps)
             onBeforeNavigate={onBeforeNavigate}
           />
         ) : (
-          <SidebarBotRow key={item.key} variant="compact" onBeforeNavigate={onBeforeNavigate} />
+          <SidebarBotRows key={item.key} variant="compact" onBeforeNavigate={onBeforeNavigate} />
         ),
       )}
     </View>

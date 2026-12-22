@@ -38,8 +38,12 @@ export interface BotAutonomyController {
  * Grants live on the daemon the Bot runs on, so every call goes to that host. Only the user's tap
  * reaches `grant`; the Bot has no tool for it.
  */
-export function useBotAutonomy(botServerId: string | null): BotAutonomyController {
+export function useBotAutonomy(botServerId: string | null, botId: string): BotAutonomyController {
   const supported = useHostFeature(botServerId, "botAutonomy");
+  // A host with several Bots keeps a list of grants per Bot; an older one has no ids to send.
+  const severalBots = useHostFeature(botServerId, "bots");
+  const botIdRef = useRef(severalBots ? botId : undefined);
+  botIdRef.current = severalBots ? botId : undefined;
   const hostLabels = useHostLabels();
   const [grants, setGrants] = useState<readonly BotAutonomyGrant[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +59,7 @@ export function useBotAutonomy(botServerId: string | null): BotAutonomyControlle
     const client = clientFor();
     if (!client) return;
     try {
-      setGrants(await client.listBotAutonomyGrants());
+      setGrants(await client.listBotAutonomyGrants({ botId: botIdRef.current }));
       setError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -68,14 +72,14 @@ export function useBotAutonomy(botServerId: string | null): BotAutonomyControlle
       return;
     }
     void refresh();
-  }, [supported, botServerId, refresh]);
+  }, [supported, botServerId, botId, severalBots, refresh]);
 
   const grant = useCallback<BotAutonomyController["grant"]>(
     async (input) => {
       const client = clientFor();
       if (!client) return false;
       try {
-        await client.createBotAutonomyGrant(input);
+        await client.createBotAutonomyGrant({ ...input, botId: botIdRef.current });
         await refresh();
         return true;
       } catch (reason) {

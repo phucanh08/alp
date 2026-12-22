@@ -1,6 +1,6 @@
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { AgentProvider, ProviderSnapshotEntry } from "@alp/protocol/agent-types";
-import { buildBotMetadata } from "./bot-agent";
+import { buildBotMetadata, buildSpecialistMetadata } from "./bot-agent";
 import {
   BOT_MEMORY_FILE,
   BOT_PROJECT_MEMORY_DIRECTORY,
@@ -24,6 +24,7 @@ export interface BotAgentClient {
     systemPrompt: string;
     clientMessageId: string;
     modeId?: string;
+    model?: string;
     metadata: Record<string, ReturnType<typeof buildBotMetadata>[string]>;
   }): Promise<AgentSnapshotPayload>;
 }
@@ -80,6 +81,26 @@ function memoryRules(memoryDirectory: string, layout: BotMemoryLayout) {
   };
 }
 
+function botIntroduction(
+  name: string | null,
+  specialist: { specialty: string } | undefined,
+): string {
+  if (specialist) return specialistIntroduction(name, specialist.specialty);
+  if (name === null) {
+    return 'You are the user\'s personal assistant inside Alp. You have no name yet, and the app shows you as "Bot". Do not ask the user for a name or an icon; the app already suggests it.';
+  }
+  return `You are ${name}, the user's personal assistant inside Alp.`;
+}
+
+function specialistIntroduction(name: string | null, specialty: string): string {
+  const who =
+    name === null
+      ? "You are one of the user's specialist assistants inside Alp."
+      : `You are ${name}, one of the user's specialist assistants inside Alp.`;
+  const focus = specialty.trim();
+  return focus.length > 0 ? `${who} The user put you in charge of: ${focus}.` : who;
+}
+
 /**
  * `name` is null until the user names the Bot. The app suggests a name on screen but never asks
  * for one before the first message, so the prompt tells an unnamed Bot not to ask either.
@@ -88,12 +109,12 @@ export function buildBotSystemPrompt(
   name: string | null,
   memoryDirectory: string,
   layout: BotMemoryLayout = "root",
+  /** Set for a Bot other than the first: what the user put it in charge of. */
+  specialist?: { specialty: string },
 ): string {
   const memory = memoryRules(memoryDirectory, layout);
   return [
-    name === null
-      ? 'You are the user\'s personal assistant inside Alp. You have no name yet, and the app shows you as "Bot". Do not ask the user for a name or an icon; the app already suggests it.'
-      : `You are ${name}, the user's personal assistant inside Alp.`,
+    botIntroduction(name, specialist),
     "You are not tied to any code project or workspace: answer general questions, help plan and think things through, and only touch files when the user clearly asks you to. The one exception is your own memory, described below.",
     "Reply in the language the user writes in and keep a warm, concise tone.",
     memory.where,
@@ -171,5 +192,49 @@ export async function startBotAgent(input: {
     clientMessageId: input.clientMessageId,
     ...(pickBotModeId(provider) ? { modeId: pickBotModeId(provider) } : {}),
     metadata: buildBotMetadata(input.memoryLayout),
+  });
+}
+
+/** What `startSpecialistAgent` needs from a Bot's profile. */
+export interface SpecialistTarget {
+  id: string;
+  name: string | null;
+  specialty: string;
+  /** The Bot's own directory; its memory is `.alp/memory` inside it. */
+  directory: string;
+  provider: string | null;
+  model: string | null;
+}
+
+/**
+ * Creates the agent of a Bot other than the first from the user's first message. The Bot's
+ * directory comes from its profile, so nothing is created on the host here, and its model is the
+ * profile's when the user set one; otherwise it is picked as for the first Bot.
+ */
+export async function startSpecialistAgent(input: {
+  client: BotAgentClient;
+  bot: SpecialistTarget;
+  text: string;
+  clientMessageId: string;
+}): Promise<AgentSnapshotPayload> {
+  const { bot } = input;
+  let provider = bot.provider;
+  if (!provider) {
+    const { entries } = await input.client.getProvidersSnapshot();
+    provider = pickReadyProvider(entries);
+  }
+  if (!provider) throw new NoReadyProviderError();
+  const modeId = pickBotModeId(provider);
+  return await input.client.createAgent({
+    provider,
+    cwd: bot.directory,
+    initialPrompt: input.text,
+    systemPrompt: buildBotSystemPrompt(bot.name, bot.directory, "project", {
+      specialty: bot.specialty,
+    }),
+    clientMessageId: input.clientMessageId,
+    ...(modeId ? { modeId } : {}),
+    ...(bot.model ? { model: bot.model } : {}),
+    metadata: buildSpecialistMetadata(bot.id),
   });
 }

@@ -31,6 +31,10 @@ export interface BotCopy {
   starting: string;
   /** Shown after `/clear`: the conversation is gone, the memory is not. */
   cleared: string;
+  /** What a Bot other than the first says before its first message; `specialty` may be empty. */
+  specialistIntro: (name: string, specialty: string) => string;
+  /** Shown on a Bot's screen when its host does not answer with the Bot's profile. */
+  botLoadFailed: string;
   /** The "Needs you" list at the top of the Bot screen. */
   needsYou: {
     title: string;
@@ -113,6 +117,11 @@ const en: BotCopy = {
   startFailed: (message) => `I couldn't start: ${message}`,
   starting: "Getting ready…",
   cleared: "Conversation cleared. I still remember everything you've told me.",
+  specialistIntro: (name, specialty) =>
+    specialty
+      ? `I'm ${name}, in charge of ${specialty}. Send me work here.`
+      : `I'm ${name}. Send me work here.`,
+  botLoadFailed: "I couldn't load this Bot from its host.",
   needsYou: {
     title: "Needs you",
     untitled: "Untitled agent",
@@ -202,6 +211,11 @@ const vi: BotCopy = {
   startFailed: (message) => `Mình chưa khởi động được: ${message}`,
   starting: "Đang chuẩn bị…",
   cleared: "Đã xóa cuộc trò chuyện. Mình vẫn nhớ những gì bạn đã kể.",
+  specialistIntro: (name, specialty) =>
+    specialty
+      ? `Em là ${name}, phụ trách ${specialty}. Anh nhắn việc ở đây.`
+      : `Em là ${name}. Anh nhắn việc ở đây.`,
+  botLoadFailed: "Không tải được bot này từ máy chủ.",
   needsYou: {
     title: "Cần anh",
     untitled: "Agent chưa đặt tên",

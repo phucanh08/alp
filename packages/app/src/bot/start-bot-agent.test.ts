@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
-import { BOT_METADATA_KEY } from "./bot-agent";
+import { BOT_ID_METADATA_KEY, BOT_METADATA_KEY } from "./bot-agent";
 import {
   BOT_DIRECTORY_NAME,
   buildBotSystemPrompt,
@@ -9,6 +9,7 @@ import {
   ensureBotDirectory,
   pickReadyProvider,
   startBotAgent,
+  startSpecialistAgent,
   type BotAgentClient,
 } from "./start-bot-agent";
 
@@ -303,5 +304,76 @@ describe("startBotAgent", () => {
       }),
     ).rejects.toBeInstanceOf(NoReadyProviderError);
     expect(createAgent).not.toHaveBeenCalled();
+  });
+});
+
+describe("startSpecialistAgent", () => {
+  const bot = {
+    id: "devops",
+    name: "DevOps",
+    specialty: "deploy and CI",
+    directory: "/home/u/alp-bots/devops",
+    provider: null,
+    model: null,
+  };
+
+  it("creates the Bot's agent in its own directory with the Bot's identity and project memory", async () => {
+    const { client, createAgent } = fakeClient();
+    const snapshot = await startSpecialistAgent({
+      client,
+      bot,
+      text: "ship it",
+      clientMessageId: "m-1",
+    });
+    expect(snapshot.id).toBe("agent-1");
+    expect(client.createProjectDirectory).not.toHaveBeenCalled();
+    const options = createAgent.mock.calls[0][0];
+    expect(options).toMatchObject({
+      provider: "claude",
+      cwd: "/home/u/alp-bots/devops",
+      initialPrompt: "ship it",
+      clientMessageId: "m-1",
+      modeId: "acceptEdits",
+      metadata: { [BOT_METADATA_KEY]: "specialist", [BOT_ID_METADATA_KEY]: "devops" },
+    });
+    expect(options.model).toBeUndefined();
+    expect(options.systemPrompt).toContain("You are DevOps");
+    expect(options.systemPrompt).toContain("deploy and CI");
+    expect(options.systemPrompt).toContain("/home/u/alp-bots/devops/.alp/memory");
+    expect(options.systemPrompt).not.toContain("personal assistant");
+  });
+
+  it("uses the profile's provider and model, and skips the provider lookup", async () => {
+    const { client, createAgent } = fakeClient();
+    await startSpecialistAgent({
+      client,
+      bot: { ...bot, provider: "codex", model: "gpt-5.4" },
+      text: "hi",
+      clientMessageId: "m-2",
+    });
+    expect(client.getProvidersSnapshot).not.toHaveBeenCalled();
+    const options = createAgent.mock.calls[0][0];
+    expect(options).toMatchObject({ provider: "codex", model: "gpt-5.4" });
+    expect(options.modeId).toBeUndefined();
+  });
+
+  it("picks a ready provider like the first Bot when the profile sets none", async () => {
+    const { client } = fakeClient({
+      getProvidersSnapshot: vi.fn(async () => ({ entries: [entry("a", { enabled: false })] })),
+    });
+    await expect(
+      startSpecialistAgent({ client, bot, text: "hi", clientMessageId: "m-3" }),
+    ).rejects.toBeInstanceOf(NoReadyProviderError);
+  });
+
+  it("leaves the specialty out of the prompt when there is none", async () => {
+    const { client, createAgent } = fakeClient();
+    await startSpecialistAgent({
+      client,
+      bot: { ...bot, specialty: "" },
+      text: "hi",
+      clientMessageId: "m-4",
+    });
+    expect(createAgent.mock.calls[0][0].systemPrompt).not.toContain("in charge of");
   });
 });

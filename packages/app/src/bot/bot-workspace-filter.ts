@@ -1,5 +1,11 @@
-/** The Bot's own directory per host, as remembered in the Bot profile. */
+/** The default Bot's own directory per host, as remembered in the Bot profile. */
 export type BotDirectoryByHost = Readonly<Record<string, string>>;
+
+/** The directories of the other Bots per host, from the daemon's list and their live agents. */
+export type BotDirectoriesByHost = Readonly<Record<string, readonly string[]>>;
+
+/** The folder the daemon makes every other Bot's directory in (`~/alp-bots/<id>`). */
+const BOTS_PARENT_DIRECTORY_NAME = "alp-bots";
 
 function normalizeDirectory(directory: string): string {
   const trimmed = directory.length > 1 ? directory.replace(/[\\/]+$/u, "") : directory;
@@ -18,14 +24,28 @@ interface BotFilterProject<W extends BotFilterWorkspace> {
   workspaces: readonly W[];
 }
 
+/**
+ * True for a direct child of a folder named `alp-bots`. A Bot that was removed keeps its
+ * directory and its workspace on the host, and a Bot just created has one before the list
+ * knows it; neither may read as a project the user opened.
+ */
+function isInBotsParent(directory: string): boolean {
+  const parts = normalizeDirectory(directory).split("/");
+  return parts.length >= 3 && parts[parts.length - 2] === BOTS_PARENT_DIRECTORY_NAME;
+}
+
 function isBotDirectory(
   directoryByHost: BotDirectoryByHost,
+  otherByHost: BotDirectoriesByHost,
   serverId: string,
   directory: string | undefined,
 ): boolean {
+  if (!directory) return false;
+  const normalized = normalizeDirectory(directory);
+  if (isInBotsParent(normalized)) return true;
   const botDirectory = directoryByHost[serverId];
-  if (!botDirectory || !directory) return false;
-  return normalizeDirectory(botDirectory) === normalizeDirectory(directory);
+  if (botDirectory && normalizeDirectory(botDirectory) === normalized) return true;
+  return (otherByHost[serverId] ?? []).some((other) => normalizeDirectory(other) === normalized);
 }
 
 /**
@@ -37,20 +57,30 @@ function isBotDirectory(
 export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFilterProject<W>>(
   projects: readonly P[],
   directoryByHost: BotDirectoryByHost,
+  otherByHost: BotDirectoriesByHost = {},
 ): P[] {
-  if (Object.keys(directoryByHost).length === 0) return [...projects];
   const result: P[] = [];
   for (const project of projects) {
     const workspaces = project.workspaces.filter(
       (workspace) =>
-        !isBotDirectory(directoryByHost, workspace.serverId, workspace.workspaceDirectory) &&
-        !isBotDirectory(directoryByHost, workspace.serverId, workspace.projectRootPath),
+        !isBotDirectory(
+          directoryByHost,
+          otherByHost,
+          workspace.serverId,
+          workspace.workspaceDirectory,
+        ) &&
+        !isBotDirectory(
+          directoryByHost,
+          otherByHost,
+          workspace.serverId,
+          workspace.projectRootPath,
+        ),
     );
     if (workspaces.length === project.workspaces.length) {
       const emptyBotProject =
         workspaces.length === 0 &&
         project.hosts.some((host) =>
-          isBotDirectory(directoryByHost, host.serverId, project.iconWorkingDir),
+          isBotDirectory(directoryByHost, otherByHost, host.serverId, project.iconWorkingDir),
         );
       if (!emptyBotProject) result.push(project);
     } else if (workspaces.length > 0) {
@@ -61,7 +91,7 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
 }
 
 /**
- * The Bot directory per host from what the host holds. A live Bot agent's working directory wins
+ * The default Bot directory per host from what the host holds. A live Bot agent's working directory wins
  * over the path this profile remembered, so a device that never opened the Bot still hides it.
  */
 export function resolveBotDirectoryByHost(

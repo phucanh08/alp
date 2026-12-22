@@ -1,0 +1,166 @@
+/**
+ * @vitest-environment jsdom
+ */
+import type { DaemonClient } from "@alp/client/internal/daemon-client";
+import type { BotProfile } from "@alp/protocol/bots";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useBotListStore } from "@/stores/bot-list-store";
+import { useBotProfileStore } from "@/stores/bot-profile-store";
+import { useSessionStore, type Agent } from "@/stores/session-store";
+import { buildBotMetadata, buildSpecialistMetadata } from "./bot-agent";
+import { useBotList, useOtherBotDirectoriesByHost } from "./use-bot-list";
+
+vi.mock("@react-native-async-storage/async-storage", () => ({
+  default: { getItem: vi.fn(async () => null), setItem: vi.fn(), removeItem: vi.fn() },
+}));
+
+const mocks = vi.hoisted(() => ({
+  hosts: [{ serverId: "s1", label: "Laptop" }],
+  connected: new Set<string>(["s1"]),
+  client: { listBots: vi.fn() },
+}));
+vi.mock("@/runtime/host-runtime", () => ({
+  useHosts: () => mocks.hosts,
+  isHostRuntimeConnected: (snapshot: { connected: boolean } | null) => snapshot?.connected === true,
+  getHostRuntimeStore: () => ({
+    getSnapshot: (serverId: string) => ({ connected: mocks.connected.has(serverId) }),
+    getClient: (serverId: string) => (mocks.connected.has(serverId) ? mocks.client : null),
+  }),
+}));
+
+function bot(id: string, overrides: Partial<BotProfile> = {}): BotProfile {
+  return {
+    id,
+    name: id,
+    icon: null,
+    specialty: "",
+    provider: null,
+    model: null,
+    projects: [],
+    directory: `/home/u/alp-bots/${id}`,
+    ...overrides,
+  };
+}
+
+const namesOf = (bots: readonly BotProfile[]) => bots.map((candidate) => candidate.name);
+
+function agent(id: string, overrides: Partial<Agent> = {}): Agent {
+  return {
+    id,
+    title: id,
+    status: "idle",
+    createdAt: new Date(2026, 0, 1),
+    cwd: "/x",
+    labels: {},
+    ...overrides,
+  } as Agent;
+}
+
+function seed(features: Record<string, boolean>, agents: Agent[] = []) {
+  const store = useSessionStore.getState();
+  store.initializeSession("s1", null as unknown as DaemonClient);
+  store.updateSessionServerInfo("s1", {
+    serverId: "s1",
+    hostname: "h",
+    version: "1",
+    features,
+  } as never);
+  store.setAgents("s1", new Map(agents.map((a) => [a.id, a])));
+}
+
+beforeEach(() => {
+  mocks.connected = new Set(["s1"]);
+  useBotProfileStore.setState({ directoryByHost: { s1: "/home/u/alp-bot" }, botHostId: "s1" });
+});
+
+afterEach(() => {
+  useSessionStore.getState().clearSession("s1");
+  useBotListStore.setState({ byHost: {} });
+  vi.clearAllMocks();
+});
+
+describe("useBotList", () => {
+  it("reads the Bot host's list once it is connected and supports several Bots", async () => {
+    seed({ bots: true });
+    mocks.client.listBots.mockResolvedValue([bot("default"), bot("devops")]);
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useBotList({ explicit: false });
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.serverId).toBe("s1");
+    expect(result.current.bots.map((b) => b.id)).toEqual(["default", "devops"]);
+    // A selector that built new objects would loop (React #185) long before this.
+    expect(renders).toBeLessThan(10);
+  });
+
+  it("is not settled by a list cached before it mounted, only by its own read", async () => {
+    seed({ bots: true });
+    useBotListStore.getState().setBots("s1", [bot("default")]);
+    let finish!: (bots: BotProfile[]) => void;
+    mocks.client.listBots.mockReturnValue(
+      new Promise<BotProfile[]>((resolve) => (finish = resolve)),
+    );
+    const { result } = renderHook(() => useBotList({ explicit: false }));
+    expect(result.current.status).toBe("ready");
+    expect(result.current.settled).toBe(false);
+    await act(async () => finish([bot("default"), bot("cafe")]));
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.bots.map((b) => b.id)).toEqual(["default", "cafe"]);
+  });
+
+  it("asks nothing of a host without the capability and lists no Bots", async () => {
+    seed({});
+    const { result } = renderHook(() => useBotList({ explicit: false }));
+    await Promise.resolve();
+    expect(mocks.client.listBots).not.toHaveBeenCalled();
+    expect(result.current.supported).toBe(false);
+    expect(result.current.bots).toEqual([]);
+  });
+
+  it("shows no Bots while the Bot host is offline", () => {
+    seed({ bots: true });
+    mocks.connected = new Set();
+    const { result } = renderHook(() => useBotList({ explicit: false }));
+    expect(mocks.client.listBots).not.toHaveBeenCalled();
+    expect(result.current.serverId).toBeNull();
+  });
+
+  it("reads again when a Bot's turn ends, so a rename in the chat reaches the list", async () => {
+    seed({ bots: true }, [
+      agent("a1", { metadata: buildSpecialistMetadata("devops"), status: "running" }),
+    ]);
+    mocks.client.listBots.mockResolvedValue([bot("default"), bot("devops")]);
+    const { result } = renderHook(() => useBotList({ explicit: false }));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const reads = mocks.client.listBots.mock.calls.length;
+    mocks.client.listBots.mockResolvedValue([bot("default"), bot("devops", { name: "Ops" })]);
+    act(() => {
+      useSessionStore
+        .getState()
+        .setAgents(
+          "s1",
+          new Map([
+            ["a1", agent("a1", { metadata: buildSpecialistMetadata("devops"), status: "idle" })],
+          ]),
+        );
+    });
+    await waitFor(() => expect(namesOf(result.current.bots)).toEqual(["default", "Ops"]));
+    expect(mocks.client.listBots.mock.calls.length).toBeGreaterThan(reads);
+  });
+});
+
+describe("useOtherBotDirectoriesByHost", () => {
+  it("covers the list and any live Bot agent, but not the first Bot", () => {
+    seed({ bots: true }, [
+      agent("first", { metadata: buildBotMetadata(), cwd: "/home/u/alp-bot" }),
+      agent("fresh", { metadata: buildSpecialistMetadata("cafe"), cwd: "/home/u/alp-bots/cafe" }),
+    ]);
+    useBotListStore.getState().setBots("s1", [bot("default"), bot("devops")]);
+    const { result } = renderHook(() => useOtherBotDirectoriesByHost());
+    expect(result.current).toEqual({ s1: ["/home/u/alp-bots/devops", "/home/u/alp-bots/cafe"] });
+  });
+});

@@ -19,11 +19,18 @@ import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { FormTextInput } from "@/components/ui/form-field";
 import { FilePanelLoading } from "@/file-panels/loading";
 import { useAddHost } from "@/hosts/add-host";
-import { findBotAgent } from "@/bot/bot-agent";
+import { DEFAULT_BOT_ID, findBotAgent } from "@/bot/bot-agent";
+import { findBotProfile } from "@/bot/bot-list";
+import { useBotList } from "@/bot/use-bot-list";
+import { router } from "expo-router";
+import { useHostFeatureAvailability } from "@/runtime/host-features";
+import { buildBotRoute } from "@/utils/host-routes";
 import {
   buildBotScreenLines,
   resolveBotSendTarget,
   type BotHostAvailability,
+  type BotLine,
+  type BotSendTarget,
 } from "@/bot/bot-conversation";
 import type { BotCopy } from "@/bot/bot-copy";
 import { useBotCopy } from "@/bot/use-bot-copy";
@@ -37,7 +44,12 @@ import { AutonomySection } from "@/components/bot/autonomy-section";
 import { useAutonomyProjects, useBotAutonomy } from "@/bot/use-bot-autonomy";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { botMemoryLayoutForHost } from "@/bot/bot-memory-layout";
-import { NoReadyProviderError, startBotAgent } from "@/bot/start-bot-agent";
+import {
+  NoReadyProviderError,
+  startBotAgent,
+  startSpecialistAgent,
+  type BotAgentClient,
+} from "@/bot/start-bot-agent";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { useBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
@@ -50,11 +62,11 @@ interface BotAgentRef {
   agentId: string;
 }
 
-/** The Bot agent already on any host, so a reopened Bot continues its real conversation. */
-function useExistingBotAgent(): BotAgentRef | null {
+/** The agent of one Bot already on any host, so a reopened Bot continues its real conversation. */
+function useExistingBotAgent(botId: string): BotAgentRef | null {
   const key = useSessionStore((state) => {
     for (const [serverId, session] of Object.entries(state.sessions)) {
-      const bot = findBotAgent(session.agents.values());
+      const bot = findBotAgent(session.agents.values(), botId);
       if (bot) return `${serverId}\u0000${bot.id}`;
     }
     return null;
@@ -87,19 +99,98 @@ function useHostAvailability(): BotHostAvailability[] {
   );
 }
 
-export function BotScreen(): ReactElement {
+export function BotScreen({ botId = DEFAULT_BOT_ID }: { botId?: string }): ReactElement {
   const isFocused = useIsFocused();
   if (!isFocused) return <View style={styles.container} />;
-  return <BotScreenContent />;
+  // Keyed by Bot, so opening another Bot starts from its own state, never the last one's.
+  return botId === DEFAULT_BOT_ID ? (
+    <DefaultBotContent />
+  ) : (
+    <SpecialistBotContent key={botId} botId={botId} />
+  );
 }
 
-function BotScreenContent(): ReactElement {
+/** The header, the lists above the chat and the autonomy area, shared by every Bot's screen. */
+function BotFrame({
+  botId,
+  title,
+  autonomyServerId,
+  children,
+}: {
+  botId: string;
+  title: string;
+  /** The host that holds the Bot's grants, even while it has no agent. */
+  autonomyServerId: string | null;
+  children: ReactElement;
+}): ReactElement {
+  const copy = useBotCopy();
+  const autonomy = useBotAutonomy(autonomyServerId, botId);
+  const autonomyProjects = useAutonomyProjects();
+  const needsYouRows = useNeedsYouRows(copy);
+  const workingRows = useWorkingRows(copy, botId);
+  const openAgentRow = useCallback((row: NeedsYouRow | WorkingRow) => {
+    navigateToAgent({
+      serverId: row.serverId,
+      agentId: row.agentId,
+      ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
+    });
+  }, []);
+  return (
+    <View style={styles.container} testID="bot-screen">
+      <MenuHeader title={title} />
+      <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openAgentRow} />
+      <WorkingSection rows={workingRows} copy={copy.working} onOpen={openAgentRow} />
+      {autonomy.supported ? (
+        <AutonomySection
+          rows={autonomy.rows}
+          projects={autonomyProjects}
+          copy={copy.autonomy}
+          error={autonomy.error}
+          onGrant={autonomy.grant}
+          onRevoke={autonomy.revoke}
+        />
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+function BotChat({
+  agent,
+  composer,
+}: {
+  agent: BotAgentRef;
+  composer: { inputMode: "chat"; placeholder: string; onClear: () => void };
+}): ReactElement {
+  return (
+    <View style={styles.body} testID="bot-chat">
+      <Suspense fallback={LOADING}>
+        <AgentEmbed
+          serverId={agent.serverId}
+          agentId={agent.agentId}
+          composer={composer}
+          testID="bot-agent-embed"
+        />
+      </Suspense>
+    </View>
+  );
+}
+
+function useBotComposer(onClear: () => void) {
+  const copy = useBotCopy();
+  return useMemo(
+    () => ({ inputMode: "chat" as const, placeholder: copy.messagePlaceholder, onClear }),
+    [copy.messagePlaceholder, onClear],
+  );
+}
+
+function DefaultBotContent(): ReactElement {
   const copy = useBotCopy();
   const hydrated = useBotProfileHydrated();
   const name = useBotProfileStore((state) => state.name);
   const iconDecided = useBotProfileStore((state) => state.iconDecided);
   const { pending, ownerServerId: botHostId } = useBotHostSync({ explicit: true });
-  const existing = useExistingBotAgent();
+  const existing = useExistingBotAgent(DEFAULT_BOT_ID);
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);
   const agent = existing ?? created;
@@ -116,24 +207,27 @@ function BotScreenContent(): ReactElement {
     // The host that holds the Bot keeps its grants through `/clear`, when there is no agent.
     if (agentServerId) useBotProfileStore.getState().setBotHost(agentServerId);
   }, [agentServerId]);
-  const autonomy = useBotAutonomy(agentServerId ?? botHostId);
-  const autonomyProjects = useAutonomyProjects();
-  const needsYouRows = useNeedsYouRows(copy);
-  const workingRows = useWorkingRows(copy);
-  const openAgentRow = useCallback((row: NeedsYouRow | WorkingRow) => {
-    navigateToAgent({
-      serverId: row.serverId,
-      agentId: row.agentId,
-      ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
-    });
-  }, []);
-  const embedComposer = useMemo(
-    () => ({
-      inputMode: "chat" as const,
-      placeholder: copy.messagePlaceholder,
-      onClear: handleClear,
-    }),
-    [copy.messagePlaceholder, handleClear],
+  const embedComposer = useBotComposer(handleClear);
+  const lines = useMemo(
+    () => buildBotScreenLines(copy, { name }, { cleared }),
+    [copy, name, cleared],
+  );
+  const resolveTarget = useCallback(
+    (hosts: readonly BotHostAvailability[]): BotSendTarget => resolveBotSendTarget(hosts),
+    [],
+  );
+  const start = useCallback(
+    (client: BotAgentClient, serverId: string, text: string) =>
+      startBotAgent({
+        client,
+        name,
+        text,
+        remembered: useBotProfileStore.getState().directoryByHost[serverId] ?? null,
+        remember: (directory) => useBotProfileStore.getState().setDirectory(serverId, directory),
+        clientMessageId: crypto.randomUUID(),
+        memoryLayout: botMemoryLayoutForHost(serverId),
+      }),
+    [name],
   );
 
   // Until the host's memory has been read, an unnamed Bot may just be one this device has not
@@ -142,38 +236,152 @@ function BotScreenContent(): ReactElement {
   if (!hydrated || pending) {
     body = <View style={styles.body} />;
   } else if (agent && name !== null && iconDecided) {
-    body = (
-      <View style={styles.body} testID="bot-chat">
-        <Suspense fallback={LOADING}>
-          <AgentEmbed
-            serverId={agent.serverId}
-            agentId={agent.agentId}
-            composer={embedComposer}
-            testID="bot-agent-embed"
-          />
-        </Suspense>
-      </View>
-    );
+    body = <BotChat agent={agent} composer={embedComposer} />;
   } else {
-    body = <BotIntroConversation copy={copy} cleared={cleared} onCreated={handleCreated} />;
+    body = (
+      <BotIntroConversation
+        copy={copy}
+        lines={lines}
+        resolveTarget={resolveTarget}
+        start={start}
+        onCreated={handleCreated}
+      />
+    );
   }
 
   return (
-    <View style={styles.container} testID="bot-screen">
-      <MenuHeader title={name ?? copy.title} />
-      <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openAgentRow} />
-      <WorkingSection rows={workingRows} copy={copy.working} onOpen={openAgentRow} />
-      {autonomy.supported ? (
-        <AutonomySection
-          rows={autonomy.rows}
-          projects={autonomyProjects}
-          copy={copy.autonomy}
-          error={autonomy.error}
-          onGrant={autonomy.grant}
-          onRevoke={autonomy.revoke}
-        />
-      ) : null}
+    <BotFrame
+      botId={DEFAULT_BOT_ID}
+      title={name ?? copy.title}
+      autonomyServerId={agentServerId ?? botHostId}
+    >
       {body}
+    </BotFrame>
+  );
+}
+
+/** A Bot other than the first: its profile comes from the daemon, its agent from the store. */
+function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
+  const copy = useBotCopy();
+  const list = useBotList({ explicit: true });
+  const profile = findBotProfile(list.bots, botId);
+  const existing = useExistingBotAgent(botId);
+  const [created, setCreated] = useState<BotAgentRef | null>(null);
+  const [cleared, setCleared] = useState(false);
+  const agent = existing ?? created;
+  const handleClear = useCallback(() => {
+    setCreated(null);
+    setCleared(true);
+  }, []);
+  const handleCreated = useCallback((ref: BotAgentRef) => {
+    setCleared(false);
+    setCreated(ref);
+  }, []);
+  const embedComposer = useBotComposer(handleClear);
+  const featureKnown = useHostFeatureAvailability(list.serverId, "bots");
+
+  // A Bot the host no longer has (removed, or a stale link) and a host that never had several
+  // Bots both lead back to the first Bot, which is always there.
+  const gone = list.settled && list.status === "ready" && profile === null && agent === null;
+  const unsupported = list.serverId !== null && featureKnown === false;
+  useEffect(() => {
+    if (gone || unsupported) router.replace(buildBotRoute());
+  }, [gone, unsupported]);
+
+  const lines = useMemo<BotLine[]>(() => {
+    const result: BotLine[] = [];
+    if (profile) {
+      result.push({
+        id: "specialist-intro",
+        role: "assistant",
+        text: copy.specialistIntro(profile.name ?? copy.title, profile.specialty),
+      });
+    }
+    if (cleared) result.push({ id: "cleared", role: "assistant", text: copy.cleared });
+    return result;
+  }, [copy, profile, cleared]);
+  const resolveTarget = useCallback(
+    (hosts: readonly BotHostAvailability[]): BotSendTarget => {
+      if (hosts.length === 0) return { kind: "no-host" };
+      const host = hosts.find((candidate) => candidate.serverId === list.serverId);
+      if (host?.connected) return { kind: "host", serverId: host.serverId };
+      return { kind: "offline", label: host?.label ?? hosts[0].label };
+    },
+    [list.serverId],
+  );
+  const start = useCallback(
+    (client: BotAgentClient, _serverId: string, text: string) => {
+      if (!profile) throw new Error(copy.botLoadFailed);
+      return startSpecialistAgent({
+        client,
+        bot: {
+          id: profile.id,
+          name: profile.name,
+          specialty: profile.specialty,
+          directory: profile.directory,
+          provider: profile.provider,
+          model: profile.model,
+        },
+        text,
+        clientMessageId: crypto.randomUUID(),
+      });
+    },
+    [copy.botLoadFailed, profile],
+  );
+
+  let body: ReactElement;
+  if (agent) {
+    body = <BotChat agent={agent} composer={embedComposer} />;
+  } else if (profile) {
+    body = (
+      <BotIntroConversation
+        copy={copy}
+        lines={lines}
+        resolveTarget={resolveTarget}
+        start={start}
+        onCreated={handleCreated}
+      />
+    );
+  } else if (list.status === "failed" || (list.status === "idle" && list.serverId === null)) {
+    body = <BotUnavailable copy={copy} failed={list.status === "failed"} onRetry={list.refresh} />;
+  } else {
+    body = <View style={styles.body} />;
+  }
+
+  return (
+    <BotFrame
+      botId={botId}
+      title={profile?.name ?? copy.title}
+      autonomyServerId={agent?.serverId ?? list.serverId}
+    >
+      {body}
+    </BotFrame>
+  );
+}
+
+/** A Bot whose profile cannot be read: no host at all, or its host did not answer. */
+function BotUnavailable({
+  copy,
+  failed,
+  onRetry,
+}: {
+  copy: BotCopy;
+  failed: boolean;
+  onRetry: () => Promise<void>;
+}): ReactElement {
+  const hosts = useHostAvailability();
+  const addHost = useAddHost();
+  const handleRetry = useCallback(() => void onRetry(), [onRetry]);
+  const notice = useMemo<Notice>(() => {
+    if (failed) return { kind: "failed", message: copy.botLoadFailed };
+    if (hosts.length === 0) return { kind: "no-host" };
+    return { kind: "offline", label: hosts[0].label };
+  }, [copy.botLoadFailed, failed, hosts]);
+  return (
+    <View style={styles.body}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <NoticeCard copy={copy} notice={notice} onAddHost={addHost} onRetry={handleRetry} />
+      </ScrollView>
     </View>
   );
 }
@@ -186,14 +394,18 @@ type Notice =
 
 function BotIntroConversation({
   copy,
-  cleared,
+  lines,
+  resolveTarget,
+  start,
   onCreated,
 }: {
   copy: BotCopy;
-  cleared: boolean;
+  lines: readonly BotLine[];
+  /** Which host takes the first message; the first Bot's is any connected host, another Bot's is its own. */
+  resolveTarget: (hosts: readonly BotHostAvailability[]) => BotSendTarget;
+  start: (client: BotAgentClient, serverId: string, text: string) => Promise<{ id: string }>;
   onCreated: (agent: BotAgentRef) => void;
 }): ReactElement {
-  const name = useBotProfileStore((state) => state.name);
   const hosts = useHostAvailability();
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
@@ -204,15 +416,11 @@ function BotIntroConversation({
     inputRef.current?.replaceText("");
     setDraft("");
   }, []);
-  const lines = useMemo(
-    () => buildBotScreenLines(copy, { name }, { cleared }),
-    [copy, name, cleared],
-  );
   const addHost = useAddHost({ onAdded: () => setNotice({ kind: "none" }) });
 
   const sendMessage = useCallback(
     async (text: string) => {
-      const target = resolveBotSendTarget(hosts);
+      const target = resolveTarget(hosts);
       if (target.kind === "no-host") return setNotice({ kind: "no-host" });
       if (target.kind === "offline") return setNotice({ kind: "offline", label: target.label });
       const client = getHostRuntimeStore().getClient(target.serverId);
@@ -220,16 +428,7 @@ function BotIntroConversation({
       busyRef.current = true;
       setBusy(true);
       try {
-        const snapshot = await startBotAgent({
-          client,
-          name,
-          text,
-          remembered: useBotProfileStore.getState().directoryByHost[target.serverId] ?? null,
-          remember: (directory) =>
-            useBotProfileStore.getState().setDirectory(target.serverId, directory),
-          clientMessageId: crypto.randomUUID(),
-          memoryLayout: botMemoryLayoutForHost(target.serverId),
-        });
+        const snapshot = await start(client as BotAgentClient, target.serverId, text);
         clearDraft();
         setNotice({ kind: "none" });
         onCreated({ serverId: target.serverId, agentId: snapshot.id });
@@ -246,7 +445,7 @@ function BotIntroConversation({
         setBusy(false);
       }
     },
-    [clearDraft, copy, hosts, name, onCreated],
+    [clearDraft, copy, hosts, onCreated, resolveTarget, start],
   );
 
   const submit = useCallback(() => {
