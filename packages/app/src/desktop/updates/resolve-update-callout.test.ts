@@ -76,6 +76,43 @@ describe("resolveUpdateCalloutDescriptor", () => {
     expect(descriptor?.dismissalKey).toBe("desktop-update:installing:1.2.3");
   });
 
+  it("offers to open the release page on macOS instead of installing and restarting", () => {
+    const available = resolveUpdateCalloutDescriptor(
+      input({ availableUpdate: { latestVersion: "1.2.3", installMethod: "release-page" } }),
+    );
+    expect(available?.body).toEqual({
+      kind: "available",
+      versionLabel: "v1.2.3",
+      readyToInstall: false,
+      opensReleasePage: true,
+    });
+    expect(available?.actions[1]).toMatchObject({ role: "install", label: "Open download page" });
+
+    const opening = resolveUpdateCalloutDescriptor(
+      input({
+        status: "installing",
+        isInstalling: true,
+        availableUpdate: { latestVersion: "1.2.3", installMethod: "release-page" },
+      }),
+    );
+    expect(opening?.body).toEqual({ kind: "installing", opensReleasePage: true });
+    expect(opening?.actions[1]).toMatchObject({ label: "Opening...", disabled: true });
+  });
+
+  it("has English text behind every release-page key the settings and callout read", () => {
+    for (const key of [
+      "settings.about.autoUpdate.descriptions.automaticReleasePage",
+      "settings.about.updates.openReleasePage",
+      "settings.about.updates.releasePageMessage",
+      "desktop.updates.status.releasePageAvailableWithVersion",
+      "desktop.updates.callout.openingDescription",
+      "desktop.updates.callout.releasePageVersionAvailable",
+      "desktop.updates.callout.releasePageNewVersionAvailable",
+    ]) {
+      expect(i18n.exists(key), key).toBe(true);
+    }
+  });
+
   it("labels the callout as Download when the update has not been downloaded yet", () => {
     const descriptor = resolveUpdateCalloutDescriptor(
       input({ availableUpdate: { latestVersion: "1.2.3", readyToInstall: false } }),

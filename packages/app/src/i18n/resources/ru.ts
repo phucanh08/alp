@@ -1880,6 +1880,11 @@ export const ru: TranslationResources = {
         newVersionAvailable: "Новая версия доступна для загрузки.",
         versionReady: "Версия {{version}} готова к установке.",
         newVersionReady: "Новая версия готова к установке.",
+        openReleasePageAction: "Открыть страницу загрузки",
+        openingAction: "Открываем...",
+        openingDescription: "Открываем страницу релиза...",
+        releasePageVersionAvailable: "Доступна версия {{version}}. Скачайте её со страницы релиза.",
+        releasePageNewVersionAvailable: "Доступна новая версия. Скачайте её со страницы релиза.",
         restartWarning:
           "При обновлении приложения работающие агенты будут остановлены, а сеансы терминала закрыты.",
       },
@@ -3302,13 +3307,13 @@ export const ru: TranslationResources = {
         label: "Автообновления",
         options: {
           automatic: "Авто",
-          automaticReleasePage:
-            "Проверять обновления в фоне. В macOS скачивайте их со страницы релизов GitHub",
           notify: "Уведомлять",
           off: "Выкл.",
         },
         descriptions: {
           automatic: "Проверять и загружать обновления в фоновом режиме",
+          automaticReleasePage:
+            "Проверять обновления в фоне. В macOS скачивайте их со страницы релизов GitHub",
           notify: "Проверять обновления, но загружать только по вашему выбору",
           off: "Не проверять автоматически. Проверять только по нажатию кнопки Проверить",
         },

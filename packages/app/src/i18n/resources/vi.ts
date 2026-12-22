@@ -1871,6 +1871,11 @@ export const vi: TranslationResources = {
         newVersionAvailable: "Có phiên bản mới để tải xuống.",
         versionReady: "{{version}} đã sẵn sàng để cài đặt.",
         newVersionReady: "Phiên bản mới đã sẵn sàng để cài đặt.",
+        openReleasePageAction: "Mở trang tải về",
+        openingAction: "Đang mở...",
+        openingDescription: "Đang mở trang phát hành...",
+        releasePageVersionAvailable: "Đã có {{version}}. Hãy tải về từ trang phát hành.",
+        releasePageNewVersionAvailable: "Đã có phiên bản mới. Hãy tải về từ trang phát hành.",
         restartWarning: "Nâng cấp app sẽ dừng các agent đang chạy và đóng các phiên terminal.",
       },
     },
@@ -3265,13 +3270,13 @@ export const vi: TranslationResources = {
         label: "Cập nhật tự động",
         options: {
           automatic: "Tự động",
-          automaticReleasePage:
-            "Kiểm tra bản cập nhật ở nền. Trên macOS, tải bản mới từ trang phát hành trên GitHub",
           notify: "Thông báo",
           off: "Tắt",
         },
         descriptions: {
           automatic: "Kiểm tra và tải bản cập nhật ở chế độ nền",
+          automaticReleasePage:
+            "Kiểm tra bản cập nhật ở nền. Trên macOS, tải bản mới từ trang phát hành trên GitHub",
           notify: "Kiểm tra bản cập nhật, nhưng chỉ tải xuống khi bạn chọn",
           off: "Không bao giờ tự kiểm tra. Chỉ kiểm tra khi bạn bấm Kiểm tra",
         },

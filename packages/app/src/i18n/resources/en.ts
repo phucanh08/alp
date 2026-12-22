@@ -1870,6 +1870,12 @@ export const en = {
         newVersionAvailable: "A new version is available to download.",
         versionReady: "{{version}} is ready to install.",
         newVersionReady: "A new version is ready to install.",
+        openReleasePageAction: "Open download page",
+        openingAction: "Opening...",
+        openingDescription: "Opening the release page...",
+        releasePageVersionAvailable: "{{version}} is available. Download it from the release page.",
+        releasePageNewVersionAvailable:
+          "A new version is available. Download it from the release page.",
         restartWarning: "Upgrading the app will stop running agents and close terminal sessions.",
       },
     },
@@ -3356,13 +3362,13 @@ export const en = {
         label: "Automatic updates",
         options: {
           automatic: "Auto",
-          automaticReleasePage:
-            "Check for updates in the background. On macOS, download them from the GitHub release page",
           notify: "Notify",
           off: "Off",
         },
         descriptions: {
           automatic: "Check and download updates in the background",
+          automaticReleasePage:
+            "Check for updates in the background. On macOS, download them from the GitHub release page",
           notify: "Check for updates, but only download when you choose",
           off: "Never check automatically. Only check when you click Check",
         },

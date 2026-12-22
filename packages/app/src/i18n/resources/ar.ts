@@ -1868,6 +1868,11 @@ export const ar: TranslationResources = {
         newVersionAvailable: "يتوفر إصدار جديد للتنزيل.",
         versionReady: "{{version}}جاهز للتثبيت.",
         newVersionReady: "إصدار جديد جاهز للتثبيت.",
+        openReleasePageAction: "فتح صفحة التنزيل",
+        openingAction: "جارٍ الفتح...",
+        openingDescription: "جارٍ فتح صفحة الإصدار...",
+        releasePageVersionAvailable: "{{version}} متاح. نزّله من صفحة الإصدار.",
+        releasePageNewVersionAvailable: "يتوفر إصدار جديد. نزّله من صفحة الإصدار.",
         restartWarning: "ستؤدي ترقية التطبيق إلى إيقاف تشغيل الوكلاء وإغلاق الجلسات الطرفية.",
       },
     },
@@ -3261,13 +3266,13 @@ export const ar: TranslationResources = {
         label: "التحديثات التلقائية",
         options: {
           automatic: "تلقائي",
-          automaticReleasePage:
-            "التحقق من التحديثات في الخلفية. على macOS نزّلها من صفحة الإصدارات على GitHub",
           notify: "إشعار",
           off: "إيقاف",
         },
         descriptions: {
           automatic: "التحقق من التحديثات وتنزيلها في الخلفية",
+          automaticReleasePage:
+            "التحقق من التحديثات في الخلفية. على macOS نزّلها من صفحة الإصدارات على GitHub",
           notify: "التحقق من التحديثات وتنزيلها فقط عند اختيارك",
           off: "عدم التحقق تلقائيًا. يتم التحقق فقط عند النقر على فحص",
         },

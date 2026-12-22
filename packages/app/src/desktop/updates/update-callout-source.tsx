@@ -30,12 +30,19 @@ function renderBody(body: UpdateCalloutBody, t: ReturnType<typeof useTranslation
       />
     );
   }
-  if (body.kind === "installing") return t("desktop.updates.callout.installingDescription");
+  if (body.kind === "installing") {
+    return t(
+      body.opensReleasePage
+        ? "desktop.updates.callout.openingDescription"
+        : "desktop.updates.callout.installingDescription",
+    );
+  }
   if (body.kind === "error") return body.message;
   return (
     <UpdateAvailableDescription
       versionLabel={body.versionLabel ?? undefined}
       readyToInstall={body.readyToInstall !== false}
+      opensReleasePage={body.opensReleasePage === true}
       t={t}
     />
   );
@@ -139,6 +146,15 @@ export function UpdateCalloutSource() {
   return null;
 }
 
+function formatReleasePageSummary(
+  t: ReturnType<typeof useTranslation>["t"],
+  versionLabel: string | undefined,
+): string {
+  return versionLabel
+    ? t("desktop.updates.callout.releasePageVersionAvailable", { version: versionLabel })
+    : t("desktop.updates.callout.releasePageNewVersionAvailable");
+}
+
 function formatAvailableSummary(
   t: ReturnType<typeof useTranslation>["t"],
   versionLabel: string | undefined,
@@ -157,20 +173,26 @@ function formatAvailableSummary(
 function UpdateAvailableDescription({
   versionLabel,
   readyToInstall,
+  opensReleasePage,
   t,
 }: {
   versionLabel?: string;
   readyToInstall: boolean;
+  opensReleasePage: boolean;
   t: ReturnType<typeof useTranslation>["t"];
 }) {
-  const summary = formatAvailableSummary(t, versionLabel, readyToInstall);
+  const summary = opensReleasePage
+    ? formatReleasePageSummary(t, versionLabel)
+    : formatAvailableSummary(t, versionLabel, readyToInstall);
 
   return (
     <>
       <SidebarCalloutDescriptionText>{summary}</SidebarCalloutDescriptionText>
-      <SidebarCalloutDescriptionText>
-        {t("desktop.updates.callout.restartWarning")}
-      </SidebarCalloutDescriptionText>
+      {opensReleasePage ? null : (
+        <SidebarCalloutDescriptionText>
+          {t("desktop.updates.callout.restartWarning")}
+        </SidebarCalloutDescriptionText>
+      )}
     </>
   );
 }

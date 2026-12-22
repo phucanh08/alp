@@ -54,8 +54,9 @@ channels and for why macOS opens the release page instead of installing.
 
 An installed app finds a release only through its manifests, so a release without them is invisible
 to **Check** and shows as "no update". electron-builder writes them for every build because
-`electron-builder.yml` has a `publish:` target, even with `--publish never`; the channel comes from
-the version:
+`electron-builder.yml` has a `publish:` target, even with `--publish never`. It names them after
+the channel only when told, so every build passes `-c.publish.channel=beta` (or `latest`); without
+it a beta version still writes `latest*.yml`:
 
 | Release | Manifests                                          |
 | ------- | -------------------------------------------------- |
@@ -81,7 +82,7 @@ uploads them, checks that all three are on the release, and only then ends the d
 
 When the installers are built locally instead of by `desktop-release.yml`, upload the installers and manifests together, as the workflow does:
 
-1. Build each target with `--publish never`, keeping each macOS architecture's `<channel>-mac.yml`
+1. Build each target with `--publish never -c.publish.channel=<beta|latest>`, keeping each macOS architecture's `<channel>-mac.yml`
    from its own `release/` folder before the next build overwrites it.
 2. Run `node scripts/desktop-release-manifests.mjs assemble --tag <tag> --out <dir> …` with
    `--assets` for every folder that holds installers. Fix any error before going on.

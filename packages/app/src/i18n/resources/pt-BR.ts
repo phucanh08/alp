@@ -1874,6 +1874,12 @@ export const ptBR: TranslationResources = {
         newVersionAvailable: "Uma nova versão está disponível para download.",
         versionReady: "{{version}} está pronta para instalar.",
         newVersionReady: "Uma nova versão está pronta para instalar.",
+        openReleasePageAction: "Abrir página de download",
+        openingAction: "Abrindo...",
+        openingDescription: "Abrindo a página da versão...",
+        releasePageVersionAvailable: "{{version}} está disponível. Baixe-a na página da versão.",
+        releasePageNewVersionAvailable:
+          "Há uma nova versão disponível. Baixe-a na página da versão.",
         restartWarning:
           "Atualizar o app vai interromper agentes em execução e fechar sessões de terminal.",
       },
@@ -3246,13 +3252,13 @@ export const ptBR: TranslationResources = {
         label: "Atualizações automáticas",
         options: {
           automatic: "Auto",
-          automaticReleasePage:
-            "Verificar atualizações em segundo plano. No macOS, baixe-as na página de versões do GitHub",
           notify: "Notificar",
           off: "Desativado",
         },
         descriptions: {
           automatic: "Verificar e baixar atualizações em segundo plano",
+          automaticReleasePage:
+            "Verificar atualizações em segundo plano. No macOS, baixe-as na página de versões do GitHub",
           notify: "Verificar atualizações, mas baixar apenas quando você escolher",
           off: "Nunca verificar automaticamente. Verificar apenas ao clicar em Verificar",
         },

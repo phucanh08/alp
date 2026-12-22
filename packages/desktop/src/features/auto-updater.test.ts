@@ -421,13 +421,63 @@ describe("checkForAppUpdate", () => {
     }
   });
 
+  it("downloads again when electron-updater hands back a download of another release", async () => {
+    autoUpdaterMock.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: true,
+      updateInfo: { version: "1.3.0" },
+    });
+    // The first call returns the download that was already running, a Beta chosen before the
+    // channel changed. The second starts the release the last check selected.
+    autoUpdaterMock.downloadUpdate
+      .mockImplementationOnce(async () => {
+        autoUpdaterMock.handlers.get("update-downloaded")?.({ version: "1.3.0-beta.1" });
+      })
+      .mockImplementationOnce(async () => {
+        autoUpdaterMock.handlers.get("update-downloaded")?.({ version: "1.3.0" });
+      });
+    autoUpdaterMock.quitAndInstall.mockClear();
+
+    const result = await downloadAndInstallUpdate({
+      currentVersion: "1.2.3",
+      releaseChannel: "stable",
+    });
+
+    expect(autoUpdaterMock.downloadUpdate).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ installed: true, version: "1.3.0" });
+  });
+
+  it("refuses to install a download that is not the requested release", async () => {
+    autoUpdaterMock.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: true,
+      updateInfo: { version: "1.3.1" },
+    });
+    autoUpdaterMock.downloadUpdate.mockImplementation(async () => {
+      autoUpdaterMock.handlers.get("update-downloaded")?.({ version: "1.3.1-beta.1" });
+    });
+    autoUpdaterMock.quitAndInstall.mockClear();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const result = await downloadAndInstallUpdate({
+      currentVersion: "1.2.3",
+      releaseChannel: "stable",
+    });
+
+    expect(result.installed).toBe(false);
+    expect(result.errorMessage).toMatch(/not 1\.3\.1/);
+    expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled();
+    autoUpdaterMock.downloadUpdate.mockReset();
+    consoleError.mockRestore();
+  });
+
   it("reports a failure when quitAndInstall emits an installer error and returns normally", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     autoUpdaterMock.checkForUpdates.mockResolvedValueOnce({
       isUpdateAvailable: true,
       updateInfo: { version: "1.2.8" },
     });
-    autoUpdaterMock.downloadUpdate.mockResolvedValueOnce(undefined);
+    autoUpdaterMock.downloadUpdate.mockImplementationOnce(async () => {
+      autoUpdaterMock.handlers.get("update-downloaded")?.({ version: "1.2.8" });
+    });
     autoUpdaterMock.quitAndInstall.mockImplementationOnce(() => {
       autoUpdaterMock.handlers.get("error")?.(new Error("EROFS: read-only file system"));
     });
@@ -644,7 +694,7 @@ describe("the release an update check reads", () => {
   });
 
   it("shows an HTTP status when GitHub's release list cannot be read", async () => {
-    netFetchMock.mockImplementationOnce(async () => new Response("rate limited", { status: 403 }));
+    netFetchMock.mockImplementation(async () => new Response("rate limited", { status: 403 }));
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const result = await checkForAppUpdate({
@@ -654,6 +704,8 @@ describe("the release an update check reads", () => {
     });
 
     expect(result.errorMessage).toBe("Update check failed (HTTP 403). Try again later.");
+    netFetchMock.mockReset();
+    netFetchMock.mockImplementation(listReleases);
     consoleError.mockRestore();
   });
 });

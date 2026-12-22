@@ -61,8 +61,11 @@ function buildRelease(version, { omit = [] } = {}) {
     root,
     assets,
     names,
-    macArm64: writeManifest(`arm64/${names.mac}`, [`Alp-${version}-arm64.zip`]),
-    macX64: writeManifest(`x64/${names.mac}`, [`Alp-${version}-x64.zip`]),
+    macArm64: writeManifest(`arm64/${names.mac}`, [
+      `Alp-${version}-arm64.zip`,
+      `Alp-${version}-arm64.dmg`,
+    ]),
+    macX64: writeManifest(`x64/${names.mac}`, [`Alp-${version}-x64.zip`, `Alp-${version}-x64.dmg`]),
     linux: omit.includes("linux")
       ? path.join(root, "missing", names.linux)
       : writeManifest(`linux/${names.linux}`, ["Alp-x86_64.AppImage"]),
@@ -116,7 +119,9 @@ test("merges both macOS builds and writes the three manifests of a beta", () => 
   ]);
   const mac = load(readFileSync(path.join(release.root, "out", "beta-mac.yml"), "utf8"));
   assert.deepEqual(mac.files.map((file) => file.url).sort(), [
+    "Alp-0.23.0-beta.1-arm64.dmg",
     "Alp-0.23.0-beta.1-arm64.zip",
+    "Alp-0.23.0-beta.1-x64.dmg",
     "Alp-0.23.0-beta.1-x64.zip",
   ]);
   assert.equal(mac.version, "0.23.0-beta.1");
@@ -182,12 +187,36 @@ test("refuses a manifest whose installer is missing, changed or resized", () => 
   );
 });
 
-test("refuses a macOS manifest that leaves out an architecture", () => {
+test("refuses a macOS input that is the other architecture", () => {
   const release = buildRelease("0.23.0-beta.1");
   assert.throws(
+    () => assemble(release, "desktop-v0.23.0-beta.1", { macX64: release.macArm64 }),
+    /macX64 manifest .* not x64 builds/,
+  );
+});
+
+test("refuses an input left over from another version before it is merged", () => {
+  const release = buildRelease("0.23.0-beta.1");
+  const stale = buildRelease("0.23.0-beta.0");
+  assert.throws(
+    () => assemble(release, "desktop-v0.23.0-beta.1", { macX64: stale.macX64 }),
+    /version=0\.23\.0-beta\.0, expected 0\.23\.0-beta\.1/,
+  );
+});
+
+test("checks one build's manifest on its own, before the macOS builds are merged", () => {
+  const release = buildRelease("0.23.0-beta.1");
+  // A single build lists one architecture only. Only the merged manifest needs both.
+  validateManifestAssets(release.macArm64, {
+    version: "0.23.0-beta.1",
+    assetDirs: [release.assets],
+  });
+  assert.throws(
     () =>
-      assemble(release, "desktop-v0.23.0-beta.1", {
-        macX64: release.macArm64,
+      validateManifestAssets(release.macArm64, {
+        version: "0.23.0-beta.1",
+        assetDirs: [release.assets],
+        requireMacArchs: true,
       }),
     /no x64 zip/,
   );
@@ -199,7 +228,7 @@ test("checks a published release by asset name and size", () => {
   const manifest = load(readFileSync(mac, "utf8"));
   const assets = new Map(manifest.files.map((file) => [file.url, file.size]));
 
-  assert.deepEqual(validateManifestAssets(mac, { version: "0.23.0-beta.1", assets }).length, 2);
+  assert.deepEqual(validateManifestAssets(mac, { version: "0.23.0-beta.1", assets }).length, 4);
 
   assets.delete("Alp-0.23.0-beta.1-x64.zip");
   assert.throws(

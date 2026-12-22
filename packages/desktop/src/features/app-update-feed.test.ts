@@ -66,6 +66,8 @@ class FakeGitHub {
   readonly requested: string[] = [];
   /** Which release GitHub marks "Latest". Defaults to the newest Stable published. */
   latestTag: string | null | undefined;
+  /** false answers api.github.com the way an exhausted anonymous rate limit does. */
+  apiAvailable = true;
 
   /** A desktop release with the manifests electron-builder writes for its channel. */
   publishDesktop(version: string, { manifests = true }: { manifests?: boolean } = {}): void {
@@ -87,6 +89,20 @@ class FakeGitHub {
   respond(rawUrl: string): string {
     this.requested.push(rawUrl);
     const url = new URL(rawUrl);
+    if (url.hostname === "api.github.com") {
+      if (
+        !this.apiAvailable ||
+        url.pathname !== `/repos/${EXPECTED_OWNER}/${EXPECTED_REPO}/releases`
+      ) {
+        throw new HttpError(403, "rate limit exceeded");
+      }
+      return JSON.stringify(
+        this.releases
+          .slice(-100)
+          .toReversed()
+          .map((release) => ({ tag_name: release.tag })),
+      );
+    }
     if (url.hostname !== "github.com") {
       throw new HttpError(404, `Unexpected host ${url.hostname}`);
     }
@@ -268,7 +284,13 @@ describe("the update repository", () => {
     configureAppUpdateFeed(updater, release);
 
     expect(updater.feedUrls).toEqual([`${RELEASES}/download/desktop-v0.20.3`]);
-    expect(github.requested.every((url) => url.startsWith(`${RELEASES}`))).toBe(true);
+    expect(
+      github.requested.every(
+        (url) =>
+          url.startsWith(RELEASES) ||
+          url.startsWith(`https://api.github.com/repos/${EXPECTED_OWNER}/${EXPECTED_REPO}/`),
+      ),
+    ).toBe(true);
     expect(buildAppReleaseUrl("0.20.3")).toBe(`${RELEASES}/tag/desktop-v0.20.3`);
   });
 
@@ -415,6 +437,7 @@ describe("checking against the release list", () => {
 
   it("finds a Stable that fell out of the 10 newest releases through the Latest release", async () => {
     const github = new FakeGitHub();
+    github.apiAvailable = false;
     github.publishDesktop("0.20.3");
     for (let beta = 1; beta <= ATOM_FEED_SIZE + 2; beta += 1) {
       github.publishDesktop(`0.21.0-beta.${beta}`);
@@ -428,11 +451,31 @@ describe("checking against the release list", () => {
 
   it("is not misled by a Latest pointer at a release that is not a desktop Stable", async () => {
     const github = githubWithHistory();
+    github.apiAvailable = false;
     github.latestTag = "android-v0.20.3";
     expect(await check(github, "stable", "0.20.0")).toBe("update 0.20.3");
 
     github.latestTag = "desktop-v0.21.1-beta.1";
     expect(await check(github, "stable", "0.20.0")).toBe("update 0.20.3");
+  });
+
+  it("finds a Beta that Android releases pushed out of the Atom feed while Latest points elsewhere", async () => {
+    const github = githubWithHistory();
+    github.publishDesktop("0.21.1-beta.1");
+    for (let build = 1; build <= ATOM_FEED_SIZE + 2; build += 1) {
+      github.publishOther(`android-v0.21.1-${build}`);
+    }
+    github.latestTag = "android-v0.21.1-12";
+
+    expect(listReleaseTagsFromAtom(github.respond(`${RELEASES}.atom`))).not.toContain(
+      "desktop-v0.21.1-beta.1",
+    );
+    expect(await check(github, "beta", "0.20.0")).toBe("update 0.21.1-beta.1");
+    expect(await check(github, "stable", "0.20.0")).toBe("update 0.20.3");
+
+    // Without the API the feed alone cannot see the Beta, and says so by showing the older Stable.
+    github.apiAvailable = false;
+    expect(await check(github, "beta", "0.20.0")).toBe("error ERR_UPDATER_NO_PUBLISHED_VERSIONS");
   });
 
   it("resolves the installer of each platform from the selected release", async () => {

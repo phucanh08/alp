@@ -1679,6 +1679,11 @@ test("Alp desktop release never publishes a release the updater cannot read", ()
       `${name} verifies its manifest before uploading installers`,
     );
     assert.doesNotMatch(source, /ALP_DESKTOP_RELEASE != 'true' && env\.SHOULD_PUBLISH/, name);
+    assert.match(
+      source,
+      /build_args\+=\("-c\.publish\.channel=\$RELEASE_CHANNEL"\)/,
+      `${name} names its manifests after the release channel`,
+    );
   }
   assert.match(workflow, /name: mac-manifest-\$\{\{ matrix\.electron_arch \}\}/);
   assert.match(workflow, /name: linux-manifest/);

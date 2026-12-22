@@ -6,6 +6,7 @@ import type { AppReleaseChannel } from "./app-update-types.js";
 export const APP_UPDATE_REPOSITORY = { owner: "phucanh08", repo: "alp" } as const;
 
 const RELEASES_URL = `https://github.com/${APP_UPDATE_REPOSITORY.owner}/${APP_UPDATE_REPOSITORY.repo}/releases`;
+const RELEASES_API_URL = `https://api.github.com/repos/${APP_UPDATE_REPOSITORY.owner}/${APP_UPDATE_REPOSITORY.repo}/releases?per_page=100`;
 
 // Desktop releases are tagged `desktop-vX.Y.Z` (Stable) and `desktop-vX.Y.Z-beta.N` (Beta). The
 // repository also lists other tags (older `v*` tags, Android), which are never updates.
@@ -57,14 +58,38 @@ export function buildAppReleaseUrl(version: string): string | null {
   return DESKTOP_VERSION.test(version) ? `${RELEASES_URL}/tag/desktop-v${version}` : null;
 }
 
+async function listTagsFromApi(fetchText: AppUpdateFetchText): Promise<string[]> {
+  const releases = JSON.parse(await fetchText(RELEASES_API_URL, "application/vnd.github+json"));
+  if (!Array.isArray(releases)) throw new Error("Unexpected releases response.");
+  return releases.flatMap((release) =>
+    typeof release?.tag_name === "string" ? [release.tag_name] : [],
+  );
+}
+
 async function fetchLatestTag(fetchText: AppUpdateFetchText): Promise<string | null> {
   try {
     const body = JSON.parse(await fetchText(`${RELEASES_URL}/latest`, "application/json"));
     return typeof body?.tag_name === "string" ? body.tag_name : null;
   } catch {
-    // The release list still answers. The "Latest" pointer only covers a Stable that has fallen
-    // out of the 10 newest entries of releases.atom.
+    // The "Latest" pointer only covers a Stable that has fallen out of the 10 newest entries of
+    // releases.atom; the feed alone still answers.
     return null;
+  }
+}
+
+/**
+ * The 100 newest releases from the GitHub API cover a release the Atom feed (10 entries) has
+ * pushed out. The API allows 60 anonymous requests an hour per address, so a refusal falls back
+ * to the Atom feed plus the "Latest" pointer, which is not rate limited.
+ */
+async function listReleaseTags(fetchText: AppUpdateFetchText): Promise<string[]> {
+  try {
+    return await listTagsFromApi(fetchText);
+  } catch {
+    const atom = await fetchText(`${RELEASES_URL}.atom`, "application/atom+xml, application/xml");
+    const latestTag = await fetchLatestTag(fetchText);
+    const tags = listReleaseTagsFromAtom(atom);
+    return latestTag ? [...tags, latestTag] : tags;
   }
 }
 
@@ -73,10 +98,7 @@ export async function resolveAppUpdateRelease(
   channel: AppReleaseChannel,
   fetchText: AppUpdateFetchText,
 ): Promise<AppUpdateRelease> {
-  const atom = await fetchText(`${RELEASES_URL}.atom`, "application/atom+xml, application/xml");
-  const tags = listReleaseTagsFromAtom(atom);
-  const latestTag = await fetchLatestTag(fetchText);
-  const release = selectAppUpdateRelease(latestTag ? [...tags, latestTag] : tags, channel);
+  const release = selectAppUpdateRelease(await listReleaseTags(fetchText), channel);
   if (!release) {
     throw newError(
       `No ${channel} desktop release is published at ${RELEASES_URL}`,

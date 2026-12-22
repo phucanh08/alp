@@ -1860,6 +1860,13 @@ export const ja: TranslationResources = {
         newVersionAvailable: "新しいバージョンをダウンロードできます。",
         versionReady: "{{version}}のインストール準備ができました。",
         newVersionReady: "新しいバージョンのインストール準備ができました。",
+        openReleasePageAction: "ダウンロードページを開く",
+        openingAction: "開いています...",
+        openingDescription: "リリースページを開いています...",
+        releasePageVersionAvailable:
+          "{{version}} が利用可能です。リリースページからダウンロードしてください。",
+        releasePageNewVersionAvailable:
+          "新しいバージョンが利用可能です。リリースページからダウンロードしてください。",
         restartWarning:
           "アプリを更新すると、実行中のエージェントが停止しターミナルセッションが閉じられます。",
       },
@@ -3226,13 +3233,13 @@ export const ja: TranslationResources = {
         label: "自動更新",
         options: {
           automatic: "自動",
-          automaticReleasePage:
-            "バックグラウンドで更新を確認します。macOS では GitHub のリリースページからダウンロードします",
           notify: "通知のみ",
           off: "オフ",
         },
         descriptions: {
           automatic: "バックグラウンドで更新を確認してダウンロードします",
+          automaticReleasePage:
+            "バックグラウンドで更新を確認します。macOS では GitHub のリリースページからダウンロードします",
           notify: "更新を確認しますが、選択したときだけダウンロードします",
           off: "自動で更新を確認しません。「確認」をクリックしたときだけ確認します",
         },

@@ -1866,6 +1866,13 @@ export const ko: TranslationResources = {
         newVersionAvailable: "새 버전을 다운로드할 수 있습니다.",
         versionReady: "{{version}} 설치가 준비되었습니다.",
         newVersionReady: "새 버전 설치가 준비되었습니다.",
+        openReleasePageAction: "다운로드 페이지 열기",
+        openingAction: "여는 중...",
+        openingDescription: "릴리스 페이지를 여는 중...",
+        releasePageVersionAvailable:
+          "{{version}}을(를) 사용할 수 있습니다. 릴리스 페이지에서 내려받으세요.",
+        releasePageNewVersionAvailable:
+          "새 버전을 사용할 수 있습니다. 릴리스 페이지에서 내려받으세요.",
         restartWarning: "앱을 업그레이드하면 실행 중인 에이전트가 중지되고 터미널 세션이 닫힙니다.",
       },
     },
@@ -3276,13 +3283,13 @@ export const ko: TranslationResources = {
         label: "자동 업데이트",
         options: {
           automatic: "자동",
-          automaticReleasePage:
-            "백그라운드에서 업데이트를 확인합니다. macOS에서는 GitHub 릴리스 페이지에서 내려받습니다",
           notify: "알림만",
           off: "끄기",
         },
         descriptions: {
           automatic: "백그라운드에서 업데이트를 확인하고 다운로드합니다",
+          automaticReleasePage:
+            "백그라운드에서 업데이트를 확인합니다. macOS에서는 GitHub 릴리스 페이지에서 내려받습니다",
           notify: "업데이트를 확인하지만 선택할 때만 다운로드합니다",
           off: "자동으로 확인하지 않습니다. 확인 버튼을 누를 때만 확인합니다",
         },

@@ -1897,6 +1897,13 @@ export const fr: TranslationResources = {
         newVersionAvailable: "Une nouvelle version est disponible au téléchargement.",
         versionReady: "La version {{version}} est prête à être installée.",
         newVersionReady: "Une nouvelle version est prête à être installée.",
+        openReleasePageAction: "Ouvrir la page de téléchargement",
+        openingAction: "Ouverture…",
+        openingDescription: "Ouverture de la page de la version…",
+        releasePageVersionAvailable:
+          "{{version}} est disponible. Téléchargez-la depuis la page de la version.",
+        releasePageNewVersionAvailable:
+          "Une nouvelle version est disponible. Téléchargez-la depuis la page de la version.",
         restartWarning:
           "La mise à jour de l’application arrêtera les agents en cours et fermera les sessions de terminal.",
       },
@@ -3327,13 +3334,13 @@ export const fr: TranslationResources = {
         label: "Mises à jour automatiques",
         options: {
           automatic: "Auto",
-          automaticReleasePage:
-            "Vérifier les mises à jour en arrière-plan. Sur macOS, téléchargez-les depuis la page des versions GitHub",
           notify: "Notifier",
           off: "Désactivé",
         },
         descriptions: {
           automatic: "Vérifier et télécharger les mises à jour en arrière-plan",
+          automaticReleasePage:
+            "Vérifier les mises à jour en arrière-plan. Sur macOS, téléchargez-les depuis la page des versions GitHub",
           notify: "Vérifier les mises à jour, mais ne télécharger que lorsque vous choisissez",
           off: "Ne jamais vérifier automatiquement. Vérifier uniquement sur clic sur Vérifier",
         },

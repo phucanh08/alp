@@ -317,6 +317,7 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
   private configured = false;
   private configuration: AppUpdateRuntimeConfiguration | null = null;
   private releaseChannel: AppReleaseChannel = "stable";
+  private lastDownloadedVersion: string | null = null;
 
   configure(input: AppUpdateRuntimeConfiguration): void {
     this.configuration = input;
@@ -361,6 +362,7 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
     autoUpdater.on("update-downloaded", (info) => {
       const updateInfo = info as RuntimeUpdateInfo;
       updateLifecycleLog.updateDownloaded(updateInfo.version);
+      this.lastDownloadedVersion = updateInfo.version;
       this.configuration?.onUpdateDownloaded(updateInfo);
     });
     autoUpdater.on("error", (error) => {
@@ -390,9 +392,20 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
     }
   }
 
-  downloadUpdate(targetVersion: string): Promise<unknown> {
+  async downloadUpdate(targetVersion: string): Promise<unknown> {
     updateLifecycleLog.downloadRequested(targetVersion);
-    return autoUpdater.downloadUpdate();
+    // electron-updater hands a caller the download already in flight. After a channel change that
+    // download can be another release (a Beta while the user asked for a Stable), so the result
+    // only counts when the finished download is the requested version. A second call starts the
+    // download of the release the last check selected.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      this.lastDownloadedVersion = null;
+      const files = await autoUpdater.downloadUpdate();
+      if (this.lastDownloadedVersion === targetVersion) return files;
+    }
+    throw new Error(
+      `Downloaded ${this.lastDownloadedVersion ?? "another release"}, not ${targetVersion}.`,
+    );
   }
 
   quitAndInstall({

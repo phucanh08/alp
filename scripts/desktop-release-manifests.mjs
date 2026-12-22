@@ -64,7 +64,7 @@ function manifestFiles(manifestPath, manifest) {
   return manifest.files;
 }
 
-function checkManifestShape(manifestPath, manifest, files, version) {
+function checkManifestShape(manifestPath, manifest, files, version, { requireMacArchs }) {
   if (version !== undefined && manifest.version !== version) {
     throw new Error(`${manifestPath}: version=${manifest.version}, expected ${version}`);
   }
@@ -75,7 +75,7 @@ function checkManifestShape(manifestPath, manifest, files, version) {
   if (manifest.sha512 !== first.sha512) {
     throw new Error(`${manifestPath}: top-level sha512 does not match ${manifest.path}`);
   }
-  if (path.basename(manifestPath).endsWith("-mac.yml")) {
+  if (requireMacArchs) {
     for (const arch of ["arm64", "x64"]) {
       if (!files.some((file) => file.url.endsWith(`-${arch}.zip`))) {
         throw new Error(`${manifestPath}: no ${arch} zip, so ${arch} Macs get no update`);
@@ -85,14 +85,18 @@ function checkManifestShape(manifestPath, manifest, files, version) {
 }
 
 /**
- * Checks a manifest against the installers it names. `assetDirs` are local directories holding the
+ * Checks a manifest against the installers it names. `requireMacArchs` asks for both macOS
+ * architectures, which only the merged macOS manifest has; each build writes its own. `assetDirs` are local directories holding the
  * files, so the check covers file name, size and sha512. `assets` is a Map of release asset name to
  * size, for a release whose files are no longer on disk, and covers name and size.
  */
-export function validateManifestAssets(manifestPath, { version, assetDirs = [], assets } = {}) {
+export function validateManifestAssets(
+  manifestPath,
+  { version, assetDirs = [], assets, requireMacArchs = false } = {},
+) {
   const manifest = readManifest(manifestPath);
   const files = manifestFiles(manifestPath, manifest);
-  checkManifestShape(manifestPath, manifest, files, version);
+  checkManifestShape(manifestPath, manifest, files, version, { requireMacArchs });
 
   for (const file of files) {
     // GitHub stores an asset whose name has a space under a dashed name, and electron-updater asks
@@ -151,6 +155,18 @@ export function assembleDesktopReleaseManifests({
     if (path.basename(file) !== expected) {
       throw new Error(`${label} manifest is named ${path.basename(file)}, expected ${expected}`);
     }
+    // Each input is checked before the merge: the merge keeps one input's version, so a stale
+    // manifest from an earlier build would otherwise pass as part of the result.
+    validateManifestAssets(file, { version, assetDirs, assets });
+  }
+  for (const [label, file, arch] of [
+    ["macArm64", macArm64, "arm64"],
+    ["macX64", macX64, "x64"],
+  ]) {
+    const files = manifestFiles(file, readManifest(file));
+    if (!files.every((entry) => entry.url.includes(`-${arch}.`))) {
+      throw new Error(`${label} manifest ${file} lists files that are not ${arch} builds`);
+    }
   }
 
   fs.mkdirSync(outDir, { recursive: true });
@@ -164,7 +180,12 @@ export function assembleDesktopReleaseManifests({
   fs.copyFileSync(windows, outputs.windows);
 
   for (const output of Object.values(outputs)) {
-    validateManifestAssets(output, { version, assetDirs, assets });
+    validateManifestAssets(output, {
+      version,
+      assetDirs,
+      assets,
+      requireMacArchs: output === outputs.mac,
+    });
   }
   return Object.values(outputs);
 }
