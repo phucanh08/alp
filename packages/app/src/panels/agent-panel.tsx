@@ -37,6 +37,7 @@ import { useRetainedPanelActive } from "@/components/retained-panel";
 import { RetainedChatContent } from "./retained-chat-content";
 import { Composer } from "@/composer";
 import type { ComposerInputMode } from "@/composer/input-mode";
+import type { MessagePayload } from "@/composer/types";
 import { AgentCommandsProvider } from "@/agent-commands";
 import {
   useComposerEditingSession,
@@ -393,6 +394,19 @@ export interface EmbeddedComposer {
    * empty state. The command is handled here and never reaches the provider.
    */
   onClear?: () => void;
+  /**
+   * Sends what the user types to the caller instead of to the agent as a chat message, and shows
+   * `slot` above the input. The Bot screen uses it to answer one task of its list.
+   */
+  reply?: EmbeddedReply;
+}
+
+export interface EmbeddedReply {
+  /** Changes when the reply is aimed at something else, so the input takes focus again. */
+  key: string;
+  /** A rejection keeps the user's text in the input and shows the error under it. */
+  submit: (payload: { text: string; hasAttachments: boolean }) => Promise<void>;
+  slot: ReactNode;
 }
 
 /**
@@ -1928,6 +1942,11 @@ interface AgentComposerSurfaceProps {
   autoFocus: boolean;
   inputMode?: ComposerInputMode;
   placeholder?: string;
+  /** Carried to the composer: a caller-owned send, such as an answer to a Bot task. */
+  autoFocusKey?: string;
+  onSubmitMessage?: (payload: MessagePayload) => Promise<void>;
+  bypassAgentQueue?: boolean;
+  topSlot?: ReactNode;
 }
 
 function AgentComposer({
@@ -1949,6 +1968,10 @@ function AgentComposer({
   autoFocus,
   inputMode,
   placeholder,
+  autoFocusKey,
+  onSubmitMessage,
+  bypassAgentQueue,
+  topSlot,
 }: AgentComposerProps & AgentComposerSurfaceProps) {
   const isRewinding = useIsRewinding(serverId, agentId);
   const isCompactFormFactor = useIsCompactFormFactor();
@@ -1976,7 +1999,10 @@ function AgentComposer({
         clearDraft={agentInputDraft.clear}
         editingSession={editingSession}
         autoFocus={autoFocus}
-        autoFocusKey={String(agentInputDraft.attachmentFocusRequestId)}
+        autoFocusKey={`${agentInputDraft.attachmentFocusRequestId}:${autoFocusKey ?? ""}`}
+        onSubmitMessage={onSubmitMessage}
+        bypassAgentQueue={bypassAgentQueue}
+        topSlot={topSlot}
         isSubmitLoading={isSubmitLoading}
         isSubmitBlocked={isRewinding}
         onAttentionInputFocus={onAttentionInputFocus}
@@ -2128,14 +2154,28 @@ function EmbeddedAgentComposer({
     { enabled: surface.isActive },
   );
 
+  const reply = options.reply;
+  const handleReplySubmit = useMemo(
+    () =>
+      reply
+        ? async (payload: MessagePayload) =>
+            reply.submit({ text: payload.text, hasAttachments: payload.attachments.length > 0 })
+        : undefined,
+    [reply],
+  );
+
   return (
     <AgentComposer
       {...props}
       workspaceId={workspaceId}
       onClientSlashCommand={handleClientSlashCommand}
-      autoFocus={false}
+      autoFocus={reply !== undefined}
+      autoFocusKey={reply?.key}
       inputMode={options.inputMode}
       placeholder={options.placeholder}
+      onSubmitMessage={handleReplySubmit}
+      bypassAgentQueue={reply !== undefined}
+      topSlot={reply?.slot}
     />
   );
 }

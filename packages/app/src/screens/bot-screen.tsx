@@ -47,11 +47,16 @@ import { WorkingSection } from "@/components/bot/working-section";
 import { AutonomySection } from "@/components/bot/autonomy-section";
 import { useAutonomyProjects, useBotAutonomy } from "@/bot/use-bot-autonomy";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
 import { BotTasksColumn } from "@/components/bot/tasks/bot-tasks-column";
+import { createReplySender } from "@/bot/bot-reply";
+import { BotReplyProvider, useBotReply } from "@/bot/bot-reply-context";
 import { subscribeBotInputFocus } from "@/bot/bot-focus";
-import { taskNeedsUser } from "@/bot/bot-task-view";
-import { useBotTasks, type BotTasksController } from "@/bot/use-bot-tasks";
+import { resolveReplyTask, taskNeedsUser } from "@/bot/bot-task-view";
+import { useBotTaskActions, useBotTasks, type BotTasksController } from "@/bot/use-bot-tasks";
 import { useBotTasksColumnStore } from "@/stores/bot-tasks-column-store";
+import type { BotTask } from "@alp/protocol/bot-tasks";
+import type { EmbeddedReply } from "@/agent-embed";
 import { ICON_SIZE } from "@/styles/theme";
 import { botMemoryLayoutForHost } from "@/bot/bot-memory-layout";
 import {
@@ -202,11 +207,69 @@ function useOpenAgentRow() {
 const TASKS_COLUMN_WIDTH = 320;
 const TASKS_COLUMN_MIN_FRAME_WIDTH = 760;
 
+/**
+ * Answers one task from the chat: the pick, the chip above the message box, and the send. The
+ * pick lives here, so another Bot's screen never inherits it, and it falls away when the task no
+ * longer waits.
+ */
+function useBotReplyController(input: {
+  serverId: string | null;
+  botId: string;
+  controller: BotTasksController;
+  copy: BotCopy;
+  chatAvailable: boolean;
+  onSent: (task: BotTask) => void;
+}): { select: (task: BotTask) => void; reply: EmbeddedReply | null } {
+  const { serverId, botId, controller, copy, chatAvailable, onSent } = input;
+  const actions = useBotTaskActions(serverId);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const picked = chatAvailable ? resolveReplyTask(controller.tasks, botId, pickedId) : null;
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const sender = useMemo(
+    () =>
+      createReplySender({
+        reply: (request) => actions.reply(request),
+        newId: () => crypto.randomUUID(),
+      }),
+    [actions],
+  );
+  const select = useCallback((task: BotTask) => setPickedId(task.id), []);
+  const dismiss = useCallback(() => setPickedId(null), []);
+  const pickedTaskId = picked?.id ?? null;
+  const pickedNumber = picked?.number ?? 0;
+  const pickedTitle = picked?.title ?? "";
+  const tasksCopy = copy.tasks;
+  const reply = useMemo<EmbeddedReply | null>(() => {
+    if (!pickedTaskId) return null;
+    return {
+      key: pickedTaskId,
+      submit: async ({ text, hasAttachments }) => {
+        const task = pickedRef.current;
+        if (!task) throw new Error(tasksCopy.actionFailed("task is not waiting"));
+        if (hasAttachments) throw new Error(tasksCopy.reply.noAttachments);
+        await sender.send(task.id, text);
+        setPickedId(null);
+        onSent(task);
+      },
+      slot: (
+        <BotReplyChip
+          label={tasksCopy.reply.chip(pickedNumber, pickedTitle)}
+          removeLabel={tasksCopy.reply.remove}
+          onRemove={dismiss}
+        />
+      ),
+    };
+  }, [dismiss, onSent, pickedNumber, pickedTaskId, pickedTitle, sender, tasksCopy]);
+  return { select, reply };
+}
+
 function BotTasksFrame({
   botId,
   title,
   autonomyServerId,
   workersServerId,
+  chatAvailable,
   children,
   tasks,
 }: BotFrameProps & { tasks: BotTasksController }): ReactElement {
@@ -223,8 +286,26 @@ function BotTasksFrame({
   );
   const inline = !isCompact && (frameWidth === null || frameWidth >= TASKS_COLUMN_MIN_FRAME_WIDTH);
 
-  // Answering a waiting task in the chat comes with the reply slice; until then a row opens its detail.
-  const handleSelect = useCallback(() => setSheetOpen(false), []);
+  const handleSent = useCallback(
+    (task: BotTask) => toast.show(copy.tasks.reply.sent(task.number)),
+    [copy.tasks.reply, toast],
+  );
+  const { select, reply } = useBotReplyController({
+    serverId: autonomyServerId,
+    botId,
+    controller: tasks,
+    copy,
+    chatAvailable,
+    onSent: handleSent,
+  });
+  const handleSelect = useCallback(
+    (task: BotTask) => {
+      // The chat is behind the sheet on a narrow screen: close it so the chip and the box show.
+      setSheetOpen(false);
+      select(task);
+    },
+    [select],
+  );
   const handleError = useCallback((message: string) => toast.error(message), [toast]);
   const handleCloseSheet = useCallback(() => setSheetOpen(false), []);
 
@@ -252,7 +333,7 @@ function BotTasksFrame({
       serverId={autonomyServerId}
       botId={botId}
       controller={tasks}
-      chatAvailable={false}
+      chatAvailable={chatAvailable}
       showTitle={inline}
       onSelectReply={handleSelect}
       onAfterOpenBot={handleCloseSheet}
@@ -308,30 +389,32 @@ function BotTasksFrame({
   const sheetHeader = useMemo(() => ({ title: copy.tasks.title }), [copy.tasks.title]);
 
   return (
-    <View style={styles.frame} onLayout={handleLayout} testID="bot-screen">
-      <View style={styles.main}>
-        <MenuHeader title={title} rightContent={headerButton} />
-        {children}
-      </View>
-      {inline && open ? (
-        <View style={styles.column} testID="bot-tasks-column">
-          {columnContent}
+    <BotReplyProvider value={reply}>
+      <View style={styles.frame} onLayout={handleLayout} testID="bot-screen">
+        <View style={styles.main}>
+          <MenuHeader title={title} rightContent={headerButton} />
+          {children}
         </View>
-      ) : null}
-      {inline ? null : (
-        <AdaptiveModalSheet
-          visible={sheetOpen}
-          onClose={handleCloseSheet}
-          header={sheetHeader}
-          snapPoints={FULL_SHEET_SNAP_POINTS}
-          scrollable={false}
-          desktopHeight="80%"
-          testID="bot-tasks-sheet"
-        >
-          <View style={styles.sheetBody}>{columnContent}</View>
-        </AdaptiveModalSheet>
-      )}
-    </View>
+        {inline && open ? (
+          <View style={styles.column} testID="bot-tasks-column">
+            {columnContent}
+          </View>
+        ) : null}
+        {inline ? null : (
+          <AdaptiveModalSheet
+            visible={sheetOpen}
+            onClose={handleCloseSheet}
+            header={sheetHeader}
+            snapPoints={FULL_SHEET_SNAP_POINTS}
+            scrollable={false}
+            desktopHeight="80%"
+            testID="bot-tasks-sheet"
+          >
+            <View style={styles.sheetBody}>{columnContent}</View>
+          </AdaptiveModalSheet>
+        )}
+      </View>
+    </BotReplyProvider>
   );
 }
 
@@ -342,13 +425,15 @@ function BotChat({
   agent: BotAgentRef;
   composer: { inputMode: "chat"; placeholder: string; onClear: () => void };
 }): ReactElement {
+  const reply = useBotReply();
+  const withReply = useMemo(() => (reply ? { ...composer, reply } : composer), [composer, reply]);
   return (
     <View style={styles.body} testID="bot-chat">
       <Suspense fallback={LOADING}>
         <AgentEmbed
           serverId={agent.serverId}
           agentId={agent.agentId}
-          composer={composer}
+          composer={withReply}
           testID="bot-agent-embed"
         />
       </Suspense>

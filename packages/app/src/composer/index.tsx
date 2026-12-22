@@ -627,6 +627,13 @@ interface ComposerProps {
   editingSession?: ComposerEditingSession;
   /** Caller-owned submission error rendered in the composer's shared error slot. */
   error?: string | null;
+  /**
+   * Sends everything through `onSubmitMessage`, even while the agent works: nothing is queued
+   * behind the turn or steered into it. For a caller whose send is not a chat message.
+   */
+  bypassAgentQueue?: boolean;
+  /** Rendered above the input, under the queue and the send error. */
+  topSlot?: React.ReactNode;
 }
 
 const StableMessageInput = memo(MessageInput);
@@ -943,6 +950,8 @@ function ComposerContentImpl({
   error: externalError,
   readOnly = false,
   submitLabel,
+  bypassAgentQueue = false,
+  topSlot,
   placeholder,
 }: ComposerContentProps) {
   const mode = resolveComposerInputMode(inputMode);
@@ -1539,7 +1548,7 @@ function ComposerContentImpl({
         allowEmptySubmit,
         forceSend: stagedSwitch && isAgentRunning ? false : forceSend,
         submitBehavior,
-        isAgentRunning: isAgentRunning && supportsQueue,
+        isAgentRunning: isAgentRunning && supportsQueue && !bypassAgentQueue,
         // Parent-managed submits are still valid submit paths even when the
         // transport is disconnected, because the parent decides the failure mode.
         canSubmit: Boolean(sendAgentMessageRef.current || onSubmitMessageRef.current),
@@ -1581,6 +1590,7 @@ function ComposerContentImpl({
       enqueueMessage,
       getDraftRevision,
       hasExternalContent,
+      bypassAgentQueue,
       isAgentRunning,
       supportsQueue,
       setSelectedAttachments,
@@ -2331,10 +2341,10 @@ function ComposerContentImpl({
         activeActionContent={activeActionContent}
         voiceServerId={serverId}
         voiceAgentId={agentId}
-        isAgentRunning={isAgentRunning}
+        isAgentRunning={isAgentRunning && !bypassAgentQueue}
         defaultSendBehavior={activeSendBehavior}
         sendShortcut={appSettings.sendShortcut}
-        onQueue={supportsQueue ? handleQueue : undefined}
+        onQueue={supportsQueue && !bypassAgentQueue ? handleQueue : undefined}
         onSubmitLoadingPress={submitLoadingPressHandler}
         onKeyPress={handleCommandKeyPress}
         onSelectionChange={handleSelectionChange}
@@ -2396,6 +2406,7 @@ function ComposerContentImpl({
             ) : null}
             {isFullscreen ? null : stagedSwitchBannerNode}
             {!isFullscreen && sendErrorNode}
+            {!isFullscreen && topSlot}
 
             <ComposerInputCap fullscreen={isFullscreen}>
               <ComposerAutocompleteBinding

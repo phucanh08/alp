@@ -18,7 +18,7 @@ import { parseWorkspaceRef } from "@/workspace/ref";
 import { useClaimFocusProps } from "./claim-focus";
 import { useEmbedFocus, useEmbedSurfaceActive } from "./focus";
 
-export type { EmbeddedComposer } from "@/panels/agent-panel";
+export type { EmbeddedComposer, EmbeddedReply } from "@/panels/agent-panel";
 
 export interface AgentEmbedProps {
   serverId: string;
