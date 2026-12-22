@@ -41,7 +41,7 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
 
   async function localWorkspace(workspaceId: string): Promise<AutonomyWorkspace | null> {
     const workspace = await deps.workspaceRegistry.get(workspaceId);
-    if (!workspace) return null;
+    if (!workspace?.projectId) return null;
     const project = await deps.projectRegistry.get(workspace.projectId);
     return project
       ? { kind: workspace.kind, projectRootPath: project.rootPath, directory: workspace.cwd }
@@ -78,11 +78,11 @@ export function createBotAutonomyResolvers(deps: BotAutonomyDependencies): Auton
       if (serverId === localServerId) return localWorkspace(workspaceId);
       return deps.hosts().use(serverId, async (client) => {
         const entry = await client.findWorkspace(workspaceId);
-        return entry
+        return entry?.projectRootPath
           ? {
               kind: entry.workspaceKind,
               projectRootPath: entry.projectRootPath,
-              directory: reportedDirectory(entry),
+              directory: reportedDirectory({ ...entry, projectRootPath: entry.projectRootPath }),
             }
           : null;
       });

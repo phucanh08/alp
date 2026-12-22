@@ -204,6 +204,12 @@ try {
   // With an explicit endpoint, relative paths resolve from the daemon cwd.
   daemon = await startTestDaemon({ cwd: repo, alpHome: home, workDir: repo });
 
+  const initial = await runAlpCli(daemon, ["worktree", "ls", "--cwd", "./repository", "--json"], {
+    cwd: fixtureDir,
+  });
+  assert.strictEqual(initial.exitCode, 0, initial.stderr);
+  assert.deepStrictEqual(JSON.parse(initial.stdout), []);
+
   const created = await runAlpCli(
     daemon,
     [

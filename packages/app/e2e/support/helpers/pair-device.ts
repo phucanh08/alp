@@ -598,17 +598,6 @@ export async function retryRelayAndExpectFailure(
   await expect(modal.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
 }
 
-export async function openPairDeviceFromHome(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const nonce = localStorage.getItem("@alp:e2e-seed-nonce");
-    if (!nonce) throw new Error("Expected e2e seed nonce");
-    localStorage.setItem("@alp:e2e-disable-default-seed-once", nonce);
-  });
-  await page.goto("/open-project");
-  await page.getByTestId("open-project-pair-device").click();
-  await expect(page.getByTestId("open-project-pair-device-modal")).toBeVisible();
-}
-
 export async function expectRelayUpdateRequired(page: Page): Promise<void> {
   const modal = page.getByTestId("devices-relay-pairing");
   await expect(modal.getByText("Update the host to enable relay from Alp Desktop.")).toBeVisible();

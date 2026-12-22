@@ -1,5 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createUtracodeLibrary } from "./library.js";
@@ -83,12 +82,12 @@ describe("planWorker", () => {
   let home: string;
   let repo: string;
   beforeAll(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "utracode-plan-home-"));
-    repo = await mkdtemp(path.join(tmpdir(), "utracode-plan-repo-"));
+    home = await createTempDir("utracode-plan-home-", { cleanup: "manual" });
+    repo = await createTempDir("utracode-plan-repo-", { cleanup: "manual" });
   });
   afterAll(async () => {
-    await rm(home, { recursive: true, force: true });
-    await rm(repo, { recursive: true, force: true });
+    await removeTempDir(home);
+    await removeTempDir(repo);
   });
   const library = () => createUtracodeLibrary({ alpHome: home });
   const main = { kind: "main" } as const;
@@ -136,6 +135,7 @@ describe("planWorker", () => {
       "---\ndescription: Ship\nagent: styled\nskills: [release-notes, house-style]\n---\n\nShip it.\n",
     );
     const result = await plan({ title: "t", task: "x", workflow: "ship-styled" });
+    expect(result.providerModel).toBe("claude/claude-sonnet-5-5");
     expect(result.systemPrompt).toContain("## Skills của vai trò");
     expect(result.systemPrompt).toContain("Use tabs, never spaces.");
     expect(result.systemPrompt).toContain("Write the notes last.");
@@ -151,10 +151,56 @@ describe("planWorker", () => {
     );
   });
 
+  it("resolves a family at launch and preserves a caller's full model ID", async () => {
+    const request = { title: "t", task: "x", effort: "high" };
+    const latest = await plan({ ...request, model: "codex/astra" });
+    expect(latest.providerModel).toBe("codex/gpt-6.3-astra");
+    const pinned = await plan({ ...request, model: "codex/gpt-6.2-astra" });
+    expect(pinned.providerModel).toBe("codex/gpt-6.2-astra");
+  });
+
+  it.each([
+    ["codex", "sol", "gpt-6.9-sol", "gpt-6.10-sol"],
+    ["codex", "astra", "gpt-6-astra", "gpt-6.3-astra"],
+    ["codex", "luna", "gpt-5.6-luna", "gpt-6-luna"],
+    ["codex", "terra", "gpt-6-terra", "gpt-6.1-terra"],
+    ["claude", "opus", "claude-opus-5-9", "claude-opus-5-10"],
+    ["claude", "sonnet", "claude-sonnet-5-5", "claude-sonnet-5-6"],
+    ["claude", "haiku", "claude-haiku-4-5", "claude-haiku-5-5"],
+    ["claude", "fable", "claude-fable-5", "claude-fable-5-2"],
+  ])("picks the newest selectable %s/%s on each launch", async (provider, family, older, newer) => {
+    const old = { id: older, thinkingOptionIds: ["medium"], isDefault: true };
+    let entries = [old];
+    const catalog = { ...models.catalog, listModels: async () => entries };
+    const resolve = createWorkerModelResolver();
+    expect((await resolve(catalog, provider, family)).config?.model).toBe(older);
+    entries = [{ ...old, id: newer, isDefault: false }, old];
+    expect((await resolve(catalog, provider, family)).config?.model).toBe(newer);
+  });
+
+  it("refuses an absent family or pin even with a provider default", async () => {
+    const catalog = {
+      ...models.catalog,
+      listModels: async () => [
+        { id: "gpt-6.3-astra", legacy: true, thinkingOptionIds: ["medium"] },
+        { id: "gpt-6.4-astra", isSelectable: false, thinkingOptionIds: ["medium"] },
+        { id: "gpt-7-astra-preview", thinkingOptionIds: ["medium"] },
+        { id: "gpt-6.2-sol", isDefault: true, thinkingOptionIds: ["medium"] },
+      ],
+    };
+    const resolve = createWorkerModelResolver();
+    const withDefault = (model: string) =>
+      resolve(catalog, undefined, undefined, undefined, {
+        defaults: { provider: "codex", model },
+      });
+    expect((await withDefault("astra")).error).toContain('dòng "astra" của codex');
+    expect((await withDefault("gpt-6.1-sol")).error).toContain('Model "gpt-6.1-sol" không hợp lệ');
+  });
+
   it("maps the agent mode to the provider's mode id and drops an effort that belongs to another provider", async () => {
     const claude = await plan({ title: "t", task: "x", agent: "implementer" });
     expect(claude).toMatchObject({
-      providerModel: "claude/claude-sonnet-5-5",
+      providerModel: "claude/claude-sonnet-5-6",
       thinkingOptionId: "medium",
       modeId: "auto",
     });
@@ -212,7 +258,7 @@ describe("planWorker", () => {
     });
     expect(result.providerModel).toMatch(/^codex\//);
     expect(result.notice).toMatch(
-      /Đã dùng codex\/.+ thay cho claude\/claude-haiku-5-5 vì provider claude không khả dụng/,
+      /Đã dùng codex\/.+ thay cho claude\/haiku vì provider claude không khả dụng/,
     );
   });
 
@@ -292,6 +338,7 @@ describe("planWorker", () => {
       request: {},
       models,
     });
+    expect(result.providerModel).toBe("claude/claude-sonnet-5-6");
     expect(result.labels).toMatchObject({
       "paseo.utracode.depth": "3",
       "paseo.utracode.maker": "true",

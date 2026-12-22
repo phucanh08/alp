@@ -1,5 +1,5 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ResolvedSlashCommand } from "./commands.js";
@@ -27,12 +27,12 @@ describe("project and host skills", () => {
   let repo: string;
 
   beforeEach(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "utracode-skills-home-"));
-    repo = await mkdtemp(path.join(tmpdir(), "utracode-skills-repo-"));
+    home = await createTempDir("utracode-skills-home-", { cleanup: "manual" });
+    repo = await createTempDir("utracode-skills-repo-", { cleanup: "manual" });
   });
   afterEach(async () => {
-    await rm(home, { recursive: true, force: true });
-    await rm(repo, { recursive: true, force: true });
+    await removeTempDir(home);
+    await removeTempDir(repo);
   });
 
   async function write(root: string, relative: string, text: string) {
@@ -61,7 +61,7 @@ describe("project and host skills", () => {
   });
 
   it("loads instructions and shipped files from the project root for a worktree", async () => {
-    const worktree = await mkdtemp(path.join(tmpdir(), "utracode-skills-worktree-"));
+    const worktree = await createTempDir("utracode-skills-worktree-", { cleanup: "manual" });
     try {
       const library = createUtracodeLibrary({
         alpHome: home,
@@ -81,7 +81,7 @@ describe("project and host skills", () => {
       );
       expect(await library.readSkillFile("release-notes", "../SKILL.md", worktree)).toBeUndefined();
     } finally {
-      await rm(worktree, { recursive: true, force: true });
+      await removeTempDir(worktree);
     }
   });
 

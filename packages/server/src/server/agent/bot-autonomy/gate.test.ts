@@ -1,5 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -45,11 +45,11 @@ describe("BotAutonomyGate", () => {
   let gate: BotAutonomyGate;
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), "bot-gate-"));
+    home = createTempDirSync("bot-gate-", { cleanup: "manual" });
     store = new BotAutonomyStore({ alpHome: home, logger });
     gate = new BotAutonomyGate({ store, resolvers, logger });
   });
-  afterEach(() => rmSync(home, { recursive: true, force: true }));
+  afterEach(() => removeTempDirSync(home));
 
   const bot = (id = "bot-1") => ({ id, labels: {}, metadata: BOT_METADATA });
   const audit = () =>

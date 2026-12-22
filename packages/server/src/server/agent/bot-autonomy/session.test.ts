@@ -1,5 +1,6 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
 import type { SessionOutboundMessage } from "@alp/protocol/messages";
@@ -16,8 +17,8 @@ describe("BotAutonomySession", () => {
   let store: BotAutonomyStore;
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), "bot-session-"));
-    project = realpathSync(mkdtempSync(join(tmpdir(), "bot-session-project-")));
+    home = createTempDirSync("bot-session-", { cleanup: "manual" });
+    project = createTempDirSync("bot-session-project-", { cleanup: "manual" });
     mkdirSync(join(project, "app"));
     sent = [];
     store = new BotAutonomyStore({ alpHome: home, logger: pino({ level: "silent" }) });
@@ -29,8 +30,8 @@ describe("BotAutonomySession", () => {
     });
   });
   afterEach(() => {
-    rmSync(home, { recursive: true, force: true });
-    rmSync(project, { recursive: true, force: true });
+    removeTempDirSync(home);
+    removeTempDirSync(project);
   });
 
   const create = (over: Record<string, unknown>) =>

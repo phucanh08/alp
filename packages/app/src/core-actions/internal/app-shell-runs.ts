@@ -2,7 +2,7 @@ import type { ActionDeclined, ActionHandler } from "@/actions";
 import { COMMAND_CENTER_FILES_SUBLIST_ID } from "@/command-center/sublist";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import {
-  buildOpenProjectRoute,
+  buildNewWorkspaceRoute,
   buildSettingsRoute,
   parseHostWorkspaceRouteFromPathname,
 } from "@/utils/host-routes";
@@ -19,6 +19,7 @@ export const APP_SHELL_ACTION_IDS = [
   "alp/settings.toggle",
   "alp/command-center.toggle",
   "alp/command-center.files",
+  "alp/command-center.archived",
   "alp/shortcuts-dialog.toggle",
   "alp/theme.cycle",
   "alp/sidebar.toggle.left",
@@ -114,6 +115,9 @@ export function createAppShellRuns(shell: AppShell): AppShellRuns {
         .getState()
         .setCommandCenterOpen(true, { sublistId: COMMAND_CENTER_FILES_SUBLIST_ID });
     },
+    "alp/command-center.archived": () => {
+      useKeyboardShortcutsStore.getState().showCommandCenterTab("archived");
+    },
     "alp/shortcuts-dialog.toggle": () => {
       const store = useKeyboardShortcutsStore.getState();
       store.setShortcutsDialogOpen(!store.shortcutsDialogOpen);
@@ -133,9 +137,9 @@ export function createAppShellRuns(shell: AppShell): AppShellRuns {
   };
 }
 
-/** Leaves Settings for the workspace it was opened from, or the project picker. */
+/** Leaves Settings for the workspace it was opened from, or the new workspace screen. */
 export function returnFromSettings(shell: Pick<AppShell, "navigateToLastWorkspace" | "router">) {
   if (!shell.navigateToLastWorkspace()) {
-    shell.router.replace(buildOpenProjectRoute());
+    shell.router.replace(buildNewWorkspaceRoute());
   }
 }

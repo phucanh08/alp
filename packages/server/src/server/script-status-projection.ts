@@ -5,7 +5,7 @@ import type {
   WorkspaceScriptPayload,
 } from "@alp/protocol/messages";
 import type { AlpConfig } from "@alp/protocol/alp-config-schema";
-import { readAlpConfigOrLastKnown } from "../utils/alp-config-file.js";
+import type { ProjectConfigStore } from "../utils/alp-config-file.js";
 import { getScriptConfigs, isServiceScript } from "../utils/worktree.js";
 import type { ScriptHealthEntry, ScriptHealthState } from "./script-health-monitor.js";
 import {
@@ -27,11 +27,17 @@ interface BuildWorkspaceScriptPayloadsOptions {
   resolveHealth?: (scriptName: string) => ScriptHealthState | null;
 }
 
+export interface ReadAlpConfigForProjectionOptions {
+  workspaceDirectory: string;
+  logger: Logger;
+  projectConfigStore: Pick<ProjectConfigStore, "readForProjection">;
+}
+
 export async function readAlpConfigForProjection(
-  workspaceDirectory: string,
-  logger: Logger,
+  options: ReadAlpConfigForProjectionOptions,
 ): Promise<AlpConfig | null> {
-  const result = await readAlpConfigOrLastKnown(workspaceDirectory);
+  const { workspaceDirectory, logger, projectConfigStore } = options;
+  const result = await projectConfigStore.readForProjection(workspaceDirectory);
   if (result.ok) {
     return result.config;
   }
@@ -220,6 +226,7 @@ function buildScriptStatusUpdateMessage(params: {
 export function createScriptStatusEmitter({
   sessions,
   runtimeStore,
+  projectConfigStore,
   tunnelManager,
   resolveWorkspaceDirectory,
   resolveHealth,
@@ -227,6 +234,7 @@ export function createScriptStatusEmitter({
 }: {
   sessions: () => SessionEmitter[];
   runtimeStore: WorkspaceScriptRuntimeStore;
+  projectConfigStore: Pick<ProjectConfigStore, "readForProjection">;
   tunnelManager?: Pick<TunnelManager, "getExposure"> | null;
   resolveWorkspaceDirectory: (workspaceId: string) => string | null | Promise<string | null>;
   resolveHealth?: (workspaceId: string, scriptName: string) => ScriptHealthState | null;
@@ -245,7 +253,11 @@ export function createScriptStatusEmitter({
 
       const projected = buildWorkspaceScriptPayloads({
         workspaceId,
-        alpConfig: await readAlpConfigForProjection(workspaceDirectory, logger),
+        alpConfig: await readAlpConfigForProjection({
+          workspaceDirectory,
+          logger,
+          projectConfigStore,
+        }),
         runtimeStore,
         tunnelManager,
         resolveHealth: (scriptName) =>

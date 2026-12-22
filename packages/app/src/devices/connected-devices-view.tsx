@@ -437,8 +437,8 @@ function ConnectedClientsCardBody({
   nowMs: number;
 }) {
   const { t } = useTranslation();
-  const updateLink = useMemo(
-    () => ({ href: UPDATES_DOCS_URL, label: t("devices.tailscale.updateDocs") }),
+  const updateLinks = useMemo(
+    () => [{ href: UPDATES_DOCS_URL, label: t("devices.tailscale.updateDocs") }],
     [t],
   );
 
@@ -455,7 +455,7 @@ function ConnectedClientsCardBody({
       <SettingsRow
         label={t("devices.connected.updateTitle")}
         hint={t("devices.connected.updateHint")}
-        link={updateLink}
+        links={updateLinks}
       />
     );
   }

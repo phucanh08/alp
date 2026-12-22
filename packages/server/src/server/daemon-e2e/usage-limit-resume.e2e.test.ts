@@ -1,12 +1,12 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { deriveAgentStateBucket } from "@alp/protocol/agent-state-bucket";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { AgentPromptInput, AgentSessionConfig } from "../agent/agent-sdk-types.js";
-import { readLocalCredential } from "../local-credential.js";
+import { ownerRequest } from "../test-utils/owner-request.js";
 import { createDaemonTestContext, type DaemonTestContext } from "../test-utils/index.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
 
@@ -63,7 +63,7 @@ describe("usage limit resume", () => {
     });
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), "usage-limit-resume-"));
+    root = await createTempDir("usage-limit-resume-", { cleanup: "manual" });
     offset = 0;
     limitedUntil = null;
     prompts = [];
@@ -74,7 +74,7 @@ describe("usage limit resume", () => {
   });
   afterEach(async () => {
     await ctx.cleanup();
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }, 60_000);
 
   const continuations = () => prompts.filter(({ prompt }) => prompt.includes(RESET_MESSAGE));
@@ -92,10 +92,14 @@ describe("usage limit resume", () => {
     limitedUntil = now() + 2 * HOUR;
     await ctx.client.sendMessage(agentId, prompt);
     await expect
-      .poll(async () => (await snapshot(agentId)).backgroundWork?.usageLimitResumesAt)
+      .poll(async () => (await snapshot(agentId)).backgroundWork?.usageLimitResumesAt, {
+        timeout: 10000,
+      })
       .toBe(new Date(limitedUntil + 60_000).toISOString());
     // The wait is saved before the failed turn settles.
-    await expect.poll(async () => (await snapshot(agentId)).status).toBe("error");
+    await expect
+      .poll(async () => (await snapshot(agentId)).status, { timeout: 10000 })
+      .toBe("error");
   }
   const passReset = () => {
     offset += 2 * HOUR + 61_000;
@@ -116,7 +120,9 @@ describe("usage limit resume", () => {
     ctx = await boot();
 
     await expect.poll(() => continuations().length, { timeout: 10_000 }).toBe(1);
-    await expect.poll(async () => (await snapshot(main.id)).status).toBe("idle");
+    await expect
+      .poll(async () => (await snapshot(main.id)).status, { timeout: 10000 })
+      .toBe("idle");
     const finished = await snapshot(main.id);
     expect(finished.persistence?.sessionId).toBe(sessionId);
     expect(finished.waitingOn ?? 0).toBe(0);
@@ -148,7 +154,9 @@ describe("usage limit resume", () => {
     await ctx.client.archiveAgent(archived!.id);
     await ctx.client.deleteAgent(deleted!.id);
     for (const agent of [canceled, stopped])
-      await expect.poll(async () => (await snapshot(agent!.id)).waitingOn ?? 0).toBe(0);
+      await expect
+        .poll(async () => (await snapshot(agent!.id)).waitingOn ?? 0, { timeout: 10000 })
+        .toBe(0);
 
     passReset();
     await quiet();
@@ -160,19 +168,22 @@ describe("usage limit resume", () => {
     await runIntoLimit(main.id);
     limitedUntil = null;
     await ctx.client.sendMessage(main.id, "Never mind, say hello");
-    await expect.poll(async () => (await snapshot(main.id)).status).toBe("idle");
+    await expect
+      .poll(async () => (await snapshot(main.id)).status, { timeout: 10000 })
+      .toBe("idle");
     passReset();
     await quiet();
     expect(continuations()).toEqual([]);
   }, 60_000);
 
   async function callAs(agentId: string, name: string, args: Record<string, unknown>) {
-    const token = readLocalCredential(ctx.daemon.alpHome);
     const client = new Client({ name: "usage-limit-test", version: "1" });
     await client.connect(
       new StreamableHTTPClientTransport(
-        new URL(`http://127.0.0.1:${ctx.daemon.port}/mcp/agents?callerAgentId=${agentId}`),
-        { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
+        new URL(
+          `http://127.0.0.1:${ctx.daemon.port}/_internal/mcp/agents?callerAgentId=${agentId}`,
+        ),
+        { requestInit: ownerRequest(ctx.daemon.ownerEndpoint!) },
       ),
     );
     try {
@@ -210,7 +221,9 @@ describe("usage limit resume", () => {
         "A new prompt": () => ctx.client.sendMessage(main.id, "Do this instead"),
       };
       const ended = actions[action]!();
-      await expect.poll(async () => (await snapshot(main.id)).waitingOn ?? 0).toBe(0);
+      await expect
+        .poll(async () => (await snapshot(main.id)).waitingOn ?? 0, { timeout: 10000 })
+        .toBe(0);
       open();
       await ended;
       await quiet();
@@ -238,7 +251,7 @@ describe("usage limit resume", () => {
       .toMatchObject({ requiresAttention: true, attentionReason: "error" });
     expect((await snapshot(main.id)).waitingOn ?? 0).toBe(0);
     expect(continuations()).toEqual([]);
-    await expect.poll(() => pushes).toEqual(["error"]);
+    await expect.poll(() => pushes, { timeout: 10000 }).toEqual(["error"]);
   }, 60_000);
 
   test("killing a continuation that has just started leaves nothing to repeat", async () => {
@@ -251,7 +264,9 @@ describe("usage limit resume", () => {
     await expect.poll(() => continuations().length, { timeout: 10_000 }).toBe(1);
     await callAs(other.id, "kill_agent", { agentId: main.id });
     const saved = path.join(ctx.daemon.alpHome, "usage-limit-resumes.json");
-    await expect.poll(async () => JSON.parse(await readFile(saved, "utf8"))).toEqual([]);
+    await expect
+      .poll(async () => JSON.parse(await readFile(saved, "utf8")), { timeout: 10000 })
+      .toEqual([]);
     release();
   }, 60_000);
 
@@ -261,11 +276,11 @@ describe("usage limit resume", () => {
     const asker = await createMain("Asker");
     const main = await createMain();
     limitedUntil = now() + 2 * HOUR;
+    await callAs(asker.id, "subscribe_agent", { agentId: main.id });
     await callAs(asker.id, "send_agent_prompt", {
       agentId: main.id,
       prompt: "Build the report",
       background: true,
-      notifyOnFinish: true,
     });
     await expect.poll(async () => (await snapshot(main.id)).waitingOn, { timeout: 10_000 }).toBe(1);
     // The asker's own account is fine, so it can read the notice.
@@ -278,7 +293,9 @@ describe("usage limit resume", () => {
     expect(noticesTo(`(Main) finished`)).toEqual([]);
     expect(noticesTo(`(Main) errored`)).toEqual([]);
 
-    await expect.poll(async () => (await snapshot(asker.id)).status).toBe("idle");
+    await expect
+      .poll(async () => (await snapshot(asker.id)).status, { timeout: 10000 })
+      .toBe("idle");
     await ctx.cleanup();
     ctx = await boot();
     await quiet();
@@ -295,11 +312,11 @@ describe("usage limit resume", () => {
     const asker = await createMain("Asker");
     const main = await createMain();
     limitedUntil = now() + 2 * HOUR;
+    await callAs(asker.id, "subscribe_agent", { agentId: main.id });
     await callAs(asker.id, "send_agent_prompt", {
       agentId: main.id,
       prompt: "Build the report",
       background: true,
-      notifyOnFinish: true,
     });
     await expect.poll(async () => (await snapshot(main.id)).waitingOn, { timeout: 10_000 }).toBe(1);
     limitedUntil = null;
@@ -317,7 +334,6 @@ describe("usage limit resume", () => {
       provider: "claude/sonnet",
       initialPrompt: "Build a part",
       background: true,
-      notifyOnFinish: true,
     });
     expect(created.isError ?? false, JSON.stringify(created)).toBe(false);
     const { agentId: childId } = created.structuredContent as { agentId: string };

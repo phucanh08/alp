@@ -1,5 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PARENT_AGENT_ID_LABEL } from "@alp/protocol/agent-labels";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -62,7 +62,7 @@ let clock: Clock;
 let daemon: ReturnType<typeof bootDaemon>;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "usage-limit-resume-"));
+  root = await createTempDir("usage-limit-resume-", { cleanup: "manual" });
   clock = new Clock();
   daemon = bootDaemon();
   await daemon.resume.restore();
@@ -70,7 +70,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await daemon.resume.close();
-  await rm(root, { recursive: true, force: true });
+  await removeTempDir(root);
 });
 
 const agent = (id: string, labels: Record<string, string> = {}) => ({

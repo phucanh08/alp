@@ -1,5 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -64,12 +64,12 @@ describe("workflow service", () => {
   }
 
   beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), "utracode-service-home-"));
-    cwd = await mkdtemp(join(tmpdir(), "utracode-service-cwd-"));
+    home = await createTempDir("utracode-service-home-", { cleanup: "manual" });
+    cwd = await createTempDir("utracode-service-cwd-", { cleanup: "manual" });
   });
   afterEach(async () => {
-    await rm(home, { recursive: true, force: true });
-    await rm(cwd, { recursive: true, force: true });
+    await removeTempDir(home);
+    await removeTempDir(cwd);
   });
 
   it("lets only Main and tier 1 Workers run workflows", async () => {

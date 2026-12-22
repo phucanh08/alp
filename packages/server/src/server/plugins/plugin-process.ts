@@ -1,6 +1,7 @@
 import { PluginAgentTools } from "./agent-tools.js";
 import { PluginHookHandlers } from "./lifecycle/index.js";
 import { evaluateBundle } from "./bundle-evaluator.js";
+import { safeParseSkippingUnknownVariants } from "@alp/protocol/validation/unknown-variants";
 import {
   PluginProcessRequestSchema,
   TunnelEventSchema,
@@ -49,6 +50,7 @@ import {
 } from "@alp/plugin/server/provider";
 import { createAlpApi, type AlpApi } from "@alp/client";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
+import { CLIENT_CAPS } from "@alp/protocol/client-capabilities";
 import { createPluginDaemonTransportFactory } from "./daemon-transport.js";
 import { createPluginClientId } from "./plugin-session-identity.js";
 
@@ -258,6 +260,14 @@ export function createPluginWorker(options: {
     providers.set(id, { ...provider, id });
   }
 
+  function isOptionalStringList(values: unknown): boolean {
+    return (
+      values === undefined ||
+      (Array.isArray(values) &&
+        values.every((entry) => typeof entry === "string" && entry.trim().length > 0))
+    );
+  }
+
   function registerUsageSource(source: UsageSourceRegistration): void {
     const id = source.id.trim();
     if (
@@ -274,9 +284,8 @@ export function createPluginWorker(options: {
         (typeof source.cacheTtlMs !== "number" ||
           !Number.isFinite(source.cacheTtlMs) ||
           source.cacheTtlMs <= 0)) ||
-      (source.providers !== undefined &&
-        (!Array.isArray(source.providers) ||
-          source.providers.some((provider) => typeof provider !== "string" || !provider.trim())))
+      !isOptionalStringList(source.providers) ||
+      !isOptionalStringList(source.locatorEnvKeys)
     ) {
       throw new Error(`Invalid usage source: ${source.id}`);
     }
@@ -593,6 +602,8 @@ export function createPluginWorker(options: {
       // The runtime re-attaches a session when the daemon drops this socket.
       reconnect: { enabled: true },
       transportFactory,
+      // Plugins archiving through the SDK get the daemon's archive warnings and `force`.
+      capabilities: { [CLIENT_CAPS.workspaceArchiveWarnings]: true },
       // The channel is a pipe to the daemon (or an in-process queue for built-in plugins); its
       // loss is reported directly, so a 10 s ping would only wake both sides.
       livenessHeartbeat: false,
@@ -627,7 +638,8 @@ export function createPluginWorker(options: {
           id: source.id,
           label: source.label,
           provider: source.provider,
-          providers: source.providers ? [...source.providers] : undefined,
+          providers: source.providers?.map((provider) => provider.trim()),
+          locatorEnvKeys: source.locatorEnvKeys?.map((key) => key.trim()),
           refresh: source.refresh,
           cacheTtlMs: source.cacheTtlMs,
           icon: source.icon
@@ -1222,7 +1234,20 @@ export function createPluginWorker(options: {
     const report = (rawEvent: unknown) => {
       if (settled) return;
       try {
-        const event = TunnelEventSchema.parse(jsonTransportValue(rawEvent));
+        const parsed = safeParseSkippingUnknownVariants(
+          TunnelEventSchema,
+          jsonTransportValue(rawEvent),
+        );
+        if (!parsed.success) {
+          if (parsed.unknownVariant) {
+            console.warn(
+              `[Plugins] Tunnel provider ${provider.id} emitted unsupported event variant; ignoring`,
+            );
+            return;
+          }
+          throw parsed.error;
+        }
+        const event = parsed.data;
         if (event.type === "ready" && !isHttpUrl(event.url)) {
           throw new Error(`Tunnel provider ${provider.id} reported invalid URL: ${event.url}`);
         }

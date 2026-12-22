@@ -294,7 +294,7 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
     "write_project_workflow",
     {
       title: "Save UtraCode project workflow",
-      description: `Create or replace a workflow in the project's ${PROJECT_LIBRARY_DIRECTORY}/workflows/<id>.md at the project root, shared by every workspace of the project and meant to be committed. Alp writes the metadata header; pass only the body in content. Use this instead of writing the file yourself.`,
+      description: `Create or replace a workflow in the project's ${PROJECT_LIBRARY_DIRECTORY}/workflows/<id>.md at the project root, shared by every workspace of the project and meant to be committed. Alp writes the metadata header; pass only the body in content. Use this instead of writing the file yourself. Do not name a model ID in the body: leave the model to agent defaults or a family name, and pin a full ID only when the user asked for that exact version.`,
       inputSchema: {
         id: z.string().trim().min(1).describe("Kebab-case workflow id, for example code-review."),
         description: z.string().trim().min(1).describe("One line: when to use this workflow."),
@@ -358,7 +358,14 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
           .optional()
           .describe("Permission mode, default or auto. bypass is refused. Default: default."),
         provider: z.enum(["codex", "claude"]).optional(),
-        model: z.string().trim().min(1).optional(),
+        model: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe(
+            "A model family (opus, sonnet, haiku, fable, sol, astra, luna, terra) so the agent follows the newest release on the host. Pass a full ID only when the user asked for that exact version.",
+          ),
         effort: z.string().trim().min(1).optional(),
         tools: z.array(z.string().trim().min(1)).optional().describe("Allowed built-in tools."),
         disallowedTools: z.array(z.string().trim().min(1)).optional(),
@@ -510,7 +517,12 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
           .min(1)
           .optional()
           .describe("codex or claude. Defaults to the agent's."),
-        model: z.string().trim().min(1).optional().describe("Model ID, optionally provider/model."),
+        model: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe("Model ID or family (latest available version), optionally provider/model."),
         effort: z.string().trim().min(1).optional().describe("Reasoning effort of the model."),
         fork: z
           .boolean()

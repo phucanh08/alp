@@ -5,7 +5,7 @@ description: "Cải thiện cấu trúc mã và giữ hành vi mà người gọ
 disallowedTools: []
 mode: "auto"
 provider: claude
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

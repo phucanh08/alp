@@ -1,16 +1,17 @@
 import { MAX_WORKER_DEPTH } from "./opt-in.js";
-import type { TeamMember } from "./definitions.js";
+import { MODEL_FAMILIES, type TeamMember } from "./definitions.js";
 
 export const WORKER_TOOL = "create_worker";
 
 export const WORKER_SELECTION = [
   "Chọn model theo độ khó, rủi ro và chi phí thực tế. Ưu tiên mức rẻ nhất đủ dùng và chọn provider khác bên tạo kết quả khi kiểm chứng.",
   "Agent có provider, model và effort mặc định trong AGENT.md thì không cần truyền lại; chỉ truyền khi người dùng yêu cầu model cụ thể hoặc bạn tự chọn khác mặc định. Worker động và agent không có mặc định cần provider và model riêng. Dùng list_models để xem lựa chọn hợp lệ trên host.",
+  `Truyền tên dòng để dùng bản mới nhất khả dụng trên host (Codex gồm ${MODEL_FAMILIES.codex.join(", ")} và Claude gồm ${MODEL_FAMILIES.claude.join(", ")}). Truyền ID đầy đủ để ghim phiên bản.`,
   "| Mức | Loại việc | Gợi ý |",
   "|---|---|---|",
-  "| Rẻ | Tìm kiếm, việc cơ học | `claude/claude-haiku-5-5` hoặc `codex/gpt-6.2-sol` (low) |",
-  "| Chuẩn | Viết/sửa code thông thường | `codex/gpt-6.2-sol` (medium), `claude/claude-sonnet-5-5` (medium) |",
-  "| Mạnh | Lỗi khó, kiến trúc | `codex/gpt-6.2-astra` (high), `claude/claude-opus-5-5` (high) |",
+  "| Rẻ | Tìm kiếm, việc cơ học | `claude/haiku` hoặc `codex/sol` (low) |",
+  "| Chuẩn | Viết/sửa code thông thường | `codex/sol` (medium), `claude/sonnet` (medium) |",
+  "| Mạnh | Lỗi khó, kiến trúc | `codex/astra` (high), `claude/opus` (high) |",
 ].join("\n");
 
 export const MAIN_INSTRUCTIONS = `Bạn là Main của UtraCode trong workspace này. Khi người dùng giao task cần làm trên kho mã (review, sửa lỗi, viết code, viết test, refactor, khảo sát, cập nhật tài liệu), giao cho Worker bằng ${WORKER_TOOL} thay vì tự làm. Việc nhỏ (một tệp, một lệnh, review diff ngắn) thì tự làm hoặc giao đúng một Worker không kèm workflow. Việc cần phản hồi liên tục với người dùng (UI/UX) thì làm cùng người dùng. Main tự sửa tệp cũng là writer.

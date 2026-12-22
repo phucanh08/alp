@@ -15,7 +15,10 @@ export interface LifecycleAgentManager {
   hasInFlightRun(agentId: string): boolean;
   cancelAgentRun(agentId: string): Promise<AgentRunCancellationResult>;
   stopUsageLimitWait(agentId: string): boolean;
-  archiveAgentForClient(agentId: string): Promise<{ archivedAt: string }>;
+  archiveAgentForClient(
+    agentId: string,
+    options?: { actorAgentId?: string },
+  ): Promise<{ archivedAt: string }>;
   closeAgent(agentId: string): Promise<void>;
   setLabels(agentId: string, labels: Record<string, string>): Promise<void>;
   detachAgent(agentId: string): Promise<{
@@ -49,28 +52,21 @@ export interface AgentLifecycleCommandDependencies {
   logger: Logger;
 }
 
-export interface CancelAgentRunResult {
-  /** Null when the agent only waited for its usage limit and has no open session. */
-  agent: LifecycleAgentSnapshot | null;
-  /** A turn, or the wait for a usage limit, was ended. */
-  cancelled: boolean;
-}
-
-interface RequestedAgentRunCancellation extends CancelAgentRunResult {
-  cancellation: AgentRunCancellationResult;
-}
-
-async function requestAgentRunCancellation(
-  dependencies: Pick<AgentLifecycleCommandDependencies, "agentManager" | "logger">,
+export async function cancelAgentRunCommand(
+  dependencies: AgentLifecycleCommandDependencies,
   agentId: string,
-): Promise<RequestedAgentRunCancellation> {
-  const { agentManager, logger } = dependencies;
+): Promise<{ cancelled: boolean }> {
+  const { agentManager, agentStorage, logger } = dependencies;
   const endedWait = agentManager.stopUsageLimitWait(agentId);
   const agent = agentManager.getAgent(agentId);
   if (!agent) {
-    if (endedWait) return { agent: null, cancelled: true, cancellation: { status: "not_running" } };
-    logger.trace({ agentId }, "cancelAgentRunCommand: agent not found");
-    throw new Error(`Agent ${agentId} not found`);
+    if (endedWait) return { cancelled: true };
+    const record = await agentStorage.get(agentId);
+    if (!record) {
+      logger.trace({ agentId }, "cancelAgentRunCommand: agent not found");
+      throw new Error(`Agent ${agentId} not found`);
+    }
+    return { cancelled: false };
   }
 
   const hasInFlightRun = agentManager.hasInFlightRun(agentId);
@@ -79,7 +75,7 @@ async function requestAgentRunCancellation(
       { agentId, lifecycle: agent.lifecycle, hasInFlightRun },
       "cancelAgentRunCommand: skipping because agent is not running",
     );
-    return { agent, cancelled: endedWait, cancellation: { status: "not_running" } };
+    return { cancelled: endedWait };
   }
 
   logger.debug(
@@ -93,27 +89,15 @@ async function requestAgentRunCancellation(
     "cancelAgentRunCommand: cancelAgentRun completed",
   );
 
-  return {
-    agent,
-    cancelled: cancellation.status === "settled",
-    cancellation,
-  };
-}
-
-export async function cancelAgentRunCommand(
-  dependencies: Pick<AgentLifecycleCommandDependencies, "agentManager" | "logger">,
-  agentId: string,
-): Promise<CancelAgentRunResult> {
-  const result = await requestAgentRunCancellation(dependencies, agentId);
-  if (result.cancellation.status === "refused") {
-    dependencies.logger.warn(
+  if (cancellation.status === "refused") {
+    logger.warn(
       { agentId },
       "cancelAgentRunCommand: reported running but no active run was cancelled",
     );
     throw new AgentRunCancellationError(agentId, "stop");
   }
 
-  return { agent: result.agent, cancelled: result.cancelled };
+  return { cancelled: cancellation.status === "settled" };
 }
 
 export interface ArchiveAgentResult {
@@ -126,8 +110,13 @@ export interface ArchiveAgentResult {
 export async function archiveAgentCommand(
   dependencies: AgentLifecycleCommandDependencies,
   agentId: string,
+  options?: { actorAgentId?: string },
 ): Promise<ArchiveAgentResult> {
-  const { archivedAt } = await dependencies.agentManager.archiveAgentForClient(agentId);
+  const { archivedAt } = options?.actorAgentId
+    ? await dependencies.agentManager.archiveAgentForClient(agentId, {
+        actorAgentId: options.actorAgentId,
+      })
+    : await dependencies.agentManager.archiveAgentForClient(agentId);
   const record = await dependencies.agentStorage.get(agentId);
   return { agentId, archivedAt, record };
 }

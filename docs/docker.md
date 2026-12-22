@@ -10,7 +10,7 @@ The image source lives in [`docker/`](../docker/).
 
 The locally built image:
 
-- builds `@alp/server` and `@alp/cli` from source-built workspace tarballs
+- installs the daemon and CLI from the repository's `package-lock.json`, `overrides` and `patches/`, tracing the runtime files with the same script the Nix package uses (`scripts/trace-daemon.mjs`), and puts `alp` on `PATH`
 - runs the daemon as the non-root `alp` user
 - listens on `0.0.0.0:6868` inside the container
 - enables the bundled daemon web UI with `ALP_WEB_UI_ENABLED=true`
@@ -225,7 +225,11 @@ Manual Docker publishes require an explicit `paseo_version`. The workflow builds
 from the checked-out source tree and publishes only the exact prerelease image
 tag for prerelease versions.
 
-The workflow uses the lowercase GitHub repository owner for `<owner>`. The published image is multi-arch for `linux/amd64` and `linux/arm64`.
+The workflow uses the lowercase GitHub repository owner for `<owner>`. The published image is multi-arch for `linux/amd64` and `linux/arm64`. The
+Dockerfile builds the workspace JavaScript once on the build host, then installs
+and traces the daemon closure on each target platform, so native packages
+(`node-pty`, the sherpa speech runtime) match the image's architecture. The
+runtime stage runs no `npm` command and never contacts the registry.
 
 ## Troubleshooting
 

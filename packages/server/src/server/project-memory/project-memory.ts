@@ -83,7 +83,7 @@ export async function resolveProjectMemoryLocation(input: {
   alwaysOn?: boolean;
 }): Promise<ProjectMemoryLocation | null> {
   const workspace = await input.workspaces.get(input.workspaceId);
-  if (!workspace) return null;
+  if (!workspace?.projectId) return null;
   const tier = resolveTier({
     labels: input.labels,
     workspaceMetadata: workspace.metadata,

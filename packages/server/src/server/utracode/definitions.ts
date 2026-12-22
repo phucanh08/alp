@@ -15,6 +15,11 @@ export const MODE_IDS = {
 } as const;
 export type UtracodeProvider = keyof typeof MODE_IDS;
 
+export const MODEL_FAMILIES: Record<UtracodeProvider, readonly string[]> = {
+  codex: ["sol", "astra", "luna", "terra"],
+  claude: ["opus", "sonnet", "haiku", "fable"],
+};
+
 export interface AgentDefinition {
   id: string;
   name: string;

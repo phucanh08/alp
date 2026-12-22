@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_IMAGE=node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
-FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS source-pack
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+# Build the workspace packages once, on the build host. The output is plain JS and is
+# the same for every target architecture.
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 
 ARG ALP_VERSION
 
@@ -18,14 +20,40 @@ RUN set -eux; \
     npm ci
 
 RUN set -eux; \
-    mkdir -p /tmp/alp-packs; \
-    npm pack --workspace=@alp/highlight --pack-destination /tmp/alp-packs; \
-    npm pack --workspace=@alp/relay --pack-destination /tmp/alp-packs; \
-    npm pack --workspace=@alp/protocol --pack-destination /tmp/alp-packs; \
-    npm pack --workspace=@alp/client --pack-destination /tmp/alp-packs; \
-    npm pack --workspace=@alp/plugin --pack-destination /tmp/alp-packs; \
-    npm pack --workspace=@alp/server --pack-destination /tmp/alp-packs; \
-    npm pack --workspace=@alp/cli --pack-destination /tmp/alp-packs
+    npm run build:server; \
+    npm run build:daemon-web-ui
+
+# Assemble the daemon's runtime closure on the target platform, from the root
+# package-lock.json, root overrides and root patches/, the way the Nix package does.
+# Only the daemon workspaces are installed, so native packages (node-pty, the sherpa
+# speech runtime) resolve for the architecture the image runs on.
+FROM ${NODE_IMAGE} AS closure
+
+ENV ONNXRUNTIME_NODE_INSTALL=skip
+
+WORKDIR /tmp/alp-src
+COPY . .
+
+RUN set -eux; \
+    npm ci --ignore-scripts --include-workspace-root \
+      --workspace=@alp/server \
+      --workspace=@alp/cli; \
+    PATH="$PWD/node_modules/.bin:$PATH" node scripts/postinstall-patches.mjs
+
+COPY --from=build /tmp/alp-src/packages/highlight/dist packages/highlight/dist
+COPY --from=build /tmp/alp-src/packages/relay/dist packages/relay/dist
+COPY --from=build /tmp/alp-src/packages/protocol/dist packages/protocol/dist
+COPY --from=build /tmp/alp-src/packages/client/dist packages/client/dist
+COPY --from=build /tmp/alp-src/packages/plugin/dist packages/plugin/dist
+COPY --from=build /tmp/alp-src/packages/server/dist packages/server/dist
+COPY --from=build /tmp/alp-src/packages/cli/dist packages/cli/dist
+
+RUN set -eux; \
+    mkdir -p /opt/alp; \
+    node scripts/trace-daemon.mjs > daemon-files.txt; \
+    grep -v '^$' daemon-files.txt | tar --no-recursion -T - -cf - | tar -xf - -C /opt/alp; \
+    cp package.json /opt/alp/; \
+    cp -r packages/server/dist/server/web-ui /opt/alp/packages/server/dist/server/
 
 FROM ${NODE_IMAGE}
 
@@ -57,15 +85,14 @@ RUN set -eux; \
       tini; \
     rm -rf /var/lib/apt/lists/*
 
-COPY --from=source-pack /tmp/alp-packs /tmp/alp-packs
+COPY --from=closure /opt/alp /opt/alp
 RUN set -eux; \
-	npm install -g /tmp/alp-packs/*.tgz; \
-    rm -rf /tmp/alp-packs; \
-    npm cache clean --force; \
-    server_entry="$(npm root -g)/@alp/server/dist/scripts/supervisor-entrypoint.js"; \
+    ln -s /opt/alp/packages/cli/bin/alp /usr/local/bin/alp; \
+    server_entry=/opt/alp/packages/server/dist/scripts/supervisor-entrypoint.js; \
     test -f "$server_entry"; \
     printf '%s\n' "$server_entry" > /etc/alp-server-entry; \
-    node --check "$server_entry"
+    node --check "$server_entry"; \
+    alp --version
 
 RUN set -eux; \
     existing_group="$(getent group 1000 | cut -d: -f1 || true)"; \

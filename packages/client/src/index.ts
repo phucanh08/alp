@@ -1,3 +1,4 @@
+import { CLIENT_CAPS } from "@alp/protocol/client-capabilities";
 import { workspaceLabelKey } from "@alp/protocol/workspace-labels";
 export type { TerminalReplayEvent, TerminalStreamEvent } from "./terminal-stream-router.js";
 import type { AgentAddress } from "@alp/protocol/addresses";
@@ -46,11 +47,17 @@ import type {
   RefreshProvidersSnapshotResponseMessage,
   SessionOutboundMessage,
   WorkspaceDescriptorPayload,
+  WorkspaceArchiveWarning,
   WorkspaceCreateRequest,
 } from "@alp/protocol/messages";
 import { DaemonClient, type CreateAgentRequestOptions } from "./daemon-client.js";
 export { DaemonRpcError } from "./daemon-client.js";
-export { AgentQueueCollection } from "@alp/protocol/sync/resources";
+export {
+  AgentQueueCollection,
+  ARCHIVE_HEAD_LIMIT,
+  ArchivedAgentHead,
+  ArchivedWorkspaceHead,
+} from "@alp/protocol/sync/resources";
 export type {
   SyncCollectionDescriptor,
   SyncCursor,
@@ -204,11 +211,23 @@ export type AlpWorkspaceCreateOptions = Omit<
   onEvent?: (snapshot: CreationSnapshot) => void;
 };
 
+/** What archiving would destroy or interrupt. `plugin` is set when a plugin reported it. */
+export type AlpArchiveWarning = WorkspaceArchiveWarning;
+
+export interface AlpWorkspaceArchiveOptions {
+  /** Archive even when Alp or a plugin warns. Plugin checks do not run. */
+  force?: boolean;
+  requestId?: string;
+}
+
 export interface AlpWorkspaceArchiveResult {
   requestId: string;
   workspaceId: string;
+  /** Null when the archive did not happen; `warnings` then says why when it was blocked. */
   archivedAt: string | null;
   error: string | null;
+  /** Present when warnings blocked the archive. Nothing was changed; pass `force` to proceed. */
+  warnings?: AlpArchiveWarning[];
 }
 
 export type AlpWorkspaceUpdate = Extract<
@@ -241,7 +260,10 @@ export interface AlpWorkspaceHandle {
     baseRef: string;
     requestId?: string;
   }): Promise<{ baseRef: string | null }>;
-  archive(requestId?: string): Promise<AlpWorkspaceArchiveResult>;
+  archive(options?: AlpWorkspaceArchiveOptions): Promise<AlpWorkspaceArchiveResult>;
+  // COMPAT(workspaceArchiveWarnings): added in v0.22.0, remove after 2027-06-15.
+  /** @deprecated Pass `{ requestId }` instead. */
+  archive(requestId: string | undefined): Promise<AlpWorkspaceArchiveResult>;
   /**
    * Subscribes to already-emitted daemon workspace_update events for this id.
    * This returns a local unsubscribe function; it does not own app cache state or
@@ -269,7 +291,13 @@ export interface AlpWorkspaceActions {
   create(options: AlpWorkspaceCreateOptions): Promise<AlpWorkspaceHandle>;
   archive(
     workspace: string | AlpWorkspaceHandle,
-    requestId?: string,
+    options?: AlpWorkspaceArchiveOptions,
+  ): Promise<AlpWorkspaceArchiveResult>;
+  // COMPAT(workspaceArchiveWarnings): added in v0.22.0, remove after 2027-06-15.
+  /** @deprecated Pass `{ requestId }` instead. */
+  archive(
+    workspace: string | AlpWorkspaceHandle,
+    requestId: string | undefined,
   ): Promise<AlpWorkspaceArchiveResult>;
   /**
    * Local event subscription over the low-level driver's workspace_update stream.
@@ -682,6 +710,8 @@ export interface AlpClient extends AlpApi {
 export function createAlpClient(config: AlpClientConfig): AlpClient {
   const daemonClient = new DaemonClient({
     ...config,
+    // The SDK's archive returns warnings and takes `force`, so it asks the daemon to check.
+    capabilities: { [CLIENT_CAPS.workspaceArchiveWarnings]: true, ...config.capabilities },
     clientId: config.clientId ?? createGeneratedClientId(),
     clientType: "cli",
   });
@@ -934,8 +964,10 @@ export function createAlpApi(
         }
         return createWorkspaceHandle(result.workspace);
       },
-      archive: (workspace, requestId) =>
-        daemonClient.archiveWorkspace(resolveWorkspaceId(workspace), requestId),
+      archive: (
+        workspace: string | AlpWorkspaceHandle,
+        options?: AlpWorkspaceArchiveOptions | string,
+      ) => archiveWorkspace(daemonClient, resolveWorkspaceId(workspace), options),
       subscribe: listenWorkspaces,
     },
     agents: {
@@ -1052,8 +1084,8 @@ function createWorkspaceHandleFactory(
         }),
       setBaseBranch: (options) =>
         daemonClient.setWorkspaceBaseBranch({ ...options, workspaceId: id }),
-      archive: async (requestId) => {
-        const result = await daemonClient.archiveWorkspace(id, requestId);
+      archive: async (options?: AlpWorkspaceArchiveOptions | string) => {
+        const result = await archiveWorkspace(daemonClient, id, options);
         if (current) {
           current = { ...current, archivingAt: result.archivedAt };
         }
@@ -1360,6 +1392,17 @@ async function openWorkspace(
     throw new Error(result.error ?? `The daemon did not open a workspace for ${options.cwd}`);
   }
   return createWorkspaceHandle(result.workspace);
+}
+
+function archiveWorkspace(
+  daemonClient: DaemonClient,
+  workspaceId: string,
+  options: AlpWorkspaceArchiveOptions | string | undefined,
+): Promise<AlpWorkspaceArchiveResult> {
+  // COMPAT(workspaceArchiveWarnings): added in v0.22.0, remove after 2027-06-15. A string is the
+  // deprecated positional request id.
+  const resolved = typeof options === "string" ? { requestId: options } : (options ?? {});
+  return daemonClient.archiveWorkspace(workspaceId, resolved.requestId, { force: resolved.force });
 }
 
 function resolveWorkspaceId(workspace: string | AlpWorkspaceHandle): string {

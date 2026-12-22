@@ -5,7 +5,7 @@ description: "Chẩn đoán và sửa lỗi có triệu chứng rõ ràng, kèm 
 disallowedTools: []
 mode: "auto"
 provider: claude
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

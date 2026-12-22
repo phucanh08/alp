@@ -1,12 +1,13 @@
 import { BuiltinPluginLoader } from "../plugins/builtin/index.js";
-import os from "node:os";
 import path from "node:path";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 
 import pino from "pino";
 import {
   createAlpDaemon,
   type AlpDaemonConfig,
+  type AlpDaemonDependencies,
   type AlpOpenAIConfig,
   type AlpSpeechConfig,
 } from "../bootstrap.js";
@@ -40,7 +41,7 @@ interface TestAlpDaemonOptions {
   providerOverrides?: AlpDaemonConfig["providerOverrides"];
   providerCatalogRefreshTimeoutMs?: AlpDaemonConfig["providerCatalogRefreshTimeoutMs"];
   alpHomeRoot?: string;
-  staticDir?: string;
+  workDir?: string;
   cleanup?: boolean;
   openai?: AlpOpenAIConfig;
   // localModelsDir defaults to the local provider's modelsDir, then to a dir under alpHome.
@@ -65,14 +66,16 @@ interface TestAlpDaemonOptions {
   usageLimitClock?: NonNullable<Parameters<typeof createAlpDaemon>[2]>["usageLimitClock"];
   plugins?: AlpDaemonConfig["plugins"];
   onLifecycleIntent?: AlpDaemonConfig["onLifecycleIntent"];
+  startOwnerListener?: AlpDaemonDependencies["startOwnerListener"];
 }
 
 export interface TestAlpDaemon {
   config: AlpDaemonConfig;
   daemon: Awaited<ReturnType<typeof createAlpDaemon>>;
   port: number;
+  ownerEndpoint: string | undefined;
   alpHome: string;
-  staticDir: string;
+  workDir: string;
   close: () => Promise<void>;
 }
 
@@ -112,7 +115,7 @@ export async function createTestAlpDaemon(
   let lastError: unknown;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const { config, alpHomeRoot, alpHome, staticDir, createdDirs } =
+    const { config, alpHomeRoot, alpHome, workDir, createdDirs } =
       await prepareTestDaemonConfig(options);
     const logger = options.logger ?? pino({ level: "silent" });
     const daemon = await createAlpDaemon(config, logger, {
@@ -120,6 +123,7 @@ export async function createTestAlpDaemon(
       builtinPlugins: options.builtinPlugins ?? new BuiltinPluginLoader(undefined, []),
       lazyTerminalWorker: options.lazyTerminalWorker ?? true,
       usageLimitClock: options.usageLimitClock,
+      startOwnerListener: options.startOwnerListener,
       serverFeatureOverrides: {
         daemonStatusRpc: options.daemonStatusRpcCapability,
         relayConfig: options.relayConfigCapability,
@@ -137,7 +141,7 @@ export async function createTestAlpDaemon(
         await daemon.agentManager.flush().catch(() => undefined);
         if (options.cleanup ?? true) {
           await new Promise((r) => setTimeout(r, 50));
-          await removeDirs([alpHomeRoot, staticDir]);
+          await removeDirs([alpHomeRoot, workDir]);
         }
       };
 
@@ -145,8 +149,9 @@ export async function createTestAlpDaemon(
         config,
         daemon,
         port: listenTarget.port,
+        ownerEndpoint: daemon.getOwnerEndpoint(),
         alpHome,
-        staticDir,
+        workDir,
         close,
       };
     } catch (error) {
@@ -171,18 +176,16 @@ interface PreparedTestDaemonConfig {
   config: AlpDaemonConfig;
   alpHomeRoot: string;
   alpHome: string;
-  staticDir: string;
+  workDir: string;
   createdDirs: string[];
 }
 
 async function removeDirs(dirs: string[]): Promise<void> {
-  await Promise.all(
-    dirs.map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })),
-  );
+  await Promise.all(dirs.map((dir) => removeTempDir(dir)));
 }
 
-async function createTempDir(prefix: string, createdDirs: string[]): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
+async function createTrackedTempDir(prefix: string, createdDirs: string[]): Promise<string> {
+  const dir = await createTempDir(prefix, { cleanup: "manual" });
   createdDirs.push(dir);
   return dir;
 }
@@ -191,10 +194,10 @@ async function prepareTestDaemonConfig(
   options: TestAlpDaemonOptions,
 ): Promise<PreparedTestDaemonConfig> {
   const createdDirs: string[] = [];
-  const alpHomeRoot = options.alpHomeRoot ?? (await createTempDir("alp-home-", createdDirs));
+  const alpHomeRoot = options.alpHomeRoot ?? (await createTrackedTempDir("alp-home-", createdDirs));
   const alpHome = path.join(alpHomeRoot, ".alp");
   await mkdir(alpHome, { recursive: true });
-  const staticDir = options.staticDir ?? (await createTempDir("alp-static-", createdDirs));
+  const workDir = options.workDir ?? (await createTrackedTempDir("alp-work-", createdDirs));
   const listenHost = options.listen ?? "127.0.0.1";
   const listenPort = options.listenPort ?? 0;
   const config: AlpDaemonConfig = {
@@ -205,7 +208,6 @@ async function prepareTestDaemonConfig(
     corsAllowedOrigins: options.corsAllowedOrigins ?? [],
     hostnames: options.hostnames ?? true,
     mcpEnabled: options.mcpEnabled ?? true,
-    staticDir,
     mcpDebug: options.mcpDebug ?? false,
     isDev: options.isDev,
     agentClients: options.agentClients ?? createTestAgentClients(),
@@ -247,7 +249,7 @@ async function prepareTestDaemonConfig(
     pluginRegistryUrl: options.pluginRegistryUrl,
     onLifecycleIntent: options.onLifecycleIntent,
   };
-  return { config, alpHomeRoot, alpHome, staticDir, createdDirs };
+  return { config, alpHomeRoot, alpHome, workDir, createdDirs };
 }
 
 function isAddressInUseError(error: unknown): boolean {

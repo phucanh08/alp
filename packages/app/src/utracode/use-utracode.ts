@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { useCallback, useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { JsonValue } from "@alp/protocol/agent-types";
@@ -10,7 +11,7 @@ import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-
 export const UTRACODE_PROVIDERS = ["claude", "codex"] as const;
 
 function requireClient<T>(client: T | null): T {
-  if (!client) throw new Error("Host is not connected");
+  if (!client) throw new Error(i18n.t("workspace.terminal.hostDisconnected"));
   return client;
 }
 

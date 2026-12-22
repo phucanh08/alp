@@ -78,6 +78,7 @@ test("the configuration example saves Codex options and injects launch-only MCP 
 
 test("Claude sends the current plugin system prompt after refreshing a session", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "alp-claude-append-"));
+  const homeRoot = await mkdtemp(path.join(tmpdir(), "alp-claude-append-home-"));
   const configDir = path.join(directory, "claude");
   const pluginId = "claude-append-test";
   const requests: { markers: string[]; hasPriorTurn: boolean }[] = [];
@@ -135,27 +136,23 @@ test("Claude sends the current plugin system prompt after refreshing a session",
     );
   }
 
+  // Daemon work dirs outlive their daemons and are removed at the end.
+  const workDirs: string[] = [];
   let daemon: TestAlpDaemon | undefined;
   let client: DaemonClient | undefined;
-  try {
-    await mkdir(configDir);
-    await writeFile(
-      path.join(directory, "alp-plugin.json"),
-      JSON.stringify({ id: pluginId, requirements: { paseo: ">=0.17.0" } }),
-    );
-    await writeHook("ALP-APPEND-ALPHA");
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Fixture has no TCP address");
-    const logger = pino({ level: "silent" });
+
+  // Both daemons share one Alp home, so the second one reopens what the first stored.
+  async function startDaemon(port: number) {
     daemon = await createTestAlpDaemon({
       daemonVersion: "0.17.5",
+      alpHomeRoot: homeRoot,
+      cleanup: false,
       agentClients: {
         claude: new ClaudeAgentClient({
-          logger,
+          logger: pino({ level: "silent" }),
           runtimeSettings: {
             env: {
-              ANTHROPIC_BASE_URL: `http://127.0.0.1:${address.port}`,
+              ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`,
               ANTHROPIC_AUTH_TOKEN: "fixture-token",
               ANTHROPIC_API_KEY: "",
               CLAUDE_CODE_OAUTH_TOKEN: "",
@@ -167,38 +164,109 @@ test("Claude sends the current plugin system prompt after refreshing a session",
       },
       mcpEnabled: false,
     });
+    workDirs.push(daemon.workDir);
     client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws`, appVersion: "0.17.5" });
     await client.connect();
     await client.fetchAgents({ subscribe: {} });
-    await client.patchDaemonConfig({ pluginsEnabled: true });
-    expect((await client.installDirectoryPlugin(directory)).status).toBe("running");
-    const agent = await client.createAgent({ provider: "claude", cwd: directory, model });
+  }
 
-    await client.sendMessage(agent.id, "First turn of the append test.");
-    expect((await client.waitForFinish(agent.id, 15_000)).status).toBe("idle");
-    expect(requests.at(-1)?.markers).toEqual(["ALP-APPEND-ALPHA"]);
+  async function runTurn(agentId: string, text: string) {
+    await client!.sendMessage(agentId, text);
+    expect((await client!.waitForFinish(agentId, 15_000)).status).toBe("idle");
+    return requests.at(-1);
+  }
+
+  async function storedPromptSnapshot(agentId: string) {
+    // Agent state reaches storage in the background; wait for pending writes first.
+    await daemon!.daemon.agentManager.flush();
+    const record = await daemon!.daemon.agentStorage.get(agentId);
+    return record?.persistence?.metadata?.claudePromptSnapshot;
+  }
+
+  try {
+    await mkdir(configDir);
+    await writeFile(
+      path.join(directory, "alp-plugin.json"),
+      JSON.stringify({ id: pluginId, requirements: { paseo: ">=0.17.0" } }),
+    );
+    await writeHook("ALP-APPEND-ALPHA");
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Fixture has no TCP address");
+    await startDaemon(address.port);
+    await client!.patchDaemonConfig({ pluginsEnabled: true });
+    expect((await client!.installDirectoryPlugin(directory)).status).toBe("running");
+    const agent = await client!.createAgent({ provider: "claude", cwd: directory, model });
+
+    expect((await runTurn(agent.id, "First turn of the append test."))?.markers).toEqual([
+      "ALP-APPEND-ALPHA",
+    ]);
+    const recorded = await storedPromptSnapshot(agent.id);
+    expect(recorded).toEqual({
+      sessionId: expect.any(String),
+      appendHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+
+    // An unchanged append keeps the receipt that lets Claude Code reuse its recorded prompt.
+    await client!.refreshAgent(agent.id);
+    expect(await runTurn(agent.id, "Unchanged turn of the append test.")).toEqual({
+      markers: ["ALP-APPEND-ALPHA"],
+      hasPriorTurn: true,
+    });
+    expect(await storedPromptSnapshot(agent.id)).toEqual(recorded);
+
+    // A daemon restart reopens the agent from storage with its receipt. Without it the
+    // session would stop trusting the record and store a detached receipt instead.
+    await client!.close();
+    client = undefined;
+    await daemon!.close();
+    daemon = undefined;
+    await startDaemon(address.port);
+    // The test daemon keeps its config in memory, so the plugin is installed again.
+    await client!.patchDaemonConfig({ pluginsEnabled: true });
+    expect((await client!.installDirectoryPlugin(directory)).status).toBe("running");
+    expect(await runTurn(agent.id, "Restarted turn of the append test.")).toEqual({
+      markers: ["ALP-APPEND-ALPHA"],
+      hasPriorTurn: true,
+    });
+    expect(await storedPromptSnapshot(agent.id)).toEqual(recorded);
 
     await writeHook("ALP-APPEND-BETA");
-    expect((await client.reloadPlugin(pluginId)).status).toBe("running");
-    await client.refreshAgent(agent.id);
-    await client.sendMessage(agent.id, "Second turn of the append test.");
-    expect((await client.waitForFinish(agent.id, 15_000)).status).toBe("idle");
-    expect(requests.at(-1)).toEqual({ markers: ["ALP-APPEND-BETA"], hasPriorTurn: true });
+    expect((await client!.reloadPlugin(pluginId)).status).toBe("running");
+    await client!.refreshAgent(agent.id);
+    expect(await runTurn(agent.id, "Second turn of the append test.")).toEqual({
+      markers: ["ALP-APPEND-BETA"],
+      hasPriorTurn: true,
+    });
+    const detached = { sessionId: (recorded as { sessionId: string }).sessionId, detached: true };
+    expect(await storedPromptSnapshot(agent.id)).toEqual(detached);
 
-    await client.disablePlugin(pluginId);
-    await client.refreshAgent(agent.id);
-    await client.sendMessage(agent.id, "Third turn of the append test.");
-    expect((await client.waitForFinish(agent.id, 15_000)).status).toBe("idle");
-    expect(requests.at(-1)).toEqual({ markers: [], hasPriorTurn: true });
-    expect(requests).toHaveLength(3);
+    await writeHook("ALP-APPEND-ALPHA");
+    expect((await client!.reloadPlugin(pluginId)).status).toBe("running");
+    await client!.refreshAgent(agent.id);
+    expect(await runTurn(agent.id, "Returned turn of the append test.")).toEqual({
+      markers: ["ALP-APPEND-ALPHA"],
+      hasPriorTurn: true,
+    });
+    expect(await storedPromptSnapshot(agent.id)).toEqual(detached);
+
+    await client!.disablePlugin(pluginId);
+    await client!.refreshAgent(agent.id);
+    expect(await runTurn(agent.id, "Third turn of the append test.")).toEqual({
+      markers: [],
+      hasPriorTurn: true,
+    });
+    expect(requests).toHaveLength(6);
   } finally {
     await client?.close();
     await daemon?.close();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(directory, { recursive: true, force: true });
+    await rm(homeRoot, { recursive: true, force: true });
+    for (const workDir of workDirs) await rm(workDir, { recursive: true, force: true });
   }
-}, 60_000);
+}, 90_000);
 
 test("session-open entrypoint contributions are optional and rederived for existing agents", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "alp-entrypoint-hook-"));

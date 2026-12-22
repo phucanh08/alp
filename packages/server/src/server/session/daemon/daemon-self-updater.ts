@@ -1,11 +1,12 @@
 import { getErrorMessage } from "@alp/protocol/error-utils";
+import { isNightlyVersion } from "@alp/protocol/release-track";
 import {
   daemonInstallOriginRuntime,
   resolveNpmGlobalPrefix,
   validateDaemonInstallOrigin,
   type DaemonInstallOriginRuntime,
 } from "./install-origin.js";
-import { npmGlobalAlpCli, type NpmGlobalAlpCli } from "./npm-global-cli.js";
+import { npmGlobalAlpCli, type NpmDistTag, type NpmGlobalAlpCli } from "./npm-global-cli.js";
 
 export type DaemonSelfUpdatePhase = "starting" | "downloading" | "installing" | "complete";
 
@@ -47,7 +48,7 @@ const SELF_UPDATE_DISABLED_ERROR =
 const defaultRuntime: DaemonSelfUpdateRuntime = {
   npm: {
     inspect: (options) => npmGlobalAlpCli.inspect(options),
-    installLatest: async () => ({ exitCode: 1, stdout: "", stderr: SELF_UPDATE_DISABLED_ERROR }),
+    install: async () => ({ exitCode: 1, stdout: "", stderr: SELF_UPDATE_DISABLED_ERROR }),
   },
   installOrigin: daemonInstallOriginRuntime,
 };
@@ -90,7 +91,7 @@ export class DaemonSelfUpdater {
       input.onProgress("downloading");
       input.onProgress("installing");
 
-      const result = await this.runtime.npm.installLatest(npmOptions);
+      const result = await this.runtime.npm.install(distTagFor(install.version), npmOptions);
       if (result.exitCode !== 0) {
         const error =
           result.stderr.trim() || result.stdout.trim() || `npm exited with code ${result.exitCode}`;
@@ -115,6 +116,11 @@ export class DaemonSelfUpdater {
       this.inProgress = false;
     }
   }
+}
+
+/** A daemon updates along the track it was installed from: Stable or Nightly. */
+function distTagFor(installedVersion: string): NpmDistTag {
+  return isNightlyVersion(installedVersion) ? "nightly" : "latest";
 }
 
 export const daemonSelfUpdater = new DaemonSelfUpdater();

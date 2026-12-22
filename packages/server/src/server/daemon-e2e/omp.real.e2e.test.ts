@@ -20,7 +20,7 @@ import {
 } from "../agent/providers/omp/agent.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestAlpDaemon, type TestAlpDaemon } from "../test-utils/alp-daemon.js";
-import { readLocalCredential } from "../local-credential.js";
+import { ownerRequest } from "../test-utils/owner-request.js";
 import { createRealProviderClients, getRealProviderConfig } from "./real-provider-test-config.js";
 
 const execFileAsync = promisify(execFile);
@@ -34,7 +34,7 @@ interface Harness {
   client: DaemonClient;
   cwd: string;
   alpHomeRoot: string;
-  staticDir: string;
+  workDir: string;
 }
 
 async function preflight(): Promise<void> {
@@ -97,8 +97,8 @@ function createOfflineOmpHome(
 async function createHarness(options: { ompHome?: string } = {}): Promise<Harness> {
   const cwd = mkdtempSync(path.join(tmpdir(), "alp-real-omp-"));
   const alpHomeRoot = mkdtempSync(path.join(tmpdir(), "alp-real-omp-home-"));
-  const staticDir = mkdtempSync(path.join(tmpdir(), "alp-real-omp-static-"));
-  for (const root of [cwd, alpHomeRoot, staticDir]) roots.add(root);
+  const workDir = mkdtempSync(path.join(tmpdir(), "alp-real-omp-static-"));
+  for (const root of [cwd, alpHomeRoot, workDir]) roots.add(root);
   const logger = pino({ level: process.env.OMP_E2E_LOG_LEVEL ?? "silent" });
   const daemon = await createTestAlpDaemon({
     agentClients: options.ompHome
@@ -114,7 +114,7 @@ async function createHarness(options: { ompHome?: string } = {}): Promise<Harnes
     providerOverrides: { omp: { enabled: true } },
     logger,
     alpHomeRoot,
-    staticDir,
+    workDir,
     cleanup: false,
   });
   const client = new DaemonClient({
@@ -125,7 +125,7 @@ async function createHarness(options: { ompHome?: string } = {}): Promise<Harnes
   await client.fetchAgents({
     subscribe: {},
   });
-  return { daemon, client, cwd, alpHomeRoot, staticDir };
+  return { daemon, client, cwd, alpHomeRoot, workDir };
 }
 
 async function installedOmpVersion(): Promise<string | null> {
@@ -243,7 +243,7 @@ async function askWithForm(harness: Harness) {
 async function closeHarness(harness: Harness): Promise<void> {
   await harness.client.close().catch(() => undefined);
   await harness.daemon.close().catch(() => undefined);
-  for (const root of [harness.cwd, harness.alpHomeRoot, harness.staticDir]) {
+  for (const root of [harness.cwd, harness.alpHomeRoot, harness.workDir]) {
     rmSync(root, { recursive: true, force: true });
     roots.delete(root);
   }
@@ -453,13 +453,13 @@ describe("daemon E2E (real OMP)", () => {
       try {
         const parent = await createAgent(harness, "follow-up-parent");
         const child = await createAgent(harness, "follow-up-child");
-        const token = readLocalCredential(harness.daemon.alpHome)!;
+        const requestInit = ownerRequest(harness.daemon.ownerEndpoint!);
         await mcp.connect(
           new StreamableHTTPClientTransport(
             new URL(
-              `http://127.0.0.1:${harness.daemon.port}/mcp/agents?callerAgentId=${parent.id}`,
+              `http://127.0.0.1:${harness.daemon.port}/_internal/mcp/agents?callerAgentId=${parent.id}`,
             ),
-            { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
+            { requestInit },
           ),
         );
         const response = await mcp.callTool({
@@ -919,7 +919,7 @@ describe("daemon E2E (real OMP)", () => {
           providerOverrides: { omp: { enabled: true } },
           logger: pino({ level: "silent" }),
           alpHomeRoot: harness.alpHomeRoot,
-          staticDir: harness.staticDir,
+          workDir: harness.workDir,
           cleanup: false,
         });
         restartedClient = new DaemonClient({ url: `ws://127.0.0.1:${restarted.port}/ws` });

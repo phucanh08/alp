@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "../support/fixtures";
 import {
-  pasteRichTextIntoComposer,
+  pasteClipboardIntoComposer,
   fillComposerDraft,
   copyLatestTurnIntoComposer,
   selectComposerDraftRange,
@@ -160,7 +160,7 @@ test("submitting a message leaves the composer ready for the next message", asyn
 
     await typeIntoFocusedComposer(page, "Investigate: replace this. Thanks");
     await selectComposerDraftRange(page, 13, 25);
-    await pasteRichTextIntoComposer({
+    await pasteClipboardIntoComposer({
       page,
       html: '<a href="https://example.com/issues/39150">this FR</a>',
       text: "this FR",
@@ -185,7 +185,7 @@ test("submitting a message leaves the composer ready for the next message", asyn
     await expect(page.getByRole("button", { name: "Copy turn", exact: true }).last()).toBeVisible();
     await connection.drop();
     await connection.waitForBlockedConnection();
-    await pasteRichTextIntoComposer({
+    await pasteClipboardIntoComposer({
       page,
       html: '<a href="https://example.com/offline">offline link</a>',
       text: "offline link",
@@ -195,7 +195,7 @@ test("submitting a message leaves the composer ready for the next message", asyn
       "Investigate: [this FR](https://example.com/issues/39150) next[offline link](https://example.com/offline). Thanks",
     );
     await fillComposerDraft(page, "");
-    await pasteRichTextIntoComposer({
+    await pasteClipboardIntoComposer({
       page,
       html: '<table><thead><tr><th>Resource</th><th>Status</th></tr></thead><tbody><tr><td><a href="https://example.com/issue">Issue</a></td><td>closed</td></tr></tbody></table>',
       text: "Resource\tStatus\nIssue\tclosed",
@@ -205,7 +205,7 @@ test("submitting a message leaves the composer ready for the next message", asyn
       "| Resource | Status |\n| --- | --- |\n| [Issue](https://example.com/issue) | closed |",
     );
     await fillComposerDraft(page, "");
-    await pasteRichTextIntoComposer({
+    await pasteClipboardIntoComposer({
       page,
       html: '<a href="https://example.com/">Issue</a><table></table>',
       text: "Issue",
@@ -249,9 +249,10 @@ async function readSettledFrameBorder(page: Page): Promise<string> {
 }
 
 // Soft translucent `border` at rest, `borderFocus` while focused: neutral in both themes, never the accent.
+// Chromium serializes 0.109 (28/255) as 0.11 in computed styles.
 const FRAME_BORDERS = {
-  dark: { rest: "rgba(250, 250, 250, 0.035)", focus: "rgb(66, 70, 69)" },
-  light: { rest: "rgba(26, 26, 30, 0.063)", focus: "rgb(208, 208, 213)" },
+  dark: { rest: "rgba(250, 250, 250, 0.035)", focus: "rgba(250, 250, 250, 0.11)" },
+  light: { rest: "rgba(26, 26, 30, 0.063)", focus: "rgba(26, 26, 30, 0.18)" },
 } as const;
 
 for (const colorScheme of ["dark", "light"] as const) {

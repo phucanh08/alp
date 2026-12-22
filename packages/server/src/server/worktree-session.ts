@@ -1,4 +1,5 @@
 import { commandRunHook } from "./command-run-hook.js";
+import type { ProjectConfigStore } from "../utils/alp-config-file.js";
 import type { PluginLifecycle } from "./plugins/lifecycle/index.js";
 import type { Logger } from "pino";
 import { basename } from "node:path";
@@ -29,7 +30,12 @@ import {
   WorktreeSetupError,
 } from "../utils/worktree.js";
 import { toCheckoutError } from "./checkout-git-utils.js";
-import type { CreateAlpWorktreeInput, CreateAlpWorktreeResult } from "./alp-worktree-service.js";
+import type {
+  CreateAlpWorktreeInput,
+  CreateAlpWorktreeResult,
+  FirstAgentSelection,
+} from "./alp-worktree-service.js";
+import type { WorkspaceArchive } from "./workspace-archive/index.js";
 import type { ArchiveDependencies } from "./workspace-archive-service.js";
 import { toWireError } from "./wire-error.js";
 import {
@@ -56,6 +62,7 @@ interface CreateAlpWorktreeInBackgroundDependencies {
   sessionLogger: Logger;
   terminalManager: TerminalManager | null;
   scriptRuntimeStore: WorkspaceScriptRuntimeStore | null;
+  projectConfigStore: Pick<ProjectConfigStore, "read">;
   getDaemonTcpPort: (() => number | null) | null;
   getDaemonTcpHost: (() => string | null) | null;
   onScriptsChanged: ((workspaceId: string, workspaceDirectory: string) => void) | null;
@@ -69,6 +76,7 @@ interface CreateAlpWorktreeWorkflowDependencies extends CreateAlpWorktreeInBackg
   autoNameWorkspaceBranchForFirstAgent: (input: {
     workspace: PersistedWorkspaceRecord;
     firstAgentContext: FirstAgentContext;
+    firstAgentSelection?: FirstAgentSelection;
   }) => void;
   startWorkspaceSetup?: (workspaceId: string, operation: WorkspaceSetupOperation) => void;
   assertWorkspaceAutomationAllowed?: (workspaceId: string) => Promise<void>;
@@ -186,9 +194,12 @@ export async function handleAlpWorktreeArchiveRequest(
     emit: EmitSessionMessage;
     workspaceGitService: Pick<
       WorkspaceGitService,
-      "getSnapshot" | "listWorktrees" | "invalidateWorktrees"
+      "listWorktrees" | "invalidateWorktrees" | "scheduleRefreshForCwd"
     >;
     emitWorkspaceUpdatesForWorkspaceIds: (workspaceIds: Iterable<string>) => Promise<void>;
+    workspaceArchive?: WorkspaceArchive;
+    // COMPAT(workspaceArchiveWarnings): added in v0.22.0, remove after 2027-06-15 once client floor >= v0.22.0.
+    skipBuiltInChecks?: boolean;
   },
   msg: Extract<SessionInboundMessage, { type: "paseo_worktree_archive_request" }>,
 ): Promise<void> {
@@ -203,6 +214,7 @@ export async function handleAlpWorktreeArchiveRequest(
       workspaceId: msg.workspaceId,
       scope: msg.scope,
       force: msg.force,
+      skipBuiltInChecks: dependencies.skipBuiltInChecks,
     });
     if (!result.ok) {
       dependencies.emit({
@@ -210,6 +222,7 @@ export async function handleAlpWorktreeArchiveRequest(
         payload: {
           success: false,
           removedAgents: result.removedAgents,
+          ...(result.warnings ? { warnings: result.warnings } : {}),
           error: {
             code: result.code,
             message: result.message,
@@ -365,6 +378,7 @@ export async function createAlpWorktreeWorkflow(
       dependencies.autoNameWorkspaceBranchForFirstAgent({
         workspace,
         firstAgentContext: input.firstAgentContext,
+        firstAgentSelection: input.firstAgentSelection,
       });
     }
     void dependencies.warmWorkspaceGitData(workspace).catch((error) => {
@@ -537,7 +551,10 @@ export async function runWorktreeSetupInBackground(
         emitSetupProgress("completed", null);
       } else {
         const workspaceCwd = options.workspaceCwd ?? worktree.worktreePath;
-        const setupCommands = await getWorktreeSetupCommands(workspaceCwd);
+        const setupCommands = await getWorktreeSetupCommands({
+          repoRoot: workspaceCwd,
+          projectConfigStore: dependencies.projectConfigStore,
+        });
         const runtimeEnv = await resolveWorktreeRuntimeEnv({
           worktreePath: worktree.worktreePath,
           branchName: worktree.branchName,
@@ -553,6 +570,7 @@ export async function runWorktreeSetupInBackground(
           setupResults = await runWorktreeSetupCommands({
             worktreePath: workspaceCwd,
             branchName: worktree.branchName,
+            projectConfigStore: dependencies.projectConfigStore,
             repoRootPath: options.repoRoot,
             runtimeEnv,
             signal,
@@ -574,6 +592,7 @@ export async function runWorktreeSetupInBackground(
           workspaceCwd,
           runtimeEnv,
           terminalManager: dependencies.terminalManager,
+          projectConfigStore: dependencies.projectConfigStore,
           logger: dependencies.sessionLogger,
         });
       }

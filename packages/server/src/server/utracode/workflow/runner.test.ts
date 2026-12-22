@@ -1,9 +1,8 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 /* eslint-disable max-nested-callbacks -- table-driven cases mirror the plugin tests */
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -27,10 +26,10 @@ describe("workflow runner", () => {
   const library = () => createUtracodeLibrary({ alpHome: home });
 
   beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), "utracode-runner-"));
+    home = await createTempDir("utracode-runner-", { cleanup: "manual" });
   });
   afterEach(async () => {
-    await rm(home, { recursive: true, force: true });
+    await removeTempDir(home);
   });
 
   async function run(
@@ -180,7 +179,7 @@ describe("workflow runner", () => {
   });
 
   it("denies filesystem writes and child creation to the sandbox process", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "utracode-permissions-"));
+    const directory = await createTempDir("utracode-permissions-", { cleanup: "manual" });
     const target = join(directory, "probe.txt");
     try {
       const child = spawnSync(
@@ -208,7 +207,7 @@ describe("workflow runner", () => {
       });
       expect(existsSync(target)).toBe(false);
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      await removeTempDir(directory);
     }
   });
 
@@ -352,17 +351,49 @@ describe("workflow runner", () => {
             codex: [{ ...WORKER_MODELS.codex![0]!, isDefault: true }],
           },
         });
-        const result = await run(fake, 'return await agent("Explore");');
+        const explorer = (await library().resolveAgent("explorer", home))!.definition;
+        const result = await run(fake, 'return await agent("Explore");', {
+          resolveAgent: async () => ({ ...explorer, model: "removed" }),
+        });
         expect(result).toEqual({ value: "Explore", created: 1, spent: 0 });
         expect(fake.children[0]?.request).toMatchObject({
           providerModel: `claude/${model}`,
           thinkingOptionId: effort,
         });
         expect(fake.notices[0]?.text).toContain(
-          `Đã dùng claude/${model} thay cho claude/claude-haiku-5-5 vì Model "claude-haiku-5-5" không hợp lệ`,
+          `Đã dùng claude/${model} thay cho claude/removed vì Model "removed" không hợp lệ`,
         );
       },
     );
+
+    it("launches the latest bundled family and honors a workflow's pinned override", async () => {
+      const fake = fakeHost();
+      await run(
+        fake,
+        `
+        await agent("Implement", { agentType: "implementer" });
+        await agent("Pinned", { agentType: "implementer", model: "claude-sonnet-5-5" });
+        return await agent("Verify", { agentType: "verifier", model: "astra" });
+      `,
+      );
+      expect(fake.children.map(({ request }) => request.providerModel)).toEqual([
+        "claude/claude-sonnet-5-6",
+        "claude/claude-sonnet-5-5",
+        "codex/gpt-6.3-astra",
+      ]);
+    });
+
+    it("reports a missing bundled family without launching a different model", async () => {
+      const fake = fakeHost({
+        models: {
+          ...WORKER_MODELS,
+          claude: [{ id: "claude-opus-5-6", isDefault: true, thinkingOptionIds: ["low"] }],
+        },
+      });
+      const result = await run(fake, 'return await agent("Explore");');
+      expect(result).toMatchObject({ value: null, created: 0 });
+      expect(fake.notices[0]?.text).toContain('dòng "haiku" của claude');
+    });
 
     it("switches providers when the default provider is unavailable", async () => {
       const fake = fakeHost({ available: new Set(["codex"]) });
@@ -370,7 +401,7 @@ describe("workflow runner", () => {
       expect(result).toEqual({ value: "Explore", created: 1, spent: 0 });
       expect(fake.children[0]?.request.providerModel).toBe("codex/gpt-6.2-sol");
       expect(fake.notices[0]?.text).toContain(
-        "Đã dùng codex/gpt-6.2-sol thay cho claude/claude-haiku-5-5 vì provider claude không khả dụng",
+        "Đã dùng codex/gpt-6.2-sol thay cho claude/haiku vì provider claude không khả dụng",
       );
     });
 
@@ -409,10 +440,10 @@ describe("workflow runner", () => {
           fake.children.map((child) => [child.request.providerModel, child.archives, child.waits]),
         ).toEqual([
           ["claude/claude-haiku-5-5", 1, 1],
-          ["claude/claude-sonnet-5-5", 1, 1],
+          ["claude/claude-sonnet-5-6", 1, 1],
         ]);
         expect(fake.notices[0]?.text).toMatch(
-          /Đã dùng claude\/claude-sonnet-5-5 thay cho claude\/claude-haiku-5-5 vì HTTP 429/,
+          /Đã dùng claude\/claude-sonnet-5-6 thay cho claude\/claude-haiku-5-5 vì HTTP 429/,
         );
       },
     );

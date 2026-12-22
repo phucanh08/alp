@@ -63,6 +63,58 @@ it("commits workspace and project-parent state with filtered removals", () => {
   store.clearSession(serverId);
 });
 
+it("keeps a workspace with no project through project updates and removals", () => {
+  const serverId = "no-project-replica";
+  const store = useSessionStore.getState();
+  store.initializeSession(serverId, null as unknown as DaemonClient);
+  const replica = new WorkspaceDirectoryReplica(serverId);
+  const scratch = normalizeWorkspaceDescriptor({
+    ...workspace("scratch"),
+    projectId: null,
+    projectDisplayName: null,
+    projectRootPath: null,
+    projectKind: null,
+    workspaceDirectory: "/managed/scratch",
+  });
+  const owned = normalizeWorkspaceDescriptor(workspace("owned", "alp"));
+  const alp = normalizeProjectDescriptor({
+    projectId: "alp",
+    projectDisplayName: "Alp",
+    projectRootPath: "/repo/alp",
+    projectKind: "git",
+  });
+
+  replica.commitSnapshot(
+    {
+      workspaces: new Map([
+        [scratch.id, scratch],
+        [owned.id, owned],
+      ]),
+      projects: new Map([[alp.projectId, alp]]),
+    },
+    [
+      {
+        kind: "upsert",
+        project: {
+          projectId: "alp",
+          projectDisplayName: "Renamed",
+          projectRootPath: "/repo/alp",
+          projectKind: "git",
+        },
+      },
+      { kind: "remove", projectId: "alp" },
+    ],
+  );
+
+  const session = useSessionStore.getState().sessions[serverId];
+  expect(Array.from(session?.workspaces.keys() ?? [])).toEqual(["scratch"]);
+  expect(session?.workspaces.get("scratch")).toMatchObject({
+    projectId: null,
+    projectDisplayName: null,
+  });
+  store.clearSession(serverId);
+});
+
 it("commits the authoritative snapshot before buffered project updates", () => {
   const serverId = "project-update-replica";
   const store = useSessionStore.getState();

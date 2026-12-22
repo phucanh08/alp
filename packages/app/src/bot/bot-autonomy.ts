@@ -43,7 +43,13 @@ export function selectAutonomyProjects(input: {
   for (const [serverId, session] of Object.entries(input.sessions)) {
     if (!session) continue;
     for (const workspace of session.workspaces.values()) {
-      if (workspace.projectKind !== "git" || workspace.background) continue;
+      if (
+        workspace.projectKind !== "git" ||
+        workspace.background ||
+        !workspace.projectRootPath ||
+        !workspace.projectDisplayName
+      )
+        continue;
       const key = `${serverId}:${workspace.projectRootPath}`;
       if (choices.has(key)) continue;
       choices.set(key, {

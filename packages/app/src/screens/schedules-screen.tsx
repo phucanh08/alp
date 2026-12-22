@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useCallback,
   useEffect,
@@ -92,6 +93,7 @@ export function SchedulesScreen(): ReactElement {
 }
 
 function SchedulesScreenContent(): ReactElement {
+  const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   const { loadState, hostWarnings, isError, refetch } = useSchedules();
   const schedules = loadState.status === "loaded" ? loadState.data : EMPTY_SCHEDULES;
@@ -183,6 +185,7 @@ function SchedulesScreenContent(): ReactElement {
         now,
         agentsByKey,
         projectNameByCwd,
+        t,
         agentDataLoaded: agentDirReadyHosts.has(schedule.serverId),
       });
       return {
@@ -194,7 +197,7 @@ function SchedulesScreenContent(): ReactElement {
         singleHost,
       };
     });
-  }, [schedules, agentsByKey, projectNameByCwd, agentDirReadyHosts, hosts.length]);
+  }, [schedules, agentsByKey, projectNameByCwd, agentDirReadyHosts, hosts.length, t]);
 
   const visibleRows = useMemo(
     () =>
@@ -256,7 +259,7 @@ function SchedulesScreenContent(): ReactElement {
 
   return (
     <View style={styles.container}>
-      <MenuHeader title="Schedules" />
+      <MenuHeader title={t("schedules.title")} />
       <View style={[styles.toolbar, gutterStyle]}>
         <SegmentedControl
           value={tab}

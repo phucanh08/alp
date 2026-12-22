@@ -21,6 +21,8 @@ export class AlpToolInputError extends Error {
 export interface AlpToolExecutionContext {
   signal?: AbortSignal;
   sendUpdate?: (update: AlpToolResult) => void;
+  /** Tells the caller the tool is still working. Absent when the caller did not ask for progress. */
+  notifyProgress?: () => void;
 }
 
 export interface AlpToolResult {

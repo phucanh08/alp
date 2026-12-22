@@ -1,5 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createLibraryAdmin, LibraryChangeError } from "./library-admin.js";
@@ -24,12 +24,12 @@ describe("UtraCode library admin", () => {
   let repo: string;
 
   beforeEach(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "utracode-admin-home-"));
-    repo = await mkdtemp(path.join(tmpdir(), "utracode-admin-repo-"));
+    home = await createTempDir("utracode-admin-home-", { cleanup: "manual" });
+    repo = await createTempDir("utracode-admin-repo-", { cleanup: "manual" });
   });
   afterEach(async () => {
-    await rm(home, { recursive: true, force: true });
-    await rm(repo, { recursive: true, force: true });
+    await removeTempDir(home);
+    await removeTempDir(repo);
   });
 
   const setup = () => {
@@ -217,7 +217,7 @@ describe("UtraCode library admin", () => {
   });
 
   it("saves project agents and workflows at the project root, never with mode bypass", async () => {
-    const worktree = await mkdtemp(path.join(tmpdir(), "utracode-admin-worktree-"));
+    const worktree = await createTempDir("utracode-admin-worktree-", { cleanup: "manual" });
     try {
       const library = createUtracodeLibrary({
         alpHome: home,
@@ -262,7 +262,7 @@ describe("UtraCode library admin", () => {
         }),
       ).rejects.toThrow(/does not exist/);
     } finally {
-      await rm(worktree, { recursive: true, force: true });
+      await removeTempDir(worktree);
     }
   });
 

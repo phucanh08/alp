@@ -1,7 +1,82 @@
+import { mcpServer } from "./mcp-server";
 import type { TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const vi: TranslationResources = {
+  tunnels: {
+    unavailable: "Không khả dụng",
+    loadingProviders: "Đang kiểm tra provider tunnel...",
+    noProviders: "Không có provider tunnel nào.",
+    retry: "Thử lại",
+  },
+  mcpServer: mcpServer.vi,
+  schedules: {
+    title: "Lịch chạy",
+    active: "Đang hoạt động",
+    ended: "Đã kết thúc",
+    empty: "Không có lịch đang hoạt động",
+    emptyHint: "Lịch chạy khởi động agent theo chu kỳ.",
+    noEnded: "Chưa có lịch nào kết thúc",
+    loadFailed: "Không thể tải lịch chạy",
+    connecting: "Đang kết nối",
+    docs: "Xem tài liệu",
+    new: "Lịch mới",
+    edit: "Chỉnh sửa lịch",
+    editHeartbeat: "Chỉnh sửa heartbeat",
+    create: "Tạo lịch",
+    save: "Lưu thay đổi",
+    name: "Tên",
+    nameLabel: "Tên lịch",
+    optional: "Không bắt buộc",
+    prompt: "Lời nhắc",
+    promptHint: "Agent cần làm gì mỗi lần chạy?",
+    maxRuns: "Số lần chạy tối đa",
+    unlimited: "Không giới hạn",
+    archive: "Lưu trữ khi xong",
+    cadence: "Chu kỳ",
+    selectCadence: "Chọn chu kỳ",
+    cron: "Biểu thức cron",
+    custom: "Cron tùy chỉnh",
+    minute: "Mỗi phút",
+    hour: "Mỗi giờ",
+    hourAt: "Mỗi giờ vào phút {{minute}}",
+    dailyAtNine: "Hằng ngày lúc 9:00",
+    weekdaysAtNine: "Ngày làm việc lúc 9:00",
+    mondaysAtNine: "Thứ Hai lúc 9:00",
+    at: "{{day}} lúc {{time}} {{timezone}}",
+    daily: "Hằng ngày",
+    weekdays: "Từ thứ Hai đến thứ Sáu",
+    weekends: "Cuối tuần",
+    sunday: "Chủ nhật",
+    monday: "Thứ Hai",
+    tuesday: "Thứ Ba",
+    wednesday: "Thứ Tư",
+    thursday: "Thứ Năm",
+    friday: "Thứ Sáu",
+    saturday: "Thứ Bảy",
+    selectHost: "Chọn máy chủ",
+    selectProject: "Chọn dự án",
+    hostFirst: "Hãy chọn máy chủ trước.",
+    searchProjects: "Tìm dự án...",
+    thinking: "Suy luận",
+    selectThinking: "Chọn mức suy luận",
+    mode: "Chế độ",
+    selectMode: "Chọn chế độ",
+    defaultMode: "Mặc định",
+    noModes: "Mô hình này không có chế độ nào.",
+    selectIsolation: "Chọn cách cô lập",
+    target: "Đích",
+    agentUnavailable: "Agent không khả dụng",
+    untitledAgent: "Agent chưa đặt tên",
+    noHosts: "Không tìm thấy máy chủ",
+    noProjects: "Không tìm thấy dự án",
+    noThinking: "Không tìm thấy mức suy luận",
+    noModeOptions: "Không tìm thấy chế độ",
+    noIsolation: "Không tìm thấy cách cô lập",
+    noCadences: "Không tìm thấy chu kỳ",
+    retry: "Thử lại",
+    hostLoadFailed: "Không thể tải lịch chạy",
+  },
   pluginCombobox: {
     searching: "Đang tìm kiếm…",
     empty: "Không có kết quả",
@@ -106,10 +181,16 @@ export const vi: TranslationResources = {
       workspaces: "Workspace",
       recentWorkspaces: "Workspace gần đây",
       archivedWorkspaces: "Workspace đã lưu trữ",
-      archivedPlaceholder: "Tìm workspace đã lưu trữ...",
-      archivedCut: "Đang hiện {{count}} mục mới nhất. Nhập để tìm trong tất cả.",
-      archivedMatchesCut: "Đang hiện {{count}} kết quả mới nhất. Nhập thêm để thu hẹp.",
+      searchingArchived: "Đang tìm trong kho lưu trữ…",
+      moreArchivedAgents: "Xem thêm agent đã lưu trữ",
+      moreArchivedWorkspaces: "Xem thêm workspace đã lưu trữ",
+      recentlyArchived: "Mới lưu trữ",
+      showAllArchived: "Hiện tất cả mục đã lưu trữ",
+      showAllArchivedAgents: "Hiện tất cả agent đã lưu trữ",
+      archivedPlaceholder: "Tìm trong kho lưu trữ...",
+      noArchivedWorkspaces: "Không có workspace đã lưu trữ",
       tabs: {
+        archived: "Đã lưu trữ",
         all: "Tất cả",
         workspaces: "Workspace",
         actions: "Thao tác",
@@ -208,6 +289,9 @@ export const vi: TranslationResources = {
       retry: "Thử lại",
     },
     attachments: {
+      kindImage_one: "{{count}} hình ảnh",
+      kindImage_other: "{{count}} hình ảnh",
+      untitledImage: "Hình ảnh",
       addImage: "Thêm hình ảnh",
       pasteImage: "Dán hình ảnh",
       addFile: "Tải tệp lên",
@@ -229,6 +313,7 @@ export const vi: TranslationResources = {
       removeReview: "Gỡ review đính kèm",
     },
     errors: {
+      sendConnectionLost: "Mất kết nối. Alp chưa thể xác nhận tin nhắn đã được gửi.",
       removePluginCommandAttachments: "Gỡ tệp đính kèm để chạy /{{command}}.",
       failedToSend: "Không thể gửi tin nhắn",
       failedToCreateAgent: "Không thể tạo agent",
@@ -344,7 +429,6 @@ export const vi: TranslationResources = {
   },
   archivedAgents: {
     title: "Agent đã lưu trữ",
-    placeholder: "Tìm agent đã lưu trữ...",
     empty: "Không có agent đã lưu trữ",
     showAll: "Hiện tất cả",
     loading: "Đang tải...",
@@ -402,6 +486,10 @@ export const vi: TranslationResources = {
       details: "Chi tiết",
     },
     dictation: {
+      empty: {
+        noAudio: "Chưa ghi được âm thanh. Có ứng dụng nào khác đang dùng micro không?",
+        noTranscript: "Không nhận được bản chép lời. Nhấn Thử lại để ghi lại.",
+      },
       insecureContext: "Mở Alp qua HTTPS hoặc localhost để dùng micro.",
       unsupported: "Trình duyệt này không hỗ trợ đọc chính tả.",
       noMicrophone: "Kết nối micro rồi thử lại.",
@@ -427,7 +515,7 @@ export const vi: TranslationResources = {
     agentHeartbeats: {
       title: "Heartbeat",
       pillOne: "1 heartbeat",
-      pillMany: "{{count}} heartbeat",
+      pillMany: "{{count}} nhịp kiểm tra",
       next: "lần tới {{time}}",
       paused: "Đã tạm dừng",
       runNow: "Chạy ngay",
@@ -795,6 +883,7 @@ export const vi: TranslationResources = {
         renameAgent: "Đổi tên agent",
       },
       actions: {
+        reopenClosedTab: "Mở lại tab đã đóng",
         newTab: "Tab mới",
         newAgent: "Agent mới",
         newTerminal: "Terminal mới",
@@ -821,6 +910,9 @@ export const vi: TranslationResources = {
         files: "Tệp",
       },
       toasts: {
+        agentArchived: "Đã lưu trữ agent",
+        agentsArchivedCount: "Đã lưu trữ {{count}} agent",
+        undoArchive: "Hoàn tác",
         copyFailed: "Sao chép thất bại",
         agentIdCopiedLabel: "ID agent",
         terminalIdCopiedLabel: "ID terminal",
@@ -917,14 +1009,12 @@ export const vi: TranslationResources = {
         openUrl: "Mở URL tunnel",
         copyUrl: "Sao chép URL tunnel",
         stop: "Dừng tunnel",
-        loadingProviders: "Đang kiểm tra provider tunnel...",
-        noProviders: "Không có provider tunnel nào.",
+
         providersLoadFailed: "Không thể tải provider tunnel.",
-        retry: "Thử lại",
+
         openFailed: "Không thể mở tunnel cho {{scriptName}}",
         stopFailed: "Không thể dừng tunnel cho {{scriptName}}",
         errorFallback: "Tunnel thất bại.",
-        unavailable: "Không khả dụng",
       },
       states: {
         exitCode: "thoát {{code}}",
@@ -1064,6 +1154,17 @@ export const vi: TranslationResources = {
           failedMergeFromBase: "Không thể merge từ base",
         },
         archiveWarning: {
+          uncommittedFileDeleted: "Sẽ xóa vĩnh viễn {{count}} tệp chưa commit",
+          uncommittedFilesDeleted: "Sẽ xóa vĩnh viễn {{count}} tệp chưa commit",
+          reasonWithDiffStat: "{{reason}} ({{diffStat}})",
+          folderItemDeleted: "Sẽ xóa vĩnh viễn {{count}} mục trong thư mục",
+          folderItemsDeleted: "Sẽ xóa vĩnh viễn {{count}} mục trong thư mục",
+          checkFailed: "Không thể kiểm tra workspace này: {{message}}",
+          pluginWarning: "{{plugin}}: {{warning}}",
+          runningAgent:
+            "Sẽ dừng {{count}} agent đang chạy (hoàn tác không thể tiếp tục lượt đã dừng)",
+          runningAgents:
+            "Sẽ dừng {{count}} agent đang chạy (hoàn tác không thể tiếp tục lượt đã dừng)",
           title: 'Lưu trữ "{{workspaceName}}"?',
           bulkTitle: "Lưu trữ {{count}} workspace?",
           bulkWorkspaceReason: "{{workspaceName}}: {{reason}}",
@@ -1313,6 +1414,11 @@ export const vi: TranslationResources = {
     },
   },
   sidebar: {
+    noProject: {
+      title: "Không có dự án",
+      createWorkspace: "Tạo workspace mới không thuộc dự án nào",
+    },
+    workspaces: { title: "Workspace" },
     view: {
       failed: "Không thể tải chế độ xem thanh bên.",
       useDefault: "Dùng chế độ xem mặc định",
@@ -1322,8 +1428,8 @@ export const vi: TranslationResources = {
       projectUnavailable: "Dự án không còn khả dụng",
     },
     statusGroupAccessibility: "Nhóm {{label}}",
-    heartbeatCount_one: "{{count}} heartbeat",
-    heartbeatCount_other: "{{count}} heartbeat",
+    heartbeatCount_one: "{{count}} nhịp kiểm tra",
+    heartbeatCount_other: "{{count}} nhịp kiểm tra",
     statusBucket: {
       needsInput: "Cần phản hồi",
       failed: "Thất bại",
@@ -1387,7 +1493,6 @@ export const vi: TranslationResources = {
     },
     filterEmpty: {
       title: "Không có workspace phù hợp",
-      description: "Thay đổi hoặc xóa bộ lọc thanh bên để xem workspace.",
       clear: "Xóa bộ lọc",
     },
     archived: {
@@ -1456,9 +1561,25 @@ export const vi: TranslationResources = {
         removing: "Đang gỡ...",
       },
       confirmations: {
+        removeMessageDisposingWorktrees:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}}, đóng terminal và gỡ các worktree của Alp. Thư mục dự án của bạn sẽ được giữ nguyên.',
+        removeMessageDisposingWorktreesWithAgents:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}} và {{agents}}, đóng terminal và gỡ các worktree của Alp. Thư mục dự án của bạn sẽ được giữ nguyên.',
+        removeMessageWithWarnings: 'Gỡ "{{projectName}}"?\n\n{{warnings}}',
         removeTitle: "Gỡ dự án?",
-        removeMessage:
-          'Gỡ "{{projectName}}" khỏi thanh bên?\n\nCác tệp trên ổ đĩa sẽ không bị thay đổi.',
+        removeMessage: 'Gỡ "{{projectName}}" khỏi Alp?\n\nCác tệp trên ổ đĩa sẽ được giữ nguyên.',
+        removeMessageWithWorkspaces:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}} và đóng terminal. Các tệp trên ổ đĩa sẽ được giữ nguyên.',
+        removeMessageWithAgents:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}} và {{agents}}, đồng thời đóng terminal. Các tệp trên ổ đĩa sẽ được giữ nguyên.',
+        removeMessageWithRunningAgents:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}}, dừng {{runningAgents}}, lưu trữ {{agents}} và đóng terminal. Các tệp trên ổ đĩa sẽ được giữ nguyên.',
+        workspaceCount_one: "{{count}} workspace",
+        workspaceCount_other: "{{count}} workspace",
+        agentCount_one: "{{count}} agent",
+        agentCount_other: "{{count}} agent",
+        runningAgentCount_one: "{{count}} agent đang chạy",
+        runningAgentCount_other: "{{count}} agent đang chạy",
         removeConfirm: "Gỡ",
         cancel: "Hủy",
       },
@@ -1469,7 +1590,8 @@ export const vi: TranslationResources = {
       },
       empty: {
         title: "Chưa có dự án nào",
-        description: "Thêm một dự án để bắt đầu",
+        addProjectDescription: "Mở thư mục hoặc kho mã",
+        importSessionDescription: "Tiếp tục phiên agent trước",
       },
     },
     workspace: {
@@ -1524,6 +1646,7 @@ export const vi: TranslationResources = {
         exit: "Thoát chế độ chọn",
       },
       toasts: {
+        archivedDirectoryLeftBehind: "Đã lưu trữ workspace. Thư mục vẫn còn trên ổ đĩa: {{path}}",
         workspacePathUnavailable: "Không có đường dẫn workspace",
         pathCopied: "Đã sao chép đường dẫn",
         branchNameCopied: "Đã sao chép tên nhánh",
@@ -1548,6 +1671,7 @@ export const vi: TranslationResources = {
       label: "Cách ly",
     },
     fields: {
+      noProject: "Không có dự án",
       project: "Dự án",
       branch: "Nhánh",
       baseNotApplicable: "Không áp dụng",
@@ -1555,6 +1679,7 @@ export const vi: TranslationResources = {
     },
     titlePlaceholder: "Tiêu đề (không bắt buộc)",
     errors: {
+      noProjectUnsupported: "Cập nhật máy chủ để tạo workspace không thuộc dự án nào.",
       hostDisconnected: "Máy chủ chưa được kết nối",
       createWorktreeFailed: "Không thể tạo worktree",
       composerStateRequired: "Cần có trạng thái khung soạn",
@@ -1821,26 +1946,6 @@ export const vi: TranslationResources = {
       loading: "Đang tải log daemon...",
       unavailable: "Không có log daemon.",
       loadFailed: "Không thể tải log daemon: {{message}}",
-    },
-  },
-  openProject: {
-    tiles: {
-      addProject: {
-        title: "Thêm dự án",
-        description: "Mở một thư mục trên máy của bạn",
-      },
-      importSession: {
-        title: "Nhập phiên",
-        description: "Mở phiên Claude Code, Codex hoặc phiên khác bạn đã bắt đầu trong terminal",
-      },
-      setupProviders: {
-        title: "Thiết lập provider",
-        description: "Cấu hình Claude Code, Codex và nhiều hơn nữa",
-      },
-      pairDevice: {
-        title: "Ghép nối thiết bị",
-        description: "Kết nối điện thoại của bạn với daemon này",
-      },
     },
   },
   projectPicker: {
@@ -2429,6 +2534,7 @@ export const vi: TranslationResources = {
       both: "Tua lại hội thoại và tệp",
     },
     errors: {
+      missingImages: "Không thể khôi phục một số hình ảnh.",
       failed: "Không thể tua lại agent",
     },
   },
@@ -2722,6 +2828,7 @@ export const vi: TranslationResources = {
     },
   },
   settings: {
+    loadFailed: "Không thể tải cài đặt",
     title: "Cài đặt",
     loading: "Đang tải cài đặt...",
     groups: {
@@ -3138,9 +3245,18 @@ export const vi: TranslationResources = {
       versionDiffers: "Phiên bản khác với thiết bị này",
       releaseChannel: {
         label: "Kênh phát hành",
-        description: "Chuyển sang Beta để nhận bản cập nhật sớm hơn và góp phần định hình chúng",
+        description: "Có bản Nightly vào những ngày nhánh main thay đổi",
+        nightlyDescription: "Bản dựng từ nhánh main vào những ngày có thay đổi. Có thể gặp lỗi.",
+        leavingNightly: "Giữ bản Nightly này cho đến khi bản ổn định bắt kịp",
+        nightly: "Nightly",
+        reportIssue: "Báo lỗi",
+        viewChanges: "Xem thay đổi",
+        confirmTitle: "Chuyển sang Nightly?",
+        confirmMessage:
+          "Bản Nightly được tạo mỗi khi nhánh main có thay đổi trong ngày. Có thể gặp lỗi. Hãy chọn bản ổn định nếu bạn dùng Alp hằng ngày.",
+        confirmLabel: "Dùng Nightly",
+
         stable: "Ổn định",
-        beta: "Beta",
       },
       autoUpdate: {
         label: "Cập nhật tự động",
@@ -3181,6 +3297,7 @@ export const vi: TranslationResources = {
         title: "Chủ đề",
         accessibilityLabel: "Chủ đề: {{value}}",
         options: {
+          nikus: "Nikus",
           light: "Sáng",
           dark: "Tối",
           zinc: "Zinc",
@@ -3298,6 +3415,8 @@ export const vi: TranslationResources = {
         newWorkspace: "Workspace mới",
         newWorktree: "Worktree mới",
         archiveWorkspace: "Lưu trữ workspace",
+        showArchived: "Hiện mục đã lưu trữ",
+        reopenClosedTab: "Mở lại tab đã đóng",
         newTab: "Tab mới",
         closeCurrentTab: "Đóng tab hiện tại",
         jumpToWorkspace: "Chuyển đến workspace",
@@ -3428,11 +3547,15 @@ export const vi: TranslationResources = {
       },
       notFound: "Không tìm thấy máy chủ",
       badges: {
+        routedVia: "Qua {{origin}}",
         relay: "Relay",
         local: "Cục bộ",
         remoteSsh: "SSH từ xa",
       },
       connectionKinds: {
+        localSocket: "Socket cục bộ",
+        localPipe: "Pipe cục bộ",
+        localhost: "Localhost",
         local: "Cục bộ",
         relay: "Relay",
         tailscale: "Tailscale",
@@ -3556,7 +3679,20 @@ export const vi: TranslationResources = {
         },
       },
       workspaces: {
+        archiveAfterMerge: {
+          label: "Lưu trữ workspace khi đã merge PR",
+          description:
+            "Tự động lưu trữ workspace Alp không có thay đổi cục bộ sau khi pull request được merge",
+        },
         unavailable: "Kết nối với máy chủ này để quản lý workspace",
+      },
+      terminalAgents: {
+        title: "Agent trong terminal",
+        hooks: {
+          label: "Bật hook cho agent trong terminal",
+          description:
+            "Nhận thông báo và trạng thái từ agent trong terminal. Thao tác này cài hook trong tệp cấu hình agent.",
+        },
       },
       terminalProfiles: {
         unavailable: "Kết nối với máy chủ này để quản lý hồ sơ terminal",
@@ -3836,6 +3972,8 @@ export const vi: TranslationResources = {
       },
     },
     project: {
+      dangerZone: "Vùng nguy hiểm",
+      removeHint: "Gỡ dự án này khỏi Alp mà vẫn giữ các tệp trên ổ đĩa",
       noEditableTarget: "Không thể chỉnh sửa dự án này trên máy chủ này.",
       backToProjects: "Quay lại dự án",
       edit: {

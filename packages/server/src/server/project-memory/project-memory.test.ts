@@ -1,5 +1,5 @@
-import { promises as fs } from "node:fs";
-import os from "node:os";
+import * as fs from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import path from "node:path";
 import pino from "pino";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -49,14 +49,14 @@ function registries(input: { rootPath: string }) {
 }
 
 beforeEach(async () => {
-  tempRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "alp-project-memory-")));
+  tempRoot = await createTempDir("alp-project-memory-", { cleanup: "manual" });
   rootPath = path.join(tempRoot, "repo");
   await fs.mkdir(rootPath, { recursive: true });
   location = { projectId: "prj-1", rootPath, dir: path.join(rootPath, ".alp", "memory") };
 });
 
 afterEach(async () => {
-  await fs.rm(tempRoot, { recursive: true, force: true });
+  await removeTempDir(tempRoot);
 });
 
 describe("project memory location", () => {

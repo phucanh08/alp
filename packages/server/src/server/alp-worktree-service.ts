@@ -32,7 +32,14 @@ import { buildAgentBranchNameSeed } from "./agent/prompt-attachments.js";
 import type { FirstAgentContext } from "@alp/protocol/messages";
 import { runWithGitCommandPriority } from "../utils/run-git-command.js";
 
+export interface FirstAgentSelection {
+  provider?: string | null;
+  model?: string | null;
+  thinkingOptionId?: string | null;
+}
+
 export interface CreateAlpWorktreeInput extends CreateWorktreeCoreInput {
+  firstAgentSelection?: FirstAgentSelection;
   workspaceId?: string;
   projectId?: string;
   title?: string;

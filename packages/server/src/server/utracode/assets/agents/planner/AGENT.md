@@ -5,7 +5,7 @@ description: "Khảo sát và lập kế hoạch cho thay đổi phức tạp tr
 disallowedTools: ["Write", "Edit"]
 mode: "auto"
 provider: claude
-model: claude-opus-5-5
+model: opus
 effort: high
 ---
 

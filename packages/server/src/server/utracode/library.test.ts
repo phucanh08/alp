@@ -1,5 +1,5 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createUtracodeLibrary, resolveHostRoot } from "./library.js";
@@ -34,12 +34,12 @@ describe("UtraCode library", () => {
   let repo: string;
 
   beforeEach(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "utracode-home-"));
-    repo = await mkdtemp(path.join(tmpdir(), "utracode-repo-"));
+    home = await createTempDir("utracode-home-", { cleanup: "manual" });
+    repo = await createTempDir("utracode-repo-", { cleanup: "manual" });
   });
   afterEach(async () => {
-    await rm(home, { recursive: true, force: true });
-    await rm(repo, { recursive: true, force: true });
+    await removeTempDir(home);
+    await removeTempDir(repo);
   });
 
   async function write(root: string, relative: string, text: string) {
@@ -105,7 +105,7 @@ describe("UtraCode library", () => {
   });
 
   it("reads the project layer from the project root when the agent runs in a worktree", async () => {
-    const worktree = await mkdtemp(path.join(tmpdir(), "utracode-worktree-"));
+    const worktree = await createTempDir("utracode-worktree-", { cleanup: "manual" });
     try {
       const library = createUtracodeLibrary({
         alpHome: home,
@@ -121,7 +121,7 @@ describe("UtraCode library", () => {
       expect(await library.listScripts(worktree)).toContainEqual({ id: "flow", source: "repo" });
       expect(await library.projectRoot(worktree)).toBe(repo);
     } finally {
-      await rm(worktree, { recursive: true, force: true });
+      await removeTempDir(worktree);
     }
   });
 

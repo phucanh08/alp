@@ -24,7 +24,7 @@ export function downloadUrls(release: ReleaseAssetInfo) {
     linuxRpm: `${base}/Paseo-${version}-x86_64.rpm`,
     windowsExeX64: `${base}/${windowsX64Asset ?? `Paseo-Setup-${version}.exe`}`,
     windowsExeArm64: windowsArm64Asset ? `${base}/${windowsArm64Asset}` : null,
-    androidApk: `${base}/alp-v${version}-android.apk`,
+    androidApk: `${base}/paseo-v${version}-android.apk`,
   };
 }
 

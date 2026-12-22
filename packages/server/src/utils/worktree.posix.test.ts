@@ -5,23 +5,24 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
   createWorktree as createWorktreePrimitive,
   deriveWorktreeProjectHash,
-  deleteAlpWorktree,
+  deleteAlpWorktree as deleteAlpWorktreePrimitive,
   InvalidGitBranchNameError,
   getScriptConfigs,
-  getWorktreeSetupCommands,
-  getWorktreeTerminalSpecs,
-  getWorktreeTeardownCommands,
+  getWorktreeSetupCommands as getWorktreeSetupCommandsPrimitive,
+  getWorktreeTerminalSpecs as getWorktreeTerminalSpecsPrimitive,
+  getWorktreeTeardownCommands as getWorktreeTeardownCommandsPrimitive,
   isServiceScript,
   isAlpOwnedWorktreeCwd,
   listGitWorktrees,
   listAlpWorktrees,
-  readAlpConfig,
   resolveWorktreeRuntimeEnv,
   type WorktreeSetupCommandProgressEvent,
-  runWorktreeSetupCommands,
+  runWorktreeSetupCommands as runWorktreeSetupCommandsPrimitive,
   type CreateWorktreeOptions,
+  type DeleteAlpWorktreeOptions,
   type WorktreeConfig,
 } from "./worktree";
+import { createTestProjectConfigStore } from "../test-utils/project-config-store.js";
 import type { AlpConfig } from "@alp/protocol/alp-config-schema";
 import {
   getAlpWorktreeMetadataPath,
@@ -58,8 +59,49 @@ import { tmpdir } from "os";
 import net from "node:net";
 
 async function loadConfigForTest(repoRoot: string): Promise<AlpConfig | null> {
-  const result = await readAlpConfig(repoRoot);
+  const result = await createTestProjectConfigStore().read(repoRoot);
   return result.ok ? result.config : null;
+}
+
+function getWorktreeSetupCommands(repoRoot: string) {
+  return getWorktreeSetupCommandsPrimitive({
+    repoRoot,
+    projectConfigStore: createTestProjectConfigStore(),
+  });
+}
+
+function getWorktreeTeardownCommands(repoRoot: string) {
+  return getWorktreeTeardownCommandsPrimitive({
+    repoRoot,
+    projectConfigStore: createTestProjectConfigStore(),
+  });
+}
+
+function getWorktreeTerminalSpecs(repoRoot: string) {
+  return getWorktreeTerminalSpecsPrimitive({
+    repoRoot,
+    projectConfigStore: createTestProjectConfigStore(),
+  });
+}
+
+function runWorktreeSetupCommands(
+  options: Omit<Parameters<typeof runWorktreeSetupCommandsPrimitive>[0], "projectConfigStore">,
+) {
+  return runWorktreeSetupCommandsPrimitive({
+    ...options,
+    projectConfigStore: createTestProjectConfigStore(),
+  });
+}
+
+function deleteAlpWorktree(
+  options: Omit<DeleteAlpWorktreeOptions, "projectConfigStore"> & {
+    projectConfigStore?: DeleteAlpWorktreeOptions["projectConfigStore"];
+  },
+) {
+  return deleteAlpWorktreePrimitive({
+    ...options,
+    projectConfigStore: options.projectConfigStore ?? createTestProjectConfigStore(),
+  });
 }
 
 interface LegacyCreateWorktreeTestOptions {

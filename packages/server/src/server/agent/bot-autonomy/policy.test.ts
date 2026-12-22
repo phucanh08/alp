@@ -1,5 +1,5 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
@@ -396,12 +396,12 @@ describe("decideBotCall: everything else", () => {
 describe("symlink escape on the local host", () => {
   let base: string;
   beforeEach(() => {
-    base = realpathSync(mkdtempSync(join(tmpdir(), "bot-policy-")));
+    base = createTempDirSync("bot-policy-", { cleanup: "manual" });
     mkdirSync(join(base, "demo"));
     mkdirSync(join(base, "secret"));
     symlinkSync(join(base, "secret"), join(base, "demo", "link"));
   });
-  afterEach(() => rmSync(base, { recursive: true, force: true }));
+  afterEach(() => removeTempDirSync(base));
 
   it("refuses a worktree source reached through a symlink out of the project", async () => {
     const g = grant({ directory: join(base, "demo") });
@@ -432,13 +432,13 @@ describe("symlinks inside the worker's worktree on the Bot's own host", () => {
   let base: string;
   let wt: string;
   beforeEach(() => {
-    base = realpathSync(mkdtempSync(join(tmpdir(), "bot-links-")));
+    base = createTempDirSync("bot-links-", { cleanup: "manual" });
     wt = join(base, "wt");
     mkdirSync(wt);
     mkdirSync(join(base, "secret"));
     symlinkSync(join(base, "secret"), join(wt, "link"));
   });
-  afterEach(() => rmSync(base, { recursive: true, force: true }));
+  afterEach(() => removeTempDirSync(base));
 
   async function respondWith(request: { name: string; input: Record<string, unknown> }) {
     const w = world();

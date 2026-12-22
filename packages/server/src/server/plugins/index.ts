@@ -54,6 +54,7 @@ interface PluginRuntimePort {
   drainEvents?: PluginRuntime["drainEvents"];
   before?: PluginLifecycle["before"];
   wait?: PluginLifecycle["wait"];
+  checkWorkspaceArchive?: PluginRuntime["checkWorkspaceArchive"];
   hasWorktreeManager?: PluginWorktreeManagerRuntime["hasWorktreeManager"];
   createWorktree?: PluginWorktreeManagerRuntime["createWorktree"];
   removeWorktree?: PluginWorktreeManagerRuntime["removeWorktree"];
@@ -107,6 +108,8 @@ function resolvePluginStatus(input: {
   return input.running ? "running" : "failed";
 }
 
+const USAGE_DISCOVERY_TTL_MS = 60_000;
+
 export class PluginService {
   private readonly runtime: PluginRuntimePort;
   private readonly managedSources: ManagedPluginSources | null;
@@ -153,6 +156,8 @@ export class PluginService {
       300_000,
       this.logger,
       dependencies.usageAgents,
+      undefined,
+      USAGE_DISCOVERY_TTL_MS,
     );
     this.tunnelManager = dependencies.tunnelManager ?? null;
     this.runtime =
@@ -161,6 +166,7 @@ export class PluginService {
         alpHome: dependencies.alpHome,
         settingsDirectory: dependencies.settingsDirectory,
         onSettingsChanged: (pluginId, settingsId) => {
+          this.usageSources.invalidateDiscovery();
           for (const listener of this.settingsListeners) listener(pluginId, settingsId);
         },
         onTunnelProvidersChanged: (pluginId) => {
@@ -252,6 +258,14 @@ export class PluginService {
       return this.runtime.before(name, request);
     }
     return request;
+  };
+
+  readonly checkWorkspaceArchive: PluginRuntime["checkWorkspaceArchive"] = async (
+    workspace,
+    options,
+  ) => {
+    await this.waitForRequiredPluginsReady();
+    return (await this.runtime.checkWorkspaceArchive?.(workspace, options)) ?? [];
   };
 
   readonly hasWorktreeManager: PluginWorktreeManagerRuntime["hasWorktreeManager"] = (options) => {
@@ -389,7 +403,11 @@ export class PluginService {
     }
     this.startupComplete = true;
     this.configStore.onFieldChange("pluginsEnabled", (value) => {
+      this.usageSources.invalidateDiscovery();
       this.handleGlobalSwitch(value === true);
+    });
+    this.configStore.onFieldChange("providers", () => {
+      this.usageSources.invalidateDiscovery();
     });
   }
 
@@ -715,7 +733,11 @@ export class PluginService {
         // Cancellation persistence uses the store queue, so it never waits behind a blocked start.
         await this.waitForPendingOperations(pluginId);
         const current = this.requireSource(pluginId);
-        if (current.enabled !== false && this.configStore.get().pluginsEnabled === true) {
+        if (
+          current.enabled !== false &&
+          this.configStore.get().pluginsEnabled === true &&
+          !this.isPluginRunning(pluginId)
+        ) {
           try {
             await this.startExplicit(pluginId, current.path);
           } catch (error) {
@@ -825,7 +847,13 @@ export class PluginService {
 
   private async startConfigured(pluginId: string, publishTurn?: Promise<unknown>): Promise<void> {
     const source = this.configStore.get().plugins?.[pluginId];
-    if (!source || source.enabled === false || !this.canPublish(pluginId)) return;
+    if (
+      !source ||
+      source.enabled === false ||
+      !this.canPublish(pluginId) ||
+      this.isPluginRunning(pluginId)
+    )
+      return;
     this.errors.delete(pluginId);
     try {
       await this.startPlugin(pluginId, source.path, publishTurn);
@@ -987,7 +1015,12 @@ export class PluginService {
               .getProviderRegistrations?.(pluginId)
               .some((provider) => provider.id === source.provider),
           );
-        if (source.provider && !isBuiltinProviderSource && !pluginRegistersProvider) {
+        if (
+          source.provider &&
+          !isBuiltinProviderSource &&
+          !pluginRegistersProvider &&
+          !this.builtinPluginIds.has(pluginId)
+        ) {
           throw new Error(
             `Usage source ${source.id} references a provider outside plugin ${pluginId}`,
           );
@@ -1005,6 +1038,7 @@ export class PluginService {
           cacheTtlMs: source.cacheTtlMs,
           provider: ownsProviderLaunch ? source.provider : undefined,
           providers: source.providers ?? (source.provider ? [source.provider] : undefined),
+          locatorEnvKeys: source.locatorEnvKeys,
           discover: async (scope) => {
             const launch =
               scope.kind === "global" && ownsProviderLaunch && source.provider
@@ -1150,6 +1184,7 @@ export class PluginService {
   }
 
   private notifyProviderRegistrations(): void {
+    this.usageSources.invalidateDiscovery();
     for (const listener of this.providerListeners) listener();
   }
 
@@ -1342,6 +1377,10 @@ export class PluginService {
 
   private notify(pluginId: string): void {
     for (const listener of this.listeners) listener(pluginId);
+  }
+
+  private isPluginRunning(pluginId: string): boolean {
+    return this.runtime.catalog().some((plugin) => plugin.id === pluginId);
   }
 
   private isEnabledRequired(pluginId: string): boolean {

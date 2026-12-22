@@ -178,7 +178,7 @@ Mỗi bước có giá trị riêng và dùng lại cấu trúc Alp đang có.
 **P3: Coordinator theo project**
 
 - Mở rộng Bot thành "Project coordinator": mỗi project có một agent `alp.coordinator` riêng.
-- Dùng lại `create_agent`, `notifyOnFinish` và UtraCode Worker.
+- Dùng lại `create_agent`, `subscribe_agent` và UtraCode Worker.
 - Coordinator viết báo cáo theo nhóm Needs you / Running / Done / Waiting và đề xuất thread (suggested threads), hiển thị bằng question card có sẵn.
 - Giữ nguyên ưu thế: thread có thể chạy bất kỳ provider nào, trên bất kỳ host nào.
 

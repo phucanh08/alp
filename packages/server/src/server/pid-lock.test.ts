@@ -34,18 +34,42 @@ describe("pid-lock ownership", () => {
       const lock = await getPidLockInfo(alpHome);
       expect(lock?.pid).toBe(ownerPid);
       expect(lock?.listen).toBeNull();
+      expect(lock?.ownerEndpoint).toBeUndefined();
       expect(lock?.heartbeat).toBe(true);
 
-      await (
-        updatePidLock as unknown as (
-          home: string,
-          patch: { listen: string },
-          options: { ownerPid: number },
-        ) => Promise<void>
-      )(alpHome, { listen: "127.0.0.1:6868" }, { ownerPid });
+      await updatePidLock(
+        alpHome,
+        {
+          listen: "127.0.0.1:6868",
+          serverId: "srv_test",
+          ownerEndpoint: "/run/user/1000/alp/owner-1234567890abcdef.sock",
+        },
+        { ownerPid },
+      );
 
       const updatedLock = await getPidLockInfo(alpHome);
       expect(updatedLock?.listen).toBe("127.0.0.1:6868");
+      expect(updatedLock?.ownerEndpoint).toBe("/run/user/1000/alp/owner-1234567890abcdef.sock");
+
+      // Degraded worker without ownerEndpoint clears the previous ownerEndpoint.
+      await updatePidLock(
+        alpHome,
+        { listen: "127.0.0.1:6868", serverId: "srv_test" },
+        { ownerPid },
+      );
+      const degradedLock = await getPidLockInfo(alpHome);
+      expect(degradedLock?.listen).toBe("127.0.0.1:6868");
+      expect(degradedLock?.ownerEndpoint).toBeUndefined();
+
+      // Worker exit clears both listen and ownerEndpoint.
+      await updatePidLock(
+        alpHome,
+        { listen: null, serverId: null, ownerEndpoint: undefined },
+        { ownerPid },
+      );
+      const clearedLock = await getPidLockInfo(alpHome);
+      expect(clearedLock?.listen).toBeNull();
+      expect(clearedLock?.ownerEndpoint).toBeUndefined();
 
       await (
         releasePidLock as unknown as (home: string, options: { ownerPid: number }) => Promise<void>

@@ -192,7 +192,7 @@ test("an awaited timeline framing overflow closes the actual daemon socket", asy
   const api = createAlpApi(client);
   try {
     const workspace = await api.workspaces.create({
-      source: { kind: "directory", path: daemon.staticDir },
+      source: { kind: "directory", path: daemon.workDir },
     });
     const agents = [];
     const text = "x".repeat(240 * 1024);

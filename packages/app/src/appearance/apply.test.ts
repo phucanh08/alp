@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { darkHighlightColors, resolveSyntaxColors } from "@alp/highlight";
+import { darkHighlightColors, resolveSyntaxColors } from "@alp/highlight/themes";
 import { DEFAULT_UI_FONT_STACK, REGISTERED_THEMES, type Theme } from "@/styles/theme";
 import { applyAppearance, type AppearanceInput } from "./apply";
 

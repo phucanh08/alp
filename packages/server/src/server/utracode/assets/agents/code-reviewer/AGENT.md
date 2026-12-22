@@ -5,7 +5,7 @@ description: "Rà soát diff trước khi merge, tập trung vào lỗi hành vi
 tools: ["Read", "Grep", "Glob", "Bash"]
 mode: "auto"
 provider: claude
-model: claude-opus-5-5
+model: opus
 effort: high
 ---
 

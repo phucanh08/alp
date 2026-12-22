@@ -181,7 +181,7 @@ export async function createOpenCodeOmoRealRuntime(): Promise<OpenCodeOmoRealRun
       agentClients: { opencode: openCodeClient },
       logger,
       alpHomeRoot: paths.alpHomeRoot,
-      staticDir: path.join(paths.root, "static"),
+      workDir: path.join(paths.root, "static"),
       cleanup: false,
     });
     client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });

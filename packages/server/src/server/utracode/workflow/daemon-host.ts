@@ -81,7 +81,7 @@ export function createDaemonWorkflowHost(deps: DaemonWorkflowHostDependencies): 
       mode: request.modeId,
       promptFailure: "throw",
       // The runner watches its own children and reports one result for the whole run.
-      notifyOnFinish: false,
+      subscribe: false,
       background: true,
       detached: false,
       callerAgentId: request.parentId,

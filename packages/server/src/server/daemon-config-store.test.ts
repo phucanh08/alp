@@ -118,6 +118,52 @@ describe("DaemonConfigStore", () => {
     }
   });
 
+  test("overlapping MCP Server updates each apply to the result of the one before", async () => {
+    const alpHome = mkdtempSync(path.join(tmpdir(), "alp-daemon-config-store-"));
+    tempDirs.push(alpHome);
+    const store = new DaemonConfigStore(alpHome, {
+      relay: { enabled: false },
+      mcp: { injectIntoAgents: false },
+      browserTools: { enabled: false },
+      providers: {},
+      metadataGeneration: { providers: [] },
+      autoArchiveAfterMerge: false,
+      enableTerminalAgentHooks: false,
+      appendSystemPrompt: "",
+    });
+
+    await Promise.all([
+      store.updateMcpServer((current) => ({ ...current, enabled: true })),
+      store.updateMcpServer((current) => ({ ...current, auth: { bearerTokens: false } })),
+    ]);
+    await expect(
+      store.updateMcpServer(() => {
+        throw new Error("refused");
+      }),
+    ).rejects.toThrow("refused");
+
+    const expected = { enabled: true, auth: { bearerTokens: false } };
+    expect(store.readMcpServer()).toEqual(expected);
+    expect(loadPersistedConfig(alpHome).daemon?.mcpServer).toEqual(expected);
+  });
+
+  test("a hand-written MCP Server config with every default spelled out loads", () => {
+    const alpHome = mkdtempSync(path.join(tmpdir(), "alp-daemon-config-store-"));
+    tempDirs.push(alpHome);
+    const mcpServer = {
+      enabled: false,
+      tunnelProviderId: null,
+      publicUrl: null,
+      auth: { bearerTokens: true, oauth: false, defaultPermissions: [] },
+    };
+    writeFileSync(
+      path.join(alpHome, "config.json"),
+      JSON.stringify({ version: 1, daemon: { mcpServer } }),
+    );
+
+    expect(loadPersistedConfig(alpHome).daemon?.mcpServer).toEqual(mcpServer);
+  });
+
   test("patch persists relay state and emits its field change", async () => {
     const alpHome = mkdtempSync(path.join(tmpdir(), "alp-daemon-config-store-"));
     tempDirs.push(alpHome);

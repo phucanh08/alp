@@ -83,7 +83,7 @@ runtime modules, so consumers do not install these packages when adding the plug
 ```
 
 Declare the supported Alp range and keep it current when adopting newer APIs. See the
-[requirements contract](../public-docs/plugins/reference.md#requirements), including legacy
+[requirements contract](../public-docs/reference/plugins.md#requirements), including legacy
 manifests and prerelease matching. A directory without `alp-plugin.json` loads its
 `paseo-plugin.json`, so plugins written for Paseo install unchanged; see
 [fork-identity.md](fork-identity.md#paseo-plugins).
@@ -106,7 +106,7 @@ never deletes it. The global `pluginsEnabled` switch remains available.
 
 Plugin runtime translations follow the connected app, so never send a daemon locale through RPCs or add plugin resources to the app catalog. The installation owns the translation engine; native portal bridges must carry it alongside RPC and client-state contexts. Keep host label resolution at presentation time so language changes preserve the installation lifetime.
 
-The author contract is in [runtime translations](../public-docs/plugins/reference.md#runtime-translations).
+The author contract is in [runtime translations](../public-docs/reference/plugins.md#runtime-translations).
 
 ## Built-in plugins
 
@@ -152,7 +152,7 @@ availability and a diagnostic after the daemon resolves the executable. Configur
 environment, or enablement overrides under `agents.providers.muse`. Omit `extends` to keep
 the bundled integration; an entry with `extends` shadows it with a custom provider. See
 [provider contributions](plugins-sdk.md#contribute-a-provider) for the contract and
-[Muse Code](../public-docs/supported-providers/muse-code.md) for setup, per-agent options, and version limitations.
+[Muse Code](../public-docs/providers/muse-code.md) for setup, per-agent options, and version limitations.
 
 ## Install from a registry
 
@@ -197,7 +197,7 @@ and ask for approval. `ls` reports the installed commit without contacting the r
 
 ## Managed source ownership
 
-The [public source reference](../public-docs/plugins/reference.md#plugin-sources) owns identifier
+The [public source reference](../public-docs/reference/plugins.md#plugin-sources) owns identifier
 syntax and npm prerequisites; the [publishing guide](../public-docs/plugins/publishing.md) owns distribution. The CLI resolves directory sources before
 calling `installPluginSource`; see the public source reference for CLI and app path semantics.
 Only the daemon reads plugin files and acquires sources.
