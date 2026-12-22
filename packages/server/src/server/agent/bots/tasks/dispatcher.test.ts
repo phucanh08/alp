@@ -35,6 +35,7 @@ class Harness {
   /** Message ids an earlier process already delivered. */
   deliveredBefore = new Set<string>();
   failSends = 0;
+  stopHook: ((agentId: string) => void) | null = null;
   /** What the daemon would do to open an agent: null opens one, a string is why it cannot. */
   cannotOpen: string | null = "no_ready_provider";
   openCalls: string[] = [];
@@ -49,6 +50,8 @@ class Harness {
     hasWaitingWork: (agentId) => this.waiting.has(agentId),
     interrupt: async (agentId) => {
       this.interrupted.push(agentId);
+      // The daemon's interrupt goes through `cancelAgentRun`, which tells the stop listeners.
+      this.stopHook?.(agentId);
     },
     openAgent: async (botId) => {
       this.openCalls.push(botId);
@@ -153,6 +156,7 @@ describe("BotTaskDispatcher", () => {
     n = 1;
     store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
     d = h.dispatcher(store);
+    h.stopHook = (agentId) => d.stopped(agentId);
   });
   afterEach(() => {
     d.close();
@@ -1012,6 +1016,84 @@ describe("BotTaskDispatcher", () => {
       await restarted.settled();
       expect(h.openCalls).toEqual(["default"]);
       expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+  });
+
+  describe("how a turn ends (the table is in turn-policy.ts)", () => {
+    const cancel = async (title: string) => {
+      const task = (await store.getStored((await only(title)).id))!;
+      await d.stopWork(task);
+      await store.cancel(task.id);
+    };
+    /** The task is handed over and delivered, and its turn runs. */
+    const running = async () => {
+      await add("one");
+      await add("two");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      d.turnStarted("agent-1");
+      h.blocked.add("agent-1"); // a turn runs
+    };
+    const turnEnds = async (outcome: Parameters<BotTaskDispatcher["turnEnded"]>[1]) => {
+      h.blocked.delete("agent-1");
+      await endTurn("agent-1", outcome);
+    };
+
+    it("a Stop the provider carries out after more than 3 s parks the task only when the turn has ended", async () => {
+      await running();
+      d.stopped("agent-1");
+      await h.advance(5000, d); // the provider is still stopping
+      expect((await only("one")).status).toBe("running");
+      await turnEnds({ kind: "canceled" });
+      await h.advance(2999, d);
+      expect((await only("one")).status).toBe("running");
+      await h.advance(1, d);
+      expect(await statuses()).toEqual(["one:waiting_user", "two:running"]);
+    });
+
+    it("a Stop the provider refuses leaves the task to the normal end of its turn", async () => {
+      await running();
+      d.stopped("agent-1");
+      await h.advance(10_000, d);
+      expect((await only("one")).status).toBe("running");
+      await turnEnds({ kind: "completed" });
+      await h.advance(3000, d);
+      await h.advance(1, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+      expect((await only("one")).waitingReason).toBeNull();
+    });
+
+    it("a turn cancelled by a reload or rewind, with no turn after it, is reminded like any ended turn", async () => {
+      await running();
+      await turnEnds({ kind: "canceled" }); // no Stop came first
+      await h.advance(3000, d);
+      await h.advance(1, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+    });
+
+    it("a restart between the receipt and run.delivered still reminds the Bot afterwards", async () => {
+      await add("one");
+      await d.reconcile(); // claimed and sent; the process ends before run.delivered is written
+      d.close();
+      h.deliveredBefore.add("bot-task:t1:1"); // the receipt exists
+      const restarted = h.dispatcher(store);
+      await restarted.start();
+      await restarted.settled();
+      expect((await only("one")).status).toBe("running");
+      await h.advance(3000, restarted);
+      await h.advance(1, restarted);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+    });
+
+    it("the daemon's own interrupt for a cancelled task does not park the next task", async () => {
+      await running();
+      h.turnRunning.add("agent-1");
+      await cancel("one"); // interrupts the turn and tells the stop listeners, as the daemon does
+      await endTurn("agent-1", { kind: "canceled" });
+      await d.delivered("agent-1", "bot-task:t2:1");
+      d.turnStarted("agent-1");
+      await h.advance(5000, d);
+      expect((await only("two")).status).toBe("running");
     });
   });
 

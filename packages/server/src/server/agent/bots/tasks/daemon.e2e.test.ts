@@ -546,6 +546,68 @@ describe("Bot tasks on a real daemon", () => {
     });
   }, 90_000);
 
+  test("a Stop the provider takes 4.5 s to carry out parks the task only once the turn has ended", async () => {
+    let attempt = 0;
+    behave = async (text, bot) => {
+      attempt += 1;
+      if (attempt === 1) {
+        await new Promise<void>((resolve) => {
+          releaseHold = resolve;
+        });
+        await new Promise((resolve) => setTimeout(resolve, 4500)); // stopping takes a while
+        return;
+      }
+      await reportDone(text, bot);
+    };
+    await startDaemon();
+    await client.createBot({ name: "Dee", provider: "claude" });
+    await client.createBotTask({ botId: "dee", title: "long" });
+    await client.createBotTask({ botId: "dee", title: "after" });
+    await expect.poll(() => releaseHold !== null, { timeout: 30_000 }).toBe(true);
+    const [agent] = await liveAgents("dee");
+
+    void client.cancelAgent(agent!.id).catch(() => undefined);
+    await expect.poll(() => interrupts, { timeout: 30_000 }).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 3800)); // past the 3 s settle time
+    expect((await statusOf("dee", "long"))?.status).toBe("running");
+    await expect
+      .poll(async () => (await statusOf("dee", "after"))?.status, { timeout: 60_000 })
+      .toBe("done");
+    expect(await statusOf("dee", "long")).toMatchObject({
+      status: "waiting_user",
+      waitingReason: "stopped",
+    });
+  }, 90_000);
+
+  test("/clear while the provider takes 4.5 s to stop the turn puts the task back, not parks it", async () => {
+    let attempt = 0;
+    behave = async (text, bot) => {
+      attempt += 1;
+      if (attempt === 1) {
+        await new Promise<void>((resolve) => {
+          releaseHold = resolve;
+        });
+        await new Promise((resolve) => setTimeout(resolve, 4500));
+        return;
+      }
+      await reportDone(text, bot);
+    };
+    await startDaemon();
+    await client.createBot({ name: "Dee", provider: "claude" });
+    await client.createBotTask({ botId: "dee", title: "long" });
+    await expect.poll(() => releaseHold !== null, { timeout: 30_000 }).toBe(true);
+    const [agent] = await liveAgents("dee");
+
+    void client.archiveAgent(agent!.id).catch(() => undefined);
+    await expect.poll(() => interrupts, { timeout: 30_000 }).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 3800));
+    expect((await statusOf("dee", "long"))?.status).toBe("running");
+    await expect
+      .poll(async () => (await statusOf("dee", "long"))?.status, { timeout: 60_000 })
+      .toBe("done");
+    expect((await statusOf("dee", "long"))?.attempts).toBe(2);
+  }, 90_000);
+
   test("a client that creates a second agent for a Bot is told the Bot already has one", async () => {
     await startDaemon();
     const bot = await client.createBot({ name: "Dee", provider: "claude" });
