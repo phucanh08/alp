@@ -85,6 +85,17 @@ describe("BotRegistry", () => {
         ],
       }),
       JSON.stringify({ version: 1, bots: [{ ...extra, id: "default", directory: "" }] }),
+      JSON.stringify({
+        version: 1,
+        bots: [{ ...extra, id: "default", directory: "relative/dir" }],
+      }),
+      JSON.stringify({
+        version: 1,
+        bots: [
+          { ...extra, id: "default", directory: "/x/same" },
+          { ...extra, directory: "/x/same/" },
+        ],
+      }),
     ]) {
       writeFileSync(filePath(), broken);
       await expect(registry().list()).rejects.toBeInstanceOf(BotRegistryCorruptError);

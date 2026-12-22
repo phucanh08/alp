@@ -292,6 +292,29 @@ describe("BotProfileService", () => {
       expect(existsSync(join(alpHome, "bots", "bots.json"))).toBe(false);
     });
 
+    it("renames a default Bot that still keeps its memory in the root file, in that file", async () => {
+      const old = join(home, "alp-bot");
+      mkdirSync(old);
+      writeFileSync(join(old, "MEMORY.md"), "# Bot memory\n\n- Name: Old\n\n## About you\n- tea\n");
+      defaultDirectory = old;
+      await service.update({ id: "default", name: "Nova" });
+      expect(readFileSync(join(old, "MEMORY.md"), "utf8")).toBe(
+        "# Bot memory\n\n- Name: Nova\n\n## About you\n- tea\n",
+      );
+      expect(existsSync(join(old, ".alp"))).toBe(false);
+      expect(await service.list()).toMatchObject([{ name: "Nova" }]);
+    });
+
+    it("changes neither the name nor the profile when saving the profile fails", async () => {
+      const bot = await service.create({ name: "Keep", specialty: "a" });
+      vi.spyOn(BotRegistry.prototype, "mutate").mockRejectedValueOnce(new Error("disk full"));
+      await expect(service.update({ id: bot.id, name: "Changed", specialty: "b" })).rejects.toThrow(
+        "disk full",
+      );
+      vi.restoreAllMocks();
+      expect(await service.list()).toMatchObject([{}, { name: "Keep", specialty: "a" }]);
+    });
+
     it("saves the default Bot's profile fields in bots.json on its first change", async () => {
       const updated = await service.update({ id: "default", specialty: "Everything" });
       expect(updated).toMatchObject({ id: "default", specialty: "Everything" });
@@ -311,6 +334,13 @@ describe("BotProfileService", () => {
   });
 
   describe("remove", () => {
+    it("revokes and archives a second time, after the profile is gone", async () => {
+      const bot = await service.create({ name: "DevOps" });
+      await service.remove(bot.id, "client:app");
+      expect(archiveBotAgents).toHaveBeenCalledTimes(2);
+      expect(revokeBotGrants).toHaveBeenCalledTimes(2);
+    });
+
     it("archives the agents, revokes the grants and drops the profile, keeping the directory and memory", async () => {
       const bot = await service.create({ name: "DevOps", icon: "🚀" });
       await service.remove(bot.id, "client:app");

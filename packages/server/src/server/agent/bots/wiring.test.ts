@@ -81,7 +81,8 @@ describe("createBotProfiles", () => {
 
     await service.remove(bot.id, "client:app");
 
-    expect(archive.mock.calls.map((call) => call[0])).toEqual(["ops-chat"]);
+    // Archived twice (before and after the profile goes), and never anyone else's agent.
+    expect(new Set(archive.mock.calls.map((call) => call[0]))).toEqual(new Set(["ops-chat"]));
     expect(await store.list(bot.id)).toEqual([]);
     expect(await store.list("default")).toEqual([keep]);
     // The Bot leaves the registry; its directory and memory stay on disk.

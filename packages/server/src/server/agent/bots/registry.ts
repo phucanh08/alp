@@ -17,7 +17,7 @@ const BotRecordSchema = z.object({
   provider: z.string().nullable(),
   model: z.string().nullable(),
   projects: z.array(z.string()),
-  directory: z.string().min(1),
+  directory: z.string().refine((value) => path.isAbsolute(value), "must be an absolute path"),
 });
 export type BotRecord = z.infer<typeof BotRecordSchema>;
 
@@ -26,7 +26,13 @@ const BotsFileSchema = z
   .object({ version: z.literal(1), bots: z.array(BotRecordSchema) })
   .superRefine((file, ctx) => {
     const seen = new Set<string>();
+    const directories = new Set<string>();
     for (const bot of file.bots) {
+      const directory = path.resolve(bot.directory);
+      if (directories.has(directory)) {
+        ctx.addIssue({ code: "custom", message: `Two Bots share the directory ${directory}` });
+      }
+      directories.add(directory);
       if (seen.has(bot.id)) {
         ctx.addIssue({ code: "custom", message: `Bot id "${bot.id}" appears twice` });
       }

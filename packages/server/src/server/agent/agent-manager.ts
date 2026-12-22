@@ -4829,6 +4829,10 @@ export class AgentManager {
     agentId: string,
     patch: Record<string, JsonValue | null>,
   ): Promise<AgentMetadata> {
+    // A Bot's identity is fixed when its agent is created: a grant is looked up by it.
+    if (Object.keys(patch).some((key) => key === "alp.bot" || key === "alp.bot-id")) {
+      throw new Error("A Bot's identity cannot be changed after its agent is created");
+    }
     return this.runLifecycleMutation(agentId, async () => {
       const liveAgent = this.agents.get(agentId);
       if (liveAgent) {

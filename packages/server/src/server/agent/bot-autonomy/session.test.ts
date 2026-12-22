@@ -137,4 +137,35 @@ describe("BotAutonomySession", () => {
     expect((await store.list("devops")).length).toBe(1);
     expect((await store.list("default")).length).toBe(1);
   });
+
+  it("drops a grant that was created while its Bot was being removed", async () => {
+    let alive = true;
+    const racing = new BotAutonomySession({
+      host: { emit: (message) => sent.push(message) },
+      store,
+      // The Bot is there for the first check and gone for the one after the grant is saved.
+      bots: {
+        has: async () => {
+          const answer = alive;
+          alive = false;
+          return answer;
+        },
+      },
+      localServerId: "srv_local",
+      clientId: "app-1",
+    });
+    await racing.dispatch({
+      type: "bot.autonomy.grant.create.request",
+      requestId: "r",
+      serverId: "srv_local",
+      directory: project,
+      botId: "devops",
+    } as never);
+    const response = sent.at(-1) as Extract<
+      SessionOutboundMessage,
+      { type: "bot.autonomy.grant.create.response" }
+    >;
+    expect(response.payload).toMatchObject({ grant: null, error: 'No Bot with id "devops"' });
+    expect(await store.list("devops")).toEqual([]);
+  });
 });

@@ -274,16 +274,21 @@ export class BotProfileService {
 
       // Check everything before the first write, so a bad field changes nothing.
       const next = await applyProfileChanges(record, input, this.options.homeDir());
-      const identity = touchesIdentity
-        ? applyIdentityChanges(await readBotIdentity(record.directory), input)
-        : null;
+      const before = touchesIdentity ? await readBotIdentity(record.directory) : null;
+      const identity = before ? applyIdentityChanges(before, input) : null;
 
       if (identity) await writeBotIdentity(record.directory, identity);
       if (touchesProfile) {
-        await this.options.registry.mutate((bots) => ({
-          bots: bots.map((bot) => (bot.id === record.id ? next : bot)),
-          result: null,
-        }));
+        try {
+          await this.options.registry.mutate((bots) => ({
+            bots: bots.map((bot) => (bot.id === record.id ? next : bot)),
+            result: null,
+          }));
+        } catch (error) {
+          // Report one outcome: a failed edit changes neither the name nor the profile.
+          if (before) await writeBotIdentity(record.directory, before).catch(() => undefined);
+          throw error;
+        }
       }
       return this.toProfile(next);
     });
@@ -304,6 +309,10 @@ export class BotProfileService {
         bots: bots.filter((bot) => bot.id !== id),
         result: null,
       }));
+      // A grant or an agent that was being created while the Bot was removed lands before this
+      // point or sees the Bot gone; this second pass catches the first kind.
+      await this.options.removal.revokeBotGrants(id, removedBy);
+      await this.options.removal.archiveBotAgents(id);
     });
   }
 

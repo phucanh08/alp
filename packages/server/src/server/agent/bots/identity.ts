@@ -8,6 +8,7 @@ import {
   type BotMemoryProfile,
 } from "@alp/protocol/bot-identity";
 
+import { writeFileAtomic } from "../../atomic-file.js";
 import {
   PROJECT_MEMORY_RELATIVE_DIR,
   ProjectMemoryError,
@@ -63,15 +64,42 @@ export async function readBotIdentity(directory: string): Promise<BotMemoryProfi
   return text === null ? { name: null, icon: null, iconDecided: false } : parseBotMemory(text);
 }
 
+const MAX_WRITE_ATTEMPTS = 3;
+
+async function modifiedAt(file: string): Promise<number | null> {
+  try {
+    return (await fs.stat(file)).mtimeMs;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 /**
- * Writes the identity into the project-memory index and keeps every other line. A Bot that still
- * has only the old root file starts from that file, as the app does, so nothing in it is lost.
+ * Writes the identity into the Bot's index and keeps every other line. The index is written where
+ * it already is: the project-memory file, else the old root `MEMORY.md` of a Bot whose app has not
+ * moved it, else a new project-memory file. The file is read again just before the write and the
+ * edit starts over when the Bot or the app saved a note in between, so no note is lost.
  */
 export async function writeBotIdentity(
   directory: string,
   profile: BotMemoryProfile,
 ): Promise<void> {
-  const existing = await readIndex(directory);
-  const content = applyBotProfileToMemory(existing === "" ? null : existing, profile, "project");
-  await writeProjectMemoryIndex(locationOf(directory), content);
+  const projectFile = path.join(locationOf(directory).dir, BOT_MEMORY_FILE);
+  const rootFile = path.join(directory, BOT_MEMORY_FILE);
+  for (let attempt = 1; attempt <= MAX_WRITE_ATTEMPTS; attempt += 1) {
+    const stamps = await Promise.all([modifiedAt(projectFile), modifiedAt(rootFile)]);
+    const projectText = await readProjectIndex(directory);
+    const rootText = projectText === null ? await readRootIndex(directory) : null;
+    const target = projectText === null && rootText !== null ? rootFile : projectFile;
+    const existing = projectText ?? rootText;
+    const layout = target === rootFile ? "root" : "project";
+    const content = applyBotProfileToMemory(existing === "" ? null : existing, profile, layout);
+    const after = await Promise.all([modifiedAt(projectFile), modifiedAt(rootFile)]);
+    if (after[0] !== stamps[0] || after[1] !== stamps[1]) continue;
+    if (layout === "root") await writeFileAtomic(rootFile, content);
+    else await writeProjectMemoryIndex(locationOf(directory), content);
+    return;
+  }
+  throw new Error("The Bot's memory kept changing while its name was saved; try again");
 }

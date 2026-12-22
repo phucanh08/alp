@@ -8077,6 +8077,29 @@ test("reopening a closed agent keeps metadata saved while the loader was reading
   expect((await storage.get(agentId))?.metadata).toEqual({ first: 1, second: 2 });
 });
 
+test("setMetadata refuses to change a Bot's identity after its agent exists", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-bot-identity-"));
+  const storage = new AgentStorage(join(workdir, "agents"), logger);
+  const manager = new AgentManager({
+    clients: { codex: new TestAgentClient() },
+    registry: storage,
+    logger,
+  });
+  const created = await manager.createAgent(
+    { provider: "codex", cwd: workdir, title: "Specialist" },
+    undefined,
+    { workspaceId: undefined, metadata: { "alp.bot": "specialist", "alp.bot-id": "devops" } },
+  );
+  for (const patch of [{ "alp.bot-id": "research" }, { "alp.bot": null }, { "alp.bot": "x" }]) {
+    await expect(manager.setMetadata(created.id, patch)).rejects.toThrow(/identity cannot/);
+  }
+  expect(await manager.setMetadata(created.id, { note: 1 })).toEqual({
+    "alp.bot": "specialist",
+    "alp.bot-id": "devops",
+    note: 1,
+  });
+});
+
 test("detachAgent removes relationship lifecycle labels from a live agent and emits state", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-detach-live-"));
   const storagePath = join(workdir, "agents");
