@@ -261,6 +261,49 @@ describe("Bot tasks on a real daemon", () => {
     ).toEqual(["deploy", "after"]);
   }, 90_000);
 
+  test("the end of a stopped turn reaches the daemon before the next turn starts", async () => {
+    const turnEvents: string[] = [];
+    behave = async (text, bot) => {
+      if (titleOf(text) === "deploy") {
+        await new Promise<void>((resolve) => {
+          releaseHold = resolve;
+        });
+        return;
+      }
+      await bot.report({
+        name: "report_bot_task",
+        args: { taskId: taskId(text), status: "done", text: "ok" },
+      });
+    };
+    await startDaemon();
+    const bot = await startBot();
+    const stop = daemon.daemon.agentManager.subscribe(
+      (event) => {
+        if (event.type === "agent_stream" && event.agentId === bot.id) {
+          if (event.event.type.startsWith("turn_")) turnEvents.push(event.event.type);
+        }
+      },
+      { replayState: false },
+    );
+    try {
+      await client.createBotTask({ botId: "default", title: "deploy" });
+      await client.createBotTask({ botId: "default", title: "after" });
+      await expect.poll(() => releaseHold !== null, { timeout: 30_000 }).toBe(true);
+      await client.cancelBotTask((await status("deploy"))!.id);
+      await expect
+        .poll(async () => (await status("after"))?.status, { timeout: 60_000 })
+        .toBe("done");
+    } finally {
+      stop();
+    }
+    // Two turns, and the first one has ended before the second begins.
+    const starts = turnEvents.flatMap((type, index) => (type === "turn_started" ? [index] : []));
+    expect(starts).toHaveLength(2);
+    const firstEnd = turnEvents.findIndex((type) => type !== "turn_started");
+    expect(firstEnd).toBeGreaterThan(starts[0]!);
+    expect(firstEnd).toBeLessThan(starts[1]!);
+  }, 90_000);
+
   test("an agent that is not a Bot cannot use the Bot's task tools", async () => {
     await startDaemon();
     await startBot();

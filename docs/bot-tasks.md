@@ -58,7 +58,7 @@ A task is `running` until the Bot reports. After the task message is delivered, 
   - The message was not delivered yet: it is taken back, and a chat turn in front of it is not touched.
   - It was delivered and its turn is still running: the daemon interrupts that turn. A turn that started after the task's own turn ended is the user's chat and is left alone.
   - The Bot waits for workers or background work it started: it gets one short message that the task was cancelled and the workers must stop. Nothing is sent when it waits for nothing, so no turn is wasted.
-  - The `canceled` end of the turn the daemon stopped is not recorded, so it does not park the next task. A Stop by the user later still does.
+  - The turn the daemon stops carries a mark. The end of that turn, whether it is `canceled`, `completed` or `failed` (a turn can finish just as it is stopped), uses the mark up and is not recorded, so it does not park the next task. A turn that starts clears the mark, so an interrupt that stopped nothing cannot swallow a later Stop by the user. `AgentManager.cancelAgentRun` returns only after the stopped run has settled, so the old turn's end reaches the daemon before the next task is claimed (checked on a real daemon: the stopped turn ends `completed`, then the next turn starts).
   - A late report from the cancelled attempt is refused. Removing a Bot goes through archiving its agents, which cancels their runs and workers, so it needs no separate path.
 
 ## Restart and a missing agent

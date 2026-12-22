@@ -79,7 +79,10 @@ export class BotTaskDispatcher {
   private readonly ended = new Map<string, TurnOutcome>();
   /** Messages this process sent (or found delivered), so a pass does not send them twice. */
   private readonly sent = new Set<string>();
-  /** Agents whose next `canceled` turn end is our own interrupt, not the user's Stop. */
+  /**
+   * Agents whose running turn the daemon is stopping for a cancelled task. The mark belongs to that
+   * turn only: its end, of any kind, uses it up, and a turn that starts clears it.
+   */
   private readonly ownInterrupts = new Set<string>();
   private readonly unblockedSince = new Map<string, number>();
   private readonly timers = new Map<string, () => void>();
@@ -128,8 +131,8 @@ export class BotTaskDispatcher {
 
   /** The agent's turn ended. */
   turnEnded(agentId: string, outcome: TurnOutcome): void {
-    // The turn we stopped for a cancelled task says nothing about the next task.
-    if (outcome.kind === "canceled" && this.ownInterrupts.delete(agentId)) {
+    // The turn we stopped for a cancelled task says nothing about the next task, however it ended.
+    if (this.ownInterrupts.delete(agentId)) {
       this.ended.delete(agentId);
       this.poke();
       return;
@@ -151,6 +154,8 @@ export class BotTaskDispatcher {
     const { runtime } = this.options;
     // An end already seen means the task's turn is over and what runs now is something else.
     if (!this.ended.has(agentId) && runtime.isTurnRunning(agentId)) {
+      // `cancelAgentRun` returns once the stopped run settled, so the end of this turn reaches
+      // `turnEnded` before the next task is claimed and its turn starts.
       this.ownInterrupts.add(agentId);
       try {
         await runtime.interrupt(agentId);
@@ -179,6 +184,9 @@ export class BotTaskDispatcher {
 
   /** A turn started: an end seen before it belongs to an earlier turn. */
   turnStarted(agentId: string): void {
+    // A new turn is not the one that was stopped; a mark left by an interrupt that stopped
+    // nothing must not swallow this turn's own end.
+    this.ownInterrupts.delete(agentId);
     this.ended.delete(agentId);
   }
 
