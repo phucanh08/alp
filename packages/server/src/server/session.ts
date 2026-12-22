@@ -2377,6 +2377,8 @@ export class Session {
       this.wantsEvent("agent_permission_resolved") ||
       this.wantsEvent("agent.provider_subagents.update") ||
       this.wantsEvent("agent.background_work.update");
+    // The task list is pushed only while a source asks for it, and not before.
+    this.botTasksSession.observe(this.wantsEvent("bot.tasks.update"));
     if (agents && !this.unsubscribeAgentEvents) this.subscribeToAgentEvents();
     if (!agents) {
       this.unsubscribeAgentEvents?.();
@@ -12428,6 +12430,7 @@ function sessionEventCategory(message: SessionOutboundMessage): SessionEventSubs
     case "workspace_setup_progress":
     case "agent.provider_subagents.update":
     case "agent.background_work.update":
+    case "bot.tasks.update":
     case "terminal_attention_required":
     case "plugin.notification":
     case "activity_log":
@@ -12458,6 +12461,7 @@ function legacyWantsEvent(
       return capabilities.has(CLIENT_CAPS.providerSubagents);
     // Old apps parse outbound messages strictly and do not know this type.
     case "agent.background_work.update":
+    case "bot.tasks.update":
     case "plugin.notification":
     // Older apps poll usage instead; this event only reaches sources that ask for it.
     case "status.usage_report_changed":

@@ -131,6 +131,7 @@ describe("a Main giving a Bot a task on a real daemon", () => {
     };
     return file.tasks.find((task) => task.id === id);
   };
+  const errorText = (result: { content?: unknown }) => JSON.stringify(result.content);
   const quiet = (ms = 4000) => new Promise((resolve) => setTimeout(resolve, ms));
 
   beforeEach(() => {
@@ -154,7 +155,15 @@ describe("a Main giving a Bot a task on a real daemon", () => {
   });
 
   test("the Main sees the Bots of its project, gives a task without waiting, and gets the result once", async () => {
-    behave = finishWith("done", "built in 3s");
+    // The Bot holds its work until the test lets it go, so "does not wait" is checked, not timed.
+    let letBotFinish: () => void = () => undefined;
+    const botMayFinish = new Promise<void>((resolve) => {
+      letBotFinish = resolve;
+    });
+    behave = async (prompt, bot) => {
+      await botMayFinish;
+      await finishWith("done", "built in 3s")(prompt, bot);
+    };
     await startDaemon();
     await openAgents();
     expect(client.supportsBotTaskDelegation()).toBe(true);
@@ -164,11 +173,12 @@ describe("a Main giving a Bot a task on a real daemon", () => {
       bots: [{ id: "default", specialty: "Builds" }],
     });
 
-    const started = Date.now();
     const given = await give("Build it");
-    // It returned at once: the Bot's work is not waited for.
-    expect(Date.now() - started).toBeLessThan(5000);
+    // It returned while the work is not done, and no result has reached the Main.
     expect(given.number).toBe(1);
+    expect(taskState(given.taskId)?.status).toMatch(/queued|running/);
+    expect(resultsSeen).toEqual([]);
+    letBotFinish();
 
     await expect.poll(() => resultsSeen.length, { timeout: 30_000 }).toBe(1);
     expect(resultsSeen[0]).toContain("built in 3s");
@@ -339,6 +349,7 @@ describe("a Main giving a Bot a task on a real daemon", () => {
         mcp.callTool({ name: "give_bot_task", args: { botId: "default", title: `from ${who}` } }),
       );
       expect(refused.isError, who).toBe(true);
+      expect(errorText(refused), who).toMatch(/Only a Main/);
     }
     const cancelOthers = await as(otherMain.id, async (mcp) => [
       await mcp.callTool({ name: "cancel_given_bot_task", args: { taskId: mine.taskId } }),
@@ -346,7 +357,9 @@ describe("a Main giving a Bot a task on a real daemon", () => {
       await mcp.callTool({ name: "list_given_bot_tasks" }),
     ]);
     expect(cancelOthers[0]!.isError).toBe(true);
+    expect(errorText(cancelOthers[0]!)).toMatch(/of yours/);
     expect(cancelOthers[1]!.isError).toBe(true);
+    expect(errorText(cancelOthers[1]!)).toMatch(/of yours/);
     expect(cancelOthers[2]!.structuredContent).toEqual({ tasks: [] });
 
     // A Bot that looks after another project is not one the Main can give work to.
@@ -361,6 +374,7 @@ describe("a Main giving a Bot a task on a real daemon", () => {
       mcp.callTool({ name: "give_bot_task", args: { botId: docs.id, title: "x" } }),
     );
     expect(wrongProject.isError).toBe(true);
+    expect(errorText(wrongProject)).toMatch(/does not look after this project/);
 
     const states = (await client.listBotTasks()).tasks.map((task) => [task.title, task.status]);
     expect(states).toEqual([

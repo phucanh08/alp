@@ -3107,13 +3107,16 @@ export const BotTaskReplyResponseSchema = z.object({
 });
 
 /**
- * Pushed to a client that listed tasks after a change. `queues` names the Bots that changed and
+ * Pushed after a change to a client that subscribed to `bot.tasks.update` through
+ * `session.events.set_subscription` (`DaemonClient.observeBotTasks`). A client that only lists
+ * tasks gets none. `queues` names the Bots that changed and
  * `tasks` is the whole list of each of them, in queue order: replace what the client holds for
  * those Bots.
  */
 export const BotTasksUpdateMessageSchema = z.object({
   type: z.literal("bot.tasks.update"),
   payload: z.object({
+    subscriptionId: z.string().optional(),
     tasks: z.array(BotTaskSchema),
     queues: z.array(BotTaskQueueSchema),
   }),
@@ -4402,6 +4405,8 @@ export const SessionEventSubscriptionSchema = z.enum([
   "workspace_setup_progress",
   "agent.provider_subagents.update",
   "agent.background_work.update",
+  // COMPAT(botTasks): subscribe only when server_info.features.botTasks.
+  "bot.tasks.update",
   "terminal_attention_required",
   "plugin.notification",
   "status.server_info",

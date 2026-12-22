@@ -161,8 +161,8 @@ describe("BotTasksSession", () => {
     expect(last().payload.task.replies).toHaveLength(1);
   });
 
-  it("pushes the changed Bot's whole list to a client that listed, until it is disposed", async () => {
-    await send({ type: "bot.tasks.list.request", requestId: "1" });
+  it("pushes the changed Bot's whole list while an event subscription wants it, and stops after", async () => {
+    session.observe(true);
     emitted.length = 0;
     await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
     await flush();
@@ -173,6 +173,20 @@ describe("BotTasksSession", () => {
         queues: [{ botId: "default", blocked: null }],
       },
     });
+    session.observe(false);
+    emitted.length = 0;
+    await store.create({ botId: "default", title: "b", createdBy: { kind: "user" } });
+    await flush();
+    expect(emitted).toEqual([]);
+  });
+
+  it("stops pushing when the session ends, and asking twice listens once", async () => {
+    session.observe(true);
+    session.observe(true);
+    emitted.length = 0;
+    await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
+    await flush();
+    expect(emitted.filter((message) => message.type === "bot.tasks.update")).toHaveLength(1);
     session.dispose();
     emitted.length = 0;
     await store.create({ botId: "default", title: "b", createdBy: { kind: "user" } });
@@ -180,10 +194,25 @@ describe("BotTasksSession", () => {
     expect(emitted).toEqual([]);
   });
 
-  it("does not push to a client that never listed", async () => {
+  it("does not push to a client that listed but did not subscribe", async () => {
+    await send({ type: "bot.tasks.list.request", requestId: "1" });
+    emitted.length = 0;
     await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
     await flush();
     expect(emitted).toEqual([]);
+  });
+
+  it("answers a list after an update it already owes, never with older tasks", async () => {
+    session.observe(true);
+    emitted.length = 0;
+    await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
+    await send({ type: "bot.tasks.list.request", requestId: "1" });
+    await flush();
+    expect(emitted.map((message) => message.type)).toEqual([
+      "bot.tasks.update",
+      "bot.tasks.list.response",
+    ]);
+    expect((emitted[1] as { payload: { tasks: unknown[] } }).payload.tasks).toHaveLength(1);
   });
 
   describe("a request from an agent that runs the CLI", () => {

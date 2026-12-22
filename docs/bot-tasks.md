@@ -115,7 +115,21 @@ A task file that cannot be read is never overwritten. Every list and write fails
 
 ## Wire
 
-`server_info.features.botTasks` gates everything (`COMPAT(botTasks)`). Names follow [RPC namespacing](rpc-namespacing.md): `bot.tasks.list`, `bot.task.create|update|cancel|move|requeue|reply`, each a `.request`/`.response` pair, and the event `bot.tasks.update`. `move` only knows `to: "first"`. `reply` carries the client's own `replyId`; the same id sent again changes nothing, whatever the task did meanwhile. A client that listed tasks gets `bot.tasks.update` until its session ends: the whole list of each Bot that changed, in queue order, and its `queues` entry. Replace what you hold for those Bots.
+`server_info.features.botTasks` gates everything (`COMPAT(botTasks)`). Names follow [RPC namespacing](rpc-namespacing.md): `bot.tasks.list`, `bot.task.create|update|cancel|move|requeue|reply`, each a `.request`/`.response` pair, and the event `bot.tasks.update`. `move` only knows `to: "first"`. `reply` carries the client's own `replyId`; the same id sent again changes nothing, whatever the task did meanwhile. `bot.tasks.update` is an event a client subscribes to, like the other session events (`session.events.set_subscription` with `events: ["bot.tasks.update"]`, readable with `workspace.read`; a client without that right is not sent it and a client that did not subscribe is not either). Each update carries the whole list of every Bot that changed, in queue order, and its `queues` entry: replace what you hold for those Bots. The daemon listens to the task file only while some source of the session subscribes. A client that only calls `bot.tasks.list` gets no updates, and one that subscribes against a daemon without `server_info.features.botTasks` must not.
+
+The order that loses nothing: **subscribe first, then list**. A change between the two reaches you as an update, and the session sends its updates and list answers in the order it read the store, so a list answered after an update is never older than it. After a reconnect the client subscribes again by itself with a new subscription id; changes made while the connection was down are not replayed, so list again each time the subscription's `snapshot` callback runs (the first time and after every reconnect).
+
+```ts
+const observation = client.observeBotTasks(); // throws when the host has no botTasks
+observation.subscribe({
+  snapshot: () => void client.listBotTasks().then(replaceAll), // first subscribe and every reconnect
+  update: (message) => {
+    if (message.type === "bot.tasks.update") replaceBots(message.payload); // tasks + queues
+  },
+  error: () => undefined,
+});
+// later: await observation.release();
+```
 
 The CLI is `alp bot task ls|add|edit|cancel|first|retry|reply`. A task is its `#N` (with `--bot`, default `default`) or its id.
 

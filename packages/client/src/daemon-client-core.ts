@@ -4544,6 +4544,19 @@ export class DaemonClientCore {
     return this.lastServerInfoMessage?.features?.botTasks === true;
   }
 
+  /**
+   * Pushes `bot.tasks.update` (the whole task list of each Bot that changed, and its queue state;
+   * replace what you hold for those Bots) until released. It re-subscribes by itself after the
+   * connection comes back. Subscribe first, then call `listBotTasks`: a change between the two
+   * reaches you, and a list answered after an update is never older than it.
+   */
+  observeBotTasks(
+    options: { signal?: AbortSignal } = {},
+  ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
+    if (!this.supportsBotTasks()) throw new Error("Update the host to see Bot tasks.");
+    return this.observeEvents(["bot.tasks.update"], options);
+  }
+
   /** Whether the daemon applies the Main-to-Bot rules to a task added or cancelled by an agent. */
   supportsBotTaskDelegation(): boolean {
     return this.lastServerInfoMessage?.features?.botTaskDelegation === true;

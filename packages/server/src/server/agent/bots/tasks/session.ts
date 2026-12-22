@@ -28,6 +28,11 @@ type TaskResponseType =
  */
 export class BotTasksSession {
   private unsubscribe: (() => void) | null = null;
+  /**
+   * What this session sends about tasks, one at a time and in the order it read the store, so a
+   * list answered after an update is never older than it.
+   */
+  private emitting: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly options: {
@@ -95,10 +100,33 @@ export class BotTasksSession {
     return this.options.delegation;
   }
 
-  /** Stops pushing updates. Called when the client's session ends. */
+  /**
+   * Starts or stops pushing `bot.tasks.update`. The session calls it whenever the sources that ask
+   * for the event change, so the store is listened to only while someone wants it. A client that
+   * lists tasks without subscribing gets no updates.
+   */
+  observe(wanted: boolean): void {
+    const service = this.options.service;
+    if (!service) return;
+    if (!wanted) {
+      this.dispose();
+      return;
+    }
+    this.unsubscribe ??= service.store.onChange((botIds) => {
+      void this.inOrder(() => this.push(service, botIds));
+    });
+  }
+
+  /** Stops pushing updates. Called when nobody asks for them and when the session ends. */
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+  }
+
+  private inOrder(run: () => Promise<void>): Promise<void> {
+    const next = this.emitting.then(run);
+    this.emitting = next.catch(() => undefined);
+    return next;
   }
 
   private async handleList(
@@ -106,14 +134,12 @@ export class BotTasksSession {
     service: BotTaskService,
   ): Promise<void> {
     try {
-      // A client that listed tasks keeps hearing about changes until its session ends.
-      this.unsubscribe ??= service.store.onChange((botIds) => {
-        void this.push(service, botIds);
-      });
-      const { tasks, queues } = await service.list(msg.botId);
-      this.options.host.emit({
-        type: "bot.tasks.list.response",
-        payload: { requestId: msg.requestId, tasks, queues, error: null },
+      await this.inOrder(async () => {
+        const { tasks, queues } = await service.list(msg.botId);
+        this.options.host.emit({
+          type: "bot.tasks.list.response",
+          payload: { requestId: msg.requestId, tasks, queues, error: null },
+        });
       });
     } catch (error) {
       this.options.host.emit({
