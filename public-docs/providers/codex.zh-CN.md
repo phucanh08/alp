@@ -59,7 +59,7 @@ where.exe codex
 
 当 Alp 能找到并启动 `codex` 命令后，Codex 就会变为可用。
 
-## 在 Alp 终端中使用 Codex {#use-codex-in-the-paseo-terminal}
+## 在 Alp 终端中使用 Codex {#use-codex-in-the-alp-terminal}
 
 Codex 也可以在 Alp 终端中运行。在工作区中打开终端并运行 `codex`，即可获得标准的 CLI 体验。
 

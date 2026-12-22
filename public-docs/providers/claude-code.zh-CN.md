@@ -26,7 +26,7 @@ Claude Code 内置于 Alp 且默认启用。
 
 你仍然需要一个包含 Claude Code 的 Claude 套餐，套餐原有的用量限制同样适用。
 
-## 在 Alp 终端中使用 Claude Code {#use-claude-code-in-the-paseo-terminal}
+## 在 Alp 终端中使用 Claude Code {#use-claude-code-in-the-alp-terminal}
 
 Claude Code 也可以在 Alp 终端中运行。在工作区中打开终端并运行 `claude`，即可获得标准的 CLI 体验。
 
