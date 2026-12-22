@@ -107,6 +107,7 @@ export {
 } from "./notification-preferences.js";
 import { z } from "zod";
 import { BotAutonomyGrantSchema } from "./bot-autonomy.js";
+import { BotProfileSchema } from "./bots.js";
 import { defineSyncCollectionSchemas } from "./sync/schemas.js";
 import { TerminalActivitySchema } from "./terminal-activity.js";
 import { CLIENT_CAPS } from "./client-capabilities.js";
@@ -1334,6 +1335,42 @@ export const BotAutonomyGrantCreateRequestSchema = z.object({
 export const BotAutonomyGrantRevokeRequestSchema = z.object({
   type: z.literal("bot.autonomy.grant.revoke.request"),
   grantId: z.string(),
+  requestId: z.string(),
+});
+
+export const BotProfilesListRequestSchema = z.object({
+  type: z.literal("bot.profiles.list.request"),
+  requestId: z.string(),
+});
+
+export const BotProfileCreateRequestSchema = z.object({
+  type: z.literal("bot.profile.create.request"),
+  name: z.string(),
+  // One emoji; omitted or null leaves the icon unset.
+  icon: z.string().nullable().optional(),
+  specialty: z.string().optional(),
+  provider: z.string().nullable().optional(),
+  model: z.string().nullable().optional(),
+  projects: z.array(z.string()).optional(),
+  requestId: z.string(),
+});
+
+export const BotProfileUpdateRequestSchema = z.object({
+  type: z.literal("bot.profile.update.request"),
+  id: z.string(),
+  // Omitted fields stay as they are; a null icon, provider or model clears it.
+  name: z.string().optional(),
+  icon: z.string().nullable().optional(),
+  specialty: z.string().optional(),
+  provider: z.string().nullable().optional(),
+  model: z.string().nullable().optional(),
+  projects: z.array(z.string()).optional(),
+  requestId: z.string(),
+});
+
+export const BotProfileDeleteRequestSchema = z.object({
+  type: z.literal("bot.profile.delete.request"),
+  id: z.string(),
   requestId: z.string(),
 });
 
@@ -2934,6 +2971,42 @@ export const BotAutonomyGrantRevokeResponseSchema = z.object({
   }),
 });
 
+export const BotProfilesListResponseSchema = z.object({
+  type: z.literal("bot.profiles.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    bots: z.array(BotProfileSchema),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotProfileCreateResponseSchema = z.object({
+  type: z.literal("bot.profile.create.response"),
+  payload: z.object({
+    requestId: z.string(),
+    bot: BotProfileSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotProfileUpdateResponseSchema = z.object({
+  type: z.literal("bot.profile.update.response"),
+  payload: z.object({
+    requestId: z.string(),
+    bot: BotProfileSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotProfileDeleteResponseSchema = z.object({
+  type: z.literal("bot.profile.delete.response"),
+  payload: z.object({
+    requestId: z.string(),
+    deleted: z.boolean(),
+    error: z.string().nullable(),
+  }),
+});
+
 export const WorkspacePinSetResponsePayloadSchema = z.object({
   requestId: z.string(),
   workspaceId: z.string(),
@@ -4321,6 +4394,10 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   BotAutonomyGrantsListRequestSchema,
   BotAutonomyGrantCreateRequestSchema,
   BotAutonomyGrantRevokeRequestSchema,
+  BotProfilesListRequestSchema,
+  BotProfileCreateRequestSchema,
+  BotProfileUpdateRequestSchema,
+  BotProfileDeleteRequestSchema,
   WorkspaceBaseBranchSetRequestSchema,
   WorkspaceLabelListRequestSchema,
   WorkspaceLabelAssignmentSetRequestSchema,
@@ -4927,6 +5004,9 @@ export const ServerInfoStatusPayloadSchema = z
         workspacePinning: z.boolean().optional(),
         // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
         botAutonomy: z.boolean().optional(),
+        // COMPAT(bots): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        // The daemon keeps one profile per Bot (`bot.profiles.*`), the first being `default`.
+        bots: z.boolean().optional(),
         // COMPAT(botProjectMemory): added in v0.20.0, remove gate after the next stable release.
         // The Bot's memory lives in `.alp/memory` of its directory when the Bot is tagged for it.
         botProjectMemory: z.boolean().optional(),
@@ -9046,6 +9126,10 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   BotAutonomyGrantsListResponseSchema,
   BotAutonomyGrantCreateResponseSchema,
   BotAutonomyGrantRevokeResponseSchema,
+  BotProfilesListResponseSchema,
+  BotProfileCreateResponseSchema,
+  BotProfileUpdateResponseSchema,
+  BotProfileDeleteResponseSchema,
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceRecoveryInspectResponseSchema,
   WorkspaceRecoveryRestoreResponseSchema,
@@ -9280,6 +9364,10 @@ export type WorkspaceTitleSetResponsePayload = z.infer<
 export type BotAutonomyGrantsListResponse = z.infer<typeof BotAutonomyGrantsListResponseSchema>;
 export type BotAutonomyGrantCreateResponse = z.infer<typeof BotAutonomyGrantCreateResponseSchema>;
 export type BotAutonomyGrantRevokeResponse = z.infer<typeof BotAutonomyGrantRevokeResponseSchema>;
+export type BotProfilesListResponse = z.infer<typeof BotProfilesListResponseSchema>;
+export type BotProfileCreateResponse = z.infer<typeof BotProfileCreateResponseSchema>;
+export type BotProfileUpdateResponse = z.infer<typeof BotProfileUpdateResponseSchema>;
+export type BotProfileDeleteResponse = z.infer<typeof BotProfileDeleteResponseSchema>;
 export type WorkspacePinSetResponse = z.infer<typeof WorkspacePinSetResponseSchema>;
 export type WorkspacePinSetResponsePayload = z.infer<typeof WorkspacePinSetResponsePayloadSchema>;
 export type WorkspaceRecoveryState = z.infer<typeof WorkspaceRecoveryStateSchema>;

@@ -219,6 +219,29 @@ describe("SessionAuthorization", () => {
     expect(reader.allowsInbound(inboundMessage("bot.autonomy.grant.create.request"))).toBe(false);
   });
 
+  test("only access.manage can create, update or delete a Bot profile; daemon.read can list", () => {
+    for (const type of [
+      "bot.profile.create.request",
+      "bot.profile.update.request",
+      "bot.profile.delete.request",
+    ] as const) {
+      expect(
+        new SessionAuthorization([
+          "workspace.write",
+          "workspace.manage",
+          "daemon.manage",
+          "daemon.read",
+        ]).allowsInbound(inboundMessage(type)),
+      ).toBe(false);
+      expect(new SessionAuthorization(["access.manage"]).allowsInbound(inboundMessage(type))).toBe(
+        true,
+      );
+    }
+    const reader = new SessionAuthorization(["daemon.read"]);
+    expect(reader.allowsInbound(inboundMessage("bot.profiles.list.request"))).toBe(true);
+    expect(reader.allowsInbound(inboundMessage("bot.profile.create.request"))).toBe(false);
+  });
+
   test("assertPermissionsWithinCeiling permits subsets and rejects permissions outside the ceiling", () => {
     expect(() =>
       assertPermissionsWithinCeiling(["workspace.read"], ["access.manage", "workspace.read"]),

@@ -24,6 +24,8 @@ import { loadAgentHistory } from "./agent/agent-loading.js";
 import { createToolHosts } from "./agent/host-operations/index.js";
 import { createBotAutonomy } from "./agent/bot-autonomy/wiring.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
+import { createBotProfiles } from "./agent/bots/wiring.js";
+import type { BotProfileService } from "./agent/bots/service.js";
 import type { AlpMcpServer } from "./mcp-server/index.js";
 import { DaemonLinkEndpoint, VirtualHostSocket } from "./connected-hosts/index.js";
 import { ConnectedHosts } from "./connected-hosts/index.js";
@@ -820,6 +822,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly alpHome: string;
   private readonly connectedHosts: ConnectedHosts;
   private readonly botAutonomyStore: BotAutonomyStore;
+  private readonly botProfileService: BotProfileService;
   private readonly connectedClientsNotifier = createConnectedClientsNotifier();
 
   toolHosts(permissions: readonly DaemonPermission[]) {
@@ -1150,6 +1153,13 @@ export class VoiceAssistantWebSocketServer {
       hosts: () => this.toolHosts(OWNER_PERMISSIONS),
       logger: this.logger,
     }).store;
+    this.botProfileService = createBotProfiles({
+      alpHome,
+      agentManager,
+      agentStorage,
+      autonomyStore: this.botAutonomyStore,
+      logger: this.logger,
+    });
     this.passwordStore = this.resolvePasswordStore(auth, daemonConfigStore);
     this.daemonConfigStore = daemonConfigStore;
     this.unsubscribePasswordChange = this.bindPasswordReloadListener();
@@ -2188,6 +2198,7 @@ export class VoiceAssistantWebSocketServer {
       directorySync: this.directorySync,
       scheduleService: this.scheduleService,
       botAutonomyStore: this.botAutonomyStore,
+      botProfileService: this.botProfileService,
       checkoutDiffManager: this.checkoutDiffManager,
       github: this.github,
       workspaceGitService: this.workspaceGitService,
@@ -2839,6 +2850,8 @@ export class VoiceAssistantWebSocketServer {
         workspacePinning: true,
         // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
         botAutonomy: true,
+        // COMPAT(bots): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        bots: true,
         botProjectMemory: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,

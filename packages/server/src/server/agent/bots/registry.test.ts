@@ -1,0 +1,97 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import pino from "pino";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { BotRegistry, BotRegistryCorruptError, type BotRecord } from "./registry.js";
+
+const logger = pino({ level: "silent" });
+
+describe("BotRegistry", () => {
+  let alpHome: string;
+  let home: string;
+  let defaultDirectory: string | null;
+
+  const registry = () =>
+    new BotRegistry({
+      alpHome,
+      homeDir: () => home,
+      findDefaultDirectory: async () => defaultDirectory,
+      logger,
+    });
+  const filePath = () => join(alpHome, "bots", "bots.json");
+  const extra: BotRecord = {
+    id: "devops",
+    specialty: "deploys",
+    provider: "claude",
+    model: null,
+    projects: [],
+    directory: "/x/alp-bots/devops",
+  };
+
+  beforeEach(() => {
+    alpHome = createTempDirSync("bots-registry-home-", { cleanup: "manual" });
+    home = createTempDirSync("bots-registry-user-", { cleanup: "manual" });
+    defaultDirectory = null;
+  });
+  afterEach(() => {
+    removeTempDirSync(alpHome);
+    removeTempDirSync(home);
+  });
+
+  it("builds the default Bot from the existing Bot's directory without touching the disk", async () => {
+    defaultDirectory = join(home, "somewhere", "alp-bot");
+    const bots = await registry().list();
+    expect(bots).toEqual([
+      {
+        id: "default",
+        specialty: "",
+        provider: null,
+        model: null,
+        projects: [],
+        directory: defaultDirectory,
+      },
+    ]);
+    expect(existsSync(join(alpHome, "bots"))).toBe(false);
+    expect(readdirSync(home)).toEqual([]);
+  });
+
+  it("falls back to ~/alp-bot when no Bot agent is alive", async () => {
+    expect((await registry().list())[0]?.directory).toBe(join(home, "alp-bot"));
+  });
+
+  it("saves the derived default with the first change, and a new instance reads it back", async () => {
+    defaultDirectory = join(home, "old-place");
+    await registry().mutate((bots) => ({ bots: [...bots, extra], result: null }));
+    defaultDirectory = join(home, "a-newer-agent-elsewhere");
+    const reopened = await registry().list();
+    expect(reopened.map((bot) => bot.id)).toEqual(["default", "devops"]);
+    // The saved path wins over what the agents say today.
+    expect(reopened[0]?.directory).toBe(join(home, "old-place"));
+  });
+
+  it("refuses a broken file without changing it", async () => {
+    mkdirSync(join(alpHome, "bots"));
+    for (const broken of [
+      "{ not json",
+      JSON.stringify({ version: 2, bots: [] }),
+      JSON.stringify({ version: 1, bots: [{ ...extra }] }),
+      JSON.stringify({
+        version: 1,
+        bots: [
+          { ...extra, id: "default" },
+          { ...extra, id: "default" },
+        ],
+      }),
+      JSON.stringify({ version: 1, bots: [{ ...extra, id: "default", directory: "" }] }),
+    ]) {
+      writeFileSync(filePath(), broken);
+      await expect(registry().list()).rejects.toBeInstanceOf(BotRegistryCorruptError);
+      await expect(
+        registry().mutate((bots) => ({ bots: [...bots, extra], result: null })),
+      ).rejects.toThrow(/will not overwrite/);
+      expect(readFileSync(filePath(), "utf8")).toBe(broken);
+    }
+  });
+});

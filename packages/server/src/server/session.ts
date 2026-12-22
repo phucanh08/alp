@@ -2,6 +2,8 @@ import { findCheckoutMatchingWorkspace } from "./session/workspace-checkout/inde
 import { DiffSession } from "./diff/index.js";
 import { BotAutonomySession } from "./agent/bot-autonomy/session.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
+import { BotProfilesSession } from "./agent/bots/session.js";
+import type { BotProfileService } from "./agent/bots/service.js";
 import {
   commandListing,
   expandSlashCommand,
@@ -638,6 +640,7 @@ export interface SessionOptions {
   filesystem?: SessionFileSystem;
   scheduleService: ScheduleService;
   botAutonomyStore?: BotAutonomyStore;
+  botProfileService?: BotProfileService;
   checkoutDiffManager: CheckoutDiffManager;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
@@ -953,6 +956,7 @@ export class Session {
   private readonly createNetworkTunnelTicket: SessionOptions["createNetworkTunnelTicket"];
   private readonly clientId: string;
   private readonly botAutonomySession: BotAutonomySession;
+  private readonly botProfilesSession: BotProfilesSession;
   private readonly authorization: SessionAuthorization;
   private appVersion: string | null;
   private clientCapabilities: ReadonlySet<ClientCapability>;
@@ -1116,6 +1120,7 @@ export class Session {
       filesystem,
       scheduleService,
       botAutonomyStore,
+      botProfileService,
       checkoutDiffManager,
       github,
       renameCurrentBranch,
@@ -1434,7 +1439,13 @@ export class Session {
     this.botAutonomySession = new BotAutonomySession({
       host: { emit: (msg) => this.emit(msg) },
       store: botAutonomyStore,
+      bots: botProfileService,
       localServerId: serverId ?? "self",
+      clientId,
+    });
+    this.botProfilesSession = new BotProfilesSession({
+      host: { emit: (msg) => this.emit(msg) },
+      service: botProfileService,
       clientId,
     });
     this.providerCatalogSession = new ProviderCatalogSession({
@@ -3441,6 +3452,7 @@ export class Session {
       this.dispatchTerminalMessage(msg) ??
       this.dispatchScheduleMessage(msg) ??
       this.botAutonomySession.dispatch(msg) ??
+      this.botProfilesSession.dispatch(msg) ??
       this.speechModelsSession.dispatch(msg)
     );
   }

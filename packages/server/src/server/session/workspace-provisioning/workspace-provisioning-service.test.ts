@@ -25,6 +25,7 @@ import {
   createPersistedWorkspaceRecord,
   type WorkspaceRegistry,
 } from "../../workspace-registry.js";
+import { resolveProjectMemoryLocation } from "../../project-memory/project-memory.js";
 import { checkoutLiteFromGitSnapshot } from "../../workspace-registry-model.js";
 import type { CreateAlpWorktreeWorkflowResult } from "../../worktree-session.js";
 import {
@@ -746,6 +747,31 @@ test("resolveOrCreateWorkspaceIdForCreateAgent creates a titled workspace when n
   const created = await workspaceRegistry.get(id);
   expect(created?.cwd).toBe(dir);
   expect(created?.title).toBe("My Title");
+});
+
+test("an agent created in a new Bot's directory gets a project, so its memory is that directory's .alp/memory", async () => {
+  // `alp bot add` only makes ~/alp-bots/<id>; the first agent started there registers the project.
+  const botDirectory = path.join(tmpDir, "alp-bots", "devops");
+  mkdirSync(botDirectory, { recursive: true });
+
+  const workspaceId = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+  });
+
+  const location = await resolveProjectMemoryLocation({
+    workspaceId,
+    labels: undefined,
+    enabledByDefault: false,
+    workspaces: workspaceRegistry,
+    projects: projectRegistry,
+    alwaysOn: true,
+  });
+  expect(location).toMatchObject({
+    rootPath: botDirectory,
+    dir: path.join(botDirectory, ".alp", "memory"),
+  });
 });
 
 test("createWorkspaceForDirectory always mints a fresh workspace even when one already occupies the cwd", async () => {

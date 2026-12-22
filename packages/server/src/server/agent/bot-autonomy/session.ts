@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 
+import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
 
 import { isPathWithin, normalizeRemotePath, resolveLocalPath } from "./scope.js";
@@ -48,6 +49,8 @@ export class BotAutonomySession {
       host: BotAutonomySessionHost;
       /** Absent on a daemon that does not store grants; every request is then ignored. */
       store: BotAutonomyStore | undefined;
+      /** Tells whether a Bot id belongs to a Bot this daemon knows; a grant needs one. */
+      bots?: { has(botId: string): Promise<boolean> };
       localServerId: string;
       clientId: string;
     },
@@ -94,6 +97,10 @@ export class BotAutonomySession {
     store: BotAutonomyStore,
   ): Promise<void> {
     try {
+      const botId = msg.botId ?? DEFAULT_BOT_ID;
+      if (this.options.bots && !(await this.options.bots.has(botId))) {
+        throw new Error(`No Bot with id "${botId}"`);
+      }
       const directory = await validateDirectory({
         directory: msg.directory,
         local: msg.serverId === this.options.localServerId,

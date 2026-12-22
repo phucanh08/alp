@@ -73,6 +73,11 @@ $ALP_HOME/
 ├── plugins/
 │   ├── sources.json                      # Managed kind and Git acquisition remote
 │   └── {pluginId}/{uuid}/                # Git checkout or npm package/lockfile/dependency tree
+├── bots/
+│   └── bots.json                        # Bot profiles; absent until the first change (see section 7)
+├── bot-autonomy/
+│   ├── grants.json                      # Active autonomy grants, keyed by Bot id
+│   └── audit.jsonl                      # Append-only history of grants and auto-approved calls
 ├── usage-limit-resumes.json             # Agents that continue when their usage limit resets
 └── push-tokens.json                     # Expo push notification tokens
 ```
@@ -640,7 +645,35 @@ Simple set of Expo push notification tokens. Loaded with permissive parsing (fil
 
 ---
 
-## 7. Daemon meta files
+## 7. Bot profiles
+
+**Path:** `$ALP_HOME/bots/bots.json`. Code: `packages/server/src/server/agent/bots/`. Wire shape: `packages/protocol/src/bots.ts`.
+
+```json
+{
+  "version": 1,
+  "bots": [
+    {
+      "id": "default",
+      "specialty": "",
+      "provider": null,
+      "model": null,
+      "projects": [],
+      "directory": "/home/u/alp-bot"
+    }
+  ]
+}
+```
+
+- **The array is the order.** `default` is always in it and cannot be removed. Ids are unique and match `BOT_ID_PATTERN`.
+- **No file means one Bot.** Until the first add or profile edit the registry is built in memory from the oldest live agent tagged `personal-assistant` (its `cwd`), else `~/alp-bot`. Listing never writes. The first write saves that derived `default` entry with the new Bot, so the old Bot keeps its directory.
+- **Name and icon are not here.** They are the `- Name:` and `- Icon:` lines of the Bot's `.alp/memory/MEMORY.md`; the file the app and the Bot edit stays the only copy.
+- **A broken file is never overwritten.** An unreadable or invalid file fails every list and write with an error naming the path, until the user fixes or removes it.
+- **`projects`** are real paths on this host, checked when set. A Bot's directory is `~/alp-bots/<id>` for a new Bot and never changes with its name. Removing a Bot leaves its directory and memory on disk, and its name is not reused.
+
+---
+
+## 8. Daemon meta files
 
 These small files are not validated as full Zod schemas but are persisted under `$ALP_HOME` for daemon identity and runtime coordination.
 

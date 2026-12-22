@@ -1,10 +1,19 @@
 import type { AgentLaunchContext } from "./agent-sdk-types.js";
 import type { ToolPolicy } from "@alp/protocol/agent-types";
+import { BOT_ID_PATTERN } from "@alp/protocol/bots";
+import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import { ALP_MCP_SERVER_NAME } from "./runtime-mcp-config.js";
 
 /** Metadata the app puts on the Bot agent (`packages/app/src/bot/bot-agent.ts`). */
 export const BOT_METADATA_KEY = "alp.bot";
+/** The first Bot, the one every app before several Bots created. Its id is always `default`. */
 export const BOT_METADATA_VALUE = "personal-assistant";
+/**
+ * Every other Bot. An app from before several Bots only looks for `personal-assistant`, so it
+ * never takes one of these for its own Bot. The Bot's id rides in `alp.bot-id`.
+ */
+export const BOT_SPECIALIST_METADATA_VALUE = "specialist";
+export const BOT_ID_METADATA_KEY = "alp.bot-id";
 
 /**
  * The Alp tools the Bot runs without asking: the read-only ones it uses to look up the user's
@@ -47,12 +56,34 @@ export const BOT_PROJECT_MEMORY_TOOLS: readonly string[] = [
   "read_project_skill",
 ];
 
+/**
+ * True for the default Bot and for a specialist, whether or not the specialist names a valid id.
+ * Every limit on the Bot (read tools, mode ceiling, schedule ceiling, no parent) hangs on this, so
+ * a specialist with a missing or broken id still gets the limits and none of the grants.
+ */
 export function isBotAgentMetadata(metadata: Record<string, unknown> | undefined): boolean {
-  return metadata?.[BOT_METADATA_KEY] === BOT_METADATA_VALUE;
+  const kind = metadata?.[BOT_METADATA_KEY];
+  return kind === BOT_METADATA_VALUE || kind === BOT_SPECIALIST_METADATA_VALUE;
 }
 
-/** A Bot whose memory is the project memory of its own directory. */
+/**
+ * The Bot's id. `personal-assistant` is always the default Bot, whatever else the metadata says.
+ * A specialist is only a Bot with a valid `alp.bot-id`; without one there is no id and no grant.
+ */
+export function botIdOf(metadata: Record<string, unknown> | undefined): string | null {
+  const kind = metadata?.[BOT_METADATA_KEY];
+  if (kind === BOT_METADATA_VALUE) return DEFAULT_BOT_ID;
+  if (kind !== BOT_SPECIALIST_METADATA_VALUE) return null;
+  const id = metadata?.[BOT_ID_METADATA_KEY];
+  return typeof id === "string" && id !== DEFAULT_BOT_ID && BOT_ID_PATTERN.test(id) ? id : null;
+}
+
+/**
+ * A Bot whose memory is the project memory of its own directory. A specialist has no older layout,
+ * so it always is; the default Bot is only when its app tagged it.
+ */
 export function usesBotProjectMemory(metadata: Record<string, unknown> | undefined): boolean {
+  if (metadata?.[BOT_METADATA_KEY] === BOT_SPECIALIST_METADATA_VALUE) return true;
   return (
     isBotAgentMetadata(metadata) && metadata?.[BOT_MEMORY_LAYOUT_KEY] === BOT_MEMORY_LAYOUT_PROJECT
   );

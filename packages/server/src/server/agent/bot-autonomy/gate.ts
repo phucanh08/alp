@@ -1,8 +1,7 @@
-import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import { getParentAddressFromLabels } from "@alp/protocol/agent-labels";
 import type { Logger } from "pino";
 
-import { BOT_METADATA_KEY, isBotAgentMetadata } from "../bot-tool-policy.js";
+import { botIdOf, isBotAgentMetadata } from "../bot-tool-policy.js";
 import type { AgentPermissionRequest } from "../agent-sdk-types.js";
 import { decideBotCall, type AutonomyResolvers } from "./policy.js";
 import type { BotAutonomyStore } from "./store.js";
@@ -24,12 +23,6 @@ export interface BotCandidate {
 }
 
 export type PermissionAutoApproval = { approve: true } | { approve: false };
-
-/** The Bot's id: `alp.bot-id` when a future multi-Bot setup sets it, the single default today. */
-export function botIdOf(metadata: Record<string, unknown> | undefined): string {
-  const value = metadata?.[`${BOT_METADATA_KEY}-id`];
-  return typeof value === "string" && value.length > 0 ? value : DEFAULT_BOT_ID;
-}
 
 /**
  * Decides whether a permission request raised by the Bot is covered by an active grant. Runs in the
@@ -57,7 +50,9 @@ export class BotAutonomyGate {
       return { approve: false };
     }
     if (request.kind !== "tool") return { approve: false };
+    // A specialist with no valid id has no grants to look up.
     const botId = botIdOf(bot.metadata);
+    if (botId === null) return { approve: false };
     try {
       const grants = await this.deps.store.list(botId);
       const decision = await withTimeout(

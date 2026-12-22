@@ -5,6 +5,7 @@ import {
   type DiffState,
 } from "./diff/index.js";
 import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
+import type { BotProfile } from "@alp/protocol/bots";
 import {
   FrameTransport,
   FrameTransportProtocolError,
@@ -4472,6 +4473,70 @@ export class DaemonClientCore {
       });
     if (payload.error) throw new Error(payload.error);
     return payload.revoked;
+  }
+
+  supportsBots(): boolean {
+    return this.lastServerInfoMessage?.features?.bots === true;
+  }
+
+  async listBots(options?: { requestId?: string }): Promise<BotProfile[]> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.profiles.list.response">(
+      {
+        requestId: options?.requestId,
+        message: { type: "bot.profiles.list.request" },
+      },
+    );
+    if (payload.error) throw new Error(payload.error);
+    return payload.bots;
+  }
+
+  async createBot(options: {
+    name: string;
+    /** One emoji; omit to leave it unset, null to record that it was skipped. */
+    icon?: string | null;
+    specialty?: string;
+    provider?: string | null;
+    model?: string | null;
+    projects?: string[];
+    requestId?: string;
+  }): Promise<BotProfile> {
+    const { requestId, ...fields } = options;
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.profile.create.response">({
+        requestId,
+        message: { type: "bot.profile.create.request", ...fields },
+      });
+    if (!payload.bot) throw new Error(payload.error ?? "Creating the Bot failed");
+    return payload.bot;
+  }
+
+  async updateBot(options: {
+    id: string;
+    name?: string;
+    icon?: string | null;
+    specialty?: string;
+    provider?: string | null;
+    model?: string | null;
+    projects?: string[];
+    requestId?: string;
+  }): Promise<BotProfile> {
+    const { requestId, ...fields } = options;
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.profile.update.response">({
+        requestId,
+        message: { type: "bot.profile.update.request", ...fields },
+      });
+    if (!payload.bot) throw new Error(payload.error ?? "Updating the Bot failed");
+    return payload.bot;
+  }
+
+  async deleteBot(id: string, requestId?: string): Promise<void> {
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.profile.delete.response">({
+        requestId,
+        message: { type: "bot.profile.delete.request", id },
+      });
+    if (!payload.deleted) throw new Error(payload.error ?? "Removing the Bot failed");
   }
 
   async setWorkspaceBaseBranch(options: {

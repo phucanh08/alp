@@ -352,6 +352,24 @@ describe("project memory launch prompts", () => {
     ).resolves.toBeNull();
   });
 
+  test("a specialist Bot always uses project memory and never moves a root file in", async () => {
+    await fs.writeFile(path.join(rootPath, "MEMORY.md"), "# Not mine\n\n- Name: Stray\n");
+    await writeProjectMemoryIndex(location, "# Bot memory\n\n- Name: Ops\n");
+    const launchPrompts = createProjectMemoryLaunchPrompts({ ...registries({ rootPath }), logger });
+    const contribution = await launchPrompts({
+      labels: undefined,
+      workspaceId: "ws-utracode-off",
+      purpose: "interactive",
+      // No `alp.bot.memory` tag: a specialist has no older layout to opt into.
+      metadata: { "alp.bot": "specialist", "alp.bot-id": "ops" },
+    });
+    expect(contribution?.prompts[0]).toContain("- Name: Ops");
+    expect(contribution?.prompts[0]).not.toContain("Stray");
+    expect(await readProjectMemoryFile(location, "MEMORY.md")).toBe(
+      "# Bot memory\n\n- Name: Ops\n",
+    );
+  });
+
   test("a Bot tagged for project memory moves its old files in once, and keeps them on disk", async () => {
     await fs.writeFile(
       path.join(rootPath, "MEMORY.md"),

@@ -167,4 +167,24 @@ export class BotAutonomyStore {
     });
     return removed;
   }
+
+  /** Revokes every grant a Bot holds, as when the Bot is removed. Returns how many it dropped. */
+  async revokeAllForBot(botId: string, revokedBy: string): Promise<number> {
+    return this.serialize(async () => {
+      const all = await this.readAll();
+      const mine = all.filter((g) => g.botId === botId);
+      if (mine.length === 0) return 0;
+      for (const grant of mine) {
+        await this.appendAudit({
+          event: "grant.revoked",
+          botId,
+          initiator: revokedBy,
+          grantId: grant.id,
+          detail: { serverId: grant.serverId, directory: grant.directory, reason: "bot removed" },
+        });
+      }
+      await this.writeAll(all.filter((g) => g.botId !== botId && this.isActive(g)));
+      return mine.length;
+    });
+  }
 }

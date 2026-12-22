@@ -108,4 +108,33 @@ describe("BotAutonomySession", () => {
     ).toBe(true);
     expect(await store.list()).toEqual([]);
   });
+
+  it("refuses a grant for a Bot the daemon does not know", async () => {
+    const known = new BotAutonomySession({
+      host: { emit: (message) => sent.push(message) },
+      store,
+      bots: { has: async (botId) => botId === "default" || botId === "devops" },
+      localServerId: "srv_local",
+      clientId: "app-1",
+    });
+    const createFor = (botId?: string) =>
+      known.dispatch({
+        type: "bot.autonomy.grant.create.request",
+        requestId: "r",
+        serverId: "srv_local",
+        directory: project,
+        ...(botId ? { botId } : {}),
+      } as never);
+    await createFor("ghost");
+    const refused = sent.at(-1) as Extract<
+      SessionOutboundMessage,
+      { type: "bot.autonomy.grant.create.response" }
+    >;
+    expect(refused.payload).toMatchObject({ grant: null, error: 'No Bot with id "ghost"' });
+    expect(await store.list("ghost")).toEqual([]);
+    await createFor("devops");
+    await createFor();
+    expect((await store.list("devops")).length).toBe(1);
+    expect((await store.list("default")).length).toBe(1);
+  });
 });
