@@ -293,6 +293,9 @@ describe("alp bot task", () => {
         code: "BOT_TASKS_UNSUPPORTED",
       });
       expect(hasRun()).toBe(false);
+      // Not even a lookup of the caller or of the task number happens first.
+      expect(client.fetchAgent).not.toHaveBeenCalled();
+      expect(client.listBotTasks).not.toHaveBeenCalled();
     });
 
     it("still lists, as before", async () => {

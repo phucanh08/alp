@@ -4065,7 +4065,7 @@ export class Session {
         // A source that cannot own subscriptions (a legacy client) never gets the task list pushed,
         // even when it asks: it would reach an app that does not know the message.
         const events = msg.events.filter(
-          (event) => event !== "bot.tasks.update" || !source || this.delivery.isModern(source),
+          (event) => event !== "bot.tasks.update" || this.delivery.isModern(owner.source),
         );
         this.eventSubscriptions.set(owner.id, {
           owner,

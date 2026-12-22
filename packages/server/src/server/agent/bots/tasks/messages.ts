@@ -76,7 +76,7 @@ export function buildTaskMessage(task: StoredBotTask): string {
     `Task #${task.number} (task id ${task.id}), attempt ${task.attempts}.`,
     authorLine(task),
     "",
-    `Title: ${fromAgent ? task.title.replace(/\s+/gu, " ") : task.title}`,
+    `Title: ${fromAgent ? task.title.replace(/[\s\u0085]+/gu, " ") : task.title}`,
   ];
   if (task.description) {
     lines.push(
