@@ -29,6 +29,7 @@ describe("BotTaskService", () => {
       dispatcher: {
         poke: () => undefined,
         stopWork,
+        onBlockedChange: () => () => undefined,
         blockedOf: async (botId) => (agents.get(botId) ? null : "no_agent"),
       },
       runtime: { withdraw },

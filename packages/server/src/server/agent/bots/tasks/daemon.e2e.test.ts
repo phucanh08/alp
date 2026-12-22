@@ -54,6 +54,7 @@ describe("Bot tasks on a real daemon", () => {
   let providersAvailable: boolean;
   /** While set, creating a provider session never finishes: the daemon stops in the middle of it. */
   let hangCreate: boolean;
+  let createHold: Promise<void>;
   let createsStarted: number;
   /** Every config an agent was started with, in order. */
   let started: AgentSessionConfig[];
@@ -77,13 +78,15 @@ describe("Bot tasks on a real daemon", () => {
   const clients = () => {
     const built = createTestAgentClients({
       supportsMcpServers: true,
+      // A real provider ends an interrupted turn as `turn_canceled`.
+      interruptEndsCanceled: true,
       onInterrupt: () => {
         interrupts += 1;
         releaseHold?.();
       },
       beforeCreateSession: async () => {
         createsStarted += 1;
-        if (hangCreate) await new Promise<void>(() => undefined);
+        if (hangCreate) await createHold;
       },
       // Claude lists `acceptEdits`, the mode a Bot starts in; the plain test set does not.
       modes: [
@@ -162,6 +165,7 @@ describe("Bot tasks on a real daemon", () => {
     process.env.HOME = fakeHome;
     providersAvailable = true;
     hangCreate = false;
+    createHold = new Promise<void>(() => undefined);
     createsStarted = 0;
     started = [];
     homeRoot = null;
@@ -380,7 +384,7 @@ describe("Bot tasks on a real daemon", () => {
   test("a Bot that was never opened gets its agent from the daemon, which does the task", async () => {
     behave = reportDone;
     await startDaemon();
-    const bot = await client.createBot({ name: "Dee", specialty: "deploys" });
+    const bot = await client.createBot({ name: "Dee", specialty: "deploys", provider: "claude" });
     expect(bot.directory).toBe(path.join(fakeHome, "alp-bots", "dee"));
     expect(await liveAgents("dee")).toEqual([]);
 
@@ -423,7 +427,7 @@ describe("Bot tasks on a real daemon", () => {
       await reportDone(text, bot);
     };
     await startDaemon();
-    await client.createBot({ name: "Dee" });
+    await client.createBot({ name: "Dee", provider: "claude" });
     await client.createBotTask({ botId: "dee", title: "long" });
     await expect.poll(() => releaseHold !== null, { timeout: 30_000 }).toBe(true);
     const [first] = await liveAgents("dee");
@@ -447,7 +451,7 @@ describe("Bot tasks on a real daemon", () => {
   test("two tasks at once, and a chat opened by the app at the same moment, make one agent", async () => {
     behave = reportDone;
     await startDaemon();
-    const bot = await client.createBot({ name: "Dee" });
+    const bot = await client.createBot({ name: "Dee", provider: "claude" });
     const appCreate = client
       .createAgent({
         provider: "claude",
@@ -482,7 +486,7 @@ describe("Bot tasks on a real daemon", () => {
 
   test("a client that creates a second agent for a Bot is told the Bot already has one", async () => {
     await startDaemon();
-    const bot = await client.createBot({ name: "Dee" });
+    const bot = await client.createBot({ name: "Dee", provider: "claude" });
     const create = () =>
       client.createAgent({
         provider: "claude",
@@ -507,7 +511,7 @@ describe("Bot tasks on a real daemon", () => {
   test("a restart with the task waiting for its agent leaves one agent and the task still runs", async () => {
     behave = async () => undefined; // the first agent never reports
     await startDaemon();
-    await client.createBot({ name: "Dee" });
+    await client.createBot({ name: "Dee", provider: "claude" });
     await client.createBotTask({ botId: "dee", title: "long" });
     await expect.poll(() => prompts.length, { timeout: 30_000 }).toBe(1);
     const [before] = await liveAgents("dee");
@@ -530,7 +534,7 @@ describe("Bot tasks on a real daemon", () => {
     behave = reportDone;
     hangCreate = true;
     await startDaemon();
-    await client.createBot({ name: "Dee" });
+    await client.createBot({ name: "Dee", provider: "claude" });
     await client.createBotTask({ botId: "dee", title: "later" });
     await expect.poll(() => createsStarted, { timeout: 30_000 }).toBe(1);
     expect((await client.listBotTasks({ botId: "dee" })).queues[0]?.blocked).toBe("opening");
@@ -545,19 +549,22 @@ describe("Bot tasks on a real daemon", () => {
     expect(await liveAgents("dee")).toHaveLength(1);
   }, 120_000);
 
-  test("with no provider ready the task waits with a reason, and runs when one is", async () => {
+  test("with its provider not ready the task waits with a reason, and runs when it is", async () => {
     providersAvailable = false;
     behave = reportDone;
     await startDaemon();
-    await client.createBot({ name: "Dee" });
+    await client.createBot({ name: "Dee", provider: "claude" });
     await client.createBotTask({ botId: "dee", title: "later" });
     await expect
       .poll(async () => (await client.listBotTasks({ botId: "dee" })).queues[0]?.blocked, {
         timeout: 30_000,
       })
-      .toBe("no_ready_provider");
+      .toBe("provider_not_ready");
+    // It stays so: nothing opens, and the task is not failed.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
     expect((await statusOf("dee", "later"))?.status).toBe("queued");
     expect(await liveAgents("dee")).toEqual([]);
+    expect(createsStarted).toBe(0);
 
     providersAvailable = true;
     await client.refreshProvidersSnapshot();
@@ -566,6 +573,24 @@ describe("Bot tasks on a real daemon", () => {
       .toBe("done");
     expect((await client.listBotTasks({ botId: "dee" })).queues[0]?.blocked).toBeNull();
   }, 120_000);
+
+  test("a Bot removed while its agent is being made is not left with an agent", async () => {
+    hangCreate = true;
+    let release: () => void = () => undefined;
+    createHold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await startDaemon();
+    await client.createBot({ name: "Dee", provider: "claude" });
+    await client.createBotTask({ botId: "dee", title: "later" });
+    await expect.poll(() => createsStarted, { timeout: 30_000 }).toBe(1);
+    await client.deleteBot("dee");
+    release();
+    await expect
+      .poll(async () => (await daemon.daemon.agentStorage.listAll()).length, { timeout: 30_000 })
+      .toBe(1);
+    expect(await liveAgents("dee")).toEqual([]);
+  }, 90_000);
 
   test("the default Bot's old directory keeps its files when the daemon opens its agent", async () => {
     behave = reportDone;
@@ -600,7 +625,7 @@ describe("Bot tasks on a real daemon", () => {
   test("the agent the daemon opens is the agent the app opens, field for field", async () => {
     behave = reportDone;
     await startDaemon();
-    const dee = await client.createBot({ name: "Dee", specialty: "deploys" });
+    const dee = await client.createBot({ name: "Dee", specialty: "deploys", provider: "claude" });
     const pamDirectory = path.join(fakeHome, "alp-bot");
     mkdirSync(pamDirectory, { recursive: true });
     writeFileSync(path.join(pamDirectory, "MEMORY.md"), "- Name: Pam\n- Icon: 🤖\n");

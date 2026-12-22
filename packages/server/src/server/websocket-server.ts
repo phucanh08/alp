@@ -1172,6 +1172,7 @@ export class VoiceAssistantWebSocketServer {
       readIdentity: readBotIdentity,
       listProviders: () => this.providerSnapshotManager.listProviders(),
       findAgent: (botId) => findOpenBotAgent(agentStorage, botId),
+      archiveAgent: (agentId) => agentManager.archiveAgentForClient(agentId),
       createAgent: async (creation) => {
         if (!createBotAgent) throw new Error("This daemon cannot create a Bot's agent");
         return createBotAgent(creation);

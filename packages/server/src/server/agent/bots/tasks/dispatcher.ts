@@ -69,15 +69,27 @@ export interface BotTaskDispatcherOptions {
   /** The first wait before opening a Bot's agent again; it doubles up to `openRetryMaxMs`. */
   openRetryMs?: number;
   openRetryMaxMs?: number;
+  /** How long opening an agent may take before the Bot's queue is told it failed. */
+  openTimeoutMs?: number;
 }
 
 const DEFAULT_SETTLE_MS = 3000;
 const DEFAULT_RETRY_MS = 5000;
 const DEFAULT_OPEN_RETRY_MS = 30_000;
 const DEFAULT_OPEN_RETRY_MAX_MS = 5 * 60_000;
+const DEFAULT_OPEN_TIMEOUT_MS = 2 * 60_000;
 
-/** Why the last attempt to open a Bot's agent did not work, and when the next one may start. */
-interface OpenBlock {
+/** A turn that failed because the provider has no credentials: waiting helps, failing the task does not. */
+const AUTH_FAILURE =
+  /api key|\blog ?in\b|sign(?:ed)?[ -]?in|unauthori[sz]ed|not authenticated|authentication|invalid credentials|\b401\b/i;
+
+/**
+ * Why a Bot's queue is held back, and when it may try again: the last attempt to open its agent
+ * did not work, or its agent's turn failed because the provider is not signed in.
+ */
+interface QueueBlock {
+  /** `open`: no agent could be made. `turn`: the agent's turn failed for want of credentials. */
+  kind: "open" | "turn";
   reason: string;
   attempts: number;
   retryAt: number;
@@ -107,8 +119,12 @@ export class BotTaskDispatcher {
   private readonly unblockedSince = new Map<string, number>();
   private readonly timers = new Map<string, () => void>();
   private readonly lastBlocked = new Map<string, string | null>();
-  private readonly openBlocks = new Map<string, OpenBlock>();
+  private readonly blocks = new Map<string, QueueBlock>();
   private readonly opening = new Set<string>();
+  private readonly openInFlight = new Map<string, Promise<void>>();
+  /** Whether the running task's own turn has not started, runs, or is over, per agent. */
+  private readonly taskTurn = new Map<string, "pending" | "running" | "over">();
+  private readonly canceledSince = new Map<string, number>();
   private readonly blockedListeners = new Set<(botId: string) => void>();
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
@@ -143,29 +159,43 @@ export class BotTaskDispatcher {
    * `no_agent` when nothing has tried.
    */
   async blockedOf(botId: string): Promise<string | null> {
-    if ((await this.options.runtime.findAgent(botId)) !== null) return null;
-    return this.reasonWithoutAgent(botId);
+    const agentId = await this.options.runtime.findAgent(botId);
+    if (agentId === null) return this.reasonWithoutAgent(botId);
+    return this.activeTurnHold(botId)?.reason ?? null;
   }
 
   private reasonWithoutAgent(botId: string): string {
     if (this.opening.has(botId)) return BOT_QUEUE_BLOCKED.opening;
-    return this.openBlocks.get(botId)?.reason ?? BOT_QUEUE_BLOCKED.noAgent;
+    return this.blocks.get(botId)?.reason ?? BOT_QUEUE_BLOCKED.noAgent;
+  }
+
+  /** A hold on a Bot that has its agent: the wait after a turn failed for want of credentials. */
+  private activeTurnHold(botId: string): QueueBlock | undefined {
+    const block = this.blocks.get(botId);
+    return block?.kind === "turn" && this.options.now() < block.retryAt ? block : undefined;
   }
 
   /**
-   * Something that kept a Bot's agent from opening may have changed (a provider became ready, a
-   * profile was edited): try again now instead of at the end of the wait. A create that failed
-   * keeps its wait unless `retryFailures` says the change was made on purpose (a profile edit),
-   * because nothing else told us it would work this time.
+   * Something that kept a Bot from running may have changed (a provider became ready, a profile
+   * was edited): try again now instead of at the end of the wait. A create that failed keeps its
+   * wait unless `retryFailures` says the change was made on purpose (a profile edit), because
+   * nothing else told us it would work this time.
    */
   openConditionsChanged(options: { retryFailures?: boolean } = {}): void {
     let cleared = false;
-    for (const [botId, block] of this.openBlocks) {
+    for (const [botId, block] of this.blocks) {
       if (block.reason === BOT_QUEUE_BLOCKED.openFailed && !options.retryFailures) continue;
-      this.openBlocks.delete(botId);
+      this.blocks.delete(botId);
+      this.cancelTimer(`open:${botId}`);
       cleared = true;
     }
     if (cleared) this.poke();
+  }
+
+  /** Resolves when no agent is being opened and the passes they started are done. */
+  async settled(): Promise<void> {
+    while (this.openInFlight.size > 0) await Promise.all(this.openInFlight.values());
+    await this.chain;
   }
 
   close(): void {
@@ -184,6 +214,7 @@ export class BotTaskDispatcher {
 
   /** The agent's turn ended. */
   turnEnded(agentId: string, outcome: TurnOutcome): void {
+    if (this.taskTurn.has(agentId)) this.taskTurn.set(agentId, "over");
     // The turn we stopped for a cancelled task says nothing about the next task, however it ended.
     if (this.ownInterrupts.delete(agentId)) {
       this.ended.delete(agentId);
@@ -205,8 +236,10 @@ export class BotTaskDispatcher {
     if (task.status !== "running" || !run?.delivered) return;
     const agentId = run.agentId;
     const { runtime } = this.options;
-    // An end already seen means the task's turn is over and what runs now is something else.
-    if (!this.ended.has(agentId) && runtime.isTurnRunning(agentId)) {
+    // Once the task's own turn is over, what runs now is something else (the user's chat, a
+    // worker's notice) and is left alone.
+    const turn = this.taskTurn.get(agentId);
+    if ((turn === "pending" || turn === "running") && runtime.isTurnRunning(agentId)) {
       // `cancelAgentRun` returns once the stopped run settled, so the end of this turn reaches
       // `turnEnded` before the next task is claimed and its turn starts.
       this.ownInterrupts.add(agentId);
@@ -241,12 +274,14 @@ export class BotTaskDispatcher {
     // nothing must not swallow this turn's own end.
     this.ownInterrupts.delete(agentId);
     this.ended.delete(agentId);
+    if (this.taskTurn.get(agentId) === "pending") this.taskTurn.set(agentId, "running");
   }
 
   /** A message reached its agent. Only task messages matter here. */
-  async delivered(_agentId: string, messageId: string): Promise<void> {
+  async delivered(agentId: string, messageId: string): Promise<void> {
     const parsed = parseTaskMessageId(messageId);
     if (!parsed) return;
+    this.taskTurn.set(agentId, "pending");
     await this.options.store.markDelivered(parsed.taskId, {
       attempts: parsed.attempts,
       nudge: parsed.nudge,
@@ -285,7 +320,7 @@ export class BotTaskDispatcher {
 
     if (running) {
       if (agentId !== null && running.run?.agentId === agentId) {
-        this.openBlocks.delete(botId);
+        this.blocks.delete(botId);
         this.noteBlocked(botId, null);
         await this.advance(running, agentId);
         return;
@@ -295,65 +330,104 @@ export class BotTaskDispatcher {
     }
     // A Bot with work and no agent gets one: nothing else would, and the user may not be looking.
     if (agentId === null && (await this.options.store.hasQueued(botId))) {
-      agentId = await this.openAgent(botId);
+      this.startOpening(botId);
     }
     if (agentId === null) {
       this.noteBlocked(botId, this.reasonWithoutAgent(botId));
       return;
     }
-    this.openBlocks.delete(botId);
+    // The agent exists now, so a wait that was for opening one is over.
+    if (this.blocks.get(botId)?.kind === "open") this.blocks.delete(botId);
+    const held = this.activeTurnHold(botId);
+    if (held) {
+      this.noteBlocked(botId, held.reason);
+      this.wakeIn(`hold:${botId}`, held.retryAt - this.options.now());
+      return;
+    }
     this.noteBlocked(botId, null);
 
     const claimed = await this.options.store.claimNext(botId, agentId);
     if (claimed) await this.sendMessage(claimed, agentId, false);
   }
 
-  /** The agent of a Bot that has none, or null with the reason kept for `blockedOf`. */
-  private async openAgent(botId: string): Promise<string | null> {
-    const waiting = this.openBlocks.get(botId);
+  /**
+   * Opens a Bot's agent in the background, so one slow provider does not hold up the other Bots'
+   * queues. When it ends, one more pass finds the agent (or the reason it could not be made).
+   */
+  private startOpening(botId: string): void {
+    if (this.openInFlight.has(botId)) return;
+    const waiting = this.blocks.get(botId);
     if (waiting && this.options.now() < waiting.retryAt) {
       this.wakeIn(`open:${botId}`, waiting.retryAt - this.options.now());
-      return null;
+      return;
     }
     this.opening.add(botId);
-    let outcome: BotAgentOpening;
+    const run = (async () => {
+      let outcome: BotAgentOpening;
+      try {
+        outcome = await this.withTimeout(this.options.runtime.openAgent(botId));
+      } catch (error) {
+        this.options.logger.warn({ err: error, botId }, "Could not open a Bot's agent");
+        outcome = { kind: "blocked", reason: BOT_QUEUE_BLOCKED.openFailed };
+      } finally {
+        this.opening.delete(botId);
+        this.openInFlight.delete(botId);
+      }
+      if (outcome.kind === "ready") this.blocks.delete(botId);
+      else this.hold(botId, "open", outcome.reason, outcome.detail, waiting);
+      await this.reconcile().catch((error: unknown) => {
+        this.options.logger.error({ err: error, botId }, "Bot task dispatch failed");
+      });
+    })();
+    this.openInFlight.set(botId, run);
+  }
+
+  private async withTimeout<T>(work: Promise<T>): Promise<T> {
+    let cancel: () => void = () => undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      cancel = this.options.schedule(this.options.openTimeoutMs ?? DEFAULT_OPEN_TIMEOUT_MS, () =>
+        reject(new Error("Opening the Bot's agent took too long")),
+      );
+    });
     try {
-      outcome = await this.options.runtime.openAgent(botId);
-    } catch (error) {
-      this.options.logger.warn({ err: error, botId }, "Could not open a Bot's agent");
-      outcome = { kind: "blocked", reason: BOT_QUEUE_BLOCKED.openFailed };
+      return await Promise.race([work, timeout]);
     } finally {
-      this.opening.delete(botId);
+      cancel();
     }
-    if (outcome.kind === "ready") {
-      this.openBlocks.delete(botId);
-      return outcome.agentId;
-    }
-    const attempts = (waiting?.attempts ?? 0) + 1;
+  }
+
+  /** Holds the Bot's queue back for a growing wait and says why. */
+  private hold(
+    botId: string,
+    kind: QueueBlock["kind"],
+    reason: string,
+    detail?: string,
+    previous?: QueueBlock,
+  ): void {
+    const before = previous ?? this.blocks.get(botId);
+    const attempts = (before?.attempts ?? 0) + 1;
     const delay = Math.min(
       (this.options.openRetryMs ?? DEFAULT_OPEN_RETRY_MS) * 2 ** (attempts - 1),
       this.options.openRetryMaxMs ?? DEFAULT_OPEN_RETRY_MAX_MS,
     );
-    this.openBlocks.set(botId, {
-      reason: outcome.reason,
-      attempts,
-      retryAt: this.options.now() + delay,
-    });
-    if (waiting?.reason !== outcome.reason) {
-      this.options.logger.warn(
-        { botId, reason: outcome.reason, detail: outcome.detail },
-        "A Bot's agent cannot be opened yet; its tasks wait",
-      );
+    this.blocks.set(botId, { kind, reason, attempts, retryAt: this.options.now() + delay });
+    if (before?.reason !== reason) {
+      this.options.logger.warn({ botId, reason, detail }, "A Bot's queue is held back; tasks wait");
     }
+    this.cancelTimer(`open:${botId}`);
     this.wakeIn(`open:${botId}`, delay);
-    return null;
+  }
+
+  private cancelTimer(key: string): void {
+    this.timers.get(key)?.();
+    this.timers.delete(key);
   }
 
   private noteBlocked(botId: string, blocked: string | null): void {
     const known = this.lastBlocked.has(botId);
     const before = this.lastBlocked.get(botId);
     this.lastBlocked.set(botId, blocked);
-    if (!known || before === blocked) return;
+    if (before === blocked || (!known && blocked === null)) return;
     for (const listener of this.blockedListeners) listener(botId);
   }
 
@@ -371,6 +445,13 @@ export class BotTaskDispatcher {
     if (!outcome) return;
     if (outcome.kind === "failed") {
       this.ended.delete(agentId);
+      if (AUTH_FAILURE.test(outcome.error)) {
+        // Not signed in: the task is fine. It goes back to the front and the Bot waits, as it does
+        // when no provider is ready.
+        await this.options.store.release(task.id, { attempts: task.attempts });
+        this.hold(task.botId, "turn", BOT_QUEUE_BLOCKED.providerNotReady, outcome.error);
+        return;
+      }
       await this.options.store.settle(
         task.id,
         { attempts: task.attempts },
@@ -379,6 +460,17 @@ export class BotTaskDispatcher {
       return;
     }
     if (outcome.kind === "canceled") {
+      // Archiving an agent (`/clear`) stops its turn before it marks the agent archived, so a
+      // stopped turn is only the user's Stop if the agent is still there a moment later.
+      const settleMs = this.options.settleMs ?? DEFAULT_SETTLE_MS;
+      const now = this.options.now();
+      const since = this.canceledSince.get(key) ?? now;
+      this.canceledSince.set(key, since);
+      if (now - since < settleMs) {
+        this.wakeIn(`stopped:${key}`, settleMs - (now - since));
+        return;
+      }
+      this.canceledSince.delete(key);
       this.ended.delete(agentId);
       await this.options.store.settle(
         task.id,
@@ -387,6 +479,7 @@ export class BotTaskDispatcher {
       );
       return;
     }
+    this.blocks.delete(task.botId);
 
     if (this.options.runtime.isBlocked(agentId)) {
       this.unblockedSince.delete(key);
@@ -423,6 +516,7 @@ export class BotTaskDispatcher {
 
   private async sendMessage(task: StoredBotTask, agentId: string, nudge: boolean): Promise<void> {
     const key = `${task.id}:${task.attempts}:${nudge ? "nudge" : "task"}`;
+    if (!nudge) this.taskTurn.delete(agentId);
     try {
       const result = await this.options.runtime.send({
         agentId,

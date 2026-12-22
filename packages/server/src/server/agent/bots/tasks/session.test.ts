@@ -15,6 +15,8 @@ describe("BotTasksSession", () => {
   let emitted: SessionOutboundMessage[];
   let session: BotTasksSession;
   let n: number;
+  let blockedNow: string | null;
+  let blockedListeners: Array<(botId: string) => void>;
 
   const send = async (msg: Record<string, unknown>) => {
     await session.dispatch(msg as never);
@@ -26,10 +28,21 @@ describe("BotTasksSession", () => {
     alpHome = createTempDirSync("bot-task-session-", { cleanup: "manual" });
     n = 1;
     emitted = [];
+    blockedNow = null;
+    blockedListeners = [];
     store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
     const service = new BotTaskService({
       store,
-      dispatcher: { poke: () => undefined, blockedOf: async () => null },
+      dispatcher: {
+        poke: () => undefined,
+        blockedOf: async () => blockedNow,
+        onBlockedChange: (listener) => {
+          blockedListeners.push(listener);
+          return () => {
+            blockedListeners = blockedListeners.filter((entry) => entry !== listener);
+          };
+        },
+      },
       runtime: { withdraw: async () => undefined },
       hasBot: async (botId) => botId === "default",
       logger,
@@ -80,6 +93,20 @@ describe("BotTasksSession", () => {
         error: null,
       },
     });
+  });
+
+  it("pushes the queue when what keeps a Bot's queue from moving changes", async () => {
+    await send({ type: "bot.tasks.list.request", requestId: "r1" });
+    emitted.length = 0;
+    blockedNow = "no_ready_provider";
+    for (const listener of blockedListeners) listener("default");
+    await flush();
+    expect(last()).toMatchObject({
+      type: "bot.tasks.update",
+      payload: { queues: [{ botId: "default", blocked: "no_ready_provider" }] },
+    });
+    session.dispose();
+    expect(blockedListeners).toEqual([]);
   });
 
   it("answers an error instead of throwing", async () => {

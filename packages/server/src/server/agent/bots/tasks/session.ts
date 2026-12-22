@@ -83,15 +83,28 @@ export class BotTasksSession {
     this.unsubscribe = null;
   }
 
+  /** Pushes when a task changes and when what keeps a Bot's queue from moving does. */
+  private listen(service: BotTaskService): () => void {
+    const stops = [
+      service.store.onChange((botIds) => {
+        void this.push(service, botIds);
+      }),
+      service.onBlockedChange((botId) => {
+        void this.push(service, [botId]);
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }
+
   private async handleList(
     msg: Inbound<"bot.tasks.list.request">,
     service: BotTaskService,
   ): Promise<void> {
     try {
       // A client that listed tasks keeps hearing about changes until its session ends.
-      this.unsubscribe ??= service.store.onChange((botIds) => {
-        void this.push(service, botIds);
-      });
+      this.unsubscribe ??= this.listen(service);
       const { tasks, queues } = await service.list(msg.botId);
       this.options.host.emit({
         type: "bot.tasks.list.response",

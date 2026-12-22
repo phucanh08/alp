@@ -7,7 +7,7 @@ import { BotTaskError, type BotTaskReport, type BotTaskStore } from "./store.js"
 
 export interface BotTaskServiceDependencies {
   store: BotTaskStore;
-  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork" | "blockedOf">;
+  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork" | "blockedOf" | "onBlockedChange">;
   runtime: {
     withdraw(agentId: string, messageId: string): Promise<void>;
   };
@@ -23,6 +23,11 @@ export interface BotTaskServiceDependencies {
  */
 export class BotTaskService {
   constructor(private readonly deps: BotTaskServiceDependencies) {}
+
+  /** Calls `listener` when what keeps a Bot's queue from moving changes. */
+  onBlockedChange(listener: (botId: string) => void): () => void {
+    return this.deps.dispatcher.onBlockedChange(listener);
+  }
 
   get store(): BotTaskStore {
     return this.deps.store;

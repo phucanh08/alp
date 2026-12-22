@@ -29,6 +29,7 @@ function entry(provider: string, overrides: Partial<ProviderSnapshotEntry> = {})
 class Harness {
   live = new Map<string, string>();
   created: BotAgentCreation[] = [];
+  archived: string[] = [];
   records = new Map<string, BotRecord>();
   providers: ProviderSnapshotEntry[] = [entry("claude")];
   identities = new Map<
@@ -53,6 +54,9 @@ class Harness {
         );
         this.live.set(id, agentId);
         return { agentId };
+      },
+      archiveAgent: async (agentId) => {
+        this.archived.push(agentId);
       },
       ensureDirectory: async () => undefined,
       logger,
@@ -179,6 +183,34 @@ describe("BotAgentOpener", () => {
       detail: "gone",
     });
     expect(h.created).toEqual([]);
+  });
+
+  it("waits for a provider listed before the first ready one that is still loading", async () => {
+    h.bot({ id: "devops" });
+    h.providers = [entry("claude", { status: "loading" }), entry("codex")];
+    expect(await new BotAgentOpener(h.deps()).open("devops")).toEqual({
+      kind: "blocked",
+      reason: "no_ready_provider",
+      detail: "claude is loading",
+    });
+    h.providers = [entry("claude"), entry("codex")];
+    await new BotAgentOpener(h.deps()).open("devops");
+    expect(h.created[0]?.provider).toBe("claude");
+  });
+
+  it("archives the agent it made when the Bot was removed while it was being made", async () => {
+    h.bot({ id: "devops" });
+    const base = h.deps();
+    const opener = new BotAgentOpener({
+      ...base,
+      createAgent: async (creation) => {
+        const created = await base.createAgent(creation);
+        h.records.delete("devops");
+        return created;
+      },
+    });
+    expect(await opener.open("devops")).toEqual({ kind: "blocked", reason: "no_agent" });
+    expect(h.archived).toEqual(["agent-1"]);
   });
 
   it("does not block on a model it cannot check", async () => {

@@ -39,6 +39,8 @@ export interface BotAgentOpenerDependencies {
   findAgent: (botId: string) => Promise<string | null>;
   /** Creates the agent in the Bot's directory, registering its workspace as a client's create does. */
   createAgent: (creation: BotAgentCreation) => Promise<{ agentId: string }>;
+  /** Archives an agent the Bot no longer has a right to (its profile was removed while it opened). */
+  archiveAgent: (agentId: string) => Promise<unknown>;
   ensureDirectory?: (directory: string) => Promise<void>;
   logger: Logger;
 }
@@ -100,6 +102,14 @@ export class BotAgentOpener {
       ...(record.model ? { model: record.model } : {}),
       metadata: isDefault ? buildBotMetadata("project") : buildSpecialistMetadata(botId),
     });
+    // The Bot may have been removed while the agent was being made: removal archives the agents it
+    // sees, and this one did not exist yet.
+    if (!(await deps.registry.get(botId))) {
+      await deps.archiveAgent(created.agentId).catch((error: unknown) => {
+        deps.logger.warn({ err: error, botId }, "could not archive the agent of a removed Bot");
+      });
+      return blocked(BOT_QUEUE_BLOCKED.noAgent);
+    }
     deps.logger.info({ botId, agentId: created.agentId, provider }, "opened a Bot's agent");
     return { kind: "ready", agentId: created.agentId, created: true };
   }
@@ -115,6 +125,17 @@ function chooseProvider(
 ): string | BotAgentOpening {
   const provider = record.provider ?? pickReadyProvider(entries);
   if (provider === null) return blocked(BOT_QUEUE_BLOCKED.noReadyProvider);
+  // The app picks after the catalog has loaded. A provider listed before the first ready one that
+  // is still loading may turn out ready, so the choice waits for it instead of going to whichever
+  // provider answered first.
+  if (!record.provider) {
+    const firstReady = entries.findIndex((entry) => entry.provider === provider);
+    const loading = entries
+      .slice(0, firstReady)
+      .find((entry) => entry.enabled && entry.status === "loading");
+    if (loading)
+      return blocked(BOT_QUEUE_BLOCKED.noReadyProvider, `${loading.provider} is loading`);
+  }
   const entry = entries.find((candidate) => candidate.provider === provider);
   if (!entry || !entry.enabled || entry.status !== "ready") {
     return blocked(BOT_QUEUE_BLOCKED.providerNotReady, entry?.error ?? provider);
