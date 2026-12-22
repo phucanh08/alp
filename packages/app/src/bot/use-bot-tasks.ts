@@ -1,7 +1,11 @@
 import type { BotTask, BotTaskQueue } from "@alp/protocol/bot-tasks";
 import { useCallback, useEffect, useMemo } from "react";
 import { useHostFeature } from "@/runtime/host-features";
-import { getHostRuntimeStore, useHostRuntimeClient } from "@/runtime/host-runtime";
+import {
+  getHostRuntimeStore,
+  useHostRuntimeClient,
+  useHostRuntimeIsConnected,
+} from "@/runtime/host-runtime";
 import { useBotTaskStore, type BotTaskListStatus } from "@/stores/bot-task-store";
 import { acquireBotTaskSync, refreshBotTasks, type BotTaskSyncClient } from "./bot-task-sync";
 import { countTasksNeedingUser } from "./bot-task-view";
@@ -18,10 +22,13 @@ const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map();
 export function useBotTaskSync(serverId: string | null): boolean {
   const supported = useHostFeature(serverId, "botTasks");
   const client = useHostRuntimeClient(serverId ?? "");
+  // The client cannot subscribe while the socket is down (it forgets the host's features), so the
+  // sync is held only while connected and started afresh each time the connection returns.
+  const connected = useHostRuntimeIsConnected(serverId ?? "");
   useEffect(() => {
-    if (!serverId || !supported || !client) return undefined;
+    if (!serverId || !supported || !client || !connected) return undefined;
     return acquireBotTaskSync(serverId, client as unknown as BotTaskSyncClient);
-  }, [client, serverId, supported]);
+  }, [client, connected, serverId, supported]);
   return supported;
 }
 

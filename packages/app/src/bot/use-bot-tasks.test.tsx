@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/runtime/host-runtime", () => ({
   getHostRuntimeStore: () => ({ getClient: () => mocks.client }),
   useHostRuntimeClient: () => mocks.client,
+  useHostRuntimeIsConnected: () => true,
 }));
 
 function task(id: string, overrides: Partial<BotTask> = {}): BotTask {

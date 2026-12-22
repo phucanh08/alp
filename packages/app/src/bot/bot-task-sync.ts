@@ -79,7 +79,7 @@ const active = new Map<string, ActiveSync>();
  * first time and after every reconnect (changes made while the connection was down are not
  * replayed), and each time the whole list is read; an update replaces the list of the Bots it names.
  */
-function startSync(serverId: string, client: BotTaskSyncClient): () => void {
+function startSync(serverId: string, client: BotTaskSyncClient, onDead: () => void): () => void {
   let observation: BotTaskObservation;
   try {
     observation = client.observeBotTasks();
@@ -87,6 +87,7 @@ function startSync(serverId: string, client: BotTaskSyncClient): () => void {
     useBotTaskStore
       .getState()
       .setFailed(serverId, error instanceof Error ? error.message : String(error));
+    onDead();
     return () => {};
   }
   const stop = observation.subscribe({
@@ -96,10 +97,14 @@ function startSync(serverId: string, client: BotTaskSyncClient): () => void {
       const { tasks, queues } = message.payload as { tasks: BotTask[]; queues: BotTaskQueue[] };
       useBotTaskStore.getState().applyUpdate(serverId, tasks, queues);
     },
-    error: (error) =>
+    error: (error) => {
       useBotTaskStore
         .getState()
-        .setFailed(serverId, error instanceof Error ? error.message : String(error)),
+        .setFailed(serverId, error instanceof Error ? error.message : String(error));
+      // A failed subscription is released by the client and does not come back by itself: forget
+      // it, so the next holder (or the next connection) subscribes again.
+      onDead();
+    },
   });
   return () => {
     stop();
@@ -119,8 +124,16 @@ export function acquireBotTaskSync(serverId: string, client: BotTaskSyncClient):
     entry = undefined;
   }
   if (!entry) {
-    entry = { client, references: 0, stop: startSync(serverId, client) };
-    active.set(serverId, entry);
+    const created: ActiveSync = { client, references: 0, stop: () => {} };
+    let dead = false;
+    const onDead = () => {
+      dead = true;
+      if (active.get(serverId) === created) active.delete(serverId);
+    };
+    created.stop = startSync(serverId, client, onDead);
+    // A client that cannot subscribe fails at once, before there is anything to keep.
+    if (!dead) active.set(serverId, created);
+    entry = created;
   }
   entry.references += 1;
   const held = entry;

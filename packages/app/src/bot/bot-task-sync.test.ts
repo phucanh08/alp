@@ -169,6 +169,26 @@ describe("acquireBotTaskSync", () => {
     expect(entry().error).toBe("not allowed");
     release();
   });
+
+  it("subscribes again for the same client after a failed subscribe or a failed subscription", async () => {
+    const client = new FakeClient();
+    client.list.mockResolvedValue({ tasks: [], queues: [] });
+    client.observeError = new Error("offline");
+    acquireBotTaskSync("s1", client);
+    expect(entry().status).toBe("failed");
+
+    // The connection came back: the next holder gets a live subscription, not the dead one.
+    client.observeError = null;
+    const release = acquireBotTaskSync("s1", client);
+    await flush();
+    expect(client.subscribers).toBe(1);
+    client.fail(new Error("timed out"));
+    const again = acquireBotTaskSync("s1", client);
+    await flush();
+    expect(client.observeCalls).toBe(3);
+    release();
+    again();
+  });
 });
 
 describe("refreshBotTasks", () => {
