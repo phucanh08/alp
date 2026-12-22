@@ -1,5 +1,5 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -61,12 +61,12 @@ describe("layered slash commands", () => {
   let repo: string;
 
   beforeEach(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "utracode-commands-home-"));
-    repo = await mkdtemp(path.join(tmpdir(), "utracode-commands-repo-"));
+    home = await createTempDir("utracode-commands-home-", { cleanup: "manual" });
+    repo = await createTempDir("utracode-commands-repo-", { cleanup: "manual" });
   });
   afterEach(async () => {
-    await rm(home, { recursive: true, force: true });
-    await rm(repo, { recursive: true, force: true });
+    await removeTempDir(home);
+    await removeTempDir(repo);
   });
 
   async function write(root: string, relative: string, text: string) {
@@ -101,7 +101,7 @@ describe("layered slash commands", () => {
   });
 
   it("reads project commands from the project root for a worktree", async () => {
-    const worktree = await mkdtemp(path.join(tmpdir(), "utracode-commands-worktree-"));
+    const worktree = await createTempDir("utracode-commands-worktree-", { cleanup: "manual" });
     try {
       const library = createUtracodeLibrary({
         alpHome: home,
@@ -110,7 +110,7 @@ describe("layered slash commands", () => {
       await write(repo, ".alp/commands/review.md", COMMAND("Project review"));
       expect(summary(await library.listCommands(worktree))).toContain("review:repo:Project review");
     } finally {
-      await rm(worktree, { recursive: true, force: true });
+      await removeTempDir(worktree);
     }
   });
 

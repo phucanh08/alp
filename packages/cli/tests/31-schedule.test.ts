@@ -53,6 +53,10 @@ try {
     assert.strictEqual(inspectedJson.status, "active");
     assert.strictEqual(inspectedJson.prompt, "Review new PRs");
 
+    const quiet = await ctx.alp(["schedule", "inspect", createdJson.id, "--quiet"]);
+    assert.strictEqual(quiet.exitCode, 0, quiet.stderr);
+    assert.strictEqual(quiet.stdout, `${createdJson.id}\n`);
+
     const paused = await ctx.alp(["schedule", "pause", createdJson.id, "--json"]);
     assert.strictEqual(paused.exitCode, 0, paused.stderr);
     assert.strictEqual(JSON.parse(paused.stdout).status, "paused");
@@ -266,8 +270,9 @@ try {
     assert.match(kept.stdout, /ArchiveOnFinish\s+false/);
     assert.strictEqual((await inspect(defaultId)).target.config.archiveOnFinish, false);
 
-    const archived = await ctx.alp(["schedule", "update", defaultId, "--archive-on-finish"]);
+    const archived = await ctx.alp(["schedule", "update", defaultId, "--archive-on-finish", "-q"]);
     assert.strictEqual(archived.exitCode, 0, archived.stderr);
+    assert.strictEqual(archived.stdout, `${defaultId}\n`);
     assert.strictEqual((await inspect(defaultId)).target.config.archiveOnFinish, true);
 
     const keptId = await createWith("--no-archive-on-finish");

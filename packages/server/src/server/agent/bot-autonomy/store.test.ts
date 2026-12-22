@@ -1,5 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,11 +14,11 @@ describe("BotAutonomyStore", () => {
   let store: BotAutonomyStore;
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), "bot-autonomy-store-"));
+    home = createTempDirSync("bot-autonomy-store-", { cleanup: "manual" });
     now = new Date("2026-12-06T10:00:00.000Z");
     store = new BotAutonomyStore({ alpHome: home, logger, now: () => now });
   });
-  afterEach(() => rmSync(home, { recursive: true, force: true }));
+  afterEach(() => removeTempDirSync(home));
 
   it("creates a grant that a new store instance (daemon restart) still sees", async () => {
     const grant = await store.create({

@@ -1,5 +1,5 @@
 import { createElement, useSyncExternalStore, type ElementType } from "react";
-import { lightHighlightColors } from "@alp/highlight";
+import { lightHighlightColors } from "@alp/highlight/themes";
 import { lightTheme, REGISTERED_THEMES } from "../src/styles/theme";
 
 const pinnedTheme = {

@@ -11,11 +11,18 @@ export const DAEMON_STATE_ACCESS_MESSAGE = "Access to Alp daemon state is not al
 
 /**
  * Directories under `$ALP_HOME` that hold user content clients read back:
- * pasted uploads, provider image outputs, desktop composer attachments, and
- * agent-written plans that users open from chat links.
+ * pasted uploads, provider image outputs, desktop composer attachments,
+ * agent-written plans that users open from chat links, and Alp-managed
+ * projectless workspace directories.
  * The managed worktrees root is added separately because it is configurable.
  */
-const USER_CONTENT_DIRECTORIES = ["uploads", "alp-attachments", "desktop-attachments", "plans"];
+const USER_CONTENT_DIRECTORIES = [
+  "uploads",
+  "alp-attachments",
+  "desktop-attachments",
+  "plans",
+  "workspaces",
+];
 
 /**
  * Top-level secret directories under `$ALP_HOME` refused for every client,

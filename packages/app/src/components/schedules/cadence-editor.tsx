@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -8,10 +9,8 @@ import { SelectField, type SelectFieldOption } from "@/components/ui/select-fiel
 import { normalizeScheduleFormCadence } from "@/schedules/schedule-cadence-options";
 import {
   FREQUENCY_KIND_OPTIONS,
-  WEEKDAY_NAMES,
   changeFrequencyKind,
   formatTime24,
-  frequencyKindLabel,
   frequencyToCron,
   ordinal,
   parseFrequency,
@@ -31,21 +30,24 @@ export interface CadenceEditorProps {
   size?: ControlSize;
 }
 
-const KIND_OPTIONS: SelectFieldOption<ScheduleFrequencyKind>[] = FREQUENCY_KIND_OPTIONS.map(
-  (option) => ({
-    id: option.kind,
-    value: option.kind,
-    label: option.label,
-    testID: `schedule-frequency-${option.kind}`,
-  }),
-);
+const frequencyKeys = {
+  hourly: "schedules.hour",
+  daily: "schedules.daily",
+  weekdays: "schedules.weekdays",
+  weekly: "providerUsage.labels.weekly",
+  monthly: "providerUsage.labels.monthly",
+  custom: "schedules.custom",
+} as const;
 
-const WEEKDAY_OPTIONS: SelectFieldOption<number>[] = [1, 2, 3, 4, 5, 6, 0].map((weekday) => ({
-  id: String(weekday),
-  value: weekday,
-  label: WEEKDAY_NAMES[weekday] ?? String(weekday),
-  testID: `schedule-weekday-${weekday}`,
-}));
+const weekdayKeys = [
+  "schedules.sunday",
+  "schedules.monday",
+  "schedules.tuesday",
+  "schedules.wednesday",
+  "schedules.thursday",
+  "schedules.friday",
+  "schedules.saturday",
+] as const;
 
 const DAY_OF_MONTH_OPTIONS: SelectFieldOption<number>[] = Array.from({ length: 31 }, (_, index) => {
   const day = index + 1;
@@ -85,6 +87,27 @@ function withTime(
  * the form's cron validation blocks submit.
  */
 export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEditorProps) {
+  const { t } = useTranslation();
+  const kindOptions = useMemo<SelectFieldOption<ScheduleFrequencyKind>[]>(
+    () =>
+      FREQUENCY_KIND_OPTIONS.map(({ kind }) => ({
+        id: kind,
+        value: kind,
+        label: t(frequencyKeys[kind]),
+        testID: `schedule-frequency-${kind}`,
+      })),
+    [t],
+  );
+  const weekdayOptions = useMemo<SelectFieldOption<number>[]>(
+    () =>
+      [1, 2, 3, 4, 5, 6, 0].map((weekday) => ({
+        id: String(weekday),
+        value: weekday,
+        label: t(weekdayKeys[weekday]!),
+        testID: `schedule-weekday-${weekday}`,
+      })),
+    [t],
+  );
   const deviceTimeZone = useMemo(getDeviceTimeZone, []);
   // The editor is keyed per open form, so the incoming value only seeds it;
   // later values are echoes of its own output.
@@ -157,10 +180,13 @@ export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEd
     [emit],
   );
 
-  const kindDisplay = useMemo(() => ({ label: frequencyKindLabel(frequency.kind) }), [frequency]);
+  const kindDisplay = useMemo(
+    () => ({ label: t(frequencyKeys[frequency.kind]) }),
+    [frequency.kind, t],
+  );
   const weekdayDisplay = useMemo(
-    () => (frequency.kind === "weekly" ? { label: WEEKDAY_NAMES[frequency.weekday] ?? "" } : null),
-    [frequency],
+    () => (frequency.kind === "weekly" ? { label: t(weekdayKeys[frequency.weekday]!) } : null),
+    [frequency, t],
   );
   const dayOfMonthDisplay = useMemo(
     () => (frequency.kind === "monthly" ? { label: ordinal(frequency.dayOfMonth) } : null),
@@ -182,20 +208,20 @@ export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEd
   }
 
   return (
-    <Field label="Repeats">
+    <Field label={t("schedules.cadence")}>
       <View style={styles.stack}>
         <View style={styles.row}>
           <View style={styles.kindSlot}>
             <SelectField
-              label="Frequency"
+              label={t("schedules.cadence")}
               value={frequency.kind}
               selectedDisplay={kindDisplay}
-              options={KIND_OPTIONS}
+              options={kindOptions}
               onChange={handleKindChange}
-              placeholder="Frequency"
-              emptyText="No frequencies"
+              placeholder={t("schedules.cadence")}
+              emptyText={t("schedules.noCadences")}
               searchable={false}
-              title="Frequency"
+              title={t("schedules.cadence")}
               size={size}
               triggerTestID="schedule-frequency-trigger"
               field={false}
@@ -207,7 +233,7 @@ export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEd
                 label="Day of week"
                 value={frequency.weekday}
                 selectedDisplay={weekdayDisplay}
-                options={WEEKDAY_OPTIONS}
+                options={weekdayOptions}
                 onChange={handleWeekdayChange}
                 placeholder="Day"
                 emptyText="No days"
@@ -259,7 +285,7 @@ export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEd
           <FormTextInput
             size={size}
             testID="cadence-cron-expression"
-            accessibilityLabel="Cron expression"
+            accessibilityLabel={t("schedules.cron")}
             initialValue={frequency.expression}
             onChangeText={handleCronChange}
             placeholder="0 9 * * *"

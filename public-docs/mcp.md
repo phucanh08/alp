@@ -1,37 +1,51 @@
 ---
-title: MCP reference
-description: Reference for the Alp tools agents use to manage agents, workspaces, scripts, terminals, and schedules.
-nav: MCP reference
-order: 34
-category: Orchestration
+title: MCP server
+description: Configure built-in Alp agent tools, provider tool policies, and the external HTTP MCP server with Bearer tokens, OAuth 2.1, and isolated tunnels.
+nav: MCP server
+order: 33
+category: Automate
 ---
 
-# MCP reference
+# MCP server
 
-[Enable Alp tools](/docs/orchestration#get-started) to give agents this catalog. Ask for an outcome in natural language, or use the tool interfaces below.
+Alp exposes its automation surface in two places: built-in Alp tools for agents running inside Alp, and an optional external HTTP MCP server for clients outside Alp. Use the [MCP tools reference](/docs/reference/mcp) for every tool name, scope, parameter, and permission requirement.
 
-## Configuration
+## Built-in Alp tools
 
-| Setting                              | Default | Purpose                                                       |
-| ------------------------------------ | ------- | ------------------------------------------------------------- |
-| `daemon.tools.enabled`               | `true`  | Give agents launched by Alp access to its tools.              |
-| `daemon.tools.groups.orchestration`  | `true`  | Hosts, workspaces, agents, providers, scripts, and terminals. |
-| `daemon.tools.groups.schedules`      | `true`  | Schedules and heartbeats.                                     |
-| `daemon.tools.groups.changeRequests` | `true`  | Watching pull requests and merge requests.                    |
-| `daemon.tools.groups.browser`        | `false` | [Browser automation](/docs/browser).                          |
+Agents launched by Alp receive Alp's built-in tool catalog automatically (`daemon.tools.enabled: true` by default). The catalog includes built-in tools across four groups, plus any tools registered by installed plugins.
 
-In the app, open **Settings → Host → Tools & prompts**. Turn on **Enable tools**, then expand it to turn each group on or off. Tools added by plugins follow **Enable tools**.
+| Setting                              | Default | Tools included                                                                                                                          |
+| ------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `daemon.tools.enabled`               | `true`  | Master switch for built-in Alp tools and plugin tools in Alp-launched agents.                                                           |
+| `daemon.tools.groups.orchestration`  | `true`  | Hosts, providers, profiles, [workspaces](/docs/reference/mcp#workspaces), [agents](/docs/reference/mcp#agents), scripts, and terminals. |
+| `daemon.tools.groups.schedules`      | `true`  | [Schedules and heartbeats](/docs/reference/mcp#schedules-and-heartbeats).                                                               |
+| `daemon.tools.groups.changeRequests` | `true`  | Pull request and merge request watches.                                                                                                 |
+| `daemon.tools.groups.browser`        | `false` | [Browser tools](/docs/reference/mcp#browser-tools) (requires [browser automation](/docs/browser)).                                      |
 
-Depending on the provider, Alp delivers tools through its native tool interface or MCP. The capabilities are the same. Start a new agent or reload an existing one after changing tool settings.
+Manage these toggles in **Settings → Host → Tools & prompts** under **Enable tools**, or under `daemon.tools` in [`config.json`](/docs/reference/configuration#configjson). If `daemon.tools` is absent, Alp reads the older `daemon.mcp.injectIntoAgents` and `daemon.browserTools.enabled` settings. Start a new agent or reload an existing agent after changing tool settings.
 
-For Claude, Alp delivers its built-in tools in-process through the Claude Agent SDK, so they work on older Claude Code binaries without extra configuration. External HTTP or stdio MCP servers injected by Alp (such as custom or plugin MCP servers) require Claude Code `2.1.326` or later; on older binaries, Alp skips those external servers with a warning in the session while keeping built-in Alp tools and Claude Code's own `.mcp.json` working.
+Alp delivers built-in tools natively in-process for Claude, Pi, OpenCode, and Oh My Pi. Other providers connect over the daemon's internal HTTP endpoint (`/_internal/mcp/agents`) authenticated with a per-agent 256-bit capability token. Because Claude receives built-in tools in-process through the Claude Agent SDK, built-in tools work on older Claude Code binaries without extra configuration. External HTTP or stdio MCP servers injected by Alp (such as custom or plugin MCP servers) require Claude Code `2.1.326` or later. On older binaries, Alp skips those external servers with a session warning while keeping built-in tools and `.mcp.json` active.
 
-If `daemon.tools` is absent, Alp reads the older `daemon.mcp.injectIntoAgents` and `daemon.browserTools.enabled` settings.
+Workspaces decide where work runs, and parentage decides who owns it:
+
+- An agent calling `create_agent` without `workspaceId` launches a subagent in its own workspace.
+- Passing `workspaceId` places that subagent in another workspace without detaching it from its parent.
+- An external MCP caller without `workspaceId` gets a new local workspace.
+
+### Project memory
+
+Each project keeps a shared memory in `.alp/memory/` at its root: a `MEMORY.md` index plus Markdown topic files. Every agent opened in one of the project's workspaces, worktrees included, starts with the index in its system prompt. Memory is on wherever UtraCode is on, and stays out of git through a `.gitignore` Alp writes inside the folder. These tools have no group switch; `daemon.tools.enabled` still turns them off.
+
+| Tool                    | Function                                                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_project_memory`   | Return the `MEMORY.md` index and each topic file's name, description and metadata, without bodies.                                                                                         |
+| `read_project_memory`   | Read one memory file; a topic returns its metadata and body.                                                                                                                               |
+| `write_project_memory`  | Create or replace one memory file. Topic files take `name`, `description` and optional `metadata`, written as a YAML header before the body. Writes go to the project root from worktrees. |
+| `delete_project_memory` | Delete one topic file. `MEMORY.md` cannot be deleted.                                                                                                                                      |
 
 ## Limit Alp tools by provider
 
-Use provider policies when different agent profiles should receive different Alp tools. Keep
-`daemon.tools.enabled` on, then add `paseoTools` to the exact provider IDs you launch:
+Use `agents.providers.<id>.paseoTools` when different provider configurations should receive different subsets of the built-in tool catalog. Keep `daemon.tools.enabled` set to `true`, then attach `paseoTools` to the exact provider IDs you launch:
 
 ```json
 {
@@ -67,161 +81,73 @@ Use provider policies when different agent profiles should receive different Alp
 }
 ```
 
-Run `alp reload` after editing `~/.alp/config.json`, then start a new agent or reload an
-existing one. A running session keeps the catalog it received at launch.
+Run `alp reload` after editing [`config.json`](/docs/reference/configuration#configjson), then start a new agent or reload an existing agent. Running sessions keep the catalog they received at launch.
 
-Omitting `paseoTools` enables the complete catalog. Set `enabled` to `false` to remove the catalog,
-or list exact tool IDs in `disabledTools` to remove selected tools. Custom profiles do not inherit
-this policy from `extends`; configure each custom provider ID separately.
+- Omitting `paseoTools` exposes the full enabled catalog.
+- Setting `enabled: false` removes built-in Alp tools for that provider ID.
+- Listing exact tool IDs in `disabledTools` hides only those tools.
+- Custom provider definitions do not inherit `paseoTools` through `extends`. Configure each custom provider ID separately.
+- Browser tools still require `daemon.tools.groups.browser: true` and a connected browser host. The voice-only `speak` tool is separate from this policy.
 
-Browser tools still require the `browser` tool group and a connected browser host. The
-voice-only `speak` tool is separate from this policy.
+This setting limits the tool catalog presented to an agent. It is not a security boundary for an agent that can access the host through a shell.
 
-This setting limits the catalog presented to an agent. It is not a security boundary for an agent
-that can access the host through a shell.
+## External MCP server
 
-## Mental model
+The external MCP server exposes Alp's top-level tools over stateless JSON-RPC HTTP so clients outside Alp (such as Claude, ChatGPT, Claude Code, Codex, Cursor, or custom scripts) can read state and orchestrate agents. It is off by default (`daemon.mcpServer.enabled: false`).
 
-Workspaces decide where work happens; agent parentage decides who owns the work.
+When enabled, the server mounts `POST /mcp` on the daemon's HTTP address (`http://127.0.0.1:6868/mcp` by default, with `/mcp/agents` aliased to `/mcp` on the daemon port for older client configurations). Non-`POST` requests return `405`. Requests to `/mcp` carrying a browser `Origin` header are rejected with `403` even when authentication is off, so web pages cannot call the endpoint.
 
-- An agent that calls `create_agent` without a `workspaceId` gets a subagent in its own workspace.
-- Passing a `workspaceId` places that subagent in another workspace without detaching it from its parent.
-- A top-level MCP caller without a workspace gets a new local workspace.
-- Create a workspace first when you need worktree isolation, a specific branch, or a pull request checkout.
+The external server exposes up to 40 top-level tools filtered strictly by caller permissions. It does not depend on `daemon.tools.enabled` and never exposes agent-only tools such as `browser_*`, heartbeats, durable agent subscriptions, `speak`, or plugin tools.
 
-MCP does not expose an agent-detach tool. Detaching is a manual user action in the app or CLI.
+There is no `alp mcp` CLI command. Configure the external server in **Settings → Host → MCP Server**, or edit `daemon.mcpServer` in [`config.json`](/docs/reference/configuration#configjson) and run `alp reload`.
 
-## Tools
+### Isolated ephemeral tunnel and custom URL
 
-### Agents
+Every active URL shown under **URLs** in **Settings → Host → MCP Server** works at the same time:
 
-| Tool                 | Function                                                                                                                                                                                                                                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `create_agent`       | Create an agent, optionally placing it in an existing workspace with `workspaceId`. Use `initialPrompt` to start work; returns without waiting for completion. `background: true` hides it from tabs, default lists, your subagent track and notifications; you still get its finish notification. Omission inherits your own value. |
-| `send_agent_prompt`  | Send a prompt using `agentId` and `prompt`; returns without waiting for completion. With `activeTurnBehavior: "queue"`, ordinary prompts wait for a running turn to end. Some provider commands, such as Codex `/compact`, can run alongside an active turn.                                                                         |
-| `get_agent_status`   | Return the latest snapshot for an agent.                                                                                                                                                                                                                                                                                             |
-| `list_agents`        | List agents across the host as compact rows (up to `limit`, default `20`, max `100`, with `totalCount` and `hasMore`). Filter by `query`, `workspaceId`, `cwd`, `statuses`, `labels`, `includeArchived`, or `includeBackground: true`. Omitting `cwd` searches the whole host, and `sinceHours` is removed.                          |
-| `cancel_agent`       | Abort an agent's current run but keep the agent alive.                                                                                                                                                                                                                                                                               |
-| `archive_agent`      | Soft-delete an agent and remove it from the active list.                                                                                                                                                                                                                                                                             |
-| `kill_agent`         | Terminate an agent session permanently.                                                                                                                                                                                                                                                                                              |
-| `update_agent`       | Update an agent name, labels, or runtime settings such as mode/model/thinking/features.                                                                                                                                                                                                                                              |
-| `get_agent_activity` | Return recent agent timeline entries as a curated summary.                                                                                                                                                                                                                                                                           |
-| `set_agent_mode`     | Switch an agent's session mode.                                                                                                                                                                                                                                                                                                      |
+- **Local and network addresses:** served directly on the daemon's `daemon.listen` address.
+- **Tunnel:** select **Add tunnel** and pick a tunnel provider to publish an HTTPS URL for cloud clients. Enabling a tunnel requires **Bearer tokens** or **OAuth** to be on. Alp starts a dedicated loopback HTTP server on `127.0.0.1:0` (an OS-assigned ephemeral port) exposing only `/mcp` and OAuth routes. Every other path returns `404`, so the web UI, `/ws`, `/api/*`, and `/_internal/*` are never exposed through the tunnel. Ephemeral tunnel URLs change when restarted, so cloud clients must reconnect after a tunnel restart.
+- **Custom URL:** set `daemon.mcpServer.publicUrl` (must use `https`, or `http` for loopback) when forwarding through your own reverse proxy. Add the proxy's hostname to `daemon.hostnames` in `config.json` so DNS-rebinding checks permit it.
 
-Alp agents receive finish, error, and permission notifications by default; set `notifyOnFinish: false` to disable them. External MCP clients use `get_agent_status` and `get_agent_activity` to check results.
+### Authentication
 
-### Workspaces
+`daemon.mcpServer.auth` provides two independent authentication switches:
 
-| Tool                | Function                                                                                                                                                                                                                                                                                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create_workspace`  | Create a local or worktree-isolated workspace, optionally with initial `metadata`. Worktrees can branch off, check out a branch, or a PR. `background: true` hides it from default lists and the sidebar while preserving history and access by ID. Omission inherits the calling agent’s workspace setting, or defaults to false without a caller. |
-| `list_workspaces`   | List active workspaces as compact rows without inline `metadata` (up to `limit`, default `20`, max `100`, with `totalCount` and `hasMore`). Filter by `query`, `projectId`, `cwd`, or `includeBackground: true`.                                                                                                                                    |
-| `inspect_workspace` | Return full details for one workspace, including `metadata`, branches, labels, status, and timestamps. Omit `workspaceId` on the local host to inspect the current workspace.                                                                                                                                                                       |
-| `update_workspace`  | Update the current or specified workspace's `title` (`null` clears it) and/or structured `metadata` (top-level keys replace; `null` removes a key).                                                                                                                                                                                                 |
-| `rename_workspace`  | Change the user-visible name of the current or specified workspace.                                                                                                                                                                                                                                                                                 |
-| `archive_workspace` | Archive a workspace and the sessions it owns.                                                                                                                                                                                                                                                                                                       |
+- **Bearer tokens** (`daemon.mcpServer.auth.bearerTokens`, default `true`): clients send `Authorization: Bearer <token>`. Tokens use the `pmcp_...` format, are displayed once when created, and are stored only as SHA-256 hashes in `$ALP_HOME/alp.db`. Revoking a token ends its access on the next request.
+- **OAuth 2.1 with PKCE (`S256`)** (`daemon.mcpServer.auth.oauth`, default `false`): exposes OAuth discovery metadata at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server` and stateless RFC 7591 dynamic client registration at `POST /oauth/register`. When a client opens `/oauth/authorize`, the browser displays a 6-digit verification code (`ddd-ddd`, pending for 3 minutes) that the owner matches and approves in any connected Alp client under **Waiting for approval**. Alternatively, generate a single-use 10-character approval code (`XXXXX-XXXXX`, 10-minute TTL) from **OAuth → Create approval code** and enter it on the browser sign-in page. Token exchange issues a non-expiring Bearer token with no refresh tokens. Revoke the sign-in to end access.
+- **Default access** (`daemon.mcpServer.auth.defaultPermissions`): applies only when both `bearerTokens` and `oauth` are `false`, and starts empty (exposing no tools). Presented tokens are ignored in this mode, and tunnels cannot run while both switches are off.
 
-For worktree isolation, `create_workspace` accepts the same useful choices as the app: branch off from a base, check out an existing branch, or check out a pull request. The worktree remains an implementation detail of the workspace lifecycle.
+When either `bearerTokens` or `oauth` is on, missing, unknown, or revoked tokens return `401` and never fall back to `defaultPermissions`. A daemon stores at most 200 credentials across Bearer tokens and OAuth sign-ins combined. Turning a switch off keeps its saved credentials so they work again if you re-enable that switch.
 
-Workspace `metadata` stores arbitrary JSON values under string keys and persists across daemon restarts. Common keys include `issues` (an array of issue URLs or references) and `body`, `summary`, or `notes`, alongside any custom keys your workflow needs. Pass `null` for a key in `update_workspace` to remove it.
+### Access presets
 
-### Workspace scripts
+Tokens, OAuth approvals, and approval codes store explicit [daemon permissions](/docs/server/access-and-permissions) expanded at creation time, so updating a preset later never widens existing credentials.
 
-These tools manage scripts configured in a workspace's `alp.json`. Each requires an explicit `workspaceId`; start and stop also require the configured `scriptName`.
+| Preset      | Key           | Permissions granted                          | Tools exposed |
+| ----------- | ------------- | -------------------------------------------- | ------------- |
+| Read-only   | `read`        | `daemon.read`, `workspace.read`              | 14            |
+| Orchestrate | `orchestrate` | Adds `workspace.write`                       | 27            |
+| Full        | `full`        | Adds `workspace.manage`, `automation.manage` | 40            |
 
-| Tool                     | Function                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------- |
-| `list_workspace_scripts` | List configured scripts with lifecycle, terminal, port, proxy URL, and health metadata. |
-| `start_workspace_script` | Start a configured script through Alp's managed launcher.                               |
-| `stop_workspace_script`  | Stop a running script through its supervised terminal.                                  |
+### Connect a client
 
-See [Git worktrees](/docs/worktrees#scripts-and-services) for `alp.json` configuration.
+1. Open **Settings → Host → MCP Server** and turn on **Enable MCP Server**.
+2. Choose **Connect a client** and pick your app. When **Bearer tokens** is on for local apps, the guide creates a token and inserts it into the setup snippet.
 
-### Terminals
+Supported setup guides include:
 
-| Tool                 | Function                                                                     |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `list_terminals`     | List terminal sessions for one working directory or all working directories. |
-| `create_terminal`    | Create a terminal session for a working directory.                           |
-| `kill_terminal`      | Kill a terminal session.                                                     |
-| `capture_terminal`   | Capture plain-text output from a terminal session.                           |
-| `send_terminal_keys` | Send text or special key tokens to a terminal session.                       |
+- **Cloud clients (OAuth, require a tunnel or Custom URL):** Claude, ChatGPT, Poke, and Grok Bot.
+- **Local clients (Bearer token or OAuth):** Claude Code, Codex, Cursor, OpenClaw, Hermes Agent, and Other MCP client.
 
-### Schedules and heartbeats
+For Claude Code with a Bearer token:
 
-Both use the same cron engine, but they have deliberately different interfaces.
+```bash
+claude mcp add --transport http alp http://127.0.0.1:6868/mcp --header 'Authorization: Bearer <token>'
+```
 
-| Tool                | Function                                                                     |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `create_schedule`   | Create a cron schedule that starts a new agent for each run.                 |
-| `list_schedules`    | List new-agent schedules managed by the daemon.                              |
-| `inspect_schedule`  | Inspect a schedule and its run history.                                      |
-| `pause_schedule`    | Pause an active schedule.                                                    |
-| `resume_schedule`   | Resume a paused schedule.                                                    |
-| `update_schedule`   | Change a schedule's cron, prompt, agent settings, limits, or other settings. |
-| `schedule_logs`     | Return recent runs and output for a schedule.                                |
-| `run_schedule_once` | Start one new-agent schedule run without changing its cron.                  |
-| `delete_schedule`   | Delete a new-agent schedule permanently.                                     |
-| `create_heartbeat`  | Send a recurring cron-backed prompt into the current agent.                  |
-| `delete_heartbeat`  | Delete one of the current agent's heartbeats.                                |
+For Codex, store the token in an environment variable so it stays out of `config.toml` (also add `ALP_MCP_TOKEN` to your shell profile):
 
-MCP heartbeats are ephemeral: create or delete them. To change one, delete it and create a replacement. Pause, resume, update, inspect, logs, and run-once apply to new-agent schedules only.
-
-New-agent run workspaces are archived when each run ends by default. Pass `archiveOnFinish: false` to `create_schedule` or `update_schedule` to [keep subsequent run workspaces](/docs/schedules#keep-run-workspaces) active; it is the **Archive on finish** option in the app.
-
-### Project memory
-
-Each project keeps a shared memory in `.alp/memory/` at its root: a `MEMORY.md` index plus Markdown topic files. Every agent opened in one of the project's workspaces, worktrees included, starts with the index in its system prompt. Memory is on wherever UtraCode is on, and stays out of git through a `.gitignore` Alp writes inside the folder. These tools have no group switch; `daemon.tools.enabled` still turns them off.
-
-| Tool                    | Function                                                                                                                                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list_project_memory`   | Return the `MEMORY.md` index and each topic file's name, description and metadata, without bodies.                                                                                         |
-| `read_project_memory`   | Read one memory file; a topic returns its metadata and body.                                                                                                                               |
-| `write_project_memory`  | Create or replace one memory file. Topic files take `name`, `description` and optional `metadata`, written as a YAML header before the body. Writes go to the project root from worktrees. |
-| `delete_project_memory` | Delete one topic file. `MEMORY.md` cannot be deleted.                                                                                                                                      |
-
-### Agent profiles
-
-| Tool            | Function                                                                                                                                                                                                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_profiles` | Return the host's saved agent profiles, including notes and launch settings. When usage reporting is enabled, matching profiles reference quota and balance reports in the top-level `usage` map through `usageReportIds`. Returns an empty list when none are configured. |
-
-Before delegating, read each profile's `notes` and choose the profile the user named or the one that fits the task. See [Agent profiles](/docs/agent-profiles) for setup and example notes.
-
-`create_agent` has no profile parameter and requires a `provider/model` pair. If the profile has no model, call `list_models` for its provider and choose an available model for the task before launching. Apply the chosen profile's values to the launch request:
-
-| Profile field                   | `create_agent` field                                                        |
-| ------------------------------- | --------------------------------------------------------------------------- |
-| `provider` and optional `model` | `provider` as `provider/model`, using the saved or discovered model ID      |
-| `modeId`                        | `settings.modeId`                                                           |
-| `thinkingOptionId`              | `settings.thinkingOptionId`                                                 |
-| `systemPrompt`                  | `settings.systemPrompt`                                                     |
-| `options`                       | `settings.features`                                                         |
-| `notes`                         | Selection guidance for the orchestrator; supply the task in `initialPrompt` |
-
-Omit absent optional settings. If no profile fits, use provider discovery to choose available settings.
-
-### Providers
-
-| Tool               | Function                                                          |
-| ------------------ | ----------------------------------------------------------------- |
-| `list_providers`   | List configured agent providers, availability, and modes.         |
-| `list_models`      | List models for an agent provider.                                |
-| `inspect_provider` | Inspect compact provider capabilities and draft feature settings. |
-
-### Permissions
-
-| Tool                       | Function                                          |
-| -------------------------- | ------------------------------------------------- |
-| `list_pending_permissions` | Return pending permission requests across agents. |
-| `respond_to_permission`    | Approve or deny a pending permission request.     |
-
-### Browser
-
-Browser automation is opt-in and adds tools for opening tabs, reading pages, clicking, typing, and taking screenshots. See the [Browser tools reference](/docs/browser-tools).
-
-### Voice
-
-| Tool    | Function                                                                                  |
-| ------- | ----------------------------------------------------------------------------------------- |
-| `speak` | Speak text through daemon-managed voice output. Available only in voice-enabled sessions. |
+```bash
+export ALP_MCP_TOKEN='<token>'
+codex mcp add alp --url http://127.0.0.1:6868/mcp --bearer-token-env-var ALP_MCP_TOKEN
+```

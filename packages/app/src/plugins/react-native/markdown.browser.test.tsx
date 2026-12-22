@@ -1,6 +1,5 @@
 import React, { type ReactNode } from "react";
-import { PluginTranslationRuntime } from "@alp/plugin/client/host";
-import { createAlpApi } from "@alp/client";
+import { createInstalledPlugin, disposeInstalledPlugin } from "@/test/installed-plugin";
 import { DaemonClient } from "@alp/client/internal/daemon-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
@@ -171,53 +170,6 @@ function setHostRuntimeClient(serverId: string, client: DaemonClient | null) {
   ).updateSnapshot({ client });
 }
 
-function createInstalledPlugin(serverId: string): InstalledPlugin {
-  return {
-    id: "dashboard",
-    serverId,
-    clientBundle: "",
-    lifetime: new AbortController(),
-    locale: "en",
-    i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
-    alp: createAlpApi(
-      new DaemonClient({
-        url: "ws://127.0.0.1:1",
-        clientId: "plugin-markdown-test",
-        reconnect: { enabled: false },
-      }),
-    ),
-    invoke: async () => ({}),
-    subscribe: () =>
-      Object.assign(() => undefined, {
-        ready: Promise.resolve(),
-        release: () => Promise.resolve(),
-      }),
-    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-    cleanup: () => undefined,
-    settingsScreens: [],
-    surfaces: [],
-    sidebarViews: [],
-    sidebarItems: { header: [], footer: [] },
-    legacySidebarItems: [],
-    workspaceRowBadgeItems: [],
-    filePanels: [],
-    composerItems: [],
-    composerPillItems: [],
-    newWorkspaceItems: [],
-    workspacePanels: [],
-    actions: [],
-    keybindings: [],
-    commandCenterItems: [],
-    clientSlashCommands: [],
-    attachmentSources: [],
-    themes: [],
-    chatFooterItems: [],
-    timelineTransformers: [],
-    timelineRenderers: [],
-    notificationOpenHandlers: [],
-  };
-}
-
 const createdPlugins: InstalledPlugin[] = [];
 
 function makePlugin(serverId: string): InstalledPlugin {
@@ -257,8 +209,7 @@ afterEach(async () => {
     await client.close().catch(() => undefined);
   }
   for (const plugin of createdPlugins.splice(0)) {
-    plugin.lifetime.abort();
-    await plugin.alp.dispose();
+    await disposeInstalledPlugin(plugin);
   }
   __setAttachmentStoreForTests(null);
 });

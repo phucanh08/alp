@@ -1,71 +1,54 @@
 ---
-title: Getting started
-description: Install Alp and start running coding agents from anywhere.
-nav: Getting started
+title: What is Alp
+description: An open source agentic development environment for running coding agents across parallel workspaces from desktop, mobile, web, and CLI.
+nav: What is Alp
 order: 1
-category: Getting started
 ---
 
-# Getting started
+# What is Alp
 
-Alp is an agentic development environment for running coding agents, editing files, reviewing changes, and testing your work. Agents run on your machines; desktop, mobile, web, and CLI clients let you work from anywhere. Choose how to install it below.
+Alp is an open source agentic development environment that runs coding agents directly on your own machines.
 
-## Desktop app (recommended)
+Your code, credentials, and agent runtimes stay on your laptop or servers while desktop, mobile, web, and CLI clients connect from anywhere. Pick a desktop, mobile, server, or container setup in [Installation](/docs/installation).
 
 Build the Alp desktop app from this checkout with `npm ci` and `npm run build:desktop`. The upstream Paseo builds are available at [paseo.sh/download](https://paseo.sh/download) · [GitHub releases page](https://github.com/getpaseo/paseo/releases)
 
-The desktop app bundles its own daemon and starts it automatically, no separate install required. On first launch you'll see a brief startup screen, then connect from your phone using **Settings → your host → Pair Device**.
+## What Alp does
 
-## Server / CLI
+**Parallel workspaces and git worktrees.** Give independent tasks their own [workspaces](/docs/workspaces) and isolated [git worktrees](/docs/worktrees) so multiple agents edit code at the same time without file conflicts. Compare competing approaches side by side, automate per-worktree setup and dev-server ports, and clean up resources automatically on archive.
 
-From the repository root, build the CLI and start the daemon.
+**Your own coding agents and credentials.** Alp wraps the coding agents you already install and sign in to, such as Claude Code, Codex, and OpenCode, alongside dozens of other native and ACP [providers](/docs/providers). Sessions keep your existing subscriptions, API keys, configuration, skills, and MCP servers, and you can dictate prompts locally or through the cloud with [voice](/docs/voice).
 
-```bash
-npm ci
-npm run build:server
-node packages/cli/bin/alp
-```
+**One workspace from prompt to test.** Keep agent sessions, a file editor, diffs, pull request context, terminals, and the built-in [desktop browser](/docs/browser) together in split panes. Run your app, inspect the live page, comment on diffs, and ask an agent for changes without switching tools.
 
-Alp starts the daemon locally, then asks whether to enable the end-to-end encrypted relay and print a pairing QR code. If you decline, enter the daemon address manually over TCP, Tailscale, or another VPN.
+**Built for automation and extension.** Automate workspaces and sessions from any shell with the [CLI](/docs/cli), delegate work across providers with [orchestration](/docs/orchestration), or run recurring jobs with [schedules](/docs/schedules). Connect outside tools through the built-in [MCP server](/docs/mcp), script custom workflows with the [TypeScript SDK](/docs/sdk), extend the app and server with [plugins](/docs/plugins), or trigger runs from GitHub, Linear, Slack, and Discord with [Alp Hub](/docs/hub).
 
-The daemon can also serve the browser web app itself, so you can use the full UI without the hosted app. See [Self-hosting the web UI](/docs/web-ui).
+**Open source and private by default.** Alp is licensed under Apache-2.0, collects no telemetry, includes no tracking, and requires no Alp account. Every connection model and trust boundary is documented in the [security overview](/docs/security).
 
-Configuration and local state live under `ALP_HOME` (defaults to `~/.alp`).
+## Client and server
 
-## Docker
+Alp uses a client-server architecture.
 
-For servers, dev boxes, NAS devices, or homelab hosts, build and run the image from this checkout.
+The **server** (the Alp daemon) runs wherever your code lives, such as your laptop, a remote dev box, or a [Docker](/docs/server/docker) host. It owns your workspaces, agent sessions, terminals, and workspace scripts, so running work continues after you close a client or switch devices.
 
-```bash
-docker build -f docker/base/Dockerfile -t alp:local .
-docker run -d --name alp \
-  -p 6868:6868 \
-  -e ALP_PASSWORD=change-me \
-  -v "$PWD/alp-home:/home/alp" \
-  -v "$PWD:/workspace" \
-  alp:local
-```
+**Alp Desktop** bundles both the local server and the desktop client into a single plug-and-play app, starting and managing the daemon automatically so you do not need to run a server yourself.
 
-Then open `http://localhost:6868`.
+Any **client** can connect to one or more servers at the same time:
 
-The image runs the daemon and serves the bundled web UI. It does not bundle agent CLIs, so extend it with the agents you use. See [Docker](/docs/docker) for Compose, reverse proxy, agent install, and security examples.
+- **Desktop app**: runs its bundled local server and connects to remote servers as well.
+- **Mobile app**: native iOS and Android client for continuing work from a phone or tablet.
+- **Web app**: runs in a browser, either hosted or served from your server as a [self-hosted web UI](/docs/server/web-ui).
+- **[CLI](/docs/cli)** (`alp`): controls servers, workspaces, and agent sessions from any shell or script.
 
-## Where next
+Clients connect locally on the same machine, directly over TCP, [SSH, or Tailscale](/docs/server/remote-access), or through the opt-in [end-to-end encrypted relay](/docs/security/relay-encryption).
 
-- [Run parallel tasks](/docs/parallel-development), use separate worktrees, review diffs, and test changes in the desktop app.
-- [Connectivity](/docs/connectivity), connect through the relay or Tailscale.
-- [Docker](/docs/docker), run the daemon and bundled web UI in a container.
-- [Workspaces](/docs/workspaces), the project, workspace, and session model Alp is built around.
-- [Providers](/docs/providers), what a provider is and how Alp wraps existing CLIs.
-- [Orchestration](/docs/orchestration), let one agent delegate work to other providers and models.
-- [Plugins](/docs/plugins), add trusted local surfaces, sidebar actions, daemon behavior, and composer attachments.
-- [CLI reference](/docs/cli), every command.
-- [Self-hosting the web UI](/docs/web-ui), serve the browser app from your own daemon.
-- [GitHub repo](https://github.com/getpaseo/paseo)
-- [Report an issue](https://github.com/getpaseo/paseo/issues)
+## Core concepts
 
-## Prerequisites
+Four concepts organize work and extensions across Alp:
 
-Alp manages other agents, it doesn't ship one. Before it's useful, install at least one provider CLI yourself and make sure it works with your credentials. See [Supported providers](/docs/supported-providers) for the full list.
+- **Project**: a registered directory or git repository on a server.
+- **Workspace**: one working directory inside a project, backed by either the project directory or a git worktree.
+- **Agent session**: one conversation with a coding agent inside a workspace, sharing that workspace's directory with its terminals, files, diffs, and browser tabs.
+- **Plugin**: an extension installed on the server that adds providers, lifecycle hooks, tools, themes, or UI surfaces across desktop, web, and mobile clients.
 
-You'll also want the [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated, Alp uses it for PR-aware worktrees and a few orchestration features.
+Several agent sessions can run side by side in the same workspace, such as one implementing a change while another reviews the diff. [Workspaces](/docs/workspaces) walks through isolation modes and parallel tasks, and [Plugin quickstart](/docs/plugins) covers building and installing plugins.

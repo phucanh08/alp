@@ -12,16 +12,15 @@ its layout. This keeps plugin failures from removing navigation or recovery cont
 ## Contribute sidebar items
 
 Sidebar header and footer items are plugin components, not descriptors. The
-[public reference](../public-docs/plugins/reference.md#sidebar-items) owns the author API. The host
+[public reference](../public-docs/reference/plugins.md#sidebar-items) owns the author API. The host
 lives in `packages/app/src/plugins/sidebar-items/`; `packages/app/src/sidebar-nav/model.ts` resolves
 one section's order from built-ins, plugin groups, and the section's preference
 (`sidebarNavItems` or `sidebarFooterItems`).
 
 - The item's `Component` renders directly in the section, with no wrapper, so a fragment or array
-  of rows lays out like separate items while Settings keeps one entry for the block. Footer items
-  are rows between Add project and the footer's icon row. The icon row (Hosts,
-  Help and support, Settings) is fixed app code, not a contribution slot, so the kit has no icon
-  button.
+  of rows lays out like separate items while Settings keeps one entry for the block. Footer rows
+  sit above the icon line. Plugin icons overflow from the right before built-in icons and appear
+  in the More sheet on phones. Use `SidebarFooterIcon` in the icon presentation and `SidebarRow` for rows.
 - `openPopover` opens through the same `PluginPopoverSurface` as header buttons
   (`plugins/popover.tsx`). Any press inside a `SidebarRow`, including its `trailing` content, moves
   the menu anchor to that row: a capture-phase `onStartShouldSetResponderCapture` runs before the
@@ -46,7 +45,7 @@ one section's order from built-ins, plugin groups, and the section's preference
 
 ## Contribute workspace row badge items
 
-The [public reference](../public-docs/plugins/reference.md#workspace-row-badge-items) owns the author API.
+The [public reference](../public-docs/reference/plugins.md#workspace-row-badge-items) owns the author API.
 The host lives in `packages/app/src/plugins/workspace-row-badge-items/`; `WorkspaceMetaRow` draws a host's
 items after its own.
 
@@ -75,14 +74,14 @@ the lines around the opening line first.
 The handle checks every write against the version it last read or wrote, so two panels or a panel
 and an agent cannot silently overwrite each other. The daemon reports the file's kind (text,
 image, binary) with its stat from a bounded sniff, which is how Source claims text files without a
-read. See the [public file panel reference](../public-docs/plugins/reference.md#file-panels) for
+read. See the [public file panel reference](../public-docs/reference/plugins.md#file-panels) for
 the author API, selection, `DocumentFrame`, and the version requirement. The examples live in
 `plugin-examples/pdf-panel` and `plugin-examples/markdown-panel`.
 
 ## HtmlFrame
 
 `HtmlFrame` (`packages/app/src/html-frame`) runs HTML in a sandboxed frame for plugins; the
-[public reference](../public-docs/plugins/reference.md#htmlframe) owns the author API. It reuses the
+[public reference](../public-docs/reference/plugins.md#htmlframe) owns the author API. It reuses the
 file preview hardening: `file-panels/html-preview-csp.ts` builds the policy,
 `html-preview-navigation.ts` guards the native WebView. Web uses a `sandbox="allow-scripts"`
 `srcdoc` iframe verified with a per-mount bootstrap token before flushing queued host messages,
@@ -96,7 +95,7 @@ also bind the frame and block them.
 ## Contribute buttons
 
 Header buttons and composer pills share the client-only descriptor and registration lifecycle in
-`packages/app/src/plugins/buttons/`. The [public button reference](../public-docs/plugins/reference.md#header-buttons)
+`packages/app/src/plugins/buttons/`. The [public button reference](../public-docs/reference/plugins.md#header-buttons)
 owns the author API and placement rules. Keep presentation policy in this module so another
 placement can reuse behavior without copying registration or action state. The header overflow
 and the compact workspace menu share one builder that turns buttons into menu rows and pages; the
@@ -125,7 +124,7 @@ work inside it. See the maintained [composer pill example](../plugin-examples/lo
 ## Contribute composer items
 
 `addComposerItem` mounts a plugin component in the agent, draft and New workspace composers. The
-public contract is the [composer items reference](../public-docs/plugins/reference.md#composer-items).
+public contract is the [composer items reference](../public-docs/reference/plugins.md#composer-items).
 
 A plugin reads one `ComposerModel` (`packages/app/src/composer/model.ts`): state, subscribe and
 commands. `toPluginComposer` (`packages/app/src/plugins/composer-items/`) turns its state into the
@@ -218,7 +217,7 @@ the sheet draws no plugin rows.
 ## Contribute New workspace items
 
 `addNewWorkspaceItem` mounts a plugin component on the New workspace screen. The public contract
-is the [New workspace items reference](../public-docs/plugins/reference.md#new-workspace-items).
+is the [New workspace items reference](../public-docs/reference/plugins.md#new-workspace-items).
 
 The screen's choices that a plugin may change live in one plain store,
 `createNewWorkspaceSetup` (`packages/app/src/screens/new-workspace/setup-model.ts`): the base
@@ -298,7 +297,7 @@ reply text once, forks at its message, and shows its duration and stats. Read th
 
 A provider-only fact about a tool call goes in the item's `metadata`, which transformers already
 receive. Do not add a shared tool-call field for it. OMP's intent string is
-[`metadata.intent`](../public-docs/plugins/reference.md#timeline-items).
+[`metadata.intent`](../public-docs/reference/plugins.md#timeline-items).
 
 Transformers run synchronously and must be deterministic. When several transformers match, the
 first one that returns a result owns that source item. Plugin and registration ordering is stable.
@@ -387,7 +386,7 @@ drops the optional presentation fields.
 
 Register ordinary components with `client.addSettingsScreen` and open them with `openSettings`.
 The host settings shell owns navigation and layout; plugin content must not add another page
-scroll view or header. See the [author contract](../public-docs/plugins/reference.md#settings-screens)
+scroll view or header. See the [author contract](../public-docs/reference/plugins.md#settings-screens)
 and `plugin-examples/settings` for the named UI components and persistence API.
 
 Settings storage is scoped to the runtime installation ID, never the source path or manifest ID.
@@ -425,8 +424,6 @@ Keep the last applied palette and host in `pluginThemeSnapshot`. The catalog dis
 disconnect and can take seconds to reload. Use the snapshot until its host answers, even if
 a peer contributes the same id first. Drop it when the host's catalog is ready without that
 theme, the hydrated host list no longer includes the host, or the user switches themes.
-
-Existing plugin authors should follow the standalone [v0.8 runtime-entry migration guide](../public-docs/plugins/migration.md).
 
 See `plugin-examples/local-plugin` for a native surface, `plugin-examples/linear` for a complete
 attachment-source example, `plugin-examples/timeline-items` for timeline projection, and

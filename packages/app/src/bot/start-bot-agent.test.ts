@@ -181,7 +181,7 @@ describe("startBotAgent", () => {
     expect(prompt).toMatch(
       /create_agent: workspaceId, serverId, provider, title, and initialPrompt/,
     );
-    expect(prompt).toMatch(/Leave notifyOnFinish at its default \(true\)/);
+    expect(prompt).toMatch(/Leave subscribe at its default \(true\)/);
     expect(prompt).toMatch(/provider as provider\/model/);
     expect(prompt).toMatch(/may not be more permissive than your own session mode/);
     expect(prompt).toMatch(/never ask for Bypass/);

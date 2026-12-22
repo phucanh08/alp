@@ -6,16 +6,16 @@ Code lives in `packages/server/src/server/utracode/`. The tools are registered i
 
 ## What is native today
 
-| Piece                                                                                           | State                                                                                             |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `create_worker`, `read_workflow`, `read_agent_reference`                                        | Native tools                                                                                      |
-| `run_workflow`, `read_workflow_result`, `resumeFromRunId`, the seven bundled scripts            | Native; see [Workflow scripts](#workflow-scripts)                                                 |
-| Project layer (`.alp/`), host layer, bundled layer                                              | Native                                                                                            |
-| Completion, error and permission notices to Main                                                | Native `notifyOnFinish` of `create_agent` for Workers; the runner's own message for workflow runs |
-| `create_workflow_maker`, `fork`, model validation and default-model fallback in `create_worker` | Native                                                                                            |
-| Claude `disallowedTools` enforcement of an agent's `tools`                                      | Native for Claude (`roleProviderOptions`); Codex has no switch and gets the prompt note only      |
-| Host settings page (opt-in, providers, library, runs and resume)                                | Native; see [App](#app)                                                                           |
-| Slash commands `/docs-init`, `/docs-update`, `/docs-migrate`                                    | Native; see [Slash commands](#slash-commands)                                                     |
+| Piece                                                                                           | State                                                                                        |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `create_worker`, `read_workflow`, `read_agent_reference`                                        | Native tools                                                                                 |
+| `run_workflow`, `read_workflow_result`, `resumeFromRunId`, the seven bundled scripts            | Native; see [Workflow scripts](#workflow-scripts)                                            |
+| Project layer (`.alp/`), host layer, bundled layer                                              | Native                                                                                       |
+| Completion, error and permission notices to Main                                                | Parent-bound subscription for Workers, runner message for workflow runs                      |
+| `create_workflow_maker`, `fork`, model validation and default-model fallback in `create_worker` | Native                                                                                       |
+| Claude `disallowedTools` enforcement of an agent's `tools`                                      | Native for Claude (`roleProviderOptions`); Codex has no switch and gets the prompt note only |
+| Host settings page (opt-in, providers, library, runs and resume)                                | Native; see [App](#app)                                                                      |
+| Slash commands `/docs-init`, `/docs-update`, `/docs-migrate`                                    | Native; see [Slash commands](#slash-commands)                                                |
 
 ## Opt-in
 

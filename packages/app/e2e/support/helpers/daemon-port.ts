@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import {
+  ownerRequest,
+  readOwnerEndpointFromHome,
+} from "../../../../server/src/server/test-utils/owner-request";
 import { escapeRegex } from "./regex";
 
 /**
@@ -23,21 +25,16 @@ export function getE2EDaemonPort(): string {
   return port;
 }
 
-/**
- * Returns `requestInit` with the isolated E2E daemon's `local-credential`
- * bearer header for authenticating direct `/mcp/agents` owner calls.
- */
-export function getE2EMcpRequestInit(): { headers: Record<string, string> } {
+export function getE2EMcpRequestInit(): RequestInit {
   const alpHome = process.env.E2E_ALP_HOME;
   if (!alpHome) {
     throw new Error("E2E_ALP_HOME is not set (expected from the Playwright worker fixture).");
   }
-  const token = readFileSync(path.join(alpHome, "local-credential"), "utf8").trim();
-  return {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  };
+  const endpoint = readOwnerEndpointFromHome(alpHome);
+  if (!endpoint) {
+    throw new Error(`E2E daemon in ${alpHome} has not published an ownerEndpoint in alp.pid.`);
+  }
+  return ownerRequest(endpoint);
 }
 
 /**

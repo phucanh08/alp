@@ -165,9 +165,9 @@ function buildElementSelectorScript(sessionToken: string): string {
       var style = document.createElement('style');
       style.textContent = [
         '.__alp-hover { outline: 2px solid #3b82f6 !important; outline-offset: 2px !important; cursor: crosshair !important; }',
-        '.__alp-select-mode, .__alp-select-mode * { cursor: crosshair !important; pointer-events: auto !important; user-select: none !important; }',
+        '.__alp-select-mode, .__alp-select-mode * { cursor: crosshair !important; user-select: none !important; }',
         '.__alp-select-mode *, .__alp-select-mode *::before, .__alp-select-mode *::after { animation: none !important; transition: none !important; }',
-        '.__alp-select-mode a, .__alp-select-mode button, .__alp-select-mode input, .__alp-select-mode select, .__alp-select-mode textarea, .__alp-select-mode [role="button"], .__alp-select-mode [onclick] { pointer-events: none !important; }',
+        '.__alp-select-mode :is(button, input, select, textarea):disabled { pointer-events: none !important; }',
         '.__alp-select-mode iframe, .__alp-select-mode video, .__alp-select-mode audio { pointer-events: none !important; }',
         '.__alp-hover-label { position: fixed; z-index: 2147483647; pointer-events: none; max-width: 360px; padding: 4px 8px; border-radius: 6px; background: rgba(24,24,27,0.96); color: #fff; font: 500 11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace; box-shadow: 0 2px 10px rgba(0,0,0,0.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
         '.__alp-hover-label .__alp-tag { color: #93c5fd; }',
@@ -352,6 +352,7 @@ function buildElementSelectorScript(sessionToken: string): string {
         document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('mousedown', blockEvent, true);
         document.removeEventListener('mouseup', blockEvent, true);
+        document.removeEventListener('auxclick', blockEvent, true);
         document.removeEventListener('pointerdown', blockEvent, true);
         document.removeEventListener('pointerup', blockEvent, true);
         document.removeEventListener('touchstart', blockEvent, true);
@@ -369,6 +370,7 @@ function buildElementSelectorScript(sessionToken: string): string {
       document.addEventListener('keydown', onKey, true);
       document.addEventListener('mousedown', blockEvent, true);
       document.addEventListener('mouseup', blockEvent, true);
+      document.addEventListener('auxclick', blockEvent, true);
       document.addEventListener('pointerdown', blockEvent, true);
       document.addEventListener('pointerup', blockEvent, true);
       document.addEventListener('touchstart', blockEvent, true);

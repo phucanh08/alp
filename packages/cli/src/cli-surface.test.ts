@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createCli, createCliForArgv } from "./cli.js";
 
@@ -11,6 +14,14 @@ describe("canonical CLI surface", () => {
     const lazyHelp = (await createCliForArgv(["--help"])).helpInformation();
     const fullHelp = (await createCli()).helpInformation();
     expect(lazyHelp).toBe(fullHelp);
+  });
+
+  it("produces identical daemon help whether subcommands are lazy stubs or hydrated", async () => {
+    const lazyDaemon = (await createCliForArgv(["daemon", "--help"])).commands.find(
+      (c) => c.name() === "daemon",
+    );
+    const fullDaemon = (await createCli()).commands.find((c) => c.name() === "daemon");
+    expect(lazyDaemon?.helpInformation()).toBe(fullDaemon?.helpInformation());
   });
 
   it.each(["send", "agent send"])("%s accepts an explicit behavior override", async (path) => {
@@ -150,6 +161,166 @@ describe("canonical CLI surface", () => {
     expect(
       plugin?.commands.find((command) => command.name() === "install")?.helpInformation(),
     ).toContain("--id <id>");
+  });
+
+  it("hydrates and dispatches JSON and quiet daemon status across options, -qo, and --", async () => {
+    const parseStatusOpts = async (argv: readonly string[]) => {
+      const cli = await createCliForArgv(argv);
+      const daemon = cli.commands.find((command) => command.name() === "daemon");
+      const status = daemon?.commands.find((command) => command.name() === "status");
+      expect(status?.options.some((opt) => opt.long === "--json")).toBe(true);
+      let dispatchedOpts: Record<string, unknown> | undefined;
+      status?.action((...args: unknown[]) => {
+        const command = args.at(-1) as { optsWithGlobals(): Record<string, unknown> };
+        dispatchedOpts = command.optsWithGlobals();
+      });
+      await cli.parseAsync(["node", "alp", ...argv]);
+      return dispatchedOpts;
+    };
+
+    expect(
+      await parseStatusOpts(["daemon", "--home", "/tmp/alp-a", "status", "--json"]),
+    ).toMatchObject({ home: "/tmp/alp-a", json: true });
+    expect(
+      await parseStatusOpts(["daemon", "--home=/tmp/alp-b", "status", "--json"]),
+    ).toMatchObject({ home: "/tmp/alp-b", json: true });
+    expect(
+      await parseStatusOpts(["daemon", "-o", "json", "status", "--home", "/tmp/alp-c"]),
+    ).toMatchObject({ home: "/tmp/alp-c", format: "json" });
+    expect(
+      await parseStatusOpts(["daemon", "--home", "/tmp/alp-d", "-o", "json", "--", "status"]),
+    ).toMatchObject({ home: "/tmp/alp-d", format: "json" });
+    expect(await parseStatusOpts(["--home", "--", "daemon", "status", "--json"])).toMatchObject({
+      home: "--",
+      json: true,
+    });
+    expect(await parseStatusOpts(["daemon", "--home", "--help", "status", "--json"])).toMatchObject(
+      { home: "--help", json: true },
+    );
+    expect(
+      await parseStatusOpts(["daemon", "-qo", "json", "status", "--home", "/tmp/alp-e"]),
+    ).toMatchObject({ home: "/tmp/alp-e", quiet: true, format: "json" });
+    expect(
+      await parseStatusOpts(["-qo", "json", "daemon", "status", "--home", "/tmp/alp-f"]),
+    ).toMatchObject({ home: "/tmp/alp-f", quiet: true, format: "json" });
+  });
+
+  it("renders identical help for daemon help options, trailing --help, and daemon -- help subcommands", async () => {
+    const captureHelp = async (cli: Awaited<ReturnType<typeof createCli>>, argv: string[]) => {
+      const output: string[] = [];
+      const silent = {
+        writeOut: (chunk: string) => output.push(chunk),
+        writeErr: (chunk: string) => output.push(chunk),
+      };
+      const applyOverrides = (cmd: typeof cli) => {
+        cmd.exitOverride().configureOutput(silent);
+        for (const child of cmd.commands) applyOverrides(child);
+      };
+      applyOverrides(cli);
+      try {
+        await cli.parseAsync(["node", "alp", ...argv]);
+      } catch (error) {
+        const code = (error as { code?: string } | null)?.code;
+        if (code !== "commander.helpDisplayed" && code !== "commander.help") {
+          throw error;
+        }
+      }
+      return output.join("");
+    };
+
+    for (const [argv, expectedOption] of [
+      [["daemon", "help", "status"], "--json"],
+      [["daemon", "help", "--json", "status"], "--json"],
+      [["daemon", "--", "help", "status"], "--json"],
+      [["daemon", "--home", "/tmp/alp", "status", "--help"], "--json"],
+      [["daemon", "--home", "x", "config", "set", "--help"], "--string"],
+    ] as const) {
+      const lazyHelp = await captureHelp(await createCliForArgv([...argv]), [...argv]);
+      const fullHelp = await captureHelp(await createCli(), [...argv]);
+      expect(lazyHelp).toBe(fullHelp);
+      expect(lazyHelp).toContain(expectedOption);
+    }
+  });
+
+  it("does not dispatch actions after a leading -- and rejects excess flags after daemon --", async () => {
+    const defaultHome = mkdtempSync(join(tmpdir(), "alp-cli-default-home-"));
+    const selectedHome = mkdtempSync(join(tmpdir(), "alp-cli-selected-home-"));
+    const originalAlpHome = process.env.ALP_HOME;
+    process.env.ALP_HOME = defaultHome;
+
+    const applySafeOverrides = (cmd: Awaited<ReturnType<typeof createCliForArgv>>) => {
+      const silent = { writeOut: () => {}, writeErr: () => {} };
+      cmd.exitOverride().configureOutput(silent);
+      cmd.hook("preAction", () => {
+        throw new Error("unexpected action dispatch");
+      });
+      for (const child of cmd.commands) applySafeOverrides(child);
+    };
+
+    try {
+      for (const argv of [
+        [
+          "--",
+          "daemon",
+          "config",
+          "set",
+          "daemon.listen",
+          "localhost:9999",
+          "--home",
+          selectedHome,
+        ],
+        ["--", "restart", "--home", selectedHome],
+      ]) {
+        const cli = await createCliForArgv(argv);
+        applySafeOverrides(cli);
+        try {
+          await cli.parseAsync(["node", "alp", ...argv]);
+        } catch (error) {
+          const code = (error as { code?: string } | null)?.code;
+          if (code !== "commander.helpDisplayed" && code !== "commander.help") {
+            throw error;
+          }
+        }
+      }
+
+      for (const argv of [
+        ["start", "--", "--home", selectedHome],
+        ["daemon", "start", "--", "--home", selectedHome],
+        ["status", "--", "--home", selectedHome],
+        ["daemon", "status", "--", "--home", selectedHome],
+        ["reload", "--", "--home", selectedHome],
+        ["daemon", "reload", "--", "--home", selectedHome],
+        ["pair", "--", "--home", selectedHome],
+        ["daemon", "pair", "--", "--home", selectedHome],
+        ["restart", "--", "--home", selectedHome],
+        ["daemon", "restart", "--", "--home", selectedHome],
+        ["daemon", "--", "stop", "--home", selectedHome, "--keep-terminals"],
+        [
+          "daemon",
+          "--",
+          "config",
+          "set",
+          "daemon.listen",
+          "localhost:9999",
+          "--home",
+          selectedHome,
+        ],
+      ]) {
+        const cli = await createCliForArgv(argv);
+        applySafeOverrides(cli);
+        await expect(cli.parseAsync(["node", "alp", ...argv])).rejects.toThrow(
+          /too many arguments/i,
+        );
+      }
+    } finally {
+      if (originalAlpHome === undefined) {
+        delete process.env.ALP_HOME;
+      } else {
+        process.env.ALP_HOME = originalAlpHome;
+      }
+      rmSync(defaultHome, { recursive: true, force: true });
+      rmSync(selectedHome, { recursive: true, force: true });
+    }
   });
 });
 

@@ -1,5 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createUtracodeLibrary } from "./library.js";
@@ -83,12 +82,12 @@ describe("planWorker", () => {
   let home: string;
   let repo: string;
   beforeAll(async () => {
-    home = await mkdtemp(path.join(tmpdir(), "utracode-plan-home-"));
-    repo = await mkdtemp(path.join(tmpdir(), "utracode-plan-repo-"));
+    home = await createTempDir("utracode-plan-home-", { cleanup: "manual" });
+    repo = await createTempDir("utracode-plan-repo-", { cleanup: "manual" });
   });
   afterAll(async () => {
-    await rm(home, { recursive: true, force: true });
-    await rm(repo, { recursive: true, force: true });
+    await removeTempDir(home);
+    await removeTempDir(repo);
   });
   const library = () => createUtracodeLibrary({ alpHome: home });
   const main = { kind: "main" } as const;

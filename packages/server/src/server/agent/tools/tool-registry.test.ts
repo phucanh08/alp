@@ -1,3 +1,4 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { DAEMON_PERMISSIONS } from "@alp/protocol/messages";
 import pino from "pino";
 import { describe, expect, test } from "vitest";
@@ -7,7 +8,10 @@ import type { AgentStorage } from "../agent-storage.js";
 import type { ProviderSnapshotManager } from "../provider-snapshot-manager.js";
 import type { BrowserToolsBroker } from "../../browser-tools/broker.js";
 import type { ChangeRequestWatches } from "../change-request-watches/index.js";
+import { createTestProjectConfigStore } from "../../../test-utils/project-config-store.js";
+import { BUILTIN_TOOL_METADATA, isToolAllowedInScope } from "./tool-metadata.js";
 import { createAlpToolCatalog, type AlpToolHostDependencies } from "./alp-tools.js";
+import { serializeAlpToolOutputSchema } from "./alp-tool-serialization.js";
 import { createUtracodeLibrary } from "../../utracode/library.js";
 import { createWorkerModelResolver } from "../../utracode/workflow/model-resolver.js";
 
@@ -64,6 +68,7 @@ function createMinimalDeps(
     agentManager,
     agentStorage,
     providerSnapshotManager,
+    projectConfigStore: createTestProjectConfigStore(),
     browserToolsBroker,
     changeRequestWatches,
     logger: pino({ level: "silent" }),
@@ -287,6 +292,72 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
       expect(["daemon.read", "workspace.read"]).toContain(tool.permission);
     }
   });
+
+  test("every typed built-in tool (including list_hosts) declares a serializable outputSchema while schema-less tools omit it", () => {
+    const catalog = createAlpToolCatalog(
+      createMinimalDeps({
+        callerAgentId: "agent-1",
+        enableVoiceTools: true,
+        utracode: {
+          library: createUtracodeLibrary({ alpHome: "/nonexistent-alp-home" }),
+          models: { catalog: noCatalog, resolve: createWorkerModelResolver() },
+          workflows: {} as never,
+        },
+        browserToolsEnabled: true,
+        toolsConfig: {
+          enabled: true,
+          groups: {
+            orchestration: true,
+            schedules: true,
+            changeRequests: true,
+            browser: true,
+          },
+        },
+      }),
+    );
+
+    const typedBuiltins = [...catalog.tools.values()].filter(
+      (tool) => tool.group !== "plugin" && tool.group !== "browser",
+    );
+    const expectedTypedBuiltinNames = Object.entries(BUILTIN_TOOL_METADATA)
+      .filter(([, meta]) => meta.group !== "browser" && isToolAllowedInScope(meta.scope, "agent"))
+      .map(([name]) => name)
+      .sort();
+    expect(typedBuiltins.map((tool) => tool.name).sort()).toEqual(expectedTypedBuiltinNames);
+
+    const missingOutputSchema = typedBuiltins
+      .filter((tool) => tool.outputSchema === undefined)
+      .map((tool) => tool.name);
+    // These native tools return free-form text or workflow-specific results.
+    expect(missingOutputSchema.sort()).toEqual([
+      "create_worker",
+      "create_workflow_maker",
+      "read_agent_reference",
+      "read_project_skill",
+      "read_workflow",
+      "read_workflow_result",
+      "run_workflow",
+    ]);
+
+    for (const tool of typedBuiltins) {
+      const serialized = serializeAlpToolOutputSchema(tool);
+      if (tool.outputSchema === undefined) {
+        expect(serialized).toBeUndefined();
+        continue;
+      }
+      expect(serialized, `${tool.name} outputSchema`).toMatchObject({ type: "object" });
+    }
+
+    const pluginTool = catalog.getTool("demo_plugin_tool");
+    expect(pluginTool).toBeDefined();
+    expect(pluginTool?.outputSchema).toBeUndefined();
+    expect(serializeAlpToolOutputSchema(pluginTool!)).toBeUndefined();
+
+    const browserTool = catalog.getTool("browser_list_tabs");
+    expect(browserTool).toBeDefined();
+    expect(browserTool?.outputSchema).toBeUndefined();
+    expect(serializeAlpToolOutputSchema(browserTool!)).toBeUndefined();
+  });
 });
 
 describe("UtraCode tools", () => {
@@ -346,11 +417,10 @@ describe("UtraCode tools", () => {
 
 describe("UtraCode project layer tools", () => {
   test("a worktree agent saves a workflow and reads a skill at the project root", async () => {
-    const { mkdir, mkdtemp, readFile, realpath, rm, writeFile } = await import("node:fs/promises");
-    const { tmpdir } = await import("node:os");
+    const { mkdir, readFile, writeFile } = await import("node:fs/promises");
     const { join } = await import("node:path");
-    const rootPath = await realpath(await mkdtemp(join(tmpdir(), "alp-project-layer-")));
-    const alpHome = await realpath(await mkdtemp(join(tmpdir(), "alp-project-layer-home-")));
+    const rootPath = await createTempDir("alp-project-layer-", { cleanup: "manual" });
+    const alpHome = await createTempDir("alp-project-layer-home-", { cleanup: "manual" });
     const worktree = `${rootPath}-worktree`;
     try {
       const base = createMinimalDeps({
@@ -452,22 +522,19 @@ describe("UtraCode project layer tools", () => {
       });
       expect(clash.isError).toBe(true);
     } finally {
-      await rm(rootPath, { recursive: true, force: true });
-      await rm(alpHome, { recursive: true, force: true });
+      await removeTempDir(rootPath);
+      await removeTempDir(alpHome);
     }
   });
 });
 
 describe("project memory tools", () => {
   async function withProjectRoot(run: (rootPath: string) => Promise<void>) {
-    const { mkdtemp, realpath, rm } = await import("node:fs/promises");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
-    const rootPath = await realpath(await mkdtemp(join(tmpdir(), "alp-memory-tools-")));
+    const rootPath = await createTempDir("alp-memory-tools-", { cleanup: "manual" });
     try {
       await run(rootPath);
     } finally {
-      await rm(rootPath, { recursive: true, force: true });
+      await removeTempDir(rootPath);
     }
   }
 

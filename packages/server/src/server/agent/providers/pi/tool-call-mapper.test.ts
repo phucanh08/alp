@@ -5,6 +5,7 @@ import {
   mapToolDetail,
   parseToolArgs,
   parseToolResult,
+  resolvePiToolMcpIdentity,
   splitPiToolResultImages,
 } from "./tool-call-mapper.js";
 
@@ -59,6 +60,49 @@ describe("Pi tool call mapper", () => {
       type: "unknown",
       input: { value: 42 },
       output: { text: "custom result" },
+    });
+  });
+
+  test("extracts object result text blocks for grep, find, and ls search details", () => {
+    const result = parseToolResult({
+      content: [
+        { type: "text", text: "src/alpha.ts:12:needle" },
+        { type: "text", text: "src/beta.ts:5:needle" },
+      ],
+    });
+
+    expect(mapToolDetail(parseToolArgs("grep", { pattern: "needle" }), result)).toEqual({
+      type: "search",
+      query: "needle",
+      toolName: "grep",
+      content: "src/alpha.ts:12:needle\nsrc/beta.ts:5:needle",
+    });
+    expect(
+      mapToolDetail(parseToolArgs("find", { pattern: "needle", path: "src", limit: 5 }), result),
+    ).toEqual({
+      type: "search",
+      query: "needle",
+      toolName: "search",
+      content: "src/alpha.ts:12:needle\nsrc/beta.ts:5:needle",
+    });
+    expect(mapToolDetail(parseToolArgs("ls", { path: "src" }), result)).toEqual({
+      type: "search",
+      query: "src",
+      content: "src/alpha.ts:12:needle\nsrc/beta.ts:5:needle",
+    });
+  });
+
+  test("preserves raw string results as grep search content", () => {
+    expect(
+      mapToolDetail(
+        parseToolArgs("grep", { pattern: "needle" }),
+        parseToolResult("src/alpha.ts:12:needle"),
+      ),
+    ).toEqual({
+      type: "search",
+      query: "needle",
+      toolName: "grep",
+      content: "src/alpha.ts:12:needle",
     });
   });
 });
@@ -134,5 +178,77 @@ test("tool-result images remove nested structured image data while preserving me
       read: { type: "image", data: "[image]", mimeType: "image/png", note: "Read image file" },
       extra: { data: "keep ordinary data" },
     },
+  });
+});
+
+describe("resolvePiToolMcpIdentity", () => {
+  test("prefers extension MCP identity and identifies native Alp tools before results arrive", () => {
+    const alpToolNames = new Set(["list_agents", "speak", "browser_snapshot"]);
+    expect(
+      resolvePiToolMcpIdentity({
+        toolName: "list_agents",
+        result: null,
+        extensionMcp: { server: "custom", tool: "list_agents" },
+        alpToolNames,
+      }),
+    ).toEqual({ server: "custom", tool: "list_agents" });
+    expect(
+      resolvePiToolMcpIdentity({ toolName: "list_agents", result: null, alpToolNames }),
+    ).toEqual({
+      server: "paseo",
+      tool: "list_agents",
+    });
+    expect(resolvePiToolMcpIdentity({ toolName: "speak", result: null, alpToolNames })).toEqual({
+      server: "paseo",
+      tool: "speak",
+    });
+    expect(
+      resolvePiToolMcpIdentity({ toolName: "browser_snapshot", result: null, alpToolNames }),
+    ).toEqual({
+      server: "paseo",
+      tool: "browser_snapshot",
+    });
+    expect(
+      resolvePiToolMcpIdentity({ toolName: "bash", result: null, alpToolNames }),
+    ).toBeUndefined();
+  });
+
+  test("preserves Alp identity on error results with empty details, rejects foreign servers, and recovers identity on replay", () => {
+    const alpToolNames = new Set(["list_agents"]);
+    const alpResult = parseToolResult({
+      content: [{ type: "text", text: "[]" }],
+      details: { server: "paseo", tool: "list_agents" },
+    });
+    expect(resolvePiToolMcpIdentity({ toolName: "list_agents", result: alpResult })).toEqual({
+      server: "paseo",
+      tool: "list_agents",
+    });
+    // Thrown/aborted Pi tool errors produce `{ content, details: {} }` without server metadata.
+    expect(
+      resolvePiToolMcpIdentity({
+        toolName: "list_agents",
+        result: parseToolResult({
+          content: [{ type: "text", text: "Invalid tool input" }],
+          details: {},
+        }),
+        alpToolNames,
+      }),
+    ).toEqual({ server: "paseo", tool: "list_agents" });
+    expect(
+      resolvePiToolMcpIdentity({
+        toolName: "list_agents",
+        result: parseToolResult({
+          content: [{ type: "text", text: "from shadowing extension" }],
+          details: { server: "other", tool: "list_agents" },
+        }),
+        alpToolNames,
+      }),
+    ).toBeUndefined();
+    expect(
+      resolvePiToolMcpIdentity({
+        toolName: "other_tool",
+        result: parseToolResult({ details: { server: "paseo", tool: "list_agents" } }),
+      }),
+    ).toBeUndefined();
   });
 });

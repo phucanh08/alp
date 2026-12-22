@@ -1,9 +1,8 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 /* eslint-disable max-nested-callbacks -- table-driven cases mirror the plugin tests */
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -27,10 +26,10 @@ describe("workflow runner", () => {
   const library = () => createUtracodeLibrary({ alpHome: home });
 
   beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), "utracode-runner-"));
+    home = await createTempDir("utracode-runner-", { cleanup: "manual" });
   });
   afterEach(async () => {
-    await rm(home, { recursive: true, force: true });
+    await removeTempDir(home);
   });
 
   async function run(
@@ -180,7 +179,7 @@ describe("workflow runner", () => {
   });
 
   it("denies filesystem writes and child creation to the sandbox process", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "utracode-permissions-"));
+    const directory = await createTempDir("utracode-permissions-", { cleanup: "manual" });
     const target = join(directory, "probe.txt");
     try {
       const child = spawnSync(
@@ -208,7 +207,7 @@ describe("workflow runner", () => {
       });
       expect(existsSync(target)).toBe(false);
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      await removeTempDir(directory);
     }
   });
 
