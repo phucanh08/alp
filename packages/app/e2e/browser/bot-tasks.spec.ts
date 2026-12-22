@@ -345,13 +345,13 @@ test.describe("Bot tasks", () => {
     await shot(page, "tasks-wide-two-waiting");
 
     await page.getByTestId("bot-task-press-17").click();
-    await expect(page.getByTestId("bot-reply-chip-label")).toHaveText(
+    await expect(page.getByTestId("bot-reply-chip")).toContainText(
       "Reply to #17 · Delete old server",
     );
     await shot(page, "tasks-wide-reply-chip");
 
     // The chip can be dropped; picking the task again brings it back.
-    await page.getByTestId("bot-reply-chip-remove").click();
+    await page.getByTestId("bot-reply-chip").click();
     await expect(page.getByTestId("bot-reply-chip")).toHaveCount(0);
     await page.getByTestId("bot-task-press-17").click();
     await expect(page.getByTestId("bot-reply-chip")).toBeVisible();
@@ -365,6 +365,50 @@ test.describe("Bot tasks", () => {
     await expect.poll(() => replyTextsOf(e2eWorkerClient, bot.id, 17)).toEqual(["yes, delete it"]);
     expect(await replyTextsOf(e2eWorkerClient, bot.id, 14)).toEqual([]);
     await expect(page.getByTestId("bot-task-status-14")).toHaveText("Needs you");
+  });
+
+  test("the reply chip stays in sight in fullscreen, and Stop stays while the Bot works", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const bot = await botApi(e2eWorkerClient).createBot({
+      name: "Slow",
+      provider: "mock",
+      model: "ten-second-stream",
+    });
+    await seedTasks([
+      {
+        botId: bot.id,
+        number: 3,
+        title: "Delete old server",
+        status: "waiting_user",
+        question: "?",
+      },
+    ]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAppShell(page);
+    await page.getByTestId("menu-button").first().click();
+    await page.getByTestId(`sidebar-bot-${bot.id}`).click();
+    await page.getByTestId("bot-input").fill("hello");
+    await page.getByTestId("bot-send").click();
+    await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
+
+    await page.getByTestId("bot-tasks-open").click();
+    await page.getByTestId("bot-task-press-3").click();
+    await expect(page.getByTestId("bot-reply-chip")).toBeVisible();
+
+    // The Bot is mid-turn: the composer still offers Stop, and the answer is not queued.
+    await expect(page.getByRole("button", { name: /stop|interrupt/i }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.getByRole("textbox").last().fill("line one\nline two\nline three\nline four");
+    const fullscreen = page.getByRole("button", { name: "Fullscreen", exact: true });
+    await expect(fullscreen).toBeVisible();
+    await fullscreen.click();
+    await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
+    await expect(page.getByTestId("bot-reply-chip")).toBeVisible();
+    await shot(page, "tasks-compact-fullscreen-chip");
   });
 
   test("a screen too narrow for the column puts the same tasks in a sheet", async ({

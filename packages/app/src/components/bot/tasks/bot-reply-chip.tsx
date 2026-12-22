@@ -1,15 +1,15 @@
-import { type ReactElement } from "react";
-import { View } from "react-native";
+import { useMemo, type ReactElement } from "react";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import X from "lucide-react-native/icons/x";
-import { AppearanceText as Text } from "@/appearance/text";
 import { mutedIconColorMapping } from "@/components/ui/icon-button-chrome";
-import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { ICON_SIZE } from "@/styles/theme";
+import { Pill, PILL_ICON_SIZE } from "@/components/ui/pill";
 
 const ThemedX = withUnistyles(X);
 
-/** Above the message box: which task the next message answers, with a way to drop it. */
+/**
+ * Above the message box: which task the next message answers. It is the composer's own pill, so it
+ * has the pill's height; pressing it drops the reply.
+ */
 export function BotReplyChip({
   label,
   removeLabel,
@@ -19,39 +19,23 @@ export function BotReplyChip({
   removeLabel: string;
   onRemove: () => void;
 }): ReactElement {
+  const trailing = useMemo(
+    () => <ThemedX size={PILL_ICON_SIZE} uniProps={mutedIconColorMapping} />,
+    [],
+  );
   return (
-    <View style={styles.row} testID="bot-reply-chip">
-      <View style={styles.chip}>
-        <Text style={styles.label} numberOfLines={1} testID="bot-reply-chip-label">
-          {label}
-        </Text>
-        <ToolbarButton
-          label={removeLabel}
-          compact
-          onPress={onRemove}
-          testID="bot-reply-chip-remove"
-        >
-          <ThemedX size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />
-        </ToolbarButton>
-      </View>
-    </View>
+    <Pill
+      label={label}
+      trailing={trailing}
+      onPress={onRemove}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}. ${removeLabel}`}
+      style={styles.chip}
+      testID="bot-reply-chip"
+    />
   );
 }
 
 const styles = StyleSheet.create((theme) => ({
-  row: { flexDirection: "row", paddingBottom: theme.spacing[2] },
-  chip: {
-    flexShrink: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
-    paddingLeft: theme.spacing[3],
-    paddingRight: theme.spacing[2],
-    paddingVertical: theme.spacing[1],
-    borderRadius: theme.borderRadius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface2,
-  },
-  label: { flexShrink: 1, color: theme.colors.foreground, fontSize: theme.fontSize.sm },
+  chip: { alignSelf: "flex-start", maxWidth: "100%", marginBottom: theme.spacing[2] },
 }));

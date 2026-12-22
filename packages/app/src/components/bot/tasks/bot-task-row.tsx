@@ -23,6 +23,7 @@ import {
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import type { BotTask } from "@alp/protocol/bot-tasks";
 
+const MENU_TRIGGER_SIZE = 28;
 const ThemedMore = withUnistyles(MoreHorizontal);
 const mutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
@@ -176,6 +177,8 @@ export const BotTaskRowView = memo(function BotTaskRowView({
   );
   const { onPress } = handlers;
   const handlePress = useCallback(() => onPress(task), [onPress, task]);
+  const hasMenu =
+    actions.details || actions.edit || actions.first || actions.cancel || actions.retry;
   return (
     <View style={styles.row} testID={`bot-task-row-${task.number}`}>
       <PressHighlight
@@ -210,7 +213,12 @@ export const BotTaskRowView = memo(function BotTaskRowView({
           {statusLabel(copy, state)}
         </Text>
       </PressHighlight>
-      <TaskMenu task={task} copy={copy} actions={actions} handlers={handlers} />
+      {hasMenu ? (
+        <TaskMenu task={task} copy={copy} actions={actions} handlers={handlers} />
+      ) : (
+        // No menu: keep its place, so every state label ends on the same right edge.
+        <View style={styles.menuSpacer} />
+      )}
     </View>
   );
 });
@@ -239,9 +247,10 @@ const styles = StyleSheet.create((theme) => ({
   menuTrigger: {
     alignItems: "center",
     justifyContent: "center",
-    width: 28,
-    height: 28,
+    width: MENU_TRIGGER_SIZE,
+    height: MENU_TRIGGER_SIZE,
     marginRight: theme.spacing[2],
     borderRadius: theme.borderRadius.base,
   },
+  menuSpacer: { width: MENU_TRIGGER_SIZE, marginRight: theme.spacing[2] },
 }));

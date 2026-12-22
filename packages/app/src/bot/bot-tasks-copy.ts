@@ -56,6 +56,8 @@ export interface BotTasksCopy {
     titleTooLong: (max: number) => string;
     descriptionTooLong: (max: number) => string;
     failed: (message: string) => string;
+    /** A retry could not read the list to see whether the first try was saved. */
+    unverified: string;
   };
   detail: {
     description: string;
@@ -74,6 +76,8 @@ export interface BotTasksCopy {
   reply: {
     chip: (number: number, title: string) => string;
     remove: string;
+    /** What the send button is called while answering a task. */
+    submit: (number: number) => string;
     sent: (number: number) => string;
     /** A reply is text only; files attached to the message cannot go with it. */
     noAttachments: string;
@@ -143,6 +147,8 @@ export const botTasksEn: BotTasksCopy = {
     titleTooLong: (max) => `At most ${max} characters.`,
     descriptionTooLong: (max) => `At most ${max} characters.`,
     failed: (message) => `Could not save the task: ${message}`,
+    unverified:
+      "Could not check whether the task was saved. Check the list when you are back online before adding it again.",
   },
   detail: {
     description: "Description",
@@ -163,6 +169,7 @@ export const botTasksEn: BotTasksCopy = {
   reply: {
     chip: (number, title) => `Reply to #${number} · ${title}`,
     remove: "Stop replying to this task",
+    submit: (number) => `Send answer to #${number}`,
     sent: (number) => `Answer sent for #${number}`,
     notWaiting:
       "This task no longer waits for an answer. Remove the reply chip to send the text as a chat message.",
@@ -236,6 +243,8 @@ export const botTasksVi: BotTasksCopy = {
     titleTooLong: (max) => `Tối đa ${max} ký tự.`,
     descriptionTooLong: (max) => `Tối đa ${max} ký tự.`,
     failed: (message) => `Không lưu được việc: ${message}`,
+    unverified:
+      "Chưa kiểm tra được việc đã được lưu chưa. Khi có mạng lại, xem danh sách trước khi thêm lần nữa.",
   },
   detail: {
     description: "Mô tả",
@@ -256,6 +265,7 @@ export const botTasksVi: BotTasksCopy = {
   reply: {
     chip: (number, title) => `Trả lời #${number} · ${title}`,
     remove: "Bỏ trả lời việc này",
+    submit: (number) => `Gửi câu trả lời cho #${number}`,
     sent: (number) => `Đã gửi câu trả lời cho #${number}`,
     notWaiting:
       "Việc này không còn chờ câu trả lời. Bỏ chip trả lời để gửi chữ này thành tin chat.",

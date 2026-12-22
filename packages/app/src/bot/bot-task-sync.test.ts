@@ -192,6 +192,27 @@ describe("refreshBotTasks", () => {
     expect(client.list).toHaveBeenCalledTimes(2);
   });
 
+  it("does not swallow a read asked for while the one before it fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const before = new FakeClient();
+    const after = new FakeClient();
+    let failFirst: (error: Error) => void = () => {};
+    before.list.mockImplementationOnce(
+      () => new Promise((_resolve, reject) => (failFirst = reject)),
+    );
+    after.list.mockResolvedValueOnce({ tasks: [task("devops", 7)], queues: [queue("devops")] });
+
+    const first = refreshBotTasks("s1", before);
+    // The connection came back with a new client while the old read was still out.
+    const second = refreshBotTasks("s1", after);
+    failFirst(new Error("connection closed"));
+    await Promise.all([first, second]);
+
+    expect(after.list).toHaveBeenCalledTimes(1);
+    expect(entry().status).toBe("ready");
+    expect(entry().tasks.map((t) => t.number)).toEqual([7]);
+  });
+
   it("keeps the last good list and says why when a read fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const client = new FakeClient();

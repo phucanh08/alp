@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { BotTask } from "@alp/protocol/bot-tasks";
 import type { BotCopy } from "@/bot/bot-copy";
 import { requestBotInputFocus } from "@/bot/bot-focus";
+import { cancelTaskWithConfirm } from "@/bot/bot-task-cancel";
 import {
   describeTaskAuthor,
   groupBotTasks,
@@ -117,24 +118,12 @@ export function BotTasksColumn({
   );
   const handleCancel = useCallback(
     (task: BotTask) => {
-      void (async () => {
-        try {
-          // Cancelling a running task stops the Bot's turn and its workers, so ask first.
-          if (task.status === "running") {
-            const confirmed = await confirmDialog({
-              title: tasksCopy.cancelRunning.title(task.number),
-              message: tasksCopy.cancelRunning.body,
-              confirmLabel: tasksCopy.cancelRunning.confirm,
-              cancelLabel: tasksCopy.cancelRunning.keep,
-              destructive: true,
-            });
-            if (!confirmed) return;
-          }
-          await actions.cancel(task.id);
-        } catch (error) {
-          report(error);
-        }
-      })();
+      void cancelTaskWithConfirm({
+        task,
+        copy: tasksCopy.cancelRunning,
+        confirm: confirmDialog,
+        cancel: actions.cancel,
+      }).catch(report);
     },
     [actions, report, tasksCopy],
   );
@@ -212,10 +201,25 @@ export function BotTaskSheets({
   );
   const closeForm = useCallback(() => setForm({ kind: "closed" }), [setForm]);
   const closeDetail = useCallback(() => setDetailId(null), [setDetailId]);
+  // The ids the Bot had when this add was first tried, so a retry can tell if it was saved.
+  const seenBeforeAdd = useRef<ReadonlySet<string> | null>(null);
+  const tasksRef = useRef(controller.tasks);
+  tasksRef.current = controller.tasks;
   const handleSubmitForm = useCallback(
-    async (draft: BotTaskDraft) => {
-      if (form.kind === "edit") await actions.edit({ id: form.task.id, ...draft });
-      else await actions.add({ botId, ...draft });
+    async (draft: BotTaskDraft, attempt: { retry: boolean }) => {
+      if (form.kind === "edit") {
+        await actions.edit({ id: form.task.id, ...draft });
+        return;
+      }
+      if (!attempt.retry || !seenBeforeAdd.current) {
+        seenBeforeAdd.current = new Set(tasksRef.current.map((task) => task.id));
+      }
+      await actions.add({
+        botId,
+        ...draft,
+        previouslySeen: attempt.retry ? seenBeforeAdd.current : undefined,
+      });
+      seenBeforeAdd.current = null;
     },
     [actions, botId, form],
   );

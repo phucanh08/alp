@@ -5,6 +5,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
+import { BotTaskAddUnverifiedError } from "@/bot/use-bot-tasks";
 import { Field, FormTextInput } from "@/components/ui/form-field";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import {
@@ -38,7 +39,8 @@ export function BotTaskFormSheet({
   copy: BotTasksCopy;
   target: BotTaskFormTarget | null;
   onClose: () => void;
-  onSubmit: (draft: BotTaskDraft) => Promise<void>;
+  /** `retry` is true when an earlier try of this same form failed. */
+  onSubmit: (draft: BotTaskDraft, attempt: { retry: boolean }) => Promise<void>;
 }): ReactElement {
   const [draft, setDraft] = useState<BotTaskDraft>(() => ({
     title: target?.title ?? "",
@@ -48,6 +50,7 @@ export function BotTaskFormSheet({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const pendingRef = useRef(false);
+  const failedBeforeRef = useRef(false);
   const titleRef = useRef<EditingTextInputHandle>(null);
 
   const errors = validateBotTaskDraft(draft);
@@ -71,10 +74,15 @@ export function BotTaskFormSheet({
     setPending(true);
     setFailure(null);
     try {
-      await onSubmit(normalizeBotTaskDraft(draft));
+      await onSubmit(normalizeBotTaskDraft(draft), { retry: failedBeforeRef.current });
       onClose();
     } catch (error) {
-      setFailure(copy.form.failed(error instanceof Error ? error.message : String(error)));
+      failedBeforeRef.current = true;
+      setFailure(
+        error instanceof BotTaskAddUnverifiedError
+          ? copy.form.unverified
+          : copy.form.failed(error instanceof Error ? error.message : String(error)),
+      );
     } finally {
       pendingRef.current = false;
       setPending(false);

@@ -406,6 +406,8 @@ export interface EmbeddedReply {
   key: string;
   /** A rejection keeps the user's text in the input and shows the error under it. */
   submit: (payload: { text: string; hasAttachments: boolean }) => Promise<void>;
+  /** What the send button is called while the reply is on, instead of "send and interrupt". */
+  submitLabel: string;
   slot: ReactNode;
 }
 
@@ -1947,6 +1949,7 @@ interface AgentComposerSurfaceProps {
   onSubmitMessage?: (payload: MessagePayload) => Promise<void>;
   bypassAgentQueue?: boolean;
   topSlot?: ReactNode;
+  submitButtonAccessibilityLabel?: string;
 }
 
 function AgentComposer({
@@ -1972,6 +1975,7 @@ function AgentComposer({
   onSubmitMessage,
   bypassAgentQueue,
   topSlot,
+  submitButtonAccessibilityLabel,
 }: AgentComposerProps & AgentComposerSurfaceProps) {
   const isRewinding = useIsRewinding(serverId, agentId);
   const isCompactFormFactor = useIsCompactFormFactor();
@@ -2003,6 +2007,7 @@ function AgentComposer({
         onSubmitMessage={onSubmitMessage}
         bypassAgentQueue={bypassAgentQueue}
         topSlot={topSlot}
+        submitButtonAccessibilityLabel={submitButtonAccessibilityLabel}
         isSubmitLoading={isSubmitLoading}
         isSubmitBlocked={isRewinding}
         onAttentionInputFocus={onAttentionInputFocus}
@@ -2176,6 +2181,7 @@ function EmbeddedAgentComposer({
       onSubmitMessage={handleReplySubmit}
       bypassAgentQueue={reply !== undefined}
       topSlot={reply?.slot}
+      submitButtonAccessibilityLabel={reply?.submitLabel}
     />
   );
 }

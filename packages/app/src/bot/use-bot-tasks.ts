@@ -70,8 +70,30 @@ export function useBotTaskNeedsUserCounts(serverId: string | null): ReadonlyMap<
   );
 }
 
+/**
+ * A retry of "add task" could not tell whether the first try had been saved: the list could not be
+ * read. The daemon has no key to make a repeated create safe, so the task is not created again
+ * until the list can be read and shows it is missing.
+ */
+export class BotTaskAddUnverifiedError extends Error {
+  constructor() {
+    super("Could not check whether the task was saved");
+    this.name = "BotTaskAddUnverifiedError";
+  }
+}
+
 export interface BotTaskActions {
-  add: (input: { botId: string; title: string; description: string }) => Promise<void>;
+  /**
+   * Adds a task. On a retry of an add that failed, pass `previouslySeen`, the ids the Bot had
+   * before the first try: the list is read first, and a task that is new and the same as this one
+   * is the first try having been saved, so nothing is created twice.
+   */
+  add: (input: {
+    botId: string;
+    title: string;
+    description: string;
+    previouslySeen?: ReadonlySet<string>;
+  }) => Promise<void>;
   edit: (input: { id: string; title: string; description: string }) => Promise<void>;
   moveFirst: (id: string) => Promise<void>;
   cancel: (id: string) => Promise<void>;
@@ -116,8 +138,25 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
       if (current) void refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
     };
     return {
-      add: async ({ botId, title, description }) =>
-        apply(await client().createBotTask({ botId, title, description })),
+      add: async ({ botId, title, description, previouslySeen }) => {
+        if (previouslySeen && serverId) {
+          const current = getHostRuntimeStore().getClient(serverId);
+          if (!current) throw new Error("Host offline");
+          await refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
+          const entry = useBotTaskStore.getState().byHost[serverId];
+          if (!entry || entry.status !== "ready") throw new BotTaskAddUnverifiedError();
+          const saved = entry.tasks.some(
+            (task) =>
+              task.botId === botId &&
+              task.createdBy.kind === "user" &&
+              !previouslySeen.has(task.id) &&
+              task.title === title &&
+              task.description === description,
+          );
+          if (saved) return;
+        }
+        apply(await client().createBotTask({ botId, title, description }));
+      },
       edit: async ({ id, title, description }) =>
         apply(await client().updateBotTask({ id, title, description })),
       moveFirst: async (id) => apply(await client().moveBotTaskFirst(id)),

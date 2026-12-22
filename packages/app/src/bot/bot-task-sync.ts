@@ -19,13 +19,17 @@ export const BOT_TASK_POLL_MS = 3000;
 
 const inFlight = new Map<string, Promise<void>>();
 const refreshAgain = new Set<string>();
+/** The client of the newest call, so a read asked for after a reconnect uses the new connection. */
+const latestClient = new Map<string, BotTaskSyncClient>();
 
 /**
- * Reads the host's tasks into the store. A call while one is out asks for one more read when the
- * first lands, and a read that an update overtook is read again: the answer may predate the update.
+ * Reads the host's tasks into the store. A call while one is out asks for one more read, made with
+ * the newest client, when the first ends: a read that fails is not the end of the request that came
+ * after it. A read that an update overtook is read again, since its answer may predate the update.
  * A failed read keeps the last good list and says why.
  */
 export function refreshBotTasks(serverId: string, client: BotTaskSyncClient): Promise<void> {
+  latestClient.set(serverId, client);
   const running = inFlight.get(serverId);
   if (running) {
     refreshAgain.add(serverId);
@@ -37,19 +41,25 @@ export function refreshBotTasks(serverId: string, client: BotTaskSyncClient): Pr
       for (;;) {
         refreshAgain.delete(serverId);
         const changesBefore = useBotTaskStore.getState().changes[serverId] ?? 0;
-        const { tasks, queues } = await client.listBotTasks();
-        if ((useBotTaskStore.getState().changes[serverId] ?? 0) !== changesBefore) continue;
-        useBotTaskStore.getState().setList(serverId, tasks, queues);
+        try {
+          const { tasks, queues } = await latestClient.get(serverId)!.listBotTasks();
+          if ((useBotTaskStore.getState().changes[serverId] ?? 0) !== changesBefore) continue;
+          useBotTaskStore.getState().setList(serverId, tasks, queues);
+        } catch (error) {
+          // Someone asked again while this read was out: that read still has to happen.
+          if (refreshAgain.has(serverId)) continue;
+          console.warn("[Bot] Could not list the tasks", error);
+          useBotTaskStore
+            .getState()
+            .setFailed(serverId, error instanceof Error ? error.message : String(error));
+          return;
+        }
         if (!refreshAgain.has(serverId)) return;
       }
-    } catch (error) {
-      console.warn("[Bot] Could not list the tasks", error);
-      useBotTaskStore
-        .getState()
-        .setFailed(serverId, error instanceof Error ? error.message : String(error));
     } finally {
       inFlight.delete(serverId);
       refreshAgain.delete(serverId);
+      latestClient.delete(serverId);
     }
   })();
   inFlight.set(serverId, run);

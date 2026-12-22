@@ -104,6 +104,7 @@ export function useBotReplyController(input: {
         }
         finish();
       },
+      submitLabel: tasksCopy.reply.submit(shownNumber),
       slot: (
         <BotReplyChip
           label={tasksCopy.reply.chip(shownNumber, shownTitle)}

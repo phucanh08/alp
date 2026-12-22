@@ -629,7 +629,8 @@ interface ComposerProps {
   error?: string | null;
   /**
    * Sends everything through `onSubmitMessage`, even while the agent works: nothing is queued
-   * behind the turn or steered into it. For a caller whose send is not a chat message.
+   * behind the turn or steered into it, and Stop still shows. For a caller whose send is not a
+   * chat message.
    */
   bypassAgentQueue?: boolean;
   /** Rendered above the input, under the queue and the send error. */
@@ -2341,8 +2342,10 @@ function ComposerContentImpl({
         activeActionContent={activeActionContent}
         voiceServerId={serverId}
         voiceAgentId={agentId}
-        isAgentRunning={isAgentRunning && !bypassAgentQueue}
-        defaultSendBehavior={activeSendBehavior}
+        isAgentRunning={isAgentRunning}
+        // A caller-owned send is never queued or steered, so the input offers neither; the Stop
+        // button stays, because the agent is still running.
+        defaultSendBehavior={bypassAgentQueue ? "interrupt" : activeSendBehavior}
         sendShortcut={appSettings.sendShortcut}
         onQueue={supportsQueue && !bypassAgentQueue ? handleQueue : undefined}
         onSubmitLoadingPress={submitLoadingPressHandler}
@@ -2406,7 +2409,7 @@ function ComposerContentImpl({
             ) : null}
             {isFullscreen ? null : stagedSwitchBannerNode}
             {!isFullscreen && sendErrorNode}
-            {!isFullscreen && topSlot}
+            {topSlot}
 
             <ComposerInputCap fullscreen={isFullscreen}>
               <ComposerAutocompleteBinding
