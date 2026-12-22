@@ -1,7 +1,9 @@
 import type { Logger } from "pino";
 
 import {
+  buildCancelMessage,
   buildNudgeMessage,
+  cancelMessageId,
   buildTaskMessage,
   nudgeMessageId,
   parseTaskMessageId,
@@ -21,6 +23,12 @@ export interface BotTaskRuntime {
    * running, background work is counted, a wakeup is planned or a message is queued for it.
    */
   isBlocked(agentId: string): boolean;
+  /** True while a turn of the agent runs. */
+  isTurnRunning(agentId: string): boolean;
+  /** True while the agent waits for workers or background work it started. */
+  hasWaitingWork(agentId: string): boolean;
+  /** Stops the turn that runs. */
+  interrupt(agentId: string): Promise<void>;
   /**
    * Puts the message in the agent's durable queue behind the turn that runs, without cutting it
    * short. Idempotent per `messageId`: "already_delivered" says an earlier process delivered it.
@@ -71,6 +79,8 @@ export class BotTaskDispatcher {
   private readonly ended = new Map<string, TurnOutcome>();
   /** Messages this process sent (or found delivered), so a pass does not send them twice. */
   private readonly sent = new Set<string>();
+  /** Agents whose next `canceled` turn end is our own interrupt, not the user's Stop. */
+  private readonly ownInterrupts = new Set<string>();
   private readonly unblockedSince = new Map<string, number>();
   private readonly timers = new Map<string, () => void>();
   private readonly lastBlocked = new Map<string, boolean>();
@@ -118,8 +128,53 @@ export class BotTaskDispatcher {
 
   /** The agent's turn ended. */
   turnEnded(agentId: string, outcome: TurnOutcome): void {
+    // The turn we stopped for a cancelled task says nothing about the next task.
+    if (outcome.kind === "canceled" && this.ownInterrupts.delete(agentId)) {
+      this.ended.delete(agentId);
+      this.poke();
+      return;
+    }
     this.ended.set(agentId, outcome);
     this.poke();
+  }
+
+  /**
+   * The user is cancelling a running task (call this before the store ends it). The turn of a
+   * delivered task is stopped; a turn that is the user's own chat is left alone. A Bot that has
+   * ended its turn and waits for workers it started for the task is told, once, to stop them: the
+   * workers do not stop by themselves. Nothing is sent when there is nothing to stop.
+   */
+  async stopWork(task: StoredBotTask): Promise<void> {
+    const run = task.run;
+    if (task.status !== "running" || !run?.delivered) return;
+    const agentId = run.agentId;
+    const { runtime } = this.options;
+    // An end already seen means the task's turn is over and what runs now is something else.
+    if (!this.ended.has(agentId) && runtime.isTurnRunning(agentId)) {
+      this.ownInterrupts.add(agentId);
+      try {
+        await runtime.interrupt(agentId);
+      } catch (error) {
+        this.ownInterrupts.delete(agentId);
+        this.options.logger.warn({ err: error, taskId: task.id }, "Could not stop a Bot's turn");
+      }
+    }
+    if (runtime.hasWaitingWork(agentId)) {
+      try {
+        await runtime.send({
+          agentId,
+          messageId: cancelMessageId(task),
+          taskId: task.id,
+          title: `#${task.number} ${task.title}`,
+          text: buildCancelMessage(task),
+        });
+      } catch (error) {
+        this.options.logger.warn(
+          { err: error, taskId: task.id },
+          "Could not tell a Bot about a cancel",
+        );
+      }
+    }
   }
 
   /** A turn started: an end seen before it belongs to an earlier turn. */

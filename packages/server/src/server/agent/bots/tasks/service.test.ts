@@ -13,6 +13,7 @@ describe("BotTaskService", () => {
   let store: BotTaskStore;
   let agents: Map<string, string | null>;
   let withdraw: ReturnType<typeof vi.fn>;
+  let stopWork: ReturnType<typeof vi.fn>;
   let service: BotTaskService;
   let n: number;
 
@@ -22,9 +23,10 @@ describe("BotTaskService", () => {
     store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
     agents = new Map([["default", "agent-1"]]);
     withdraw = vi.fn(async () => undefined);
+    stopWork = vi.fn(async () => undefined);
     service = new BotTaskService({
       store,
-      dispatcher: { poke: () => undefined },
+      dispatcher: { poke: () => undefined, stopWork },
       runtime: { findAgent: async (botId) => agents.get(botId) ?? null, withdraw },
       hasBot: async (botId) => agents.has(botId),
       logger,
@@ -75,6 +77,29 @@ describe("BotTaskService", () => {
     expect(withdraw).toHaveBeenCalledWith("agent-1", "bot-task:t1:1");
   });
 
+  it("stops the work of a running task before the store ends it, so the next task waits", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    let statusWhenStopped: string | undefined;
+    stopWork.mockImplementation(async () => {
+      statusWhenStopped = (await store.get(one.id))?.status;
+    });
+    await service.cancel(one.id);
+    expect(stopWork).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }));
+    expect(statusWhenStopped).toBe("running");
+    expect((await store.get(one.id))?.status).toBe("cancelled");
+  });
+
+  it("still cancels when stopping the work fails, and asks nothing of a queued task", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    const two = await service.create({ botId: "default", title: "b", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    stopWork.mockRejectedValueOnce(new Error("provider gone"));
+    expect((await service.cancel(one.id)).status).toBe("cancelled");
+    await service.cancel(two.id);
+    expect(stopWork).toHaveBeenCalledTimes(1);
+  });
+
   it("takes back the reminder when that is the message that waits", async () => {
     const one = await service.create({ botId: "default", title: "a", createdBy: user });
     await store.claimNext("default", "agent-1");
@@ -84,7 +109,7 @@ describe("BotTaskService", () => {
     expect(withdraw).toHaveBeenCalledWith("agent-1", "bot-task-nudge:t1:1");
   });
 
-  it("leaves a delivered task's turn alone when it is cancelled, and refuses its late report", async () => {
+  it("refuses the late report of a delivered task that was cancelled", async () => {
     const one = await service.create({ botId: "default", title: "a", createdBy: user });
     await store.claimNext("default", "agent-1");
     await store.markDelivered(one.id, { attempts: 1, nudge: false });

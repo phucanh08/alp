@@ -7,7 +7,7 @@ import { BotTaskError, type BotTaskReport, type BotTaskStore } from "./store.js"
 
 export interface BotTaskServiceDependencies {
   store: BotTaskStore;
-  dispatcher: Pick<BotTaskDispatcher, "poke">;
+  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork">;
   runtime: Pick<BotTaskRuntime, "findAgent"> & {
     withdraw(agentId: string, messageId: string): Promise<void>;
   };
@@ -77,9 +77,19 @@ export class BotTaskService {
     return this.deps.store.edit(id, changes);
   }
 
-  /** Cancels the task. A message the Bot has not taken yet is taken back; a running turn is not stopped. */
+  /**
+   * Cancels the task. A message the Bot has not taken yet is taken back. A task the Bot is
+   * working on is stopped: its turn is interrupted, and a Bot waiting for its workers is told to
+   * stop them. The user's own chat turn is not touched.
+   */
   async cancel(id: string): Promise<BotTask> {
     const before = await this.deps.store.getStored(id);
+    // Before the store ends the task, so the next task cannot be claimed while the turn is stopped.
+    if (before?.status === "running") {
+      await this.deps.dispatcher.stopWork(before).catch((error: unknown) => {
+        this.deps.logger.warn({ err: error, taskId: id }, "Could not stop a cancelled task's work");
+      });
+    }
     const task = await this.deps.store.cancel(id);
     if (before?.status === "running" && before.run && !before.run.delivered) {
       const messageId = before.run.nudged ? nudgeMessageId(before) : taskMessageId(before);

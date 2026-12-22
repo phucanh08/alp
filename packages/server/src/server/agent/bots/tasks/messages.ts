@@ -22,6 +22,19 @@ export function parseTaskMessageId(messageId: string): ParsedTaskMessageId | nul
   return { taskId: match[2]!, attempts: Number(match[3]), nudge: match[1] === "bot-task-nudge" };
 }
 
+/** The id of the notice that a task was cancelled while the Bot waits for its worker. */
+export function cancelMessageId(task: { id: string; attempts: number }): string {
+  return `bot-task-cancel:${task.id}:${task.attempts}`;
+}
+
+/** Tells a Bot that waits for workers that the task they serve is cancelled. */
+export function buildCancelMessage(task: StoredBotTask): string {
+  return [
+    `The user cancelled task #${task.number} (task id ${task.id}).`,
+    "Stop the workers you started for it and do nothing else for it. Do not report on it: it is cancelled.",
+  ].join("\n");
+}
+
 /** What the Bot was told the task's author was; the Bot must not read an agent as the user. */
 function authorLine(task: StoredBotTask): string {
   return task.createdBy.kind === "user"
