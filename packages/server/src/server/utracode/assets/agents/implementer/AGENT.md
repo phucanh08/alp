@@ -4,7 +4,7 @@ displayName: Implementer
 description: "Triển khai tính năng mới hoặc thay đổi hành vi theo handoff."
 mode: auto
 provider: claude
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

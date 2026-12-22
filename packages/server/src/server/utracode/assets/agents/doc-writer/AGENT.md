@@ -5,7 +5,7 @@ description: "Viết hoặc cập nhật tài liệu kỹ thuật dựa trên h�
 disallowedTools: []
 mode: "auto"
 provider: claude
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

@@ -5,7 +5,7 @@ description: "Khảo sát kiến trúc của repo hoặc lần theo luồng xử
 disallowedTools: ["Write", "Edit"]
 mode: "auto"
 provider: claude
-model: claude-haiku-5-5
+model: haiku
 effort: low
 ---
 

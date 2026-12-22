@@ -5,7 +5,7 @@ description: "Tìm hoặc tạo workflow cho task để bàn giao cho Main."
 tools: Read, Grep, Glob, Write
 mode: auto
 provider: claude
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

@@ -1,5 +1,5 @@
 /* eslint-disable complexity, typescript-eslint/consistent-type-definitions, no-shadow, no-nested-ternary -- ported from the UtraCode plugin; kept structurally identical so the two stay easy to diff */
-import { MODE_IDS as modeIds } from "../definitions.js";
+import { MODEL_FAMILIES, MODE_IDS as modeIds } from "../definitions.js";
 import { WORKER_SELECTION as workerSelection } from "../prompts.js";
 
 export interface AgentModelDefaults {
@@ -25,6 +25,7 @@ export interface ListedModel {
   id: string;
   isDefault?: boolean | null;
   isSelectable?: boolean | null;
+  legacy?: boolean;
   thinkingOptions?: { id: string; isDefault?: boolean | null }[] | null;
   defaultThinkingOptionId?: string | null;
   thinkingOptionIds?: string[];
@@ -39,7 +40,27 @@ export interface ModelCatalog {
 type Provider = keyof typeof modeIds;
 type Mode = keyof typeof modeIds.codex;
 type Selection = { provider: Provider; model: string; thinkingOptionId?: string };
-const cacheMs = 5 * 60_000;
+
+const versionedIds = {
+  codex: /^gpt-(?<version>\d+(?:\.\d+)*)-(?<family>[a-z]+)$/,
+  claude: /^claude-(?<family>[a-z]+)-(?<version>\d+(?:-\d+)*)$/,
+};
+const versions = new Intl.Collator("en", { numeric: true });
+
+function latestFamilyModel(provider: Provider, family: string, models: ListedModel[]) {
+  let latest: ListedModel | undefined;
+  let latestVersion = "";
+  for (const entry of models) {
+    if (entry.isSelectable === false || entry.legacy) continue;
+    const parts = versionedIds[provider].exec(entry.id)?.groups;
+    if (parts?.family !== family || !parts.version) continue;
+    if (versions.compare(parts.version, latestVersion) > 0) {
+      latest = entry;
+      latestVersion = parts.version;
+    }
+  }
+  return latest;
+}
 
 function effortsFor(model: ListedModel) {
   return model.thinkingOptionIds ?? model.thinkingOptions?.map(({ id }) => id) ?? [];
@@ -83,19 +104,6 @@ export function enabledProviders(disabled: readonly string[] = []) {
 }
 
 export function createWorkerModelResolver({ disabledProviders }: ResolverConfig = {}) {
-  const cache = new Map<Provider, { expiresAt: number; models: Promise<ListedModel[]> }>();
-
-  function listModels(catalog: ModelCatalog, provider: Provider) {
-    const cached = cache.get(provider);
-    if (cached && cached.expiresAt > Date.now()) return cached.models;
-    const models = catalog.listModels(provider).catch((error) => {
-      if (cache.get(provider)?.models === models) cache.delete(provider);
-      throw error;
-    });
-    cache.set(provider, { expiresAt: Date.now() + cacheMs, models });
-    return models;
-  }
-
   // Không bao giờ tắt hết: danh sách tắt phủ mọi provider bị bỏ qua để không khoá cả plugin.
   async function disabledSet() {
     let list: readonly string[] = [];
@@ -121,10 +129,11 @@ export function createWorkerModelResolver({ disabledProviders }: ResolverConfig 
       ? [current.provider]
       : [current.provider, other]) as Provider[]) {
       if (provider === excludedProvider || problems.has(provider)) continue;
-      const models = await listModels(catalog, provider).catch(() => []);
+      const models = await catalog.listModels(provider).catch(() => []);
       const choices = models.filter(
         (entry) =>
           entry.isSelectable !== false &&
+          !entry.legacy &&
           (provider !== current.provider || entry.id !== current.model),
       );
       const model = choices.find((entry) => entry.isDefault) ?? choices[0];
@@ -326,14 +335,24 @@ export function createWorkerModelResolver({ disabledProviders }: ResolverConfig 
     let models: ListedModel[] = [];
     if (!providerProblem) {
       try {
-        models = await listModels(catalog, provider);
+        models = await catalog.listModels(provider);
       } catch (error) {
         return { error: `Không lấy được danh sách model của ${provider}. ${String(error)}` };
       }
     }
-    const selected = models.find(({ id }) => id === model);
+    const isFamily = MODEL_FAMILIES[provider].includes(model);
+    const selected = isFamily
+      ? latestFamilyModel(provider, model, models)
+      : models.find((entry) => entry.id === model && entry.isSelectable !== false);
+    if (!providerProblem && !selected && isFamily) {
+      return {
+        error: `Không có model khả dụng thuộc dòng "${model}" của ${provider}. Dùng list_models để chọn model khác.`,
+      };
+    }
     const reason = providerProblem ?? (!selected ? `Model "${model}" không hợp lệ.` : undefined);
-    if (usesDefaultModel && reason) {
+    // A missing version is a pin, even when inherited from AGENT.md.
+    const missingPin = !providerProblem && !selected && versionedIds[provider].test(model);
+    if (usesDefaultModel && reason && !missingPin) {
       const config = await chooseAlternative(catalog, current, mode, excludedProvider, problems);
       if (config)
         return { config, usesDefaultModel, notice: modelSwitchNotice(current, config, reason) };

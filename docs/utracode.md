@@ -49,6 +49,12 @@ The project layer, then the host directory, then the bundled assets. The first l
 
 Bundled assets are the Markdown under `src/server/utracode/assets/`. Edit them, then run `npm run sync:utracode` in `packages/server`; `bundled.gen.ts` is generated and a test fails when it is stale.
 
+## Model selection
+
+Use a family in `AGENT.md`, `create_worker` or a workflow step to follow releases. For example, `provider: codex` with `model: astra` and the qualified form `codex/astra` select the newest Astra in the host catalog at launch. Codex families are `sol`, `astra`, `luna` and `terra`. Claude families are `opus`, `sonnet`, `haiku` and `fable`.
+
+Family selection skips legacy and unselectable entries. If the provider is available but the family is missing, the launch fails. Use a full ID to pin a selectable version, including a legacy one. Project and host copies keep their pins when bundled agents change. The existing provider, verification and rate-limit fallback rules still apply to role defaults.
+
 ## Workflow scripts
 
 `run_workflow` runs a `.workflow.js` script in a Node child process started with `--permission` and a 64 MB heap, so the script has no filesystem, network or child-process access; it reaches the daemon only through `agent()`, `parallel()`, `pipeline()` and the other host calls, over IPC. The sandbox, runner and the bundled scripts are the plugin's, unchanged except where the host differs.

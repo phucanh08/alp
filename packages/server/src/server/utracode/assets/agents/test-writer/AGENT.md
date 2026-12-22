@@ -5,7 +5,7 @@ description: "Bổ sung test cho hành vi chưa được bao phủ hoặc có ng
 disallowedTools: []
 mode: "auto"
 provider: claude
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

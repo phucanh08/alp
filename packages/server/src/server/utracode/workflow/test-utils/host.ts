@@ -13,9 +13,11 @@ export const WORKER_MODELS: Record<string, ListedModel[]> = {
   codex: [
     { id: "gpt-6.2-sol", thinkingOptionIds: ["low", "medium", "high"] },
     { id: "gpt-6.2-astra", thinkingOptionIds: ["medium", "high"] },
+    { id: "gpt-6.3-astra", thinkingOptionIds: ["medium", "high"] },
   ],
   claude: [
-    { id: "claude-sonnet-5-5", thinkingOptionIds: ["low", "medium", "high"] },
+    { id: "claude-sonnet-5-6", thinkingOptionIds: ["low", "medium", "high"] },
+    { id: "claude-sonnet-5-5", legacy: true, thinkingOptionIds: ["low", "medium", "high"] },
     { id: "claude-opus-5-5", thinkingOptionIds: ["high"] },
     { id: "claude-haiku-5-5", thinkingOptionIds: ["low"] },
   ],

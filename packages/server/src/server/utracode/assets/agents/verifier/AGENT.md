@@ -5,7 +5,7 @@ description: "Thử refute các finding được giao bằng bằng chứng từ
 tools: ["Read", "Grep", "Glob", "Bash"]
 mode: "auto"
 provider: codex
-model: gpt-6.2-sol
+model: sol
 effort: medium
 ---
 

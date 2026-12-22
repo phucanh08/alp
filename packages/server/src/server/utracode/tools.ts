@@ -510,7 +510,12 @@ export function registerUtracodeTools(options: RegisterUtracodeToolsOptions): vo
           .min(1)
           .optional()
           .describe("codex or claude. Defaults to the agent's."),
-        model: z.string().trim().min(1).optional().describe("Model ID, optionally provider/model."),
+        model: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe("Model ID or family (latest available version), optionally provider/model."),
         effort: z.string().trim().min(1).optional().describe("Reasoning effort of the model."),
         fork: z
           .boolean()

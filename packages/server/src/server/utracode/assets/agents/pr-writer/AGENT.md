@@ -5,7 +5,7 @@ description: "Chuẩn bị tiêu đề, nội dung và bằng chứng kiểm ch�
 disallowedTools: []
 mode: "auto"
 provider: claude
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 
