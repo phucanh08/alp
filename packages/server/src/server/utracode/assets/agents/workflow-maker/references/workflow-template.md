@@ -14,7 +14,7 @@ description: "<Loại công việc mà workflow này xử lý>"
 
 <Bắt đầu bằng vai trò của agent sẽ chạy workflow. Mô tả cách làm, phạm vi áp dụng và điều kiện cần dừng hoặc báo lại. Nếu phù hợp, nêu khi nào nên chia phần việc độc lập và vai trò nào hỗ trợ.>
 
-<!-- Tài liệu dài của agent đặt trong `references/` và đọc bằng `read_agent_reference` (tham số `agent`, `path`), không nhúng vào prompt. Agent có provider, model và effort mặc định thì create_worker không cần truyền lại; chỉ truyền cho Worker động hoặc khi cần ghi đè. Khi kiểm chứng, ghi đè provider của verifier nếu trùng provider với bên tạo kết quả. Workflow cần Worker con thừa kế hội thoại thì dùng fork (không kèm agent/workflow). -->
+<!-- Tài liệu dài của agent đặt trong `references/` và đọc bằng `read_agent_reference` (tham số `agent`, `path`), không nhúng vào prompt. Agent có provider, model và effort mặc định thì create_worker không cần truyền lại; chỉ truyền cho Worker động hoặc khi cần ghi đè. Không gán cứng ID model trong workflow: dùng tên dòng (`opus`, `sonnet`, `sol`, `astra`...) để theo bản mới nhất trên host, chỉ ghi ID đầy đủ khi người dùng yêu cầu. Khi kiểm chứng, ghi đè provider của verifier nếu trùng provider với bên tạo kết quả. Workflow cần Worker con thừa kế hội thoại thì dùng fork (không kèm agent/workflow). -->
 
 ## Brief giao Worker
 

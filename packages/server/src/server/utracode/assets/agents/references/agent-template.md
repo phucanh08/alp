@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 # disallowedTools: Write, Edit   # tuỳ chọn, chỉ cần khi muốn cấm thêm công cụ ngoài danh sách tools
 mode: bypass
 # Mặc định chạy (tuỳ chọn). Có thì create_worker và agent() không cần truyền lại; người dùng yêu cầu model cụ thể hoặc bên gọi tự chọn thì ghi đè.
-# Ghi tên dòng để dùng bản mới nhất trên host hoặc ID đầy đủ để ghim phiên bản. Nếu thiếu dòng, daemon báo lỗi.
+# Ghi tên dòng (opus, sonnet, haiku, sol, astra...) để dùng bản mới nhất trên host. Chỉ ghi ID đầy đủ để ghim phiên bản khi người dùng yêu cầu. Nếu thiếu dòng, daemon báo lỗi.
 provider: claude
 model: sonnet
 effort: medium
