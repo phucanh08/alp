@@ -29,6 +29,8 @@ interface McpTool {
   close: () => Promise<void>;
 }
 
+const isArchived = (record: StoredAgentRecord): boolean => Boolean(record.archivedAt);
+
 function textOf(prompt: AgentPromptInput): string {
   if (typeof prompt === "string") return prompt;
   return prompt.map((block) => (block.type === "text" ? block.text : "")).join("\n");
@@ -113,9 +115,13 @@ describe("Bot tasks on a real daemon", () => {
         const text = textOf(prompt);
         if (!botConfig || !text.includes("<alp-message")) return;
         prompts.push(text);
-        const { tasks } = await client.listBotTasks({ botId: "default" });
+        const { tasks } = await client
+          .listBotTasks({ botId: "default" })
+          .catch(() => ({ tasks: [] }));
         maxRunning = Math.max(maxRunning, tasks.filter((task) => task.status === "running").length);
-        const mcp = await openMcp(botConfig);
+        // A turn of a daemon the test already stopped cannot reach it any more.
+        const mcp = await openMcp(botConfig).catch(() => null);
+        if (!mcp) return;
         try {
           await behave(text, {
             report: async (input) => {
@@ -378,6 +384,10 @@ describe("Bot tasks on a real daemon", () => {
       (record) =>
         record.metadata?.["alp.bot-id"] === botId && !record.labels?.["paseo.parent-agent-id"],
     );
+  const archivedCount = async () => {
+    const records = await daemon.daemon.agentStorage.listAll();
+    return records.filter(isArchived).length;
+  };
   const statusOf = async (botId: string, title: string) =>
     (await client.listBotTasks({ botId })).tasks.find((task) => task.title === title);
 
@@ -586,9 +596,7 @@ describe("Bot tasks on a real daemon", () => {
     await expect.poll(() => createsStarted, { timeout: 30_000 }).toBe(1);
     await client.deleteBot("dee");
     release();
-    await expect
-      .poll(async () => (await daemon.daemon.agentStorage.listAll()).length, { timeout: 30_000 })
-      .toBe(1);
+    await expect.poll(archivedCount, { timeout: 30_000 }).toBe(1);
     expect(await liveAgents("dee")).toEqual([]);
   }, 90_000);
 

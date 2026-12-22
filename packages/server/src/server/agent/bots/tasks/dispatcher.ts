@@ -81,7 +81,9 @@ const DEFAULT_OPEN_TIMEOUT_MS = 2 * 60_000;
 
 /** A turn that failed because the provider has no credentials: waiting helps, failing the task does not. */
 const AUTH_FAILURE =
-  /api key|\blog ?in\b|sign(?:ed)?[ -]?in|unauthori[sz]ed|not authenticated|authentication|invalid credentials|\b401\b/i;
+  /\b(?:no|missing|invalid|incorrect) api key|\blog ?in\b|sign(?:ed)?[ -]?in|unauthori[sz]ed|authenticat(?:e|ion)|invalid credentials|\b401\b/i;
+/** After this many holds in a row for one Bot, a sign-in failure fails the task: the error is not one waiting fixes. */
+const MAX_TURN_HOLDS = 5;
 
 /**
  * Why a Bot's queue is held back, and when it may try again: the last attempt to open its agent
@@ -124,7 +126,8 @@ export class BotTaskDispatcher {
   private readonly openInFlight = new Map<string, Promise<void>>();
   /** Whether the running task's own turn has not started, runs, or is over, per agent. */
   private readonly taskTurn = new Map<string, "pending" | "running" | "over">();
-  private readonly canceledSince = new Map<string, number>();
+  /** When a turn of the agent was cancelled after a task reached it: the user's Stop, or an archive. */
+  private readonly stops = new Map<string, number>();
   private readonly blockedListeners = new Set<(botId: string) => void>();
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
@@ -221,6 +224,7 @@ export class BotTaskDispatcher {
       this.poke();
       return;
     }
+    if (outcome.kind === "canceled") this.stops.set(agentId, this.options.now());
     this.ended.set(agentId, outcome);
     this.poke();
   }
@@ -250,7 +254,10 @@ export class BotTaskDispatcher {
         this.options.logger.warn({ err: error, taskId: task.id }, "Could not stop a Bot's turn");
       }
     }
-    if (runtime.hasWaitingWork(agentId)) {
+    // Waiting for workers it started, or running a turn that is not the task's own (the user's
+    // chat, a worker's notice): the Bot is told, since nothing else stops the work.
+    const strayTurn = this.taskTurn.get(agentId) === "over" && runtime.isTurnRunning(agentId);
+    if (runtime.hasWaitingWork(agentId) || strayTurn) {
       try {
         await runtime.send({
           agentId,
@@ -282,6 +289,8 @@ export class BotTaskDispatcher {
     const parsed = parseTaskMessageId(messageId);
     if (!parsed) return;
     this.taskTurn.set(agentId, "pending");
+    // A Stop from before the message reached the Bot is not about this task.
+    this.stops.delete(agentId);
     await this.options.store.markDelivered(parsed.taskId, {
       attempts: parsed.attempts,
       nudge: parsed.nudge,
@@ -320,12 +329,12 @@ export class BotTaskDispatcher {
 
     if (running) {
       if (agentId !== null && running.run?.agentId === agentId) {
-        this.blocks.delete(botId);
         this.noteBlocked(botId, null);
         await this.advance(running, agentId);
         return;
       }
       // Its agent is gone (archived, cleared) or was replaced: the work goes to the next one.
+      if (running.run) this.stops.delete(running.run.agentId);
       await this.options.store.release(running.id, { attempts: running.attempts });
     }
     // A Bot with work and no agent gets one: nothing else would, and the user may not be looking.
@@ -441,42 +450,16 @@ export class BotTaskDispatcher {
       return;
     }
 
+    if (await this.settleStop(task, agentId)) return;
+
     const outcome = this.ended.get(agentId);
     if (!outcome) return;
     if (outcome.kind === "failed") {
-      this.ended.delete(agentId);
-      if (AUTH_FAILURE.test(outcome.error)) {
-        // Not signed in: the task is fine. It goes back to the front and the Bot waits, as it does
-        // when no provider is ready.
-        await this.options.store.release(task.id, { attempts: task.attempts });
-        this.hold(task.botId, "turn", BOT_QUEUE_BLOCKED.providerNotReady, outcome.error);
-        return;
-      }
-      await this.options.store.settle(
-        task.id,
-        { attempts: task.attempts },
-        { status: "failed", text: outcome.error || "The Bot's turn failed" },
-      );
+      await this.failTurn(task, agentId, outcome.error);
       return;
     }
     if (outcome.kind === "canceled") {
-      // Archiving an agent (`/clear`) stops its turn before it marks the agent archived, so a
-      // stopped turn is only the user's Stop if the agent is still there a moment later.
-      const settleMs = this.options.settleMs ?? DEFAULT_SETTLE_MS;
-      const now = this.options.now();
-      const since = this.canceledSince.get(key) ?? now;
-      this.canceledSince.set(key, since);
-      if (now - since < settleMs) {
-        this.wakeIn(`stopped:${key}`, settleMs - (now - since));
-        return;
-      }
-      this.canceledSince.delete(key);
       this.ended.delete(agentId);
-      await this.options.store.settle(
-        task.id,
-        { attempts: task.attempts },
-        { status: "waiting_user", reason: "stopped" },
-      );
       return;
     }
     this.blocks.delete(task.botId);
@@ -514,9 +497,54 @@ export class BotTaskDispatcher {
     );
   }
 
+  /** True when a cancelled turn is pending for the agent: it waits, or parks the task as stopped. */
+  private async settleStop(task: StoredBotTask, agentId: string): Promise<boolean> {
+    // Archiving an agent (`/clear`) cancels its turn before it marks the agent archived, so a
+    // cancelled turn is the user's Stop only if the agent is still there after the settle time.
+    const stoppedAt = this.stops.get(agentId);
+    if (stoppedAt === undefined) return false;
+    const settleMs = this.options.settleMs ?? DEFAULT_SETTLE_MS;
+    const waited = this.options.now() - stoppedAt;
+    if (waited < settleMs) {
+      this.wakeIn(`stopped:${agentId}`, settleMs - waited);
+      return true;
+    }
+    this.stops.delete(agentId);
+    this.ended.delete(agentId);
+    await this.options.store.settle(
+      task.id,
+      { attempts: task.attempts },
+      { status: "waiting_user", reason: "stopped" },
+    );
+    return true;
+  }
+
+  /** A turn of the task failed: for want of credentials the task waits, otherwise it fails. */
+  private async failTurn(task: StoredBotTask, agentId: string, error: string): Promise<void> {
+    this.ended.delete(agentId);
+    const prior = this.blocks.get(task.botId);
+    const holds = prior?.kind === "turn" ? prior.attempts : 0;
+    if (AUTH_FAILURE.test(error) && holds < MAX_TURN_HOLDS) {
+      // Not signed in: the task is fine. It goes back to the front and the Bot waits, as it does
+      // when no provider is ready.
+      await this.options.store.release(task.id, { attempts: task.attempts });
+      this.hold(task.botId, "turn", BOT_QUEUE_BLOCKED.providerNotReady, error);
+      return;
+    }
+    this.blocks.delete(task.botId);
+    await this.options.store.settle(
+      task.id,
+      { attempts: task.attempts },
+      { status: "failed", text: error || "The Bot's turn failed" },
+    );
+  }
+
   private async sendMessage(task: StoredBotTask, agentId: string, nudge: boolean): Promise<void> {
     const key = `${task.id}:${task.attempts}:${nudge ? "nudge" : "task"}`;
-    if (!nudge) this.taskTurn.delete(agentId);
+    if (!nudge) {
+      this.taskTurn.delete(agentId);
+      this.stops.delete(agentId);
+    }
     try {
       const result = await this.options.runtime.send({
         agentId,

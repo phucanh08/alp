@@ -400,8 +400,9 @@ describe("BotTaskDispatcher", () => {
       await endTurn("agent-1", { kind: "completed" });
       h.turnRunning.add("agent-1"); // the user chats while the Bot is idle
       await cancel("deploy");
+      // The turn is not interrupted; the Bot is told, behind it, that the task is cancelled.
       expect(h.interrupted).toEqual([]);
-      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-cancel:t1:1"]);
     });
 
     it("tells a Bot that waits for its workers to stop them, without a new turn when it waits for nothing", async () => {
@@ -455,6 +456,65 @@ describe("BotTaskDispatcher", () => {
       h.turnRunning.add("agent-1");
       await cancel("deploy");
       expect(h.interrupted).toEqual([]);
+      expect(h.sent.find(isCancelNotice)?.text).toContain("cancelled");
+    });
+
+    it("tells the Bot when a worker's notice resumed it after its own turn ended, and cancels it", async () => {
+      await add("deploy");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      d.turnStarted("agent-1");
+      d.turnEnded("agent-1", { kind: "completed" }); // it delegated and ended its turn
+      d.turnStarted("agent-1"); // the worker's finish notice resumes it
+      h.turnRunning.add("agent-1");
+      await cancel("deploy");
+      expect(h.sent.some(isCancelNotice)).toBe(true);
+    });
+
+    it("keeps a Stop the user gave, even when they chat within the settle time", async () => {
+      await add("one");
+      await add("two");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "canceled" });
+      d.turnStarted("agent-1"); // the user's next message starts a turn
+      await h.advance(3000, d);
+      expect(await only("one")).toMatchObject({ status: "waiting_user", waitingReason: "stopped" });
+    });
+
+    it("forgets a Stop when the agent was archived, so a later /clear cannot park the task", async () => {
+      h.cannotOpen = null;
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "canceled" });
+      d.turnStarted("agent-1");
+      h.agents.set("default", null);
+      await d.reconcile();
+      await d.settled();
+      await h.advance(3000, d);
+      expect((await only("one")).status).toBe("running");
+      expect(h.sent.at(-1)?.agentId).toBe("opened-1");
+    });
+
+    it("holds a signed-out Bot for longer each time, and fails the task after five holds", async () => {
+      await add("one");
+      await d.reconcile();
+      const gaps: number[] = [];
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await d.delivered("agent-1", `bot-task:t1:${attempt}`);
+        await endTurn("agent-1", { kind: "failed", error: "No API key found" });
+        expect((await only("one")).status).toBe("queued");
+        const before = h.time;
+        const sentBefore = h.sent.length;
+        while (h.sent.length === sentBefore) await h.advance(1000, d);
+        gaps.push((h.time - before) / 1000);
+      }
+      // The harness caps the wait at two minutes.
+      expect(gaps).toEqual([30, 60, 120, 120, 120]);
+      await d.delivered("agent-1", "bot-task:t1:6");
+      await endTurn("agent-1", { kind: "failed", error: "No API key found" });
+      expect((await only("one")).status).toBe("failed");
     });
 
     it("stops the task's own turn after it started", async () => {
