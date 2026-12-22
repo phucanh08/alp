@@ -66,10 +66,13 @@ export function NeedsYouSection({
   rows,
   copy,
   onOpen,
+  column = false,
 }: {
   rows: readonly NeedsYouRow[];
   copy: NeedsYouCopy;
   onOpen: (row: NeedsYouRow) => void;
+  /** Drawn in the Việc column, at the width of the column, instead of centered above the chat. */
+  column?: boolean;
 }): ReactElement | null {
   const [collapsed, setCollapsed] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -83,7 +86,7 @@ export function NeedsYouSection({
   const canExpand = rows.length > NEEDS_YOU_VISIBLE_ROWS;
 
   return (
-    <View style={styles.section} testID="bot-needs-you">
+    <View style={[styles.section, column && styles.sectionColumn]} testID="bot-needs-you">
       <PressHighlight
         style={styles.header}
         onPress={toggleCollapsed}
@@ -117,6 +120,11 @@ const styles = StyleSheet.create((theme) => ({
     alignSelf: "center",
     paddingHorizontal: theme.spacing[4],
     paddingTop: theme.spacing[3],
+  },
+  sectionColumn: {
+    maxWidth: "100%",
+    alignSelf: "stretch",
+    paddingHorizontal: theme.spacing[3],
   },
   header: {
     flexDirection: "row",

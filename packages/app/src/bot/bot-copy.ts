@@ -1,5 +1,6 @@
 import { resolveSupportedLocale, type AppLanguage, type SupportedLocale } from "@/i18n/locales";
 import { BOT_NAME_MAX_LENGTH } from "./bot-name";
+import { botTasksEn, botTasksVi, type BotTasksCopy } from "./bot-tasks-copy";
 
 /** The Bot talks in its own first-use lines, so they live here instead of in the i18n resources. */
 export type BotLocale = SupportedLocale;
@@ -114,6 +115,8 @@ export interface BotCopy {
     cancel: string;
     failed: (message: string) => string;
   };
+  /** The Việc column, its forms and the chat's reply chip. */
+  tasks: BotTasksCopy;
 }
 
 const MAX = BOT_NAME_MAX_LENGTH;
@@ -209,7 +212,7 @@ const en: BotCopy = {
   autonomy: {
     title: "Autonomy",
     intro:
-      "The Bot asks before it acts. Grant a project to let it handle that project without a prompt for each step.",
+      "Grant a project so the Bot handles its routine steps itself. Deploys, pushes, deletes and spending still wait for your approval.",
     grant: "Grant autonomy",
     revoke: "Revoke",
     revoking: "Revoking…",
@@ -241,6 +244,7 @@ const en: BotCopy = {
     cancel: "Cancel",
     failed: (message) => `Could not change autonomy: ${message}`,
   },
+  tasks: botTasksEn,
 };
 
 const vi: BotCopy = {
@@ -332,7 +336,7 @@ const vi: BotCopy = {
   autonomy: {
     title: "Tự kiểm",
     intro:
-      "Bot luôn hỏi trước khi làm. Cấp quyền cho một dự án để Bot tự xử lý dự án đó, không hỏi từng bước.",
+      "Cấp quyền cho một dự án để bot tự làm các bước thường. Deploy, push, xoá và tốn tiền vẫn chờ anh duyệt.",
     grant: "Cấp quyền tự kiểm",
     revoke: "Thu hồi",
     revoking: "Đang thu hồi…",
@@ -364,6 +368,7 @@ const vi: BotCopy = {
     cancel: "Huỷ",
     failed: (message) => `Không đổi được quyền tự kiểm: ${message}`,
   },
+  tasks: botTasksVi,
 };
 
 const es: BotCopy = {

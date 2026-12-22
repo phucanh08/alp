@@ -67,10 +67,13 @@ export function WorkingSection({
   rows,
   copy,
   onOpen,
+  column = false,
 }: {
   rows: readonly WorkingRow[];
   copy: WorkingCopy;
   onOpen: (row: WorkingRow) => void;
+  /** Drawn in the Việc column, at the width of the column, instead of centered above the chat. */
+  column?: boolean;
 }): ReactElement | null {
   const [collapsed, setCollapsed] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -84,7 +87,7 @@ export function WorkingSection({
   const canExpand = rows.length > WORKING_VISIBLE_ROWS;
 
   return (
-    <View style={styles.section} testID="bot-working">
+    <View style={[styles.section, column && styles.sectionColumn]} testID="bot-working">
       <PressHighlight
         style={styles.header}
         onPress={toggleCollapsed}
@@ -118,6 +121,11 @@ const styles = StyleSheet.create((theme) => ({
     alignSelf: "center",
     paddingHorizontal: theme.spacing[4],
     paddingTop: theme.spacing[3],
+  },
+  sectionColumn: {
+    maxWidth: "100%",
+    alignSelf: "stretch",
+    paddingHorizontal: theme.spacing[3],
   },
   header: {
     flexDirection: "row",

@@ -1,0 +1,201 @@
+import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import type { BotTask } from "@alp/protocol/bot-tasks";
+import type { BotCopy } from "@/bot/bot-copy";
+import { requestBotInputFocus } from "@/bot/bot-focus";
+import {
+  describeTaskAuthor,
+  groupBotTasks,
+  isBlockedWithoutAgent,
+  taskAcceptsReply,
+} from "@/bot/bot-task-view";
+import type { BotTaskDraft } from "@/bot/bot-task-form";
+import { useBotTaskActions, type BotTasksController } from "@/bot/use-bot-tasks";
+import { useSessionStore } from "@/stores/session-store";
+import { confirmDialog } from "@/utils/confirm-dialog";
+import { BotTaskDetailSheet } from "./bot-task-detail-sheet";
+import { BotTaskFormSheet, type BotTaskFormTarget } from "./bot-task-form-sheet";
+import type { BotTaskRowHandlers } from "./bot-task-row";
+import { BotTasksPanel } from "./bot-tasks-panel";
+
+type FormState = { kind: "closed" } | { kind: "add" } | { kind: "edit"; task: BotTask };
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The Việc column of one Bot, the same content beside the chat on a wide screen and in a sheet on
+ * a narrow one: the groups, the forms, the detail and the actions behind each row's menu.
+ */
+export function BotTasksColumn({
+  copy,
+  serverId,
+  botId,
+  controller,
+  chatAvailable,
+  showTitle,
+  onSelectReply,
+  onAfterOpenBot,
+  onError,
+  children,
+}: {
+  copy: BotCopy;
+  serverId: string | null;
+  botId: string;
+  controller: BotTasksController;
+  /** The Bot has an agent, so its chat can take an answer to a waiting task. */
+  chatAvailable: boolean;
+  showTitle: boolean;
+  /** The user picked a waiting task to answer in the chat. */
+  onSelectReply: (task: BotTask) => void;
+  /** Called after "Message the Bot", so a sheet can close and show the message box. */
+  onAfterOpenBot?: () => void;
+  /** Where a refused action is told to the user; the column may sit in a sheet with no toasts. */
+  onError: (message: string) => void;
+  children?: ReactNode;
+}): ReactElement {
+  const tasksCopy = copy.tasks;
+  const actions = useBotTaskActions(serverId);
+  const [form, setForm] = useState<FormState>({ kind: "closed" });
+  const [detailId, setDetailId] = useState<string | null>(null);
+
+  const agents = useSessionStore((state) =>
+    serverId ? state.sessions[serverId]?.agents : undefined,
+  );
+  const agentTitle = useCallback(
+    (agentId: string) => agents?.get(agentId)?.title ?? null,
+    [agents],
+  );
+
+  const groups = useMemo(() => groupBotTasks(controller.tasks, botId), [botId, controller.tasks]);
+  const blockedWithoutAgent = useMemo(
+    () => isBlockedWithoutAgent(controller.tasks, botId, controller.blocked),
+    [botId, controller.blocked, controller.tasks],
+  );
+  const detailTask = useMemo(
+    () => (detailId ? (controller.tasks.find((task) => task.id === detailId) ?? null) : null),
+    [controller.tasks, detailId],
+  );
+
+  const report = useCallback(
+    (error: unknown) => onError(tasksCopy.actionFailed(errorMessage(error))),
+    [onError, tasksCopy],
+  );
+
+  const handlePress = useCallback(
+    (task: BotTask) => {
+      if (taskAcceptsReply(task) && chatAvailable) onSelectReply(task);
+      else setDetailId(task.id);
+    },
+    [chatAvailable, onSelectReply],
+  );
+  const handleDetails = useCallback((task: BotTask) => setDetailId(task.id), []);
+  const handleEdit = useCallback((task: BotTask) => setForm({ kind: "edit", task }), []);
+  const handleFirst = useCallback(
+    (task: BotTask) => void actions.moveFirst(task.id).catch(report),
+    [actions, report],
+  );
+  const handleRetry = useCallback(
+    (task: BotTask) => void actions.retry(task.id).catch(report),
+    [actions, report],
+  );
+  const handleCancel = useCallback(
+    (task: BotTask) => {
+      void (async () => {
+        try {
+          // Cancelling a task the Bot is working on does not stop its turn, so ask first.
+          if (task.status === "running") {
+            const confirmed = await confirmDialog({
+              title: tasksCopy.cancelRunning.title(task.number),
+              message: tasksCopy.cancelRunning.body,
+              confirmLabel: tasksCopy.cancelRunning.confirm,
+              cancelLabel: tasksCopy.cancelRunning.keep,
+              destructive: true,
+            });
+            if (!confirmed) return;
+          }
+          await actions.cancel(task.id);
+        } catch (error) {
+          report(error);
+        }
+      })();
+    },
+    [actions, report, tasksCopy],
+  );
+  const handlers = useMemo<BotTaskRowHandlers>(
+    () => ({
+      onPress: handlePress,
+      onDetails: handleDetails,
+      onEdit: handleEdit,
+      onFirst: handleFirst,
+      onCancel: handleCancel,
+      onRetry: handleRetry,
+    }),
+    [handleCancel, handleDetails, handleEdit, handleFirst, handlePress, handleRetry],
+  );
+
+  const openAdd = useCallback(() => setForm({ kind: "add" }), []);
+  const closeForm = useCallback(() => setForm({ kind: "closed" }), []);
+  const closeDetail = useCallback(() => setDetailId(null), []);
+  const handleSubmitForm = useCallback(
+    async (draft: BotTaskDraft) => {
+      if (form.kind === "edit") await actions.edit({ id: form.task.id, ...draft });
+      else await actions.add({ botId, ...draft });
+    },
+    [actions, botId, form],
+  );
+  const handleReplyFromDetail = useCallback(
+    (task: BotTask) => {
+      setDetailId(null);
+      onSelectReply(task);
+    },
+    [onSelectReply],
+  );
+  const handleOpenBot = useCallback(() => {
+    onAfterOpenBot?.();
+    requestBotInputFocus();
+  }, [onAfterOpenBot]);
+  const handleRetryLoad = useCallback(() => void controller.refresh(), [controller]);
+
+  const formTarget: BotTaskFormTarget | null = form.kind === "edit" ? form.task : null;
+  return (
+    <>
+      <BotTasksPanel
+        copy={tasksCopy}
+        retryLabel={copy.retry}
+        showTitle={showTitle}
+        status={controller.status}
+        error={controller.error}
+        groups={groups}
+        tasks={controller.tasks}
+        agentTitle={agentTitle}
+        blockedWithoutAgent={blockedWithoutAgent}
+        handlers={handlers}
+        onAdd={openAdd}
+        onRetryLoad={handleRetryLoad}
+        onOpenBot={handleOpenBot}
+      >
+        {children}
+      </BotTasksPanel>
+      {form.kind !== "closed" ? (
+        <BotTaskFormSheet
+          key={form.kind === "edit" ? form.task.id : "add"}
+          copy={tasksCopy}
+          target={formTarget}
+          onClose={closeForm}
+          onSubmit={handleSubmitForm}
+        />
+      ) : null}
+      {detailTask ? (
+        <BotTaskDetailSheet
+          copy={tasksCopy}
+          task={detailTask}
+          author={describeTaskAuthor(detailTask, tasksCopy.author, agentTitle)}
+          canReplyInChat={chatAvailable}
+          onReply={handleReplyFromDetail}
+          onClose={closeDetail}
+        />
+      ) : null}
+    </>
+  );
+}

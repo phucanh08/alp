@@ -1,0 +1,126 @@
+import type { BotTask, BotTaskQueue } from "@alp/protocol/bot-tasks";
+import { useCallback, useEffect, useMemo } from "react";
+import { useHostFeature } from "@/runtime/host-features";
+import { getHostRuntimeStore, useHostRuntimeClient } from "@/runtime/host-runtime";
+import { useBotTaskStore, type BotTaskListStatus } from "@/stores/bot-task-store";
+import { acquireBotTaskSync, refreshBotTasks, type BotTaskSyncClient } from "./bot-task-sync";
+import { countTasksNeedingUser } from "./bot-task-view";
+
+const EMPTY_TASKS: readonly BotTask[] = [];
+const EMPTY_QUEUES: readonly BotTaskQueue[] = [];
+const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map();
+
+/**
+ * Keeps the host's tasks in the store while the caller is mounted. Mount it wherever the tasks
+ * show: the Bot screen and the sidebar share one subscription. Returns whether the host has tasks
+ * at all (`server_info.features.botTasks`); an older host gets nothing and nothing changes.
+ */
+export function useBotTaskSync(serverId: string | null): boolean {
+  const supported = useHostFeature(serverId, "botTasks");
+  const client = useHostRuntimeClient(serverId ?? "");
+  useEffect(() => {
+    if (!serverId || !supported || !client) return undefined;
+    return acquireBotTaskSync(serverId, client as unknown as BotTaskSyncClient);
+  }, [client, serverId, supported]);
+  return supported;
+}
+
+export interface BotTasksController {
+  supported: boolean;
+  status: BotTaskListStatus | "idle";
+  error: string | null;
+  /** Every task on the host, so a row can name the Main that gave it; group by Bot with `groupBotTasks`. */
+  tasks: readonly BotTask[];
+  /** Why the Bot's queue cannot move, or null. */
+  blocked: string | null;
+  refresh: () => Promise<void>;
+}
+
+/** One Bot's view of the host's tasks. */
+export function useBotTasks(serverId: string | null, botId: string): BotTasksController {
+  const supported = useBotTaskSync(serverId);
+  const entry = useBotTaskStore((state) => (serverId ? state.byHost[serverId] : undefined));
+  const queues = entry?.queues ?? EMPTY_QUEUES;
+  const blocked = useMemo(
+    () => queues.find((queue) => queue.botId === botId)?.blocked ?? null,
+    [botId, queues],
+  );
+  const refresh = useCallback(async () => {
+    if (!serverId) return;
+    const client = getHostRuntimeStore().getClient(serverId);
+    if (client) await refreshBotTasks(serverId, client as unknown as BotTaskSyncClient);
+  }, [serverId]);
+  return {
+    supported,
+    status: supported ? (entry?.status ?? "idle") : "idle",
+    error: supported ? (entry?.error ?? null) : null,
+    tasks: supported ? (entry?.tasks ?? EMPTY_TASKS) : EMPTY_TASKS,
+    blocked: supported ? blocked : null,
+    refresh,
+  };
+}
+
+/** How many tasks of each Bot wait for the user, for the sidebar. Syncs the host while mounted. */
+export function useBotTaskNeedsUserCounts(serverId: string | null): ReadonlyMap<string, number> {
+  const supported = useBotTaskSync(serverId);
+  const tasks = useBotTaskStore((state) => (serverId ? state.byHost[serverId]?.tasks : undefined));
+  return useMemo(
+    () => (supported && tasks ? countTasksNeedingUser(tasks) : EMPTY_COUNTS),
+    [supported, tasks],
+  );
+}
+
+export interface BotTaskActions {
+  add: (input: { botId: string; title: string; description: string }) => Promise<void>;
+  edit: (input: { id: string; title: string; description: string }) => Promise<void>;
+  moveFirst: (id: string) => Promise<void>;
+  cancel: (id: string) => Promise<void>;
+  retry: (id: string) => Promise<void>;
+  reply: (input: { id: string; replyId: string; text: string }) => Promise<void>;
+}
+
+interface ActionClient {
+  createBotTask: (options: {
+    botId: string;
+    title: string;
+    description?: string;
+  }) => Promise<BotTask>;
+  updateBotTask: (options: {
+    id: string;
+    title?: string;
+    description?: string;
+  }) => Promise<BotTask>;
+  moveBotTaskFirst: (id: string) => Promise<BotTask>;
+  cancelBotTask: (id: string) => Promise<BotTask>;
+  requeueBotTask: (id: string) => Promise<BotTask>;
+  replyBotTask: (options: { id: string; replyId: string; text: string }) => Promise<BotTask>;
+}
+
+/**
+ * The user's actions on tasks, each against the host's current client. An error reaches the caller,
+ * who keeps whatever the user had typed; a reply that succeeded is shown at once, and the daemon's
+ * next update confirms it.
+ */
+export function useBotTaskActions(serverId: string | null): BotTaskActions {
+  return useMemo<BotTaskActions>(() => {
+    const client = (): ActionClient => {
+      const current = serverId ? getHostRuntimeStore().getClient(serverId) : null;
+      if (!current) throw new Error("Host offline");
+      return current as unknown as ActionClient;
+    };
+    const apply = (task: BotTask) => {
+      if (serverId) useBotTaskStore.getState().upsertTask(serverId, task);
+    };
+    return {
+      add: async ({ botId, title, description }) =>
+        apply(await client().createBotTask({ botId, title, description })),
+      edit: async ({ id, title, description }) =>
+        apply(await client().updateBotTask({ id, title, description })),
+      moveFirst: async (id) => apply(await client().moveBotTaskFirst(id)),
+      cancel: async (id) => apply(await client().cancelBotTask(id)),
+      retry: async (id) => apply(await client().requeueBotTask(id)),
+      reply: async ({ id, replyId, text }) =>
+        apply(await client().replyBotTask({ id, replyId, text })),
+    };
+  }, [serverId]);
+}

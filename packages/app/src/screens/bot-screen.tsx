@@ -9,11 +9,15 @@ import {
   useSyncExternalStore,
   type ReactElement,
 } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, View, type LayoutChangeEvent } from "react-native";
 import { useIsFocused } from "expo-router/react-navigation";
 import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
+import PanelRight from "lucide-react-native/icons/panel-right";
 import { MenuHeader } from "@/components/headers/menu-header";
+import { AdaptiveModalSheet, FULL_SHEET_SNAP_POINTS } from "@/components/adaptive-modal-sheet";
+import { useIsCompactFormFactor } from "@/constants/layout";
+import { useToast } from "@/contexts/toast-context";
 import { Button } from "@/components/ui/button";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { FormTextInput } from "@/components/ui/form-field";
@@ -43,6 +47,12 @@ import { WorkingSection } from "@/components/bot/working-section";
 import { AutonomySection } from "@/components/bot/autonomy-section";
 import { useAutonomyProjects, useBotAutonomy } from "@/bot/use-bot-autonomy";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { BotTasksColumn } from "@/components/bot/tasks/bot-tasks-column";
+import { subscribeBotInputFocus } from "@/bot/bot-focus";
+import { taskNeedsUser } from "@/bot/bot-task-view";
+import { useBotTasks, type BotTasksController } from "@/bot/use-bot-tasks";
+import { useBotTasksColumnStore } from "@/stores/bot-tasks-column-store";
+import { ICON_SIZE } from "@/styles/theme";
 import { botMemoryLayoutForHost } from "@/bot/bot-memory-layout";
 import {
   NoReadyProviderError,
@@ -120,34 +130,44 @@ export function BotScreen({ botId = DEFAULT_BOT_ID }: { botId?: string }): React
   );
 }
 
-/** The header, the lists above the chat and the autonomy area, shared by every Bot's screen. */
-function BotFrame({
-  botId,
-  title,
-  autonomyServerId,
-  workersServerId,
-  children,
-}: {
+interface BotFrameProps {
   botId: string;
   /** The host that holds the Bot, when ids are only unique per host. */
   workersServerId?: string;
   title: string;
   /** The host that holds the Bot's grants, even while it has no agent. */
   autonomyServerId: string | null;
+  /** The Bot has an agent, so its chat is on screen and can take the answer to a task. */
+  chatAvailable: boolean;
   children: ReactElement;
-}): ReactElement {
+}
+
+/**
+ * The header, the lists and the autonomy area, shared by every Bot's screen. A host with tasks
+ * gets the Việc column; an older host keeps the lists above the chat as they always were.
+ */
+function BotFrame(props: BotFrameProps): ReactElement {
+  const tasks = useBotTasks(props.autonomyServerId, props.botId);
+  return tasks.supported ? (
+    <BotTasksFrame {...props} tasks={tasks} />
+  ) : (
+    <BotLegacyFrame {...props} />
+  );
+}
+
+function BotLegacyFrame({
+  botId,
+  title,
+  autonomyServerId,
+  workersServerId,
+  children,
+}: BotFrameProps): ReactElement {
   const copy = useBotCopy();
   const autonomy = useBotAutonomy(autonomyServerId, botId);
   const autonomyProjects = useAutonomyProjects();
   const needsYouRows = useNeedsYouRows(copy);
   const workingRows = useWorkingRows(copy, botId, workersServerId);
-  const openAgentRow = useCallback((row: NeedsYouRow | WorkingRow) => {
-    navigateToAgent({
-      serverId: row.serverId,
-      agentId: row.agentId,
-      ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
-    });
-  }, []);
+  const openAgentRow = useOpenAgentRow();
   return (
     <View style={styles.container} testID="bot-screen">
       <MenuHeader title={title} />
@@ -164,6 +184,153 @@ function BotFrame({
         />
       ) : null}
       {children}
+    </View>
+  );
+}
+
+function useOpenAgentRow() {
+  return useCallback((row: NeedsYouRow | WorkingRow) => {
+    navigateToAgent({
+      serverId: row.serverId,
+      agentId: row.agentId,
+      ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
+    });
+  }, []);
+}
+
+/** The Việc column sits beside the chat from this width of the Bot's own area; below it, a sheet. */
+const TASKS_COLUMN_WIDTH = 320;
+const TASKS_COLUMN_MIN_FRAME_WIDTH = 760;
+
+function BotTasksFrame({
+  botId,
+  title,
+  autonomyServerId,
+  workersServerId,
+  children,
+  tasks,
+}: BotFrameProps & { tasks: BotTasksController }): ReactElement {
+  const copy = useBotCopy();
+  const toast = useToast();
+  const isCompact = useIsCompactFormFactor();
+  const open = useBotTasksColumnStore((state) => state.open);
+  const setOpen = useBotTasksColumnStore((state) => state.setOpen);
+  const [frameWidth, setFrameWidth] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => setFrameWidth(Math.round(event.nativeEvent.layout.width)),
+    [],
+  );
+  const inline = !isCompact && (frameWidth === null || frameWidth >= TASKS_COLUMN_MIN_FRAME_WIDTH);
+
+  // Answering a waiting task in the chat comes with the reply slice; until then a row opens its detail.
+  const handleSelect = useCallback(() => setSheetOpen(false), []);
+  const handleError = useCallback((message: string) => toast.error(message), [toast]);
+  const handleCloseSheet = useCallback(() => setSheetOpen(false), []);
+
+  const autonomy = useBotAutonomy(autonomyServerId, botId);
+  const autonomyProjects = useAutonomyProjects();
+  const needsYouRows = useNeedsYouRows(copy);
+  const workingRows = useWorkingRows(copy, botId, workersServerId);
+  const openAgentRow = useOpenAgentRow();
+  const needsYouCopy = useMemo(
+    () => ({ ...copy.needsYou, title: copy.tasks.sessions.needsYou }),
+    [copy.needsYou, copy.tasks.sessions.needsYou],
+  );
+  const workingCopy = useMemo(
+    () => ({ ...copy.working, title: copy.tasks.sessions.working }),
+    [copy.working, copy.tasks.sessions.working],
+  );
+  const needsUserCount = useMemo(
+    () => tasks.tasks.filter((task) => task.botId === botId && taskNeedsUser(task)).length,
+    [botId, tasks.tasks],
+  );
+
+  const columnContent = (
+    <BotTasksColumn
+      copy={copy}
+      serverId={autonomyServerId}
+      botId={botId}
+      controller={tasks}
+      chatAvailable={false}
+      showTitle={inline}
+      onSelectReply={handleSelect}
+      onAfterOpenBot={handleCloseSheet}
+      onError={handleError}
+    >
+      {botId === DEFAULT_BOT_ID ? (
+        <NeedsYouSection rows={needsYouRows} copy={needsYouCopy} onOpen={openAgentRow} column />
+      ) : null}
+      <WorkingSection rows={workingRows} copy={workingCopy} onOpen={openAgentRow} column />
+      {autonomy.supported ? (
+        <AutonomySection
+          rows={autonomy.rows}
+          projects={autonomyProjects}
+          copy={copy.autonomy}
+          error={autonomy.error}
+          onGrant={autonomy.grant}
+          onRevoke={autonomy.revoke}
+          column
+        />
+      ) : null}
+    </BotTasksColumn>
+  );
+
+  const handleToggleColumn = useCallback(() => setOpen(!open), [open, setOpen]);
+  const handleOpenSheet = useCallback(() => setSheetOpen(true), []);
+  const toggleState = useMemo(() => ({ expanded: open }), [open]);
+  const headerButton = useMemo(
+    () =>
+      inline ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onPress={handleToggleColumn}
+          accessibilityLabel={open ? copy.tasks.hideColumn : copy.tasks.showColumn}
+          accessibilityState={toggleState}
+          testID="bot-tasks-toggle"
+        >
+          <PanelRight size={ICON_SIZE.md} />
+        </Button>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          onPress={handleOpenSheet}
+          accessibilityLabel={copy.tasks.open(needsUserCount)}
+          testID="bot-tasks-open"
+        >
+          {needsUserCount > 0 ? `${copy.tasks.title} ${needsUserCount}` : copy.tasks.title}
+        </Button>
+      ),
+    [copy.tasks, handleOpenSheet, handleToggleColumn, inline, needsUserCount, open, toggleState],
+  );
+  const sheetHeader = useMemo(() => ({ title: copy.tasks.title }), [copy.tasks.title]);
+
+  return (
+    <View style={styles.frame} onLayout={handleLayout} testID="bot-screen">
+      <View style={styles.main}>
+        <MenuHeader title={title} rightContent={headerButton} />
+        {children}
+      </View>
+      {inline && open ? (
+        <View style={styles.column} testID="bot-tasks-column">
+          {columnContent}
+        </View>
+      ) : null}
+      {inline ? null : (
+        <AdaptiveModalSheet
+          visible={sheetOpen}
+          onClose={handleCloseSheet}
+          header={sheetHeader}
+          snapPoints={FULL_SHEET_SNAP_POINTS}
+          scrollable={false}
+          desktopHeight="80%"
+          testID="bot-tasks-sheet"
+        >
+          <View style={styles.sheetBody}>{columnContent}</View>
+        </AdaptiveModalSheet>
+      )}
     </View>
   );
 }
@@ -246,9 +413,11 @@ function DefaultBotContent(): ReactElement {
   // Until the host's memory has been read, an unnamed Bot may just be one this device has not
   // heard about; asking for a name now would overwrite it.
   let body: ReactElement;
+  let chatAvailable = false;
   if (!hydrated || pending) {
     body = <View style={styles.body} />;
   } else if (agent && name !== null && iconDecided) {
+    chatAvailable = true;
     body = <BotChat agent={agent} composer={embedComposer} />;
   } else {
     body = (
@@ -267,6 +436,7 @@ function DefaultBotContent(): ReactElement {
       botId={DEFAULT_BOT_ID}
       title={name ?? copy.title}
       autonomyServerId={agentServerId ?? botHostId}
+      chatAvailable={chatAvailable}
     >
       {body}
     </BotFrame>
@@ -375,6 +545,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
       workersServerId={list.serverId ?? ""}
       title={profile?.name ?? copy.title}
       autonomyServerId={agent?.serverId ?? list.serverId}
+      chatAvailable={agent !== null}
     >
       {body}
     </BotFrame>
@@ -439,6 +610,8 @@ function BotIntroConversation({
     setDraft("");
   }, []);
   const addHost = useAddHost({ onAdded: () => setNotice({ kind: "none" }) });
+  // "Message the Bot" in the Việc column asks for the cursor here: the first message opens the Bot.
+  useEffect(() => subscribeBotInputFocus(() => inputRef.current?.focus()), []);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -555,6 +728,15 @@ function NoticeCard({
 
 const styles = StyleSheet.create((theme) => ({
   container: { flex: 1, backgroundColor: theme.colors.surface0 },
+  frame: { flex: 1, flexDirection: "row", backgroundColor: theme.colors.surface0 },
+  main: { flex: 1, minWidth: 0 },
+  column: {
+    width: TASKS_COLUMN_WIDTH,
+    borderLeftWidth: 1,
+    borderLeftColor: theme.colors.border,
+    backgroundColor: theme.colors.surface0,
+  },
+  sheetBody: { flex: 1, minHeight: 0 },
   body: { flex: 1, minHeight: 0 },
   scroll: { flex: 1, minHeight: 0 },
   scrollContent: {

@@ -1,0 +1,220 @@
+import type { BotTask } from "@alp/protocol/bot-tasks";
+import { describe, expect, it } from "vitest";
+import {
+  countTasksNeedingUser,
+  describeRowNote,
+  describeTaskAuthor,
+  describeTaskNote,
+  groupBotTasks,
+  isBlockedWithoutAgent,
+  resolveReplyTask,
+  taskCanCancel,
+  taskCanEdit,
+  taskCanMoveFirst,
+  taskCanRetry,
+} from "./bot-task-view";
+
+function task(number: number, overrides: Partial<BotTask> = {}): BotTask {
+  return {
+    id: `t${number}`,
+    botId: "devops",
+    number,
+    title: `Việc ${number}`,
+    description: "",
+    createdBy: { kind: "user" },
+    status: "queued",
+    question: null,
+    result: null,
+    error: null,
+    replies: [],
+    attempts: 0,
+    createdAt: `2026-12-22T10:00:0${number % 10}.000Z`,
+    updatedAt: `2026-12-22T10:00:0${number % 10}.000Z`,
+    ...overrides,
+  };
+}
+
+const idsOf = (tasks: readonly BotTask[], id: string, botId = "devops") =>
+  groupBotTasks(tasks, botId)
+    .find((group) => group.id === id)
+    ?.rows.map((row) => row.task.number);
+
+describe("groupBotTasks", () => {
+  it("puts waiting and failed tasks under 'needs you', then running, queued, done in that order", () => {
+    const tasks = [
+      task(1, { status: "done" }),
+      task(2, { status: "queued" }),
+      task(3, { status: "running" }),
+      task(4, { status: "waiting_user", question: "Deploy?" }),
+      task(5, { status: "failed", error: "boom" }),
+    ];
+    const groups = groupBotTasks(tasks, "devops");
+    expect(groups.map((group) => group.id)).toEqual(["needs_you", "running", "queued", "done"]);
+    expect(idsOf(tasks, "needs_you")).toEqual([4, 5]);
+    expect(groups[0].rows.map((row) => row.state)).toEqual(["waiting", "failed"]);
+  });
+
+  it("leaves out empty groups and returns nothing for a Bot with no tasks", () => {
+    expect(groupBotTasks([task(1, { status: "done" })], "devops").map((g) => g.id)).toEqual([
+      "done",
+    ]);
+    expect(groupBotTasks([task(1)], "other")).toEqual([]);
+    expect(groupBotTasks([], "devops")).toEqual([]);
+  });
+
+  it("keeps the daemon's queue order for waiting and queued tasks", () => {
+    const tasks = [task(9), task(3), task(7)];
+    expect(idsOf(tasks, "queued")).toEqual([9, 3, 7]);
+  });
+
+  it("lists finished work newest first and shows cancelled tasks there", () => {
+    const tasks = [
+      task(1, { status: "done", updatedAt: "2026-12-22T09:00:00.000Z" }),
+      task(2, { status: "cancelled", updatedAt: "2026-12-22T11:00:00.000Z" }),
+      task(3, { status: "done", updatedAt: "2026-12-22T10:00:00.000Z" }),
+    ];
+    expect(idsOf(tasks, "done")).toEqual([2, 3, 1]);
+    const states = groupBotTasks(tasks, "devops")[0].rows.map((row) => row.state);
+    expect(states).toEqual(["cancelled", "done", "done"]);
+  });
+
+  it("marks only the first queued task as next, and only after the user answered it", () => {
+    const answered = task(14, { replies: [{ id: "r1", text: "ok", at: "2026-12-22T10:00:00Z" }] });
+    const states = (tasks: BotTask[]) =>
+      groupBotTasks(tasks, "devops")[0].rows.map((row) => row.state);
+    expect(states([answered, task(16), task(18)])).toEqual(["next", "queued", "queued"]);
+    // An answered task that is not first is not "next"; a first task nobody answered is not either.
+    expect(states([task(16), answered])).toEqual(["queued", "queued"]);
+    expect(states([task(16), task(18)])).toEqual(["queued", "queued"]);
+  });
+
+  it("only groups the tasks of the asked Bot", () => {
+    const tasks = [task(1), task(2, { botId: "cafe", status: "waiting_user" })];
+    expect(groupBotTasks(tasks, "cafe").map((group) => group.id)).toEqual(["needs_you"]);
+  });
+});
+
+describe("countTasksNeedingUser", () => {
+  it("counts waiting and failed tasks per Bot, and agrees with the 'needs you' group", () => {
+    const tasks = [
+      task(1, { status: "waiting_user" }),
+      task(2, { status: "failed" }),
+      task(3, { status: "running" }),
+      task(4, { botId: "cafe", status: "waiting_user" }),
+      task(5, { botId: "cafe", status: "done" }),
+    ];
+    const counts = countTasksNeedingUser(tasks);
+    expect(counts.get("devops")).toBe(2);
+    expect(counts.get("cafe")).toBe(1);
+    expect(counts.get("none")).toBeUndefined();
+    expect(groupBotTasks(tasks, "devops")[0].rows).toHaveLength(counts.get("devops")!);
+  });
+});
+
+describe("resolveReplyTask", () => {
+  const tasks = [
+    task(14, { status: "waiting_user" }),
+    task(17, { status: "waiting_user" }),
+    task(15, { status: "running" }),
+  ];
+
+  it("returns only the picked task, so answering #17 never touches #14", () => {
+    expect(resolveReplyTask(tasks, "devops", "t17")?.number).toBe(17);
+    expect(resolveReplyTask(tasks, "devops", "t14")?.number).toBe(14);
+  });
+
+  it("drops the pick once the task no longer waits, or belongs to another Bot", () => {
+    expect(resolveReplyTask(tasks, "devops", "t15")).toBeNull();
+    expect(resolveReplyTask(tasks, "devops", "gone")).toBeNull();
+    expect(resolveReplyTask(tasks, "cafe", "t17")).toBeNull();
+    expect(resolveReplyTask(tasks, "devops", null)).toBeNull();
+    const answered = [task(17, { status: "queued" })];
+    expect(resolveReplyTask(answered, "devops", "t17")).toBeNull();
+  });
+});
+
+describe("task actions", () => {
+  it("allows each action only where the daemon does", () => {
+    expect(taskCanEdit(task(1, { status: "queued" }))).toBe(true);
+    expect(taskCanEdit(task(1, { status: "running" }))).toBe(false);
+    expect(taskCanCancel(task(1, { status: "running" }))).toBe(true);
+    expect(taskCanCancel(task(1, { status: "done" }))).toBe(false);
+    expect(taskCanRetry(task(1, { status: "failed" }))).toBe(true);
+    expect(taskCanRetry(task(1, { status: "cancelled" }))).toBe(true);
+    expect(taskCanRetry(task(1, { status: "done" }))).toBe(false);
+  });
+
+  it("offers 'make first' only to a queued task that is not already first", () => {
+    const tasks = [task(1), task(2), task(3, { status: "running" })];
+    expect(taskCanMoveFirst(tasks[0], tasks)).toBe(false);
+    expect(taskCanMoveFirst(tasks[1], tasks)).toBe(true);
+    expect(taskCanMoveFirst(tasks[2], tasks)).toBe(false);
+  });
+});
+
+describe("isBlockedWithoutAgent", () => {
+  it("is true only when the queue is blocked and has queued work", () => {
+    const tasks = [task(1)];
+    expect(isBlockedWithoutAgent(tasks, "devops", "no_agent")).toBe(true);
+    expect(isBlockedWithoutAgent(tasks, "devops", null)).toBe(false);
+    expect(isBlockedWithoutAgent(tasks, "devops", "something_new")).toBe(false);
+    expect(isBlockedWithoutAgent([task(1, { status: "done" })], "devops", "no_agent")).toBe(false);
+    expect(isBlockedWithoutAgent(tasks, "cafe", "no_agent")).toBe(false);
+  });
+});
+
+describe("describeTaskNote", () => {
+  const reasons = { no_report: "Bot dừng mà chưa báo kết quả" };
+
+  it("shows the error of a failed task and the question of a waiting one", () => {
+    expect(describeTaskNote(task(1, { status: "failed", error: "hết hạn mức" }), reasons)).toBe(
+      "hết hạn mức",
+    );
+    expect(
+      describeTaskNote(task(2, { status: "waiting_user", question: "Deploy?" }), reasons),
+    ).toBe("Deploy?");
+    expect(describeTaskNote(task(3, { status: "done" }), reasons)).toBeNull();
+  });
+
+  it("prefers a coded reason from the daemon, and falls back for one it does not know", () => {
+    const coded = (code: string) =>
+      ({
+        ...task(1, { status: "waiting_user", question: "câu tiếng Việt" }),
+        waitingReason: code,
+      }) as BotTask;
+    expect(describeTaskNote(coded("no_report"), reasons)).toBe("Bot dừng mà chưa báo kết quả");
+    expect(describeTaskNote(coded("later_code"), reasons)).toBe("câu tiếng Việt");
+  });
+});
+
+describe("describeRowNote", () => {
+  const reasons = { stopped: "Lượt làm việc bị dừng" };
+
+  it("shows why a task failed, and a coded wait, but not the Bot's question", () => {
+    expect(describeRowNote(task(1, { status: "failed", error: "hết hạn mức" }), reasons)).toBe(
+      "hết hạn mức",
+    );
+    expect(
+      describeRowNote(task(2, { status: "waiting_user", question: "Deploy?" }), reasons),
+    ).toBeNull();
+    const coded = { ...task(3, { status: "waiting_user" }), waitingReason: "stopped" } as BotTask;
+    expect(describeRowNote(coded, reasons)).toBe("Lượt làm việc bị dừng");
+    expect(describeRowNote(task(4, { status: "queued" }), reasons)).toBeNull();
+  });
+});
+
+describe("describeTaskAuthor", () => {
+  const copy = {
+    user: "Anh giao",
+    agent: "Main giao",
+    agentNamed: (title: string) => `Main “${title}”`,
+  };
+
+  it("names the user, or a Main by its session title when known", () => {
+    expect(describeTaskAuthor(task(1), copy, () => null)).toBe("Anh giao");
+    const fromMain = task(2, { createdBy: { kind: "agent", agentId: "a1" } });
+    expect(describeTaskAuthor(fromMain, copy, () => "Sửa giỏ hàng")).toBe("Main “Sửa giỏ hàng”");
+    expect(describeTaskAuthor(fromMain, copy, () => null)).toBe("Main giao");
+    expect(describeTaskAuthor(fromMain, copy, () => "  ")).toBe("Main giao");
+  });
+});
