@@ -235,7 +235,9 @@ export async function startIsolatedHostDaemon(
         ALP_HOME: alpHome,
         ALP_SERVER_ID: serverId,
         ALP_LISTEN: `127.0.0.1:${port}`,
-        ALP_CORS_ORIGINS: `http://localhost:${metroPort}`,
+        ALP_CORS_ORIGINS: options.environment?.ALP_CORS_ORIGINS
+          ? `http://localhost:${metroPort},${options.environment.ALP_CORS_ORIGINS}`
+          : `http://localhost:${metroPort}`,
         ALP_RELAY_ENABLED: options.mutableRelay ? undefined : "0",
         ALP_NODE_ENV: "development",
         NODE_ENV: "development",

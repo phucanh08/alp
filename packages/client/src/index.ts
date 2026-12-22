@@ -50,7 +50,12 @@ import type {
 } from "@alp/protocol/messages";
 import { DaemonClient, type CreateAgentRequestOptions } from "./daemon-client.js";
 export { DaemonRpcError } from "./daemon-client.js";
-export { AgentQueueCollection } from "@alp/protocol/sync/resources";
+export {
+  AgentQueueCollection,
+  ARCHIVE_HEAD_LIMIT,
+  ArchivedAgentHead,
+  ArchivedWorkspaceHead,
+} from "@alp/protocol/sync/resources";
 export type {
   SyncCollectionDescriptor,
   SyncCursor,

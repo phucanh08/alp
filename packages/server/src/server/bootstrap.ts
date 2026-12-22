@@ -52,6 +52,7 @@ import {
 export { parseListenString, formatListenTarget, type ListenTarget } from "./listeners.js";
 import {
   createLoopbackAgentEndpoint,
+  createTerminalActivityJsonParser,
   isLoopbackRemoteAddress,
   type LoopbackAgentEndpoint,
 } from "./loopback-agent-endpoint.js";
@@ -234,7 +235,6 @@ import { withTimeout } from "../utils/promise-timeout.js";
 import { isHostnameAllowed, type HostnamesConfig } from "./hostnames.js";
 import {
   createRequireBearerMiddleware,
-  isLocalSocketRequest,
   resolveAgentMcpCaller,
   type DaemonAuthConfig,
 } from "./auth.js";
@@ -359,7 +359,7 @@ export type AlpOpenAIConfig = OpenAiSpeechProviderConfig;
 export type AlpLocalSpeechConfig = LocalSpeechProviderConfig;
 
 export interface AlpSpeechSttLanguages {
-  dictation: string;
+  dictation: string | undefined;
   voice: string;
 }
 
@@ -421,7 +421,6 @@ export interface AlpDaemonConfig {
   plugins?: Record<string, PluginSource>;
   pluginRegistries?: PluginRegistries;
   pluginRegistryUrl?: string;
-  staticDir: string;
   mcpDebug: boolean;
   isDev?: boolean;
   agentClients: Partial<Record<AgentProvider, AgentClient>>;
@@ -787,7 +786,6 @@ async function assembleAlpDaemon({
   });
   let relayRuntime: RelayRuntime | null = null;
 
-  const staticDir = config.staticDir;
   const downloadTokenTtlMs = config.downloadTokenTtlMs ?? 60000;
 
   const downloadTokenStore = new DownloadTokenStore({
@@ -911,7 +909,11 @@ async function assembleAlpDaemon({
   const handleTerminalActivityRequest = createTerminalActivityRouteHandler(terminalManager);
 
   // Local, harmless, and token-gated; deliberately skips daemon auth.
-  app.post("/api/terminal-activity", express.json(), handleTerminalActivityRequest);
+  app.post(
+    "/api/terminal-activity",
+    createTerminalActivityJsonParser(),
+    handleTerminalActivityRequest,
+  );
 
   // Serve the bundled browser web UI when enabled. Mounted after host/CORS
   // handling, but before daemon bearer auth, so static app files load without
@@ -941,9 +943,6 @@ async function assembleAlpDaemon({
   );
 
   app.use(express.json());
-
-  // Serve static files from public directory
-  app.use("/public", express.static(staticDir));
 
   // Health check endpoint
   app.get("/api/health", (_req, res) => {
@@ -1681,12 +1680,27 @@ async function assembleAlpDaemon({
       .catch((err) => logger.error({ err, agentId }, "Could not report an abandoned usage limit"));
   });
 
+  agentManager.setArchivedQueueBoundary({
+    pendingIds: (agentId) => wsServer?.agentMessages.pendingMessageIds(agentId) ?? [],
+    clearArchived: async (agentId) => {
+      if (!wsServer) return { cleared: false, unclearedIds: [] };
+      try {
+        await wsServer.agentMessages.clearRecipient(agentId, "archived");
+        return { cleared: true };
+      } catch (err) {
+        logger.warn({ err, agentId }, "Could not clear archived agent's queue");
+        return {
+          cleared: false,
+          unclearedIds: wsServer.agentMessages.unclearedMessageIds(agentId),
+        };
+      }
+    },
+  });
+
   agentManager.setAgentArchivedCallback(async (agentId) => {
     await usageLimitResume.remove(agentId);
-    await wsServer?.agentMessages
-      .clearRecipient(agentId)
-      .catch((err) => logger.warn({ err, agentId }, "Could not clear archived agent's queue"));
     wsServer?.agentQueue.evict({ agentId });
+    wsServer?.evictAgentNotificationState(agentId);
     await changeRequestWatches
       .archive(agentId)
       .catch((err) =>
@@ -1748,21 +1762,28 @@ async function assembleAlpDaemon({
   function connectAgentMessageLifecycle(
     agentMessages: AgentMessageDelivery,
     agentQueue: AgentQueueBackend,
+    onAgentRemoved?: (agentId: string) => void,
   ): void {
     agentManager.subscribe(
       (event) => {
         if (event.type !== "agent_removed") return;
         void agentMessages
-          .clearRecipient(event.agentId)
+          .clearRecipient(event.agentId, "deleted")
           .catch((err) =>
             logger.warn({ err, agentId: event.agentId }, "Could not clear deleted agent's queue"),
           );
         agentQueue.evict({ agentId: event.agentId });
         void usageLimitResume.remove(event.agentId);
+        onAgentRemoved?.(event.agentId);
       },
       { replayState: false, includeInternal: true },
     );
-    agentMessages.onWithdrawn(({ id }) => finishSubscriptions.withdraw(id));
+    agentMessages.onWithdrawn(({ id, reason }) => {
+      if (reason === "withdrawn") {
+        return finishSubscriptions.withdraw(id);
+      }
+      return finishSubscriptions.recipientClosed(id, reason);
+    });
   }
 
   const idleRuntimeCleanup = createIdleRuntimeCleanup({
@@ -1979,7 +2000,6 @@ async function assembleAlpDaemon({
         queryCallerAgentId: parseQueryCallerAgentId(req.query.callerAgentId),
         resolveAgentToken: (token) => agentMcpTokens.resolve(token),
         localCredential,
-        allowLocalCredential: isLocalSocketRequest(req),
         passwordHash: passwordStore.getPasswordHash(),
         verifyPassword: (token) => passwordStore.verify(token),
       });
@@ -2268,7 +2288,9 @@ async function assembleAlpDaemon({
             // Scheduled runs open agents, so dispatch waits until plugins have started.
             await scheduleService.start();
             providerSnapshotManager.settlePluginProviders();
-            connectAgentMessageLifecycle(wsServer.agentMessages, wsServer.agentQueue);
+            connectAgentMessageLifecycle(wsServer.agentMessages, wsServer.agentQueue, (agentId) =>
+              wsServer?.evictAgentNotificationState(agentId),
+            );
             // Queues are restored before anything can prompt an agent or observe it as finished.
             await wsServer.agentMessages.start({
               waitForResume: (agentId) =>

@@ -52,7 +52,7 @@ test.each([
     try {
       daemon = await createTestAlpDaemon({
         alpHomeRoot: path.join(cwd, "home"),
-        staticDir: path.join(cwd, "static"),
+        workDir: path.join(cwd, "static"),
         pluginsEnabled: false,
         agentClients: { codex: provider },
       });

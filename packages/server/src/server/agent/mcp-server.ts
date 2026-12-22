@@ -7,7 +7,7 @@ import type {
 
 import { addModelVisibleStructuredContent } from "./tools/alp-tool-serialization.js";
 import { createAlpToolCatalog, type AlpToolHostDependencies } from "./tools/alp-tools.js";
-import type { AlpToolResult } from "./tools/types.js";
+import type { AlpToolCatalog, AlpToolResult } from "./tools/types.js";
 
 export type AgentMcpServerOptions = AlpToolHostDependencies;
 
@@ -27,12 +27,34 @@ function toMcpToolResult(result: AlpToolResult): CallToolResult {
   };
 }
 
+function createProgressNotifier(context?: McpToolContext): (() => void) | undefined {
+  const progressToken = context?.mcpReq?._meta?.progressToken;
+  if (progressToken === undefined) {
+    return undefined;
+  }
+  let progress = 0;
+  return () => {
+    progress += 1;
+    void context!.mcpReq
+      .notify({ method: "notifications/progress", params: { progressToken, progress } })
+      .catch(() => {});
+  };
+}
+
 export async function createAgentMcpServer(options: AgentMcpServerOptions): Promise<McpServer> {
-  const catalog = await createAlpToolCatalog(options);
-  const server = new McpServer({
+  return createAlpMcpServer(await createAlpToolCatalog(options), {
     name: "agent-mcp",
     version: "2.0.0",
   });
+}
+
+/** An MCP server that serves exactly the tools in `catalog`, even when it has none. */
+export function createAlpMcpServer(
+  catalog: AlpToolCatalog,
+  info: { name: string; version: string },
+): McpServer {
+  // Declaring the capability up front keeps tools/list answering with an empty list.
+  const server = new McpServer(info, { capabilities: { tools: {} } });
 
   for (const tool of catalog.tools.values()) {
     server.registerTool(
@@ -48,7 +70,10 @@ export async function createAgentMcpServer(options: AgentMcpServerOptions): Prom
       },
       async (args: unknown, context?: McpToolContext) =>
         toMcpToolResult(
-          await catalog.executeTool(tool.name, args, { signal: context?.mcpReq?.signal }),
+          await catalog.executeTool(tool.name, args, {
+            signal: context?.mcpReq?.signal,
+            notifyProgress: createProgressNotifier(context),
+          }),
         ),
     );
   }

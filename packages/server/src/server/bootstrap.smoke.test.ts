@@ -306,7 +306,7 @@ describe("alp daemon bootstrap", () => {
       else await original.close();
       await Promise.all([
         rm(path.dirname(original.alpHome), { recursive: true, force: true }),
-        rm(original.staticDir, { recursive: true, force: true }),
+        rm(original.workDir, { recursive: true, force: true }),
       ]);
     }
   });
@@ -430,7 +430,20 @@ describe("alp daemon bootstrap", () => {
     }
   });
 
-  test("stores timelines in alp.db and serves them after a restart without loading the agent", async () => {
+  test("does not serve files from a /public static directory", async () => {
+    const daemonHandle = await createTestAlpDaemon();
+    try {
+      await writeFile(path.join(daemonHandle.workDir, "asset.txt"), "static asset", "utf8");
+
+      const response = await fetch(`http://127.0.0.1:${daemonHandle.port}/public/asset.txt`);
+
+      expect(response.status).toBe(404);
+    } finally {
+      await daemonHandle.close();
+    }
+  });
+
+  test("reads and appends plugin items after a restart without loading the agent", async () => {
     const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-timeline-restart-"));
     const alpHome = path.join(alpHomeRoot, ".alp");
     const obsoleteTimelineDirectory = path.join(alpHome, "agent-timelines");
@@ -468,12 +481,29 @@ describe("alp daemon bootstrap", () => {
           purpose: "history",
         });
         expect(source.kind).toBe("stored");
+        const report = {
+          type: "plugin",
+          id: "report-1",
+          pluginId: "example",
+          kind: "report",
+          version: 1,
+          data: { status: "completed" },
+        } as const;
+        const { seq } = await agentManager.appendTimelineItem(agentId, report);
         const page = await agentManager.fetchTimeline(agentId, { direction: "tail" });
         expect(page.rows.map((row) => row.item)).toContainEqual({
           type: "assistant_message",
           text: "kept across the restart",
         });
+        expect(page.rows.find((row) => row.seq === seq)?.item).toEqual(report);
         expect(agentManager.getAgent(agentId)).toBeNull();
+        await expect(agentManager.appendTimelineItem(randomUUID(), report)).rejects.toThrow(
+          "Unknown agent",
+        );
+        await agentManager.archiveAgent(agentId);
+        await expect(agentManager.appendTimelineItem(agentId, report)).rejects.toThrow(
+          "Unknown agent",
+        );
       } finally {
         await second.close();
       }
@@ -487,7 +517,6 @@ describe("alp daemon bootstrap", () => {
   test("reload applies live HTTP, MCP, Git, provider, relay, and app policies", async () => {
     const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-config-reload-runtime-"));
     const alpHome = path.join(alpHomeRoot, ".alp");
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-config-reload-agent-"));
     await mkdir(alpHome, { recursive: true });
     const configPath = path.join(alpHome, "config.json");
@@ -512,7 +541,6 @@ describe("alp daemon bootstrap", () => {
     };
     await writeFile(configPath, `${JSON.stringify(initialPersisted, null, 2)}\n`, "utf-8");
     const config = loadConfig(alpHome, { env: {} });
-    config.staticDir = staticDir;
     config.agentClients = createTestAgentClients();
     config.agentStoragePath = path.join(alpHome, "agents");
     config.isDev = true;
@@ -651,7 +679,6 @@ describe("alp daemon bootstrap", () => {
       await daemon.stop().catch(() => undefined);
       await Promise.all([
         rm(alpHomeRoot, { recursive: true, force: true }),
-        rm(staticDir, { recursive: true, force: true }),
         rm(agentCwd, { recursive: true, force: true }),
       ]);
     }
@@ -686,7 +713,6 @@ describe("alp daemon bootstrap", () => {
   test("logs a startup deprecation warning when daemon.serviceProxy is configured and boots cleanly", async () => {
     const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-service-proxy-deprecated-"));
     const alpHome = path.join(alpHomeRoot, ".alp");
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     await mkdir(alpHome, { recursive: true });
     await writeFile(
       path.join(alpHome, "config.json"),
@@ -715,7 +741,6 @@ describe("alp daemon bootstrap", () => {
       },
     );
     const config = loadConfig(alpHome, { env: {} });
-    config.staticDir = staticDir;
     config.agentClients = createTestAgentClients();
     config.agentStoragePath = path.join(alpHome, "agents");
     config.speech = {
@@ -744,7 +769,6 @@ describe("alp daemon bootstrap", () => {
     } finally {
       await daemon.stop().catch(() => undefined);
       await rm(alpHomeRoot, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
     }
   });
 
@@ -1028,7 +1052,6 @@ describe("alp daemon bootstrap", () => {
   test("relay config changes during Hub enrollment reach the live runtime", async () => {
     const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-relay-startup-"));
     const alpHome = path.join(alpHomeRoot, ".alp");
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     await mkdir(alpHome, { recursive: true });
     await writeFile(
       path.join(alpHome, "hub-relationship.json"),
@@ -1081,7 +1104,6 @@ describe("alp daemon bootstrap", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: false,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -1123,7 +1145,6 @@ describe("alp daemon bootstrap", () => {
       await client?.close().catch(() => undefined);
       await daemon.stop().catch(() => undefined);
       await rm(alpHomeRoot, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
     }
   });
 
@@ -1147,7 +1168,6 @@ describe("alp daemon bootstrap", () => {
 
     const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-main-rollback-"));
     const alpHome = path.join(alpHomeRoot, ".alp");
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const pluginDirectory = path.join(alpHomeRoot, "plugin");
     const pluginPidPath = path.join(pluginDirectory, "plugin.pid");
     await mkdir(alpHome, { recursive: true });
@@ -1175,7 +1195,6 @@ export default function contribute(plugin: unknown) {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: false,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -1202,7 +1221,6 @@ export default function contribute(plugin: unknown) {
       await daemon.stop().catch(() => undefined);
       await new Promise<void>((resolve) => occupiedMain.close(() => resolve()));
       await rm(alpHomeRoot, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
     }
   });
 
@@ -1258,7 +1276,6 @@ export default function contribute(plugin: unknown) {
   test("starts when OpenAI speech provider is configured without credentials", async () => {
     const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-openai-config-"));
     const alpHome = path.join(alpHomeRoot, ".alp");
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     await mkdir(alpHome, { recursive: true });
 
     const config: AlpDaemonConfig = {
@@ -1267,7 +1284,6 @@ export default function contribute(plugin: unknown) {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: false,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -1297,7 +1313,6 @@ export default function contribute(plugin: unknown) {
       }
     } finally {
       await rm(alpHomeRoot, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
     }
   });
 
@@ -1435,7 +1450,6 @@ export default function contribute(plugin: unknown) {
     async () => {
       const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-socket-relay-"));
       const alpHome = path.join(alpHomeRoot, ".alp");
-      const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
       const socketPath = path.join(alpHomeRoot, "run", "alp.sock,127.0.0.1:12345");
       await mkdir(path.dirname(socketPath), { recursive: true });
       await mkdir(alpHome, { recursive: true });
@@ -1447,7 +1461,6 @@ export default function contribute(plugin: unknown) {
         corsAllowedOrigins: [],
         hostnames: true,
         mcpEnabled: false,
-        staticDir,
         mcpDebug: false,
         agentClients: createTestAgentClients(),
         agentStoragePath: path.join(alpHome, "agents"),
@@ -1481,7 +1494,6 @@ export default function contribute(plugin: unknown) {
         await daemon.stop().catch(() => undefined);
         await daemon.agentManager.flush().catch(() => undefined);
         await rm(alpHomeRoot, { recursive: true, force: true });
-        await rm(staticDir, { recursive: true, force: true });
       }
     },
   );
@@ -1559,7 +1571,7 @@ async function beginDaemonShutdownWithAgentClosing(): Promise<BlockedDaemonShutd
       await daemonHandle.daemon.agentManager.flush().catch(() => undefined);
       await Promise.all([
         rm(path.dirname(daemonHandle.alpHome), { recursive: true, force: true }),
-        rm(daemonHandle.staticDir, { recursive: true, force: true }),
+        rm(daemonHandle.workDir, { recursive: true, force: true }),
         rm(agentCwd, { recursive: true, force: true }),
       ]);
     },
@@ -1810,7 +1822,7 @@ test.each(["reject", "stall"] as const)(
       if (!stopped) await handle.daemon.stop();
       await Promise.all([run, peerRun]);
       await rm(path.dirname(handle.alpHome), { recursive: true, force: true });
-      await rm(handle.staticDir, { recursive: true, force: true });
+      await rm(handle.workDir, { recursive: true, force: true });
     }
   },
   30_000,
@@ -1931,7 +1943,7 @@ export default function contribute(server: { registerProvider(p: ProviderRegistr
 
   const handle = await createTestAlpDaemon({
     alpHomeRoot,
-    staticDir: path.join(root, "static"),
+    workDir: path.join(root, "static"),
     pluginsEnabled: true,
     plugins: {
       [pluginId]: { source: "directory", path: pluginDirectory, enabled: true },

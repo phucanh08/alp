@@ -1,5 +1,6 @@
 import type { ProviderOptions } from "@alp/protocol/agent-types";
 import { parseMcpToolName } from "@alp/protocol/mcp-tool-name";
+import { isWebUrl } from "./tool-call-detail-primitives.js";
 import {
   createBoundedNdJsonStream,
   type ProviderStreamLimitError,
@@ -602,7 +603,10 @@ class ACPImportHistoryCollector {
     if (!state) return;
     const update = params.update;
     if (isACPConversationUpdate(update)) state.hasConversation = true;
-    if (update.sessionUpdate !== "user_message_chunk") {
+    if (
+      update.sessionUpdate !== "user_message_chunk" ||
+      update._meta?.hideFromScrollback === true
+    ) {
       this.flushCurrent(state);
       return;
     }
@@ -3906,6 +3910,9 @@ export class ACPAgentSession implements AgentSession, ACPClient {
     update: Extract<SessionUpdate, { sessionUpdate: "user_message_chunk" }>,
   ): AgentStreamEvent[] {
     this.fallbackAssistantMessageId = null;
+    if (update._meta?.hideFromScrollback === true) {
+      return this.flushPendingUserMessage();
+    }
     if (
       this.activeForegroundTurnId &&
       this.submittedUserMessageTurnId === this.activeForegroundTurnId
@@ -4807,10 +4814,6 @@ function collectWebSearchResults(
     add(webAction?.url, undefined);
   }
   return results;
-}
-
-function isWebUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value);
 }
 
 function buildShellToolDetail(context: MapToolDetailContext): ToolCallDetail {

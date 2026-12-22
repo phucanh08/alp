@@ -30,6 +30,10 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
       },
       { actionId: "alp/command-center.files", labelKey: "settings.shortcuts.help.searchFiles" },
       {
+        actionId: "alp/command-center.archived",
+        labelKey: "settings.shortcuts.help.showArchived",
+      },
+      {
         actionId: "alp/shortcuts-dialog.toggle",
         labelKey: "settings.shortcuts.help.showKeyboardShortcuts",
         noteKey: "settings.shortcuts.helpNotes.showKeyboardShortcuts",
@@ -85,6 +89,10 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
       {
         actionId: "alp/workspace.tab.close-current",
         labelKey: "settings.shortcuts.help.closeCurrentTab",
+      },
+      {
+        actionId: "alp/workspace.tab.reopen-closed",
+        labelKey: "settings.shortcuts.help.reopenClosedTab",
       },
       {
         actionId: "alp/workspace.tab.navigate.index",

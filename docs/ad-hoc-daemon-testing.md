@@ -20,7 +20,7 @@ const logger = pino({ level: "warn" });
 const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-test-"));
 const alpHome = path.join(alpHomeRoot, ".alp");
 await mkdir(alpHome, { recursive: true });
-const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
+const workDir = await mkdtemp(path.join(os.tmpdir(), "alp-work-"));
 
 const daemon = await createAlpDaemon(
   {
@@ -29,7 +29,7 @@ const daemon = await createAlpDaemon(
     corsAllowedOrigins: [],
     hostnames: true,
     mcpEnabled: false,
-    staticDir,
+    workDir,
     mcpDebug: false,
     agentClients: {},
     agentStoragePath: path.join(alpHome, "agents"),
@@ -58,7 +58,7 @@ await client.fetchAgents({ subscribe: {} });
 await client.close();
 await daemon.stop();
 await rm(alpHomeRoot, { recursive: true, force: true });
-await rm(staticDir, { recursive: true, force: true });
+await rm(workDir, { recursive: true, force: true });
 ```
 
 Run with:

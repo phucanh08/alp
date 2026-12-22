@@ -26,7 +26,7 @@ describe("createTestAlpDaemon", () => {
       createTestAlpDaemon({
         listenPort: takenPort,
         alpHomeRoot,
-        staticDir: path.join(alpHomeRoot, "static"),
+        workDir: path.join(alpHomeRoot, "static"),
         cleanup: false,
         mcpEnabled: false,
       }),

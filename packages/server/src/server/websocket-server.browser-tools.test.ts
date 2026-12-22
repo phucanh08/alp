@@ -304,7 +304,7 @@ function createVoiceAssistantWebSocketServer(params: {
     createStub<pino.Logger>(createLogger()),
     "srv-test",
     createStub<AgentManager>(agentManager),
-    createStub<AgentStorage>({}),
+    createStub<AgentStorage>({ onRecordChange: () => () => {} }),
     createStub<DownloadTokenStore>({}),
     "/tmp/alp-browser-tools-websocket-test",
     createStub<DaemonConfigStore>(daemonConfigStore),

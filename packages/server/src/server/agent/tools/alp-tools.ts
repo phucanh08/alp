@@ -14,6 +14,7 @@ import type { WorkerModelResolver } from "../../utracode/worker-plan.js";
 import type { FinishSubscriptions, FinishRegistration } from "../finish-subscriptions/index.js";
 import type { AgentMessageDelivery } from "../agent-messages/index.js";
 import type { AgentMessageReceipt } from "../agent-messages/delivery.js";
+import { TOP_LEVEL_QUEUED_PROMPT_GUIDANCE } from "../agent-messages/guidance.js";
 import {
   createHostResolver,
   HostOperationRejectedError,
@@ -35,7 +36,6 @@ import type { Logger } from "pino";
 import type { AgentMode, AgentProvider, AgentSessionConfig } from "../agent-sdk-types.js";
 import type { AgentManager, ManagedAgent } from "../agent-manager.js";
 import {
-  ActiveTurnBehaviorSchema,
   AgentActiveTurnBehaviorSchema,
   AgentProfileSchema,
   type DaemonPermission,
@@ -256,6 +256,9 @@ interface ProviderSummary {
   status: string;
   error?: string;
 }
+
+// MCP clients time out a silent tool call after 60 s, so progress goes out well inside that.
+const SPEAK_PROGRESS_INTERVAL_MS = 10_000;
 
 const FULL_AGENT_UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -1541,8 +1544,8 @@ function createToolCatalog(
   };
   const topLevelSendAgentPromptInputSchema = {
     ...commonSendAgentPromptInputSchema,
-    activeTurnBehavior: ActiveTurnBehaviorSchema.optional().describe(
-      'Default "interrupt": the running turn stops and a new turn starts with the prompt. "steer": the prompt joins the running turn; a provider that cannot steer interrupts the turn instead.',
+    activeTurnBehavior: AgentActiveTurnBehaviorSchema.optional().describe(
+      'Default "interrupt": the running turn stops and a new turn starts with the prompt. "steer": the prompt joins the running turn; a provider that cannot steer interrupts the turn instead. "queue": ordinary prompts wait for the running turn to end. Some provider commands can run alongside an active turn.',
     ),
     notifyOnFinish: z
       .boolean()
@@ -1599,11 +1602,20 @@ function createToolCatalog(
             `No speak handler registered for your session '${callerAgentId}'`,
           );
         }
-        await handler({
-          text: args.text,
-          callerAgentId,
-          signal: context?.signal,
-        });
+        // The call blocks until the audio finishes. MCP clients give up on a silent call
+        // after their tool timeout (60 s for Claude Code and Pi), so report progress meanwhile.
+        const progressTimer = context.notifyProgress
+          ? setInterval(context.notifyProgress, SPEAK_PROGRESS_INTERVAL_MS)
+          : undefined;
+        try {
+          await handler({
+            text: args.text,
+            callerAgentId,
+            signal: context?.signal,
+          });
+        } finally {
+          clearInterval(progressTimer);
+        }
         return {
           content: [],
           structuredContent: ensureValidJson({ ok: true }),
@@ -2548,6 +2560,12 @@ function createToolCatalog(
   const PROMPTED_AGENT_NOTIFICATION_GUIDANCE =
     "You will get notified when the prompted agent finishes, errors, or needs permission. Do not poll for status; continue with other work until the notification arrives.";
 
+  async function assertQueueRecipientExists(agentId: string): Promise<void> {
+    if (!agentManager.getAgent(agentId) && !(await agentStorage.get(agentId))) {
+      throw new AlpToolInputError(`Agent ${agentId} not found`);
+    }
+  }
+
   registerTool(
     "send_agent_prompt",
     {
@@ -2555,7 +2573,7 @@ function createToolCatalog(
       description:
         scope === "agent"
           ? "Send a message to another agent. The response returns at once. Its guidance says whether the message steers the running turn, waits for it to end, or interrupts it, and how to deliver a waiting message now. By default activeTurnBehavior is steer (or queue if the provider cannot steer); pass queue to wait for turn end. The recipient reads your messages in the order you sent them. A steer the recipient has not read is lost if its turn stops or is interrupted, along with the agent-queued messages it carried. Completion reports include the target’s last response by default. Alp supplies caller identity."
-          : "Send a prompt to an agent. A running turn is interrupted unless activeTurnBehavior is steer.",
+          : "Send a prompt to an agent. With activeTurnBehavior queue, ordinary prompts wait for a running turn to end. Some provider commands can run alongside an active turn. The default is interrupt.",
       inputSchema: sendAgentPromptInputSchema,
       outputSchema: {
         success: z.boolean(),
@@ -2575,9 +2593,8 @@ function createToolCatalog(
       activeTurnBehavior,
     }) => {
       const agentId = await resolveToolAgentId(requestedAgentId);
-      if (callerAgentId && !agentManager.getAgent(agentId) && !(await agentStorage.get(agentId))) {
-        throw new AlpToolInputError(`Agent ${agentId} not found`);
-      }
+      const useQueue = Boolean(callerAgentId) || activeTurnBehavior === "queue";
+      if (useQueue) await assertQueueRecipientExists(agentId);
       if (sessionMode !== undefined) {
         await callerPolicy.assertSelfWithinCeiling({ agentId, modeId: sessionMode });
       }
@@ -2608,9 +2625,8 @@ function createToolCatalog(
           );
       }
       function formatQueuedResponse(receipt: AgentMessageReceipt) {
-        void receipt.dispatched.catch(() => {
-          rejectNotification();
-        });
+        notification?.followDispatch(receipt.dispatched);
+        const guidance = callerAgentId ? receipt.guidance : TOP_LEVEL_QUEUED_PROMPT_GUIDANCE;
         return {
           content: [],
           structuredContent: {
@@ -2619,24 +2635,24 @@ function createToolCatalog(
             messageId: receipt.messageId,
             activeTurnBehavior: receipt.activeTurnBehavior,
             status: agentManager.getAgent(agentId)?.lifecycle ?? "idle",
-            guidance: notifying
-              ? `${receipt.guidance} ${PROMPTED_AGENT_NOTIFICATION_GUIDANCE}`
-              : receipt.guidance,
+            guidance: notifying ? `${guidance} ${PROMPTED_AGENT_NOTIFICATION_GUIDANCE}` : guidance,
           },
         };
       }
 
-      if (callerAgentId) {
+      if (useQueue) {
         const receipt = await agentMessages()
           .enqueue({
             recipientId: agentId,
             messageId,
             text: prompt,
-            source: {
-              kind: "agent-message",
-              agentId: callerAgentId,
-              title: resolveCallerAgent()?.config.title ?? undefined,
-            },
+            source: callerAgentId
+              ? {
+                  kind: "agent-message",
+                  agentId: callerAgentId,
+                  title: resolveCallerAgent()?.config.title ?? undefined,
+                }
+              : undefined,
             sessionMode,
             activeTurnBehavior: activeTurnBehavior ?? "steer",
             onDispatch: confirmDispatch,
@@ -3457,7 +3473,7 @@ function createToolCatalog(
       {
         title: "Watch change request",
         description:
-          "Watch a pull request or merge request for check failures, passing checks, new comments, reviews, approvals, and closure. Returns the current state and sends future updates after your current turn.",
+          "Watch a pull request or merge request for check failures, passing checks, new comments, reviews, approvals, merge queue removals, and closure. Returns the current state and sends future updates after your current turn.",
         inputSchema,
         outputSchema: {
           url: z.string(),

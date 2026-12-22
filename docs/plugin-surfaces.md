@@ -419,8 +419,12 @@ that id with different palettes, so picking a theme records its host through
 `rememberPluginContributionHost` and resolution prefers it; a peer connecting or dropping then does
 not repaint the app. Without a preference the sorted registry snapshot decides, so the result is
 stable rather than arrival-ordered. The app resolves that id
-against the installed catalog on every change; an id nothing contributes falls back to the default
-preference instead of painting the reserved slot's placeholder colors.
+against the installed catalog on every change.
+
+Keep the last applied palette and host in `pluginThemeSnapshot`. The catalog disappears on
+disconnect and can take seconds to reload. Use the snapshot until its host answers, even if
+a peer contributes the same id first. Drop it when the host's catalog is ready without that
+theme, the hydrated host list no longer includes the host, or the user switches themes.
 
 Existing plugin authors should follow the standalone [v0.8 runtime-entry migration guide](../public-docs/plugins/migration.md).
 

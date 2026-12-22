@@ -106,10 +106,16 @@ export const vi: TranslationResources = {
       workspaces: "Workspace",
       recentWorkspaces: "Workspace gần đây",
       archivedWorkspaces: "Workspace đã lưu trữ",
-      archivedPlaceholder: "Tìm workspace đã lưu trữ...",
-      archivedCut: "Đang hiện {{count}} mục mới nhất. Nhập để tìm trong tất cả.",
-      archivedMatchesCut: "Đang hiện {{count}} kết quả mới nhất. Nhập thêm để thu hẹp.",
+      searchingArchived: "Đang tìm trong kho lưu trữ…",
+      moreArchivedAgents: "Xem thêm agent đã lưu trữ",
+      moreArchivedWorkspaces: "Xem thêm workspace đã lưu trữ",
+      recentlyArchived: "Mới lưu trữ",
+      showAllArchived: "Hiện tất cả mục đã lưu trữ",
+      showAllArchivedAgents: "Hiện tất cả agent đã lưu trữ",
+      archivedPlaceholder: "Tìm trong kho lưu trữ...",
+      noArchivedWorkspaces: "Không có workspace đã lưu trữ",
       tabs: {
+        archived: "Đã lưu trữ",
         all: "Tất cả",
         workspaces: "Workspace",
         actions: "Thao tác",
@@ -344,7 +350,6 @@ export const vi: TranslationResources = {
   },
   archivedAgents: {
     title: "Agent đã lưu trữ",
-    placeholder: "Tìm agent đã lưu trữ...",
     empty: "Không có agent đã lưu trữ",
     showAll: "Hiện tất cả",
     loading: "Đang tải...",
@@ -795,6 +800,7 @@ export const vi: TranslationResources = {
         renameAgent: "Đổi tên agent",
       },
       actions: {
+        reopenClosedTab: "Mở lại tab đã đóng",
         newTab: "Tab mới",
         newAgent: "Agent mới",
         newTerminal: "Terminal mới",
@@ -821,6 +827,9 @@ export const vi: TranslationResources = {
         files: "Tệp",
       },
       toasts: {
+        agentArchived: "Đã lưu trữ agent",
+        agentsArchivedCount: "Đã lưu trữ {{count}} agent",
+        undoArchive: "Hoàn tác",
         copyFailed: "Sao chép thất bại",
         agentIdCopiedLabel: "ID agent",
         terminalIdCopiedLabel: "ID terminal",
@@ -1064,6 +1073,10 @@ export const vi: TranslationResources = {
           failedMergeFromBase: "Không thể merge từ base",
         },
         archiveWarning: {
+          runningAgent:
+            "Sẽ dừng {{count}} agent đang chạy (hoàn tác không thể tiếp tục lượt đã dừng)",
+          runningAgents:
+            "Sẽ dừng {{count}} agent đang chạy (hoàn tác không thể tiếp tục lượt đã dừng)",
           title: 'Lưu trữ "{{workspaceName}}"?',
           bulkTitle: "Lưu trữ {{count}} workspace?",
           bulkWorkspaceReason: "{{workspaceName}}: {{reason}}",
@@ -1387,7 +1400,6 @@ export const vi: TranslationResources = {
     },
     filterEmpty: {
       title: "Không có workspace phù hợp",
-      description: "Thay đổi hoặc xóa bộ lọc thanh bên để xem workspace.",
       clear: "Xóa bộ lọc",
     },
     archived: {
@@ -1457,8 +1469,19 @@ export const vi: TranslationResources = {
       },
       confirmations: {
         removeTitle: "Gỡ dự án?",
-        removeMessage:
-          'Gỡ "{{projectName}}" khỏi thanh bên?\n\nCác tệp trên ổ đĩa sẽ không bị thay đổi.',
+        removeMessage: 'Gỡ "{{projectName}}" khỏi Alp?\n\nCác tệp trên ổ đĩa sẽ được giữ nguyên.',
+        removeMessageWithWorkspaces:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}} và đóng terminal. Các tệp trên ổ đĩa sẽ được giữ nguyên.',
+        removeMessageWithAgents:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}} và {{agents}}, đồng thời đóng terminal. Các tệp trên ổ đĩa sẽ được giữ nguyên.',
+        removeMessageWithRunningAgents:
+          'Gỡ "{{projectName}}"?\n\nThao tác này sẽ lưu trữ {{workspaces}}, dừng {{runningAgents}}, lưu trữ {{agents}} và đóng terminal. Các tệp trên ổ đĩa sẽ được giữ nguyên.',
+        workspaceCount_one: "{{count}} workspace",
+        workspaceCount_other: "{{count}} workspace",
+        agentCount_one: "{{count}} agent",
+        agentCount_other: "{{count}} agent",
+        runningAgentCount_one: "{{count}} agent đang chạy",
+        runningAgentCount_other: "{{count}} agent đang chạy",
         removeConfirm: "Gỡ",
         cancel: "Hủy",
       },
@@ -1469,7 +1492,8 @@ export const vi: TranslationResources = {
       },
       empty: {
         title: "Chưa có dự án nào",
-        description: "Thêm một dự án để bắt đầu",
+        addProjectDescription: "Mở thư mục hoặc kho mã",
+        importSessionDescription: "Tiếp tục phiên agent trước",
       },
     },
     workspace: {
@@ -1821,26 +1845,6 @@ export const vi: TranslationResources = {
       loading: "Đang tải log daemon...",
       unavailable: "Không có log daemon.",
       loadFailed: "Không thể tải log daemon: {{message}}",
-    },
-  },
-  openProject: {
-    tiles: {
-      addProject: {
-        title: "Thêm dự án",
-        description: "Mở một thư mục trên máy của bạn",
-      },
-      importSession: {
-        title: "Nhập phiên",
-        description: "Mở phiên Claude Code, Codex hoặc phiên khác bạn đã bắt đầu trong terminal",
-      },
-      setupProviders: {
-        title: "Thiết lập provider",
-        description: "Cấu hình Claude Code, Codex và nhiều hơn nữa",
-      },
-      pairDevice: {
-        title: "Ghép nối thiết bị",
-        description: "Kết nối điện thoại của bạn với daemon này",
-      },
     },
   },
   projectPicker: {
@@ -3181,6 +3185,7 @@ export const vi: TranslationResources = {
         title: "Chủ đề",
         accessibilityLabel: "Chủ đề: {{value}}",
         options: {
+          nikus: "Nikus",
           light: "Sáng",
           dark: "Tối",
           zinc: "Zinc",
@@ -3298,6 +3303,8 @@ export const vi: TranslationResources = {
         newWorkspace: "Workspace mới",
         newWorktree: "Worktree mới",
         archiveWorkspace: "Lưu trữ workspace",
+        showArchived: "Hiện mục đã lưu trữ",
+        reopenClosedTab: "Mở lại tab đã đóng",
         newTab: "Tab mới",
         closeCurrentTab: "Đóng tab hiện tại",
         jumpToWorkspace: "Chuyển đến workspace",
@@ -3836,6 +3843,8 @@ export const vi: TranslationResources = {
       },
     },
     project: {
+      dangerZone: "Vùng nguy hiểm",
+      removeHint: "Gỡ dự án này khỏi Alp mà vẫn giữ các tệp trên ổ đĩa",
       noEditableTarget: "Không thể chỉnh sửa dự án này trên máy chủ này.",
       backToProjects: "Quay lại dự án",
       edit: {

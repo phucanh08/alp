@@ -424,6 +424,8 @@ function createSessionForTest(options: SessionForTestOptions = {}): Session {
     alpHome: options.alpHome ?? "/tmp/alp-home",
     agentManager: asAgentManager({
       listAgents: vi.fn(() => []),
+      listProviderAvailability: vi.fn(async () => []),
+      invalidateProviderAvailability: vi.fn(),
       listProviderSubagentActivity: vi.fn(() => []),
       getAgentBackgroundWorkSummary: () => undefined,
       getAgentWaitingOn: () => 0,
@@ -7838,7 +7840,7 @@ describe("agent.queue RPCs and live updates in Session", () => {
       );
 
       // Clearing the queue (archive/delete) pushes tombstones for every item.
-      await agentMessages.clearRecipient("agent-1");
+      await agentMessages.clearRecipient("agent-1", "archived");
       await expect.poll(() => queueUpdates().length).toBe(3);
       expect(queueUpdates()[2]).toMatchObject({
         prevSeq: 4,

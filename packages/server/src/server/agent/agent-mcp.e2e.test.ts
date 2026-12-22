@@ -24,6 +24,8 @@ import type { SpeechService } from "../speech/speech-runtime.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
 import { createTestAlpDaemon } from "../test-utils/alp-daemon.js";
+import { openDaemonDatabase } from "../database/index.js";
+import { agentMessageQueueSchema, parseAgentMessages } from "./agent-messages/index.js";
 import type {
   AgentClient,
   AgentPersistenceHandle,
@@ -109,10 +111,8 @@ interface OfflineDaemon {
 
 async function startOfflineDaemon(logger = pino({ level: "silent" })): Promise<OfflineDaemon> {
   const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-  const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
   const removeDirectories = async () => {
     await rm(alpHome, { recursive: true, force: true });
-    await rm(staticDir, { recursive: true, force: true });
   };
   const daemon = await createAlpDaemon(
     {
@@ -121,7 +121,6 @@ async function startOfflineDaemon(logger = pino({ level: "silent" })): Promise<O
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -324,7 +323,6 @@ async function waitForAgentFinish(options: { client: McpClient; agentId: string 
 describe("agent MCP end-to-end (offline)", () => {
   test("create_agent runs initial prompt and affects filesystem", async () => {
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
@@ -334,7 +332,6 @@ describe("agent MCP end-to-end (offline)", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -389,7 +386,6 @@ describe("agent MCP end-to-end (offline)", () => {
       await client.close();
       await daemon.stop();
       await rm(alpHome, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
@@ -417,7 +413,6 @@ describe("agent MCP end-to-end (offline)", () => {
 
   test("password-protected daemon authorizes the agent MCP via the capability token", async () => {
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
@@ -427,7 +422,6 @@ describe("agent MCP end-to-end (offline)", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -486,14 +480,12 @@ describe("agent MCP end-to-end (offline)", () => {
       await client?.close();
       await daemon.stop();
       await rm(alpHome, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
 
   test("create_agent auto-injects alp MCP by default and can be disabled", async () => {
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
     const recorder: LaunchRecorder = { recordedLaunches: [] };
@@ -504,7 +496,6 @@ describe("agent MCP end-to-end (offline)", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: createMcpRecordingAgentClients(recorder),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -530,7 +521,6 @@ describe("agent MCP end-to-end (offline)", () => {
       hostnames: true,
       mcpEnabled: true,
       mcpInjectIntoAgents: false,
-      staticDir: disabledStaticDir,
       mcpDebug: false,
       agentClients: createMcpRecordingAgentClients(disabledRecorder),
       agentStoragePath: path.join(disabledAlpHome, "agents"),
@@ -603,7 +593,6 @@ describe("agent MCP end-to-end (offline)", () => {
       await client.close();
       await daemon.stop();
       await rm(alpHome, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
@@ -670,7 +659,6 @@ describe("agent MCP end-to-end (offline)", () => {
 
   test("create_agent injects a loopback MCP URL when the daemon listens on all interfaces", async () => {
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
     const recorder: LaunchRecorder = { recordedLaunches: [] };
@@ -681,7 +669,6 @@ describe("agent MCP end-to-end (offline)", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: createMcpRecordingAgentClients(recorder),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -727,7 +714,6 @@ describe("agent MCP end-to-end (offline)", () => {
       await client.close();
       await daemon.stop();
       await rm(alpHome, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
@@ -736,7 +722,6 @@ describe("agent MCP end-to-end (offline)", () => {
     "Unix-socket daemon serves MCP and terminal activity on a dedicated loopback endpoint and closes it on stop",
     async () => {
       const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-u-"));
-      const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
       const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
       const socketPath = path.join(alpHome, "d.sock");
       const recorder: LaunchRecorder = { recordedLaunches: [] };
@@ -748,7 +733,6 @@ describe("agent MCP end-to-end (offline)", () => {
           corsAllowedOrigins: [],
           hostnames: true,
           mcpEnabled: true,
-          staticDir,
           mcpDebug: false,
           agentClients: createMcpRecordingAgentClients(recorder),
           agentStoragePath: path.join(alpHome, "agents"),
@@ -892,7 +876,6 @@ describe("agent MCP end-to-end (offline)", () => {
         await mcpClient?.close().catch(() => undefined);
         await daemon.stop();
         await rm(alpHome, { recursive: true, force: true });
-        await rm(staticDir, { recursive: true, force: true });
         await rm(agentCwd, { recursive: true, force: true });
       }
 
@@ -915,7 +898,6 @@ describe("agent MCP end-to-end (offline)", () => {
 
   test("create_agent with background initialPrompt reflects running state once the first turn starts", async () => {
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
@@ -925,7 +907,6 @@ describe("agent MCP end-to-end (offline)", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -970,7 +951,6 @@ describe("agent MCP end-to-end (offline)", () => {
       await client.close();
       await daemon.stop();
       await rm(alpHome, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
@@ -1095,7 +1075,6 @@ describe("agent MCP end-to-end (offline)", () => {
     }
 
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-agent-cwd-"));
     const port = await getAvailablePort();
 
@@ -1105,7 +1084,6 @@ describe("agent MCP end-to-end (offline)", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: {
         ...createTestAgentClients(),
@@ -1141,14 +1119,12 @@ describe("agent MCP end-to-end (offline)", () => {
       await client.close();
       await daemon.stop();
       await rm(alpHome, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 30_000);
 
   test("workspace creation owns async setup and terminal bootstrap before agent attachment", async () => {
     const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-home-"));
-    const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-static-"));
     const repoRoot = await mkdtemp(path.join(os.tmpdir(), "alp-worktree-repo-"));
     const port = await getAvailablePort();
 
@@ -1158,7 +1134,6 @@ describe("agent MCP end-to-end (offline)", () => {
       corsAllowedOrigins: [],
       hostnames: true,
       mcpEnabled: true,
-      staticDir,
       mcpDebug: false,
       agentClients: createTestAgentClients(),
       agentStoragePath: path.join(alpHome, "agents"),
@@ -1256,7 +1231,6 @@ describe("agent MCP end-to-end (offline)", () => {
       await client.close();
       await daemon.stop();
       await rm(alpHome, { recursive: true, force: true });
-      await rm(staticDir, { recursive: true, force: true });
       await rm(repoRoot, { recursive: true, force: true });
     }
   }, 60_000);
@@ -1535,7 +1509,6 @@ describe("voice-only speak MCP delivery", () => {
     "delivers only speak on voice enable under $name and rejects unsupported providers",
     async ({ mcpEnabled, mcpInjectIntoAgents, providerOverrides }) => {
       const alpHome = await mkdtemp(path.join(os.tmpdir(), "alp-voice-home-"));
-      const staticDir = await mkdtemp(path.join(os.tmpdir(), "alp-voice-static-"));
       const agentCwd = await mkdtemp(path.join(os.tmpdir(), "alp-voice-cwd-"));
       const port = await getAvailablePort();
       const spokenTexts: string[] = [];
@@ -1554,7 +1527,6 @@ describe("voice-only speak MCP delivery", () => {
           mcpEnabled,
           mcpInjectIntoAgents,
           providerOverrides,
-          staticDir,
           mcpDebug: false,
           agentClients: {
             ...baseClients,
@@ -1654,7 +1626,6 @@ describe("voice-only speak MCP delivery", () => {
         await wsClient.close();
         await daemon.stop();
         await rm(alpHome, { recursive: true, force: true });
-        await rm(staticDir, { recursive: true, force: true });
         await rm(agentCwd, { recursive: true, force: true });
       }
     },
@@ -1862,4 +1833,493 @@ describe("UtraCode on a daemon with the plugin host off", () => {
       await rm(agentCwd, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+describe("queued send_agent_prompt closure notifications", () => {
+  function extractNotifications(prompts: readonly string[]) {
+    return prompts.flatMap((prompt) => {
+      const parsed = parseAgentMessages(prompt) ?? [];
+      return parsed.filter((msg) => msg.source?.kind === "agent-notification");
+    });
+  }
+
+  function hasPrompt(prompts: readonly string[], needle: string): boolean {
+    return prompts.some((prompt) => prompt.includes(needle));
+  }
+
+  async function readStoredMessageIds(alpHome: string): Promise<Array<string | undefined>> {
+    try {
+      const records = JSON.parse(
+        await readFile(path.join(alpHome, "finish-subscriptions.json"), "utf8"),
+      ) as Array<{ messageId?: string }>;
+      return records.map((record) => record.messageId);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+  }
+
+  async function openQueuedDaemon(options: {
+    alpHomeRoot?: string;
+    cleanup?: boolean;
+    holdPromptPredicate?: (prompt: string) => boolean;
+  }) {
+    const prompts: string[] = [];
+    const gates: Array<() => void> = [];
+    const testDaemon = await createTestAlpDaemon({
+      alpHomeRoot: options.alpHomeRoot,
+      cleanup: options.cleanup,
+      mcpEnabled: true,
+      agentClients: createTestAgentClients({
+        onStartTurn: (prompt) => {
+          prompts.push(typeof prompt === "string" ? prompt : JSON.stringify(prompt));
+        },
+        beforeTurnComplete: async (prompt) => {
+          const text = typeof prompt === "string" ? prompt : JSON.stringify(prompt);
+          if (options.holdPromptPredicate?.(text)) {
+            await new Promise<void>((resolve) => {
+              gates.push(resolve);
+            });
+          }
+        },
+      }),
+    });
+    const wsClient = new DaemonClient({ url: `ws://127.0.0.1:${testDaemon.port}/ws` });
+    await wsClient.connect();
+    const serverId = wsClient.getLastServerInfoMessage()?.serverId;
+    if (!serverId) throw new Error("Expected connected daemon serverId");
+
+    const mcpClients: McpClient[] = [];
+    async function connectAgentMcp(agentId: string): Promise<McpClient> {
+      const client = await createMcpClient(
+        `http://127.0.0.1:${testDaemon.port}/mcp/agents?callerAgentId=${agentId}`,
+        testDaemon.daemon.agentManager.getAgentMcpToken(agentId),
+      );
+      mcpClients.push(client);
+      return client;
+    }
+
+    async function queuePrompt(
+      mcp: McpClient,
+      agentId: string,
+      prompt: string,
+      notifyOnFinish = true,
+    ): Promise<string> {
+      const res = await mcp.callTool({
+        name: "send_agent_prompt",
+        args: { agentId, prompt, activeTurnBehavior: "queue", notifyOnFinish },
+      });
+      expect(res.isError).not.toBe(true);
+      return String(getStructuredContent(res)?.messageId);
+    }
+
+    return {
+      ...testDaemon,
+      wsClient,
+      serverId,
+      prompts,
+      connectAgentMcp,
+      queuePrompt,
+      async stop() {
+        for (const release of gates.splice(0)) release();
+        for (const client of mcpClients) await client.close();
+        await wsClient.close();
+        await testDaemon.close();
+      },
+    };
+  }
+
+  test("live MCP archive/delete notifies subscribed queued callers (including active+queued) and preserves reopen and silence controls", async () => {
+    const env = await openQueuedDaemon({
+      holdPromptPredicate: (text) => text.includes("HOLD_TURN"),
+    });
+    try {
+      const cwd = env.workDir;
+      const createCodex = (title: string) =>
+        env.daemon.agentManager.createAgent({ provider: "codex", cwd, title }, undefined, {
+          workspaceId: undefined,
+        });
+      const [
+        sender,
+        archivedCaller,
+        idleTarget,
+        deleteTarget,
+        optOutTarget,
+        withdrawTarget,
+        heldTarget,
+        cascadeTarget,
+      ] = await Promise.all([
+        createCodex("Caller S"),
+        createCodex("Archived Caller"),
+        createCodex("Idle T"),
+        createCodex("Delete T"),
+        createCodex("OptOut T"),
+        createCodex("Withdraw T"),
+        createCodex("Held T"),
+        createCodex("Cascade T"),
+      ]);
+
+      const senderMcp = await env.connectAgentMcp(sender.id);
+      const archivedCallerMcp = await env.connectAgentMcp(archivedCaller.id);
+
+      // Give deleteTarget a prior completed turn ("Hello world") to verify no prior response leaks.
+      await env.wsClient.sendAgentMessage(deleteTarget.id, "Prior completed work");
+      await expect
+        .poll(() => env.daemon.agentManager.getAgent(deleteTarget.id)?.lifecycle)
+        .toBe("idle");
+      for (const target of [
+        deleteTarget,
+        optOutTarget,
+        withdrawTarget,
+        heldTarget,
+        cascadeTarget,
+      ]) {
+        await env.wsClient.sendAgentMessage(target.id, `HOLD_TURN ${target.id}`);
+        await expect
+          .poll(() => env.daemon.agentManager.getAgent(target.id)?.lifecycle)
+          .toBe("running");
+      }
+
+      // Active create_agent child + two queued follow-ups.
+      const wsRes = await senderMcp.callTool({
+        name: "create_workspace",
+        args: { isolation: "local", path: cwd },
+      });
+      expect(wsRes.isError).not.toBe(true);
+      const childRes = await senderMcp.callTool({
+        name: "create_agent",
+        args: {
+          title: "Child C",
+          provider: "codex/gpt-5.4-mini",
+          workspaceId: String(getStructuredContent(wsRes)?.workspaceId),
+          initialPrompt: "HOLD_TURN child initial",
+          notifyOnFinish: true,
+        },
+      });
+      expect(childRes.isError).not.toBe(true);
+      const childId = String(getStructuredContent(childRes)?.agentId);
+      await expect.poll(() => env.daemon.agentManager.getAgent(childId)?.lifecycle).toBe("running");
+
+      // Silence controls run before the real archive/delete triggers that flush S's notification window.
+      await env.queuePrompt(senderMcp, optOutTarget.id, "OPTOUT_MSG", false);
+      await env.wsClient.archiveAgent(optOutTarget.id);
+
+      const withdrawMsgId = await env.queuePrompt(senderMcp, withdrawTarget.id, "WITHDRAW_MSG");
+      expect(
+        (await env.wsClient.withdrawAgentQueueItem(withdrawTarget.id, withdrawMsgId)).withdrawn,
+      ).toBe(true);
+
+      const heldMsgId = await env.queuePrompt(senderMcp, heldTarget.id, "HELD_MSG");
+      await env.wsClient.cancelAgent(heldTarget.id);
+      await env.daemon.agentManager.closeAgent(heldTarget.id);
+      expect(await env.wsClient.listAgentQueue(heldTarget.id)).toMatchObject({
+        held: true,
+        items: [{ id: heldMsgId }],
+      });
+
+      await env.queuePrompt(archivedCallerMcp, cascadeTarget.id, "ARCHIVED_CALLER_MSG");
+      await env.wsClient.archiveAgent(archivedCaller.id);
+      await env.wsClient.archiveAgent(cascadeTarget.id);
+
+      // Idle quiet-window archive (immediately inside the 2 s quiet window).
+      const idleMsgId = await env.queuePrompt(senderMcp, idleTarget.id, "IDLE_QUIET_MSG");
+      await env.wsClient.archiveAgent(idleTarget.id);
+
+      // Active child + 2 queued follow-ups archived; busy target deleted.
+      const m1 = await env.queuePrompt(senderMcp, childId, "QUEUED_FOLLOW_UP_1");
+      const m2 = await env.queuePrompt(senderMcp, childId, "QUEUED_FOLLOW_UP_2");
+      const deleteMsgId = await env.queuePrompt(senderMcp, deleteTarget.id, "BUSY_DELETE_MSG");
+      await env.wsClient.archiveAgent(childId);
+      await env.wsClient.deleteAgent(deleteTarget.id);
+
+      // Exactly 5 notices: Child C active turn + m1 + m2 + idleMsgId + deleteMsgId.
+      await expect
+        .poll(() => extractNotifications(env.prompts).length, { timeout: 10_000 })
+        .toBe(5);
+      await expect.poll(() => readStoredMessageIds(env.alpHome)).toEqual([heldMsgId]);
+
+      const notifications = extractNotifications(env.prompts);
+      expect(notifications.some((n) => n.text.includes(`Agent ${childId} (Child C)`))).toBe(true);
+      for (const [targetId, msgId, verb] of [
+        [childId, m1, "archived"],
+        [childId, m2, "archived"],
+        [idleTarget.id, idleMsgId, "archived"],
+        [deleteTarget.id, deleteMsgId, "deleted"],
+      ] as const) {
+        const notice = notifications.find((n) => n.text.includes(`(${msgId})`));
+        expect(notice).toMatchObject({
+          source: { kind: "agent-notification", agentId: targetId, event: "closed" },
+          text: `Agent ${targetId} was ${verb} before your queued message (${msgId}) was delivered.\n\nServer: ${env.serverId}`,
+        });
+        expect(notice?.text).not.toContain("<agent-response>");
+        expect(notice?.text).not.toContain("Hello world");
+      }
+
+      expect((await env.daemon.agentStorage.get(archivedCaller.id))?.archivedAt).not.toBeNull();
+      expect(env.daemon.agentManager.getAgent(archivedCaller.id)).toBeNull();
+
+      // Reopen Child C with fresh work: dropped prompts must not replay and S gets no extra notice.
+      await env.wsClient.sendAgentMessage(childId, "FRESH_REOPEN_WORK");
+      await expect.poll(() => hasPrompt(env.prompts, "FRESH_REOPEN_WORK")).toBe(true);
+      await expect.poll(() => env.daemon.agentManager.getAgent(childId)?.lifecycle).toBe("idle");
+      expect(hasPrompt(env.prompts, "QUEUED_FOLLOW_UP_1")).toBe(false);
+      expect(hasPrompt(env.prompts, "IDLE_QUIET_MSG")).toBe(false);
+      expect(extractNotifications(env.prompts)).toHaveLength(5);
+    } finally {
+      await env.stop();
+    }
+  }, 30_000);
+
+  test("restored queued subscription delivers closed notice when target is archived after daemon restart", async () => {
+    const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-queued-restart-"));
+    let targetId = "";
+    let messageId = "";
+    const first = await openQueuedDaemon({
+      alpHomeRoot,
+      cleanup: false,
+      holdPromptPredicate: (text) => text.includes("HOLD_TURN"),
+    });
+    try {
+      const sender = await first.daemon.agentManager.createAgent(
+        { provider: "codex", cwd: first.workDir, title: "Caller S" },
+        undefined,
+        { workspaceId: undefined },
+      );
+      const target = await first.daemon.agentManager.createAgent(
+        { provider: "codex", cwd: first.workDir, title: "Target Restart" },
+        undefined,
+        { workspaceId: undefined },
+      );
+      targetId = target.id;
+
+      await first.wsClient.sendAgentMessage(targetId, "HOLD_TURN before restart");
+      await expect
+        .poll(() => first.daemon.agentManager.getAgent(targetId)?.lifecycle)
+        .toBe("running");
+
+      const senderMcp = await first.connectAgentMcp(sender.id);
+      messageId = await first.queuePrompt(senderMcp, targetId, "QUEUED_ACROSS_RESTART");
+      await first.wsClient.cancelAgent(targetId);
+      expect((await first.wsClient.listAgentQueue(targetId)).held).toBe(true);
+    } finally {
+      await first.stop();
+    }
+
+    const second = await openQueuedDaemon({ alpHomeRoot, cleanup: true });
+    try {
+      expect(await second.wsClient.listAgentQueue(targetId)).toMatchObject({
+        held: true,
+        items: [{ id: messageId }],
+      });
+      await second.wsClient.archiveAgent(targetId);
+
+      await expect
+        .poll(() => extractNotifications(second.prompts).length, { timeout: 10_000 })
+        .toBe(1);
+      expect(extractNotifications(second.prompts)[0]).toMatchObject({
+        source: { kind: "agent-notification", agentId: targetId, event: "closed" },
+        text: `Agent ${targetId} was archived before your queued message (${messageId}) was delivered.\n\nServer: ${second.serverId}`,
+      });
+      await expect.poll(() => readStoredMessageIds(second.alpHome)).toEqual([]);
+    } finally {
+      await second.stop();
+    }
+  }, 30_000);
+
+  test("persisted archivedQueueIds prevents stale idle and Stop-held replay after failed SQLite clear across restart while preserving post-archive sends and alp.db recreation", async () => {
+    const alpHomeRoot = await mkdtemp(path.join(os.tmpdir(), "alp-archive-ids-restart-"));
+    let idleTargetId = "";
+    let heldTargetId = "";
+    let otherTargetId = "";
+    let senderId = "";
+    let preIdleId = "";
+    let preHeldId = "";
+    let postArchiveId = "";
+    let unrelatedId = "";
+    let alpHome = "";
+
+    const first = await openQueuedDaemon({
+      alpHomeRoot,
+      cleanup: false,
+      holdPromptPredicate: (text) => text.includes("HOLD_TURN"),
+    });
+    try {
+      alpHome = first.alpHome;
+      const cwd = first.workDir;
+      const createCodex = (title: string) =>
+        first.daemon.agentManager.createAgent({ provider: "codex", cwd, title }, undefined, {
+          workspaceId: undefined,
+        });
+      const [sender, idleTarget, heldTarget, otherTarget] = await Promise.all([
+        createCodex("Caller S"),
+        createCodex("Idle Archived T"),
+        createCodex("Held Archived T"),
+        createCodex("Other Active T"),
+      ]);
+      senderId = sender.id;
+      idleTargetId = idleTarget.id;
+      heldTargetId = heldTarget.id;
+      otherTargetId = otherTarget.id;
+
+      await first.wsClient.sendAgentMessage(heldTargetId, "HOLD_TURN held target");
+      await expect
+        .poll(() => first.daemon.agentManager.getAgent(heldTargetId)?.lifecycle)
+        .toBe("running");
+      await first.wsClient.sendAgentMessage(otherTargetId, "HOLD_TURN other target");
+      await expect
+        .poll(() => first.daemon.agentManager.getAgent(otherTargetId)?.lifecycle)
+        .toBe("running");
+
+      const senderMcp = await first.connectAgentMcp(senderId);
+
+      // Fault real SQLite DELETE on agent_message_queue_items for idleTarget and heldTarget.
+      const faultDb = openDaemonDatabase({
+        path: path.join(alpHome, "alp.db"),
+        modules: [agentMessageQueueSchema],
+        logger: pino({ level: "silent" }),
+      });
+      try {
+        faultDb.write((sql) => {
+          sql.exec(
+            `CREATE TRIGGER block_archive_clear BEFORE DELETE ON agent_message_queue_items
+             WHEN OLD.recipient_id IN ('${idleTargetId}', '${heldTargetId}')
+             BEGIN SELECT RAISE(ABORT, 'SQLITE_BUSY_TEST'); END;`,
+          );
+        });
+      } finally {
+        faultDb.close();
+      }
+
+      // Archive idleTarget immediately inside the 2 s quiet window; archive heldTarget after Stop-hold.
+      preIdleId = await first.queuePrompt(senderMcp, idleTargetId, "STALE_PRE_IDLE");
+      await first.wsClient.archiveAgent(idleTargetId);
+
+      preHeldId = await first.queuePrompt(senderMcp, heldTargetId, "STALE_PRE_HELD");
+      await first.wsClient.cancelAgent(heldTargetId);
+      await first.wsClient.archiveAgent(heldTargetId);
+
+      // Both live closed notifications settle and clear finish-subscriptions.json despite SQLite fault.
+      await expect
+        .poll(() => extractNotifications(first.prompts).length, { timeout: 10_000 })
+        .toBe(2);
+      expect(extractNotifications(first.prompts).every((n) => n.source?.event === "closed")).toBe(
+        true,
+      );
+      await expect.poll(() => readStoredMessageIds(alpHome)).toEqual([]);
+
+      // AgentManager persisted archivedQueueIds on both records despite the SQLite clear failure.
+      expect((await first.daemon.agentStorage.get(idleTargetId))?.archivedQueueIds).toEqual([
+        preIdleId,
+      ]);
+      expect((await first.daemon.agentStorage.get(heldTargetId))?.archivedQueueIds).toEqual([
+        preHeldId,
+      ]);
+
+      // Queue an unrelated Stop-held message on otherTarget first, then an intentionally new
+      // post-archive send to idleTarget right before shutdown so it stays queued across restart.
+      unrelatedId = await first.queuePrompt(senderMcp, otherTargetId, "UNRELATED_ACTIVE_MSG");
+      await first.wsClient.cancelAgent(otherTargetId);
+      postArchiveId = await first.queuePrompt(
+        senderMcp,
+        idleTargetId,
+        "INTENTIONAL_POST_ARCHIVE",
+        false,
+      );
+    } finally {
+      await first.stop();
+    }
+
+    // Remove the fault trigger before restart (simulating transient SQLite failure now recovered).
+    const clearTriggerDb = openDaemonDatabase({
+      path: path.join(alpHome, "alp.db"),
+      modules: [agentMessageQueueSchema],
+      logger: pino({ level: "silent" }),
+    });
+    try {
+      const remainingBeforeRestart = clearTriggerDb.read((sql) =>
+        sql.all<{ recipient_id: string; id_json: string }>(
+          "SELECT recipient_id, id_json FROM agent_message_queue_items WHERE recipient_id IN (?, ?) ORDER BY seq ASC",
+          idleTargetId,
+          heldTargetId,
+        ),
+      );
+      expect(remainingBeforeRestart.map((row) => JSON.parse(row.id_json))).toEqual(
+        expect.arrayContaining([preIdleId, preHeldId]),
+      );
+      clearTriggerDb.write((sql) => sql.exec("DROP TRIGGER IF EXISTS block_archive_clear;"));
+    } finally {
+      clearTriggerDb.close();
+    }
+
+    // Restart 1: stale pre-archive idle + held rows are purged; post-archive and unrelated survive.
+    const second = await openQueuedDaemon({
+      alpHomeRoot,
+      cleanup: false,
+      holdPromptPredicate: (text) => text.includes("HOLD_TURN"),
+    });
+    try {
+      await expect.poll(() => hasPrompt(second.prompts, "INTENTIONAL_POST_ARCHIVE")).toBe(true);
+      expect(hasPrompt(second.prompts, "STALE_PRE_IDLE")).toBe(false);
+      expect(hasPrompt(second.prompts, "STALE_PRE_HELD")).toBe(false);
+
+      // Startup self-cleaned archivedQueueIds once SQLite purge succeeded.
+      expect(
+        (await second.daemon.agentStorage.get(idleTargetId))?.archivedQueueIds,
+      ).toBeUndefined();
+      expect(
+        (await second.daemon.agentStorage.get(heldTargetId))?.archivedQueueIds,
+      ).toBeUndefined();
+
+      // Reopen heldTarget with fresh work: stale Stop-held row must not replay.
+      await second.wsClient.sendAgentMessage(heldTargetId, "FRESH_REOPEN_AFTER_FAULT");
+      await expect.poll(() => hasPrompt(second.prompts, "FRESH_REOPEN_AFTER_FAULT")).toBe(true);
+      await expect
+        .poll(() => second.daemon.agentManager.getAgent(heldTargetId)?.lifecycle)
+        .toBe("idle");
+      expect(hasPrompt(second.prompts, "STALE_PRE_HELD")).toBe(false);
+
+      // Unrelated queue on otherTarget stayed intact; zero duplicate closure notices fired.
+      expect(await second.wsClient.listAgentQueue(otherTargetId)).toMatchObject({
+        held: true,
+        items: [{ id: unrelatedId }],
+      });
+      expect(extractNotifications(second.prompts)).toEqual([]);
+      expect(postArchiveId).toBeTruthy();
+    } finally {
+      await second.stop();
+    }
+
+    // Simulate recreating alp.db while agent JSON survives (even with stale archivedQueueIds on disk):
+    // new work getting seq = 1 in the fresh DB must NOT be discarded on restart.
+    await rm(path.join(alpHome, "alp.db"), { force: true });
+    await rm(path.join(alpHome, "alp.db-wal"), { force: true });
+    await rm(path.join(alpHome, "alp.db-shm"), { force: true });
+
+    const third = await openQueuedDaemon({
+      alpHomeRoot,
+      cleanup: false,
+      holdPromptPredicate: (text) => text.includes("HOLD_TURN"),
+    });
+    try {
+      await third.daemon.agentStorage.setArchivedQueueIds(heldTargetId, [preHeldId]);
+      await third.wsClient.sendAgentMessage(senderId, "wake caller after db recreate");
+      await expect.poll(() => third.daemon.agentManager.getAgent(senderId)?.lifecycle).toBe("idle");
+      await third.wsClient.sendAgentMessage(heldTargetId, "HOLD_TURN before db recreate restart");
+      await expect
+        .poll(() => third.daemon.agentManager.getAgent(heldTargetId)?.lifecycle)
+        .toBe("running");
+      const senderMcp3 = await third.connectAgentMcp(senderId);
+      await third.queuePrompt(senderMcp3, heldTargetId, "FRESH_AFTER_DB_RECREATE", false);
+    } finally {
+      await third.stop();
+    }
+
+    const fourth = await openQueuedDaemon({ alpHomeRoot, cleanup: true });
+    try {
+      await expect.poll(() => hasPrompt(fourth.prompts, "FRESH_AFTER_DB_RECREATE")).toBe(true);
+      expect(hasPrompt(fourth.prompts, "STALE_PRE_HELD")).toBe(false);
+    } finally {
+      await fourth.stop();
+    }
+  }, 45_000);
 });

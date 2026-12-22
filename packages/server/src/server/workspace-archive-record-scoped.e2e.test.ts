@@ -341,7 +341,7 @@ test("changing a worktree base refreshes its diff and persists across restart", 
   const alpHomeRoot = path.dirname(previous.daemon.alpHome);
   await previous.client.close();
   await previous.daemon.daemon.stop();
-  tempRoots.push(previous.daemon.staticDir);
+  tempRoots.push(previous.daemon.workDir);
   ctx = await createDaemonTestContext({ alpHomeRoot });
   expect((await ctx.client.getCheckoutStatus(cwd)).baseRefExact).toBe("refs/heads/release");
 }, 30_000);

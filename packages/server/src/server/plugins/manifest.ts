@@ -35,10 +35,11 @@ const PluginManifestSchema = z.object({
     "Expected a relative path to a PNG",
   ).optional(),
   media: z.array(z.union([PluginAssetPathSchema, z.url({ protocol: /^https$/ })])).optional(),
-  // A misspelled requirement must not silently disable compatibility checks.
-  requirements: PluginRequirementsSchema.strict().optional(),
+  requirements: PluginRequirementsSchema.strip().optional(),
   build: z.array(PluginBuildCommandSchema).min(1).optional(),
 });
+
+const KNOWN_REQUIREMENT_KEYS = new Set(Object.keys(PluginRequirementsSchema.shape));
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 
@@ -58,7 +59,22 @@ async function findManifestPath(directory: string): Promise<string> {
 
 export async function readPluginManifest(directory: string): Promise<PluginManifest> {
   const manifestPath = await findManifestPath(directory);
-  const manifest = PluginManifestSchema.parse(JSON.parse(await readFile(manifestPath, "utf8")));
+  const raw: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+  const rawRequirements =
+    typeof raw === "object" && raw !== null ? Reflect.get(raw, "requirements") : undefined;
+  if (
+    typeof rawRequirements === "object" &&
+    rawRequirements !== null &&
+    !Array.isArray(rawRequirements)
+  ) {
+    const unknown = Object.keys(rawRequirements).filter((key) => !KNOWN_REQUIREMENT_KEYS.has(key));
+    if (unknown.length > 0) {
+      console.warn(
+        `[Plugins] Manifest ${manifestPath} ignored unknown requirements keys: ${unknown.join(", ")}`,
+      );
+    }
+  }
+  const manifest = PluginManifestSchema.parse(raw);
   validatePluginRequirements(manifest.requirements);
   return manifest;
 }

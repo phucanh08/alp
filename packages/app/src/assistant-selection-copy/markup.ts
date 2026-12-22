@@ -4,6 +4,8 @@ export const MARKDOWN_COPY_LIST_MARKER_ATTRIBUTE = "data-alp-markdown-list-marke
 export const MARKDOWN_COPY_UNWRAP_ATTRIBUTE = "data-alp-markdown-unwrap";
 /** A link Alp recognized in the reply text, as opposed to one the Markdown wrote. */
 export const MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE = "data-alp-markdown-recognized-link";
+/** Preserves a link's Markdown title for selection copy while omitting native `title` tooltips. */
+export const MARKDOWN_COPY_LINK_TITLE_ATTRIBUTE = "data-alp-markdown-link-title";
 export const MARKDOWN_COPY_LIST_START_ATTRIBUTE = "data-alp-markdown-list-start";
 export const MARKDOWN_COPY_LANGUAGE_ATTRIBUTE = "data-alp-markdown-language";
 export const MARKDOWN_COPY_FENCE_SOURCE_ATTRIBUTE = "data-alp-markdown-fence-source";

@@ -19,7 +19,7 @@ const daemon = await createTestAlpDaemon({
   ...(alpHomeRoot
     ? {
         alpHomeRoot,
-        staticDir: path.join(alpHomeRoot, "static"),
+        workDir: path.join(alpHomeRoot, "static"),
         // The caller removes the home so a replacement daemon keeps the same serverId.
         cleanup: false,
       }

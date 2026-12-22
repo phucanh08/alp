@@ -75,7 +75,7 @@ import {
 } from "./agent-sdk-types.js";
 import { buildArchivedAgentRecord, type ArchivedStoredAgentRecord } from "./agent-archive.js";
 import type { JsonValue, ProviderOptions, UploadedImage } from "@alp/protocol/agent-types";
-import { toStoredAgentRecord } from "./agent-projections.js";
+import { sessionCanSteer, toStoredAgentRecord } from "./agent-projections.js";
 import { sanitizeAgentMetrics, withModelMetric } from "./agent-metrics.js";
 import {
   applyProviderOptionsPatch,
@@ -194,6 +194,7 @@ const STORED_AGENT_CAPABILITIES: AgentCapabilityFlags = {
   supportsRewindConversation: false,
   supportsRewindFiles: false,
   supportsRewindBoth: false,
+  supportsActiveTurnSteering: false,
 };
 
 type TimeoutResult = "completed" | "timed_out";
@@ -540,6 +541,15 @@ export interface AwaitedAgents {
 }
 
 export type AgentArchivedCallback = (agentId: string) => Promise<void> | void;
+
+export interface ArchivedQueueBoundary {
+  /** Message IDs currently queued or awaiting startup purge for `agentId`. */
+  pendingIds(agentId: string): readonly string[];
+  /** Clears the recipient's durable queue on archive and reports whether storage succeeded. */
+  clearArchived(
+    agentId: string,
+  ): Promise<{ cleared: true } | { cleared: false; unclearedIds: readonly string[] }>;
+}
 
 interface LifecycleMutationTail {
   settled: Promise<void>;
@@ -1321,13 +1331,28 @@ function extractSwitchSourceFromStored(storedRecord: StoredAgentRecord) {
   };
 }
 
+const PROVIDER_AVAILABILITY_TTL_MS = 60_000;
+const PROVIDER_AVAILABILITY_ERROR_TTL_MS = 10_000;
+
 export class AgentManager {
   private readonly pluginLifecycle: PluginLifecycle | undefined;
   private readonly retiredInternalAgents = new Map<
     string,
     RetiredInternalAgent & { expiresAt: number }
   >();
+  private readonly sessionStoreProviders = new Map<AgentProvider, readonly AgentProvider[]>();
   private readonly clients = new Map<AgentProvider, AgentClient>();
+  private readonly providerAvailabilityCache = new Map<
+    AgentProvider,
+    { result: ProviderAvailability; expiresAtMs: number }
+  >();
+  private readonly providerAvailabilityInFlight = new Map<
+    AgentProvider,
+    { generation: number; promise: Promise<ProviderAvailability> }
+  >();
+  private readonly providerAvailabilityGeneration = new Map<AgentProvider, number>();
+  private readonly draftCommandsInFlight = new Map<string, Promise<AgentSlashCommand[]>>();
+  private readonly draftControlsInFlight = new Map<string, Promise<AgentDraftControls>>();
   private readonly providerEnabled = new Map<AgentProvider, boolean>();
   private readonly providerDefinitions = new Map<AgentProvider, ProviderEnabledFlag>();
   private readonly agents = new Map<string, LiveManagedAgent>();
@@ -1405,6 +1430,7 @@ export class AgentManager {
   private permissionAutoApprover:
     | ((agent: ManagedAgent, request: AgentPermissionRequest) => Promise<boolean>)
     | null = null;
+  private archivedQueueBoundary?: ArchivedQueueBoundary;
   private onWorkspaceStateMayHaveChanged?: (params: { cwd: string }) => void;
   private logger: Logger;
   private readonly rescueTimeouts: Required<AgentManagerRescueTimeouts>;
@@ -1464,6 +1490,34 @@ export class AgentManager {
 
   registerClient(provider: AgentProvider, client: AgentClient): void {
     this.clients.set(provider, client);
+    this.invalidateProviderAvailability(provider);
+  }
+
+  invalidateProviderAvailability(provider?: AgentProvider): void {
+    if (provider !== undefined) {
+      this.providerAvailabilityGeneration.set(
+        provider,
+        (this.providerAvailabilityGeneration.get(provider) ?? 0) + 1,
+      );
+      this.providerAvailabilityCache.delete(provider);
+      this.providerAvailabilityInFlight.delete(provider);
+      return;
+    }
+
+    const keys = new Set<AgentProvider>([
+      ...this.clients.keys(),
+      ...this.providerAvailabilityCache.keys(),
+      ...this.providerAvailabilityInFlight.keys(),
+      ...this.providerAvailabilityGeneration.keys(),
+    ]);
+    for (const key of keys) {
+      this.providerAvailabilityGeneration.set(
+        key,
+        (this.providerAvailabilityGeneration.get(key) ?? 0) + 1,
+      );
+    }
+    this.providerAvailabilityCache.clear();
+    this.providerAvailabilityInFlight.clear();
   }
 
   updateProviderRegistry(input: {
@@ -1481,11 +1535,24 @@ export class AgentManager {
     }
 
     this.clients.clear();
+    this.sessionStoreProviders.clear();
+    const stores = new Map<string, AgentProvider[]>();
     for (const [provider, client] of Object.entries(input.clients)) {
       if (client) {
         this.clients.set(provider, client);
+        const key = client.nativeSessionStoreKey?.();
+        if (!key) continue;
+        const group = stores.get(key) ?? [];
+        group.push(provider);
+        stores.set(key, group);
       }
     }
+    for (const group of stores.values()) {
+      // The first id represents this store for import filtering and serialization.
+      group.sort();
+      for (const provider of group) this.sessionStoreProviders.set(provider, group);
+    }
+    this.invalidateProviderAvailability();
 
     for (const provider of input.retiredProviders ?? []) {
       for (const agent of this.agents.values()) {
@@ -1498,6 +1565,10 @@ export class AgentManager {
         });
       }
     }
+  }
+
+  getSessionStoreProviders(provider: AgentProvider): readonly AgentProvider[] {
+    return this.sessionStoreProviders.get(provider) ?? [provider];
   }
 
   getRegisteredProviderIds(): AgentProvider[] {
@@ -1520,6 +1591,22 @@ export class AgentManager {
 
   setAgentArchivedCallback(callback: AgentArchivedCallback): void {
     this.onAgentArchived = callback;
+  }
+
+  setArchivedQueueBoundary(boundary: ArchivedQueueBoundary): void {
+    this.archivedQueueBoundary = boundary;
+  }
+
+  /** Removes archived queue IDs whose durable queue rows were confirmed purged at startup. */
+  async removeArchivedQueueIds(agentId: string, ids: readonly string[]): Promise<void> {
+    if (!this.registry || !ids.length) return;
+    try {
+      await this.runLifecycleMutation(agentId, () =>
+        this.registry!.setArchivedQueueIds(agentId, ids, { mode: "remove" }),
+      );
+    } catch (error) {
+      this.logger.warn({ err: error, agentId }, "Could not remove purged archived queue ids");
+    }
   }
 
   setMcpBaseUrl(url: string | null): void {
@@ -1768,7 +1855,7 @@ export class AgentManager {
    * steerActiveTurn. A provider can still refuse one steer; the prompt then replaces the turn.
    */
   canSteer(agentId: string): boolean {
-    return Boolean(this.agents.get(agentId)?.session?.steerActiveTurn);
+    return sessionCanSteer(this.agents.get(agentId)?.session);
   }
 
   private reserveProviderSwitch(
@@ -2017,13 +2104,20 @@ export class AgentManager {
     return true;
   }
 
-  async listProviderAvailability(): Promise<ProviderAvailability[]> {
+  async listProviderAvailability(options?: {
+    forceRefresh?: boolean;
+  }): Promise<ProviderAvailability[]> {
     return Promise.all(
-      Array.from(this.clients.keys()).map((provider) => this.getProviderAvailability(provider)),
+      Array.from(this.clients.keys()).map((provider) =>
+        this.getProviderAvailability(provider, options),
+      ),
     );
   }
 
-  async getProviderAvailability(provider: AgentProvider): Promise<ProviderAvailability> {
+  async getProviderAvailability(
+    provider: AgentProvider,
+    options?: { forceRefresh?: boolean },
+  ): Promise<ProviderAvailability> {
     const client = this.clients.get(provider);
     if (!client) {
       return {
@@ -2033,22 +2127,83 @@ export class AgentManager {
       };
     }
 
-    try {
-      const available = await client.isAvailable();
-      return {
-        provider,
-        available,
-        error: null,
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn({ err: error, provider }, "Failed to check provider availability");
-      return {
-        provider,
-        available: false,
-        error: message,
-      };
+    const forceRefresh = options?.forceRefresh === true;
+    if (!forceRefresh) {
+      const cached = this.providerAvailabilityCache.get(provider);
+      if (cached && Date.now() < cached.expiresAtMs) {
+        return cached.result;
+      }
+      const inFlight = this.providerAvailabilityInFlight.get(provider);
+      if (inFlight) {
+        return inFlight.promise;
+      }
+    } else {
+      this.invalidateProviderAvailability(provider);
     }
+
+    const generation = this.providerAvailabilityGeneration.get(provider) ?? 0;
+    const probe = (async (): Promise<ProviderAvailability> => {
+      let result: ProviderAvailability;
+      let ttlMs = PROVIDER_AVAILABILITY_TTL_MS;
+      try {
+        const available = await client.isAvailable();
+        result = {
+          provider,
+          available,
+          error: null,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn({ err: error, provider }, "Failed to check provider availability");
+        result = {
+          provider,
+          available: false,
+          error: message,
+        };
+        ttlMs = PROVIDER_AVAILABILITY_ERROR_TTL_MS;
+      }
+      if ((this.providerAvailabilityGeneration.get(provider) ?? 0) === generation) {
+        this.providerAvailabilityCache.set(provider, {
+          result,
+          expiresAtMs: Date.now() + ttlMs,
+        });
+      }
+      return result;
+    })().finally(() => {
+      const current = this.providerAvailabilityInFlight.get(provider);
+      if (current && current.generation === generation && current.promise === probe) {
+        this.providerAvailabilityInFlight.delete(provider);
+      }
+    });
+
+    this.providerAvailabilityInFlight.set(provider, { generation, promise: probe });
+    return probe;
+  }
+
+  private async requireProviderAvailableForSession(
+    provider: AgentProvider,
+    options?: { recheckIfUnavailable?: boolean },
+  ): Promise<void> {
+    let availability = await this.getProviderAvailability(provider);
+    if (!availability.available && options?.recheckIfUnavailable) {
+      availability = await this.getProviderAvailability(provider, { forceRefresh: true });
+    }
+    if (!availability.available) {
+      throw new Error(
+        `Provider '${provider}' is not available. Please ensure the CLI is installed.`,
+      );
+    }
+  }
+
+  private draftRequestKey(config: AgentSessionConfig): string {
+    return JSON.stringify([
+      config.provider,
+      config.cwd,
+      config.model ?? null,
+      config.modeId ?? null,
+      config.thinkingOptionId ?? null,
+      config.providerOptions ?? null,
+    ]);
   }
 
   async listDraftCommands(config: AgentSessionConfig): Promise<AgentSlashCommand[]> {
@@ -2057,35 +2212,45 @@ export class AgentManager {
     if (!normalizedConfig.model) {
       return [];
     }
-    const available = await client.isAvailable();
-    if (!available) {
-      throw new Error(
-        `Provider '${normalizedConfig.provider}' is not available. Please ensure the CLI is installed.`,
-      );
+    await this.requireProviderAvailableForSession(normalizedConfig.provider);
+
+    const requestKey = this.draftRequestKey(normalizedConfig);
+    const existing = this.draftCommandsInFlight.get(requestKey);
+    if (existing) {
+      return existing;
     }
 
-    if (client.listCommands) {
-      return await client.listCommands(normalizedConfig);
-    }
-
-    const session = await client.createSession(normalizedConfig);
-    try {
-      if (!session.listCommands) {
-        throw new Error(
-          `Provider '${normalizedConfig.provider}' does not support listing commands`,
-        );
+    const pending = (async (): Promise<AgentSlashCommand[]> => {
+      if (client.listCommands) {
+        return await client.listCommands(normalizedConfig);
       }
-      return await session.listCommands();
-    } finally {
+
+      const session = await client.createSession(normalizedConfig);
       try {
-        await session.close();
-      } catch (error) {
-        this.logger.warn(
-          { err: error, provider: normalizedConfig.provider },
-          "Failed to close draft command listing session",
-        );
+        if (!session.listCommands) {
+          throw new Error(
+            `Provider '${normalizedConfig.provider}' does not support listing commands`,
+          );
+        }
+        return await session.listCommands();
+      } finally {
+        try {
+          await session.close();
+        } catch (error) {
+          this.logger.warn(
+            { err: error, provider: normalizedConfig.provider },
+            "Failed to close draft command listing session",
+          );
+        }
       }
-    }
+    })().finally(() => {
+      if (this.draftCommandsInFlight.get(requestKey) === pending) {
+        this.draftCommandsInFlight.delete(requestKey);
+      }
+    });
+
+    this.draftCommandsInFlight.set(requestKey, pending);
+    return pending;
   }
 
   async listDraftControls(config: AgentSessionConfig): Promise<AgentDraftControls> {
@@ -2098,35 +2263,45 @@ export class AgentManager {
     if (!normalizedConfig.model && !client.listControls) {
       return { controls: [], options };
     }
-    const available = await client.isAvailable();
-    if (!available) {
-      throw new Error(
-        `Provider '${normalizedConfig.provider}' is not available. Please ensure the CLI is installed.`,
-      );
+    await this.requireProviderAvailableForSession(normalizedConfig.provider);
+
+    const requestKey = this.draftRequestKey(normalizedConfig);
+    const existing = this.draftControlsInFlight.get(requestKey);
+    if (existing) {
+      return existing;
     }
 
-    if (client.listControls) {
-      return await client.listControls(normalizedConfig);
-    }
-
-    const session = await client.createSession(normalizedConfig);
-    try {
-      // The options a session opens with, as create would report them, so the controls'
-      // selection matches what the first turn runs with.
-      return {
-        controls: session.controls ?? [],
-        options: this.openedEffectiveOptions({ session, launchedOptions: options }),
-      };
-    } finally {
-      try {
-        await session.close();
-      } catch (error) {
-        this.logger.warn(
-          { err: error, provider: normalizedConfig.provider },
-          "Failed to close draft feature listing session",
-        );
+    const pending = (async (): Promise<AgentDraftControls> => {
+      if (client.listControls) {
+        return await client.listControls(normalizedConfig);
       }
-    }
+
+      const session = await client.createSession(normalizedConfig);
+      try {
+        // The options a session opens with, as create would report them, so the controls'
+        // selection matches what the first turn runs with.
+        return {
+          controls: session.controls ?? [],
+          options: this.openedEffectiveOptions({ session, launchedOptions: options }),
+        };
+      } finally {
+        try {
+          await session.close();
+        } catch (error) {
+          this.logger.warn(
+            { err: error, provider: normalizedConfig.provider },
+            "Failed to close draft feature listing session",
+          );
+        }
+      }
+    })().finally(() => {
+      if (this.draftControlsInFlight.get(requestKey) === pending) {
+        this.draftControlsInFlight.delete(requestKey);
+      }
+    });
+
+    this.draftControlsInFlight.set(requestKey, pending);
+    return pending;
   }
 
   usageSession(id: string) {
@@ -2437,20 +2612,18 @@ export class AgentManager {
     config = await this.withInheritedToolPolicy(config, options.labels);
     if (history === "keep") this.discardRuntimeState(resolvedAgentId);
     else await this.deleteAgentState(resolvedAgentId);
-    const { storedConfig, launchConfig, alpToolPolicy } = await this.prepareSessionConfig(
-      config,
-      resolvedAgentId,
-      { env: options?.env },
-    );
+    const { storedConfig, launchConfig, alpToolPolicy } = await this.prepareSessionConfig(config, {
+      env: options?.env,
+    });
     this.requireEnabledProvider(storedConfig.provider);
     const client = await this.requireAvailableClient({
       provider: storedConfig.provider,
     });
     this.alpToolPolicies.set(resolvedAgentId, alpToolPolicy);
-    const launchContext = await this.buildLaunchContext(
+    const { launchContext, alpToolsDelivery } = await this.buildLaunchContext(
       resolvedAgentId,
       client,
-      storedConfig.cwd,
+      storedConfig,
       alpToolPolicy,
       options?.env,
       {
@@ -2461,12 +2634,15 @@ export class AgentManager {
         background: options.background,
         labels: options.labels ?? {},
         metadata: options.metadata ?? {},
-        providerOptions: storedConfig.providerOptions,
         approveProjectResources: options.approveProjectResources === true,
         internal: storedConfig.internal === true,
       },
     );
-    const providerLaunchConfig = this.resolveProviderLaunchConfig(launchConfig, launchContext);
+    const providerLaunchConfig = this.resolveProviderLaunchConfig(
+      launchConfig,
+      launchContext,
+      alpToolsDelivery,
+    );
     const createOptions = this.buildCreateSessionOptions(options);
     const launchedOptions = this.launchOptionsFor({ client, own: storedConfig.providerOptions });
     const session = await client.createSession(providerLaunchConfig, launchContext, createOptions);
@@ -2566,21 +2742,17 @@ export class AgentManager {
     const workspaceId = resolveResumeWorkspaceId({ options, record });
     const { storedConfig, launchConfig, alpToolPolicy } = await this.prepareSessionConfig(
       mergedConfig,
-      resolvedAgentId,
       { purpose, env: launchEnv },
     );
     const client = this.requireClient(handle.provider);
-    const available = await client.isAvailable();
-    if (!available) {
-      throw new Error(
-        `Provider '${handle.provider}' is not available. Please ensure the CLI is installed.`,
-      );
-    }
+    await this.requireProviderAvailableForSession(handle.provider, {
+      recheckIfUnavailable: true,
+    });
     this.alpToolPolicies.set(resolvedAgentId, alpToolPolicy);
-    const launchContext = await this.buildLaunchContext(
+    const { launchContext, alpToolsDelivery } = await this.buildLaunchContext(
       resolvedAgentId,
       client,
-      storedConfig.cwd,
+      storedConfig,
       alpToolPolicy,
       launchEnv,
       {
@@ -2590,12 +2762,15 @@ export class AgentManager {
         title: record?.title ?? mergedConfig.title ?? null,
         background: options?.background,
         ...agentEntityData(record ?? options),
-        providerOptions: storedConfig.providerOptions,
         approveProjectResources: options?.approveProjectResources === true,
-        internal: (record ?? options)?.internal,
+        internal: isInternalResume(storedConfig, record, options),
       },
     );
-    const providerLaunchConfig = this.resolveProviderLaunchConfig(launchConfig, launchContext);
+    const providerLaunchConfig = this.resolveProviderLaunchConfig(
+      launchConfig,
+      launchContext,
+      alpToolsDelivery,
+    );
     const launchedOptions = this.launchOptionsFor({ client, own: storedConfig.providerOptions });
     const session = await client.resumeSession(
       handle,
@@ -2668,14 +2843,13 @@ export class AgentManager {
         provider: input.provider,
         cwd: input.cwd,
       },
-      resolvedAgentId,
       { resolveDefaultModel: false },
     );
     this.alpToolPolicies.set(resolvedAgentId, alpToolPolicy);
-    const launchContext = await this.buildLaunchContext(
+    const { launchContext, alpToolsDelivery } = await this.buildLaunchContext(
       resolvedAgentId,
       client,
-      storedConfig.cwd,
+      storedConfig,
       alpToolPolicy,
       undefined,
       {
@@ -2683,11 +2857,14 @@ export class AgentManager {
         purpose: "interactive",
         workspaceId: input.workspaceId,
         labels: input.labels ?? {},
-        providerOptions: storedConfig.providerOptions,
         approveProjectResources: true,
       },
     );
-    const providerLaunchConfig = this.resolveProviderLaunchConfig(launchConfig, launchContext);
+    const providerLaunchConfig = this.resolveProviderLaunchConfig(
+      launchConfig,
+      launchContext,
+      alpToolsDelivery,
+    );
     const launchedOptions = this.launchOptionsFor({ client, own: storedConfig.providerOptions });
     const imported = await client.importSession(
       {
@@ -3153,7 +3330,6 @@ export class AgentManager {
     const previousAlpToolPolicy = this.alpToolPolicies.get(agentId);
     const { storedConfig, launchConfig, alpToolPolicy } = await this.prepareSessionConfig(
       targetConfig,
-      agentId,
       { env: source.launchEnv },
     );
 
@@ -3166,10 +3342,10 @@ export class AgentManager {
 
     try {
       this.alpToolPolicies.set(agentId, alpToolPolicy);
-      const launchContext = await this.buildLaunchContext(
+      const { launchContext, alpToolsDelivery } = await this.buildLaunchContext(
         agentId,
         targetClient,
-        storedConfig.cwd,
+        storedConfig,
         alpToolPolicy,
         source.launchEnv,
         {
@@ -3180,12 +3356,15 @@ export class AgentManager {
           background: source.background,
           labels: source.labels,
           metadata: source.metadata,
-          providerOptions: storedConfig.providerOptions,
           approveProjectResources: true,
-          internal: source.internal,
+          internal: source.internal === true,
         },
       );
-      const providerLaunchConfig = this.resolveProviderLaunchConfig(launchConfig, launchContext);
+      const providerLaunchConfig = this.resolveProviderLaunchConfig(
+        launchConfig,
+        launchContext,
+        alpToolsDelivery,
+      );
       const launchedOptions = this.launchOptionsFor({
         client: targetClient,
         own: storedConfig.providerOptions,
@@ -3390,15 +3569,14 @@ export class AgentManager {
     } as AgentSessionConfig;
     const { storedConfig, launchConfig, alpToolPolicy } = await this.prepareSessionConfig(
       refreshConfig,
-      agentId,
       { env: existing.launchEnv },
     );
     const hadPreviousAlpToolPolicy = this.alpToolPolicies.has(agentId);
     const previousAlpToolPolicy = this.alpToolPolicies.get(agentId);
-    const launchContext = await this.buildLaunchContext(
+    const { launchContext, alpToolsDelivery } = await this.buildLaunchContext(
       agentId,
       client,
-      storedConfig.cwd,
+      storedConfig,
       alpToolPolicy,
       existing.launchEnv,
       {
@@ -3409,7 +3587,6 @@ export class AgentManager {
         background: existing.background,
         labels: existing.labels,
         metadata: existing.metadata,
-        providerOptions: storedConfig.providerOptions,
         approveProjectResources: !existing.internal,
         internal: existing.internal === true,
       },
@@ -3418,6 +3595,7 @@ export class AgentManager {
       existing,
       launchConfig,
       launchContext,
+      alpToolsDelivery,
       options,
     );
 
@@ -3550,9 +3728,14 @@ export class AgentManager {
     existing: ActiveManagedAgent,
     launchConfig: AgentSessionConfig,
     launchContext: AgentLaunchContext,
+    alpToolsDelivery: AlpToolsDelivery,
     options?: { requireVoiceSpeak?: boolean },
   ): AgentSessionConfig {
-    const providerLaunchConfig = this.resolveProviderLaunchConfig(launchConfig, launchContext);
+    const providerLaunchConfig = this.resolveProviderLaunchConfig(
+      launchConfig,
+      launchContext,
+      alpToolsDelivery,
+    );
     const mcpServers = stripInternalAlpMcpServer(providerLaunchConfig).mcpServers ?? {};
     if (
       Object.keys(mcpServers).length > 0 &&
@@ -3704,7 +3887,7 @@ export class AgentManager {
 
   private runtimeHasNoPendingWork(agent: LiveManagedAgent): boolean {
     return (
-      agent.lifecycle === "idle" &&
+      (agent.lifecycle === "idle" || agent.lifecycle === "error") &&
       !agent.internal &&
       agent.activeForegroundTurnId === null &&
       !this.runs.hasRun(agent.id) &&
@@ -4005,7 +4188,11 @@ export class AgentManager {
     record: StoredAgentRecord,
     options: { archivedAt: string; updatedAt: string },
   ): Promise<ArchivedStoredAgentRecord> {
-    const archivedRecord = buildArchivedAgentRecord(record, options);
+    const pendingIds = this.archivedQueueBoundary?.pendingIds(record.id);
+    const archivedRecord = buildArchivedAgentRecord(record, {
+      ...options,
+      ...(pendingIds?.length ? { archivedQueueIds: pendingIds } : {}),
+    });
     await this.requireRegistry().upsert(archivedRecord);
     if (!record.archivedAt && !record.internal) {
       this.pluginLifecycle?.emit("agent.archive.after", {
@@ -4017,6 +4204,29 @@ export class AgentManager {
   }
 
   private async fireAgentArchived(agentId: string): Promise<void> {
+    const boundary = this.archivedQueueBoundary;
+    if (boundary) {
+      let cleared = false;
+      let unclearedIds: readonly string[] = [];
+      try {
+        const result = await boundary.clearArchived(agentId);
+        cleared = result.cleared;
+        if (!result.cleared) unclearedIds = result.unclearedIds;
+      } catch (error) {
+        this.logger.warn({ err: error, agentId }, "Could not clear archived agent's queue");
+      }
+      if (this.registry) {
+        try {
+          if (cleared) {
+            await this.registry.setArchivedQueueIds(agentId, undefined);
+          } else if (unclearedIds.length) {
+            await this.registry.setArchivedQueueIds(agentId, unclearedIds, { mode: "merge" });
+          }
+        } catch (error) {
+          this.logger.warn({ err: error, agentId }, "Could not persist archived queue ids");
+        }
+      }
+    }
     const callback = this.onAgentArchived;
     if (!callback) {
       return;
@@ -4674,6 +4884,33 @@ export class AgentManager {
     await this.unarchiveSnapshot(matched.id);
   }
 
+  /**
+   * Replaces the prompt and tool policy kept for a closed agent, so its next open starts from them.
+   * A reload that fails after closing the old session leaves the agent closed with the config it had
+   * before the reload. A live agent is left alone: its config is the one its session runs with.
+   */
+  async rewriteClosedAgentConfig(options: {
+    agentId: string;
+    config: Pick<AgentSessionConfig, "systemPrompt" | "toolPolicy">;
+  }): Promise<void> {
+    const { agentId, config } = options;
+    await this.runLifecycleMutation(agentId, async () => {
+      if (this.agents.has(agentId)) return;
+      const registry = this.requireRegistry();
+      const record = await registry.get(agentId);
+      if (!record) return;
+      const { systemPrompt: _systemPrompt, toolPolicy: _toolPolicy, ...rest } = record.config ?? {};
+      await registry.upsert({
+        ...record,
+        config: {
+          ...rest,
+          ...(config.systemPrompt ? { systemPrompt: config.systemPrompt } : {}),
+          ...(config.toolPolicy ? { toolPolicy: structuredClone(config.toolPolicy) } : {}),
+        },
+      });
+    });
+  }
+
   async updateAgentMetadata(
     agentId: string,
     updates: {
@@ -4900,20 +5137,35 @@ export class AgentManager {
     agentId: string,
     item: AgentTimelineItem,
   ): Promise<{ seq: number; epoch: string; retirementCount: number }> {
-    const agent = this.requireAgent(agentId);
+    const id = validateAgentId(agentId, "appendTimelineItem");
+    return this.runLifecycleMutation(id, () => this.appendTimelineItemUnlocked(id, item));
+  }
+
+  private async appendTimelineItemUnlocked(agentId: string, item: AgentTimelineItem) {
+    const agent = this.agents.get(agentId);
+    const stored = !agent && item.type === "plugin" ? await this.registry?.get(agentId) : null;
+    const provider = agent?.provider ?? stored?.provider;
+    if (!provider || stored?.archivedAt || stored?.internal) {
+      throw new Error(`Unknown agent '${agentId}'`);
+    }
     item = limitAgentTimelineItemContent(item);
-    this.touchUpdatedAt(agent);
-    const event: AgentStreamEvent = { type: "timeline", item, provider: agent.provider };
+    if (agent) this.touchUpdatedAt(agent);
+    const event: AgentStreamEvent = { type: "timeline", item, provider };
     const result = await this.timeline.ingest(
       { agentId },
-      { item, provider: agent.provider },
+      { item, provider },
       { publish: (commit) => this.publishTimelineEvent(agentId, event, commit) },
     );
     if (result.kind === "dropped") {
       throw new Error("Timeline item belongs to a rewound turn");
     }
     this.reportUnpublished(agentId, result);
-    await this.persistSnapshot(agent);
+    if (agent) {
+      await this.persistSnapshot(agent);
+    } else if (stored) {
+      const updated = await this.writeStoredMetadata(agentId, {});
+      this.dispatchStoredAgentState(updated);
+    }
     return { seq: result.row.seq, epoch: result.epoch, retirementCount: result.retirementCount };
   }
 
@@ -7180,7 +7432,10 @@ export class AgentManager {
       owner: options?.owner,
       launchEnv: options?.launchEnv,
       session,
-      capabilities: session.capabilities,
+      capabilities: {
+        ...session.capabilities,
+        supportsActiveTurnSteering: sessionCanSteer(session),
+      },
       config,
       // What the session opened with. Provider defaults edited later reach it when it next opens.
       effectiveOptions,
@@ -8788,6 +9043,12 @@ export class AgentManager {
       return;
     }
 
+    // A handoff and the final reply can share one unread timestamp. Save the
+    // notification for the reply, without changing unread state or worker delivery.
+    if (reason === "finished" && (this.awaitedAgents?.awaitedCount(agent.id) ?? 0) > 0) {
+      return;
+    }
+
     this.onAgentAttention?.({
       agentId: agent.id,
       provider: agent.provider,
@@ -8994,7 +9255,6 @@ export class AgentManager {
 
   private async prepareSessionConfig(
     config: AgentSessionConfig,
-    agentId: string,
     options: NormalizeConfigOptions = {},
   ): Promise<PreparedSessionConfig> {
     const storedConfig = await this.normalizeConfig(stripInternalAlpMcpServer(config), {
@@ -9002,23 +9262,10 @@ export class AgentManager {
       purpose: options.purpose,
       resolveDefaultModel: options.resolveDefaultModel,
     });
-    const voiceActive = this.hasActiveVoiceTools(agentId);
     const alpToolPolicy = this.alpToolsEnabled
       ? this.resolveAlpToolPolicy(storedConfig.provider)
       : { enabled: false };
-    const generalEnabled = this.isGeneralAlpToolsEnabled(alpToolPolicy);
-    const shouldInjectMcp =
-      Boolean(this.mcpBaseUrl) &&
-      (generalEnabled || voiceActive) &&
-      !storedConfig.mcpServers?.[ALP_MCP_SERVER_NAME];
-    const mcpAuthToken = shouldInjectMcp ? this.mcpTokenRegistry.issue(agentId) : null;
-    const launchConfig = this.applyDaemonAppendSystemPrompt(
-      withRuntimeAlpMcpServer({
-        config: storedConfig,
-        mcpBaseUrl: shouldInjectMcp ? this.mcpBaseUrl : null,
-        mcpAuthToken,
-      }),
-    );
+    const launchConfig = this.applyDaemonAppendSystemPrompt(storedConfig);
     return { storedConfig, launchConfig, alpToolPolicy };
   }
 
@@ -9031,28 +9278,51 @@ export class AgentManager {
     alpToolPolicy: ProviderAlpToolsPolicy | undefined;
     voiceActive: boolean;
     purpose: PluginSessionOpenRequest["purpose"];
+    internal?: boolean;
+    hasCustomAlpMcpServer?: boolean;
   }): {
     isInteractive: boolean;
     generalEnabled: boolean;
     voiceActive: boolean;
-    useNativeTools: boolean;
+    delivery: AlpToolsDelivery;
     capabilities: PluginSessionOpenCapabilities;
   } {
-    const { clientCapabilities, alpToolPolicy, voiceActive, purpose } = options;
+    const {
+      clientCapabilities,
+      alpToolPolicy,
+      voiceActive,
+      purpose,
+      internal,
+      hasCustomAlpMcpServer,
+    } = options;
     const isInteractive = purpose === "interactive";
+    const isInternal = internal === true;
     const generalEnabled = this.isGeneralAlpToolsEnabled(alpToolPolicy);
     const supportsNativeTools = clientCapabilities.supportsNativeAlpTools === true;
-    const useNativeTools = (generalEnabled || voiceActive) && supportsNativeTools;
     const deliversViaNative = supportsNativeTools && this.alpToolCatalogFactory !== null;
     const deliversViaHttpMcp =
       supportsHttpMcpServers(clientCapabilities) && this.mcpBaseUrl !== null;
+    const wantsAlpTools =
+      !isInternal && hasCustomAlpMcpServer !== true && (generalEnabled || voiceActive);
+    let delivery: AlpToolsDelivery = "none";
+    if (wantsAlpTools) {
+      if (deliversViaNative) {
+        delivery = "native";
+      } else if (this.mcpBaseUrl !== null) {
+        delivery = "http";
+      }
+    }
     return {
       isInteractive,
       generalEnabled,
       voiceActive,
-      useNativeTools,
+      delivery,
       capabilities: {
-        tools: isInteractive && generalEnabled && (deliversViaNative || deliversViaHttpMcp),
+        tools:
+          isInteractive &&
+          !isInternal &&
+          generalEnabled &&
+          (deliversViaNative || deliversViaHttpMcp),
         disabledTools: Object.freeze([...(alpToolPolicy?.disabledTools ?? [])]),
         appendSystemPrompt:
           isInteractive && clientCapabilities.supportsAppendSystemPrompt !== false,
@@ -9105,7 +9375,7 @@ export class AgentManager {
   private async buildLaunchContext(
     agentId: string,
     client: AgentClient,
-    cwd: string,
+    storedConfig: AgentSessionConfig,
     alpToolPolicy: ProviderAlpToolsPolicy | undefined,
     env?: Record<string, string>,
     opening?: {
@@ -9116,11 +9386,11 @@ export class AgentManager {
       background?: boolean;
       labels?: Record<string, string>;
       metadata?: AgentMetadata;
-      providerOptions?: ProviderOptions;
       approveProjectResources?: boolean;
       internal?: boolean;
     },
-  ): Promise<AgentLaunchContext> {
+  ): Promise<{ launchContext: AgentLaunchContext; alpToolsDelivery: AlpToolsDelivery }> {
+    const { cwd } = storedConfig;
     let appendSystemPrompt: string[] | undefined;
     let mcpServers: AgentSessionConfig["mcpServers"];
     let mcpServerOwners: Record<string, string> | undefined;
@@ -9128,7 +9398,7 @@ export class AgentManager {
     const purpose = opening?.purpose ?? "interactive";
     const effectiveOptions = this.launchOptionsFor({
       client,
-      own: opening?.providerOptions,
+      own: storedConfig.providerOptions,
     });
     const clientCapabilities =
       client.resolveCapabilities?.(effectiveOptions) ?? client.capabilities;
@@ -9137,6 +9407,8 @@ export class AgentManager {
       alpToolPolicy,
       voiceActive: this.hasActiveVoiceTools(agentId),
       purpose,
+      internal: opening?.internal,
+      hasCustomAlpMcpServer: Boolean(storedConfig.mcpServers?.[ALP_MCP_SERVER_NAME]),
     });
     if (this.pluginSessions) {
       const request: SessionOpenWireRequest = {
@@ -9166,7 +9438,7 @@ export class AgentManager {
       if (wrap) await requireLaunchWrap(client);
     }
     appendSystemPrompt = await this.withNativeLaunchPrompts(appendSystemPrompt, opening);
-    const context: AgentLaunchContext = {
+    const launchContext: AgentLaunchContext = {
       agentId,
       wrap,
       ...pluginPromptContext(appendSystemPrompt),
@@ -9174,10 +9446,15 @@ export class AgentManager {
       mcpServerOwners,
       env: this.launchEnv({ base: env, agentId, cwd, opening, provider: client.provider }),
     };
-    await this.attachLaunchAlpTools({ context, agentId, alpToolPolicy, toolSupport });
-    attachBotToolPreapproval(context, opening?.metadata);
-    await this.attachProjectResourceApproval(context, cwd, opening);
-    return context;
+    await this.attachLaunchAlpTools({
+      context: launchContext,
+      agentId,
+      alpToolPolicy,
+      toolSupport,
+    });
+    attachBotToolPreapproval(launchContext, opening?.metadata);
+    await this.attachProjectResourceApproval(launchContext, cwd, opening);
+    return { launchContext, alpToolsDelivery: toolSupport.delivery };
   }
 
   /** Adds the daemon's own launch prompts (UtraCode, project memory) to the plugin prompts. */
@@ -9229,7 +9506,8 @@ export class AgentManager {
     toolSupport: ReturnType<AgentManager["resolveSessionToolSupport"]>;
   }): Promise<void> {
     const { context, agentId, alpToolPolicy, toolSupport } = options;
-    const { voiceActive, generalEnabled, useNativeTools } = toolSupport;
+    const { voiceActive, generalEnabled, delivery } = toolSupport;
+    const useNativeTools = delivery === "native";
     if (this.alpToolCatalogFactory && (useNativeTools || this.getPluginTools(agentId).length > 0)) {
       // Building the catalog checks the plugin tools against Alp's own names.
       const catalog = await this.alpToolCatalogFactory({
@@ -9244,6 +9522,7 @@ export class AgentManager {
   private resolveProviderLaunchConfig(
     launchConfig: AgentSessionConfig,
     launchContext: AgentLaunchContext,
+    alpToolsDelivery: AlpToolsDelivery,
   ): AgentSessionConfig {
     const savedServerNames = new Set(
       Object.keys(stripInternalAlpMcpServer(launchConfig).mcpServers ?? {}),
@@ -9265,10 +9544,18 @@ export class AgentManager {
             mcpServers: { ...launchConfig.mcpServers, ...launchContext.mcpServers },
           }
         : launchConfig;
-    const resolved = launchContext.paseoTools ? stripInternalAlpMcpServer(merged) : merged;
-    // The launch's preapproved Alp tools go to the provider only, so they are never stored.
-    const toolPolicy = withPreapprovals(resolved.toolPolicy, launchContext.preapprovedAlpTools);
-    return toolPolicy ? { ...resolved, toolPolicy } : resolved;
+    // Preapprovals and the per-agent token are launch-only. Never persist either.
+    const toolPolicy = withPreapprovals(merged.toolPolicy, launchContext.preapprovedAlpTools);
+    const approved = toolPolicy ? { ...merged, toolPolicy } : merged;
+    if (alpToolsDelivery === "http" && this.mcpBaseUrl && launchContext.agentId) {
+      const mcpAuthToken = this.mcpTokenRegistry.issue(launchContext.agentId);
+      return withRuntimeAlpMcpServer({
+        config: approved,
+        mcpBaseUrl: this.mcpBaseUrl,
+        mcpAuthToken,
+      });
+    }
+    return stripInternalAlpMcpServer(approved);
   }
 
   private async requireAvailableClient(options: { provider: AgentProvider }): Promise<AgentClient> {
@@ -9282,15 +9569,14 @@ export class AgentManager {
       );
     }
 
-    let unavailableReason: string | null = null;
-    try {
-      const available = await client.isAvailable();
-      if (available) {
-        return client;
-      }
-    } catch (error) {
-      unavailableReason = error instanceof Error ? error.message : String(error);
+    let availability = await this.getProviderAvailability(options.provider);
+    if (!availability.available) {
+      availability = await this.getProviderAvailability(options.provider, { forceRefresh: true });
     }
+    if (availability.available) {
+      return client;
+    }
+    const unavailableReason = availability.error;
 
     const availableProviders = (await this.listProviderAvailability())
       .filter((entry) => entry.available)
@@ -9335,6 +9621,16 @@ export class AgentManager {
       return;
     }
     try {
+      // Both archive paths have already marked this owner archived. Older imports
+      // may still reference the same native thread through another profile.
+      const providers = this.getSessionStoreProviders(provider);
+      if (providers.length > 1 && this.registry) {
+        const owners = await this.registry.listByProviderSession(
+          providers,
+          persistence.nativeHandle ?? persistence.sessionId,
+        );
+        if (owners.some((owner) => !owner.archivedAt)) return;
+      }
       await sync.call(client, persistence);
     } catch (error) {
       this.logger.warn(
@@ -9420,9 +9716,18 @@ export function commandMayHaveChangedExternalState(command: string): boolean {
 function liveToolPolicy(agent: ActiveManagedAgent): ToolPolicy | undefined {
   return withPreapprovals(agent.config.toolPolicy, botToolPolicyFor(agent.metadata) ?? undefined);
 }
+type AlpToolsDelivery = "native" | "http" | "none";
 
 function supportsHttpMcpServers(capabilities: AgentCapabilityFlags): boolean {
   return capabilities.supportsMcpServers === true && capabilities.supportsHttpMcpServers !== false;
+}
+
+function isInternalResume(
+  storedConfig: AgentSessionConfig,
+  record: { internal?: boolean } | null,
+  options: { internal?: boolean } | undefined,
+): boolean {
+  return storedConfig.internal === true || record?.internal === true || options?.internal === true;
 }
 
 function pluginPromptContext(

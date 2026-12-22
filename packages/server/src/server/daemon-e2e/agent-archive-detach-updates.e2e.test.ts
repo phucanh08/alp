@@ -26,7 +26,7 @@ test.each([false, true])(
     try {
       daemon = await createTestAlpDaemon({
         alpHomeRoot: fixture.alpHomeRoot,
-        staticDir: fixture.staticDir,
+        workDir: fixture.workDir,
         cleanup: false,
       });
       const url = `ws://127.0.0.1:${daemon.port}/ws`;
@@ -87,8 +87,8 @@ function seedFixture() {
   const parentCwd = path.join(root, "parent");
   const childCwd = path.join(root, "child");
   const alpHomeRoot = path.join(root, "home");
-  const staticDir = path.join(root, "static");
-  mkdirSync(staticDir);
+  const workDir = path.join(root, "static");
+  mkdirSync(workDir);
   mkdirSync(parentCwd);
   mkdirSync(childCwd);
   const alpHome = path.join(alpHomeRoot, ".alp");
@@ -154,7 +154,7 @@ function seedFixture() {
     path.join(agentsDir, "child-manual.json"),
     agent("child-manual", childCwd, "ws-child", { [PARENT_AGENT_ID_LABEL]: "parent" }),
   );
-  return { alpHomeRoot, staticDir, cleanupPaths: [root] };
+  return { alpHomeRoot, workDir, cleanupPaths: [root] };
 }
 
 function writeJson(filePath: string, value: unknown): void {

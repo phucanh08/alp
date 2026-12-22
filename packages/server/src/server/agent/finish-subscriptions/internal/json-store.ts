@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { writeJsonFileAtomic } from "../../../atomic-file.js";
+import { RECIPIENT_CLOSURE_REASONS } from "../../agent-messages/index.js";
 import type { FinishSubscription, FinishSubscriptionStore } from "../index.js";
 
 const recordsSchema = z.array(
@@ -14,6 +15,7 @@ const recordsSchema = z.array(
     followingSince: z.iso.datetime().optional(),
     messageId: z.string().min(1).optional(),
     usageLimitWaitId: z.string().min(1).optional(),
+    undeliveredReason: z.enum(RECIPIENT_CLOSURE_REASONS).optional(),
   }),
 );
 

@@ -445,7 +445,7 @@ export default function contribute(server: { registerProvider(p: ProviderRegistr
 
   const daemon = await createTestAlpDaemon({
     alpHomeRoot: path.join(root, "home"),
-    staticDir: path.join(root, "static"),
+    workDir: path.join(root, "static"),
     pluginsEnabled: true,
     plugins: {
       [pluginId]: { source: "directory", path: pluginDir, enabled: true },
@@ -615,14 +615,14 @@ test("listing commands after importing archived history does not call the provid
   });
   const root = mkdtempSync(path.join(tmpdir(), "alp-archived-commands-"));
   const cwd = path.join(root, "repo");
-  const staticDir = path.join(root, "static");
+  const workDir = path.join(root, "static");
   mkdirSync(cwd);
-  mkdirSync(staticDir);
+  mkdirSync(workDir);
   const startDaemon = () =>
     createTestAlpDaemon({
       agentClients: { ...clients, codex: recordingCodex },
       alpHomeRoot: root,
-      staticDir,
+      workDir,
       cleanup: false,
     });
   const connectClient = (port: number) =>
