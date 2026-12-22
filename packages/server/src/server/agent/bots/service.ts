@@ -59,6 +59,8 @@ export interface BotRemovalEffects {
   archiveBotAgents(botId: string): Promise<void>;
   /** Revokes every autonomy grant the Bot holds. */
   revokeBotGrants(botId: string, revokedBy: string): Promise<void>;
+  /** Cancels the Bot's tasks that are not finished. */
+  cancelBotTasks(botId: string): Promise<void>;
 }
 
 function nameOrThrow(raw: string): string {
@@ -324,11 +326,20 @@ export class BotProfileService {
       // A grant or an agent that was being created while the Bot was removed lands before this
       // point or sees the Bot gone; this second pass catches the first kind. The Bot is already
       // gone, so a failure here is logged and not reported as a failed removal.
-      try {
-        await this.options.removal.revokeBotGrants(id, removedBy);
-        await this.options.removal.archiveBotAgents(id);
-      } catch (error) {
-        this.options.logger.warn({ err: error, botId: id }, "cleanup after removing a Bot failed");
+      // Each step on its own: one that fails must not leave the others undone.
+      for (const step of [
+        () => this.options.removal.revokeBotGrants(id, removedBy),
+        () => this.options.removal.archiveBotAgents(id),
+        () => this.options.removal.cancelBotTasks(id),
+      ]) {
+        try {
+          await step();
+        } catch (error) {
+          this.options.logger.warn(
+            { err: error, botId: id },
+            "cleanup after removing a Bot failed",
+          );
+        }
       }
     });
   }

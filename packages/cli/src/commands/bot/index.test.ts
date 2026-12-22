@@ -88,12 +88,12 @@ const profile = {
 };
 
 describe("alp bot", () => {
-  it("has ls, add, edit and rm next to autonomy", () => {
+  it("has ls, add, edit and rm next to autonomy and task", () => {
     expect(
       createBotCommand()
         .commands.map((c) => c.name())
         .sort(),
-    ).toEqual(["add", "autonomy", "edit", "ls", "rm"]);
+    ).toEqual(["add", "autonomy", "edit", "ls", "rm", "task"]);
   });
 
   it("lists each Bot with its name, icon, provider and directory", async () => {

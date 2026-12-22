@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Command } from "commander";
+
+const client = vi.hoisted(() => ({
+  supportsBotTasks: vi.fn(() => true),
+  listBotTasks: vi.fn(),
+  createBotTask: vi.fn(),
+  updateBotTask: vi.fn(),
+  cancelBotTask: vi.fn(),
+  moveBotTaskFirst: vi.fn(),
+  requeueBotTask: vi.fn(),
+  replyBotTask: vi.fn(),
+  close: vi.fn(async () => {}),
+}));
+vi.mock("../../utils/client.js", () => ({ connectToDaemon: vi.fn(async () => client) }));
+
+import { createBotCommand } from "./index.js";
+import {
+  runTaskAddCommand,
+  runTaskCancelCommand,
+  runTaskEditCommand,
+  runTaskFirstCommand,
+  runTaskListCommand,
+  runTaskReplyCommand,
+  runTaskRetryCommand,
+} from "./task.js";
+
+const options = { daemonTarget: { kind: "local" } } as never;
+const command = {} as Command;
+
+const summary = (row: { number: string; status: string; note: string }) => [
+  row.number,
+  row.status,
+  row.note,
+];
+const noteOfRow = (row: { note: string }) => row.note;
+
+function task(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "task-id-1",
+    botId: "default",
+    number: 3,
+    title: "Deploy",
+    description: "",
+    createdBy: { kind: "user" },
+    status: "queued",
+    question: null,
+    result: null,
+    error: null,
+    replies: [],
+    attempts: 0,
+    createdAt: "2026-12-22T00:00:00.000Z",
+    updatedAt: "2026-12-22T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("alp bot task", () => {
+  beforeEach(() => {
+    for (const fn of Object.values(client)) if ("mockReset" in fn) fn.mockReset();
+    client.supportsBotTasks.mockReturnValue(true);
+    client.close.mockResolvedValue(undefined);
+  });
+
+  it("has ls, add, edit, cancel, first, retry and reply", () => {
+    const tasks = createBotCommand().commands.find((c) => c.name() === "task")!;
+    expect(tasks.commands.map((c) => c.name()).sort()).toEqual([
+      "add",
+      "cancel",
+      "edit",
+      "first",
+      "ls",
+      "reply",
+      "retry",
+    ]);
+  });
+
+  it("says to update a daemon that keeps no tasks", async () => {
+    client.supportsBotTasks.mockReturnValue(false);
+    await expect(runTaskListCommand(options, command)).rejects.toMatchObject({
+      code: "BOT_TASKS_UNSUPPORTED",
+    });
+    expect(client.listBotTasks).not.toHaveBeenCalled();
+    expect(client.close).toHaveBeenCalled();
+  });
+
+  describe("ls", () => {
+    const tasks = [
+      task({ number: 1, status: "running", title: "A" }),
+      task({ id: "b", number: 2, status: "waiting_user", title: "B", question: "Which env?" }),
+      task({ id: "c", number: 3, status: "done", title: "C", result: "built" }),
+      task({ id: "d", number: 4, status: "failed", title: "D", error: "boom" }),
+    ];
+
+    it("lists the open tasks of the default Bot, with what the user must answer", async () => {
+      client.listBotTasks.mockResolvedValue({
+        tasks,
+        queues: [{ botId: "default", blocked: null }],
+      });
+      const result = await runTaskListCommand(options, command);
+      expect(client.listBotTasks).toHaveBeenCalledWith({ botId: "default" });
+      expect(result.data.map(summary)).toEqual([
+        ["#1", "running", ""],
+        ["#2", "waiting_user", "asks: Which env?"],
+      ]);
+    });
+
+    it("shows finished tasks with --all, and every Bot with --all-bots", async () => {
+      client.listBotTasks.mockResolvedValue({ tasks, queues: [] });
+      const result = await runTaskListCommand({ ...options, all: true, allBots: true }, command);
+      expect(client.listBotTasks).toHaveBeenCalledWith({ botId: undefined });
+      expect(result.data.map(noteOfRow)).toEqual([
+        "",
+        "asks: Which env?",
+        "result: built",
+        "error: boom",
+      ]);
+    });
+  });
+
+  it("adds a task to the chosen Bot", async () => {
+    client.createBotTask.mockResolvedValue(task({ botId: "devops" }));
+    const result = await runTaskAddCommand(
+      "Deploy",
+      { ...options, bot: "devops", description: "to staging" },
+      command,
+    );
+    expect(client.createBotTask).toHaveBeenCalledWith({
+      botId: "devops",
+      title: "Deploy",
+      description: "to staging",
+    });
+    expect(result.data).toMatchObject({ number: "#3", bot: "devops", status: "queued" });
+  });
+
+  it("turns a refusal into a message, not a crash", async () => {
+    client.createBotTask.mockRejectedValue(new Error('No Bot with id "ghost"'));
+    await expect(runTaskAddCommand("x", { ...options, bot: "ghost" }, command)).rejects.toEqual({
+      code: "BOT_TASK_REQUEST_FAILED",
+      message: 'No Bot with id "ghost"',
+    });
+  });
+
+  describe("naming a task", () => {
+    beforeEach(() => {
+      client.listBotTasks.mockResolvedValue({
+        tasks: [task({ id: "uuid-3", number: 3 })],
+        queues: [],
+      });
+      client.cancelBotTask.mockResolvedValue(task({ status: "cancelled" }));
+    });
+
+    it.each(["3", "#3"])("finds task %s of the Bot by its number", async (ref) => {
+      await runTaskCancelCommand(ref, options, command);
+      expect(client.listBotTasks).toHaveBeenCalledWith({ botId: "default" });
+      expect(client.cancelBotTask).toHaveBeenCalledWith("uuid-3");
+    });
+
+    it("uses anything else as the task's id", async () => {
+      await runTaskCancelCommand("uuid-3", options, command);
+      expect(client.listBotTasks).not.toHaveBeenCalled();
+      expect(client.cancelBotTask).toHaveBeenCalledWith("uuid-3");
+    });
+
+    it("says when the Bot has no such number", async () => {
+      await expect(runTaskCancelCommand("9", options, command)).rejects.toMatchObject({
+        code: "TASK_NOT_FOUND",
+      });
+      expect(client.cancelBotTask).not.toHaveBeenCalled();
+    });
+  });
+
+  it("edits, puts first and retries by task", async () => {
+    client.listBotTasks.mockResolvedValue({ tasks: [task({ id: "uuid-3" })], queues: [] });
+    client.updateBotTask.mockResolvedValue(task({ title: "Deploy prod" }));
+    client.moveBotTaskFirst.mockResolvedValue(task());
+    client.requeueBotTask.mockResolvedValue(task());
+    const edited = await runTaskEditCommand("3", { ...options, title: "Deploy prod" }, command);
+    expect(client.updateBotTask).toHaveBeenCalledWith({
+      id: "uuid-3",
+      title: "Deploy prod",
+      description: undefined,
+    });
+    expect(edited.data.title).toBe("Deploy prod");
+    await runTaskFirstCommand("3", options, command);
+    expect(client.moveBotTaskFirst).toHaveBeenCalledWith("uuid-3");
+    await runTaskRetryCommand("3", options, command);
+    expect(client.requeueBotTask).toHaveBeenCalledWith("uuid-3");
+  });
+
+  describe("reply", () => {
+    beforeEach(() => {
+      client.listBotTasks.mockResolvedValue({ tasks: [task({ id: "uuid-3" })], queues: [] });
+      client.replyBotTask.mockResolvedValue(task());
+    });
+
+    it("joins the words of the answer and gives the answer its own id", async () => {
+      await runTaskReplyCommand("3", ["use", "staging"], options, command);
+      const call = client.replyBotTask.mock.calls[0]![0];
+      expect(call).toMatchObject({ id: "uuid-3", text: "use staging" });
+      expect(call.replyId).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it("keeps the id the user gives, so a retry is saved once", async () => {
+      await runTaskReplyCommand("3", ["ok"], { ...options, replyId: "mine-1" }, command);
+      expect(client.replyBotTask.mock.calls[0]![0].replyId).toBe("mine-1");
+    });
+  });
+});

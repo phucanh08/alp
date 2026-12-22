@@ -105,6 +105,7 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
         "voice",
         "plugin",
         "memory",
+        "bot",
       ]).toContain(tool.group);
       expect(["agent", "top-level", "both"]).toContain(tool.scope);
       expect(validPermissions.has(tool.permission)).toBe(true);
@@ -195,7 +196,7 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
     expect(catalog.getTool("demo_plugin_tool")).toBeDefined();
   });
 
-  test("keeps voice, project memory and plugin tools available when all built-in groups are disabled", () => {
+  test("keeps voice, project memory, Bot task and plugin tools available when all built-in groups are disabled", () => {
     const catalog = createAlpToolCatalog(
       createMinimalDeps({
         callerAgentId: "agent-1",
@@ -215,8 +216,10 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
     expect([...catalog.tools.keys()].sort()).toEqual([
       "delete_project_memory",
       "demo_plugin_tool",
+      "list_bot_tasks",
       "list_project_memory",
       "read_project_memory",
+      "report_bot_task",
       "speak",
       "write_project_memory",
     ]);

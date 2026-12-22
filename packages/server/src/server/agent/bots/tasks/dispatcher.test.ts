@@ -1,0 +1,490 @@
+import pino from "pino";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
+import { BotTaskDispatcher, type BotTaskRuntime } from "./dispatcher.js";
+import { NO_REPORT_QUESTION, STOPPED_QUESTION } from "./messages.js";
+import { BotTaskStore } from "./store.js";
+
+const logger = pino({ level: "silent" });
+const user = { kind: "user" } as const;
+
+interface SentMessage {
+  agentId: string;
+  messageId: string;
+  text: string;
+  title: string;
+}
+
+/** The daemon's side of the dispatcher, with a clock the test moves and agents it controls. */
+const whoGot = (entry: SentMessage): string => `${entry.agentId} ${entry.messageId}`;
+const noteBot = (events: string[]) => (botId: string) => {
+  events.push(botId);
+};
+
+class Harness {
+  time = 1_000_000;
+  agents = new Map<string, string | null>([["default", "agent-1"]]);
+  blocked = new Set<string>();
+  sent: SentMessage[] = [];
+  /** Message ids an earlier process already delivered. */
+  deliveredBefore = new Set<string>();
+  failSends = 0;
+  timers: Array<{ at: number; callback: () => void; cancelled: boolean }> = [];
+  runtime: BotTaskRuntime = {
+    findAgent: async (botId) => this.agents.get(botId) ?? null,
+    isBlocked: (agentId) => this.blocked.has(agentId),
+    send: async (message) => {
+      if (this.failSends > 0) {
+        this.failSends -= 1;
+        throw new Error("queue unavailable");
+      }
+      if (this.deliveredBefore.has(message.messageId)) return "already_delivered";
+      if (!this.sent.some((entry) => entry.messageId === message.messageId)) {
+        this.sent.push({
+          agentId: message.agentId,
+          messageId: message.messageId,
+          text: message.text,
+          title: message.title,
+        });
+      }
+      return "sent";
+    },
+  };
+
+  dispatcher(store: BotTaskStore, options: { settleMs?: number } = {}): BotTaskDispatcher {
+    return new BotTaskDispatcher({
+      store,
+      runtime: this.runtime,
+      logger,
+      now: () => this.time,
+      settleMs: options.settleMs ?? 3000,
+      retryMs: 5000,
+      schedule: (delayMs, callback) => {
+        const timer = { at: this.time + delayMs, callback, cancelled: false };
+        this.timers.push(timer);
+        return () => {
+          timer.cancelled = true;
+        };
+      },
+    });
+  }
+
+  ids(): string[] {
+    return this.sent.map((entry) => entry.messageId);
+  }
+
+  /** Moves the clock and runs what came due, one timer at a time. */
+  async advance(ms: number, d: BotTaskDispatcher): Promise<void> {
+    const target = this.time + ms;
+    for (;;) {
+      const due = this.timers
+        .filter((timer) => !timer.cancelled && timer.at <= target)
+        .sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      due.cancelled = true;
+      this.time = Math.max(this.time, due.at);
+      due.callback();
+      await d.reconcile();
+    }
+    this.time = target;
+  }
+}
+
+describe("BotTaskDispatcher", () => {
+  let alpHome: string;
+  let h: Harness;
+  let store: BotTaskStore;
+  let d: BotTaskDispatcher;
+  let n: number;
+
+  const add = (title: string, botId = "default") => store.create({ botId, title, createdBy: user });
+  const statuses = async (botId = "default") =>
+    (await store.list(botId)).map((task) => `${task.title}:${task.status}`);
+  /** The turn ends and the dispatcher has looked at it, as the daemon's event would have it. */
+  const endTurn = async (
+    agentId: string,
+    outcome: Parameters<BotTaskDispatcher["turnEnded"]>[1],
+  ) => {
+    d.turnEnded(agentId, outcome);
+    await d.reconcile();
+  };
+  const only = async (title: string) => (await store.list()).find((task) => task.title === title)!;
+
+  beforeEach(() => {
+    alpHome = createTempDirSync("bot-task-dispatcher-", { cleanup: "manual" });
+    h = new Harness();
+    n = 1;
+    store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
+    d = h.dispatcher(store);
+  });
+  afterEach(() => {
+    d.close();
+    removeTempDirSync(alpHome);
+  });
+
+  describe("one task at a time", () => {
+    it("hands over the first task only, and does not send it twice", async () => {
+      await add("one");
+      await add("two");
+      await add("three");
+      await d.reconcile();
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect(await statuses()).toEqual(["one:running", "two:queued", "three:queued"]);
+      expect(h.sent[0]?.title).toBe("#1 one");
+    });
+
+    it("runs the next task when the first waits for the user, and the answer jumps the queue", async () => {
+      const one = await add("one");
+      await add("two");
+      await add("three");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await store.report("default", one.id, { status: "waiting_user", text: "Which env?" });
+      await d.reconcile();
+      expect(await statuses()).toEqual(["one:waiting_user", "two:running", "three:queued"]);
+
+      await store.reply(one.id, "r1", "staging");
+      await d.reconcile();
+      // `two` is still the one running task.
+      expect(await statuses()).toEqual(["two:running", "one:queued", "three:queued"]);
+
+      await store.report("default", (await only("two")).id, { status: "done", text: "ok" });
+      await d.reconcile();
+      expect(await statuses()).toEqual(["two:done", "one:running", "three:queued"]);
+      const again = h.sent.at(-1)!;
+      expect(again.messageId).toBe("bot-task:t1:2");
+      expect(again.text).toContain("Which env?");
+      expect(again.text).toContain("1. staging");
+    });
+
+    it("tells the Bot who added the task and that an agent's request is no approval", async () => {
+      await store.create({
+        botId: "default",
+        title: "ship it",
+        createdBy: { kind: "agent", agentId: "main-9" },
+      });
+      await add("typed");
+      await d.reconcile();
+      expect(h.sent[0]?.text).toContain("Another agent (main-9)");
+      expect(h.sent[0]?.text).toContain("not the user's approval");
+      expect(h.sent[0]?.text).toContain("cannot approve a deploy, push, deletion");
+    });
+
+    it("keeps two Bots separate", async () => {
+      h.agents.set("devops", "agent-2");
+      await add("a");
+      await add("b", "devops");
+      await d.reconcile();
+      expect(h.sent.map(whoGot)).toEqual(["agent-1 bot-task:t1:1", "agent-2 bot-task:t2:1"]);
+    });
+  });
+
+  describe("a Bot that ends its turn without reporting", () => {
+    it("reminds it once, then waits for the user and moves on", async () => {
+      await add("one");
+      await add("two");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+
+      await endTurn("agent-1", { kind: "completed" });
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      await h.advance(2999, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      await h.advance(1, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+      expect(h.sent[1]?.text).toContain("still marked running");
+
+      await d.delivered("agent-1", "bot-task-nudge:t1:1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d);
+      expect(await statuses()).toEqual(["one:waiting_user", "two:running"]);
+      expect((await only("one")).question).toBe(NO_REPORT_QUESTION);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1", "bot-task:t2:1"]);
+    });
+
+    it("does not remind a Bot that reports in time", async () => {
+      const one = await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "completed" });
+      await d.reconcile();
+      await store.report("default", one.id, { status: "done", text: "built" });
+      await h.advance(60_000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect((await only("one")).status).toBe("done");
+    });
+
+    it("does not count a turn that ends while the Bot waits for its worker, permission or background work", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      h.blocked.add("agent-1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(120_000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect((await only("one")).status).toBe("running");
+
+      // The worker finished and the Bot answered; its next turn ended with no report.
+      h.blocked.delete("agent-1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+    });
+
+    it("waits out a short gap in which the Bot looks idle before its next turn starts", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(2000, d);
+      h.blocked.add("agent-1");
+      await d.reconcile();
+      await h.advance(5000, d);
+      h.blocked.delete("agent-1");
+      await d.reconcile();
+      await h.advance(2999, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("ignores a chat turn that ends before the task message was delivered", async () => {
+      await add("one");
+      h.blocked.add("agent-1");
+      await d.reconcile();
+      // The user's own chat turn ends; the task message still waits behind it.
+      await endTurn("agent-1", { kind: "completed" });
+      h.blocked.delete("agent-1");
+      await h.advance(60_000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect((await only("one")).status).toBe("running");
+
+      // The task message starts the next turn: the end before it does not count.
+      d.turnStarted("agent-1");
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await h.advance(60_000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("still reminds a Bot whose turn ended before the daemon recorded the delivery", async () => {
+      await add("one");
+      await d.reconcile();
+      // The turn is done by the time the delivery is recorded.
+      await endTurn("agent-1", { kind: "completed" });
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await d.reconcile();
+      await h.advance(3000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+    });
+
+    it("does not remind a Bot because a user chat turn runs while its worker works", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      h.blocked.add("agent-1"); // the turn, then the worker
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(10_000, d);
+      // The user chats with the Bot: a turn starts and ends while the worker still runs.
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(60_000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+  });
+
+  describe("a failed or stopped turn", () => {
+    it("fails the task and goes on with the next one", async () => {
+      await add("one");
+      await add("two");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "failed", error: "provider crashed" });
+      await d.reconcile();
+      const one = await only("one");
+      expect(one).toMatchObject({ status: "failed", error: "provider crashed" });
+      expect(await statuses()).toEqual(["one:failed", "two:running"]);
+      expect(h.ids()).toContain("bot-task:t2:1");
+    });
+
+    it("asks the user when they stopped the turn, without reminding the Bot", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "canceled" });
+      await h.advance(60_000, d);
+      expect(await only("one")).toMatchObject({
+        status: "waiting_user",
+        question: STOPPED_QUESTION,
+      });
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("counts a failure after the reminder too", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d);
+      await d.delivered("agent-1", "bot-task-nudge:t1:1");
+      await endTurn("agent-1", { kind: "failed", error: "boom" });
+      await d.reconcile();
+      expect((await only("one")).status).toBe("failed");
+    });
+  });
+
+  describe("a Bot without its agent", () => {
+    it("keeps tasks waiting until an agent exists, and says why", async () => {
+      h.agents.set("default", null);
+      const events: string[] = [];
+      d.onBlockedChange(noteBot(events));
+      await add("one");
+      await d.reconcile();
+      expect(h.sent).toEqual([]);
+      expect(await statuses()).toEqual(["one:queued"]);
+      expect(events).toEqual([]);
+
+      h.agents.set("default", "agent-1");
+      await d.reconcile();
+      expect(events).toEqual(["default"]);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("puts a running task back at the front when its agent was archived, and keeps a waiting one", async () => {
+      const one = await add("one");
+      await add("two");
+      await add("three");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await store.report("default", one.id, { status: "waiting_user", text: "q" });
+      await d.reconcile(); // `two` runs
+      expect(await statuses()).toEqual(["one:waiting_user", "two:running", "three:queued"]);
+
+      h.agents.set("default", null); // /clear
+      await d.reconcile();
+      expect(await statuses()).toEqual(["one:waiting_user", "two:queued", "three:queued"]);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t2:1"]);
+
+      h.agents.set("default", "agent-9");
+      await d.reconcile();
+      expect(h.ids().at(-1)).toBe("bot-task:t2:2");
+      expect(h.sent.at(-1)?.agentId).toBe("agent-9");
+      expect((await only("two")).attempts).toBe(2);
+    });
+
+    it("moves a task to the new agent when the agent was replaced without a gap", async () => {
+      await add("one");
+      await d.reconcile();
+      h.agents.set("default", "agent-2");
+      await d.reconcile();
+      expect(h.sent.map(whoGot)).toEqual(["agent-1 bot-task:t1:1", "agent-2 bot-task:t1:2"]);
+    });
+  });
+
+  describe("sending", () => {
+    it("tries again later when the queue refuses the message", async () => {
+      await add("one");
+      h.failSends = 1;
+      await d.reconcile();
+      expect(h.sent).toEqual([]);
+      expect((await only("one")).status).toBe("running");
+      await h.advance(4999, d);
+      expect(h.sent).toEqual([]);
+      await h.advance(1, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("ignores a delivery notice for an attempt that is over", async () => {
+      await add("one");
+      await d.reconcile();
+      h.agents.set("default", null);
+      await d.reconcile();
+      h.agents.set("default", "agent-2");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      expect((await store.getStored((await only("one")).id))?.run?.delivered).toBe(false);
+      await d.delivered("agent-2", "bot-task:t1:2");
+      expect((await store.getStored((await only("one")).id))?.run?.delivered).toBe(true);
+    });
+
+    it("ignores messages that are not tasks", async () => {
+      await d.delivered("agent-1", "some-user-message");
+      expect(await store.list()).toEqual([]);
+    });
+  });
+
+  describe("a daemon restart", () => {
+    const restart = async () => {
+      d.close();
+      h.timers = [];
+      d = h.dispatcher(new BotTaskStore({ alpHome, newId: () => `t${n++}` }));
+      store = new BotTaskStore({ alpHome });
+      await d.start();
+    };
+
+    it("before the task was handed over: nothing is lost and nothing runs twice", async () => {
+      await add("one");
+      await add("two");
+      await restart();
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("after the store said running but before the message was saved: sends it once", async () => {
+      await add("one");
+      await store.claimNext("default", "agent-1"); // the old process died here
+      await restart();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      await restart();
+      // The receipt-backed send is idempotent; the queue already holds it.
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect((await only("one")).attempts).toBe(1);
+    });
+
+    it("after the message was delivered but before the store knew: does not hand it over again", async () => {
+      await add("one");
+      await store.claimNext("default", "agent-1");
+      h.deliveredBefore.add("bot-task:t1:1");
+      await restart();
+      expect(h.sent).toEqual([]);
+      expect((await store.getStored((await only("one")).id))?.run?.delivered).toBe(true);
+    });
+
+    it("while the Bot was working: reminds it once the Bot is idle, then waits for the user", async () => {
+      await add("one");
+      await add("two");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await restart();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      await h.advance(3000, d);
+      await h.advance(0, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+      await restart();
+      // The reminder was claimed but not delivered: it is sent again with the same id, once.
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+    });
+
+    it("while the user was asked: the task stays and the next one runs", async () => {
+      const one = await add("one");
+      await add("two");
+      await d.reconcile();
+      await store.report("default", one.id, { status: "waiting_user", text: "q" });
+      await d.reconcile();
+      await restart();
+      expect(await statuses()).toEqual(["one:waiting_user", "two:running"]);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t2:1"]);
+    });
+
+    it("when the agent is gone: the running task goes first in the queue, the waiting one stays", async () => {
+      const one = await add("one");
+      await add("two");
+      await add("three");
+      await d.reconcile();
+      await store.report("default", one.id, { status: "waiting_user", text: "q" });
+      await d.reconcile(); // two runs
+      h.agents.set("default", null);
+      await restart();
+      expect(await statuses()).toEqual(["one:waiting_user", "two:queued", "three:queued"]);
+    });
+  });
+});

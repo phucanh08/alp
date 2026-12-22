@@ -38,6 +38,7 @@ describe("BotProfileService", () => {
   let project: string;
   let archiveBotAgents: ReturnType<typeof vi.fn>;
   let revokeBotGrants: ReturnType<typeof vi.fn>;
+  let cancelBotTasks: ReturnType<typeof vi.fn>;
   let defaultDirectory: string | null;
 
   const build = () =>
@@ -49,7 +50,7 @@ describe("BotProfileService", () => {
         logger,
       }),
       homeDir: () => home,
-      removal: { archiveBotAgents, revokeBotGrants },
+      removal: { archiveBotAgents, revokeBotGrants, cancelBotTasks },
       logger,
     });
   let service: BotProfileService;
@@ -60,6 +61,7 @@ describe("BotProfileService", () => {
     project = realpathSync(createTempDirSync("bots-service-project-", { cleanup: "manual" }));
     archiveBotAgents = vi.fn(async () => {});
     revokeBotGrants = vi.fn(async () => {});
+    cancelBotTasks = vi.fn(async () => {});
     defaultDirectory = null;
     service = build();
   });
@@ -348,6 +350,28 @@ describe("BotProfileService", () => {
   describe("remove", () => {
     it("revokes and archives a second time, after the profile is gone", async () => {
       const bot = await service.create({ name: "DevOps" });
+      await service.remove(bot.id, "client:app");
+      expect(archiveBotAgents).toHaveBeenCalledTimes(2);
+      expect(revokeBotGrants).toHaveBeenCalledTimes(2);
+    });
+
+    it("cancels the Bot's unfinished tasks once the profile is gone", async () => {
+      const bot = await service.create({ name: "DevOps" });
+      await service.remove(bot.id, "client:app");
+      expect(cancelBotTasks).toHaveBeenCalledTimes(1);
+      expect(cancelBotTasks).toHaveBeenCalledWith("devops");
+    });
+
+    it("keeps the Bot's tasks when the removal fails before the profile is gone", async () => {
+      const bot = await service.create({ name: "DevOps" });
+      archiveBotAgents.mockRejectedValueOnce(new Error("agent busy"));
+      await expect(service.remove(bot.id, "client:app")).rejects.toThrow("agent busy");
+      expect(cancelBotTasks).not.toHaveBeenCalled();
+    });
+
+    it("still revokes and archives when cancelling the tasks fails", async () => {
+      const bot = await service.create({ name: "DevOps" });
+      cancelBotTasks.mockRejectedValueOnce(new Error("tasks file broken"));
       await service.remove(bot.id, "client:app");
       expect(archiveBotAgents).toHaveBeenCalledTimes(2);
       expect(revokeBotGrants).toHaveBeenCalledTimes(2);

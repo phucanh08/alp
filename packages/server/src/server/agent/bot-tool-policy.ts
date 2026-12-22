@@ -57,6 +57,13 @@ export const BOT_PROJECT_MEMORY_TOOLS: readonly string[] = [
 ];
 
 /**
+ * The tools a Bot has for its task queue: read its own list and report on its running task. The
+ * handlers answer only to the Bot's own agent, so preapproving them gives a Bot nothing it could
+ * not already do. A specialist with no valid id has no queue and gets neither.
+ */
+export const BOT_TASK_TOOLS: readonly string[] = ["list_bot_tasks", "report_bot_task"];
+
+/**
  * True for the default Bot and for a specialist, whether or not the specialist names a valid id.
  * Every limit on the Bot (read tools, mode ceiling, schedule ceiling, no parent) hangs on this, so
  * a specialist with a missing or broken id still gets the limits and none of the grants.
@@ -92,9 +99,11 @@ export function usesBotProjectMemory(metadata: Record<string, unknown> | undefin
 /** The launch-time grants for an agent: the Bot's read tools, nothing for any other agent. */
 export function botToolPolicyFor(metadata: Record<string, unknown> | undefined): ToolPolicy | null {
   if (!isBotAgentMetadata(metadata)) return null;
-  const tools = usesBotProjectMemory(metadata)
-    ? [...BOT_PREAPPROVED_ALP_TOOLS, ...BOT_PROJECT_MEMORY_TOOLS]
-    : BOT_PREAPPROVED_ALP_TOOLS;
+  const tools = [
+    ...BOT_PREAPPROVED_ALP_TOOLS,
+    ...(usesBotProjectMemory(metadata) ? BOT_PROJECT_MEMORY_TOOLS : []),
+    ...(botIdOf(metadata) !== null ? BOT_TASK_TOOLS : []),
+  ];
   return {
     preapproved: tools.map((tool) => ({
       kind: "mcp" as const,

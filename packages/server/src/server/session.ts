@@ -4,6 +4,8 @@ import { BotAutonomySession } from "./agent/bot-autonomy/session.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
 import { BotProfilesSession } from "./agent/bots/session.js";
 import type { BotProfileService } from "./agent/bots/service.js";
+import { BotTasksSession } from "./agent/bots/tasks/session.js";
+import type { BotTaskService } from "./agent/bots/tasks/service.js";
 import {
   commandListing,
   expandSlashCommand,
@@ -641,6 +643,7 @@ export interface SessionOptions {
   scheduleService: ScheduleService;
   botAutonomyStore?: BotAutonomyStore;
   botProfileService?: BotProfileService;
+  botTaskService?: BotTaskService;
   checkoutDiffManager: CheckoutDiffManager;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
@@ -957,6 +960,7 @@ export class Session {
   private readonly clientId: string;
   private readonly botAutonomySession: BotAutonomySession;
   private readonly botProfilesSession: BotProfilesSession;
+  private readonly botTasksSession: BotTasksSession;
   private readonly authorization: SessionAuthorization;
   private appVersion: string | null;
   private clientCapabilities: ReadonlySet<ClientCapability>;
@@ -1121,6 +1125,7 @@ export class Session {
       scheduleService,
       botAutonomyStore,
       botProfileService,
+      botTaskService,
       checkoutDiffManager,
       github,
       renameCurrentBranch,
@@ -1447,6 +1452,11 @@ export class Session {
       host: { emit: (msg) => this.emit(msg) },
       service: botProfileService,
       clientId,
+    });
+    this.botTasksSession = new BotTasksSession({
+      host: { emit: (msg) => this.emit(msg) },
+      service: botTaskService,
+      logger: this.sessionLogger,
     });
     this.providerCatalogSession = new ProviderCatalogSession({
       host: {
@@ -3453,6 +3463,7 @@ export class Session {
       this.dispatchScheduleMessage(msg) ??
       this.botAutonomySession.dispatch(msg) ??
       this.botProfilesSession.dispatch(msg) ??
+      this.botTasksSession.dispatch(msg) ??
       this.speechModelsSession.dispatch(msg)
     );
   }
@@ -12270,6 +12281,7 @@ export class Session {
     this.sessionLogger.trace({}, "agent.session.lifecycle.cleanup");
     this.isCleanedUp = true;
     this.unsubscribeSetupObservation();
+    this.botTasksSession.dispose();
     await this.delivery.close();
 
     if (this.unsubscribeAgentEvents) {

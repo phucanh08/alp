@@ -1,0 +1,114 @@
+import pino from "pino";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
+import { BotTaskService } from "./service.js";
+import { BotTaskError, BotTaskStore } from "./store.js";
+
+const logger = pino({ level: "silent" });
+const user = { kind: "user" } as const;
+
+describe("BotTaskService", () => {
+  let alpHome: string;
+  let store: BotTaskStore;
+  let agents: Map<string, string | null>;
+  let withdraw: ReturnType<typeof vi.fn>;
+  let service: BotTaskService;
+  let n: number;
+
+  beforeEach(() => {
+    alpHome = createTempDirSync("bot-task-service-", { cleanup: "manual" });
+    n = 1;
+    store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
+    agents = new Map([["default", "agent-1"]]);
+    withdraw = vi.fn(async () => undefined);
+    service = new BotTaskService({
+      store,
+      dispatcher: { poke: () => undefined },
+      runtime: { findAgent: async (botId) => agents.get(botId) ?? null, withdraw },
+      hasBot: async (botId) => agents.has(botId),
+      logger,
+    });
+  });
+  afterEach(() => removeTempDirSync(alpHome));
+
+  it("adds a task only for a Bot that exists", async () => {
+    await expect(service.create({ botId: "ghost", title: "x", createdBy: user })).rejects.toThrow(
+      /No Bot with id "ghost"/,
+    );
+    expect(await store.list()).toEqual([]);
+    expect(await service.create({ botId: "default", title: "x", createdBy: user })).toMatchObject({
+      number: 1,
+      status: "queued",
+    });
+  });
+
+  it("says in the queue state that a Bot with no live agent cannot move", async () => {
+    agents.set("devops", null);
+    await service.create({ botId: "default", title: "a", createdBy: user });
+    await service.create({ botId: "devops", title: "b", createdBy: user });
+    const { tasks, queues } = await service.list();
+    expect(tasks).toHaveLength(2);
+    expect(queues).toEqual(
+      expect.arrayContaining([
+        { botId: "default", blocked: null },
+        { botId: "devops", blocked: "no_agent" },
+      ]),
+    );
+    expect((await service.list("devops")).tasks.map((task) => task.title)).toEqual(["b"]);
+    expect((await service.list("nothing-yet")).queues).toEqual([
+      { botId: "nothing-yet", blocked: "no_agent" },
+    ]);
+  });
+
+  it("gives the tasks and queue state of the Bots that changed", async () => {
+    await service.create({ botId: "default", title: "a", createdBy: user });
+    const snapshot = await service.snapshot(["default"]);
+    expect(snapshot.tasks.map((task) => task.title)).toEqual(["a"]);
+    expect(snapshot.queues).toEqual([{ botId: "default", blocked: null }]);
+  });
+
+  it("takes back the message of a cancelled task the Bot has not received", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    await service.cancel(one.id);
+    expect(withdraw).toHaveBeenCalledWith("agent-1", "bot-task:t1:1");
+  });
+
+  it("takes back the reminder when that is the message that waits", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    await store.markDelivered(one.id, { attempts: 1, nudge: false });
+    await store.markNudged(one.id, { attempts: 1 });
+    await service.cancel(one.id);
+    expect(withdraw).toHaveBeenCalledWith("agent-1", "bot-task-nudge:t1:1");
+  });
+
+  it("leaves a delivered task's turn alone when it is cancelled, and refuses its late report", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    await store.markDelivered(one.id, { attempts: 1, nudge: false });
+    await service.cancel(one.id);
+    expect(withdraw).not.toHaveBeenCalled();
+    await expect(
+      service.report("default", one.id, { status: "done", text: "late" }),
+    ).rejects.toThrow(BotTaskError);
+  });
+
+  it("does not change, answer or run again a task of a Bot that is gone", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    await store.report("default", one.id, { status: "waiting_user", text: "q" });
+    agents.delete("default");
+    await expect(service.reply(one.id, "r", "ok")).rejects.toThrow(/no longer exists/);
+    await expect(service.update(one.id, { title: "x" })).rejects.toThrow(/no longer exists/);
+    await expect(service.requeue(one.id)).rejects.toThrow(/no longer exists/);
+    await expect(service.makeFirst(one.id)).rejects.toThrow(/no longer exists/);
+  });
+
+  it("ends a removed Bot's unfinished tasks", async () => {
+    await service.create({ botId: "default", title: "a", createdBy: user });
+    expect(await service.cancelOpenForBot("default")).toBe(1);
+    expect((await store.list()).map((task) => task.status)).toEqual(["cancelled"]);
+  });
+});

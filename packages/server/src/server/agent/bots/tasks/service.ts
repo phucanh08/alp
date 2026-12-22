@@ -1,0 +1,122 @@
+import type { BotTask, BotTaskCreator, BotTaskQueue } from "@alp/protocol/bot-tasks";
+import type { Logger } from "pino";
+
+import type { BotTaskDispatcher, BotTaskRuntime } from "./dispatcher.js";
+import { nudgeMessageId, taskMessageId } from "./messages.js";
+import { BotTaskError, type BotTaskReport, type BotTaskStore } from "./store.js";
+
+export interface BotTaskServiceDependencies {
+  store: BotTaskStore;
+  dispatcher: Pick<BotTaskDispatcher, "poke">;
+  runtime: Pick<BotTaskRuntime, "findAgent"> & {
+    withdraw(agentId: string, messageId: string): Promise<void>;
+  };
+  /** Whether a Bot with this id exists. */
+  hasBot: (botId: string) => Promise<boolean>;
+  logger: Logger;
+}
+
+/**
+ * The rules around Bot tasks that need more than the store: the Bot must exist, the queue's state
+ * is read from the agents, and cancelling a task takes its message back. Everything a client or
+ * a Bot does to a task goes through here.
+ */
+export class BotTaskService {
+  constructor(private readonly deps: BotTaskServiceDependencies) {}
+
+  get store(): BotTaskStore {
+    return this.deps.store;
+  }
+
+  /** The tasks of one Bot (or every Bot) in queue order, and whether each Bot's queue can move. */
+  async list(botId?: string): Promise<{ tasks: BotTask[]; queues: BotTaskQueue[] }> {
+    const tasks = await this.deps.store.list(botId);
+    return { tasks, queues: await this.queuesFor(tasks, botId) };
+  }
+
+  /** The tasks and queue state of the given Bots, for an update after a change. */
+  async snapshot(botIds: readonly string[]): Promise<{ tasks: BotTask[]; queues: BotTaskQueue[] }> {
+    const tasks = (await Promise.all(botIds.map((botId) => this.deps.store.list(botId)))).flat();
+    const queues = await Promise.all(botIds.map((botId) => this.queueOf(botId)));
+    return { tasks, queues };
+  }
+
+  private async queueOf(botId: string): Promise<BotTaskQueue> {
+    const agentId = await this.deps.runtime.findAgent(botId);
+    return { botId, blocked: agentId === null ? "no_agent" : null };
+  }
+
+  private async queuesFor(tasks: readonly BotTask[], botId?: string): Promise<BotTaskQueue[]> {
+    const ids = new Set(tasks.map((task) => task.botId));
+    if (botId !== undefined) ids.add(botId);
+    return Promise.all([...ids].map((id) => this.queueOf(id)));
+  }
+
+  async create(input: {
+    botId: string;
+    title: string;
+    description?: string;
+    createdBy: BotTaskCreator;
+  }): Promise<BotTask> {
+    if (!(await this.deps.hasBot(input.botId))) {
+      throw new BotTaskError(`No Bot with id "${input.botId}"`);
+    }
+    return this.deps.store.create(input);
+  }
+
+  /** A task of a Bot that is gone cannot be changed: it stays as the record it became. */
+  private async requireBot(id: string): Promise<void> {
+    const task = await this.deps.store.get(id);
+    if (task && !(await this.deps.hasBot(task.botId))) {
+      throw new BotTaskError(`Bot "${task.botId}" no longer exists`);
+    }
+  }
+
+  async update(id: string, changes: { title?: string; description?: string }): Promise<BotTask> {
+    await this.requireBot(id);
+    return this.deps.store.edit(id, changes);
+  }
+
+  /** Cancels the task. A message the Bot has not taken yet is taken back; a running turn is not stopped. */
+  async cancel(id: string): Promise<BotTask> {
+    const before = await this.deps.store.getStored(id);
+    const task = await this.deps.store.cancel(id);
+    if (before?.status === "running" && before.run && !before.run.delivered) {
+      const messageId = before.run.nudged ? nudgeMessageId(before) : taskMessageId(before);
+      await this.deps.runtime.withdraw(before.run.agentId, messageId).catch((error: unknown) => {
+        this.deps.logger.warn({ err: error, taskId: id }, "Could not take back a cancelled task");
+      });
+    }
+    return task;
+  }
+
+  async makeFirst(id: string): Promise<BotTask> {
+    await this.requireBot(id);
+    return this.deps.store.makeFirst(id);
+  }
+
+  async requeue(id: string): Promise<BotTask> {
+    await this.requireBot(id);
+    return this.deps.store.requeue(id);
+  }
+
+  async reply(id: string, replyId: string, text: string): Promise<BotTask> {
+    await this.requireBot(id);
+    return this.deps.store.reply(id, replyId, text);
+  }
+
+  /** A Bot's report on its own running task. */
+  report(
+    botId: string,
+    id: string,
+    report: BotTaskReport,
+    from?: { agentId: string; attempt?: number },
+  ): Promise<BotTask> {
+    return this.deps.store.report(botId, id, report, from);
+  }
+
+  /** The Bot is removed: its unfinished tasks are cancelled. */
+  cancelOpenForBot(botId: string): Promise<number> {
+    return this.deps.store.cancelOpenForBot(botId);
+  }
+}
