@@ -1836,6 +1836,9 @@ export const ar: TranslationResources = {
         downloadAvailableWithVersion: "التحديث متاح: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "التحديث متاح: {{version}}. آخر فحص في {{time}}.",
+        releasePageAvailableWithVersion: "التحديث متاح: {{version}}. نزّله من صفحة الإصدار.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "التحديث متاح: {{version}}. نزّله من صفحة الإصدار. آخر فحص في {{time}}.",
         downloadAvailable: "يتوفر تحديث للتطبيق.",
         downloadAvailableWithLastChecked: "يتوفر تحديث للتطبيق. آخر فحص في {{time}}.",
         availableWithVersion: "التحديث جاهز:{{version}}",
@@ -1865,6 +1868,11 @@ export const ar: TranslationResources = {
         newVersionAvailable: "يتوفر إصدار جديد للتنزيل.",
         versionReady: "{{version}}جاهز للتثبيت.",
         newVersionReady: "إصدار جديد جاهز للتثبيت.",
+        openReleasePageAction: "فتح صفحة التنزيل",
+        openingAction: "جارٍ الفتح...",
+        openingDescription: "جارٍ فتح صفحة الإصدار...",
+        releasePageVersionAvailable: "{{version}} متاح. نزّله من صفحة الإصدار.",
+        releasePageNewVersionAvailable: "يتوفر إصدار جديد. نزّله من صفحة الإصدار.",
         restartWarning: "ستؤدي ترقية التطبيق إلى إيقاف تشغيل الوكلاء وإغلاق الجلسات الطرفية.",
       },
     },
@@ -3242,17 +3250,17 @@ export const ar: TranslationResources = {
       versionDiffers: "الإصدار يختلف عن هذا الجهاز",
       releaseChannel: {
         label: "الافراج عن القناة",
-        description: "تتوفر إصدارات Nightly في الأيام التي يتغير فيها main",
-        nightlyDescription: "يُبنى من main في الأيام التي يتغير فيها. قد تتعطل بعض الأشياء.",
-        leavingNightly: "يبقى إصدار Nightly هذا مثبتًا حتى يلحق به Stable",
+        description: "Stable للإصدارات المُختبَرة، وBeta تحصل على الإصدارات المبكرة أولًا",
+        betaDescription: "إصدارات مبكرة من صفحة إصدارات Alp. قد تتعطل بعض الأشياء.",
+        leavingBeta: "يبقى إصدار Beta هذا مثبتًا حتى يلحق به Stable",
         stable: "Stable",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "الإبلاغ عن مشكلة",
         viewChanges: "عرض التغييرات",
-        confirmTitle: "التبديل إلى Nightly؟",
+        confirmTitle: "التبديل إلى Beta؟",
         confirmMessage:
-          "يُبنى إصدار Nightly جديد من main في الأيام التي يتغير فيها. قد تتعطل بعض الأشياء. اختر Stable إذا كنت تعتمد على Alp في عملك اليومي.",
-        confirmLabel: "استخدام Nightly",
+          "تصل إصدارات Beta قبل Stable وقد تتعطل بعض الأشياء. اختر Stable إذا كنت تعتمد على Alp في عملك اليومي.",
+        confirmLabel: "استخدام Beta",
       },
       autoUpdate: {
         label: "التحديثات التلقائية",
@@ -3263,6 +3271,8 @@ export const ar: TranslationResources = {
         },
         descriptions: {
           automatic: "التحقق من التحديثات وتنزيلها في الخلفية",
+          automaticReleasePage:
+            "التحقق من التحديثات في الخلفية. على macOS نزّلها من صفحة الإصدارات على GitHub",
           notify: "التحقق من التحديثات وتنزيلها فقط عند اختيارك",
           off: "عدم التحقق تلقائيًا. يتم التحقق فقط عند النقر على فحص",
         },
@@ -3284,6 +3294,12 @@ export const ar: TranslationResources = {
         installing: "جارٍ التثبيت...",
         check: "يفحص",
         checking: "جارٍ التحقق...",
+        openReleasePage: "فتح صفحة التنزيل",
+        openingReleasePage: "جارٍ الفتح...",
+        releasePageTitle: "فتح صفحة التنزيل",
+        releasePageMessage:
+          "لا يثبّت Alp التحديثات على macOS. سيفتح هذا صفحة الإصدار في المتصفح. نزّل النسخة الجديدة من هناك واستبدل Alp في مجلد التطبيقات.",
+        releasePageConfirm: "فتح الصفحة",
         alertTitle: "خطأ",
         alertMessage: "غير قادر على فتح مربع حوار تأكيد التحديث.",
       },

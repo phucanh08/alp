@@ -17,6 +17,11 @@ export interface AppUpdateDownloadProgress {
 }
 
 export interface AppUpdateCheckResult {
+  /**
+   * Set where the app never installs updates itself (macOS): an update is a notice plus the
+   * GitHub Release page of its version. Absent where the app downloads and installs updates.
+   */
+  installMethod?: "release-page";
   hasUpdate: boolean;
   readyToInstall: boolean;
   downloading: boolean;
@@ -32,6 +37,8 @@ export interface AppUpdateInstallResult {
   version: string | null;
   message: string;
   errorMessage?: string | null;
+  /** The release page was opened in the browser; nothing was downloaded or installed. */
+  openedReleasePage?: boolean;
 }
 
 export interface RuntimeUpdateInfo {
@@ -112,6 +119,13 @@ export interface AppUpdateServiceDeps {
   /** Position of this install in the rollout of `version`, in [0, 1). */
   bucket(version: string): Promise<number>;
   pacing: AppUpdatePacing;
+  /**
+   * True where the app never installs updates itself. An update is then a notice plus
+   * `openReleasePage`, which opens the release page of a version; nothing is downloaded or
+   * installed, in any update mode. Read per call, so it follows the platform the app runs on.
+   */
+  usesReleasePageUpdates?(): boolean;
+  openReleasePage?(version: string): Promise<void>;
   updateMode?: () => DesktopUpdateMode | Promise<DesktopUpdateMode>;
   onDownloadProgress?(progress: AppUpdateDownloadProgress | null): void;
   reportSettingsError?(error: unknown): void;
@@ -215,6 +229,10 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
   let stagedChainHead: string | null = null;
   let currentAutoDownload = true;
   let checkQueue: Promise<void> = Promise.resolve();
+
+  function usesReleasePage(): boolean {
+    return deps.usesReleasePageUpdates?.() === true && deps.openReleasePage !== undefined;
+  }
 
   function isReadyToInstallVersion(version: string): boolean {
     return downloadedUpdateVersion === version;
@@ -336,6 +354,7 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
   }
 
   function resolveAutoDownload(mode: DesktopUpdateMode, override: boolean | undefined): boolean {
+    if (usesReleasePage()) return false;
     return override ?? mode === "automatic";
   }
 
@@ -605,8 +624,36 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
     });
   }
 
-  function checkForAppUpdate(input: UpdateCheckInput): Promise<AppUpdateCheckResult> {
-    return runUpdateCheck(input, { spaced: true });
+  async function checkForAppUpdate(input: UpdateCheckInput): Promise<AppUpdateCheckResult> {
+    return withInstallMethod(await runUpdateCheck(input, { spaced: true }));
+  }
+
+  function withInstallMethod(result: AppUpdateCheckResult): AppUpdateCheckResult {
+    return usesReleasePage() ? { ...result, installMethod: "release-page" } : result;
+  }
+
+  async function openReleasePageForUpdate(
+    currentVersion: string,
+    version: string,
+  ): Promise<AppUpdateInstallResult> {
+    try {
+      await deps.openReleasePage?.(version);
+    } catch (error) {
+      const message = getErrorMessage(error);
+      deps.reportInstallError?.(message);
+      return {
+        installed: false,
+        version: currentVersion,
+        message: `Could not open the release page: ${message}`,
+        errorMessage: message,
+      };
+    }
+    return {
+      installed: false,
+      version: currentVersion,
+      message: `Opened the release page for ${version}. Download it there and replace this app.`,
+      openedReleasePage: true,
+    };
   }
 
   async function downloadAndInstallUpdate(
@@ -640,6 +687,9 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
       };
     }
 
+    if (usesReleasePage()) {
+      return openReleasePageForUpdate(currentVersion, check.latestVersion);
+    }
     return installCachedUpdate(currentVersion, { onBeforeQuit, restart: true });
   }
 
@@ -771,7 +821,7 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
     releaseChannel: AppReleaseChannel;
     signal: AbortSignal;
   }): Promise<boolean> {
-    if (!deps.isPackaged() || !downloadedUpdateVersion) {
+    if (usesReleasePage() || !deps.isPackaged() || !downloadedUpdateVersion) {
       return false;
     }
     if ((await resolveUpdateMode()) !== "automatic") {

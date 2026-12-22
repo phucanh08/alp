@@ -67,12 +67,12 @@ Stable desktop releases roll out gradually over 18 hours so regressions do not r
 
 Nightly builds are published on days when `main` changes. Nightly builds skip both the staged rollout and the 24-hour wait, and things may break. Choose Stable if you rely on Alp for everyday work.
 
-| Platform | How to get Nightly                                                                                                                                                                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop  | Open **Settings → About**, select **Nightly** under **Release channel**, and confirm.                                                                                                                                                                                                                               |
-| CLI      | Run `npm install -g @alp/cli@nightly`. Plain `npm install -g @alp/cli` stays on Stable.                                                                                                                                                                                                                             |
-| Android  | Download the Nightly APK from [paseo.sh/download?channel=nightly](https://paseo.sh/download?channel=nightly). It installs side-by-side as **Alp Nightly** (`sh.paseo.nightly`) alongside Stable **Alp** (`sh.paseo`).                                                                                               |
-| iOS      | Join the [Alp Beta TestFlight group](https://testflight.apple.com/join/Y5HpSQjJ). TestFlight builds replace App Store Alp in place and appear under version `0.999.0` with a daily build number (such as `2026121501`). Check **Settings → About** or **What to Test** in TestFlight for the exact Nightly version. |
+| Platform | How to get Nightly                                                                                                                                                                                                                                                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop  | Not available. Alp Desktop has **Stable** and **Beta** channels: open **Settings → About**, select **Beta** under **Release channel**, and confirm. Beta builds come from the [Alp releases page](https://github.com/phucanh08/alp/releases). On macOS, **Update** opens that page so you download the new version and replace Alp yourself. |
+| CLI      | Run `npm install -g @alp/cli@nightly`. Plain `npm install -g @alp/cli` stays on Stable.                                                                                                                                                                                                                                                      |
+| Android  | Download the Nightly APK from [paseo.sh/download?channel=nightly](https://paseo.sh/download?channel=nightly). It installs side-by-side as **Alp Nightly** (`sh.paseo.nightly`) alongside Stable **Alp** (`sh.paseo`).                                                                                                                        |
+| iOS      | Join the [Alp Beta TestFlight group](https://testflight.apple.com/join/Y5HpSQjJ). TestFlight builds replace App Store Alp in place and appear under version `0.999.0` with a daily build number (such as `2026121501`). Check **Settings → About** or **What to Test** in TestFlight for the exact Nightly version.                          |
 
 The App Store and Google Play carry Stable builds only. The TestFlight group receives both Nightly builds and Stable releases.
 
@@ -90,7 +90,7 @@ If a build breaks, report it through **Settings → About → Report an issue** 
 
 ### Going back to Stable
 
-- **Desktop:** Select **Stable** under **Release channel** in **Settings → About**. No more Nightly builds arrive. Automatic updates never downgrade, so the installed Nightly stays in place until a newer Stable ships. To switch immediately, install Stable from [paseo.sh/download](https://paseo.sh/download).
+- **Desktop:** Select **Stable** under **Release channel** in **Settings → About**. No more Beta builds arrive. Updates never downgrade, so the installed Beta stays in place until a newer Stable ships. To switch immediately, install Stable from the [Alp releases page](https://github.com/phucanh08/alp/releases).
 - **CLI:** Run `npm install -g @alp/cli@latest`. npm installs Stable even when it is older than your Nightly build.
 - **Android:** Keep using Stable **Alp** or uninstall **Alp Nightly** at any time, because the two apps install separately.
 - **iOS:** Reinstall **Alp** from the App Store to replace the TestFlight build with Stable immediately.

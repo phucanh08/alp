@@ -1837,6 +1837,10 @@ export const en = {
         downloadAvailableWithVersion: "Update available: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "Update available: {{version}}. Last checked at {{time}}.",
+        releasePageAvailableWithVersion:
+          "Update available: {{version}}. Download it from the release page.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "Update available: {{version}}. Download it from the release page. Last checked at {{time}}.",
         downloadAvailable: "An app update is available.",
         downloadAvailableWithLastChecked: "An app update is available. Last checked at {{time}}.",
         availableWithVersion: "Update ready: {{version}}",
@@ -1866,6 +1870,12 @@ export const en = {
         newVersionAvailable: "A new version is available to download.",
         versionReady: "{{version}} is ready to install.",
         newVersionReady: "A new version is ready to install.",
+        openReleasePageAction: "Open download page",
+        openingAction: "Opening...",
+        openingDescription: "Opening the release page...",
+        releasePageVersionAvailable: "{{version}} is available. Download it from the release page.",
+        releasePageNewVersionAvailable:
+          "A new version is available. Download it from the release page.",
         restartWarning: "Upgrading the app will stop running agents and close terminal sessions.",
       },
     },
@@ -3336,17 +3346,17 @@ export const en = {
       versionDiffers: "Version differs from this device",
       releaseChannel: {
         label: "Release channel",
-        description: "Nightly builds are available on days when main changes",
-        nightlyDescription: "Built from main on days it changes. Things may break.",
-        leavingNightly: "This Nightly stays installed until Stable catches up",
+        description: "Stable gets tested releases. Beta gets early builds first.",
+        betaDescription: "Early builds from the Alp releases page. Things may break.",
+        leavingBeta: "This Beta stays installed until Stable catches up",
         stable: "Stable",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "Report an issue",
         viewChanges: "View changes",
-        confirmTitle: "Switch to Nightly?",
+        confirmTitle: "Switch to Beta?",
         confirmMessage:
-          "A new Nightly is built from main on days it changes. Things may break. Choose Stable if you rely on Alp for everyday work.",
-        confirmLabel: "Use Nightly",
+          "Beta builds arrive before Stable and may break. Choose Stable if you rely on Alp for everyday work.",
+        confirmLabel: "Use Beta",
       },
       autoUpdate: {
         label: "Automatic updates",
@@ -3357,6 +3367,8 @@ export const en = {
         },
         descriptions: {
           automatic: "Check and download updates in the background",
+          automaticReleasePage:
+            "Check for updates in the background. On macOS, download them from the GitHub release page",
           notify: "Check for updates, but only download when you choose",
           off: "Never check automatically. Only check when you click Check",
         },
@@ -3378,6 +3390,12 @@ export const en = {
         installing: "Installing...",
         check: "Check",
         checking: "Checking...",
+        openReleasePage: "Open download page",
+        openingReleasePage: "Opening...",
+        releasePageTitle: "Open the download page",
+        releasePageMessage:
+          "Alp does not install updates on macOS. This opens the release page in your browser. Download the new version there and replace Alp in Applications.",
+        releasePageConfirm: "Open page",
         alertTitle: "Error",
         alertMessage: "Unable to open the update confirmation dialog.",
       },

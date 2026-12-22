@@ -1826,6 +1826,10 @@ export const ja: TranslationResources = {
         downloadAvailableWithVersion: "利用可能な更新: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "利用可能な更新: {{version}}。最終確認: {{time}}。",
+        releasePageAvailableWithVersion:
+          "利用可能な更新: {{version}}。リリースページからダウンロードしてください。",
+        releasePageAvailableWithVersionAndLastChecked:
+          "利用可能な更新: {{version}}。リリースページからダウンロードしてください。最終確認: {{time}}。",
         downloadAvailable: "アプリの更新が利用可能です。",
         downloadAvailableWithLastChecked: "アプリの更新が利用可能です。最終確認: {{time}}。",
         availableWithVersion: "更新の準備ができました: {{version}}",
@@ -1856,6 +1860,13 @@ export const ja: TranslationResources = {
         newVersionAvailable: "新しいバージョンをダウンロードできます。",
         versionReady: "{{version}}のインストール準備ができました。",
         newVersionReady: "新しいバージョンのインストール準備ができました。",
+        openReleasePageAction: "ダウンロードページを開く",
+        openingAction: "開いています...",
+        openingDescription: "リリースページを開いています...",
+        releasePageVersionAvailable:
+          "{{version}} が利用可能です。リリースページからダウンロードしてください。",
+        releasePageNewVersionAvailable:
+          "新しいバージョンが利用可能です。リリースページからダウンロードしてください。",
         restartWarning:
           "アプリを更新すると、実行中のエージェントが停止しターミナルセッションが閉じられます。",
       },
@@ -3205,17 +3216,18 @@ export const ja: TranslationResources = {
       versionDiffers: "このデバイスとバージョンが異なります",
       releaseChannel: {
         label: "リリースチャンネル",
-        description: "Nightly は main に変更があった日にビルドされます",
-        nightlyDescription: "main に変更があった日にビルドされます。不具合が起きる場合があります。",
-        leavingNightly: "安定版が追いつくまで、この Nightly はインストールされたままです",
+        description:
+          "Stable はテスト済みのリリースを受け取ります。Beta は先行ビルドを先に受け取ります",
+        betaDescription: "Alp のリリースページにある先行ビルドです。不具合が起きる場合があります。",
+        leavingBeta: "安定版が追いつくまで、この Beta はインストールされたままです",
         stable: "安定版",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "問題を報告",
         viewChanges: "変更を見る",
-        confirmTitle: "Nightly に切り替えますか？",
+        confirmTitle: "Beta に切り替えますか？",
         confirmMessage:
-          "Nightly は main に変更があった日に新しくビルドされます。不具合が起きる場合があります。日常の作業で Alp を使うなら安定版を選んでください。",
-        confirmLabel: "Nightly を使う",
+          "Beta ビルドは Stable より先に届き、不具合が起きる場合があります。日常の作業で Alp を使うなら Stable を選んでください。",
+        confirmLabel: "Beta を使う",
       },
       autoUpdate: {
         label: "自動更新",
@@ -3226,6 +3238,8 @@ export const ja: TranslationResources = {
         },
         descriptions: {
           automatic: "バックグラウンドで更新を確認してダウンロードします",
+          automaticReleasePage:
+            "バックグラウンドで更新を確認します。macOS では GitHub のリリースページからダウンロードします",
           notify: "更新を確認しますが、選択したときだけダウンロードします",
           off: "自動で更新を確認しません。「確認」をクリックしたときだけ確認します",
         },
@@ -3247,6 +3261,12 @@ export const ja: TranslationResources = {
         installing: "インストール中...",
         check: "確認",
         checking: "確認中...",
+        openReleasePage: "ダウンロードページを開く",
+        openingReleasePage: "開いています...",
+        releasePageTitle: "ダウンロードページを開く",
+        releasePageMessage:
+          "Alp は macOS では更新をインストールしません。ブラウザでリリースページを開きます。そこから新しいバージョンをダウンロードし、アプリケーションフォルダの Alp を置き換えてください。",
+        releasePageConfirm: "ページを開く",
         alertTitle: "エラー",
         alertMessage: "更新確認ダイアログを開けません。",
       },

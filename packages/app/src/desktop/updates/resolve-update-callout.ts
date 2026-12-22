@@ -3,9 +3,15 @@ import type { DesktopAppUpdateDownloadProgress } from "@/desktop/updates/desktop
 import { i18n } from "@/i18n/i18next";
 
 export type UpdateCalloutBody =
-  | { kind: "available"; versionLabel: string | null; readyToInstall?: boolean }
+  | {
+      kind: "available";
+      versionLabel: string | null;
+      readyToInstall?: boolean;
+      /** macOS: nothing installs; the action opens the release page. */
+      opensReleasePage?: boolean;
+    }
   | { kind: "downloading"; versionLabel: string | null; percent: number }
-  | { kind: "installing" }
+  | { kind: "installing"; opensReleasePage?: boolean }
   | { kind: "error"; message: string };
 
 export type UpdateCalloutActionRole = "changelog" | "install" | "retry";
@@ -33,7 +39,11 @@ export interface ResolveUpdateCalloutInput {
   isDesktopApp: boolean;
   status: DesktopAppUpdateStatus;
   isInstalling: boolean;
-  availableUpdate: { latestVersion?: string | null; readyToInstall?: boolean } | null;
+  availableUpdate: {
+    latestVersion?: string | null;
+    readyToInstall?: boolean;
+    installMethod?: "release-page";
+  } | null;
   downloadProgress?: DesktopAppUpdateDownloadProgress | null;
   errorMessage: string | null;
 }
@@ -47,6 +57,7 @@ function resolveCalloutPresentation(input: {
   isError: boolean;
   isInstalling: boolean;
   readyToInstall: boolean;
+  opensReleasePage: boolean;
   latestVersion: string | null;
   downloadProgress: DesktopAppUpdateDownloadProgress | null | undefined;
   errorMessage: string | null;
@@ -63,8 +74,12 @@ function resolveCalloutPresentation(input: {
   }
   if (input.isInstalling) {
     return {
-      title: i18n.t("desktop.updates.callout.installingTitle"),
-      body: { kind: "installing" },
+      title: input.opensReleasePage
+        ? i18n.t("desktop.updates.callout.availableTitle")
+        : i18n.t("desktop.updates.callout.installingTitle"),
+      body: input.opensReleasePage
+        ? { kind: "installing", opensReleasePage: true }
+        : { kind: "installing" },
     };
   }
   if (input.isError) {
@@ -79,17 +94,33 @@ function resolveCalloutPresentation(input: {
   const versionLabel = formatVersionLabel(input.latestVersion);
   return {
     title: i18n.t("desktop.updates.callout.availableTitle"),
-    body: input.readyToInstall
-      ? { kind: "available", versionLabel }
-      : { kind: "available", versionLabel, readyToInstall: false },
+    body: resolveAvailableBody(input, versionLabel),
   };
+}
+
+function resolveAvailableBody(
+  input: { readyToInstall: boolean; opensReleasePage: boolean },
+  versionLabel: string | null,
+): UpdateCalloutBody {
+  if (input.opensReleasePage) {
+    return { kind: "available", versionLabel, readyToInstall: false, opensReleasePage: true };
+  }
+  return input.readyToInstall
+    ? { kind: "available", versionLabel }
+    : { kind: "available", versionLabel, readyToInstall: false };
 }
 
 function resolveInstallActionLabel(input: {
   isDownloading: boolean;
   isInstalling: boolean;
   readyToInstall: boolean;
+  opensReleasePage: boolean;
 }): string {
+  if (input.opensReleasePage) {
+    return input.isInstalling
+      ? i18n.t("desktop.updates.callout.openingAction")
+      : i18n.t("desktop.updates.callout.openReleasePageAction");
+  }
   if (input.isDownloading) return i18n.t("desktop.updates.callout.downloadingAction");
   if (input.isInstalling) return i18n.t("desktop.updates.callout.installingAction");
   if (input.readyToInstall) return i18n.t("desktop.updates.callout.installAndRestart");
@@ -109,6 +140,7 @@ export function resolveUpdateCalloutDescriptor(
   const isDownloading = isInstalling && input.downloadProgress != null;
   const isAvailable = !isInstalling && !isError;
   const readyToInstall = input.availableUpdate?.readyToInstall !== false;
+  const opensReleasePage = input.availableUpdate?.installMethod === "release-page";
 
   const latestVersion =
     input.availableUpdate?.latestVersion ?? input.downloadProgress?.version ?? null;
@@ -118,6 +150,7 @@ export function resolveUpdateCalloutDescriptor(
     isError,
     isInstalling,
     readyToInstall,
+    opensReleasePage,
     latestVersion,
     downloadProgress: input.downloadProgress,
     errorMessage: input.errorMessage,
@@ -131,7 +164,12 @@ export function resolveUpdateCalloutDescriptor(
   } else {
     actions.push({
       role: "install",
-      label: resolveInstallActionLabel({ isDownloading, isInstalling, readyToInstall }),
+      label: resolveInstallActionLabel({
+        isDownloading,
+        isInstalling,
+        readyToInstall,
+        opensReleasePage,
+      }),
       variant: "primary",
       disabled: isInstalling,
     });

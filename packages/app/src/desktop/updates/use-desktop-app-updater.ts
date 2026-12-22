@@ -93,6 +93,8 @@ export interface UseDesktopAppUpdaterReturn {
   lastCheckedAt: number | null;
   isChecking: boolean;
   isInstalling: boolean;
+  /** Updates open the GitHub Release page instead of installing (macOS). */
+  installsFromReleasePage: boolean;
   checkForUpdates: (options?: {
     intent?: DesktopAppUpdateCheckIntent;
     silent?: boolean;
@@ -187,6 +189,7 @@ export function useDesktopAppUpdater(): UseDesktopAppUpdaterReturn {
     lastCheckedAt: snapshot.lastCheckedAt,
     isChecking: snapshot.isChecking,
     isInstalling: snapshot.isInstalling,
+    installsFromReleasePage: snapshot.installsFromReleasePage,
     checkForUpdates,
     installUpdate,
   };

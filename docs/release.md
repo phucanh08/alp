@@ -4,7 +4,9 @@
 
 Alp distributes macOS, Linux, and Windows installers through GitHub Releases in
 `phucanh08/alp`. The shared workspace version and changelog identify the release.
-Desktop auto-update is off. See [fork identity](fork-identity.md#updates-are-off).
+Installed apps update from those releases through the manifests described under
+[Update manifests](#update-manifests). See [fork identity](fork-identity.md#updates) for the
+channels and for why macOS opens the release page instead of installing.
 
 ### Prepare the desktop release
 
@@ -40,12 +42,52 @@ Desktop auto-update is off. See [fork identity](fork-identity.md#updates-are-off
 2. Monitor `Desktop Release` for that tag. The workflow reads notes from the
    tagged changelog and publishes the GitHub Release under the same tag after all
    desktop builds finish and the installer assets are present. Beta is a
-   prerelease. Stable is marked latest. Retry failed jobs on the same tag.
+   prerelease. Stable is marked latest. Retry failed jobs on the same tag. The release stays a
+   draft unless all three [update manifests](#update-manifests) are uploaded.
 3. Verify the published release, its notes and channel, both macOS DMGs, Linux
    x64 AppImage/DEB/RPM/tarball, and both Windows installers. Reconcile the shipped
    version and changelogs into `alp/main` through a PR using
    `npm run release:reconcile -- --ref refs/tags/<desktop-tag>`. Remove the release
    branch once the PR merges and the release is verified.
+
+### Update manifests
+
+An installed app finds a release only through its manifests, so a release without them is invisible
+to **Check** and shows as "no update". electron-builder writes them for every build because
+`electron-builder.yml` has a `publish:` target, even with `--publish never`. It names them after
+the channel only when told, so every build passes `-c.publish.channel=beta` (or `latest`); without
+it a beta version still writes `latest*.yml`:
+
+| Release | Manifests                                          |
+| ------- | -------------------------------------------------- |
+| Stable  | `latest-mac.yml`, `latest-linux.yml`, `latest.yml` |
+| Beta    | `beta-mac.yml`, `beta-linux.yml`, `beta.yml`       |
+
+Every build also writes `app-update.yml` into the app. Each macOS build (arm64, x64) writes its own
+`<channel>-mac.yml`, so the two must be merged. `scripts/desktop-release-manifests.mjs` does that and
+refuses to continue unless every manifest has the tag's version, the right channel name, and files
+that exist with the size and sha512 the manifest states:
+
+- `verify --version <v> --assets <dir> <manifest>...` checks a build's manifest against its own
+  installers. Each build job in `desktop-release.yml` runs it before uploading.
+- `assemble --tag <tag> --out <dir> --mac-arm64 … --mac-x64 … --linux … --windows …` merges and
+  validates the three release manifests. With `--assets <dir>` it checks the local installers
+  (local release); with `--release-assets <file>` it checks the draft's asset names and sizes
+  (`gh release view <tag> --json assets --jq '.assets[] | "\(.name)\t\(.size)"'`).
+
+`publish-alp-desktop` in `desktop-release.yml` assembles the manifests from the build artifacts,
+uploads them, checks that all three are on the release, and only then ends the draft.
+
+### Release from a local build
+
+When the installers are built locally instead of by `desktop-release.yml`, upload the installers and manifests together, as the workflow does:
+
+1. Build each target with `--publish never -c.publish.channel=<beta|latest>`, keeping each macOS architecture's `<channel>-mac.yml`
+   from its own `release/` folder before the next build overwrites it.
+2. Run `node scripts/desktop-release-manifests.mjs assemble --tag <tag> --out <dir> …` with
+   `--assets` for every folder that holds installers. Fix any error before going on.
+3. Create the draft release with the installers, upload `<dir>/*.yml` next to them, then publish.
+   Do not upload the per-build `.yml` files from `release/`.
 
 ## Paseo full-product release reference
 

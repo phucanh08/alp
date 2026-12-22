@@ -1663,3 +1663,58 @@ test("Nightly iOS passes nightly.json via workflow artifact under least-privileg
     }
   }
 });
+
+test("Alp desktop release never publishes a release the updater cannot read", () => {
+  const workflow = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
+  const jobs = jobBlocks(workflow);
+  const publish = jobs.get("publish-alp-desktop").join("\n");
+
+  // Every build verifies its manifest against its own installers, then hands the manifest on.
+  for (const name of ["publish-macos", "publish-linux", "publish-windows"]) {
+    const source = jobs.get(name).join("\n");
+    assert.match(source, /desktop-release-manifests\.mjs verify/, name);
+    assert.ok(
+      source.indexOf("desktop-release-manifests.mjs verify") <
+        source.indexOf("upload-release-assets.mjs"),
+      `${name} verifies its manifest before uploading installers`,
+    );
+    assert.doesNotMatch(source, /ALP_DESKTOP_RELEASE != 'true' && env\.SHOULD_PUBLISH/, name);
+    assert.match(
+      source,
+      /build_args\+=\("-c\.publish\.channel=\$RELEASE_CHANNEL"\)/,
+      `${name} names its manifests after the release channel`,
+    );
+  }
+  assert.match(workflow, /name: mac-manifest-\$\{\{ matrix\.electron_arch \}\}/);
+  assert.match(workflow, /name: linux-manifest/);
+  assert.match(workflow, /name: windows-manifest/);
+
+  // The job assembles, checks names and sizes against the draft, uploads, confirms, then publishes.
+  const order = [
+    "desktop-release-manifests.mjs assemble",
+    "--release-assets",
+    "gh release upload",
+    "Updater manifest $manifest is not on the release",
+    "--draft=false",
+  ].map((marker) => publish.indexOf(marker));
+  assert.ok(
+    order.every((index) => index >= 0),
+    `markers are present: ${order}`,
+  );
+  assert.deepEqual(
+    [...order].sort((a, b) => a - b),
+    order,
+    "manifests go up before the draft ends",
+  );
+  assert.match(publish, /\$\{RELEASE_CHANNEL\}-mac\.yml/);
+  assert.match(publish, /\$\{RELEASE_CHANNEL\}-linux\.yml/);
+  assert.match(publish, /\$\{RELEASE_CHANNEL\}\.yml/);
+  assert.match(publish, /set -euo pipefail/);
+});
+
+test("desktop builds write the update feed that the app reads", () => {
+  const config = readFileSync(new URL("packages/desktop/electron-builder.yml", repoRoot), "utf8");
+  // Without a publish target electron-builder writes neither app-update.yml nor the manifests.
+  assert.match(config, /^publish:\n {2}provider: github\n {2}owner: phucanh08\n {2}repo: alp$/m);
+  assert.doesNotMatch(config, /^publish: null/m);
+});

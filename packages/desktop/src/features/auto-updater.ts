@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { app, autoUpdater as electronAutoUpdater, BrowserWindow } from "electron";
-import { UUID } from "builder-util-runtime";
+import { app, autoUpdater as electronAutoUpdater, BrowserWindow, net, shell } from "electron";
+import { HttpError, UUID } from "builder-util-runtime";
 import log from "electron-log/main";
 import { autoUpdater } from "electron-updater";
 import { getDesktopSettingsStore } from "../settings/desktop-settings-electron.js";
@@ -19,7 +19,12 @@ import {
   type RuntimeUpdateCheckResult,
   type RuntimeUpdateInfo,
 } from "./app-update-service.js";
-import { configureAppUpdateFeed } from "./app-update-feed.js";
+import {
+  buildAppReleaseUrl,
+  configureAppUpdateFeed,
+  resolveAppUpdateRelease,
+  type AppUpdateFetchText,
+} from "./app-update-feed.js";
 import { createAppUpdatePacing } from "./app-update-pacing.js";
 import { rolloutBucket } from "./app-update-rollout.js";
 import type { AppReleaseChannel, AppUpdateCheckIntent } from "./app-update-types.js";
@@ -280,9 +285,39 @@ export function runElectronQuitAndInstall({
   });
 }
 
+const fetchReleaseText: AppUpdateFetchText = async (url, accept) => {
+  const response = await net.fetch(url, { headers: { accept } });
+  if (!response.ok) {
+    throw new HttpError(response.status, response.statusText);
+  }
+  return response.text();
+};
+
+/**
+ * macOS builds are ad-hoc signed, so their designated requirement changes with every build and
+ * Squirrel.Mac refuses to replace the running app with the next one. macOS only reports an update
+ * and opens its release page; Windows and Linux install updates themselves.
+ */
+export function usesReleasePageUpdates(platform: NodeJS.Platform): boolean {
+  return platform === "darwin";
+}
+
+export async function openAppReleasePage(
+  version: string,
+  openExternal: (url: string) => Promise<void> = (url) => shell.openExternal(url),
+): Promise<void> {
+  const url = buildAppReleaseUrl(version);
+  if (!url) {
+    throw new Error(`"${version}" is not an Alp desktop version.`);
+  }
+  await openExternal(url);
+}
+
 class ElectronAppUpdateRuntime implements AppUpdateRuntime {
   private configured = false;
   private configuration: AppUpdateRuntimeConfiguration | null = null;
+  private releaseChannel: AppReleaseChannel = "stable";
+  private lastDownloadedVersion: string | null = null;
 
   configure(input: AppUpdateRuntimeConfiguration): void {
     this.configuration = input;
@@ -292,7 +327,7 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
     // Electron's built-in handler would install an older download without checking
     // whether a newer release has superseded it.
     autoUpdater.autoInstallOnAppQuit = false;
-    configureAppUpdateFeed(autoUpdater, input.releaseChannel);
+    this.releaseChannel = input.releaseChannel;
     autoUpdater.isUserWithinRollout = async (info) => {
       try {
         return await (this.configuration?.shouldAdmitUpdate(info as RuntimeUpdateInfo) ?? true);
@@ -327,6 +362,7 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
     autoUpdater.on("update-downloaded", (info) => {
       const updateInfo = info as RuntimeUpdateInfo;
       updateLifecycleLog.updateDownloaded(updateInfo.version);
+      this.lastDownloadedVersion = updateInfo.version;
       this.configuration?.onUpdateDownloaded(updateInfo);
     });
     autoUpdater.on("error", (error) => {
@@ -341,6 +377,9 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
 
   async checkForUpdates(): Promise<RuntimeUpdateCheckResult | null> {
     try {
+      // The release list names the release to read, so the feed is set per check.
+      const release = await resolveAppUpdateRelease(this.releaseChannel, fetchReleaseText);
+      configureAppUpdateFeed(autoUpdater, release);
       const result = await autoUpdater.checkForUpdates();
       if (!result) return null;
       return {
@@ -353,9 +392,20 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
     }
   }
 
-  downloadUpdate(targetVersion: string): Promise<unknown> {
+  async downloadUpdate(targetVersion: string): Promise<unknown> {
     updateLifecycleLog.downloadRequested(targetVersion);
-    return autoUpdater.downloadUpdate();
+    // electron-updater hands a caller the download already in flight. After a channel change that
+    // download can be another release (a Beta while the user asked for a Stable), so the result
+    // only counts when the finished download is the requested version. A second call starts the
+    // download of the release the last check selected.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      this.lastDownloadedVersion = null;
+      const files = await autoUpdater.downloadUpdate();
+      if (this.lastDownloadedVersion === targetVersion) return files;
+    }
+    throw new Error(
+      `Downloaded ${this.lastDownloadedVersion ?? "another release"}, not ${targetVersion}.`,
+    );
   }
 
   quitAndInstall({
@@ -395,6 +445,8 @@ const appUpdateService = createAppUpdateService({
   now: () => Date.now(),
   bucket: async (version) => rolloutBucket(await getStagingUserId(), version),
   pacing: appUpdatePacing,
+  usesReleasePageUpdates: () => usesReleasePageUpdates(process.platform),
+  openReleasePage: (version) => openAppReleasePage(version),
   updateMode: async () => (await getDesktopSettingsStore().get()).updates.mode,
   onDownloadProgress: broadcastDownloadProgress,
   reportSettingsError: (error) => {

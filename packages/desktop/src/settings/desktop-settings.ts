@@ -49,8 +49,8 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
 
 const DESKTOP_SETTINGS_FILENAME = "desktop-settings.json";
 
-// Beta was retired for Nightly. A stored "beta" falls back to Stable, so former
-// Beta users stay on Stable until they choose Nightly.
+// Alp ships Stable and Beta. A stored "nightly" came from the Paseo-based channel list and reads
+// as Beta, the closest early-access channel.
 interface StoredDesktopSettings extends DesktopSettings {
   [key: string]: unknown;
 }
@@ -71,7 +71,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function coerceReleaseChannel(value: unknown): AppReleaseChannel | null {
-  return value === "stable" || value === "nightly" ? value : null;
+  if (value === "stable") return "stable";
+  return value === "beta" || value === "nightly" ? "beta" : null;
 }
 
 function coerceUpdateMode(value: unknown): DesktopUpdateMode | null {

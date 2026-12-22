@@ -1,4 +1,3 @@
-import { isNightlyVersion } from "@alp/protocol/release-track";
 import { isElectronRuntime } from "@/desktop/host";
 import { listenToDesktopEvent, type DesktopEventUnlisten } from "@/desktop/electron/events";
 import { invokeDesktopCommand } from "@/desktop/electron/invoke";
@@ -14,6 +13,11 @@ export interface DesktopAppUpdateDownloadProgress {
 }
 
 export interface DesktopAppUpdateCheckResult {
+  /**
+   * Present on macOS, where Alp does not install updates itself: an update is a notice, and the
+   * Update button opens its GitHub Release page.
+   */
+  installMethod?: "release-page";
   hasUpdate: boolean;
   readyToInstall: boolean;
   downloading: boolean;
@@ -29,6 +33,8 @@ export interface DesktopAppUpdateInstallResult {
   version: string | null;
   message: string;
   errorMessage?: string | null;
+  /** The release page was opened in the browser; nothing was downloaded or installed. */
+  openedReleasePage?: boolean;
 }
 
 export interface DesktopRuntimeInfo {
@@ -36,25 +42,29 @@ export interface DesktopRuntimeInfo {
   runningUnderARM64Translation: boolean;
 }
 
-export type DesktopReleaseChannel = "stable" | "nightly";
+export type DesktopReleaseChannel = "stable" | "beta";
 
 /**
  * What the release channel setting means for this install. Updates never downgrade, so a user who
- * leaves Nightly keeps the installed Nightly until a newer Stable ships.
+ * leaves Beta keeps the installed Beta until a newer Stable ships.
  */
-export type ReleaseChannelStatus = "stable" | "nightly" | "leavingNightly";
+export type ReleaseChannelStatus = "stable" | "beta" | "leavingBeta";
 
 export function resolveReleaseChannelStatus(
   releaseChannel: DesktopReleaseChannel,
   appVersion: string | null,
 ): ReleaseChannelStatus {
-  if (releaseChannel === "nightly") {
-    return "nightly";
+  if (releaseChannel === "beta") {
+    return "beta";
   }
-  if (appVersion && isNightlyVersion(appVersion)) {
-    return "leavingNightly";
+  if (appVersion && isBetaVersion(appVersion)) {
+    return "leavingBeta";
   }
   return "stable";
+}
+
+function isBetaVersion(version: string): boolean {
+  return /^v?\d+\.\d+\.\d+-beta\.\d+$/.test(version.trim());
 }
 export type DesktopAppUpdateCheckIntent = "automatic" | "manual";
 
@@ -69,7 +79,7 @@ export interface LocalDaemonVersionResult {
   error: string | null;
 }
 
-const RELEASES_BASE_URL = "https://github.com/getpaseo/paseo/releases";
+const RELEASES_BASE_URL = "https://github.com/phucanh08/alp/releases";
 const RELEASE_DOWNLOAD_BASE_URL = `${RELEASES_BASE_URL}/download`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -150,6 +160,7 @@ export async function checkDesktopAppUpdate({
   const hasUpdate = result.hasUpdate === true;
   const readyToInstall = result.readyToInstall === true;
   return {
+    ...(result.installMethod === "release-page" ? { installMethod: "release-page" as const } : {}),
     hasUpdate,
     readyToInstall,
     downloading:
@@ -208,6 +219,7 @@ export async function installDesktopAppUpdate({
     version: toStringOrNull(result.version),
     message: toStringOrNull(result.message) ?? i18n.t("desktop.updates.status.installed"),
     ...(errorMessage ? { errorMessage } : {}),
+    ...(result.openedReleasePage === true ? { openedReleasePage: true } : {}),
   };
 }
 
@@ -258,21 +270,24 @@ export function formatVersionWithPrefix(version: string | null | undefined): str
 
 export function buildMacAppleSiliconDownloadUrl(version: string | null | undefined): string | null {
   const normalizedVersion = normalizeVersionForComparison(version);
-  // Older Nightly releases are pruned, so leave Nightlies to the download page.
-  if (!normalizedVersion || isNightlyVersion(normalizedVersion)) {
+  if (!normalizedVersion || !isDesktopReleaseVersion(normalizedVersion)) {
     return null;
   }
 
-  // Upstream Paseo release asset (the URL base is the Paseo GitHub repo).
-  return `${RELEASE_DOWNLOAD_BASE_URL}/v${normalizedVersion}/Paseo-${normalizedVersion}-arm64.dmg`;
+  return `${RELEASE_DOWNLOAD_BASE_URL}/desktop-v${normalizedVersion}/Alp-${normalizedVersion}-arm64.dmg`;
 }
 
-export function buildNightlyChangesUrl(appVersion: string | null | undefined): string {
+/** The release page of the installed Beta, or the release list when the install is not a Beta. */
+export function buildBetaChangesUrl(appVersion: string | null | undefined): string {
   const normalizedVersion = normalizeVersionForComparison(appVersion);
-  if (normalizedVersion && isNightlyVersion(normalizedVersion)) {
-    return `${RELEASES_BASE_URL}/tag/v${normalizedVersion}`;
+  if (normalizedVersion && isBetaVersion(normalizedVersion)) {
+    return `${RELEASES_BASE_URL}/tag/desktop-v${normalizedVersion}`;
   }
   return RELEASES_BASE_URL;
+}
+
+function isDesktopReleaseVersion(version: string): boolean {
+  return /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(version);
 }
 
 export function buildDaemonUpdateDiagnostics(result: LocalDaemonUpdateResult): string {

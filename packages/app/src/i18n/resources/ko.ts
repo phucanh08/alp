@@ -1832,6 +1832,10 @@ export const ko: TranslationResources = {
         downloadAvailableWithVersion: "사용 가능한 업데이트: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "사용 가능한 업데이트: {{version}}. {{time}}에서 마지막으로 확인했습니다.",
+        releasePageAvailableWithVersion:
+          "사용 가능한 업데이트: {{version}}. 릴리스 페이지에서 내려받으세요.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "사용 가능한 업데이트: {{version}}. 릴리스 페이지에서 내려받으세요. {{time}}에서 마지막으로 확인했습니다.",
         downloadAvailable: "사용 가능한 앱 업데이트가 있습니다.",
         downloadAvailableWithLastChecked:
           "사용 가능한 앱 업데이트가 있습니다. {{time}}에서 마지막으로 확인했습니다.",
@@ -1862,6 +1866,13 @@ export const ko: TranslationResources = {
         newVersionAvailable: "새 버전을 다운로드할 수 있습니다.",
         versionReady: "{{version}} 설치가 준비되었습니다.",
         newVersionReady: "새 버전 설치가 준비되었습니다.",
+        openReleasePageAction: "다운로드 페이지 열기",
+        openingAction: "여는 중...",
+        openingDescription: "릴리스 페이지를 여는 중...",
+        releasePageVersionAvailable:
+          "{{version}}을(를) 사용할 수 있습니다. 릴리스 페이지에서 내려받으세요.",
+        releasePageNewVersionAvailable:
+          "새 버전을 사용할 수 있습니다. 릴리스 페이지에서 내려받으세요.",
         restartWarning: "앱을 업그레이드하면 실행 중인 에이전트가 중지되고 터미널 세션이 닫힙니다.",
       },
     },
@@ -3256,17 +3267,17 @@ export const ko: TranslationResources = {
       versionDiffers: "이 기기와 버전이 다릅니다",
       releaseChannel: {
         label: "릴리스 채널",
-        description: "Nightly는 main이 변경된 날에 빌드됩니다",
-        nightlyDescription: "main이 변경된 날에 빌드됩니다. 문제가 생길 수 있습니다.",
-        leavingNightly: "안정 버전이 따라잡을 때까지 이 Nightly가 설치된 상태로 유지됩니다",
+        description: "Stable은 검증된 릴리스를 받고, Beta는 초기 빌드를 먼저 받습니다",
+        betaDescription: "Alp 릴리스 페이지의 초기 빌드입니다. 문제가 생길 수 있습니다.",
+        leavingBeta: "안정 버전이 따라잡을 때까지 이 Beta가 설치된 상태로 유지됩니다",
         stable: "안정",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "문제 신고",
         viewChanges: "변경 사항 보기",
-        confirmTitle: "Nightly로 전환할까요?",
+        confirmTitle: "Beta로 전환할까요?",
         confirmMessage:
-          "Nightly는 main이 변경된 날에 새로 빌드됩니다. 문제가 생길 수 있습니다. 일상 업무에 Alp를 사용한다면 안정 버전을 선택하세요.",
-        confirmLabel: "Nightly 사용",
+          "Beta 빌드는 Stable보다 먼저 제공되며 문제가 생길 수 있습니다. 일상 업무에 Alp를 사용한다면 Stable을 선택하세요.",
+        confirmLabel: "Beta 사용",
       },
       autoUpdate: {
         label: "자동 업데이트",
@@ -3277,6 +3288,8 @@ export const ko: TranslationResources = {
         },
         descriptions: {
           automatic: "백그라운드에서 업데이트를 확인하고 다운로드합니다",
+          automaticReleasePage:
+            "백그라운드에서 업데이트를 확인합니다. macOS에서는 GitHub 릴리스 페이지에서 내려받습니다",
           notify: "업데이트를 확인하지만 선택할 때만 다운로드합니다",
           off: "자동으로 확인하지 않습니다. 확인 버튼을 누를 때만 확인합니다",
         },
@@ -3298,6 +3311,12 @@ export const ko: TranslationResources = {
         installing: "설치 중...",
         check: "확인",
         checking: "확인 중...",
+        openReleasePage: "다운로드 페이지 열기",
+        openingReleasePage: "여는 중...",
+        releasePageTitle: "다운로드 페이지 열기",
+        releasePageMessage:
+          "Alp는 macOS에서 업데이트를 직접 설치하지 않습니다. 브라우저에서 릴리스 페이지를 엽니다. 그곳에서 새 버전을 내려받아 응용 프로그램 폴더의 Alp를 교체하세요.",
+        releasePageConfirm: "페이지 열기",
         alertTitle: "오류",
         alertMessage: "업데이트 확인 대화 상자를 열 수 없습니다.",
       },

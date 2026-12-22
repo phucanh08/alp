@@ -97,7 +97,7 @@ import { isElectronRuntime } from "@/desktop/host";
 import { useDesktopSettings, type DesktopUpdateMode } from "@/desktop/settings/desktop-settings";
 import { useDesktopAppUpdater } from "@/desktop/updates/use-desktop-app-updater";
 import {
-  buildNightlyChangesUrl,
+  buildBetaChangesUrl,
   formatVersionWithPrefix,
   resolveReleaseChannelStatus,
   type ReleaseChannelStatus,
@@ -633,9 +633,15 @@ function getUpdateButtonLabel(
     isDownloading: boolean;
     isActionable: boolean;
     readyToInstall: boolean;
+    opensReleasePage: boolean;
     latestVersion: string | null | undefined;
   },
 ): string {
+  if (input.isActionable && input.opensReleasePage) {
+    return input.isInstalling
+      ? t("settings.about.updates.openingReleasePage")
+      : t("settings.about.updates.openReleasePage");
+  }
   if (input.isInstalling) {
     return input.isDownloading
       ? t("settings.about.updates.downloading")
@@ -657,13 +663,30 @@ function getUpdateButtonLabel(
   return t("settings.about.updates.update");
 }
 
-function getUpdateModeDescription(t: TFunction, mode: DesktopUpdateMode): string {
+function getUpdateModeDescription(
+  t: TFunction,
+  mode: DesktopUpdateMode,
+  opensReleasePage: boolean,
+): string {
   if (mode === "off") return t("settings.about.autoUpdate.descriptions.off");
   if (mode === "notify") return t("settings.about.autoUpdate.descriptions.notify");
-  return t("settings.about.autoUpdate.descriptions.automatic");
+  return opensReleasePage
+    ? t("settings.about.autoUpdate.descriptions.automaticReleasePage")
+    : t("settings.about.autoUpdate.descriptions.automatic");
 }
 
-function getUpdateConfirmDialogCopy(t: TFunction, isUpdateReady: boolean) {
+function getUpdateConfirmDialogCopy(
+  t: TFunction,
+  { isUpdateReady, opensReleasePage }: { isUpdateReady: boolean; opensReleasePage: boolean },
+) {
+  if (opensReleasePage) {
+    return {
+      title: t("settings.about.updates.releasePageTitle"),
+      message: t("settings.about.updates.releasePageMessage"),
+      confirmLabel: t("settings.about.updates.releasePageConfirm"),
+      cancelLabel: t("common.actions.cancel"),
+    };
+  }
   if (isUpdateReady) {
     return {
       title: t("settings.about.updates.installTitle"),
@@ -681,12 +704,12 @@ function getUpdateConfirmDialogCopy(t: TFunction, isUpdateReady: boolean) {
 }
 
 function getReleaseChannelHint(t: TFunction, status: ReleaseChannelStatus): string {
-  if (status === "nightly") return t("settings.about.releaseChannel.nightlyDescription");
-  if (status === "leavingNightly") return t("settings.about.releaseChannel.leavingNightly");
+  if (status === "beta") return t("settings.about.releaseChannel.betaDescription");
+  if (status === "leavingBeta") return t("settings.about.releaseChannel.leavingBeta");
   return t("settings.about.releaseChannel.description");
 }
 
-function confirmNightly(t: TFunction): Promise<boolean> {
+function confirmBeta(t: TFunction): Promise<boolean> {
   return confirmDialog({
     title: t("settings.about.releaseChannel.confirmTitle"),
     message: t("settings.about.releaseChannel.confirmMessage"),
@@ -713,6 +736,7 @@ function DesktopAppUpdateRow() {
     errorMessage,
     isChecking,
     isInstalling,
+    installsFromReleasePage,
     checkForUpdates,
     installUpdate,
   } = useDesktopAppUpdater();
@@ -740,7 +764,7 @@ function DesktopAppUpdateRow() {
         void updateSettings({ releaseChannel });
         return;
       }
-      void confirmNightly(t).then((confirmed) => {
+      void confirmBeta(t).then((confirmed) => {
         if (!confirmed) {
           return undefined;
         }
@@ -752,13 +776,13 @@ function DesktopAppUpdateRow() {
   const releaseChannelOptions = useMemo(
     () => [
       { value: "stable" as const, label: t("settings.about.releaseChannel.stable") },
-      { value: "nightly" as const, label: t("settings.about.releaseChannel.nightly") },
+      { value: "beta" as const, label: t("settings.about.releaseChannel.beta") },
     ],
     [t],
   );
   const appVersion = resolveAppVersion();
   const releaseChannelStatus = resolveReleaseChannelStatus(settings.releaseChannel, appVersion);
-  const nightlyLinks = useMemo(
+  const betaLinks = useMemo(
     () => [
       {
         href: buildBugReportUrl(appVersion),
@@ -766,7 +790,7 @@ function DesktopAppUpdateRow() {
         testID: "settings-release-channel-report-issue",
       },
       {
-        href: buildNightlyChangesUrl(appVersion),
+        href: buildBetaChangesUrl(appVersion),
         label: t("settings.about.releaseChannel.viewChanges"),
         testID: "settings-release-channel-view-changes",
       },
@@ -790,6 +814,7 @@ function DesktopAppUpdateRow() {
   );
 
   const isUpdateReady = availableUpdate?.readyToInstall === true;
+  const opensReleasePage = availableUpdate?.installMethod === "release-page";
   const isUpdateActionable = status === "available" && availableUpdate?.hasUpdate === true;
   const readyUpdateVersion = isUpdateReady ? availableUpdate?.latestVersion : null;
   const actionableVersion = isUpdateActionable ? availableUpdate?.latestVersion : null;
@@ -803,7 +828,7 @@ function DesktopAppUpdateRow() {
       return;
     }
 
-    void confirmDialog(getUpdateConfirmDialogCopy(t, isUpdateReady))
+    void confirmDialog(getUpdateConfirmDialogCopy(t, { isUpdateReady, opensReleasePage }))
       .then((confirmed) => {
         if (!confirmed) {
           return;
@@ -818,7 +843,7 @@ function DesktopAppUpdateRow() {
           t("settings.about.updates.alertMessage"),
         );
       });
-  }, [installUpdate, isDesktopApp, isUpdateReady, t]);
+  }, [installUpdate, isDesktopApp, isUpdateReady, opensReleasePage, t]);
 
   const updatesHint = useMemo(
     () => (
@@ -852,7 +877,7 @@ function DesktopAppUpdateRow() {
       <SettingsRow
         label={t("settings.about.releaseChannel.label")}
         hint={getReleaseChannelHint(t, releaseChannelStatus)}
-        links={releaseChannelStatus === "stable" ? undefined : nightlyLinks}
+        links={releaseChannelStatus === "stable" ? undefined : betaLinks}
         testID="settings-release-channel"
       >
         <SegmentedControl
@@ -865,7 +890,7 @@ function DesktopAppUpdateRow() {
       <View style={settingsStyles.rowBorder}>
         <SettingsRow
           label={t("settings.about.autoUpdate.label")}
-          hint={getUpdateModeDescription(t, updateMode)}
+          hint={getUpdateModeDescription(t, updateMode, installsFromReleasePage)}
         >
           <SegmentedControl
             value={updateMode}
@@ -901,6 +926,7 @@ function DesktopAppUpdateRow() {
                 isDownloading: isInstalling && downloadProgress != null,
                 isActionable: isUpdateActionable,
                 readyToInstall: isUpdateReady,
+                opensReleasePage,
                 latestVersion: actionableVersion,
               })}
             </Button>

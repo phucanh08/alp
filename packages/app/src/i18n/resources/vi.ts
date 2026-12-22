@@ -1836,6 +1836,10 @@ export const vi: TranslationResources = {
         downloadAvailableWithVersion: "Có bản cập nhật: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "Có bản cập nhật: {{version}}. Kiểm tra lần cuối lúc {{time}}.",
+        releasePageAvailableWithVersion:
+          "Có bản cập nhật: {{version}}. Hãy tải về từ trang phát hành.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "Có bản cập nhật: {{version}}. Hãy tải về từ trang phát hành. Kiểm tra lần cuối lúc {{time}}.",
         downloadAvailable: "Có bản cập nhật app.",
         downloadAvailableWithLastChecked: "Có bản cập nhật app. Kiểm tra lần cuối lúc {{time}}.",
         availableWithVersion: "Bản cập nhật sẵn sàng: {{version}}",
@@ -1867,6 +1871,11 @@ export const vi: TranslationResources = {
         newVersionAvailable: "Có phiên bản mới để tải xuống.",
         versionReady: "{{version}} đã sẵn sàng để cài đặt.",
         newVersionReady: "Phiên bản mới đã sẵn sàng để cài đặt.",
+        openReleasePageAction: "Mở trang tải về",
+        openingAction: "Đang mở...",
+        openingDescription: "Đang mở trang phát hành...",
+        releasePageVersionAvailable: "Đã có {{version}}. Hãy tải về từ trang phát hành.",
+        releasePageNewVersionAvailable: "Đã có phiên bản mới. Hãy tải về từ trang phát hành.",
         restartWarning: "Nâng cấp app sẽ dừng các agent đang chạy và đóng các phiên terminal.",
       },
     },
@@ -3245,18 +3254,17 @@ export const vi: TranslationResources = {
       versionDiffers: "Phiên bản khác với thiết bị này",
       releaseChannel: {
         label: "Kênh phát hành",
-        description: "Có bản Nightly vào những ngày nhánh main thay đổi",
-        nightlyDescription: "Bản dựng từ nhánh main vào những ngày có thay đổi. Có thể gặp lỗi.",
-        leavingNightly: "Giữ bản Nightly này cho đến khi bản ổn định bắt kịp",
-        nightly: "Nightly",
+        description: "Bản ổn định nhận các bản phát hành đã kiểm thử. Beta nhận bản dựng sớm trước",
+        betaDescription: "Bản dựng sớm từ trang phát hành của Alp. Có thể gặp lỗi.",
+        leavingBeta: "Giữ bản Beta này cho đến khi bản ổn định bắt kịp",
+        stable: "Ổn định",
+        beta: "Beta",
         reportIssue: "Báo lỗi",
         viewChanges: "Xem thay đổi",
-        confirmTitle: "Chuyển sang Nightly?",
+        confirmTitle: "Chuyển sang Beta?",
         confirmMessage:
-          "Bản Nightly được tạo mỗi khi nhánh main có thay đổi trong ngày. Có thể gặp lỗi. Hãy chọn bản ổn định nếu bạn dùng Alp hằng ngày.",
-        confirmLabel: "Dùng Nightly",
-
-        stable: "Ổn định",
+          "Bản Beta đến trước bản ổn định và có thể gặp lỗi. Hãy chọn bản ổn định nếu bạn dùng Alp hằng ngày.",
+        confirmLabel: "Dùng Beta",
       },
       autoUpdate: {
         label: "Cập nhật tự động",
@@ -3267,6 +3275,8 @@ export const vi: TranslationResources = {
         },
         descriptions: {
           automatic: "Kiểm tra và tải bản cập nhật ở chế độ nền",
+          automaticReleasePage:
+            "Kiểm tra bản cập nhật ở nền. Trên macOS, tải bản mới từ trang phát hành trên GitHub",
           notify: "Kiểm tra bản cập nhật, nhưng chỉ tải xuống khi bạn chọn",
           off: "Không bao giờ tự kiểm tra. Chỉ kiểm tra khi bạn bấm Kiểm tra",
         },
@@ -3288,6 +3298,12 @@ export const vi: TranslationResources = {
         installing: "Đang cài đặt...",
         check: "Kiểm tra",
         checking: "Đang kiểm tra...",
+        openReleasePage: "Mở trang tải về",
+        openingReleasePage: "Đang mở...",
+        releasePageTitle: "Mở trang tải về",
+        releasePageMessage:
+          "Alp không tự cài bản cập nhật trên macOS. Thao tác này mở trang phát hành trong trình duyệt. Hãy tải phiên bản mới ở đó và thay Alp trong thư mục Applications.",
+        releasePageConfirm: "Mở trang",
         alertTitle: "Lỗi",
         alertMessage: "Không thể mở hộp thoại xác nhận cập nhật.",
       },

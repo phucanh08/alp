@@ -2,6 +2,11 @@
 
 Follow the [release playbook](release.md) for the release steps around a desktop rollout.
 
+Alp releases (`phucanh08/alp`) have no stages. `finalize-rollout` does not run there, so the
+manifests carry no `rolloutHours` and every install takes a release at its next check. The staged
+rollout below describes the Paseo workflow this fork inherits. Alp's channels are Stable and Beta;
+macOS installs only get a notice and open the release page ([fork identity](fork-identity.md#updates)).
+
 ## Staged rollout (stable channel)
 
 A stable desktop release reaches automatic updates in stages, so a bad release reaches few installs before you stop it. Each install decides locally from two fields in the release manifests, `releaseDate` and `rolloutHours`. No server tracks installs.

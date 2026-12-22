@@ -1,10 +1,10 @@
 import { resolveAppVersion } from "@/utils/app-version";
 import { openExternalUrl } from "@/utils/open-external-url";
 
-const BUG_REPORT_FORM = "https://github.com/getpaseo/paseo/issues/new";
+const BUG_REPORT_FORM = "https://github.com/phucanh08/alp/issues/new";
 
 /**
- * The bug report form, with the version field filled in so a Nightly or a Stable build names
+ * The bug report form, with the version field filled in so a Beta or a Stable build names
  * itself. Field ids come from .github/ISSUE_TEMPLATE/bug-report.yml.
  */
 export function buildBugReportUrl(appVersion: string | null): string {

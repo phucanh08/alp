@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   alpHome: "",
   settingsError: null as Error | null,
   settings: {
-    releaseChannel: "stable" as "stable" | "nightly",
+    releaseChannel: "stable" as "stable" | "beta",
     updates: {
       mode: "automatic" as "automatic" | "notify" | "off",
     },
@@ -241,11 +241,11 @@ describe("daemon-manager commands", () => {
     try {
       await createDaemonCommandHandlers().check_app_update({
         intent: "manual",
-        releaseChannel: "nightly",
+        releaseChannel: "beta",
       });
       expect(mocks.checkForAppUpdate).toHaveBeenLastCalledWith({
         currentVersion: "1.2.3",
-        releaseChannel: "nightly",
+        releaseChannel: "beta",
         intent: "manual",
       });
 

@@ -107,9 +107,27 @@ runtime imports bundle from the plugin's own `node_modules`. Plugin processes an
 `$ALP_HOME/plugin-data/<id>`, even when a Paseo agent started the daemon. Agents and terminals
 keep the `PASEO_HOME` they inherit. Built-in plugins run inside the daemon and get no override.
 
-## Updates are off
+## Updates
 
-- Desktop: `electron-builder.yml` has `publish: null`, so builds carry no update feed and never
-  install a Paseo release. An update check reports an error and does nothing.
+- Desktop: updates come only from the GitHub Releases of `phucanh08/alp`, never from a Paseo
+  repository. Alp Desktop has two channels, **Stable** and **Beta**. A stored `nightly` (the Paseo
+  channel list) reads as Beta. The repository also holds older `v*` tags and Android releases, so
+  `app-update-feed.ts` picks the release itself from `desktop-vX.Y.Z` and `desktop-vX.Y.Z-beta.N`
+  tags and points electron-updater at that release's download folder; electron-updater's GitHub
+  provider cannot do this because it reads the tag as a semver version. Stable takes the newest
+  Stable. Beta takes the newest of Beta and Stable, by version. Neither downgrades. A release with
+  no manifests reports "no update", not an error.
+- The repository name is written in three places that must agree: `APP_UPDATE_REPOSITORY` in
+  `app-update-feed.ts`, `publish:` in `electron-builder.yml` (it writes `app-update.yml`, which
+  electron-updater reads for its cache folder), and the release links in `packages/app`. A bulk
+  rename of `paseo` to `alp` must not touch them: `app-update-feed.test.ts` spells out
+  `phucanh08/alp` and fails if the feed names any other repository.
+- macOS: the app is ad-hoc signed, so its designated requirement is a `cdhash` that changes with
+  every build, so a new build cannot satisfy the requirement Squirrel.Mac checks against the running
+  app. macOS therefore reports
+  the new version and the **Update** button opens that tag's GitHub Release page. Nothing is
+  downloaded, `quitAndInstall` is never called and nothing installs on quit, in any update mode.
+  Windows and Linux download and install in the app. Revisit this when macOS builds get a stable
+  Developer ID signature.
 - Daemon: the default self-update runtime refuses `npm install -g <cli>@latest`. Rebuild from source
   to update the fork.

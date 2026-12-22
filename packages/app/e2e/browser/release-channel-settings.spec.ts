@@ -1,25 +1,34 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "../support/fixtures";
 import {
   chooseReleaseChannel,
-  nightlyQuestions,
+  betaQuestions,
   openDesktopUpdateSettings,
   releaseChannelRow,
   storedReleaseChannel,
 } from "../support/helpers/release-channel";
 
-const NIGHTLY_WARNING =
-  "A new Nightly is built from main on days it changes. Things may break. Choose Stable if you rely on Alp for everyday work.";
+// The app reads its version from package.json. A Beta build keeps its two links on Stable, until a
+// Stable catches up; a Stable build shows none.
+const { version } = JSON.parse(
+  readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"),
+) as { version: string };
+const LINKS_ON_STABLE = version.includes("-beta.") ? 2 : 0;
 
-test("choosing Nightly warns first, then links to issues and changes", async ({ page }) => {
+const BETA_WARNING =
+  "Beta builds arrive before Stable and may break. Choose Stable if you rely on Alp for everyday work.";
+
+test("choosing Beta warns first, then links to issues and changes", async ({ page }) => {
   await openDesktopUpdateSettings(page);
-  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
+  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(LINKS_ON_STABLE);
 
-  await chooseReleaseChannel(page, "Nightly");
+  await chooseReleaseChannel(page, "Beta");
 
-  expect(await nightlyQuestions(page)).toEqual([NIGHTLY_WARNING]);
-  await expect.poll(() => storedReleaseChannel(page)).toBe("nightly");
+  expect(await betaQuestions(page)).toEqual([BETA_WARNING]);
+  await expect.poll(() => storedReleaseChannel(page)).toBe("beta");
   await expect(releaseChannelRow(page)).toContainText(
-    "Built from main on days it changes. Things may break.",
+    "Early builds from the Alp releases page. Things may break.",
   );
   await expect(
     releaseChannelRow(page).getByRole("link", { name: "Report an issue" }),
@@ -28,25 +37,25 @@ test("choosing Nightly warns first, then links to issues and changes", async ({ 
 
   await chooseReleaseChannel(page, "Stable");
 
-  expect(await nightlyQuestions(page)).toHaveLength(1);
+  expect(await betaQuestions(page)).toHaveLength(1);
   await expect.poll(() => storedReleaseChannel(page)).toBe("stable");
-  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
+  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(LINKS_ON_STABLE);
 });
 
-test("declining the Nightly warning stays on Stable", async ({ page }) => {
-  await openDesktopUpdateSettings(page, { confirmNightly: false });
+test("declining the Beta warning stays on Stable", async ({ page }) => {
+  await openDesktopUpdateSettings(page, { confirmBeta: false });
 
-  await chooseReleaseChannel(page, "Nightly");
+  await chooseReleaseChannel(page, "Beta");
 
-  expect(await nightlyQuestions(page)).toEqual([NIGHTLY_WARNING]);
+  expect(await betaQuestions(page)).toEqual([BETA_WARNING]);
   expect(await storedReleaseChannel(page)).toBe("stable");
-  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
+  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(LINKS_ON_STABLE);
 });
 
-test("a stored Beta preference shows as Stable", async ({ page }) => {
+test("a stored Beta preference shows as Beta", async ({ page }) => {
   await openDesktopUpdateSettings(page, { releaseChannel: "beta" });
 
   await expect(
-    releaseChannelRow(page).getByRole("button", { name: "Stable", exact: true }),
+    releaseChannelRow(page).getByRole("button", { name: "Beta", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
 });

@@ -1848,6 +1848,10 @@ export const es: TranslationResources = {
         downloadAvailableWithVersion: "Actualización disponible: {{version}}",
         downloadAvailableWithVersionAndLastChecked:
           "Actualización disponible: {{version}}. Última comprobación a las {{time}}.",
+        releasePageAvailableWithVersion:
+          "Actualización disponible: {{version}}. Descárgala desde la página de la versión.",
+        releasePageAvailableWithVersionAndLastChecked:
+          "Actualización disponible: {{version}}. Descárgala desde la página de la versión. Última comprobación a las {{time}}.",
         downloadAvailable: "Hay una actualización de la aplicación disponible.",
         downloadAvailableWithLastChecked:
           "Hay una actualización de la aplicación disponible. Última comprobación a las {{time}}.",
@@ -1880,6 +1884,13 @@ export const es: TranslationResources = {
         newVersionAvailable: "Una nueva versión está disponible para descargar.",
         versionReady: "{{version}}está listo para instalar.",
         newVersionReady: "Una nueva versión está lista para instalar.",
+        openReleasePageAction: "Abrir página de descarga",
+        openingAction: "Abriendo...",
+        openingDescription: "Abriendo la página de la versión...",
+        releasePageVersionAvailable:
+          "{{version}} está disponible. Descárgala desde la página de la versión.",
+        releasePageNewVersionAvailable:
+          "Hay una versión nueva. Descárgala desde la página de la versión.",
         restartWarning:
           "La actualización de la aplicación dejará de ejecutar agentes y cerrará sesiones de terminal.",
       },
@@ -3243,17 +3254,19 @@ export const es: TranslationResources = {
       versionDiffers: "La versión difiere de este dispositivo.",
       releaseChannel: {
         label: "Canal de lanzamiento",
-        description: "Hay builds Nightly los días en que main cambia",
-        nightlyDescription: "Se compila desde main los días en que cambia. Algo puede fallar.",
-        leavingNightly: "Esta Nightly sigue instalada hasta que Stable la alcance",
+        description:
+          "Stable recibe versiones probadas. Beta recibe antes las compilaciones tempranas.",
+        betaDescription:
+          "Compilaciones tempranas de la página de versiones de Alp. Algo puede fallar.",
+        leavingBeta: "Esta Beta sigue instalada hasta que Stable la alcance",
         stable: "Stable",
-        nightly: "Nightly",
+        beta: "Beta",
         reportIssue: "Informar de un problema",
         viewChanges: "Ver cambios",
-        confirmTitle: "¿Cambiar a Nightly?",
+        confirmTitle: "¿Cambiar a Beta?",
         confirmMessage:
-          "Se compila una nueva Nightly desde main los días en que cambia. Algo puede fallar. Elige Stable si dependes de Alp para tu trabajo diario.",
-        confirmLabel: "Usar Nightly",
+          "Las compilaciones Beta llegan antes que Stable y pueden fallar. Elige Stable si dependes de Alp para tu trabajo diario.",
+        confirmLabel: "Usar Beta",
       },
       autoUpdate: {
         label: "Actualizaciones automáticas",
@@ -3264,6 +3277,8 @@ export const es: TranslationResources = {
         },
         descriptions: {
           automatic: "Buscar y descargar actualizaciones en segundo plano",
+          automaticReleasePage:
+            "Buscar actualizaciones en segundo plano. En macOS, descárgalas desde la página de versiones de GitHub",
           notify: "Buscar actualizaciones, pero descargar solo cuando lo elijas",
           off: "No buscar automáticamente. Solo buscar al hacer clic en Comprobar",
         },
@@ -3285,6 +3300,12 @@ export const es: TranslationResources = {
         installing: "Instalando...",
         check: "Controlar",
         checking: "De cheques...",
+        openReleasePage: "Abrir página de descarga",
+        openingReleasePage: "Abriendo...",
+        releasePageTitle: "Abrir la página de descarga",
+        releasePageMessage:
+          "Alp no instala actualizaciones en macOS. Esto abre la página de la versión en tu navegador. Descarga allí la nueva versión y reemplaza Alp en Aplicaciones.",
+        releasePageConfirm: "Abrir página",
         alertTitle: "Error",
         alertMessage: "No se puede abrir el cuadro de diálogo de confirmación de actualización.",
       },
