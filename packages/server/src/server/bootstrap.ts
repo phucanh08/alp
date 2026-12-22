@@ -140,6 +140,7 @@ import {
   createUtracodeLaunchPrompts,
 } from "./utracode/launch-prompts.js";
 import { createBotTaskLaunchPrompts } from "./agent/bots/tasks/launch-prompt.js";
+import { createBotDelegationLaunchPrompts } from "./agent/bots/tasks/delegation-wiring.js";
 import {
   combineLaunchPrompts,
   createProjectMemoryLaunchPrompts,
@@ -1220,6 +1221,11 @@ async function assembleAlpDaemon({
         logger,
       }),
       createBotTaskLaunchPrompts(),
+      createBotDelegationLaunchPrompts({
+        bots: () => wsServer?.botProfiles ?? null,
+        workspaces: workspaceRegistry,
+        projects: projectRegistry,
+      }),
       createSkillsLaunchPrompts({
         library: utracodeLibrary,
         workspace: (workspaceId) => libraryWorkspaces.get(workspaceId),
@@ -1971,6 +1977,10 @@ async function assembleAlpDaemon({
     botTasks: () => {
       if (!wsServer) throw new Error("Daemon is not accepting Bot tasks");
       return wsServer.botTasks.service;
+    },
+    botDelegation: () => {
+      if (!wsServer) throw new Error("Daemon is not accepting Bot tasks");
+      return wsServer.botDelegation;
     },
     serverId,
     hosts: () => {

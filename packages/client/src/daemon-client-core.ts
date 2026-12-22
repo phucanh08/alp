@@ -4540,8 +4540,31 @@ export class DaemonClientCore {
     if (!payload.deleted) throw new Error(payload.error ?? "Removing the Bot failed");
   }
 
+  /** Whether the host sends `bot.tasks.update` to a subscriber. `supportsBotTasks()` alone is not enough. */
+  supportsBotTasksEvents(): boolean {
+    return this.lastServerInfoMessage?.features?.botTasksEvents === true;
+  }
+
   supportsBotTasks(): boolean {
     return this.lastServerInfoMessage?.features?.botTasks === true;
+  }
+
+  /**
+   * Pushes `bot.tasks.update` (the whole task list of each Bot that changed, and its queue state;
+   * replace what you hold for those Bots) until released. It re-subscribes by itself after the
+   * connection comes back. Subscribe first, then call `listBotTasks`: a change between the two
+   * reaches you, and a list answered after an update is never older than it.
+   */
+  observeBotTasks(
+    options: { signal?: AbortSignal } = {},
+  ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
+    if (!this.supportsBotTasksEvents()) throw new Error("Update the host to see Bot tasks live.");
+    return this.observeEvents(["bot.tasks.update"], options);
+  }
+
+  /** Whether the daemon applies the Main-to-Bot rules to a task added or cancelled by an agent. */
+  supportsBotTaskDelegation(): boolean {
+    return this.lastServerInfoMessage?.features?.botTaskDelegation === true;
   }
 
   /** The tasks of one Bot, or of every Bot, in queue order, and whether each Bot's queue can move. */
@@ -4561,6 +4584,8 @@ export class DaemonClientCore {
     botId: string;
     title: string;
     description?: string;
+    /** The agent adding the task; check `supportsBotTaskDelegation()` first. */
+    callerAgentId?: string;
     requestId?: string;
   }): Promise<BotTask> {
     const { requestId, ...fields } = options;
@@ -4587,10 +4612,15 @@ export class DaemonClientCore {
     return payload.task;
   }
 
-  async cancelBotTask(id: string, requestId?: string): Promise<BotTask> {
+  async cancelBotTask(
+    id: string,
+    requestId?: string,
+    /** The agent cancelling; it may cancel only a task it gave. Check `supportsBotTaskDelegation()` first. */
+    callerAgentId?: string,
+  ): Promise<BotTask> {
     const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.cancel.response">({
       requestId,
-      message: { type: "bot.task.cancel.request", id },
+      message: { type: "bot.task.cancel.request", id, callerAgentId },
     });
     if (!payload.task) throw new Error(payload.error ?? "Cancelling the task failed");
     return payload.task;

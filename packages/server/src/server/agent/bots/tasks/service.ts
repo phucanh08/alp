@@ -3,7 +3,12 @@ import type { Logger } from "pino";
 
 import type { BotTaskDispatcher, BotTaskRuntime } from "./dispatcher.js";
 import { nudgeMessageId, taskMessageId } from "./messages.js";
-import { BotTaskError, type BotTaskReport, type BotTaskStore } from "./store.js";
+import {
+  BotTaskError,
+  type BotTaskCanceller,
+  type BotTaskReport,
+  type BotTaskStore,
+} from "./store.js";
 
 export interface BotTaskServiceDependencies {
   store: BotTaskStore;
@@ -52,16 +57,19 @@ export class BotTaskService {
     return Promise.all([...ids].map((id) => this.queueOf(id)));
   }
 
-  async create(input: {
-    botId: string;
-    title: string;
-    description?: string;
-    createdBy: BotTaskCreator;
-  }): Promise<BotTask> {
+  async create(
+    input: {
+      botId: string;
+      title: string;
+      description?: string;
+      createdBy: BotTaskCreator;
+    },
+    limits?: { maxOpenForAgent?: number },
+  ): Promise<BotTask> {
     if (!(await this.deps.hasBot(input.botId))) {
       throw new BotTaskError(`No Bot with id "${input.botId}"`);
     }
-    return this.deps.store.create(input);
+    return this.deps.store.create(input, limits);
   }
 
   /** A task of a Bot that is gone cannot be changed: it stays as the record it became. */
@@ -82,15 +90,23 @@ export class BotTaskService {
    * working on is stopped: its turn is interrupted, and a Bot waiting for its workers is told to
    * stop them. The user's own chat turn is not touched.
    */
-  async cancel(id: string): Promise<BotTask> {
+  async cancel(id: string, by: BotTaskCanceller = { kind: "user" }): Promise<BotTask> {
     const before = await this.deps.store.getStored(id);
+    // Before anything is stopped: an agent that does not own the task changes nothing.
+    if (
+      by.kind === "creator" &&
+      before &&
+      !(before.createdBy.kind === "agent" && before.createdBy.agentId === by.agentId)
+    ) {
+      throw new BotTaskError(`No task ${id} of yours`);
+    }
     // Before the store ends the task, so the next task cannot be claimed while the turn is stopped.
     if (before?.status === "running") {
       await this.deps.dispatcher.stopWork(before).catch((error: unknown) => {
         this.deps.logger.warn({ err: error, taskId: id }, "Could not stop a cancelled task's work");
       });
     }
-    const task = await this.deps.store.cancel(id);
+    const task = await this.deps.store.cancel(id, by);
     if (before?.status === "running" && before.run && !before.run.delivered) {
       const messageId = before.run.nudged ? nudgeMessageId(before) : taskMessageId(before);
       await this.deps.runtime.withdraw(before.run.agentId, messageId).catch((error: unknown) => {

@@ -7,6 +7,7 @@ import { botIdOf } from "../../bot-tool-policy.js";
 import type { MessageReceipts } from "../../../message-receipts/index.js";
 import { BotTaskDispatcher } from "./dispatcher.js";
 import { createBotTaskRuntime, isTopLevelBotAgent } from "./runtime.js";
+import { BotTaskResultNotifier, createBotTaskResultRuntime } from "./result-delivery.js";
 import { BotTaskService } from "./service.js";
 import { BotTaskStore } from "./store.js";
 
@@ -22,16 +23,20 @@ export interface BotTasksDependencies {
     | "hasPendingWakeup"
     | "cancelAgentRun"
   >;
-  agentStorage: Pick<AgentStorage, "listActive" | "onRecordChange">;
+  agentStorage: Pick<AgentStorage, "listActive" | "get" | "onRecordChange">;
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;
   receipts: () => Pick<MessageReceipts, "accept">;
   hasBot: (botId: string) => Promise<boolean>;
+  /** The name a Bot goes by, for the result message to the Main that gave it a task. */
+  botName?: (botId: string) => Promise<string | null>;
   logger: Logger;
 }
 
 export interface BotTasks {
   service: BotTaskService;
   dispatcher: BotTaskDispatcher;
+  /** Brings a finished task's result back to the Main that gave it ([docs/bot-tasks.md]). */
+  results: BotTaskResultNotifier;
   /**
    * Starts reacting to agents and to the queue: a turn that ends, an agent that is archived, a
    * task that is added. Returns what stops it.
@@ -54,6 +59,17 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
       return () => clearTimeout(timer);
     },
   });
+  const results = new BotTaskResultNotifier({
+    store,
+    runtime: createBotTaskResultRuntime(deps),
+    ...(deps.botName ? { botName: deps.botName } : {}),
+    logger,
+    schedule: (delayMs, callback) => {
+      const timer = setTimeout(callback, delayMs);
+      timer.unref?.();
+      return () => clearTimeout(timer);
+    },
+  });
   const service = new BotTaskService({
     store,
     dispatcher,
@@ -70,10 +86,14 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
   return {
     service,
     dispatcher,
+    results,
     attach() {
       const stops = [
         // The queue moves when a task is added, answered or finished.
-        store.onChange(() => dispatcher.poke()),
+        store.onChange(() => {
+          dispatcher.poke();
+          results.poke();
+        }),
         deps.agentManager.subscribe(
           (event) => {
             switch (event.type) {
@@ -110,6 +130,8 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
         ),
         // An agent archived or created while it was not loaded still changes where tasks go.
         deps.agentStorage.onRecordChange(({ previous, next }) => {
+          // A Main archived before its result arrived: the result ends as `recipient_closed`.
+          if (previous?.archivedAt !== next?.archivedAt || !next) results.poke();
           const record = next ?? previous;
           if (!record || !isTopLevelBotAgent(record)) return;
           if (previous?.archivedAt !== next?.archivedAt || !previous || !next) dispatcher.poke();
@@ -118,6 +140,7 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
       return () => {
         for (const stop of stops) stop();
         dispatcher.close();
+        results.close();
       };
     },
   };

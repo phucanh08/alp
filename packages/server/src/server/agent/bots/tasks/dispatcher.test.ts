@@ -422,6 +422,59 @@ describe("BotTaskDispatcher", () => {
       expect(h.interrupted).toEqual([]);
     });
 
+    it("(a) a stopped turn that ends as completed leaves no mark: the user's Stop on the next task parks it", async () => {
+      await add("deploy");
+      await add("next");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      h.turnRunning.add("agent-1");
+      await cancel("deploy");
+      // The turn finished just as it was stopped.
+      await endTurn("agent-1", { kind: "completed" });
+      d.turnStarted("agent-1");
+      await d.delivered("agent-1", "bot-task:t2:1");
+      await endTurn("agent-1", { kind: "canceled" }); // the user's Stop
+      expect(await only("next")).toMatchObject({
+        status: "waiting_user",
+        waitingReason: "stopped",
+      });
+    });
+
+    it("(a) the same when the stopped turn ends as failed", async () => {
+      await add("deploy");
+      await add("next");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      h.turnRunning.add("agent-1");
+      await cancel("deploy");
+      await endTurn("agent-1", { kind: "failed", error: "interrupted" });
+      d.turnStarted("agent-1");
+      await d.delivered("agent-1", "bot-task:t2:1");
+      expect((await only("next")).status).toBe("running");
+      await endTurn("agent-1", { kind: "canceled" });
+      expect(await only("next")).toMatchObject({
+        status: "waiting_user",
+        waitingReason: "stopped",
+      });
+    });
+
+    it("(b) an interrupt that stops no turn leaves no mark: the next turn's Stop parks the task", async () => {
+      await add("deploy");
+      await add("next");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      h.turnRunning.add("agent-1");
+      await cancel("deploy"); // the turn is gone by the time the interrupt lands: no end event comes
+      await d.reconcile();
+      d.turnStarted("agent-1");
+      await d.delivered("agent-1", "bot-task:t2:1");
+      await endTurn("agent-1", { kind: "canceled" }); // the user's Stop
+      expect(await only("next")).toMatchObject({
+        status: "waiting_user",
+        waitingReason: "stopped",
+      });
+    });
+
     it("a Stop by the user right after a cancel still parks the task that runs then", async () => {
       await add("deploy");
       await add("next");

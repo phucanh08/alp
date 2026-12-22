@@ -214,9 +214,13 @@ describe("Alp Tool Registry grouping, scope, and permission metadata", () => {
     );
 
     expect([...catalog.tools.keys()].sort()).toEqual([
+      "cancel_given_bot_task",
       "delete_project_memory",
       "demo_plugin_tool",
+      "give_bot_task",
       "list_bot_tasks",
+      "list_given_bot_tasks",
+      "list_project_bots",
       "list_project_memory",
       "read_project_memory",
       "report_bot_task",

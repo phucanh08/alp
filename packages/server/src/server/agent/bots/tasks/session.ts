@@ -2,6 +2,7 @@ import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protoco
 import type { BotTask } from "@alp/protocol/bot-tasks";
 import type { Logger } from "pino";
 
+import type { BotDelegation } from "./delegation.js";
 import type { BotTaskService } from "./service.js";
 
 type Inbound<T extends SessionInboundMessage["type"]> = Extract<SessionInboundMessage, { type: T }>;
@@ -27,12 +28,21 @@ type TaskResponseType =
  */
 export class BotTasksSession {
   private unsubscribe: (() => void) | null = null;
+  /**
+   * What this session sends about tasks, one at a time and in the order it read the store, so a
+   * list answered after an update is never older than it.
+   */
+  private emitting: Promise<void> = Promise.resolve();
+  /** Which run of observing a push belongs to; a push of an earlier run says nothing any more. */
+  private epoch = 0;
 
   constructor(
     private readonly options: {
       host: BotTasksSessionHost;
       /** Absent on a daemon without Bot tasks; every request is then ignored. */
       service: BotTaskService | undefined;
+      /** Applies the Main-to-Bot rules to a request that names a calling agent. */
+      delegation?: BotDelegation | undefined;
       logger: Logger;
     },
   ) {}
@@ -45,12 +55,20 @@ export class BotTasksSession {
         return this.handleList(msg, service);
       case "bot.task.create.request":
         return this.respond(msg.requestId, "bot.task.create.response", () =>
-          service.create({
-            botId: msg.botId,
-            title: msg.title,
-            description: msg.description,
-            createdBy: { kind: "user" },
-          }),
+          // An agent that runs the CLI names itself: it gives the task as a Main, under the Main's
+          // rules, and the task says so. Anyone else adds it as the user.
+          msg.callerAgentId === undefined
+            ? service.create({
+                botId: msg.botId,
+                title: msg.title,
+                description: msg.description,
+                createdBy: { kind: "user" },
+              })
+            : this.requireDelegation().give(msg.callerAgentId, {
+                botId: msg.botId,
+                title: msg.title,
+                description: msg.description,
+              }),
         );
       case "bot.task.update.request":
         return this.respond(msg.requestId, "bot.task.update.response", () =>
@@ -58,7 +76,9 @@ export class BotTasksSession {
         );
       case "bot.task.cancel.request":
         return this.respond(msg.requestId, "bot.task.cancel.response", () =>
-          service.cancel(msg.id),
+          msg.callerAgentId === undefined
+            ? service.cancel(msg.id)
+            : this.requireDelegation().cancel(msg.callerAgentId, msg.id),
         );
       case "bot.task.move.request":
         return this.respond(msg.requestId, "bot.task.move.response", () =>
@@ -77,10 +97,43 @@ export class BotTasksSession {
     }
   }
 
-  /** Stops pushing updates. Called when the client's session ends. */
+  private requireDelegation(): BotDelegation {
+    if (!this.options.delegation) throw new Error("This daemon does not keep Bot tasks");
+    return this.options.delegation;
+  }
+
+  /**
+   * Starts or stops pushing `bot.tasks.update`. The session calls it whenever the sources that ask
+   * for the event change, so the store is listened to only while someone wants it. A client that
+   * lists tasks without subscribing gets no updates.
+   */
+  observe(wanted: boolean): void {
+    const service = this.options.service;
+    if (!service) return;
+    if (!wanted) {
+      this.dispose();
+      return;
+    }
+    if (this.unsubscribe) return;
+    this.epoch += 1;
+    const epoch = this.epoch;
+    this.unsubscribe = service.store.onChange((botIds) => {
+      void this.inOrder(() => this.push(service, botIds, epoch));
+    });
+  }
+
+  /** Stops pushing updates. Called when nobody asks for them and when the session ends. */
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    // Pushes already waiting must not reach a source that subscribes later.
+    this.epoch += 1;
+  }
+
+  private inOrder(run: () => Promise<void>): Promise<void> {
+    const next = this.emitting.then(run);
+    this.emitting = next.catch(() => undefined);
+    return next;
   }
 
   private async handleList(
@@ -88,14 +141,12 @@ export class BotTasksSession {
     service: BotTaskService,
   ): Promise<void> {
     try {
-      // A client that listed tasks keeps hearing about changes until its session ends.
-      this.unsubscribe ??= service.store.onChange((botIds) => {
-        void this.push(service, botIds);
-      });
-      const { tasks, queues } = await service.list(msg.botId);
-      this.options.host.emit({
-        type: "bot.tasks.list.response",
-        payload: { requestId: msg.requestId, tasks, queues, error: null },
+      await this.inOrder(async () => {
+        const { tasks, queues } = await service.list(msg.botId);
+        this.options.host.emit({
+          type: "bot.tasks.list.response",
+          payload: { requestId: msg.requestId, tasks, queues, error: null },
+        });
       });
     } catch (error) {
       this.options.host.emit({
@@ -110,9 +161,11 @@ export class BotTasksSession {
     }
   }
 
-  private async push(service: BotTaskService, botIds: string[]): Promise<void> {
+  private async push(service: BotTaskService, botIds: string[], epoch: number): Promise<void> {
+    if (epoch !== this.epoch) return;
     try {
       const { tasks, queues } = await service.snapshot(botIds);
+      if (epoch !== this.epoch) return;
       this.options.host.emit({ type: "bot.tasks.update", payload: { tasks, queues } });
     } catch (error) {
       this.options.logger.warn({ err: error }, "Could not push Bot task changes");

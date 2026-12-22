@@ -33,7 +33,7 @@ The daemon keeps one profile per Bot ([data model](data-model.md#7-bot-profiles)
 - **Settings > Sidebar > Bot.** A host that reports `bots` lists the Bots (name, icon, Edit) and Add Bot; the form (`bot-form-model.ts`, `components/bot/bot-form.tsx`) has name, icon, specialty, projects (one switch per project of the Bot host, plus any project the Bot already has that the host no longer lists) and model (the shared model selector, or the default). The first Bot is edited the same way and cannot be removed; its cached name and icon follow the daemon's answer. An older host, no host or a first read that failed keeps the single name and icon fields (`botSettingsMode`).
 - **The form cannot save into the wrong Bot.** Each open form is a model built once per mount, keyed by Bot, and a save carries the id it opened with and only the fields that changed. A save that lands after the user opened another Bot updates the list by id and closes the panel only if that Bot's form is still the one open.
 - **Removing a Bot in the app** asks first and says the memory and the folder stay on the machine; the daemon archives its agents and revokes its grants. The specialty text is free text for now: the hint says Main reads it, which holds once delegation ships ([Planned](#planned-not-built)).
-- **Tasks.** Each Bot has a task list the daemon hands it one task at a time ([Bot tasks](bot-tasks.md)).
+- **Tasks.** Each Bot has a task list the daemon hands it one task at a time ([Bot tasks](bot-tasks.md)). A Main whose project the Bot looks after can give it tasks and gets the result back ([a Main gives a Bot a task](bot-tasks.md#a-main-gives-a-bot-a-task)); the Bot answers only the Main for the result, and what waits for the user is answered in the Bot's own chat.
 - **Removing a Bot** archives its live agents (and their workers through the archive cascade), revokes its grants, drops the profile and cancels its unfinished tasks. The directory and memory stay on disk. The default Bot cannot be removed.
 - **Known edges.** A specialist agent that is created while its Bot is being removed can outlive the removal; it holds no grant, and ids are not reused while the old directory exists, but deleting that directory by hand and adding a Bot of the same name gives the id back. The name and icon edit retries when the memory file changed under it and leaves a window of a few milliseconds before the rename. Two entries of `bots.json` that reach one directory through a symlink are not caught.
 
@@ -127,6 +127,5 @@ The system prompt carries a short version of this table so the Bot can answer "w
 
 ## Planned, not built
 
-- **Delegating to the user's Main agents.** Out of scope; the user is researching it.
-- **Tasks for a Bot.** The Tasks column, the count of tasks waiting for the user and Main handing work to a Bot are not built; a Bot is only a chat with its own memory and grants.
+- **Delegating to the user's Main agents.** The Bot does not give work to a Main. The other direction, a Main giving the Bot tasks, is built ([Bot tasks](bot-tasks.md#a-main-gives-a-bot-a-task)), and the Main's chat shows those tasks above its composer ([in the app](bot-tasks.md#in-the-app)).
 - **Inbound mail or chat channels.** Undecided.

@@ -2,9 +2,11 @@ import { describe, expect, test } from "vitest";
 import {
   BOT_PREAPPROVED_ALP_TOOLS,
   BOT_TASK_TOOLS,
+  MAIN_BOT_TASK_TOOLS,
   botIdOf,
   botToolPolicyFor,
   isBotAgentMetadata,
+  launchToolPolicyFor,
   usesBotProjectMemory,
 } from "./bot-tool-policy.js";
 import { applyClaudeToolPolicy } from "./providers/claude/options.js";
@@ -53,6 +55,31 @@ describe("Bot tool policy", () => {
     expect(botToolPolicyFor({})).toBeNull();
     expect(botToolPolicyFor({ "alp.bot": "other" })).toBeNull();
     expect(botToolPolicyFor(BOT)?.preapproved).toHaveLength(11);
+  });
+
+  test("an agent that is not a Bot gets the Main's task tools, and a Bot does not", () => {
+    expect([...MAIN_BOT_TASK_TOOLS]).toEqual([
+      "list_project_bots",
+      "give_bot_task",
+      "list_given_bot_tasks",
+      "cancel_given_bot_task",
+    ]);
+    const toolsOf = (metadata: Record<string, unknown>) =>
+      launchToolPolicyFor(metadata).preapproved.map((entry) =>
+        entry.kind === "mcp" ? entry.tool : entry.kind,
+      );
+    expect(toolsOf({})).toEqual([...MAIN_BOT_TASK_TOOLS]);
+    expect(toolsOf({ "alp.bot": "other" })).toEqual([...MAIN_BOT_TASK_TOOLS]);
+    // A Bot keeps its own grants and never gets the Main's, so it cannot hand its work on.
+    for (const bot of [
+      BOT,
+      { "alp.bot": "specialist", "alp.bot-id": "devops" },
+      { "alp.bot": "specialist" },
+    ]) {
+      for (const tool of MAIN_BOT_TASK_TOOLS) expect(toolsOf(bot)).not.toContain(tool);
+    }
+    // The Bot's own policy is still only for a Bot.
+    expect(botToolPolicyFor({})).toBeNull();
   });
 
   test("a specialist with no valid id has a Bot's limits but no task tools", () => {
