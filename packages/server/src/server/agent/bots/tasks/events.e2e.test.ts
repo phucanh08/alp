@@ -32,6 +32,7 @@ class RawPeer {
     port: number,
     clientId: string,
     sessionPermissions?: string[],
+    ownedSubscriptions = true,
   ): Promise<RawPeer> {
     const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     const peer = new RawPeer(socket);
@@ -46,7 +47,7 @@ class RawPeer {
         clientId,
         protocolVersion: 1,
         appVersion: "0.8.0",
-        capabilities: { owned_subscriptions: true },
+        capabilities: ownedSubscriptions ? { owned_subscriptions: true } : {},
         ...(sessionPermissions ? { sessionPermissions } : {}),
       }),
     );
@@ -138,6 +139,7 @@ describe("bot.tasks.update is a subscribable event", () => {
     const watcher = makeClient("events-watcher");
     await watcher.connect();
     expect(watcher.supportsBotTasks()).toBe(true);
+    expect(watcher.supportsBotTasksEvents()).toBe(true);
     const updates: Update[] = [];
     const snapshots: string[] = [];
     const observation = watcher.observeBotTasks();
@@ -150,21 +152,32 @@ describe("bot.tasks.update is a subscribable event", () => {
     });
     // Subscribe first, then list: nothing between the two is missed.
     await poll(() => snapshots.length).toBe(1);
-    expect((await watcher.listBotTasks({ botId: "default" })).tasks).toEqual([]);
+    // A change after the subscription and before the list is neither lost nor shown twice.
+    const early = await actor.createBotTask({ botId: "default", title: "early" });
+    const listed = await watcher.listBotTasks({ botId: "default" });
+    expect(titlesOf(listed.tasks)).toEqual(["early"]);
+    await poll(() => updates.length).toBe(1);
+    expect(updates[0]?.tasks[0]?.id).toBe(early.id);
+    await actor.cancelBotTask(early.id);
+    await poll(() => updates.length).toBe(2);
+    updates.length = 0;
 
     const task = await actor.createBotTask({ botId: "default", title: "first" });
     await poll(() => updates.length).toBe(1);
     expect(updates[0]).toMatchObject({
-      tasks: [{ id: task.id, title: "first", status: "queued" }],
+      tasks: [
+        { title: "early", status: "cancelled" },
+        { id: task.id, title: "first", status: "queued" },
+      ],
       queues: [{ botId: "default" }],
     });
 
     await actor.updateBotTask({ id: task.id, title: "renamed" });
-    await poll(() => updates.at(-1)?.tasks[0]?.title).toBe("renamed");
+    await poll(() => updates.at(-1)?.tasks[1]?.title).toBe("renamed");
     await actor.cancelBotTask(task.id);
-    await poll(() => updates.at(-1)?.tasks[0]?.status).toBe("cancelled");
+    await poll(() => updates.at(-1)?.tasks[1]?.status).toBe("cancelled");
     await actor.requeueBotTask(task.id);
-    await poll(() => updates.at(-1)?.tasks[0]?.status).toBe("queued");
+    await poll(() => updates.at(-1)?.tasks[1]?.status).toBe("queued");
     expect(rejections()).toBe(0);
   }, 60_000);
 
@@ -180,6 +193,20 @@ describe("bot.tasks.update is a subscribable event", () => {
     expect(quiet.updates()).toEqual([]);
     expect(rejections()).toBe(0);
     quiet.close();
+  }, 60_000);
+
+  test("a client that cannot own subscriptions is not sent the event even when it asks", async () => {
+    const legacy = await RawPeer.connect(daemon.port, "events-legacy", undefined, false);
+    const modern = await RawPeer.connect(daemon.port, "events-modern");
+    await legacy.subscribe("legacy");
+    await modern.subscribe("modern");
+    await actor.createBotTask({ botId: "default", title: "one" });
+    await poll(() => modern.updates().length).toBe(1);
+    await flush();
+    expect(legacy.updates()).toEqual([]);
+    expect(rejections()).toBe(0);
+    legacy.close();
+    modern.close();
   }, 60_000);
 
   test("a client without the right to read hears nothing", async () => {

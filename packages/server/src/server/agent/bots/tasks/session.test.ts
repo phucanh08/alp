@@ -202,17 +202,56 @@ describe("BotTasksSession", () => {
     expect(emitted).toEqual([]);
   });
 
-  it("answers a list after an update it already owes, never with older tasks", async () => {
+  it("never answers a list with tasks older than an update it sends after it", async () => {
     session.observe(true);
     emitted.length = 0;
-    await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
-    await send({ type: "bot.tasks.list.request", requestId: "1" });
+    const service = (session as unknown as { options: { service: BotTaskService } }).options
+      .service;
+    const read = service.list.bind(service);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // The list reads the (empty) store, then is held while a task is added.
+    vi.spyOn(service, "list").mockImplementationOnce(async (botId) => {
+      const before = await read(botId);
+      await gate;
+      return before;
+    });
+    const listing = send({ type: "bot.tasks.list.request", requestId: "1" });
     await flush();
-    expect(emitted.map((message) => message.type)).toEqual([
-      "bot.tasks.update",
-      "bot.tasks.list.response",
-    ]);
-    expect((emitted[1] as { payload: { tasks: unknown[] } }).payload.tasks).toHaveLength(1);
+    await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
+    await flush();
+    release();
+    await listing;
+    await flush();
+    const order = emitted.map((message) => message.type);
+    expect(order).toEqual(["bot.tasks.list.response", "bot.tasks.update"]);
+    // What arrives last is the newest.
+    expect((emitted.at(-1) as { payload: { tasks: unknown[] } }).payload.tasks).toHaveLength(1);
+  });
+
+  it("drops a push that was waiting when the subscription ended", async () => {
+    session.observe(true);
+    emitted.length = 0;
+    const service = (session as unknown as { options: { service: BotTaskService } }).options
+      .service;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const snapshot = service.snapshot.bind(service);
+    vi.spyOn(service, "snapshot").mockImplementationOnce(async (botIds) => {
+      await gate;
+      return snapshot(botIds);
+    });
+    await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
+    await flush();
+    session.observe(false);
+    session.observe(true);
+    release();
+    await flush();
+    expect(emitted).toEqual([]);
   });
 
   describe("a request from an agent that runs the CLI", () => {

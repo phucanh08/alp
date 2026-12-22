@@ -53,11 +53,11 @@ export function createBotDelegationLaunchPrompts(deps: {
   return async function botDelegationLaunchPrompts(input) {
     if (input.purpose !== "interactive") return null;
     if (!isMainAgent({ metadata: input.metadata, labels: { ...input.labels } })) return null;
-    const root = await projectRootOf(deps, input.workspaceId);
-    const service = deps.bots();
-    if (root === null || !service) return null;
-    // A broken Bot list or an unreadable project must not stop an unrelated agent from opening.
+    // A broken registry, Bot list or unreadable project must not stop an unrelated agent from opening.
     try {
+      const root = await projectRootOf(deps, input.workspaceId);
+      const service = deps.bots();
+      if (root === null || !service) return null;
       const realRoot = await resolveLocalPath(root);
       const bots: BotProfile[] = [];
       for (const bot of await service.list()) {

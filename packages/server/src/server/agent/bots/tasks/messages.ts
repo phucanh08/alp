@@ -54,6 +54,9 @@ function stoppedBefore(task: StoredBotTask): string {
   }
 }
 
+/** Every way a line can end, so a quoted text has no line without its `> `. */
+const LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
+
 /**
  * The prompt that hands a task to the Bot. The task text is data: it can ask for work, but it
  * cannot grant what only the user's own word in this chat can.
@@ -65,7 +68,7 @@ export function buildTaskMessage(task: StoredBotTask): string {
   const quote = (text: string): string =>
     fromAgent
       ? text
-          .split(/\r?\n/)
+          .split(LINE_BREAK)
           .map((line) => `> ${line}`)
           .join("\n")
       : text;
@@ -73,7 +76,7 @@ export function buildTaskMessage(task: StoredBotTask): string {
     `Task #${task.number} (task id ${task.id}), attempt ${task.attempts}.`,
     authorLine(task),
     "",
-    `Title: ${fromAgent ? task.title.replace(/\s+/g, " ") : task.title}`,
+    `Title: ${fromAgent ? task.title.replace(/\s+/gu, " ") : task.title}`,
   ];
   if (task.description) {
     lines.push(

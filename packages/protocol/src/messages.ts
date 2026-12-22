@@ -5134,6 +5134,10 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         // Each Bot has a task list on the daemon (`bot.tasks.*`, `bot.task.*`).
         botTasks: z.boolean().optional(),
+        // COMPAT(botTasksEvents): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        // `session.events.set_subscription` accepts "bot.tasks.update". A daemon that has `botTasks`
+        // without this flag drops that event from the request and still answers with an id.
+        botTasksEvents: z.boolean().optional(),
         // COMPAT(botTaskDelegation): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         // `bot.task.create|cancel.request` take `callerAgentId` and apply the Main-to-Bot rules.
         // A client that sends it to a daemon without this flag would add the task as the user.

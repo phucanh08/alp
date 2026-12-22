@@ -33,6 +33,8 @@ export class BotTasksSession {
    * list answered after an update is never older than it.
    */
   private emitting: Promise<void> = Promise.resolve();
+  /** Which run of observing a push belongs to; a push of an earlier run says nothing any more. */
+  private epoch = 0;
 
   constructor(
     private readonly options: {
@@ -112,8 +114,11 @@ export class BotTasksSession {
       this.dispose();
       return;
     }
-    this.unsubscribe ??= service.store.onChange((botIds) => {
-      void this.inOrder(() => this.push(service, botIds));
+    if (this.unsubscribe) return;
+    this.epoch += 1;
+    const epoch = this.epoch;
+    this.unsubscribe = service.store.onChange((botIds) => {
+      void this.inOrder(() => this.push(service, botIds, epoch));
     });
   }
 
@@ -121,6 +126,8 @@ export class BotTasksSession {
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    // Pushes already waiting must not reach a source that subscribes later.
+    this.epoch += 1;
   }
 
   private inOrder(run: () => Promise<void>): Promise<void> {
@@ -154,9 +161,11 @@ export class BotTasksSession {
     }
   }
 
-  private async push(service: BotTaskService, botIds: string[]): Promise<void> {
+  private async push(service: BotTaskService, botIds: string[], epoch: number): Promise<void> {
+    if (epoch !== this.epoch) return;
     try {
       const { tasks, queues } = await service.snapshot(botIds);
+      if (epoch !== this.epoch) return;
       this.options.host.emit({ type: "bot.tasks.update", payload: { tasks, queues } });
     } catch (error) {
       this.options.logger.warn({ err: error }, "Could not push Bot task changes");

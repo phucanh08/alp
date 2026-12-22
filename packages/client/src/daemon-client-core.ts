@@ -4540,6 +4540,11 @@ export class DaemonClientCore {
     if (!payload.deleted) throw new Error(payload.error ?? "Removing the Bot failed");
   }
 
+  /** Whether the host sends `bot.tasks.update` to a subscriber. `supportsBotTasks()` alone is not enough. */
+  supportsBotTasksEvents(): boolean {
+    return this.lastServerInfoMessage?.features?.botTasksEvents === true;
+  }
+
   supportsBotTasks(): boolean {
     return this.lastServerInfoMessage?.features?.botTasks === true;
   }
@@ -4553,7 +4558,7 @@ export class DaemonClientCore {
   observeBotTasks(
     options: { signal?: AbortSignal } = {},
   ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
-    if (!this.supportsBotTasks()) throw new Error("Update the host to see Bot tasks.");
+    if (!this.supportsBotTasksEvents()) throw new Error("Update the host to see Bot tasks live.");
     return this.observeEvents(["bot.tasks.update"], options);
   }
 
