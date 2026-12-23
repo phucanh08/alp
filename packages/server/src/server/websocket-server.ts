@@ -30,6 +30,8 @@ import { readBotIdentity } from "./agent/bots/identity.js";
 import { createBotProfiles } from "./agent/bots/wiring.js";
 import { findOpenBotAgent } from "./agent/bots/tasks/runtime.js";
 import { createBotTasks, type BotTasks } from "./agent/bots/tasks/wiring.js";
+import { BotDelegation } from "./agent/bots/tasks/delegation.js";
+import { createDelegationCallerLookup } from "./agent/bots/tasks/delegation-wiring.js";
 import type { BotProfileService } from "./agent/bots/service.js";
 import type { AlpMcpServer } from "./mcp-server/index.js";
 import { DaemonLinkEndpoint, VirtualHostSocket } from "./connected-hosts/index.js";
@@ -828,8 +830,14 @@ export class VoiceAssistantWebSocketServer {
   private readonly connectedHosts: ConnectedHosts;
   private readonly botAutonomyStore: BotAutonomyStore;
   private readonly botProfileService: BotProfileService;
+  /** The Bots' profiles, for what must tell an agent which Bots look after its project. */
+  public get botProfiles(): BotProfileService {
+    return this.botProfileService;
+  }
   public readonly botTasks: BotTasks;
   private readonly botAgentGate: BotAgentGate;
+  /** What a Main may do with Bot tasks; its tools and `alp bot task` go through it. */
+  public readonly botDelegation: BotDelegation;
   private stopBotTasks: (() => void) | null = null;
   private readonly connectedClientsNotifier = createConnectedClientsNotifier();
 
@@ -1031,6 +1039,7 @@ export class VoiceAssistantWebSocketServer {
           });
         // After the receipt, so a restart that finds the receipt also finds the task delivered.
         await this.botTasks.dispatcher.delivered(recipientId, id);
+        await this.botTasks.results.delivered(recipientId, id);
       },
       tryRunOutOfBand: (request, onAccepted) =>
         agentManager.tryRunOutOfBand(
@@ -1191,6 +1200,8 @@ export class VoiceAssistantWebSocketServer {
         this.providerSnapshotManager.on("change", listener);
         return () => this.providerSnapshotManager.off("change", listener);
       },
+      botName: async (botId) =>
+        (await this.botProfileService.list()).find((bot) => bot.id === botId)?.name ?? null,
       logger: this.logger,
     });
     this.botProfileService = createBotProfiles({
@@ -1202,6 +1213,15 @@ export class VoiceAssistantWebSocketServer {
       // A new or edited profile may fix what kept the Bot's agent from opening.
       onChange: () => this.botTasks.dispatcher.openConditionsChanged({ retryFailures: true }),
       logger: this.logger,
+    });
+    this.botDelegation = new BotDelegation({
+      service: this.botTasks.service,
+      bots: this.botProfileService,
+      callerOf: createDelegationCallerLookup({
+        agentStorage,
+        workspaces: this.workspaceRegistry,
+        projects: this.projectRegistry,
+      }),
     });
     this.passwordStore = this.resolvePasswordStore(auth, daemonConfigStore);
     this.daemonConfigStore = daemonConfigStore;
@@ -1633,6 +1653,7 @@ export class VoiceAssistantWebSocketServer {
     this.stopBotTasks?.();
     this.stopBotTasks = this.botTasks.attach();
     await this.botTasks.dispatcher.start();
+    await this.botTasks.results.start();
   }
 
   public async close(): Promise<void> {
@@ -2253,6 +2274,7 @@ export class VoiceAssistantWebSocketServer {
       botProfileService: this.botProfileService,
       botTaskService: this.botTasks.service,
       botAgentGate: this.botAgentGate,
+      botTaskDelegation: this.botDelegation,
       checkoutDiffManager: this.checkoutDiffManager,
       github: this.github,
       workspaceGitService: this.workspaceGitService,

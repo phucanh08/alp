@@ -25,7 +25,7 @@ The daemon keeps one profile per Bot ([data model](data-model.md#7-bot-profiles)
 - **The limits are the same for every Bot.** Read-tool preapproval, the mode ceilings for workers and schedules, the no-parent rule and the autonomy gate all go through `isBotAgentMetadata`, which accepts both tags. A specialist always uses project memory in its own directory (`~/alp-bots/<id>/.alp/memory`); it has no older layout to move. Creating an agent with that `cwd` registers its workspace and project, so memory needs no extra step.
 - **Grants belong to one Bot.** A grant names a Bot id and the gate looks up grants by the caller's id, so one Bot's grant never approves another's request. `bot.autonomy.grant.create.request` refuses an id the daemon does not know.
 - **Only the user changes profiles.** `bot.profiles.list`, `bot.profile.create`, `bot.profile.update` and `bot.profile.delete` (each a `.request`/`.response` pair) are gated on `server_info.features.bots`. Create, update and delete need `access.manage`. No agent tool reaches them, as with grants. The CLI is `alp bot ls|add|edit|rm`.
-- **Tasks.** Each Bot has a task list the daemon hands it one task at a time ([Bot tasks](bot-tasks.md)).
+- **Tasks.** Each Bot has a task list the daemon hands it one task at a time ([Bot tasks](bot-tasks.md)). A Main whose project the Bot looks after can give it tasks and gets the result back ([a Main gives a Bot a task](bot-tasks.md#a-main-gives-a-bot-a-task)); the Bot answers only the Main for the result, and what waits for the user is answered in the Bot's own chat.
 - **Removing a Bot** archives its live agents (and their workers through the archive cascade), revokes its grants, drops the profile and cancels its unfinished tasks. The directory and memory stay on disk. The default Bot cannot be removed.
 - **Known edges.** A specialist agent that is created while its Bot is being removed can outlive the removal; it holds no grant, and ids are not reused while the old directory exists, but deleting that directory by hand and adding a Bot of the same name gives the id back. The name and icon edit retries when the memory file changed under it and leaves a window of a few milliseconds before the rename. Two entries of `bots.json` that reach one directory through a symlink are not caught.
 
@@ -119,6 +119,6 @@ The system prompt carries a short version of this table so the Bot can answer "w
 
 ## Planned, not built
 
-- **Delegating to the user's Main agents.** Out of scope; the user is researching it.
+- **Delegating to the user's Main agents.** The Bot does not give work to a Main. The other direction, a Main giving the Bot tasks, is built ([Bot tasks](bot-tasks.md#a-main-gives-a-bot-a-task)); the line in a Main's chat that shows tasks waiting for the user is not.
 - **Several Bots in the app.** The daemon side and `alp bot` exist ([above](#several-bots)); the sidebar rows, per-Bot chat and Settings are not built. "Working" in the app only follows agents tagged `personal-assistant`.
 - **Inbound mail or chat channels.** Undecided.

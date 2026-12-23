@@ -6,6 +6,7 @@ import { BotProfilesSession } from "./agent/bots/session.js";
 import type { BotAgentGate } from "./agent/bots/agent-gate.js";
 import type { BotProfileService } from "./agent/bots/service.js";
 import { BotTasksSession } from "./agent/bots/tasks/session.js";
+import type { BotDelegation } from "./agent/bots/tasks/delegation.js";
 import type { BotTaskService } from "./agent/bots/tasks/service.js";
 import {
   commandListing,
@@ -647,6 +648,7 @@ export interface SessionOptions {
   botTaskService?: BotTaskService;
   /** Keeps a Bot to one live agent when a client and the daemon both try to open it. */
   botAgentGate?: BotAgentGate;
+  botTaskDelegation?: BotDelegation;
   checkoutDiffManager: CheckoutDiffManager;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
@@ -1131,6 +1133,7 @@ export class Session {
       botProfileService,
       botTaskService,
       botAgentGate,
+      botTaskDelegation,
       checkoutDiffManager,
       github,
       renameCurrentBranch,
@@ -1462,6 +1465,7 @@ export class Session {
     this.botTasksSession = new BotTasksSession({
       host: { emit: (msg) => this.emit(msg) },
       service: botTaskService,
+      delegation: botTaskDelegation,
       logger: this.sessionLogger,
     });
     this.providerCatalogSession = new ProviderCatalogSession({
@@ -2379,6 +2383,8 @@ export class Session {
       this.wantsEvent("agent_permission_resolved") ||
       this.wantsEvent("agent.provider_subagents.update") ||
       this.wantsEvent("agent.background_work.update");
+    // The task list is pushed only while a source asks for it, and not before.
+    this.botTasksSession.observe(this.wantsEvent("bot.tasks.update"));
     if (agents && !this.unsubscribeAgentEvents) this.subscribeToAgentEvents();
     if (!agents) {
       this.unsubscribeAgentEvents?.();
@@ -4062,9 +4068,14 @@ export class Session {
           if (msg.events.includes("checkout_status_update"))
             await this.workspaceObservation.reconcileNow();
         });
+        // A source that cannot own subscriptions (a legacy client) never gets the task list pushed,
+        // even when it asks: it would reach an app that does not know the message.
+        const events = msg.events.filter(
+          (event) => event !== "bot.tasks.update" || this.delivery.isModern(owner.source),
+        );
         this.eventSubscriptions.set(owner.id, {
           owner,
-          events: new Set(msg.events),
+          events: new Set(events),
           notifications: msg.notifications === true,
         });
         this.emitForSource(
@@ -12445,6 +12456,7 @@ function sessionEventCategory(message: SessionOutboundMessage): SessionEventSubs
     case "workspace_setup_progress":
     case "agent.provider_subagents.update":
     case "agent.background_work.update":
+    case "bot.tasks.update":
     case "terminal_attention_required":
     case "plugin.notification":
     case "activity_log":
@@ -12475,6 +12487,7 @@ function legacyWantsEvent(
       return capabilities.has(CLIENT_CAPS.providerSubagents);
     // Old apps parse outbound messages strictly and do not know this type.
     case "agent.background_work.update":
+    case "bot.tasks.update":
     case "plugin.notification":
     // Older apps poll usage instead; this event only reaches sources that ask for it.
     case "status.usage_report_changed":

@@ -4,6 +4,7 @@ import { Command } from "commander";
 import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import type { BotTask } from "@alp/protocol/bot-tasks";
 
+import { resolveCallerAgentId } from "../../utils/caller-agent.js";
 import { connectToDaemon } from "../../utils/client.js";
 import type {
   CommandError,
@@ -95,6 +96,25 @@ async function connectTasks(options: CommandOptions) {
   return client;
 }
 
+type TasksClient = Awaited<ReturnType<typeof connectTasks>>;
+
+/**
+ * The agent that runs this command (`ALP_AGENT_ID`), if any. An agent is not the user: it gives
+ * tasks as a Main and cancels only its own, and everything else about the queue is the user's. An
+ * agent that unsets the variable in the user's shell is not caught here, the same as with any other
+ * command of this CLI ([docs/bot-tasks.md#known-edges]).
+ */
+async function callerAgentOf(client: TasksClient): Promise<string | undefined> {
+  return resolveCallerAgentId(client);
+}
+
+function refusedForAgent(action: string): never {
+  throw {
+    code: "BOT_TASK_FORBIDDEN_FOR_AGENT",
+    message: `An agent cannot ${action}: that is the user's. Ask the user, or use give_bot_task and cancel_given_bot_task for tasks you gave.`,
+  } satisfies CommandError;
+}
+
 /** A daemon refusal is a message for the user, not a crash with a stack trace. */
 async function asCommandError<T>(task: () => Promise<T>): Promise<T> {
   try {
@@ -112,11 +132,7 @@ function botOf(options: CommandOptions): string {
 }
 
 /** `3`, `#3` (that Bot's task number) or the task's own id. */
-async function resolveTask(
-  client: Awaited<ReturnType<typeof connectTasks>>,
-  ref: string,
-  botId: string,
-): Promise<string> {
+async function resolveTask(client: TasksClient, ref: string, botId: string): Promise<string> {
   const number = /^#?(\d+)$/.exec(ref);
   if (!number) return ref;
   const { tasks } = await client.listBotTasks({ botId });
@@ -180,11 +196,13 @@ export async function runTaskAddCommand(
 ): Promise<SingleResult<TaskRow>> {
   const client = await connectTasks(options);
   try {
+    const callerAgentId = await callerAgentOf(client);
     const task = await asCommandError(() =>
       client.createBotTask({
         botId: botOf(options),
         title,
         description: options.description === undefined ? undefined : String(options.description),
+        ...(callerAgentId === undefined ? {} : { callerAgentId }),
       }),
     );
     return { type: "single", data: toRow(task), schema: taskSchema };
@@ -200,6 +218,7 @@ export async function runTaskEditCommand(
 ): Promise<SingleResult<TaskRow>> {
   const client = await connectTasks(options);
   try {
+    if ((await callerAgentOf(client)) !== undefined) refusedForAgent("edit a task");
     const id = await resolveTask(client, ref, botOf(options));
     const task = await asCommandError(() =>
       client.updateBotTask({
@@ -216,6 +235,13 @@ export async function runTaskEditCommand(
 
 type SimpleChange = "cancelBotTask" | "moveBotTaskFirst" | "requeueBotTask";
 
+const SIMPLE_CHANGE_FOR_AGENT: Record<SimpleChange, string | null> = {
+  // An agent cancels the tasks it gave, and nothing else.
+  cancelBotTask: null,
+  moveBotTaskFirst: "put a task first",
+  requeueBotTask: "run a task again",
+};
+
 function simpleCommand(change: SimpleChange) {
   return async function run(
     ref: string,
@@ -224,8 +250,15 @@ function simpleCommand(change: SimpleChange) {
   ): Promise<SingleResult<TaskRow>> {
     const client = await connectTasks(options);
     try {
+      const callerAgentId = await callerAgentOf(client);
+      const refused = SIMPLE_CHANGE_FOR_AGENT[change];
+      if (callerAgentId !== undefined && refused !== null) refusedForAgent(refused);
       const id = await resolveTask(client, ref, botOf(options));
-      const task = await asCommandError(() => client[change](id));
+      const task = await asCommandError(() =>
+        change === "cancelBotTask" && callerAgentId !== undefined
+          ? client.cancelBotTask(id, undefined, callerAgentId)
+          : client[change](id),
+      );
       return { type: "single", data: toRow(task), schema: taskSchema };
     } finally {
       await client.close().catch(() => {});
@@ -245,6 +278,8 @@ export async function runTaskReplyCommand(
 ): Promise<SingleResult<TaskRow>> {
   const client = await connectTasks(options);
   try {
+    // The answer to a waiting task is the user's own; no agent gives it, a Main included.
+    if ((await callerAgentOf(client)) !== undefined) refusedForAgent("answer a waiting task");
     const id = await resolveTask(client, ref, botOf(options));
     const task = await asCommandError(() =>
       client.replyBotTask({

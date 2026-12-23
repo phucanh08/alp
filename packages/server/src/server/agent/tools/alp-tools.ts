@@ -4,6 +4,8 @@ import { registerPluginTools } from "./plugin-tools.js";
 import { registerUtracodeTools } from "../../utracode/tools.js";
 import { registerProjectMemoryTools } from "../../project-memory/tools.js";
 import { registerBotTaskTools } from "../bots/tasks/tools.js";
+import { registerBotDelegationTools } from "../bots/tasks/delegation-tools.js";
+import type { BotDelegation } from "../bots/tasks/delegation.js";
 import type { BotTaskService } from "../bots/tasks/service.js";
 import { resolveProjectMemoryLocation } from "../../project-memory/project-memory.js";
 import { isBotAgentMetadata, usesBotProjectMemory } from "../bot-tool-policy.js";
@@ -182,6 +184,7 @@ export interface AlpToolHostDependencies {
   agentMessages?: () => AgentMessageDelivery;
   /** The Bot task queue. Absent where the daemon keeps no Bot tasks. */
   botTasks?: () => BotTaskService;
+  botDelegation?: () => BotDelegation;
   changeRequestWatches?: ChangeRequestWatches;
   agentSubscriptions?: () => AgentSubscriptions;
   serverId?: string;
@@ -2347,6 +2350,12 @@ function createToolCatalog(
     registerTool,
     resolveCaller: () => resolveCallerAgent(),
     service: () => options.botTasks?.() ?? null,
+  });
+
+  registerBotDelegationTools({
+    registerTool,
+    resolveCaller: () => resolveCallerAgent(),
+    delegation: () => options.botDelegation?.() ?? null,
   });
 
   registerProjectMemoryTools({

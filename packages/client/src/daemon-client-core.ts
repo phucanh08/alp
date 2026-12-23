@@ -4544,6 +4544,19 @@ export class DaemonClientCore {
     return this.lastServerInfoMessage?.features?.botTasks === true;
   }
 
+  /**
+   * Pushes `bot.tasks.update` (the whole task list of each Bot that changed, and its queue state;
+   * replace what you hold for those Bots) until released. It re-subscribes by itself after the
+   * connection comes back. Subscribe first, then call `listBotTasks`: a change between the two
+   * reaches you, and a list answered after an update is never older than it.
+   */
+  observeBotTasks(
+    options: { signal?: AbortSignal } = {},
+  ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
+    if (!this.supportsBotTasks()) throw new Error("Update the host to see Bot tasks.");
+    return this.observeEvents(["bot.tasks.update"], options);
+  }
+
   /** The tasks of one Bot, or of every Bot, in queue order, and whether each Bot's queue can move. */
   async listBotTasks(options?: {
     botId?: string;
@@ -4561,6 +4574,8 @@ export class DaemonClientCore {
     botId: string;
     title: string;
     description?: string;
+    /** The agent adding the task: the daemon applies the Main-to-Bot rules and records the agent as the author. */
+    callerAgentId?: string;
     requestId?: string;
   }): Promise<BotTask> {
     const { requestId, ...fields } = options;
@@ -4587,10 +4602,15 @@ export class DaemonClientCore {
     return payload.task;
   }
 
-  async cancelBotTask(id: string, requestId?: string): Promise<BotTask> {
+  async cancelBotTask(
+    id: string,
+    requestId?: string,
+    /** The agent cancelling; it may cancel only a task it gave. */
+    callerAgentId?: string,
+  ): Promise<BotTask> {
     const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.cancel.response">({
       requestId,
-      message: { type: "bot.task.cancel.request", id },
+      message: { type: "bot.task.cancel.request", id, callerAgentId },
     });
     if (!payload.task) throw new Error(payload.error ?? "Cancelling the task failed");
     return payload.task;
