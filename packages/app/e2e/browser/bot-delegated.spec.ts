@@ -477,6 +477,49 @@ test.describe("A Bot waiting at a permission box", () => {
       );
     });
   });
+
+  test("still shows after the page is reloaded and after the connection drops and returns", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const { botId } = await giveTask(e2eWorkerClient);
+    await gotoAppShell(page);
+    await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveText("1", { timeout: 60_000 });
+    await openBot(page, botId);
+    await waitForPermissionPrompt(page);
+
+    const expectEverywhere = async (): Promise<void> => {
+      await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveText("1", { timeout: 30_000 });
+      await expect(page.getByTestId("bot-task-status-1")).toHaveText(
+        "Waiting for your permission",
+        {
+          timeout: 30_000,
+        },
+      );
+      await waitForPermissionPrompt(page);
+    };
+
+    await test.step("after a reload, with the Bot screen opened first", async () => {
+      await page.reload();
+      await expect(page.getByTestId("bot-screen")).toBeVisible({ timeout: 30_000 });
+      await expectEverywhere();
+    });
+
+    await test.step("after the connection drops and returns", async () => {
+      await page.context().setOffline(true);
+      await page.waitForTimeout(1500);
+      await page.context().setOffline(false);
+      await expectEverywhere();
+    });
+
+    await test.step("on the Main's list after a reload", async () => {
+      await openAgentRoute(page, { workspaceId: main!.workspaceId, agentId: main!.agentId });
+      await expect(page.getByTestId("delegated-tasks")).toContainText("DevOps · Needs you", {
+        timeout: 30_000,
+      });
+      await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveText("1");
+    });
+  });
 });
 
 test.describe("A Bot waiting at a permission box in Vietnamese", () => {

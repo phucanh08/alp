@@ -9,6 +9,7 @@ import {
   ForgeWebSchema,
   WorkspaceGitHubRuntimePayloadSchema,
 } from "@alp/protocol/messages";
+import { AgentPermissionRequestPayloadSchema } from "@alp/protocol/messages";
 import { AgentProviderSchema } from "@alp/protocol/provider-manifest";
 import type { PluginTimelineData } from "@alp/plugin";
 import {
@@ -282,7 +283,9 @@ const StoredAgentSnapshotSchema = z.strictObject({
   capabilities: AgentCapabilitiesSchema,
   currentModeId: z.string().nullable(),
   availableModes: z.array(z.never()).max(0),
-  pendingPermissions: z.array(z.never()).max(0),
+  // Kept: the daemon sends a request once, and a cursor that says the cached agent is current
+  // would never send it again after a reload.
+  pendingPermissions: z.array(AgentPermissionRequestPayloadSchema),
   persistence: z.null(),
   lastError: z.string().optional(),
   title: z.string().nullable(),
@@ -450,8 +453,10 @@ const DirectoryCheckpointSchema = z.strictObject({
 // after an eviction, version 2 after another tab evicted the host. Version 3 was written before
 // the app received workspaces with no project: the daemon left them out of those responses but
 // still advanced the cursor past them, so catching up from it would never send them. Rejecting
-// them revalidates directory contents once without evicting cached rows or timelines.
-const DIRECTORY_CHECKPOINT_VERSION = 4;
+// them revalidates directory contents once without evicting cached rows or timelines. Version 4
+// was written while cached agents dropped their open permission requests, so an agent that was
+// waiting for one came back without it and no later update repeated it.
+const DIRECTORY_CHECKPOINT_VERSION = 5;
 
 const StoredDirectoryCheckpointSchema = z.strictObject({
   version: z.literal(DIRECTORY_CHECKPOINT_VERSION),
@@ -806,7 +811,7 @@ function serializeAgent(agent: Agent): StoredAgent {
     capabilities: serializeAgentCapabilities(agent.capabilities),
     currentModeId: agent.currentModeId,
     availableModes: [],
-    pendingPermissions: [],
+    pendingPermissions: agent.pendingPermissions,
     persistence: null,
     ...(agent.lastError ? { lastError: agent.lastError } : {}),
     title: agent.title,

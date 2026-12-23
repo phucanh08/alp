@@ -617,6 +617,29 @@ describe("ReplicaCache", () => {
     expect(storage.changes[0]?.deletes).toEqual([]);
   });
 
+  it("keeps an agent's open permission requests across cache reopen", async () => {
+    // The daemon's directory cursor says the cached agent is up to date, so a request that arrived
+    // before the cache was written is never sent again after a reload: it has to come from the cache.
+    const storage = new MemoryStorage();
+    const writer = createCache(storage);
+    const request = {
+      id: "permission-1",
+      provider: "codex" as const,
+      name: "shell",
+      kind: "tool" as const,
+      input: { command: "ls" },
+    };
+    const waiting = { ...agent("waiting"), pendingPermissions: [request] };
+    writer.commitDirectoryMutations(SERVER_ID, [
+      { kind: "agent", type: "upsert", id: waiting.id, value: waiting },
+    ]);
+    await writer.flush();
+
+    const restored = await createCache(storage).readDirectory(SERVER_ID);
+
+    expect(restored.agents.get("waiting")?.pendingPermissions).toEqual([request]);
+  });
+
   it("keeps a background agent background across cache reopen", async () => {
     const storage = new MemoryStorage();
     const writer = createCache(storage);
