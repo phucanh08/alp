@@ -51,6 +51,7 @@ export function confirmDictationDownload(
       ? t("settings.voice.dictation.downloadMessage", { label: download.label, size })
       : t("settings.voice.dictation.downloadMessageSize", { size }),
     confirmLabel: t("settings.voice.dictation.downloadConfirm"),
+    cancelLabel: t("common.actions.cancel"),
   });
 }
 
