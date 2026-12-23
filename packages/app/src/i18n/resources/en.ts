@@ -2764,6 +2764,14 @@ export const en = {
       saveAccessibility: "Save review comment",
     },
   },
+  relativeTime: {
+    now: "now",
+    minutes: "{{value}}m",
+    hours: "{{value}}h",
+    days: "{{value}}d",
+    monthsAgo: "{{value}}mo ago",
+    yearsAgo: "{{value}}y ago",
+  },
   providerUsage: {
     checkUsage: "Check usage",
     checkUsageHint: "Applies to {{host}} on every device",

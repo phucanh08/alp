@@ -2764,6 +2764,14 @@ export const ko: TranslationResources = {
       saveAccessibility: "리뷰 댓글 저장",
     },
   },
+  relativeTime: {
+    now: "지금",
+    minutes: "{{value}}분",
+    hours: "{{value}}시간",
+    days: "{{value}}일",
+    monthsAgo: "{{value}}개월 전",
+    yearsAgo: "{{value}}년 전",
+  },
   providerUsage: {
     checkUsage: "사용량 확인",
     checkUsageHint: "모든 기기에서 {{host}}에 적용",

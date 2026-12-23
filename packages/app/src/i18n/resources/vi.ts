@@ -2762,6 +2762,14 @@ export const vi: TranslationResources = {
       saveAccessibility: "Lưu bình luận review",
     },
   },
+  relativeTime: {
+    now: "bây giờ",
+    minutes: "{{value}} phút",
+    hours: "{{value}} giờ",
+    days: "{{value}} ngày",
+    monthsAgo: "{{value}} tháng trước",
+    yearsAgo: "{{value}} năm trước",
+  },
   providerUsage: {
     checkUsage: "Kiểm tra mức sử dụng",
     checkUsageHint: "Áp dụng cho {{host}} trên mọi thiết bị",

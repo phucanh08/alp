@@ -238,13 +238,15 @@ function ArchivedAgentRow({ agent, replaceTabId }: { agent: ArchivedAgent; repla
     });
   }, [agent.id, agent.serverId, agent.workspaceId, replaceTabId]);
   const leading = useMemo(() => <Icon size={LAUNCHER_ICON_SIZE} />, [Icon]);
+  // Worded in the app language, so it is read on every render; this row re-renders with `t`.
+  const archivedAgo = formatCompactTimeAgo(agent.archivedAt);
   const trailing = useMemo(
     () => (
       <Text style={styles.archivedTime} numberOfLines={1}>
-        {formatCompactTimeAgo(agent.archivedAt)}
+        {archivedAgo}
       </Text>
     ),
-    [agent.archivedAt],
+    [archivedAgo],
   );
 
   return (

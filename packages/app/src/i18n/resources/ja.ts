@@ -2759,6 +2759,14 @@ export const ja: TranslationResources = {
       saveAccessibility: "レビューコメントを保存",
     },
   },
+  relativeTime: {
+    now: "今",
+    minutes: "{{value}}分",
+    hours: "{{value}}時間",
+    days: "{{value}}日",
+    monthsAgo: "{{value}}か月前",
+    yearsAgo: "{{value}}年前",
+  },
   providerUsage: {
     checkUsage: "使用状況を確認",
     checkUsageHint: "すべてのデバイスで {{host}} に適用",

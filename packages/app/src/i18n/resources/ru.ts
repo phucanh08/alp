@@ -2784,6 +2784,14 @@ export const ru: TranslationResources = {
       saveAccessibility: "Сохранить комментарий к ревью",
     },
   },
+  relativeTime: {
+    now: "сейчас",
+    minutes: "{{value}} мин",
+    hours: "{{value}} ч",
+    days: "{{value}} дн.",
+    monthsAgo: "{{value}} мес. назад",
+    yearsAgo: "{{value}} г. назад",
+  },
   providerUsage: {
     checkUsage: "Проверять использование",
     checkUsageHint: "Применяется к {{host}} на всех устройствах",

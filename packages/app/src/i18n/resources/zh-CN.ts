@@ -2715,6 +2715,14 @@ export const zhCN: TranslationResources = {
       saveAccessibility: "保存审查评论",
     },
   },
+  relativeTime: {
+    now: "现在",
+    minutes: "{{value}}分钟",
+    hours: "{{value}}小时",
+    days: "{{value}}天",
+    monthsAgo: "{{value}}个月前",
+    yearsAgo: "{{value}}年前",
+  },
   providerUsage: {
     checkUsage: "检查用量",
     checkUsageHint: "在所有设备上应用于 {{host}}",

@@ -2757,6 +2757,14 @@ export const ar: TranslationResources = {
       saveAccessibility: "حفظ تعليق المراجعة",
     },
   },
+  relativeTime: {
+    now: "الآن",
+    minutes: "{{value}} د",
+    hours: "{{value}} س",
+    days: "{{value}} ي",
+    monthsAgo: "قبل {{value}} شهر",
+    yearsAgo: "قبل {{value}} سنة",
+  },
   providerUsage: {
     checkUsage: "التحقق من الاستخدام",
     checkUsageHint: "ينطبق على {{host}} على جميع الأجهزة",

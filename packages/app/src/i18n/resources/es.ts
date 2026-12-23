@@ -2790,6 +2790,14 @@ export const es: TranslationResources = {
       saveAccessibility: "Guardar comentario de revisión",
     },
   },
+  relativeTime: {
+    now: "ahora",
+    minutes: "{{value}} min",
+    hours: "{{value}} h",
+    days: "{{value}} d",
+    monthsAgo: "hace {{value}} mes(es)",
+    yearsAgo: "hace {{value}} año(s)",
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Se aplica a {{host}} en todos los dispositivos",

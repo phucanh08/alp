@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n/i18next";
+
 /**
  * How often a relative label can change, which is all a caller needs to know to keep it honest.
  * `static` means it never will again.
@@ -15,11 +17,11 @@ const DAY_MS = 24 * HOUR_MS;
 /** Past a week the elapsed count stops meaning anything; the date itself is more use. */
 const ABSOLUTE_AFTER_MS = 7 * DAY_MS;
 
+type ElapsedUnit = "minutes" | "hours" | "days";
+
 /**
  * How long ago something was, before it's worded. The prose and compact formatters share this so
  * their thresholds can't drift apart; they differ only in how much room they have to say it.
- *
- * `elapsed` takes an "ago" in prose, `now` and `date` read as absolutes and never do.
  *
  * Deliberately never sub-minute. A seconds label is only correct for the second it was rendered,
  * so it either lies or forces a once-a-second re-render of a list that has nothing new to say.
@@ -30,8 +32,13 @@ const ABSOLUTE_AFTER_MS = 7 * DAY_MS;
  */
 type Age =
   | { kind: "now"; resolution: "minute" }
-  | { kind: "elapsed"; value: string; resolution: Exclude<RelativeTimeResolution, "static"> }
-  | { kind: "date"; value: string; resolution: "static" };
+  | {
+      kind: "elapsed";
+      unit: ElapsedUnit;
+      count: number;
+      resolution: Exclude<RelativeTimeResolution, "static">;
+    }
+  | { kind: "date"; date: Date; resolution: "static" };
 
 function describeAge(date: Date, now: Date): Age {
   const elapsedMs = now.getTime() - date.getTime();
@@ -40,32 +47,63 @@ function describeAge(date: Date, now: Date): Age {
     return { kind: "now", resolution: "minute" };
   }
   if (elapsedMs < HOUR_MS) {
-    return {
-      kind: "elapsed",
-      value: `${Math.floor(elapsedMs / MINUTE_MS)}m`,
-      resolution: "minute",
-    };
+    const count = Math.floor(elapsedMs / MINUTE_MS);
+    return { kind: "elapsed", unit: "minutes", count, resolution: "minute" };
   }
   if (elapsedMs < DAY_MS) {
-    return { kind: "elapsed", value: `${Math.floor(elapsedMs / HOUR_MS)}h`, resolution: "hour" };
+    const count = Math.floor(elapsedMs / HOUR_MS);
+    return { kind: "elapsed", unit: "hours", count, resolution: "hour" };
   }
   if (elapsedMs < ABSOLUTE_AFTER_MS) {
-    return { kind: "elapsed", value: `${Math.floor(elapsedMs / DAY_MS)}d`, resolution: "day" };
+    const count = Math.floor(elapsedMs / DAY_MS);
+    return { kind: "elapsed", unit: "days", count, resolution: "day" };
   }
+  return { kind: "date", date, resolution: "static" };
+}
 
-  const month = date.toLocaleDateString("en-US", { month: "short" });
-  return { kind: "date", value: `${month} ${date.getDate()}`, resolution: "static" };
+// Labels are worded when asked for, in the app language at that moment. The hooks that keep a
+// label current also re-render on a language change; see `useRelativeTimeLabel`.
+const proseAgoKeys = {
+  minutes: "providerUsage.timing.minutesAgo",
+  hours: "providerUsage.timing.hoursAgo",
+  days: "providerUsage.timing.daysAgo",
+} as const;
+
+const compactKeys = {
+  minutes: "relativeTime.minutes",
+  hours: "relativeTime.hours",
+  days: "relativeTime.days",
+} as const;
+
+function formatCount(count: number): string {
+  return new Intl.NumberFormat(i18n.resolvedLanguage).format(count);
+}
+
+function formatShortDate(date: Date): string {
+  return date.toLocaleDateString(i18n.resolvedLanguage, { month: "short", day: "numeric" });
+}
+
+/** "5m ago" in the app language. Months and years are for callers that count that far. */
+export function formatElapsedAgo(unit: ElapsedUnit | "months" | "years", count: number): string {
+  const value = formatCount(count);
+  if (unit === "months") return i18n.t("relativeTime.monthsAgo", { count, value });
+  if (unit === "years") return i18n.t("relativeTime.yearsAgo", { count, value });
+  return i18n.t(proseAgoKeys[unit], { count, value });
 }
 
 /**
- * A human-friendly relative time, with the resolution it changes at.
- * Examples: "just now", "5m ago", "2h ago", "3d ago", "Jan 15".
+ * A human-friendly relative time in the app language, with the resolution it changes at.
+ * English examples: "just now", "5m ago", "2h ago", "3d ago", "Jan 15".
  */
 export function describeTimeAgo(date: Date, now: Date = new Date()): RelativeTimeLabel {
   const age = describeAge(date, now);
-  if (age.kind === "now") return { label: "just now", resolution: age.resolution };
-  if (age.kind === "elapsed") return { label: `${age.value} ago`, resolution: age.resolution };
-  return { label: age.value, resolution: age.resolution };
+  if (age.kind === "now") {
+    return { label: i18n.t("providerUsage.timing.justNow"), resolution: age.resolution };
+  }
+  if (age.kind === "elapsed") {
+    return { label: formatElapsedAgo(age.unit, age.count), resolution: age.resolution };
+  }
+  return { label: formatShortDate(age.date), resolution: age.resolution };
 }
 
 export function formatTimeAgo(date: Date, now: Date = new Date()): string {
@@ -75,26 +113,23 @@ export function formatTimeAgo(date: Date, now: Date = new Date()): string {
 /**
  * The same instant with the prose removed, for somewhere with no room for it — a dense list
  * where the column is understood to be a timestamp and "ago" is the only word on the line.
- * Examples: "now", "5m", "2h", "3d", "Jan 15".
+ * English examples: "now", "5m", "2h", "3d", "Jan 15".
  */
 export function describeCompactTimeAgo(date: Date, now: Date = new Date()): RelativeTimeLabel {
   const age = describeAge(date, now);
-  if (age.kind === "now") return { label: "now", resolution: age.resolution };
-  return { label: age.value, resolution: age.resolution };
+  if (age.kind === "now") {
+    return { label: i18n.t("relativeTime.now"), resolution: age.resolution };
+  }
+  if (age.kind === "elapsed") {
+    const value = formatCount(age.count);
+    const label = i18n.t(compactKeys[age.unit], { count: age.count, value });
+    return { label, resolution: age.resolution };
+  }
+  return { label: formatShortDate(age.date), resolution: age.resolution };
 }
 
 export function formatCompactTimeAgo(date: Date, now: Date = new Date()): string {
   return describeCompactTimeAgo(date, now).label;
-}
-
-/**
- * A compact label put back into a sentence, for a tooltip or a line with room for prose:
- * "now" → "just now", "5m" → "5m ago", "Jan 15" stays a date.
- */
-export function formatCompactTimeAgoAsProse(label: string): string {
-  if (label === "now") return "just now";
-  if (/^\d/.test(label)) return `${label} ago`;
-  return label;
 }
 
 /** Count local calendar dates using equally spaced UTC values for their year, month and day. */

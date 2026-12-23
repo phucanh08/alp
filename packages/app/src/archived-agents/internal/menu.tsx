@@ -38,13 +38,15 @@ function ArchivedAgentRow({ agent }: { agent: ArchivedAgent }) {
   const open = useCallback(() => openArchivedAgent(agent), [agent]);
   const Icon = getCommandCenterIcon(useProviderIcon(agent.provider, agent.serverId));
   const leading = useMemo(() => <Icon size={16} />, [Icon]);
+  // Worded in the app language, so it is read on every render; this row re-renders with `t`.
+  const archivedAgo = formatCompactTimeAgo(agent.archivedAt);
   const trailing = useMemo(
     () => (
       <Text style={styles.time} numberOfLines={1}>
-        {formatCompactTimeAgo(agent.archivedAt)}
+        {archivedAgo}
       </Text>
     ),
-    [agent.archivedAt],
+    [archivedAgo],
   );
   return (
     <DropdownMenuItem

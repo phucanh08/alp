@@ -2772,6 +2772,14 @@ export const ptBR: TranslationResources = {
       saveAccessibility: "Salvar comentário de revisão",
     },
   },
+  relativeTime: {
+    now: "agora",
+    minutes: "{{value}} min",
+    hours: "{{value}} h",
+    days: "{{value}} d",
+    monthsAgo: "há {{value}} mês(es)",
+    yearsAgo: "há {{value}} ano(s)",
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Aplica-se a {{host}} em todos os dispositivos",

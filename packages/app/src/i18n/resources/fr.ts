@@ -2812,6 +2812,14 @@ export const fr: TranslationResources = {
       saveAccessibility: "Enregistrer le commentaire de revue",
     },
   },
+  relativeTime: {
+    now: "maintenant",
+    minutes: "{{value}} min",
+    hours: "{{value}} h",
+    days: "{{value}} j",
+    monthsAgo: "il y a {{value}} mois",
+    yearsAgo: "il y a {{value}} an(s)",
+  },
   providerUsage: {
     checkUsage: "Vérifier l’utilisation",
     checkUsageHint: "S’applique à {{host}} sur tous les appareils",
