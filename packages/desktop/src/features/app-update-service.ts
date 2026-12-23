@@ -238,7 +238,8 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
   // staged update became ready. Null whenever nothing is staged.
   let stagedChainHead: string | null = null;
   // A newer release whose manifest is missing. It cannot be downloaded or installed here, so it
-  // is offered through its release page on every platform until a manifest names it.
+  // is offered through its release page on every platform until a manifest names it. Kept apart
+  // from cachedUpdateInfo, which holds only releases a manifest described and the install admitted.
   let releasePageOnlyVersion: string | null = null;
   let currentAutoDownload = true;
   let checkQueue: Promise<void> = Promise.resolve();
@@ -282,12 +283,12 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
 
   /** What is already known about an update, without asking the release feed. */
   function buildKnownUpdateResult(currentVersion: string): AppUpdateCheckResult {
+    if (releasePageOnlyVersion !== null && releasePageOnlyVersion !== currentVersion) {
+      return buildReleasePageOnlyResult(currentVersion, releasePageOnlyVersion);
+    }
     const info = cachedUpdateInfo;
     if (!info || info.version === currentVersion) {
       return buildCheckResult({ currentVersion, hasUpdate: false, readyToInstall: false });
-    }
-    if (info.version === releasePageOnlyVersion) {
-      return buildReleasePageOnlyResult(currentVersion, info.version);
     }
 
     const readyToInstall = isReadyToInstallVersion(info.version);
@@ -368,7 +369,6 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
     return (
       info !== null &&
       info.version !== currentVersion &&
-      info.version !== releasePageOnlyVersion &&
       !isReadyToInstallVersion(info.version) &&
       preparingUpdateVersion !== info.version
     );
@@ -541,7 +541,6 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
         errorMessage: `Alp ${version} is published without its update manifest. Download it from the release page.`,
       });
     }
-    cachedUpdateInfo = { version };
     releasePageOnlyVersion = version;
     return buildReleasePageOnlyResult(currentVersion, version);
   }
@@ -607,8 +606,9 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
 
   /**
    * Reasons to ask the release feed before the next check is due: a change of
-   * channel makes the known update stale, and an update that should be
-   * downloading but is not needs the check to start it again.
+   * channel makes the known update stale, an update that should be downloading
+   * but is not needs the check to start it again, and a release without a
+   * manifest may get one.
    */
   function mustCheckNow(
     currentVersion: string,
@@ -617,7 +617,13 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
   ): boolean {
     const channelChanged =
       configuredReleaseChannel !== null && configuredReleaseChannel !== releaseChannel;
-    return channelChanged || (autoDownload && hasUnpreparedUpdate(currentVersion));
+    // A release offered only through its page is asked about again at every background check,
+    // so its manifest is picked up as soon as it is uploaded.
+    return (
+      channelChanged ||
+      releasePageOnlyVersion !== null ||
+      (autoDownload && hasUnpreparedUpdate(currentVersion))
+    );
   }
 
   interface UpdateCheckInput {
@@ -670,9 +676,9 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
       try {
         const result = await deps.runtime.checkForUpdates();
         // Only a check that read the release feed counts. A failed check
-        // throws, and an unreadable feed answers null: both run again at the
-        // next opportunity.
-        if (respectsInterval && result) {
+        // throws, an unreadable feed answers null, and a release can lack its
+        // manifest: all run again at the next opportunity.
+        if (respectsInterval && result && !("missingManifestVersion" in result)) {
           await deps.pacing.recordAutomaticCheck();
         }
         if (intent === "automatic" && deps.updateMode && (await resolveUpdateMode()) === "off") {
@@ -905,7 +911,8 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
       { currentVersion, releaseChannel, intent: "automatic" },
       { spaced: false },
     );
-    if (signal.aborted || !check.hasUpdate) {
+    // A release offered only through its page has nothing to install.
+    if (signal.aborted || !check.hasUpdate || check.installMethod === "release-page") {
       return false;
     }
 
