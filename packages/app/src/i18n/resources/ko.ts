@@ -1527,7 +1527,6 @@ export const ko: TranslationResources = {
       diagnostics: "진단 실행",
       shortcuts: "키보드 단축키",
       reportIssue: "문제 신고",
-      discord: "Discord",
       github: "GitHub 이슈 만들기",
       whatsNew: "새로운 소식",
       appName: "Alp",
@@ -2024,6 +2023,7 @@ export const ko: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "설정 가이드",
     setup: {
       title: "Alp",
       stepCounter: "{{total}}단계 중 {{current}}단계",
@@ -3258,6 +3258,7 @@ export const ko: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "GitHub에서 스타 주기",
       title: "정보",
       appVersion: "앱 버전",
       whatsNewHint: "모든 버전의 릴리스 노트",

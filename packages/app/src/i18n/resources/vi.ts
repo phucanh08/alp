@@ -1531,7 +1531,6 @@ export const vi: TranslationResources = {
       diagnostics: "Chạy chẩn đoán",
       shortcuts: "Phím tắt",
       reportIssue: "Báo cáo sự cố",
-      discord: "Discord",
       github: "Tạo issue trên GitHub",
       whatsNew: "Có gì mới",
       appName: "Alp",
@@ -2025,6 +2024,7 @@ export const vi: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Hướng dẫn cài đặt",
     setup: {
       title: "Alp",
       stepCounter: "Bước {{current}} / {{total}}",
@@ -3245,6 +3245,7 @@ export const vi: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Gắn sao trên GitHub",
       title: "Giới thiệu",
       appVersion: "Phiên bản ứng dụng",
       whatsNewHint: "Ghi chú phát hành của mọi phiên bản",

@@ -1534,7 +1534,6 @@ export const ja: TranslationResources = {
       diagnostics: "診断を実行",
       shortcuts: "キーボードショートカット",
       reportIssue: "問題を報告",
-      discord: "Discord",
       github: "GitHub Issueを作成",
       whatsNew: "新着情報",
       appName: "Alp",
@@ -2019,6 +2018,7 @@ export const ja: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "セットアップガイド",
     setup: {
       title: "Alp",
       stepCounter: "ステップ {{current}}/{{total}}",
@@ -3207,6 +3207,7 @@ export const ja: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "GitHub でスターを付ける",
       title: "アプリ情報",
       appVersion: "アプリバージョン",
       whatsNewHint: "各バージョンのリリースノート",

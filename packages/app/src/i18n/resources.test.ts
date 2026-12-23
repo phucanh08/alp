@@ -404,7 +404,6 @@ describe("translation resources", () => {
         "settings.voice.openai.keyPlaceholder",
         "settings.voice.providers.openai",
         "sidebar.help.appName",
-        "sidebar.help.discord",
         "workspaceSwitcher.hints.cycleKey",
       ].sort(),
     );

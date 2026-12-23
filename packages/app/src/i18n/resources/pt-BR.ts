@@ -1547,7 +1547,6 @@ export const ptBR: TranslationResources = {
       diagnostics: "Executar diagnóstico",
       shortcuts: "Atalhos de teclado",
       reportIssue: "Relatar um problema",
-      discord: "Discord",
       github: "Criar issue no GitHub",
       whatsNew: "Novidades",
       appName: "Alp",
@@ -2032,6 +2031,7 @@ export const ptBR: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Guia de instalação",
     setup: {
       title: "Alp",
       stepCounter: "Etapa {{current}} de {{total}}",
@@ -3227,6 +3227,7 @@ export const ptBR: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Dar estrela no GitHub",
       title: "Sobre",
       appVersion: "Versão do app",
       whatsNewHint: "Notas de versão de cada release",

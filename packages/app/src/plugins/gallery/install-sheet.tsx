@@ -21,8 +21,9 @@ import { useHostRuntimeClient, useHosts } from "@/runtime/host-runtime";
 import { pluginDisplayName } from "@/plugins/plugin-list";
 import { listingAuthor, listingSource, listingText, listingVersion } from "./listing";
 import { dismissFailedOperation, installPlugin, usePluginOperation } from "./operations";
+import { ALP_DOCS } from "@/constants/alp-links";
 
-const PLUGIN_SOURCE_DOCS_URL = "https://paseo.sh/docs/plugins/reference#plugin-sources";
+const PLUGIN_SOURCE_DOCS_URL = ALP_DOCS.pluginSources;
 const SOURCE_SUBJECT = "source";
 
 /** What the sheet installs: a directory listing, or a source the user types. */

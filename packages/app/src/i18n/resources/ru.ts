@@ -1545,7 +1545,6 @@ export const ru: TranslationResources = {
       diagnostics: "Запустить диагностику",
       shortcuts: "Сочетания клавиш",
       reportIssue: "Сообщить о проблеме",
-      discord: "Discord",
       github: "Создать issue на GitHub",
       whatsNew: "Что нового",
       appName: "Alp",
@@ -2041,6 +2040,7 @@ export const ru: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Руководство по установке",
     setup: {
       title: "Alp",
       stepCounter: "Шаг {{current}} из {{total}}",
@@ -3282,6 +3282,7 @@ export const ru: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Поставить звезду на GitHub",
       title: "О приложении",
       appVersion: "Версия приложения",
       whatsNewHint: "Заметки о выпуске для каждой версии",

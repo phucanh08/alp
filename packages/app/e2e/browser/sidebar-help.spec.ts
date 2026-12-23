@@ -16,8 +16,6 @@ import {
   phoneMoreSheet,
 } from "../support/helpers/phone-sidebar";
 
-const DISCORD_DESTINATION =
-  /^https:\/\/(?:discord\.gg\/jz8T2uahpH|discord\.com\/invite\/jz8T2uahpH)(?:[/?#]|$)/;
 // The bug report form with the running version filled in. Signed out, GitHub wraps it in a
 // login redirect that keeps the query, URL-encoded.
 const GITHUB_ISSUE_DESTINATION =
@@ -80,9 +78,7 @@ test("opens troubleshooting and support destinations", async ({ page }) => {
 
   await test.step("opens support pages", async () => {
     await openHelpMenu(page);
-    await expectExternalPage(page, "sidebar-help-discord", DISCORD_DESTINATION);
-
-    await openHelpMenu(page);
+    await expect(page.getByTestId("sidebar-help-discord")).toHaveCount(0);
     await expectExternalPage(page, "sidebar-help-github", GITHUB_ISSUE_DESTINATION);
   });
 });

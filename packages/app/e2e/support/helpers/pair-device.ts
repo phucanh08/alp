@@ -639,7 +639,7 @@ export async function openRelaySecurityDocs(page: Page): Promise<void> {
   await page.getByRole("link", { name: "Read how Alp relay works" }).click();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("@alp:e2e-opened-url")))
-    .toBe("https://paseo.sh/docs/security");
+    .toBe("https://github.com/phucanh08/alp/blob/main/public-docs/security/relay-encryption.md");
 }
 
 export function expectDaemonPidUnchanged(

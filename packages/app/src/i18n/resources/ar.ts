@@ -1535,7 +1535,6 @@ export const ar: TranslationResources = {
       diagnostics: "تشغيل التشخيص",
       shortcuts: "اختصارات لوحة المفاتيح",
       reportIssue: "الإبلاغ عن مشكلة",
-      discord: "Discord",
       github: "إنشاء مشكلة على GitHub",
       whatsNew: "ما الجديد",
       appName: "Alp",
@@ -2022,6 +2021,7 @@ export const ar: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "دليل الإعداد",
     setup: {
       title: "Alp",
       stepCounter: "الخطوة {{current}} من {{total}}",
@@ -3241,6 +3241,7 @@ export const ar: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "أضف نجمة على GitHub",
       title: "عن",
       appVersion: "نسخة التطبيق",
       whatsNewHint: "ملاحظات الإصدار لكل نسخة",

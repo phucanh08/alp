@@ -23,6 +23,7 @@ import { useDaemonStatus } from "@/desktop/hooks/use-daemon-status";
 import { useDesktopSettings, type DesktopSettings } from "@/desktop/settings/desktop-settings";
 import { resolveAppVersion } from "@/utils/app-version";
 import { CODE_SURFACE_DATASET } from "@/styles/code-surface";
+import { ALP_DOCS } from "@/constants/alp-links";
 
 type DesktopDaemonSettings = DesktopSettings["daemon"];
 
@@ -478,7 +479,7 @@ export function LocalDaemonSection() {
   );
 }
 
-const ADVANCED_DAEMON_SETTINGS_URL = "https://paseo.sh/docs/configuration";
+const ADVANCED_DAEMON_SETTINGS_URL = ALP_DOCS.configuration;
 
 const styles = StyleSheet.create((theme) => ({
   actionGroup: {

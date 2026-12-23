@@ -14,6 +14,7 @@ import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { SkillSelectionSheet } from "./selection-sheet";
 import { useAgentSkills, type AgentSkillsController } from "./use-agent-skills";
+import { ALP_DOCS } from "@/constants/alp-links";
 
 export { useAgentSkills, type AgentSkillsController } from "./use-agent-skills";
 
@@ -23,7 +24,7 @@ const OP_KIND_ORDER: Record<AgentSkillOperation["kind"], number> = {
   delete: 2,
 };
 const ThemedSettings = withUnistyles(Settings2);
-const SKILLS_DOCS_URL = "https://paseo.sh/docs/skills";
+const SKILLS_DOCS_URL = ALP_DOCS.skills;
 const mutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
 function formatUpdateMessage(ops: readonly AgentSkillOperation[], t: TFunction): string {

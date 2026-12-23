@@ -1509,7 +1509,6 @@ export const zhCN: TranslationResources = {
       diagnostics: "运行诊断",
       shortcuts: "键盘快捷键",
       reportIssue: "报告问题",
-      discord: "Discord",
       github: "创建 GitHub Issue",
       whatsNew: "新功能",
       appName: "Alp",
@@ -1991,6 +1990,7 @@ export const zhCN: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "安装指南",
     setup: {
       title: "Alp",
       stepCounter: "第 {{current}} 步，共 {{total}} 步",
@@ -3191,6 +3191,7 @@ export const zhCN: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "在 GitHub 上加星标",
       title: "关于",
       appVersion: "应用版本",
       whatsNewHint: "每个版本的发布说明",

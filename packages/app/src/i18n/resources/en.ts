@@ -1531,7 +1531,6 @@ export const en = {
       diagnostics: "Run diagnostics",
       shortcuts: "Keyboard shortcuts",
       reportIssue: "Report an issue",
-      discord: "Discord",
       github: "Create GitHub issue",
       whatsNew: "What's new",
       appName: "Alp",
@@ -2026,6 +2025,7 @@ export const en = {
     },
   },
   onboarding: {
+    setupGuide: "Setup guide",
     setup: {
       title: "Alp",
       stepCounter: "Step {{current}} of {{total}}",
@@ -3337,6 +3337,7 @@ export const en = {
       },
     },
     about: {
+      starOnGitHub: "Star on GitHub",
       title: "About",
       appVersion: "App version",
       whatsNewHint: "Release notes for every version",

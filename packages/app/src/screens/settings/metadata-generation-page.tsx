@@ -21,8 +21,9 @@ import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import { buildSelectableProviderSelectorProviders } from "@/provider-selection/provider-selection";
 import { useHostFeature } from "@/runtime/host-features";
 import { settingsStyles } from "@/styles/settings";
+import { ALP_DOCS } from "@/constants/alp-links";
 
-const METADATA_GENERATION_DOCS_URL = "https://paseo.sh/docs/metadata-generation";
+const METADATA_GENERATION_DOCS_URL = ALP_DOCS.metadataGeneration;
 type SelectionMode = "automatic" | "preferred";
 
 function MetadataInstructionsSheet({
