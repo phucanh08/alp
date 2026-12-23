@@ -3053,6 +3053,13 @@ export const ar: TranslationResources = {
         title: "الإملاء",
         enabled: "الإملاء",
         enabledHint: "تحدّث في مربع الرسالة بدلًا من الكتابة",
+        downloadTitle: "تشغيل الإملاء؟",
+        downloadMessage:
+          "سيُنزّل هذا المضيف {{label}} ({{size}}) لتحويل كلامك إلى نص. يعمل الإملاء بعد اكتمال التنزيل.",
+        downloadMessageSize:
+          "سيُنزّل هذا المضيف نموذج كلام بحجم {{size}} لتحويل كلامك إلى نص. يعمل الإملاء بعد اكتمال التنزيل.",
+        downloadConfirm: "تنزيل وتشغيل",
+        downloadStarted: "جارٍ تنزيل نموذج الإملاء ({{size}}). يعمل الإملاء بعد اكتمال التنزيل.",
       },
       voiceMode: {
         title: "وضع الصوت",

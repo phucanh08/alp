@@ -1478,6 +1478,7 @@ describe("voice-only speak MCP delivery", () => {
       listLocalModels: async () => [],
       downloadLocalModel: () => {},
       deleteLocalModel: async () => {},
+      dictationAwaitsOptIn: () => false,
       start: () => {},
       stop: async () => {},
     };

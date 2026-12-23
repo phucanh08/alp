@@ -71,6 +71,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { useVoiceOptional } from "@/contexts/voice-context";
 import { useToast } from "@/contexts/toast-context";
 import { resolveVoiceUnavailableMessage } from "@/utils/server-info-capabilities";
+import { getDictationSetup, turnOnDictation } from "@/dictation/dictation-setup";
 import {
   collectImageFilesFromClipboardData,
   filesToImageAttachments,
@@ -1041,6 +1042,8 @@ function toggleRealtimeVoiceImpl(ctx: ToggleRealtimeVoiceContext): void {
 }
 
 interface StartDictationContext {
+  /** Set while dictation awaits opt-in: the press offers to turn it on instead. */
+  offerDictationSetup: (() => Promise<void>) | null;
   dictationUnavailableMessage: string | null | undefined;
   canStartDictation: () => boolean;
   toast: { error: (msg: string) => void };
@@ -1049,6 +1052,10 @@ interface StartDictationContext {
 }
 
 async function startDictationIfAvailableImpl(ctx: StartDictationContext): Promise<void> {
+  if (ctx.offerDictationSetup) {
+    await ctx.offerDictationSetup();
+    return;
+  }
   if (ctx.dictationUnavailableMessage) {
     ctx.toast.error(ctx.dictationUnavailableMessage);
     return;
@@ -1659,6 +1666,12 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       serverInfo,
       mode: "dictation",
     });
+    const dictationSetup = getDictationSetup(serverInfo);
+    const offerDictationSetup = useMemo(
+      () =>
+        dictationSetup ? () => turnOnDictation({ client, setup: dictationSetup, t, toast }) : null,
+      [client, dictationSetup, t, toast],
+    );
 
     const canStartDictation = useCallback(
       () =>
@@ -1760,6 +1773,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const startDictationIfAvailable = useCallback(() => {
       clearDictationStartError();
       return startDictationIfAvailableImpl({
+        offerDictationSetup,
         dictationUnavailableMessage,
         canStartDictation,
         toast,
@@ -1769,6 +1783,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     }, [
       canStartDictation,
       clearDictationStartError,
+      offerDictationSetup,
       dictationUnavailableMessage,
       startDictation,
       toast,

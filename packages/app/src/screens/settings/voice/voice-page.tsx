@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -17,10 +17,17 @@ import { useToast } from "@/contexts/toast-api-context";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
 import { useHostFeature } from "@/runtime/host-features";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
+import {
+  confirmDictationDownload,
+  getDictationSetup,
+  resolveDictationDownload,
+} from "@/dictation/dictation-setup";
+import { useSessionStore } from "@/stores/session-store";
 import { SpeechProviderSheet } from "./speech-provider-sheet";
 import { useLocalSpeechModels } from "./use-local-speech-models";
 import {
   getSpeechSite,
+  resolveLocalModel,
   summarizeSpeechSite,
   type SpeechSiteId,
   type SpeechSiteSummary,
@@ -66,9 +73,31 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
     },
     [save, t, toast],
   );
+  const dictationSetup = useSessionStore(
+    useCallback((state) => getDictationSetup(state.sessions[serverId]?.serverInfo), [serverId]),
+  );
+  const dictationFeatures = config?.features;
+  const dictationDownload = useMemo(() => {
+    const site = dictationFeatures ? getSpeechSite(dictationFeatures, "dictation.stt") : null;
+    if (site?.provider !== "local") return null;
+    return resolveDictationDownload({
+      model: resolveLocalModel({ kind: "stt", model: site.model, localModels: localModels.models }),
+      setupDownloadBytes: dictationSetup?.downloadBytes ?? null,
+    });
+  }, [dictationFeatures, dictationSetup, localModels.models]);
   const setDictationEnabled = useCallback(
-    (enabled: boolean) => saveSwitch({ dictation: { enabled } }),
-    [saveSwitch],
+    (enabled: boolean) => {
+      if (!enabled || !dictationDownload) {
+        saveSwitch({ dictation: { enabled } });
+        return;
+      }
+      // Turning dictation on downloads its model, so the user sees what and how much first.
+      void confirmDictationDownload(t, dictationDownload).then((confirmed) => {
+        if (confirmed) saveSwitch({ dictation: { enabled: true } });
+        return undefined;
+      });
+    },
+    [dictationDownload, saveSwitch, t],
   );
   const setVoiceModeEnabled = useCallback(
     (enabled: boolean) => saveSwitch({ voiceMode: { enabled } }),

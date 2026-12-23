@@ -2,6 +2,7 @@ import { useCallback } from "react";
 
 import type { HostRuntimeAgentDirectoryStatus } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
+import { getDictationSetup } from "@/dictation/dictation-setup";
 import { getVoiceReadinessState } from "@/utils/server-info-capabilities";
 
 function isLegacyDictationReady(agentDirectoryStatus: HostRuntimeAgentDirectoryStatus): boolean {
@@ -25,12 +26,10 @@ export function useIsDictationReady({
     useCallback(
       (state) => {
         const serverInfo = state.sessions[serverId]?.serverInfo ?? null;
-        return (
-          getVoiceReadinessState({
-            serverInfo,
-            mode: "dictation",
-          })?.enabled ?? null
-        );
+        const readiness = getVoiceReadinessState({ serverInfo, mode: "dictation" });
+        if (!readiness) return null;
+        // A press on a host where dictation awaits opt-in offers to turn it on.
+        return readiness.enabled || getDictationSetup(serverInfo) !== null;
       },
       [serverId],
     ),

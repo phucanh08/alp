@@ -3149,6 +3149,14 @@ export const en = {
         title: "Dictation",
         enabled: "Dictation",
         enabledHint: "Speak into the message box instead of typing",
+        downloadTitle: "Turn on dictation?",
+        downloadMessage:
+          "This host will download {{label}} ({{size}}) to transcribe what you say. Dictation works once the download finishes.",
+        downloadMessageSize:
+          "This host will download a {{size}} speech model to transcribe what you say. Dictation works once the download finishes.",
+        downloadConfirm: "Download and turn on",
+        downloadStarted:
+          "Downloading the dictation model ({{size}}). Dictation works once it finishes.",
       },
       voiceMode: {
         title: "Voice mode",

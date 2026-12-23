@@ -3067,6 +3067,14 @@ export const ko: TranslationResources = {
         title: "받아쓰기",
         enabled: "받아쓰기",
         enabledHint: "입력하는 대신 메시지 상자에 말하세요",
+        downloadTitle: "받아쓰기를 켤까요?",
+        downloadMessage:
+          "이 호스트가 음성을 텍스트로 변환하기 위해 {{label}}({{size}})을(를) 다운로드합니다. 다운로드가 끝나면 받아쓰기를 사용할 수 있습니다.",
+        downloadMessageSize:
+          "이 호스트가 음성을 텍스트로 변환하기 위해 {{size}} 크기의 음성 모델을 다운로드합니다. 다운로드가 끝나면 받아쓰기를 사용할 수 있습니다.",
+        downloadConfirm: "다운로드하고 켜기",
+        downloadStarted:
+          "받아쓰기 모델을 다운로드하는 중입니다({{size}}). 완료되면 받아쓰기를 사용할 수 있습니다.",
       },
       voiceMode: {
         title: "음성 모드",

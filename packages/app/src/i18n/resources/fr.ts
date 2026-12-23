@@ -3113,6 +3113,14 @@ export const fr: TranslationResources = {
         title: "Dictée",
         enabled: "Dictée",
         enabledHint: "Parlez dans la zone de message au lieu de taper",
+        downloadTitle: "Activer la dictée ?",
+        downloadMessage:
+          "Cet hôte va télécharger {{label}} ({{size}}) pour transcrire ce que vous dites. La dictée fonctionne une fois le téléchargement terminé.",
+        downloadMessageSize:
+          "Cet hôte va télécharger un modèle vocal de {{size}} pour transcrire ce que vous dites. La dictée fonctionne une fois le téléchargement terminé.",
+        downloadConfirm: "Télécharger et activer",
+        downloadStarted:
+          "Téléchargement du modèle de dictée ({{size}}). La dictée fonctionnera une fois terminé.",
       },
       voiceMode: {
         title: "Mode vocal",

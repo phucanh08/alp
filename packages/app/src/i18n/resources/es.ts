@@ -3051,6 +3051,14 @@ export const es: TranslationResources = {
         title: "Dictado",
         enabled: "Dictado",
         enabledHint: "Habla en el cuadro de mensaje en lugar de escribir",
+        downloadTitle: "¿Activar el dictado?",
+        downloadMessage:
+          "Este host descargará {{label}} ({{size}}) para transcribir lo que dices. El dictado funcionará cuando termine la descarga.",
+        downloadMessageSize:
+          "Este host descargará un modelo de voz de {{size}} para transcribir lo que dices. El dictado funcionará cuando termine la descarga.",
+        downloadConfirm: "Descargar y activar",
+        downloadStarted:
+          "Descargando el modelo de dictado ({{size}}). El dictado funcionará cuando termine.",
       },
       voiceMode: {
         title: "Modo de voz",

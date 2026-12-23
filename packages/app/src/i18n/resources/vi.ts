@@ -3057,6 +3057,14 @@ export const vi: TranslationResources = {
         title: "Đọc chính tả",
         enabled: "Đọc chính tả",
         enabledHint: "Nói vào ô tin nhắn thay vì gõ",
+        downloadTitle: "Bật đọc chính tả?",
+        downloadMessage:
+          "Máy chủ này sẽ tải {{label}} ({{size}}) để chuyển lời nói thành chữ. Đọc chính tả dùng được khi tải xong.",
+        downloadMessageSize:
+          "Máy chủ này sẽ tải một mô hình giọng nói {{size}} để chuyển lời nói thành chữ. Đọc chính tả dùng được khi tải xong.",
+        downloadConfirm: "Tải và bật",
+        downloadStarted:
+          "Đang tải mô hình đọc chính tả ({{size}}). Đọc chính tả dùng được khi tải xong.",
       },
       voiceMode: {
         title: "Chế độ giọng nói",

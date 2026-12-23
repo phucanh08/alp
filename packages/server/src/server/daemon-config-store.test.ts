@@ -2025,7 +2025,8 @@ describe("DaemonConfigStore speech settings", () => {
     const persisted = loadPersistedConfig(alpHome);
     const applied: PersistedConfig[] = [];
     const speech = {
-      read: (next: PersistedConfig) => readSpeechSettings(next, env),
+      read: (next: PersistedConfig) =>
+        readSpeechSettings(next, env, { dictationAwaitsOptIn: true }),
       apply: (next: PersistedConfig) => applied.push(next),
     };
     const store = new DaemonConfigStore(alpHome, reloadableConfig(persisted), undefined, {
@@ -2066,16 +2067,20 @@ describe("DaemonConfigStore speech settings", () => {
     });
   });
 
-  test("keeps voice mode off until it is turned on", async () => {
+  test("keeps voice mode and dictation off on a new host until they are turned on", async () => {
     const { alpHome, store } = createSpeechStore();
 
-    expect(store.get().features?.dictation.enabled).toBe(true);
+    expect(store.get().features?.dictation.enabled).toBe(false);
     expect(store.get().features?.voiceMode.enabled).toBe(false);
 
-    const result = await store.patch({ features: { voiceMode: { enabled: true } } });
+    const result = await store.patch({
+      features: { voiceMode: { enabled: true }, dictation: { enabled: true } },
+    });
 
     expect(result.features?.voiceMode.enabled).toBe(true);
+    expect(result.features?.dictation.enabled).toBe(true);
     expect(loadPersistedConfig(alpHome).features?.voiceMode?.enabled).toBe(true);
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(true);
   });
 
   test("stores the OpenAI key without ever returning it", async () => {

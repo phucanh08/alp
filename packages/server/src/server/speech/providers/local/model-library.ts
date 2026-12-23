@@ -3,6 +3,7 @@ import type { Logger } from "pino";
 import {
   deleteSherpaOnnxModel,
   ensureSherpaOnnxModel,
+  hasSherpaOnnxModelFilesOnDisk,
   isSherpaOnnxModelInstalled,
 } from "./sherpa/model-downloader.js";
 import {
@@ -63,6 +64,16 @@ export class LocalSpeechModelLibrary {
     return Promise.all(
       listLocalSpeechModels().map(async (spec) => ({ spec, state: await this.getState(spec.id) })),
     );
+  }
+
+  /** Whether any speech-to-text model, or an unfinished download of one, is in the directory. */
+  async hasSpeechToTextOnDisk(): Promise<boolean> {
+    const found = await Promise.all(
+      listLocalSpeechModels()
+        .filter((spec) => spec.kind !== "tts")
+        .map((spec) => hasSherpaOnnxModelFilesOnDisk(this.modelsDir, spec.id)),
+    );
+    return found.some(Boolean);
   }
 
   async listMissing(modelIds: LocalSpeechModelId[]): Promise<LocalSpeechModelId[]> {

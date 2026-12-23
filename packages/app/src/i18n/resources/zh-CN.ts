@@ -3008,6 +3008,13 @@ export const zhCN: TranslationResources = {
         title: "听写",
         enabled: "听写",
         enabledHint: "对着消息框说话，无需打字",
+        downloadTitle: "开启语音输入？",
+        downloadMessage:
+          "此主机将下载 {{label}}（{{size}}）用于将语音转为文字。下载完成后即可使用语音输入。",
+        downloadMessageSize:
+          "此主机将下载一个 {{size}} 的语音模型用于将语音转为文字。下载完成后即可使用语音输入。",
+        downloadConfirm: "下载并开启",
+        downloadStarted: "正在下载语音输入模型（{{size}}）。完成后即可使用语音输入。",
       },
       voiceMode: {
         title: "语音模式",

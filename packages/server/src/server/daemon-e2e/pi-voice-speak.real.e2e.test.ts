@@ -95,6 +95,7 @@ function createFakeVoiceSpeechService(spokenTexts: string[]): SpeechService {
     listLocalModels: async () => [],
     downloadLocalModel: () => {},
     deleteLocalModel: async () => {},
+    dictationAwaitsOptIn: () => false,
     start: () => {},
     stop: async () => {},
   };

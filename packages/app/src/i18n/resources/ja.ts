@@ -3019,6 +3019,14 @@ export const ja: TranslationResources = {
         title: "音声入力",
         enabled: "音声入力",
         enabledHint: "入力する代わりにメッセージ欄に話しかけます",
+        downloadTitle: "音声入力をオンにしますか？",
+        downloadMessage:
+          "このホストは音声を文字に起こすために {{label}}（{{size}}）をダウンロードします。ダウンロードが終わると音声入力を使えます。",
+        downloadMessageSize:
+          "このホストは音声を文字に起こすために {{size}} の音声モデルをダウンロードします。ダウンロードが終わると音声入力を使えます。",
+        downloadConfirm: "ダウンロードしてオン",
+        downloadStarted:
+          "音声入力モデルをダウンロード中です（{{size}}）。完了すると音声入力を使えます。",
       },
       voiceMode: {
         title: "ボイスモード",

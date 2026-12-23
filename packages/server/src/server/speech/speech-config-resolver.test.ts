@@ -22,6 +22,7 @@ describe("resolveSpeechConfig", () => {
       provider: "local",
       explicit: false,
       enabled: true,
+      enabledIfSetUp: true,
     });
     expect(result.speech.providers.voiceTurnDetection).toEqual({
       provider: "local",
@@ -317,6 +318,54 @@ describe("resolveSpeechConfig", () => {
       provider: "local",
       explicit: false,
       enabled: false,
+    });
+  });
+});
+
+describe("dictation nobody set up", () => {
+  const resolve = (env: Record<string, string> = {}, config: unknown = {}) =>
+    resolveSpeechConfig({
+      alpHome: "/tmp/alp-home",
+      env: env as NodeJS.ProcessEnv,
+      persisted: PersistedConfigSchema.parse(config),
+    }).speech.providers.dictationStt;
+
+  test("is on only where the host already holds a speech-to-text model", () => {
+    expect(resolve()).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: true,
+      enabledIfSetUp: true,
+    });
+  });
+
+  test("stays on where dictation is configured, locally or with OpenAI", () => {
+    for (const dictation of [
+      resolve({}, { features: { dictation: { stt: { provider: "openai" } } } }),
+      resolve({}, { features: { dictation: { stt: { provider: "local" } } } }),
+      resolve({ ALP_DICTATION_STT_PROVIDER: "openai" }),
+    ]) {
+      expect(dictation.enabled).toBe(true);
+      expect(dictation.enabledIfSetUp).toBeUndefined();
+    }
+  });
+
+  test("follows ALP_DICTATION_ENABLED and an explicit setting", () => {
+    expect(resolve({ ALP_DICTATION_ENABLED: "1" })).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: true,
+    });
+    expect(resolve({ ALP_DICTATION_ENABLED: "false" }).enabled).toBe(false);
+    expect(resolve({}, { features: { dictation: { enabled: false } } })).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: false,
+    });
+    expect(resolve({}, { features: { dictation: { enabled: true } } })).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: true,
     });
   });
 });

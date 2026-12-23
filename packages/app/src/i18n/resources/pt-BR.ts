@@ -3034,6 +3034,14 @@ export const ptBR: TranslationResources = {
         title: "Ditado",
         enabled: "Ditado",
         enabledHint: "Fale na caixa de mensagem em vez de digitar",
+        downloadTitle: "Ativar o ditado?",
+        downloadMessage:
+          "Este host vai baixar {{label}} ({{size}}) para transcrever o que você fala. O ditado funciona quando o download terminar.",
+        downloadMessageSize:
+          "Este host vai baixar um modelo de voz de {{size}} para transcrever o que você fala. O ditado funciona quando o download terminar.",
+        downloadConfirm: "Baixar e ativar",
+        downloadStarted:
+          "Baixando o modelo de ditado ({{size}}). O ditado funciona quando terminar.",
       },
       voiceMode: {
         title: "Modo de voz",
