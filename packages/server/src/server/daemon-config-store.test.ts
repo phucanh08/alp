@@ -2095,6 +2095,32 @@ describe("DaemonConfigStore speech settings", () => {
     expect(store.get().features?.dictation.enabled).toBe(true);
   });
 
+  test("keeps dictation off when its model or provider changes while it awaits opt-in", async () => {
+    const { alpHome, store } = createSpeechStore();
+
+    const result = await store.patch({
+      features: { dictation: { stt: { provider: "local", model: "whisper-base" } } },
+    });
+
+    expect(result.features?.dictation.enabled).toBe(false);
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(false);
+
+    await store.patch({ features: { dictation: { stt: { provider: "openai" } } } });
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(false);
+  });
+
+  test("keeps dictation on when its model changes while it runs without a setting", async () => {
+    const { alpHome, store } = createSpeechStore();
+    runtime.dictationAwaitsOptIn = false;
+    await store.refreshSpeechSettings();
+
+    await store.patch({
+      features: { dictation: { stt: { provider: "local", model: "whisper-base" } } },
+    });
+
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(true);
+  });
+
   test("stores the OpenAI key without ever returning it", async () => {
     const { alpHome, store, applied } = createSpeechStore();
 

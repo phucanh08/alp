@@ -19,7 +19,7 @@ Voice is local-first. You can run speech recognition and synthesis completely on
 - **Voice LLM orchestration:** a hidden agent session backed by your configured provider (`features.voiceMode.llm.provider` or `ALP_VOICE_LLM_PROVIDER`), which accepts any valid configured provider ID on the host.
 - **Voice output tool:** agents can also speak responses through the [`speak`](/docs/reference/mcp#speak) MCP tool.
 
-Dictation stays off on a new host until you turn it on in **Settings → Host → Voice** or press the microphone in the composer. Alp first shows the model it downloads and its size, and downloads it only after you agree. A host that already set up dictation (a `features.dictation.stt` setting, `ALP_DICTATION_STT_PROVIDER`, or a speech-to-text model in the models directory) keeps it on. `features.dictation.enabled` and `ALP_DICTATION_ENABLED` always win. Voice mode stays off until you turn it on in **Settings → Host → Voice** or set `features.voiceMode.enabled` to `true`.
+Dictation stays off on a new host until you turn it on in **Settings → Host → Voice** or press the microphone in the composer. Alp first shows the model it downloads and its size, and downloads it only after you agree. A host that already uses dictation keeps it on: dictation through OpenAI, or local dictation whose model is already in the models directory. Another speech-to-text model on disk does not turn dictation on, and choosing a dictation model while dictation is off keeps it off. `features.dictation.enabled` and `ALP_DICTATION_ENABLED` always win. Voice mode stays off until you turn it on in **Settings → Host → Voice** or set `features.voiceMode.enabled` to `true`.
 
 ## Local speech
 

@@ -59,9 +59,11 @@ interface FeatureProviderInputs {
 }
 
 /**
- * An explicit setting or ALP_DICTATION_ENABLED decides. Otherwise configured dictation stays on, as
- * it was before dictation became opt-in, and unconfigured dictation is on only where the host
- * already holds a local speech-to-text model, which the speech runtime checks.
+ * An explicit setting or ALP_DICTATION_ENABLED decides. Otherwise dictation through OpenAI stays
+ * on, as it was before dictation became opt-in, since it downloads nothing. Local dictation is on
+ * only where the model it uses is already on disk, which the speech runtime checks. A change of
+ * model or provider while dictation awaits opt-in is saved with dictation off
+ * (DaemonConfigStore), so choosing a model never turns dictation on by itself.
  */
 function resolveDictationEnabled(params: { env: NodeJS.ProcessEnv; persisted: PersistedConfig }): {
   enabled: boolean;
@@ -77,11 +79,10 @@ function resolveDictationEnabled(params: { env: NodeJS.ProcessEnv; persisted: Pe
   if (explicit !== undefined) {
     return { enabled: explicit };
   }
-  const configured =
-    Boolean(env.ALP_DICTATION_STT_PROVIDER?.trim()) ||
-    Boolean(env.ALP_DICTATION_LOCAL_STT_MODEL?.trim()) ||
-    persisted.features?.dictation?.stt !== undefined;
-  return configured ? { enabled: true } : { enabled: true, enabledIfSetUp: true };
+  const provider =
+    env.ALP_DICTATION_STT_PROVIDER?.trim().toLowerCase() ||
+    persisted.features?.dictation?.stt?.provider;
+  return provider === "openai" ? { enabled: true } : { enabled: true, enabledIfSetUp: true };
 }
 
 function firstSpeechDefinedValue<T>(values: Array<T | null | undefined>): T | undefined {

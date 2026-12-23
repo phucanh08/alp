@@ -103,6 +103,7 @@ describe("resolveSpeechConfig", () => {
       provider: "local",
       explicit: true,
       enabled: true,
+      enabledIfSetUp: true,
     });
     expect(result.speech.providers.voiceStt).toEqual({
       provider: "openai",
@@ -339,14 +340,25 @@ describe("dictation nobody set up", () => {
     });
   });
 
-  test("stays on where dictation is configured, locally or with OpenAI", () => {
+  test("stays on where OpenAI dictation is configured", () => {
     for (const dictation of [
       resolve({}, { features: { dictation: { stt: { provider: "openai" } } } }),
-      resolve({}, { features: { dictation: { stt: { provider: "local" } } } }),
       resolve({ ALP_DICTATION_STT_PROVIDER: "openai" }),
     ]) {
       expect(dictation.enabled).toBe(true);
       expect(dictation.enabledIfSetUp).toBeUndefined();
+    }
+  });
+
+  test("leaves a chosen local model to the speech runtime, which checks that model is on disk", () => {
+    for (const dictation of [
+      resolve(
+        {},
+        { features: { dictation: { stt: { provider: "local", model: "whisper-base" } } } },
+      ),
+      resolve({ ALP_DICTATION_LOCAL_STT_MODEL: "whisper-base" }),
+    ]) {
+      expect(dictation).toMatchObject({ provider: "local", enabled: true, enabledIfSetUp: true });
     }
   });
 

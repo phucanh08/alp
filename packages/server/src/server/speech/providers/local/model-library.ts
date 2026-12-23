@@ -66,14 +66,9 @@ export class LocalSpeechModelLibrary {
     );
   }
 
-  /** Whether any speech-to-text model, or an unfinished download of one, is in the directory. */
-  async hasSpeechToTextOnDisk(): Promise<boolean> {
-    const found = await Promise.all(
-      listLocalSpeechModels()
-        .filter((spec) => spec.kind !== "tts")
-        .map((spec) => hasSherpaOnnxModelFilesOnDisk(this.modelsDir, spec.id)),
-    );
-    return found.some(Boolean);
+  /** Whether the model, or an unfinished download of it, is in the directory. */
+  hasFilesOnDisk(modelId: LocalSpeechModelId): Promise<boolean> {
+    return hasSherpaOnnxModelFilesOnDisk(this.modelsDir, modelId);
   }
 
   async listMissing(modelIds: LocalSpeechModelId[]): Promise<LocalSpeechModelId[]> {

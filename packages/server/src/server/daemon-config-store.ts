@@ -707,7 +707,7 @@ export class DaemonConfigStore {
       );
     }
     const { removeProviders = [], ...submittedPatch } = parsedPatch;
-    const patch = this.foldPatchProfiles(submittedPatch);
+    const patch = this.keepDictationSwitch(this.foldPatchProfiles(submittedPatch));
     const { features: speechPatch, ...configPatch } = patch;
     const removedProviders = Array.from(new Set(removeProviders));
     const merged = deepMerge(this.current, configPatch);
@@ -761,6 +761,21 @@ export class DaemonConfigStore {
     if (speechChanged) this.speechOwner?.apply(knownNext);
 
     return this.current;
+  }
+
+  /**
+   * Dictation without a setting is on only where its model is on disk. A change of its provider or
+   * model would move that answer, so the change is saved with the switch where the user sees it:
+   * choosing a model never turns dictation on (and downloads it) or off by itself.
+   */
+  private keepDictationSwitch<T extends { features?: SpeechSettingsPatch }>(patch: T): T {
+    const dictation = patch.features?.dictation;
+    if (!dictation?.stt || dictation.enabled !== undefined) return patch;
+    if (this.lastKnownPersisted.features?.dictation?.enabled !== undefined) return patch;
+    if (this.current.envOverrides?.["features.dictation.enabled"]) return patch;
+    const enabled = this.current.features?.dictation.enabled;
+    if (enabled === undefined) return patch;
+    return { ...patch, features: { ...patch.features, dictation: { ...dictation, enabled } } };
   }
 
   private readSpeech(

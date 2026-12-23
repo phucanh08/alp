@@ -17,7 +17,7 @@ Alp 内置语音支持，既可以在 Composer 中口述输入提示词，也可
 - **语音 LLM 编排**：一个由你配置的 Provider（`features.voiceMode.llm.provider` 或 `ALP_VOICE_LLM_PROVIDER`）驱动的隐藏 Agent 会话，支持主机上任意有效的已配置 Provider ID。
 - **语音输出工具**：Agent 也可以通过 [`speak`](/docs/reference/mcp#speak) MCP 工具朗读回复内容。
 
-新主机上听写默认关闭，需要在 **设置 → 主机 → 语音** 中开启，或在输入框中按下麦克风按钮。Alp 会先显示要下载的模型及其大小，经你同意后才开始下载。已经设置过听写的主机（有 `features.dictation.stt` 设置、`ALP_DICTATION_STT_PROVIDER`，或模型目录中已有语音转文字模型）保持开启。`features.dictation.enabled` 与 `ALP_DICTATION_ENABLED` 始终优先。语音模式默认关闭，需要在 **设置 → 主机 → 语音** 中开启，或将 `features.voiceMode.enabled` 设为 `true`。
+新主机上听写默认关闭，需要在 **设置 → 主机 → 语音** 中开启，或在输入框中按下麦克风按钮。Alp 会先显示要下载的模型及其大小，经你同意后才开始下载。已经在使用听写的主机保持开启：通过 OpenAI 听写，或本地听写所用的模型已在模型目录中。磁盘上的其他语音转文字模型不会开启听写；听写关闭时选择听写模型也不会开启它。`features.dictation.enabled` 与 `ALP_DICTATION_ENABLED` 始终优先。语音模式默认关闭，需要在 **设置 → 主机 → 语音** 中开启，或将 `features.voiceMode.enabled` 设为 `true`。
 
 ## 本地语音 {#local-speech}
 
