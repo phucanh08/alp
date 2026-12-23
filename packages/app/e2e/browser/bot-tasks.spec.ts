@@ -36,7 +36,12 @@ interface BotClient {
   listBots(): Promise<{ id: string }[]>;
   listBotTasks(options?: { botId?: string }): Promise<{ tasks: BotTask[] }>;
   cancelBotTask(id: string): Promise<BotTask>;
-  createBotTask(options: { botId: string; title: string }): Promise<BotTask>;
+  createBotTask(options: {
+    botId: string;
+    title: string;
+    description?: string;
+    clientTaskId?: string;
+  }): Promise<BotTask>;
 }
 const botApi = (client: SeedDaemonClient) => client as unknown as BotClient;
 
@@ -46,6 +51,7 @@ interface SeedTask {
   title: string;
   status: "queued" | "waiting_user" | "failed" | "done" | "cancelled";
   question?: string | null;
+  questionId?: string | null;
   waitingReason?: string | null;
   error?: string | null;
   createdBy?: { kind: "user" } | { kind: "agent"; agentId: string };
@@ -73,6 +79,7 @@ async function seedTasks(tasks: SeedTask[]): Promise<void> {
       createdBy: task.createdBy ?? { kind: "user" },
       status: task.status,
       question: task.question ?? null,
+      questionId: task.questionId ?? null,
       waitingReason: task.waitingReason ?? null,
       result: task.status === "done" ? "Xong." : null,
       error: task.error ?? null,
@@ -80,7 +87,7 @@ async function seedTasks(tasks: SeedTask[]): Promise<void> {
       attempts: 1,
       createdAt: at(index),
       updatedAt: at(index),
-      repliesAtQuestion: 0,
+      repliesAtQuestion: task.replies?.length ?? 0,
       run: null,
     };
   });
@@ -735,3 +742,141 @@ test.describe("Bot tasks in Vietnamese", () => {
     await shot(page, "vi-tasks-wide-menu");
   });
 });
+
+// A change of the system colour scheme rebuilds the screen and drops an open reply, so each theme
+// runs the whole flow on its own.
+function answeringSuite(scheme: "light" | "dark"): void {
+  test.describe(`Answering when the Bot asks something else (${scheme})`, () => {
+    test.use({ locale: "vi-VN", colorScheme: scheme });
+    test.describe.configure({ timeout: 180_000 });
+
+    test.beforeAll(async () => {
+      await mkdir(HOME, { recursive: true });
+    });
+
+    test.afterEach(async ({ e2eWorkerClient }) => {
+      await clearTasks();
+      for (const bot of await botApi(e2eWorkerClient).listBots()) {
+        if (bot.id !== "default")
+          await botApi(e2eWorkerClient)
+            .deleteBot(bot.id)
+            .catch(() => undefined);
+      }
+      await removeBotProjects(e2eWorkerClient);
+    });
+
+    const LONG_QUESTION =
+      "Em thấy có hai cách triển khai staging: chạy migration trước rồi mới đổi code, hoặc đổi code trước rồi chạy migration sau khi kiểm tra. Anh muốn em làm theo cách nào, và có cần em báo lại sau mỗi bước không?";
+
+    async function startChat(page: Page): Promise<void> {
+      await page.getByTestId("bot-input").fill("xin chào");
+      await page.getByTestId("bot-send").click();
+      await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
+      // The turn has ended: the Bot's end of turn touches its tasks, and a file written while that
+      // happens would be overwritten.
+      await expect(page.getByText(/Đã làm việc trong/)).toBeVisible({ timeout: 30_000 });
+    }
+
+    const shotTheme = (page: Page, name: string) => shot(page, `${name}-${scheme}`);
+
+    test("names the question on the chip, and keeps the text when the question changed", async ({
+      page,
+      e2eWorkerClient,
+    }) => {
+      const bot = await makeDevops(e2eWorkerClient);
+      const repliesOf20 = () => replyTextsOf(e2eWorkerClient, bot.id, 20);
+      const waiting = (number: number, title: string, question: string, questionId: string) => ({
+        botId: bot.id,
+        number,
+        title,
+        status: "waiting_user" as const,
+        question,
+        questionId,
+      });
+      await seedTasks([
+        waiting(20, "Triển khai staging", "Triển khai lên staging nhé?", "qid-20-1"),
+        waiting(21, "Dọn ảnh Docker", LONG_QUESTION, "qid-21-1"),
+      ]);
+      await gotoAppShell(page);
+      await openBot(page, bot.id);
+      await startChat(page);
+
+      await test.step("the chip names the question, cut when it is long", async () => {
+        await page.getByTestId("bot-task-press-20").click();
+        await expect(page.getByTestId("bot-reply-chip")).toContainText(
+          "Trả lời #20 · Triển khai lên staging nhé?",
+        );
+        await shotTheme(page, "vi-chip-short");
+        await page.getByTestId("bot-task-press-21").click();
+        const chip = page.getByTestId("bot-reply-chip");
+        await expect(chip).toContainText("Trả lời #21 · Em thấy có hai cách");
+        await expect(chip).toContainText("…");
+        await expect(chip).not.toContainText("báo lại sau mỗi bước");
+        // The whole question is for a screen reader and in the row's details.
+        await expect(chip).toHaveAttribute("aria-label", new RegExp("báo lại sau mỗi bước"));
+        await shotTheme(page, "vi-chip-long");
+      });
+
+      await test.step("another device answered and the Bot asked again: the text stays, nothing is sent", async () => {
+        await page.getByTestId("bot-task-press-20").click();
+        const box = page.getByRole("textbox").last();
+        await box.fill("đồng ý");
+        // What the daemon now holds: the other device's answer is saved and the Bot asks again.
+        await seedTasks([
+          {
+            ...waiting(20, "Triển khai staging", "Chọn vùng nào?", "qid-20-2"),
+            replies: [{ id: "other-device", text: "từ máy khác", at: "2026-12-22T10:05:00.000Z" }],
+          },
+          waiting(21, "Dọn ảnh Docker", LONG_QUESTION, "qid-21-1"),
+        ]);
+        await page.keyboard.press("Enter");
+        await expect(page.getByText(/Bot đã hỏi câu khác/)).toBeVisible({ timeout: 15_000 });
+        await shotTheme(page, "vi-question-changed");
+        await expect(page.getByTestId("bot-reply-chip")).toContainText("Chọn vùng nào?", {
+          timeout: 15_000,
+        });
+        await expect(box).toHaveValue("đồng ý");
+        expect(await replyTextsOf(e2eWorkerClient, bot.id, 20)).toEqual(["từ máy khác"]);
+      });
+
+      await test.step("the second press sends it to the new question", async () => {
+        await page.keyboard.press("Enter");
+        await expect.poll(repliesOf20).toEqual(["từ máy khác", "đồng ý"]);
+      });
+    });
+
+    test("adding the same task twice with one key makes one task", async ({ e2eWorkerClient }) => {
+      const bot = await makeDevops(e2eWorkerClient, "no-such-model");
+      const first = await botApi(e2eWorkerClient).createBotTask({
+        botId: bot.id,
+        title: "Gia hạn SSL",
+        clientTaskId: "key-1",
+      });
+      // The answer was lost: the same key comes again, with other words.
+      const again = await botApi(e2eWorkerClient).createBotTask({
+        botId: bot.id,
+        title: "Gia hạn SSL cho mọi tên miền",
+        clientTaskId: "key-1",
+      });
+      expect(again.id).toBe(first.id);
+      expect(await numbersOf(e2eWorkerClient, bot.id)).toEqual([first.number]);
+    });
+
+    test("the Bot screen reads as offline when its host drops", async ({
+      page,
+      e2eWorkerClient,
+    }) => {
+      const bot = await makeDevops(e2eWorkerClient);
+      await gotoAppShell(page);
+      await openBot(page, bot.id);
+      // No chat yet, so the screen has only the host to go by.
+      await page.context().setOffline(true);
+      await expect(page.getByText(/đang ngoại tuyến/).first()).toBeVisible({ timeout: 60_000 });
+      await shotTheme(page, "vi-bot-offline");
+      await page.context().setOffline(false);
+    });
+  });
+}
+
+answeringSuite("light");
+answeringSuite("dark");

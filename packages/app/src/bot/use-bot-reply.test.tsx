@@ -7,6 +7,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BotTaskRequestError } from "@alp/client";
 import { BOT_TASK_QUESTION_CHANGED } from "@alp/protocol/bot-tasks";
+import { useBotTaskStore } from "@/stores/bot-task-store";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { getBotCopy } from "./bot-copy";
 import { useBotReplyController } from "./use-bot-reply";
@@ -45,6 +46,7 @@ function task(number: number, overrides: Partial<BotTask> = {}): BotTask {
 }
 
 const copy = getBotCopy("en");
+let refresh: () => Promise<void> = async () => {};
 const controller = (tasks: BotTask[]) =>
   ({
     tasks,
@@ -52,7 +54,7 @@ const controller = (tasks: BotTask[]) =>
     status: "ready",
     error: null,
     blocked: null,
-    refresh: async () => {},
+    refresh: () => refresh(),
   }) as unknown as BotTasksController;
 
 function setup(initial: BotTask[], chatAvailable = true) {
@@ -76,7 +78,9 @@ function setup(initial: BotTask[], chatAvailable = true) {
 afterEach(cleanup);
 
 beforeEach(() => {
+  refresh = async () => {};
   useBotReplyIntentStore.setState({ intent: null });
+  useBotTaskStore.setState({ byHost: {}, changes: {} });
   mocks.reply.mockReset();
   mocks.reply.mockResolvedValue(undefined);
 });
@@ -275,15 +279,77 @@ describe("useBotReplyController", () => {
       act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
     ).rejects.toThrow(copy.tasks.reply.questionChanged);
     expect(onSent).not.toHaveBeenCalled();
-    // The list catches up with the new question.
+    // The list catches up with the new question: the notice named the old one on the chip, so the
+    // user is told again before anything goes out.
     hook.rerender({ tasks: [task(17, { questionId: "q2", question: "Which region?" })] });
-    // The chip still stands and now names the new question; sending again is the user's choice.
     const chip = hook.result.current.reply!.slot as ReactElement<{ label: string }>;
     expect(chip.props.label).toContain("Which region?");
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    expect(mocks.reply).toHaveBeenCalledTimes(1);
     await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
     expect(mocks.reply).toHaveBeenCalledTimes(2);
     expect(mocks.reply.mock.calls[1][0]).toMatchObject({ questionId: "q2" });
     expect(mocks.reply.mock.calls[1][0].replyId).not.toBe(mocks.reply.mock.calls[0][0].replyId);
+  });
+
+  it("after a refusal reads the new question first, so the next send needs no second notice", async () => {
+    mocks.reply.mockRejectedValueOnce(
+      new BotTaskRequestError({
+        requestId: "r",
+        error: "The Bot asked a new question",
+        code: BOT_TASK_QUESTION_CHANGED,
+      }),
+    );
+    // The read the refusal triggers brings the daemon's new question into the store.
+    refresh = async () =>
+      useBotTaskStore.getState().setList("s1", [task(17, { questionId: "q2" })], []);
+    const { hook } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    hook.rerender({ tasks: [task(17, { questionId: "q2" })] });
+    await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
+    expect(mocks.reply).toHaveBeenCalledTimes(2);
+    expect(mocks.reply.mock.calls[1][0]).toMatchObject({ questionId: "q2" });
+  });
+
+  it("answers the question on the chip at the next send, and announces one that changes after the notice", async () => {
+    const { hook } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
+    hook.rerender({ tasks: [task(17, { questionId: "q2" })] });
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    // The Bot asks a third question after the user saw the notice.
+    hook.rerender({ tasks: [task(17, { questionId: "q3" })] });
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    expect(mocks.reply).not.toHaveBeenCalled();
+    await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
+    expect(mocks.reply.mock.calls[0][0]).toMatchObject({ questionId: "q3" });
+  });
+
+  it("starts a Main-strip pick from a clean state, even right after a question-changed notice", async () => {
+    const { hook } = setup([task(14, { questionId: "a1" }), task(17, { questionId: "b1" })]);
+    act(() => hook.result.current.select(task(14, { questionId: "a1" })));
+    hook.rerender({ tasks: [task(14, { questionId: "a2" }), task(17, { questionId: "b1" })] });
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    // The strip sends the user to #17, whose question moves before the first send.
+    act(() =>
+      useBotReplyIntentStore.getState().request({ serverId: "s1", botId: "devops", taskId: "t17" }),
+    );
+    expect(hook.result.current.reply?.key).toBe("t17");
+    hook.rerender({ tasks: [task(14, { questionId: "a2" }), task(17, { questionId: "b2" })] });
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    expect(mocks.reply).not.toHaveBeenCalled();
   });
 
   it("does not send an answer to a question the list already shows as changed", async () => {

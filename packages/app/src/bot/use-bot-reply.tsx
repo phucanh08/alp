@@ -5,6 +5,7 @@ import type { EmbeddedReply } from "@/agent-embed";
 import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
 import type { BotCopy } from "./bot-copy";
 import { createReplySender } from "./bot-reply";
+import { useBotTaskStore } from "@/stores/bot-task-store";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { replySubject, resolveReplyTask } from "./bot-task-view";
 import { useBotTaskActions, type BotTasksController } from "./use-bot-tasks";
@@ -35,11 +36,18 @@ export function useBotReplyController(input: {
   const tasksRef = useRef(controller.tasks);
   tasksRef.current = controller.tasks;
   const sendingRef = useRef(false);
-  // The question the user was reading when the pick was made; a send says which one it answers.
+  // The question the user has read and is answering; a send says which one it answers. A pick
+  // sets it, and so does the notice that the Bot asked something else (to the question then on the
+  // chip), so a question that changes after a notice is announced again.
   const questionRef = useRef<string | undefined>(undefined);
-  const adoptQuestionRef = useRef(false);
   const controllerRef = useRef(controller);
   controllerRef.current = controller;
+  // Every way to start or end a reply sets the same four things.
+  const beginReply = useCallback((id: string | null, questionId?: string | null) => {
+    questionRef.current = questionId ?? undefined;
+    setUnconfirmedId(null);
+    setPickedId(id);
+  }, []);
   const sender = useMemo(
     () =>
       createReplySender({
@@ -69,25 +77,21 @@ export function useBotReplyController(input: {
     if (!serverId || !chatAvailable || !waitingIntentId || sendingRef.current) return;
     const taken = useBotReplyIntentStore.getState().take(serverId, botId);
     if (taken && taken.taskId === waitingIntentId) {
-      questionRef.current =
-        findBotTask(tasksRef.current, botId, taken.taskId)?.questionId ?? undefined;
-      setUnconfirmedId(null);
-      setPickedId(taken.taskId);
+      beginReply(taken.taskId, findBotTask(tasksRef.current, botId, taken.taskId)?.questionId);
     }
-  }, [botId, chatAvailable, serverId, waitingIntentId]);
+  }, [beginReply, botId, chatAvailable, serverId, waitingIntentId]);
 
-  const select = useCallback((next: BotTask) => {
-    if (sendingRef.current) return;
-    questionRef.current = next.questionId ?? undefined;
-    adoptQuestionRef.current = false;
-    setUnconfirmedId(null);
-    setPickedId(next.id);
-  }, []);
+  const select = useCallback(
+    (next: BotTask) => {
+      if (sendingRef.current) return;
+      beginReply(next.id, next.questionId);
+    },
+    [beginReply],
+  );
   const dismiss = useCallback(() => {
     if (sendingRef.current) return;
-    setUnconfirmedId(null);
-    setPickedId(null);
-  }, []);
+    beginReply(null);
+  }, [beginReply]);
   const shownId = visible ? pickedId : null;
   const shownNumber = task?.number ?? 0;
   const shownSubject = task ? replySubject(task) : { shown: "", full: "" };
@@ -118,31 +122,31 @@ export function useBotReplyController(input: {
         if (!resolveReplyTask(tasksRef.current, botId, current.id)) {
           throw new Error(tasksCopy.reply.notWaiting);
         }
-        // The Bot asked something else since the user began: keep the text, show the new question
-        // and send only when the user presses send again.
-        const questionChanged = () => {
-          // The next send answers the question the list shows by then.
-          adoptQuestionRef.current = true;
+        // The Bot asked something else than the question the user read: keep the text, show the
+        // new question and send only when the user presses send again. The question on the chip
+        // now counts as read; if it changes again before the next send, that is announced again.
+        const questionChanged = (shownNow: string | null | undefined) => {
+          questionRef.current = shownNow ?? undefined;
           sender.discard(current.id, text);
           setUnconfirmedId(null);
-          void controllerRef.current.refresh();
           return new Error(tasksCopy.reply.questionChanged);
         };
-        if (adoptQuestionRef.current) {
-          adoptQuestionRef.current = false;
-          questionRef.current = current.questionId ?? undefined;
-        } else if (current.questionId && questionRef.current !== current.questionId) {
-          if (questionRef.current !== undefined) {
-            adoptQuestionRef.current = true;
-            throw questionChanged();
-          }
+        const read = questionRef.current;
+        if (read !== undefined && current.questionId && current.questionId !== read) {
+          throw questionChanged(current.questionId);
         }
         sendingRef.current = true;
         try {
           await sender.send(current.id, text, questionRef.current);
         } catch (error) {
           if (error instanceof BotTaskRequestError && error.code === BOT_TASK_QUESTION_CHANGED) {
-            throw questionChanged();
+            // The daemon knows the new question before this list does: read it, so the chip
+            // shows it and the next send answers it.
+            await controllerRef.current.refresh().catch(() => undefined);
+            const latest = serverId
+              ? useBotTaskStore.getState().byHost[serverId]?.tasks.find((t) => t.id === current.id)
+              : undefined;
+            throw questionChanged(latest?.questionId ?? current.questionId);
           }
           setUnconfirmedId(current.id);
           throw error;
@@ -161,7 +165,18 @@ export function useBotReplyController(input: {
         />
       ),
     };
-  }, [botId, dismiss, onSent, sender, shownId, shownNumber, shownQuestion, shownFull, tasksCopy]);
+  }, [
+    botId,
+    dismiss,
+    onSent,
+    sender,
+    serverId,
+    shownId,
+    shownNumber,
+    shownQuestion,
+    shownFull,
+    tasksCopy,
+  ]);
   return { select, reply };
 }
 
