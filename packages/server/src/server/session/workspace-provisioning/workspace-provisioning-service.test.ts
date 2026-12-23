@@ -845,6 +845,22 @@ test("findOrCreateProjectForDirectory keeps nested selected roots independent", 
   expect(await projectRegistry.list()).toHaveLength(2);
 });
 
+test("findOrCreateProjectForDirectory keeps one project for a directory reached through a symlink", async () => {
+  const real = path.join(tmpDir, "real-project");
+  const link = path.join(tmpDir, "linked-project");
+  mkdirSync(real);
+  symlinkSync(real, link);
+
+  const first = await provisioning.findOrCreateProjectForDirectory(link);
+  const second = await provisioning.findOrCreateProjectForDirectory(real);
+  const third = await provisioning.findOrCreateProjectForDirectory(link);
+
+  expect(second).toEqual(first);
+  expect(third).toEqual(first);
+  expect(first.rootPath).toBe(link);
+  expect(await projectRegistry.list()).toEqual([first]);
+});
+
 test("runInImportWorkspace uses an active requested workspace without creating another", async () => {
   const cwd = path.join(tmpDir, "requested");
   mkdirSync(cwd);

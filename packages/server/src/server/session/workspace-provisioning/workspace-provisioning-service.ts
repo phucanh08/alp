@@ -2,7 +2,7 @@ import type { WorkspaceArchiveRestoreRequest } from "../../workspace-archive-ser
 import type { JsonValue } from "@alp/protocol/agent-types";
 import type { PluginLifecycle } from "../../plugins/lifecycle/index.js";
 import { describeHookWorkspace } from "../../plugins/lifecycle/index.js";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, realpath, rm } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import type { ProjectCheckoutLitePayload } from "@alp/protocol/messages";
 import type { Logger } from "pino";
@@ -26,7 +26,11 @@ import {
 import type { WorkspaceGitService } from "../../workspace-git-service.js";
 import type { CreateAlpWorktreeWorkflowResult } from "../../worktree-session.js";
 import { deriveProjectKey } from "../../project-key.js";
-import { areEquivalentPaths, createRealpathAwarePathMatcher } from "../../../utils/path.js";
+import {
+  areEquivalentPaths,
+  createRealpathAwarePathMatcher,
+  normalizePathForIdentityAsync,
+} from "../../../utils/path.js";
 import type { UntrustedWorkspaceSource } from "../../workspace-automation-gate.js";
 import { readAlpWorktreeMetadata } from "../../../utils/worktree-metadata.js";
 
@@ -286,8 +290,28 @@ export function createWorkspaceProvisioningService(deps: {
     }
   }
 
+  /**
+   * The spelling of `rootPath` an active project already uses when both name the same directory
+   * (a symlink and its target, such as /tmp and /private/tmp on macOS). Reusing it keeps one
+   * project per directory and leaves the existing project as it was.
+   */
+  async function resolveKnownProjectRoot(rootPath: string): Promise<string> {
+    const active = (await projectRegistry.list()).filter((project) => !project.archivedAt);
+    if (active.some((project) => areEquivalentPaths(project.rootPath, rootPath))) return rootPath;
+    const identity = (value: string) =>
+      normalizePathForIdentityAsync({
+        value,
+        lookup: (candidate) => realpath(candidate).catch(() => null),
+      });
+    const target = await identity(rootPath);
+    for (const project of active) {
+      if ((await identity(project.rootPath)) === target) return project.rootPath;
+    }
+    return rootPath;
+  }
+
   async function findOrCreateProjectForDirectory(cwd: string): Promise<PersistedProjectRecord> {
-    const rootPath = resolve(cwd);
+    const rootPath = await resolveKnownProjectRoot(resolve(cwd));
     if (resolveManagedWorkspaceScope(rootPath, deps.alpHome)) {
       throw new Error("Cannot add a Alp-managed workspace directory as a project");
     }
