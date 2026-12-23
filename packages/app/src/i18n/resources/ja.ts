@@ -3609,6 +3609,8 @@ export const ja: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "これらのスイッチは Alp 内で動くエージェントにのみ適用されます。MCP サーバーのクライアントには、サインインで許可されたツールが渡されます。",
         instructionsTitle: "指示",
         toolsTitle: "エージェントツール",
         pluginNote: "プラグインが追加するツールもこのスイッチに従います",

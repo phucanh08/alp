@@ -3588,6 +3588,8 @@ export const zhCN: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "这些开关只作用于在 Alp 中运行的智能体。MCP 服务器的客户端获得其登录所允许的工具。",
         instructionsTitle: "指令",
         toolsTitle: "智能体工具",
         pluginNote: "插件提供的工具同样受“启用工具”开关控制",

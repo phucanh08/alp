@@ -3627,6 +3627,8 @@ export const ptBR: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Estas chaves se aplicam a agentes executados no Alp. Clientes do servidor MCP recebem as ferramentas que o login deles permite.",
         instructionsTitle: "Instruções",
         toolsTitle: "Ferramentas de agentes",
         pluginNote: "Ferramentas adicionadas por plugins também seguem Ativar ferramentas",

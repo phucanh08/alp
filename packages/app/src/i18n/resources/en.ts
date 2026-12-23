@@ -3738,6 +3738,8 @@ export const en = {
         },
       },
       tools: {
+        mcpServerNote:
+          "These switches apply to agents running in Alp. MCP Server clients get the tools their sign-in allows.",
         instructionsTitle: "Instructions",
         toolsTitle: "Agent tools",
         pluginNote: "Tools added by plugins also follow Enable tools",

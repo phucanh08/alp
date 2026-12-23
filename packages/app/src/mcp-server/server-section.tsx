@@ -27,7 +27,22 @@ import { useFetchQuery } from "@/data/query";
 import { TunnelProviderMenuItems, type TunnelProvidersLoad } from "@/tunnels/provider-picker";
 import type { McpServerConfigPatch, McpServerModel } from "./model";
 import { useCopy } from "./parts";
-import { customMcpUrl, hostMcpUrls, mcpUrlKind, tunnelView, type TunnelView } from "./presentation";
+import {
+  checkCustomMcpUrl,
+  customMcpUrl,
+  hostMcpUrls,
+  mcpErrorMessage,
+  mcpUrlKind,
+  tunnelView,
+  type CustomUrlProblem,
+  type TunnelView,
+} from "./presentation";
+
+const CUSTOM_URL_PROBLEM_KEYS: Record<CustomUrlProblem, string> = {
+  invalid: "mcpServer.urls.customUrlInvalid",
+  scheme: "mcpServer.urls.customUrlScheme",
+  path: "mcpServer.urls.customUrlPath",
+};
 
 function serverBadge(
   enabled: boolean,
@@ -81,7 +96,7 @@ export function ServerSection({
           onValueChange={configure.isPending ? undefined : setEnabled}
           error={
             configure.error
-              ? t("mcpServer.server.saveFailed", { message: configure.error.message })
+              ? t("mcpServer.server.saveFailed", { message: mcpErrorMessage(configure.error) })
               : undefined
           }
           testID="mcp-server-enabled"
@@ -258,7 +273,7 @@ function TunnelRow({
     t,
   );
   const error = choose.error
-    ? t("mcpServer.server.saveFailed", { message: choose.error.message })
+    ? t("mcpServer.server.saveFailed", { message: mcpErrorMessage(choose.error) })
     : content.error;
 
   return (
@@ -359,7 +374,7 @@ function CustomUrlRow({
       hint={t("mcpServer.urls.customUrl")}
       error={
         remove.error
-          ? t("mcpServer.server.saveFailed", { message: remove.error.message })
+          ? t("mcpServer.server.saveFailed", { message: mcpErrorMessage(remove.error) })
           : undefined
       }
       testID="mcp-server-public-url"
@@ -454,13 +469,33 @@ function CustomUrlForm({
     onSuccess: onDone,
   });
   const { mutate } = save;
-  const submit = useCallback(() => mutate(url.trim() || null), [mutate, url]);
+  const [showProblem, setShowProblem] = useState(false);
+  const problem = checkCustomMcpUrl(url);
+  const submit = useCallback(() => {
+    setShowProblem(true);
+    if (checkCustomMcpUrl(url)) return;
+    mutate(url.trim() || null);
+  }, [mutate, url]);
+  const revealProblem = useCallback(() => setShowProblem(true), []);
+  const handleChangeUrl = useCallback(
+    (next: string) => {
+      setUrl(next);
+      save.reset();
+    },
+    [save],
+  );
   return (
     <View style={styles.stack}>
-      <Field label={t("mcpServer.urls.customUrl")} hint={t("mcpServer.urls.customUrlHint")}>
+      <Field
+        label={t("mcpServer.urls.customUrl")}
+        hint={t("mcpServer.urls.customUrlHint")}
+        error={showProblem && problem ? t(CUSTOM_URL_PROBLEM_KEYS[problem]) : undefined}
+        testID="mcp-server-public-url-field"
+      >
         <FormTextInput
           initialValue={status.publicUrl ?? ""}
-          onChangeText={setUrl}
+          onChangeText={handleChangeUrl}
+          onBlur={revealProblem}
           placeholder={t("mcpServer.urls.customUrlPlaceholder")}
           accessibilityLabel={t("mcpServer.urls.customUrl")}
           autoCapitalize="none"
@@ -473,7 +508,7 @@ function CustomUrlForm({
         <InlineAlert
           size="sm"
           variant="error"
-          title={t("mcpServer.server.saveFailed", { message: save.error.message })}
+          title={t("mcpServer.server.saveFailed", { message: mcpErrorMessage(save.error) })}
         />
       ) : null}
       <Button

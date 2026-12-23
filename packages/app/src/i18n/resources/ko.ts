@@ -3661,6 +3661,8 @@ export const ko: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "이 스위치는 Alp에서 실행되는 에이전트에만 적용됩니다. MCP 서버 클라이언트는 로그인에서 허용된 도구를 받습니다.",
         instructionsTitle: "지침",
         toolsTitle: "에이전트 도구",
         pluginNote: "플러그인이 추가한 도구도 도구 활성화 스위치를 따릅니다",

@@ -3650,6 +3650,8 @@ export const vi: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Các công tắc này chỉ áp dụng cho agent chạy trong Alp. Ứng dụng kết nối qua MCP Server nhận công cụ theo quyền của lượt đăng nhập.",
         instructionsTitle: "Hướng dẫn",
         toolsTitle: "Công cụ agent",
         pluginNote: "Công cụ do plugin thêm vào cũng tuân theo Bật công cụ",

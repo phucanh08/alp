@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { DaemonPermission, McpServerStatus } from "@alp/protocol/messages";
 import type { TunnelProviderInfo } from "@alp/protocol/tunnels";
 import { ActionRegistryProvider, createActionRegistry, createActionScopeStore } from "@/actions";
@@ -631,6 +632,22 @@ describe("server settings", () => {
     await press("mcp-server-public-url-menu");
     await press("mcp-server-public-url-remove");
     expect(calls).toEqual([{ configure: { publicUrl: null } }]);
+  });
+
+  it("explains a custom URL with a path in the form instead of sending it", async () => {
+    const { model, calls } = recordingModel();
+    mount(<UrlsSection serverId="srv-1" model={model} status={fakeStatus()} />);
+    await press("mcp-server-public-url-add");
+
+    const input = byTestId("mcp-server-public-url-input");
+    const field = input instanceof HTMLInputElement ? input : input.querySelector("input")!;
+    await userEvent.type(field, "https://mcp.example.com/mcp");
+    await press("mcp-server-public-url-save");
+
+    expect(calls).toEqual([]);
+    expect(byTestId("mcp-server-public-url-field-error").textContent).toBe(
+      "Enter only the address, without a path, such as https://mcp.example.com.",
+    );
   });
 });
 

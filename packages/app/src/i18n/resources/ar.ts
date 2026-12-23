@@ -3636,6 +3636,8 @@ export const ar: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "تنطبق هذه المفاتيح على الوكلاء الذين يعملون في Alp. يحصل عملاء خادم MCP على الأدوات التي يسمح بها تسجيل دخولهم.",
         instructionsTitle: "التعليمات",
         toolsTitle: "أدوات الوكلاء",
         pluginNote: "الأدوات التي تضيفها الإضافات تتبع أيضًا خيار تمكين الأدوات",

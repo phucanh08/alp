@@ -3647,6 +3647,8 @@ export const es: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Estos interruptores se aplican a los agentes que se ejecutan en Alp. Los clientes de MCP Server reciben las herramientas que permite su inicio de sesión.",
         instructionsTitle: "Instrucciones",
         toolsTitle: "Herramientas de agentes",
         pluginNote: "Las herramientas de los plugins también siguen Habilitar herramientas",
