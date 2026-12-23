@@ -82,13 +82,21 @@ export function isOverridableCertificateError(error: string): boolean {
 }
 
 /**
- * The names Chromium always resolves to this machine. Behind a host's browser proxy they are
- * the host's own loopback, because the proxy session removes the implicit loopback bypass.
+ * The names Chromium always resolves to this machine. Behind a host's browser proxy they reach
+ * the host instead, because the proxy session removes the implicit loopback bypass, and the host
+ * daemon resolves `*.localhost` with its own resolver first, which may map it elsewhere. Pass
+ * `localhostSubdomains: false` for such a session.
  */
-export function isLoopbackHostname(hostname: string): boolean {
+export function isLoopbackHostname(
+  hostname: string,
+  options: { localhostSubdomains?: boolean } = {},
+): boolean {
   const host = hostname.toLowerCase().replace(/\.$/, "");
-  if (host === "localhost" || host.endsWith(".localhost")) {
+  if (host === "localhost") {
     return true;
+  }
+  if (host.endsWith(".localhost")) {
+    return options.localhostSubdomains ?? true;
   }
   if (host === "[::1]" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(host)) {
     return true;
@@ -147,35 +155,63 @@ export function describeCertificateProblems(input: {
   return problems;
 }
 
+interface EnrolledGuest<TScope> {
+  scope: TScope;
+  localhostSubdomains: boolean;
+}
+
+function sameAddress(left: string, right: string): boolean {
+  try {
+    return new URL(left).href === new URL(right).href;
+  } catch {
+    return left === right;
+  }
+}
+
 export class BrowserCertificateTrust<TScope extends object> {
-  private readonly scopesByContentsId = new Map<number, TScope>();
+  private readonly guestsByContentsId = new Map<number, EnrolledGuest<TScope>>();
   private readonly exceptionsByScope = new WeakMap<TScope, Set<string>>();
   private readonly bypassedSitesByScope = new WeakMap<TScope, Set<string>>();
   private readonly pendingByContentsId = new Map<number, PendingCertificateError>();
 
   public constructor(private readonly now: () => number = Date.now) {}
 
-  /** `scope` is the guest's session: exceptions are shared within a browser profile only. */
-  public enroll(contentsId: number, scope: TScope): void {
-    this.scopesByContentsId.set(contentsId, scope);
+  /**
+   * `scope` is the guest's session: exceptions are shared within a browser profile only. A
+   * session routed through a host's proxy sets `remoteRouted`.
+   */
+  public enroll(contentsId: number, scope: TScope, options: { remoteRouted?: boolean } = {}): void {
+    this.guestsByContentsId.set(contentsId, {
+      scope,
+      localhostSubdomains: options.remoteRouted !== true,
+    });
   }
 
   public release(contentsId: number): void {
-    this.scopesByContentsId.delete(contentsId);
+    this.guestsByContentsId.delete(contentsId);
+    this.pendingByContentsId.delete(contentsId);
+  }
+
+  /** The guest started another main-frame document, so its old warning no longer applies. */
+  public clearWarning(contentsId: number): void {
     this.pendingByContentsId.delete(contentsId);
   }
 
   public decide(input: BrowserCertificateErrorInput): BrowserCertificateDecision {
-    const scope = this.scopesByContentsId.get(input.contentsId);
-    if (!scope) {
+    const guest = this.guestsByContentsId.get(input.contentsId);
+    if (!guest) {
       return { kind: "deny", reason: "not-browser" };
     }
+    const { scope } = guest;
     const site = readCertificateSite(input.url);
     if (!site) {
       return { kind: "deny", reason: "invalid-url" };
     }
     const overridable = isOverridableCertificateError(input.error);
-    if (overridable && isLoopbackHostname(site.hostname)) {
+    if (
+      overridable &&
+      isLoopbackHostname(site.hostname, { localhostSubdomains: guest.localhostSubdomains })
+    ) {
       this.markBypassed(scope, site.key);
       return { kind: "allow", reason: "loopback" };
     }
@@ -204,7 +240,7 @@ export class BrowserCertificateTrust<TScope extends object> {
   /** The warning for the page the guest is showing, or null once it shows something else. */
   public getWarning(contentsId: number, currentUrl: string): BrowserCertificateWarning | null {
     const pending = this.pendingByContentsId.get(contentsId);
-    if (!pending || pending.url !== currentUrl) {
+    if (!pending || !sameAddress(pending.url, currentUrl)) {
       return null;
     }
     return {
@@ -222,7 +258,7 @@ export class BrowserCertificateTrust<TScope extends object> {
    * Returns the URL to load, or null when there is nothing to allow.
    */
   public allowPending(contentsId: number, url: string): string | null {
-    const scope = this.scopesByContentsId.get(contentsId);
+    const scope = this.guestsByContentsId.get(contentsId)?.scope;
     const pending = this.pendingByContentsId.get(contentsId);
     if (!scope || !pending || !pending.canProceed) {
       return null;
@@ -243,7 +279,7 @@ export class BrowserCertificateTrust<TScope extends object> {
 
   /** Whether the guest's current site was loaded past a certificate error in its profile. */
   public isCertificateBypassed(contentsId: number, currentUrl: string): boolean {
-    const scope = this.scopesByContentsId.get(contentsId);
+    const scope = this.guestsByContentsId.get(contentsId)?.scope;
     const site = readCertificateSite(currentUrl);
     if (!scope || !site) {
       return false;

@@ -1486,6 +1486,22 @@ describe("executeAutomationCommand", () => {
     expect(message).toContain("Continue anyway");
   });
 
+  test("navigate names the redirect target whose certificate failed", async () => {
+    const browser = new BrowserAutomationHarness();
+    browser.tab.loadUrlError = new Error(
+      "ERR_CERT_AUTHORITY_INVALID (-202) loading 'https://192.168.1.69:8443/target#/after'",
+    );
+
+    const result = await browser.execute({
+      command: "navigate",
+      args: { browserId: BROWSER_A, url: "http://192.168.1.69:8080/redir" },
+    });
+
+    expect(result.ok ? "" : result.error.message).toContain(
+      "The TLS certificate for 192.168.1.69:8443 is not trusted",
+    );
+  });
+
   test("navigate explains an HTTPS URL on a port without TLS", async () => {
     const browser = new BrowserAutomationHarness();
     browser.tab.loadUrlError = new Error(

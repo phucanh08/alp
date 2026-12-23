@@ -62,6 +62,14 @@ class FakeGuestContents implements CertificateBrowserGuest {
     return this.url;
   }
 
+  /** Fires `did-start-navigation` with Electron 44's event properties. */
+  public startNavigation(url: string, input: { isSameDocument?: boolean } = {}): void {
+    const listener = this.listeners.get("did-start-navigation") as unknown as
+      | ((event: { url: string; isMainFrame: boolean; isSameDocument: boolean }) => void)
+      | undefined;
+    listener?.({ url, isMainFrame: true, isSameDocument: input.isSameDocument ?? false });
+  }
+
   /** Fires `certificate-error` the way Electron does and returns what the handler answered. */
   public certificateError(input: {
     url: string;
@@ -89,12 +97,13 @@ class FakeGuestContents implements CertificateBrowserGuest {
   }
 }
 
-function setup() {
+function setup(options: { remoteRoutedSessions?: Set<object> } = {}) {
   const hostWindowId = 10;
   const guests = new Map<string, FakeGuestContents>();
   const controller = createBrowserCertificateController({
     findBrowserGuest: (browserId, hostWebContentsId) =>
       hostWebContentsId === hostWindowId ? (guests.get(browserId) ?? null) : null,
+    isRemoteRoutedSession: (session) => options.remoteRoutedSessions?.has(session) ?? false,
   });
   return { controller, guests, hostWindowId };
 }
@@ -220,5 +229,67 @@ describe("browser certificate controller", () => {
     (guest.listeners.get("destroyed") as unknown as () => void)();
 
     expect(guest.certificateError({ url: "https://localhost/" }).trusted).toBe(false);
+  });
+
+  test("a warning goes away once its tab navigates, so a remounted pane does not cover a good page", () => {
+    const { controller, guests, hostWindowId } = setup();
+    const session = {};
+    const first = new FakeGuestContents(1, session);
+    const second = new FakeGuestContents(2, session);
+    guests.set("browser-a", first);
+    guests.set("browser-b", second);
+    controller.enroll(first);
+    controller.enroll(second);
+    const url = "https://192.168.1.69:8443/";
+    first.certificateError({ url });
+    second.certificateError({ url });
+
+    expect(controller.allow(hostWindowId, { browserId: "browser-a", url })).toBe(true);
+    // Tab 2 reloads: its connection may be reused, so no certificate-error fires.
+    second.startNavigation(url);
+
+    expect(controller.getWarning(hostWindowId, "browser-b")).toBeNull();
+  });
+
+  test("an in-page navigation keeps the warning", () => {
+    const { controller, guests, hostWindowId } = setup();
+    const guest = new FakeGuestContents(1, {});
+    guests.set("browser-a", guest);
+    controller.enroll(guest);
+    guest.certificateError({ url: "https://dev.internal/#/login" });
+    guest.startNavigation("https://dev.internal/#/other", { isSameDocument: true });
+
+    expect(controller.getWarning(hostWindowId, "browser-a")?.url).toBe(
+      "https://dev.internal/#/login",
+    );
+  });
+
+  test("continuing keeps the fragment and credentials of the address that failed", () => {
+    const { controller, guests, hostWindowId } = setup();
+    const guest = new FakeGuestContents(1, {});
+    guests.set("browser-a", guest);
+    controller.enroll(guest);
+    const url = "https://admin:secret@192.168.1.69:8443/console?tab=1#/login";
+    guest.certificateError({ url });
+
+    expect(controller.getWarning(hostWindowId, "browser-a")?.url).toBe(url);
+    expect(controller.allow(hostWindowId, { browserId: "browser-a", url })).toBe(true);
+    expect(guest.loadURL).toHaveBeenCalledWith(url);
+  });
+
+  test("behind a host's proxy only the names the host cannot remap open without asking", () => {
+    const remote = {};
+    const { controller } = setup({ remoteRoutedSessions: new Set([remote]) });
+    const guest = new FakeGuestContents(1, remote);
+    controller.enroll(guest);
+
+    expect(guest.certificateError({ url: "https://localhost:3000/" }).trusted).toBe(true);
+    expect(guest.certificateError({ url: "https://127.0.0.2:3000/" }).trusted).toBe(true);
+    expect(guest.certificateError({ url: "https://[::1]:3000/" }).trusted).toBe(true);
+    expect(guest.certificateError({ url: "https://app.localhost:3000/" }).trusted).toBe(false);
+
+    const local = new FakeGuestContents(2, {});
+    controller.enroll(local);
+    expect(local.certificateError({ url: "https://app.localhost:3000/" }).trusted).toBe(true);
   });
 });

@@ -43,6 +43,10 @@ export interface CertificateGuestContents {
   readonly id: number;
   readonly session: object;
   on(event: "certificate-error", listener: CertificateErrorListener): unknown;
+  on(
+    event: "did-start-navigation",
+    listener: (event: { isMainFrame: boolean; isSameDocument: boolean }) => void,
+  ): unknown;
   once(event: "destroyed", listener: () => void): unknown;
 }
 
@@ -112,6 +116,8 @@ export function createBrowserCertificateController(options: {
     decision: BrowserCertificateDecision;
   }) => void;
   onLoadError?: (error: unknown) => void;
+  /** Whether the session reaches the network through a host's browser proxy. */
+  isRemoteRoutedSession?: (session: object) => boolean;
   trust?: BrowserCertificateTrust<object>;
 }) {
   const trust = options.trust ?? new BrowserCertificateTrust<object>();
@@ -119,7 +125,14 @@ export function createBrowserCertificateController(options: {
   /** Call only for Alp browser guests and their popups. Any other contents keeps the default deny. */
   const enroll = (contents: CertificateGuestContents, scope: object = contents.session): void => {
     const contentsId = contents.id;
-    trust.enroll(contentsId, scope);
+    trust.enroll(contentsId, scope, {
+      remoteRouted: options.isRemoteRoutedSession?.(scope) ?? false,
+    });
+    contents.on("did-start-navigation", (event) => {
+      if (event.isMainFrame && !event.isSameDocument) {
+        trust.clearWarning(contentsId);
+      }
+    });
     contents.on("certificate-error", (event, url, error, certificate, callback, isMainFrame) => {
       event.preventDefault();
       const decision = trust.decide({

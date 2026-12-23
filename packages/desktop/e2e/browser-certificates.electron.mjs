@@ -115,7 +115,12 @@ export async function runBrowserCertificatesRegression({
   const otherOrigin = () => `https://${lanAddress}:${expiredPort}`;
   const trustedServer = https.createServer(first, handleFixture(otherOrigin));
   const expiredServer = https.createServer(expired, handleFixture(otherOrigin));
-  const plainServer = http.createServer((_request, response) => {
+  const plainServer = http.createServer((request, response) => {
+    if (request.url === "/redir") {
+      response.writeHead(302, { location: `${otherOrigin()}/#/after` });
+      response.end();
+      return;
+    }
     response.writeHead(200, { "content-type": "text/html" });
     response.end(`<!doctype html><title>${PLAIN_TITLE}</title><h1>${PLAIN_TITLE}</h1>`);
   });
@@ -136,7 +141,8 @@ export async function runBrowserCertificatesRegression({
       (
         await call("browser_evaluate", {
           browserId,
-          function: "() => ({ title: document.title, ...document.body.dataset })",
+          function:
+            "() => ({ title: document.title, href: location.href, ...document.body.dataset })",
         })
       ).resultJson,
     );
@@ -179,8 +185,9 @@ export async function runBrowserCertificatesRegression({
     await expect(warning).toBeHidden();
     await call("browser_wait", { browserId, text: FIXTURE_TITLE });
 
-    // Continue loads the page; same-host subresources load, the other untrusted host stays blocked.
-    await rawTool(client, "browser_navigate", { browserId, url: lanUrl });
+    // Continue loads the page at the address the user asked for, fragment included; same-host
+    // subresources load, the other untrusted host stays blocked.
+    await rawTool(client, "browser_navigate", { browserId, url: `${lanUrl}#/login` });
     await expect(warning).toBeVisible();
     await page.getByTestId("browser-certificate-continue").click();
     await expect(warning).toBeHidden();
@@ -190,6 +197,7 @@ export async function runBrowserCertificatesRegression({
       .toBe("blocked");
     result.allowed = await readGuestState(browserId);
     expect(result.allowed).toMatchObject({
+      href: `${lanUrl}#/login`,
       sameImage: "loaded",
       otherImage: "blocked",
       fetch: "pong",
@@ -238,15 +246,23 @@ export async function runBrowserCertificatesRegression({
     await expect(warning).toBeVisible();
     await screenshot("warning-rotated");
 
-    // An expired certificate says so.
+    // An expired certificate reached through an HTTP redirect says so, names the redirect
+    // target, and continuing lands on that target with its fragment.
     const expiredRefusal = await rawTool(client, "browser_navigate", {
       browserId,
-      url: `https://${lanAddress}:${expiredPort}/`,
+      url: `http://${lanAddress}:${plainPort}/redir`,
     });
     expect(expiredRefusal).toMatchObject({ ok: false });
+    expect(expiredRefusal.error.message).toContain(`${lanAddress}:${expiredPort}`);
     await expect(warning).toBeVisible();
     await expect(warning).toContainText("expired");
+    await expect(warning).toContainText(`${lanAddress}:${expiredPort}`);
     await screenshot("warning-expired");
+    await page.getByTestId("browser-certificate-continue").click();
+    await expect(warning).toBeHidden();
+    await call("browser_wait", { browserId, text: FIXTURE_TITLE });
+    result.expiredAfterRedirect = (await readGuestState(browserId)).href;
+    expect(result.expiredAfterRedirect).toBe(`${otherOrigin()}/#/after`);
 
     // HTTPS on a port that speaks plain HTTP cannot be bypassed; it offers http:// instead.
     const plainRefusal = await rawTool(client, "browser_navigate", {

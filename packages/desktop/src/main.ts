@@ -231,6 +231,7 @@ browserKeyboard.registerIpc();
 const browserProxy = createElectronBrowserProxyController();
 const browserCertificates = createBrowserCertificateController({
   findBrowserGuest: getAlpBrowserWebContentsForHostWindow,
+  isRemoteRoutedSession: (candidate) => browserProxy.manager.isProxiedSession(candidate),
   onDecision: ({ contentsId, url, error, isMainFrame, decision }) => {
     if (!isMainFrame) {
       return;

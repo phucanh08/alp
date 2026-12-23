@@ -52,6 +52,13 @@ describe("loopback hostnames", () => {
   });
 });
 
+test("a session behind a host's proxy trusts only names the host cannot remap", () => {
+  expect(isLoopbackHostname("app.localhost", { localhostSubdomains: false })).toBe(false);
+  expect(isLoopbackHostname("localhost", { localhostSubdomains: false })).toBe(true);
+  expect(isLoopbackHostname("127.0.0.1", { localhostSubdomains: false })).toBe(true);
+  expect(isLoopbackHostname("[::1]", { localhostSubdomains: false })).toBe(true);
+});
+
 describe("browser certificate trust", () => {
   test("loads loopback pages without asking", () => {
     const trust = createTrust();

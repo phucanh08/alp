@@ -1298,9 +1298,11 @@ function tlsNavigationFailure(
   error: unknown,
 ): FailurePayload | null {
   const message = error instanceof Error ? error.message : String(error);
-  let host = url;
+  // After a redirect the failing address is the target, which Electron names in the message.
+  const failedUrl = /loading '([^']+)'/.exec(message)?.[1] ?? url;
+  let host = failedUrl;
   try {
-    host = new URL(url).host;
+    host = new URL(failedUrl).host;
   } catch {
     // Keep the raw URL in the message.
   }
