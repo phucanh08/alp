@@ -6,6 +6,7 @@ import {
   describeTaskAuthor,
   describeTaskNote,
   groupBotTasks,
+  replySubject,
   describeBlocked,
   resolveReplyTask,
   taskCanCancel,
@@ -262,5 +263,30 @@ describe("a Bot at a permission box", () => {
     expect(countTasksNeedingUser([running, waiting], new Set(["devops"])).get("devops")).toBe(2);
     expect(countTasksNeedingUser([], new Set(["default"])).get("default")).toBe(1);
     expect(countTasksNeedingUser([running]).get("devops")).toBeUndefined();
+  });
+});
+
+describe("replySubject", () => {
+  it("names the question being answered, not the task title", () => {
+    const asked = task(1, { status: "waiting_user", question: "Deploy to staging or prod?" });
+    expect(replySubject(asked)).toEqual({
+      shown: "Deploy to staging or prod?",
+      full: "Deploy to staging or prod?",
+    });
+  });
+
+  it("cuts a long question for the chip and keeps all of it for the full label", () => {
+    const long = `Which of the ${"very ".repeat(30)}long options do you want?`;
+    const { shown, full } = replySubject(task(1, { status: "waiting_user", question: long }));
+    expect(full).toBe(long);
+    expect(shown.length).toBeLessThanOrEqual(60);
+    expect(shown.endsWith("…")).toBe(true);
+  });
+
+  it("collapses line breaks and falls back to the title when the Bot asked nothing", () => {
+    expect(replySubject(task(1, { status: "waiting_user", question: "A\n\nB" })).shown).toBe("A B");
+    expect(
+      replySubject(task(1, { status: "waiting_user", question: null, title: "Deploy" })).shown,
+    ).toBe("Deploy");
   });
 });

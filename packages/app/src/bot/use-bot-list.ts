@@ -1,87 +1,23 @@
 import type { AgentLifecycleStatus } from "@alp/protocol/agent-lifecycle";
 import type { BotProfile } from "@alp/protocol/bots";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { hostSupportsFeature, useHostFeature } from "@/runtime/host-features";
-import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
+import { useHostFeature } from "@/runtime/host-features";
+import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useBotListStore, type BotListStatus } from "@/stores/bot-list-store";
-import { useBotProfileStore } from "@/stores/bot-profile-store";
 import { useSessionStore } from "@/stores/session-store";
 import { botIdOfAgent, DEFAULT_BOT_ID, hasBotMetadata } from "./bot-agent";
 import { anyBotTurnEnded, refreshBotList, type BotListClient } from "./bot-list";
-import { useHostsWithBot } from "./use-bot-host-sync";
+import { useBotHost } from "./use-bot-host-sync";
+
+export { useHostsWithBotsFeature, useBotHost } from "./use-bot-host-sync";
+
+/** The host the Bot list belongs to; see `resolveBotHost`. */
+export function useBotListHostId(): string | null {
+  return useBotHost().serverId;
+}
 
 const SEPARATOR = "\u0000";
 const EMPTY_BOTS: readonly BotProfile[] = [];
-
-/** Hosts that hold the agent of any Bot, so a Bot that is not the default one still marks its host. */
-function useHostsWithAnyBotAgent(): string[] {
-  const key = useSessionStore((state) => {
-    const found: string[] = [];
-    for (const [serverId, session] of Object.entries(state.sessions)) {
-      for (const agent of session.agents.values()) {
-        if (hasBotMetadata(agent)) {
-          found.push(serverId);
-          break;
-        }
-      }
-    }
-    return found.join(SEPARATOR);
-  });
-  return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
-}
-
-/** Connected-or-not hosts that report `server_info.features.bots`, as one stable string. */
-export function useHostsWithBotsFeature(): string[] {
-  const key = useSessionStore((state) => {
-    const found: string[] = [];
-    for (const [serverId, session] of Object.entries(state.sessions)) {
-      if (hostSupportsFeature(session.serverInfo, "bots")) found.push(serverId);
-    }
-    return found.join(SEPARATOR);
-  });
-  return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
-}
-
-/**
- * The host whose Bots the app lists: the one that already holds the Bot (a remembered host, or a
- * host with a Bot agent or directory), else the first connected host that keeps several Bots, so a
- * device that never opened the Bot still shows the Bots made elsewhere. Reading the list creates
- * nothing. A host that holds the Bots is never swapped for another while it is offline.
- */
-export function useBotListHostId(): string | null {
-  const hosts = useHosts();
-  const runtime = getHostRuntimeStore();
-  const withBot = useHostsWithBot();
-  const withAnyBotAgent = useHostsWithAnyBotAgent();
-  const withBotsFeature = useHostsWithBotsFeature();
-  const remembered = useBotProfileStore((state) => state.directoryByHost);
-  const botHostId = useBotProfileStore((state) => state.botHostId);
-  const connection = hosts
-    .map((host) => `${host.serverId}:${isHostRuntimeConnected(runtime.getSnapshot(host.serverId))}`)
-    .join(SEPARATOR);
-  return useMemo(() => {
-    const known = [
-      ...(botHostId ? [botHostId] : []),
-      ...Object.keys(remembered),
-      ...withBot,
-      ...withAnyBotAgent,
-    ];
-    const connected = (serverId: string) => isHostRuntimeConnected(runtime.getSnapshot(serverId));
-    const candidates = known.length > 0 ? known : withBotsFeature;
-    return candidates.find((serverId) => connected(serverId)) ?? null;
-    // `connection` stands for the hosts' live state, which the runtime snapshot hides from deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    botHostId,
-    connection,
-    hosts,
-    remembered,
-    runtime,
-    withAnyBotAgent,
-    withBot,
-    withBotsFeature,
-  ]);
-}
 
 /** Each live Bot agent's status on one host, as one string so the selector stays stable. */
 function useBotAgentStatuses(serverId: string | null): ReadonlyMap<string, AgentLifecycleStatus> {
@@ -107,8 +43,10 @@ function useBotAgentStatuses(serverId: string | null): ReadonlyMap<string, Agent
 }
 
 export interface BotListController {
-  /** The host the list belongs to; null with no connected Bot host. */
+  /** The host the list belongs to, even while it is offline; null when no host holds a Bot. */
   serverId: string | null;
+  /** The Bot host is connected now. */
+  connected: boolean;
   /** False on a host without `server_info.features.bots`, which has just the one Bot. */
   supported: boolean;
   status: BotListStatus | "idle";
@@ -127,7 +65,7 @@ export interface BotListController {
  * wherever the list shows; reads from several places share one request.
  */
 export function useBotList(): BotListController {
-  const serverId = useBotListHostId();
+  const { serverId, connected } = useBotHost();
   const supported = useHostFeature(serverId, "bots");
   const entry = useBotListStore((state) => (serverId ? state.byHost[serverId] : undefined));
   const statuses = useBotAgentStatuses(serverId);
@@ -141,7 +79,7 @@ export function useBotList(): BotListController {
 
   const [settledFor, setSettledFor] = useState<string | null>(null);
   useEffect(() => {
-    if (!serverId || !supported) return undefined;
+    if (!serverId || !supported || !connected) return undefined;
     let live = true;
     void (async () => {
       await refresh();
@@ -150,7 +88,7 @@ export function useBotList(): BotListController {
     return () => {
       live = false;
     };
-  }, [refresh, serverId, supported]);
+  }, [connected, refresh, serverId, supported]);
 
   useEffect(() => {
     const previous = previousStatuses.current;
@@ -160,10 +98,11 @@ export function useBotList(): BotListController {
 
   return {
     serverId,
+    connected,
     supported,
-    status: supported ? (entry?.status ?? "idle") : "idle",
-    settled: serverId !== null && settledFor === serverId,
-    bots: supported ? (entry?.bots ?? EMPTY_BOTS) : EMPTY_BOTS,
+    status: supported && connected ? (entry?.status ?? "idle") : "idle",
+    settled: serverId !== null && connected && settledFor === serverId,
+    bots: supported && connected ? (entry?.bots ?? EMPTY_BOTS) : EMPTY_BOTS,
     refresh,
   };
 }

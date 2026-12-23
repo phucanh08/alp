@@ -365,8 +365,9 @@ test.describe("Bot tasks", () => {
     await shot(page, "tasks-wide-two-waiting");
 
     await page.getByTestId("bot-task-press-17").click();
+    // The chip names the question the Bot asked, not the task title.
     await expect(page.getByTestId("bot-reply-chip")).toContainText(
-      "Reply to #17 · Delete old server",
+      "Reply to #17 · Delete ci-old for good?",
     );
     await shot(page, "tasks-wide-reply-chip");
 

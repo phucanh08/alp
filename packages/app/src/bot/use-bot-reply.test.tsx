@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import type { BotTask } from "@alp/protocol/bot-tasks";
+import type { ReactElement } from "react";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
@@ -100,6 +101,19 @@ describe("useBotReplyController", () => {
     expect(mocks.reply.mock.calls[0][0]).toMatchObject({ id: "t17", text: "yes" });
     expect(onSent).toHaveBeenCalledTimes(1);
     expect(hook.result.current.reply).toBeNull();
+  });
+
+  it("labels the chip with the question being answered, cut, and the whole question for readers", () => {
+    const long = `Which of the ${"very ".repeat(30)}long options?`;
+    const { hook } = setup([task(17, { question: long })]);
+    act(() => hook.result.current.select(task(17, { question: long })));
+    const chip = hook.result.current.reply!.slot as ReactElement<{
+      label: string;
+      fullLabel: string;
+    }>;
+    expect(chip.props.label.length).toBeLessThan(`${copy.tasks.reply.chip(17, long)}`.length);
+    expect(chip.props.label.endsWith("…")).toBe(true);
+    expect(chip.props.fullLabel).toBe(copy.tasks.reply.chip(17, long));
   });
 
   it("has no chip without a chat, and refuses files", async () => {

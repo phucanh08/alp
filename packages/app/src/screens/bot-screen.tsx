@@ -23,9 +23,9 @@ import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { FormTextInput } from "@/components/ui/form-field";
 import { FilePanelLoading } from "@/file-panels/loading";
 import { useAddHost } from "@/hosts/add-host";
-import { DEFAULT_BOT_ID, findBotAgent } from "@/bot/bot-agent";
+import { DEFAULT_BOT_ID } from "@/bot/bot-agent";
 import { findBotProfile } from "@/bot/bot-list";
-import { useBotList } from "@/bot/use-bot-list";
+import { useBotList, type BotListController } from "@/bot/use-bot-list";
 import { router } from "expo-router";
 import { useHostFeatureAvailability, useHostFeatureAvailabilityMap } from "@/runtime/host-features";
 import { buildBotRoute } from "@/utils/host-routes";
@@ -38,7 +38,7 @@ import {
 } from "@/bot/bot-conversation";
 import type { BotCopy } from "@/bot/bot-copy";
 import { useBotCopy } from "@/bot/use-bot-copy";
-import { useBotHostSync } from "@/bot/use-bot-host-sync";
+import { useBotHost, useBotHostSync, usePinBotHost } from "@/bot/use-bot-host-sync";
 import type { NeedsYouRow } from "@/bot/bot-needs-you";
 import type { WorkingRow } from "@/bot/bot-working";
 import { useNeedsYouRows, useWorkingRows } from "@/bot/use-bot-rows";
@@ -57,6 +57,7 @@ import { subscribeBotInputFocus } from "@/bot/bot-focus";
 import { taskNeedsUser } from "@/bot/bot-task-view";
 import { useBotsAwaitingPermission } from "@/bot/use-bot-permission-wait";
 import { useBotTasks, type BotTasksController } from "@/bot/use-bot-tasks";
+import { useExistingBotAgent, type BotAgentRef } from "@/bot/use-existing-bot-agent";
 import { useBotReplyController } from "@/bot/use-bot-reply";
 import { useBotTasksColumnStore } from "@/stores/bot-tasks-column-store";
 import type { BotTask } from "@alp/protocol/bot-tasks";
@@ -68,33 +69,10 @@ import {
   type BotAgentClient,
 } from "@/bot/start-bot-agent";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
-import { useSessionStore } from "@/stores/session-store";
 import { useBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
 
 const LOADING = <FilePanelLoading />;
 const AgentEmbed = lazy(async () => ({ default: (await import("@/agent-embed")).AgentEmbed }));
-
-interface BotAgentRef {
-  serverId: string;
-  agentId: string;
-}
-
-/** The agent of one Bot already on any host, so a reopened Bot continues its real conversation. */
-function useExistingBotAgent(botId: string, onlyServerId?: string | null): BotAgentRef | null {
-  const key = useSessionStore((state) => {
-    for (const [serverId, session] of Object.entries(state.sessions)) {
-      if (onlyServerId !== undefined && serverId !== onlyServerId) continue;
-      const bot = findBotAgent(session.agents.values(), botId);
-      if (bot) return `${serverId}\u0000${bot.id}`;
-    }
-    return null;
-  });
-  return useMemo(() => {
-    if (!key) return null;
-    const [serverId, agentId] = key.split("\u0000");
-    return { serverId, agentId };
-  }, [key]);
-}
 
 /** The last host that was non-null, so a Bot whose host goes offline keeps the host it had. */
 function useLastHost(serverId: string | null): string | null {
@@ -441,7 +419,8 @@ function DefaultBotContent(): ReactElement {
   const name = useBotProfileStore((state) => state.name);
   const iconDecided = useBotProfileStore((state) => state.iconDecided);
   const { pending, ownerServerId: botHostId } = useBotHostSync({ explicit: true });
-  const existing = useExistingBotAgent(DEFAULT_BOT_ID);
+  const { connected: hostConnected } = useBotHost();
+  const existing = useExistingBotAgent(DEFAULT_BOT_ID, botHostId);
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);
   // The intro box holds words or a send in flight: the chat waits, so nothing typed is lost when
@@ -458,18 +437,21 @@ function DefaultBotContent(): ReactElement {
     setCreated(ref);
   }, []);
   const agentServerId = agent?.serverId ?? null;
-  useEffect(() => {
-    // The host that holds the Bot keeps its grants through `/clear`, when there is no agent.
-    if (agentServerId) useBotProfileStore.getState().setBotHost(agentServerId);
-  }, [agentServerId]);
+  // The host that holds the Bot keeps its grants through `/clear`, when there is no agent.
+  usePinBotHost(agentServerId);
   const embedComposer = useBotComposer(handleClear);
   const lines = useMemo(
     () => buildBotScreenLines(copy, { name }, { cleared }),
     [copy, name, cleared],
   );
   const resolveTarget = useCallback(
-    (hosts: readonly BotHostAvailability[]): BotSendTarget => resolveBotSendTarget(hosts),
-    [],
+    (hosts: readonly BotHostAvailability[]): BotSendTarget => {
+      // The Bot lives on one host: with it down, say so rather than start another Bot elsewhere.
+      const owner = hosts.find((candidate) => candidate.serverId === botHostId);
+      if (owner && !hostConnected) return { kind: "offline", label: owner.label };
+      return resolveBotSendTarget(hosts);
+    },
+    [botHostId, hostConnected],
   );
   const start = useCallback(
     async (client: BotAgentClient, serverId: string, text: string) => {
@@ -533,6 +515,12 @@ function useOnlyOldHosts(listServerId: string | null): boolean {
   );
 }
 
+/** The list cannot be read: it failed, or no connected host holds the Bots to ask. */
+function botListUnavailable(list: BotListController): boolean {
+  if (list.status === "failed") return true;
+  return list.status === "idle" && (list.serverId === null || !list.connected);
+}
+
 /** A Bot other than the first: its profile comes from the daemon, its agent from the store. */
 function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   const copy = useBotCopy();
@@ -553,6 +541,8 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
     setCleared(false);
     setCreated(ref);
   }, []);
+  const agentServerId = agent?.serverId ?? null;
+  usePinBotHost(agentServerId);
   const embedComposer = useBotComposer(handleClear);
   const featureKnown = useHostFeatureAvailability(list.serverId, "bots");
   // The Bot's host while it is offline: the Việc column keeps its state instead of folding away.
@@ -624,7 +614,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
         onPending={setIntroPending}
       />
     );
-  } else if (list.status === "failed" || (list.status === "idle" && list.serverId === null)) {
+  } else if (botListUnavailable(list)) {
     body = <BotUnavailable copy={copy} failed={list.status === "failed"} onRetry={list.refresh} />;
   } else {
     body = <View style={styles.body} />;

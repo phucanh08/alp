@@ -156,3 +156,24 @@ export function delegatedStatusLabel(
 export function mismatchedBotHost(botHostId: string | null, mainHostId: string): string | null {
   return botHostId !== null && botHostId !== mainHostId ? botHostId : null;
 }
+
+/**
+ * How long until the next finished task of this Main leaves the list, or null when none is due.
+ * The list re-filters at that moment, so a task leaves on time on a screen nobody touches.
+ */
+export function msUntilNextDelegatedExpiry(
+  tasks: readonly BotTask[],
+  agentId: string,
+  now: number,
+): number | null {
+  let soonest: number | null = null;
+  for (const task of tasks) {
+    if (task.createdBy.kind !== "agent" || task.createdBy.agentId !== agentId) continue;
+    if (!isFinished(task)) continue;
+    const ended = Date.parse(task.updatedAt);
+    if (Number.isNaN(ended)) continue;
+    const left = ended + DELEGATED_FINISHED_VISIBLE_MS - now;
+    if (left > 0 && (soonest === null || left < soonest)) soonest = left;
+  }
+  return soonest;
+}

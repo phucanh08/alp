@@ -52,8 +52,9 @@ describe("useBotHostSync serverId", () => {
     mocks.offline.add("s1");
     useBotProfileStore.setState({ directoryByHost: { s1: "/home/u/alp-bot" } });
     const { result } = renderHook(() => useBotHostSync({ explicit: true }));
-    // The Bot screen may talk to s2, but the grants live on s1: never show or change s2's.
-    expect(result.current.serverId).toBe("s2");
+    // The Bot lives on s1: with s1 down nothing is read or written on s2, and s2's grants are
+    // never shown as the Bot's.
+    expect(result.current.serverId).toBeNull();
     expect(result.current.ownerServerId).toBe("s1");
   });
 

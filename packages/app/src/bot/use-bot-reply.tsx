@@ -5,7 +5,7 @@ import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
 import type { BotCopy } from "./bot-copy";
 import { createReplySender } from "./bot-reply";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
-import { resolveReplyTask } from "./bot-task-view";
+import { replySubject, resolveReplyTask } from "./bot-task-view";
 import { useBotTaskActions, type BotTasksController } from "./use-bot-tasks";
 
 /**
@@ -80,7 +80,9 @@ export function useBotReplyController(input: {
   }, []);
   const shownId = visible ? pickedId : null;
   const shownNumber = task?.number ?? 0;
-  const shownTitle = task?.title ?? "";
+  const shownSubject = task ? replySubject(task) : { shown: "", full: "" };
+  const shownQuestion = shownSubject.shown;
+  const shownFull = shownSubject.full;
   const tasksCopy = copy.tasks;
   const reply = useMemo<EmbeddedReply | null>(() => {
     if (!shownId) return null;
@@ -124,13 +126,14 @@ export function useBotReplyController(input: {
       submitLabel: tasksCopy.reply.submit(shownNumber),
       slot: (
         <BotReplyChip
-          label={tasksCopy.reply.chip(shownNumber, shownTitle)}
+          label={tasksCopy.reply.chip(shownNumber, shownQuestion)}
+          fullLabel={tasksCopy.reply.chip(shownNumber, shownFull)}
           removeLabel={tasksCopy.reply.remove}
           onRemove={dismiss}
         />
       ),
     };
-  }, [botId, dismiss, onSent, sender, shownId, shownNumber, shownTitle, tasksCopy]);
+  }, [botId, dismiss, onSent, sender, shownId, shownNumber, shownQuestion, shownFull, tasksCopy]);
   return { select, reply };
 }
 

@@ -5,6 +5,7 @@ import {
   delegatedPillSegments,
   delegatedStatusLabel,
   mismatchedBotHost,
+  msUntilNextDelegatedExpiry,
   selectDelegatedTasks,
   summarizeDelegated,
 } from "./bot-delegated";
@@ -183,5 +184,38 @@ describe("a Bot waiting at a permission box", () => {
       delegatedStatusLabel(task(1, { status: "running", botId: "cafe" }), words, awaiting),
     ).toBe("Đang làm");
     expect(delegatedStatusLabel(task(1, { status: "queued" }), words, awaiting)).toBe("Chờ");
+  });
+});
+
+describe("msUntilNextDelegatedExpiry", () => {
+  const at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+
+  it("waits for the nearest done, cancelled or failed task of this Main to expire", () => {
+    const tasks = [
+      task(1, { status: "done", updatedAt: at(10 * 60_000) }),
+      task(2, { status: "failed", updatedAt: at(25 * 60_000) }),
+      task(3, { status: "cancelled", updatedAt: at(5 * 60_000) }),
+    ];
+    expect(msUntilNextDelegatedExpiry(tasks, "main-1", NOW)).toBe(
+      DELEGATED_FINISHED_VISIBLE_MS - 25 * 60_000,
+    );
+  });
+
+  it("is null with nothing finished, ignores other Mains, and skips tasks already gone", () => {
+    expect(msUntilNextDelegatedExpiry([task(1, { status: "running" })], "main-1", NOW)).toBeNull();
+    expect(
+      msUntilNextDelegatedExpiry(
+        [task(1, { status: "failed", createdBy: { kind: "agent", agentId: "main-2" } })],
+        "main-1",
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      msUntilNextDelegatedExpiry(
+        [task(1, { status: "failed", updatedAt: at(DELEGATED_FINISHED_VISIBLE_MS + 1) })],
+        "main-1",
+        NOW,
+      ),
+    ).toBeNull();
   });
 });

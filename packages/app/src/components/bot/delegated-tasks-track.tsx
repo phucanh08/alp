@@ -11,9 +11,9 @@ import {
   delegatedStatus,
   delegatedStatusLabel,
   mismatchedBotHost,
+  msUntilNextDelegatedExpiry,
   selectDelegatedTasks,
   summarizeDelegated,
-  DELEGATED_FINISHED_VISIBLE_MS,
 } from "@/bot/bot-delegated";
 import { resolveBotPresentation, type BotPresentation } from "@/bot/bot-presentation";
 import { useBotListHostId } from "@/bot/use-bot-list";
@@ -48,7 +48,7 @@ export function DelegatedTasksTrack({
   const supported = useBotTaskSync(serverId);
   const tasks = useBotTaskStore((state) => state.byHost[serverId]?.tasks) ?? EMPTY_TASKS;
   const names = useBotNames(serverId);
-  const now = useMinuteClock(tasks);
+  const now = useExpiryClock(tasks, agentId);
   // A Bot at a permission box stops its running task: the Main's list shows it as waiting.
   const awaiting = useBotsAwaitingPermission(serverId);
   const rows = useMemo(
@@ -179,26 +179,22 @@ function useBotNames(serverId: string): (botId: string) => BotPresentation {
 }
 
 /**
- * The time the list judges "finished a while ago" by. It moves when the tasks change, and once a
- * minute while one is finished, so a done task leaves on its own.
+ * The time the list judges "finished a while ago" by. It moves when the tasks change, and once
+ * more at the moment the nearest done, cancelled or failed task is due to leave, so it leaves on
+ * its own.
  */
-function useMinuteClock(tasks: readonly BotTask[]): number {
+function useExpiryClock(tasks: readonly BotTask[], agentId: string): number {
   const [now, setNow] = useState(() => Date.now());
-  const hasFinished = useMemo(
-    () => tasks.some((task) => task.status === "done" || task.status === "cancelled"),
-    [tasks],
-  );
   useEffect(() => {
     setNow(Date.now());
   }, [tasks]);
   useEffect(() => {
-    if (!hasFinished) return undefined;
-    const timer = setInterval(
-      () => setNow(Date.now()),
-      Math.min(60_000, DELEGATED_FINISHED_VISIBLE_MS),
-    );
-    return () => clearInterval(timer);
-  }, [hasFinished]);
+    const wait = msUntilNextDelegatedExpiry(tasks, agentId, now);
+    if (wait === null) return undefined;
+    // +1 so the task is past its limit when the list is judged again.
+    const timer = setTimeout(() => setNow(Date.now()), wait + 1);
+    return () => clearTimeout(timer);
+  }, [agentId, now, tasks]);
   return now;
 }
 

@@ -21,3 +21,54 @@ export function pickBotHost(input: {
   }
   return input.explicit ? (connected[0]?.serverId ?? null) : null;
 }
+
+export interface BotHostChoice {
+  /** The host that holds the Bot, connected or not; null when none is known. */
+  serverId: string | null;
+  connected: boolean;
+}
+
+/**
+ * The one rule for which host a Bot lives on, shared by the sidebar, the Bot screen, the list, the
+ * Việc column, the Main's strip and the reply chip. Bot ids are unique per host only, so two hosts
+ * can both hold a `devops`; this picks one and sticks to it.
+ *
+ * - The host this profile pinned wins while the app still has it, connected or not. A dropped
+ *   host shows the Bot offline; it never hands the open chat to another host's Bot.
+ * - Without a pin, the first host in `known` (preference order) that the app has. A connected one
+ *   is not preferred over an offline one: the Bot does not hop when a host drops.
+ * - A device that never opened a Bot finds a connected host by its `bots` capability.
+ */
+export function resolveBotHost(input: {
+  hosts: readonly BotHostCandidate[];
+  pinned: string | null;
+  known: readonly string[];
+  featured: readonly string[];
+}): BotHostChoice {
+  const byId = new Map(input.hosts.map((host) => [host.serverId, host]));
+  const pinned = input.pinned ? byId.get(input.pinned) : undefined;
+  if (pinned) return { serverId: pinned.serverId, connected: pinned.connected };
+  const knownId = input.known.find((id) => byId.has(id));
+  const knownHost = knownId ? byId.get(knownId) : undefined;
+  if (knownHost) return { serverId: knownHost.serverId, connected: knownHost.connected };
+  const featured = input.hosts.find(
+    (host) => host.connected && input.featured.includes(host.serverId),
+  );
+  return featured
+    ? { serverId: featured.serverId, connected: true }
+    : { serverId: null, connected: false };
+}
+
+/**
+ * The host this app reads or writes the Bot's memory on: the host `resolveBotHost` chose, only
+ * while it is connected. With no host chosen at all, the Bot screen (`explicit`) may use the first
+ * connected one, to make a first Bot there.
+ */
+export function botSyncTarget(
+  choice: BotHostChoice,
+  hosts: readonly BotHostCandidate[],
+  explicit: boolean,
+): string | null {
+  if (choice.serverId) return choice.connected ? choice.serverId : null;
+  return explicit ? (hosts.find((host) => host.connected)?.serverId ?? null) : null;
+}

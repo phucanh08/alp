@@ -144,7 +144,10 @@ describe("useBotList", () => {
     mocks.connected = new Set();
     const { result } = renderHook(() => useBotList());
     expect(mocks.client.listBots).not.toHaveBeenCalled();
-    expect(result.current.serverId).toBeNull();
+    // The host stays the Bot's; it reads as offline, with no Bots listed.
+    expect(result.current.serverId).toBe("s1");
+    expect(result.current.connected).toBe(false);
+    expect(result.current.bots).toEqual([]);
   });
 
   it("reads again when a Bot's turn ends, so a rename in the chat reaches the list", async () => {
@@ -180,5 +183,70 @@ describe("useOtherBotDirectoriesByHost", () => {
     useBotListStore.getState().setBots("s1", [bot("default"), bot("devops")]);
     const { result } = renderHook(() => useOtherBotDirectoriesByHost());
     expect(result.current).toEqual({ s1: ["/home/u/alp-bots/devops", "/home/u/alp-bots/cafe"] });
+  });
+});
+
+describe("the Bot host with two hosts that both hold the same Bots", () => {
+  const holds = (serverId: string) => {
+    const store = useSessionStore.getState();
+    store.initializeSession(serverId, null as unknown as DaemonClient);
+    store.updateSessionServerInfo(serverId, {
+      serverId,
+      hostname: serverId,
+      version: "1",
+      features: { bots: true },
+    } as never);
+    store.setAgents(
+      serverId,
+      new Map([
+        [`${serverId}-default`, agent(`${serverId}-default`, { metadata: buildBotMetadata() })],
+        [
+          `${serverId}-devops`,
+          agent(`${serverId}-devops`, { metadata: buildSpecialistMetadata("devops") }),
+        ],
+      ]),
+    );
+  };
+
+  beforeEach(() => {
+    mocks.hosts = [
+      { serverId: "A", label: "A" },
+      { serverId: "B", label: "B" },
+    ];
+    // B reached the store first, as after a reload where A was slow to connect.
+    holds("B");
+    holds("A");
+    useBotProfileStore.setState({ directoryByHost: {}, botHostId: null });
+  });
+
+  afterEach(() => {
+    useSessionStore.getState().clearSession("A");
+    useSessionStore.getState().clearSession("B");
+    mocks.hosts = [{ serverId: "s1", label: "Laptop" }];
+  });
+
+  it("stays on the pinned host when it drops, and reads it as offline", () => {
+    useBotProfileStore.setState({ botHostId: "A" });
+    mocks.connected = new Set(["B"]);
+    const { result } = renderHook(() => useBotList());
+    expect(result.current.serverId).toBe("A");
+    expect(result.current.connected).toBe(false);
+    expect(result.current.bots).toEqual([]);
+    expect(mocks.client.listBots).not.toHaveBeenCalled();
+  });
+
+  it("does not hop to B when an unpinned A drops after a reload", () => {
+    mocks.connected = new Set(["B"]);
+    const { result } = renderHook(() => useBotList());
+    expect(result.current.serverId).toBe("A");
+    expect(result.current.connected).toBe(false);
+  });
+
+  it("moves only when the pinned host is removed from the app", () => {
+    useBotProfileStore.setState({ botHostId: "A" });
+    mocks.hosts = [{ serverId: "B", label: "B" }];
+    mocks.connected = new Set(["B"]);
+    const { result } = renderHook(() => useBotList());
+    expect(result.current.serverId).toBe("B");
   });
 });

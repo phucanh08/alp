@@ -250,3 +250,15 @@ export function describeTaskAuthor(
   const title = agentTitle(task.createdBy.agentId)?.trim();
   return title ? copy.agentNamed(title) : copy.agent;
 }
+
+const REPLY_SUBJECT_MAX = 60;
+
+/**
+ * What the reply chip names: the question the Bot asked (the title when it asked nothing), cut for
+ * the chip, and whole for the chip's full label. Two questions of one task are told apart by it.
+ */
+export function replySubject(task: BotTask): { shown: string; full: string } {
+  const full = (task.question ?? "").replace(/\s+/gu, " ").trim() || task.title;
+  if (full.length <= REPLY_SUBJECT_MAX) return { shown: full, full };
+  return { shown: `${full.slice(0, REPLY_SUBJECT_MAX - 1).trimEnd()}…`, full };
+}

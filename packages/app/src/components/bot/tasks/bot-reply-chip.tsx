@@ -12,10 +12,13 @@ const ThemedX = withUnistyles(X);
  */
 export function BotReplyChip({
   label,
+  fullLabel,
   removeLabel,
   onRemove,
 }: {
   label: string;
+  /** The label with the whole question, for a screen reader. */
+  fullLabel: string;
   removeLabel: string;
   onRemove: () => void;
 }): ReactElement {
@@ -29,7 +32,7 @@ export function BotReplyChip({
       trailing={trailing}
       onPress={onRemove}
       accessibilityRole="button"
-      accessibilityLabel={`${label}. ${removeLabel}`}
+      accessibilityLabel={`${fullLabel}. ${removeLabel}`}
       style={styles.chip}
       testID="bot-reply-chip"
     />
