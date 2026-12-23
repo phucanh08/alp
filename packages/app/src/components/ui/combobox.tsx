@@ -883,8 +883,9 @@ interface DesktopAutoFlipInput {
 }
 
 // Floating UI's flip middleware re-decides on every update, so a list that shrinks while the user
-// types would jump back below the trigger. Decide once per open instead: open above only when the
-// list does not fit below and there is more room above.
+// types would jump back below the trigger. Here the side only ever moves from below to above: open
+// above when the list does not fit below and there is more room above, and move up later if the
+// list grows past the room below.
 function resolveDesktopAutoFlipSide(input: {
   contentHeight: number;
   availableBelow: number;
@@ -950,9 +951,8 @@ function useDesktopAutoFlip(input: DesktopAutoFlipInput): DesktopAutoFlip {
     referenceTop,
     collisionPadding,
   } = input;
-  const ready =
+  const measured =
     enabled &&
-    side === null &&
     hasResolvedDesktopPosition &&
     contentHeight !== null &&
     typeof availableBelow === "number" &&
@@ -962,16 +962,27 @@ function useDesktopAutoFlip(input: DesktopAutoFlipInput): DesktopAutoFlip {
       setSide(null);
       return;
     }
-    if (!ready) return;
-    setSide(
-      resolveDesktopAutoFlipSide({
-        contentHeight: contentHeight as number,
-        availableBelow: availableBelow as number,
-        referenceTop: referenceTop as number,
-        collisionPadding,
-      }),
-    );
-  }, [enabled, ready, contentHeight, availableBelow, referenceTop, collisionPadding, setSide]);
+    // Above is final: a list that shrinks while the user types never moves back below.
+    if (!measured || side === "above") return;
+    const next = resolveDesktopAutoFlipSide({
+      contentHeight: contentHeight as number,
+      availableBelow: availableBelow as number,
+      referenceTop: referenceTop as number,
+      collisionPadding,
+    });
+    // The first decision, or below → above once a list that loads later (search results,
+    // branches) outgrows the room under the trigger.
+    if (side === null || next === "above") setSide(next);
+  }, [
+    enabled,
+    measured,
+    side,
+    contentHeight,
+    availableBelow,
+    referenceTop,
+    collisionPadding,
+    setSide,
+  ]);
   if (!enabled) return "off";
   return side ?? "pending";
 }
@@ -1860,7 +1871,7 @@ export function Combobox({
     [collisionPadding, isDesktopAboveSearch, keyboardHeight],
   );
 
-  // Decided once per open after the first resolved position; "above" turns a bottom-start popover
+  // Decided after the first resolved position, then only below → above; "above" turns a bottom-start popover
   // into the measured top-start one, which stays anchored to the trigger while the list filters.
   const [autoFlipSide, setAutoFlipSide] = useState<DesktopAutoFlipSide | null>(null);
   const resolvedDesktopPlacement = resolveAutoFlipPlacement(autoFlipSide, desktopPlacement);

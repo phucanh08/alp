@@ -54,8 +54,9 @@ Consumers: `composer/agent-controls/mode-control.tsx`,
 ## Combobox desktop placement
 
 `bottom-start` comboboxes on desktop web open above the trigger when the list does not fit below
-and there is more room above. The side is decided once per open, after the first measured layout,
-and the flipped popover uses the measured `top-start` path, which anchors its bottom edge to the
+and there is more room above. The side is decided after the first measured layout and can only
+move from below to above, when a list that loads later (search results, branches) outgrows the
+room below. The flipped popover uses the measured `top-start` path, which anchors its bottom edge to the
 trigger. Do not add Floating UI's `flip` middleware on web: it re-decides on every update, so a
 list that shrinks while the user types jumps back below the trigger. `top-start` and `bottom-end`
 consumers keep their placement.
