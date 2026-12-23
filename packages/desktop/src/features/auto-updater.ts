@@ -16,7 +16,7 @@ import {
   type AppUpdateRuntime,
   type AppUpdateRuntimeConfiguration,
   type RuntimeDownloadProgressInfo,
-  type RuntimeUpdateCheckResult,
+  type RuntimeUpdateCheckOutcome,
   type RuntimeUpdateInfo,
 } from "./app-update-service.js";
 import {
@@ -24,6 +24,7 @@ import {
   configureAppUpdateFeed,
   resolveAppUpdateRelease,
   type AppUpdateFetchText,
+  type AppUpdateRelease,
 } from "./app-update-feed.js";
 import { createAppUpdatePacing } from "./app-update-pacing.js";
 import { rolloutBucket } from "./app-update-rollout.js";
@@ -93,6 +94,15 @@ export function isUpdateChannelNotPublished(error: unknown): boolean {
   }
   const { code } = error;
   return typeof code === "string" && UPDATE_CHANNEL_NOT_PUBLISHED_CODES.has(code);
+}
+
+function isMissingChannelManifest(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND"
+  );
 }
 
 export async function resolveStagingUserId(filePath: string): Promise<string> {
@@ -375,10 +385,16 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
     autoUpdater.autoDownload = enabled;
   }
 
-  async checkForUpdates(): Promise<RuntimeUpdateCheckResult | null> {
+  async checkForUpdates(): Promise<RuntimeUpdateCheckOutcome> {
+    let release: AppUpdateRelease;
     try {
       // The release list names the release to read, so the feed is set per check.
-      const release = await resolveAppUpdateRelease(this.releaseChannel, fetchReleaseText);
+      release = await resolveAppUpdateRelease(this.releaseChannel, fetchReleaseText);
+    } catch (error) {
+      if (isUpdateChannelNotPublished(error)) return null;
+      throw error;
+    }
+    try {
       configureAppUpdateFeed(autoUpdater, release);
       const result = await autoUpdater.checkForUpdates();
       if (!result) return null;
@@ -387,6 +403,9 @@ class ElectronAppUpdateRuntime implements AppUpdateRuntime {
         updateInfo: result.updateInfo as RuntimeUpdateInfo,
       };
     } catch (error) {
+      // The release exists but its manifest does not (a release published by hand without the
+      // assembled `.yml` files). The service decides whether that release is an update.
+      if (isMissingChannelManifest(error)) return { missingManifestVersion: release.version };
       if (isUpdateChannelNotPublished(error)) return null;
       throw error;
     }

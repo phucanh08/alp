@@ -282,6 +282,13 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
   let state: InternalState = { ...INITIAL_STATE };
   let cachedSnapshot: DesktopAppUpdaterSnapshot = buildSnapshot(state);
   const listeners = new Set<() => void>();
+  // Every mounted surface starts its own silent check when the channel or mode changes. They all
+  // join the one already asking the same question, so a change sends one request.
+  let inFlightSilentCheck: {
+    releaseChannel: DesktopReleaseChannel;
+    intent: DesktopAppUpdateCheckIntent;
+    promise: Promise<DesktopAppUpdateCheckResult | null>;
+  } | null = null;
 
   function commit(next: InternalState): void {
     state = next;
@@ -313,7 +320,32 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
     if (silent && (state.status === "checking" || state.isInstalling)) {
       return null;
     }
+    if (!silent) {
+      return runCheck(releaseChannel, intent, false);
+    }
+    if (
+      inFlightSilentCheck?.releaseChannel === releaseChannel &&
+      inFlightSilentCheck.intent === intent
+    ) {
+      return inFlightSilentCheck.promise;
+    }
+    const entry = {
+      releaseChannel,
+      intent,
+      promise: runCheck(releaseChannel, intent, true),
+    };
+    inFlightSilentCheck = entry;
+    void entry.promise.finally(() => {
+      if (inFlightSilentCheck === entry) inFlightSilentCheck = null;
+    });
+    return entry.promise;
+  }
 
+  async function runCheck(
+    releaseChannel: DesktopReleaseChannel,
+    intent: DesktopAppUpdateCheckIntent,
+    silent: boolean,
+  ): Promise<DesktopAppUpdateCheckResult | null> {
     const requestVersion = state.requestVersion + 1;
 
     commit({
