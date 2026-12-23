@@ -1,6 +1,12 @@
 // Terminal profile arguments are stored as a list and edited as one line. The line reads like a
 // shell command line: whitespace separates arguments, single quotes keep everything literal, and
-// double quotes keep spaces while a backslash escapes `"` and `\`. Nothing is expanded.
+// double quotes keep spaces while a backslash escapes `"` and `\`. Outside quotes a backslash
+// escapes only a quote or whitespace, so Windows and UNC paths (C:\x, \\server\share) are typed
+// as they are. Nothing is expanded.
+
+function isEscapable(char: string | undefined): boolean {
+  return char !== undefined && (char === "'" || char === '"' || /\s/.test(char));
+}
 
 /** Splits an edited line into arguments. Undefined when the line holds none. */
 export function parseProfileArgs(raw: string): string[] | undefined {
@@ -33,7 +39,7 @@ export function parseProfileArgs(raw: string): string[] | undefined {
     inArg = true;
     if (char === "'" || char === '"') {
       quote = char;
-    } else if (char === "\\" && index + 1 < raw.length) {
+    } else if (char === "\\" && isEscapable(raw[index + 1])) {
       current += raw[index + 1];
       index += 1;
     } else {
@@ -45,10 +51,12 @@ export function parseProfileArgs(raw: string): string[] | undefined {
   return args.length > 0 ? args : undefined;
 }
 
-const PLAIN_ARG = /^[^\s'"\\]+$/;
+// A backslash inside a plain argument is literal, except at its end, where it would escape the
+// space that follows.
+const PLAIN_ARG = /^[^\s'"]+$/;
 
 function quoteArg(arg: string): string {
-  if (PLAIN_ARG.test(arg)) return arg;
+  if (PLAIN_ARG.test(arg) && !arg.endsWith("\\")) return arg;
   if (!arg.includes("'")) return `'${arg}'`;
   return `"${arg.replace(/[\\"]/g, (char) => `\\${char}`)}"`;
 }
