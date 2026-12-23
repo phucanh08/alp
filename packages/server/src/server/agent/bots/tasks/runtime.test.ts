@@ -33,6 +33,7 @@ function setup(records: Record[] = []) {
   const accepted: string[] = [];
   let delivered = false;
   const runtime = createBotTaskRuntime({
+    openAgent: async () => ({ kind: "blocked", reason: "no_ready_provider" }),
     agentManager: manager,
     agentStorage: { listActive: async () => records as never },
     messages: () => ({ enqueue, hasPending, withdraw }) as never,

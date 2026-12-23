@@ -1,5 +1,7 @@
+import { BOT_QUEUE_BLOCKED } from "@alp/protocol/bot-tasks";
 import type { Logger } from "pino";
 
+import type { BotAgentOpening } from "../agent-opener.js";
 import {
   buildCancelMessage,
   buildNudgeMessage,
@@ -10,14 +12,31 @@ import {
   taskMessageId,
 } from "./messages.js";
 import type { BotTaskStore, StoredBotTask } from "./store.js";
+import {
+  decideTurn,
+  foldTurnEvent,
+  freshTurnTrack,
+  restoredTurnTrack,
+  type TurnEvent,
+  type TurnOutcome,
+  type TurnTrack,
+} from "./turn-policy.js";
+
+export type { TurnOutcome };
 
 /** What the dispatcher needs from the daemon. Tests give it fakes. */
 export interface BotTaskRuntime {
   /**
    * The agent a Bot's tasks go to: its oldest live agent without a parent (as the app picks it), or null. Archived
-   * agents do not count, so after `/clear` the Bot has none until the next chat opens one.
+   * agents do not count, so after `/clear` the Bot has none until the daemon opens one for its next task or the user's next chat.
    */
   findAgent(botId: string): Promise<string | null>;
+  /**
+   * Opens the agent of a Bot that has none, once: if the Bot has one by the time it looks, that
+   * one is the answer. It makes the agent and sends nothing. A Bot that cannot be opened now
+   * (no provider ready, a model that is gone) answers with the reason; a failure throws.
+   */
+  openAgent(botId: string): Promise<BotAgentOpening>;
   /**
    * True while the agent is not finished: a turn runs, a permission waits, a worker it awaits is
    * running, background work is counted, a wakeup is planned or a message is queued for it.
@@ -29,6 +48,9 @@ export interface BotTaskRuntime {
   hasWaitingWork(agentId: string): boolean;
   /** Stops the turn that runs. */
   interrupt(agentId: string): Promise<void>;
+  /** Takes a message back out of the agent's queue (it may already be gone). */
+  /** True when the message is gone and the provider never admitted it. */
+  withdraw(agentId: string, messageId: string): Promise<boolean>;
   /**
    * Puts the message in the agent's durable queue behind the turn that runs, without cutting it
    * short. Idempotent per `messageId`: "already_delivered" says an earlier process delivered it.
@@ -39,13 +61,10 @@ export interface BotTaskRuntime {
     taskId: string;
     title: string;
     text: string;
+    /** Runs when the queue hands the message to the provider, before the turn it starts. */
+    beforeDispatch?: () => void;
   }): Promise<"sent" | "already_delivered">;
 }
-
-export type TurnOutcome =
-  | { kind: "completed" }
-  | { kind: "canceled" }
-  | { kind: "failed"; error: string };
 
 export interface BotTaskDispatcherOptions {
   store: BotTaskStore;
@@ -58,10 +77,40 @@ export interface BotTaskDispatcherOptions {
   settleMs?: number;
   /** How long to wait before sending a message again after the send failed. */
   retryMs?: number;
+  /** The first wait before opening a Bot's agent again; it doubles up to `openRetryMaxMs`. */
+  openRetryMs?: number;
+  openRetryMaxMs?: number;
+  /** How long opening an agent may take before the Bot's queue is told it failed. */
+  openTimeoutMs?: number;
 }
 
 const DEFAULT_SETTLE_MS = 3000;
 const DEFAULT_RETRY_MS = 5000;
+const DEFAULT_OPEN_RETRY_MS = 30_000;
+const DEFAULT_OPEN_RETRY_MAX_MS = 5 * 60_000;
+const DEFAULT_OPEN_TIMEOUT_MS = 2 * 60_000;
+/** A task message that has started no turn after this long, with nothing running, is taken back. */
+const UNSTARTED_MS = 60_000;
+/** While a turn runs or a message waits, look again this often, in case no event comes. */
+const RECHECK_MS = 10_000;
+
+/** A turn that failed because the provider has no credentials: waiting helps, failing the task does not. */
+const AUTH_FAILURE =
+  /\b(?:no|missing|invalid|incorrect) api key|\blog ?in\b|sign(?:ed)?[ -]?in|unauthori[sz]ed|authenticat(?:e|ion)|invalid credentials|\b401\b/i;
+/** After this many holds in a row for one Bot, a sign-in failure fails the task: the error is not one waiting fixes. */
+const MAX_TURN_HOLDS = 5;
+
+/**
+ * Why a Bot's queue is held back, and when it may try again: the last attempt to open its agent
+ * did not work, or its agent's turn failed because the provider is not signed in.
+ */
+interface QueueBlock {
+  /** `open`: no agent could be made. `turn`: the agent's turn failed for want of credentials. */
+  kind: "open" | "turn";
+  reason: string;
+  attempts: number;
+  retryAt: number;
+}
 
 /**
  * Gives each Bot its tasks one at a time and keeps its queue from getting stuck. It reacts to
@@ -75,25 +124,24 @@ const DEFAULT_RETRY_MS = 5000;
  * ended anything.
  */
 export class BotTaskDispatcher {
-  /** The latest turn end of an agent since its last delivered task message. */
-  private readonly ended = new Map<string, TurnOutcome>();
+  /** What was seen of each agent's turns for its running task (`turn-policy.ts`). */
+  private readonly tracks = new Map<string, TurnTrack>();
   /** Messages this process sent (or found delivered), so a pass does not send them twice. */
   private readonly sent = new Set<string>();
-  /**
-   * Agents whose running turn the daemon is stopping for a cancelled task. The mark belongs to that
-   * turn only: its end, of any kind, uses it up, and a turn that starts clears it.
-   */
-  private readonly ownInterrupts = new Set<string>();
-  private readonly unblockedSince = new Map<string, number>();
+  /** Messages withdrawn whose task is not yet released (the store write failed). */
+  private readonly takenBack = new Set<string>();
   private readonly timers = new Map<string, () => void>();
-  private readonly lastBlocked = new Map<string, boolean>();
+  private readonly lastBlocked = new Map<string, string | null>();
+  private readonly blocks = new Map<string, QueueBlock>();
+  private readonly opening = new Set<string>();
+  private readonly openInFlight = new Map<string, Promise<void>>();
   private readonly blockedListeners = new Set<(botId: string) => void>();
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
 
   constructor(private readonly options: BotTaskDispatcherOptions) {}
 
-  /** Calls `listener` when a Bot gains or loses its agent. */
+  /** Calls `listener` when what keeps a Bot's queue from moving changes (`blockedOf`). */
   onBlockedChange(listener: (botId: string) => void): () => void {
     this.blockedListeners.add(listener);
     return () => this.blockedListeners.delete(listener);
@@ -106,13 +154,58 @@ export class BotTaskDispatcher {
   async start(): Promise<void> {
     try {
       for (const task of await this.options.store.running()) {
-        if (task.run?.delivered) this.ended.set(task.run.agentId, { kind: "completed" });
+        if (task.run?.delivered) this.tracks.set(task.run.agentId, restoredTurnTrack());
       }
       await this.reconcile();
     } catch (error) {
       // A broken task file must not stop the daemon: no task runs until it is fixed.
       this.options.logger.error({ err: error }, "Bot tasks could not start");
     }
+  }
+
+  /**
+   * Why a Bot's queue cannot move, as `queues[].blocked` says it: null when the Bot has an agent,
+   * else the reason the last attempt to open one failed, `opening` while one is being made, and
+   * `no_agent` when nothing has tried.
+   */
+  async blockedOf(botId: string): Promise<string | null> {
+    const agentId = await this.options.runtime.findAgent(botId);
+    if (agentId === null) return this.reasonWithoutAgent(botId);
+    return this.activeTurnHold(botId)?.reason ?? null;
+  }
+
+  private reasonWithoutAgent(botId: string): string {
+    if (this.opening.has(botId)) return BOT_QUEUE_BLOCKED.opening;
+    return this.blocks.get(botId)?.reason ?? BOT_QUEUE_BLOCKED.noAgent;
+  }
+
+  /** A hold on a Bot that has its agent: the wait after a turn failed for want of credentials. */
+  private activeTurnHold(botId: string): QueueBlock | undefined {
+    const block = this.blocks.get(botId);
+    return block?.kind === "turn" && this.options.now() < block.retryAt ? block : undefined;
+  }
+
+  /**
+   * Something that kept a Bot from running may have changed (a provider became ready, a profile
+   * was edited): try again now instead of at the end of the wait. A create that failed keeps its
+   * wait unless `retryFailures` says the change was made on purpose (a profile edit), because
+   * nothing else told us it would work this time.
+   */
+  openConditionsChanged(options: { retryFailures?: boolean } = {}): void {
+    let cleared = false;
+    for (const [botId, block] of this.blocks) {
+      if (block.reason === BOT_QUEUE_BLOCKED.openFailed && !options.retryFailures) continue;
+      this.blocks.delete(botId);
+      this.cancelTimer(`open:${botId}`);
+      cleared = true;
+    }
+    if (cleared) this.poke();
+  }
+
+  /** Resolves when no agent is being opened and the passes they started are done. */
+  async settled(): Promise<void> {
+    while (this.openInFlight.size > 0) await Promise.all(this.openInFlight.values());
+    await this.chain;
   }
 
   close(): void {
@@ -129,15 +222,14 @@ export class BotTaskDispatcher {
     });
   }
 
+  private fold(agentId: string, event: TurnEvent): void {
+    const track = this.tracks.get(agentId);
+    if (track) this.tracks.set(agentId, foldTurnEvent(track, event));
+  }
+
   /** The agent's turn ended. */
   turnEnded(agentId: string, outcome: TurnOutcome): void {
-    // The turn we stopped for a cancelled task says nothing about the next task, however it ended.
-    if (this.ownInterrupts.delete(agentId)) {
-      this.ended.delete(agentId);
-      this.poke();
-      return;
-    }
-    this.ended.set(agentId, outcome);
+    this.fold(agentId, { kind: "ended", outcome, now: this.options.now() });
     this.poke();
   }
 
@@ -149,22 +241,32 @@ export class BotTaskDispatcher {
    */
   async stopWork(task: StoredBotTask): Promise<void> {
     const run = task.run;
-    if (task.status !== "running" || !run?.delivered) return;
+    if (task.status !== "running" || !run) return;
     const agentId = run.agentId;
     const { runtime } = this.options;
-    // An end already seen means the task's turn is over and what runs now is something else.
-    if (!this.ended.has(agentId) && runtime.isTurnRunning(agentId)) {
+    const seen = this.tracks.get(agentId);
+    // A message still in the queue is taken back by the caller; once a turn began on it (the
+    // delivery may not be recorded yet) the turn is the task's.
+    if (!run.delivered && !seen?.started) return;
+    const track = seen ?? restoredTurnTrack();
+    // Once the task's own turn is over, what runs now is something else (the user's chat, a
+    // worker's notice) and is left alone.
+    if (track.turn !== "over" && runtime.isTurnRunning(agentId)) {
       // `cancelAgentRun` returns once the stopped run settled, so the end of this turn reaches
       // `turnEnded` before the next task is claimed and its turn starts.
-      this.ownInterrupts.add(agentId);
+      this.tracks.set(agentId, foldTurnEvent(track, { kind: "ownInterrupt" }));
       try {
         await runtime.interrupt(agentId);
       } catch (error) {
-        this.ownInterrupts.delete(agentId);
+        const current = this.tracks.get(agentId);
+        if (current) this.tracks.set(agentId, { ...current, own: false });
         this.options.logger.warn({ err: error, taskId: task.id }, "Could not stop a Bot's turn");
       }
     }
-    if (runtime.hasWaitingWork(agentId)) {
+    // Waiting for workers it started, or running a turn that is not the task's own (the user's
+    // chat, a worker's notice): the Bot is told, since nothing else stops the work.
+    const strayTurn = track.turn === "over" && runtime.isTurnRunning(agentId);
+    if (runtime.hasWaitingWork(agentId) || strayTurn) {
       try {
         await runtime.send({
           agentId,
@@ -182,22 +284,30 @@ export class BotTaskDispatcher {
     }
   }
 
+  /**
+   * The agent was told to Stop (the user's Stop, `cancel_agent`, or an archive, which stops the
+   * turn first). A prompt that replaces the running turn, a reload or a rewind cancels the turn
+   * without this, and is not a Stop. The task is parked only when its turn then ends cancelled.
+   */
+  stopped(agentId: string): void {
+    this.fold(agentId, { kind: "stopped", now: this.options.now() });
+  }
+
   /** A turn started: an end seen before it belongs to an earlier turn. */
   turnStarted(agentId: string): void {
-    // A new turn is not the one that was stopped; a mark left by an interrupt that stopped
-    // nothing must not swallow this turn's own end.
-    this.ownInterrupts.delete(agentId);
-    this.ended.delete(agentId);
+    this.fold(agentId, { kind: "started" });
   }
 
   /** A message reached its agent. Only task messages matter here. */
-  async delivered(_agentId: string, messageId: string): Promise<void> {
+  async delivered(agentId: string, messageId: string): Promise<void> {
     const parsed = parseTaskMessageId(messageId);
     if (!parsed) return;
-    await this.options.store.markDelivered(parsed.taskId, {
+    const accepted = await this.options.store.markDelivered(parsed.taskId, {
       attempts: parsed.attempts,
       nudge: parsed.nudge,
     });
+    // A callback for an attempt that is over says nothing about the task that runs now.
+    if (accepted) this.fold(agentId, { kind: "delivered" });
     this.poke();
   }
 
@@ -228,28 +338,122 @@ export class BotTaskDispatcher {
   }
 
   private async reconcileBot(botId: string, running: StoredBotTask | undefined): Promise<void> {
-    const agentId = await this.options.runtime.findAgent(botId);
-    this.noteBlocked(botId, agentId === null);
+    let agentId = await this.options.runtime.findAgent(botId);
 
     if (running) {
       if (agentId !== null && running.run?.agentId === agentId) {
+        this.noteBlocked(botId, null);
         await this.advance(running, agentId);
         return;
       }
       // Its agent is gone (archived, cleared) or was replaced: the work goes to the next one.
+      if (running.run) this.tracks.delete(running.run.agentId);
       await this.options.store.release(running.id, { attempts: running.attempts });
     }
-    // L5b: when `agentId` is null and tasks are queued, open the Bot's agent here.
-    if (agentId === null) return;
+    // A Bot with work and no agent gets one: nothing else would, and the user may not be looking.
+    if (agentId === null && (await this.options.store.hasQueued(botId))) {
+      this.startOpening(botId);
+    }
+    if (agentId === null) {
+      this.noteBlocked(botId, this.reasonWithoutAgent(botId));
+      return;
+    }
+    // The agent exists now, so a wait that was for opening one is over.
+    if (this.blocks.get(botId)?.kind === "open") this.blocks.delete(botId);
+    const held = this.activeTurnHold(botId);
+    if (held) {
+      this.noteBlocked(botId, held.reason);
+      this.wakeIn(`hold:${botId}`, held.retryAt - this.options.now());
+      return;
+    }
+    this.noteBlocked(botId, null);
 
     const claimed = await this.options.store.claimNext(botId, agentId);
-    if (claimed) await this.sendMessage(claimed, agentId, false);
+    if (claimed) {
+      await this.sendMessage(claimed, agentId, false);
+      // Nothing may come of the message (a Stop holds the agent's queue): look again.
+      this.wakeIn(`turn:${agentId}`, RECHECK_MS);
+    }
   }
 
-  private noteBlocked(botId: string, blocked: boolean): void {
+  /**
+   * Opens a Bot's agent in the background, so one slow provider does not hold up the other Bots'
+   * queues. When it ends, one more pass finds the agent (or the reason it could not be made).
+   */
+  private startOpening(botId: string): void {
+    if (this.openInFlight.has(botId)) return;
+    const waiting = this.blocks.get(botId);
+    if (waiting && this.options.now() < waiting.retryAt) {
+      this.wakeIn(`open:${botId}`, waiting.retryAt - this.options.now());
+      return;
+    }
+    this.opening.add(botId);
+    const run = (async () => {
+      let outcome: BotAgentOpening;
+      try {
+        outcome = await this.withTimeout(this.options.runtime.openAgent(botId));
+      } catch (error) {
+        this.options.logger.warn({ err: error, botId }, "Could not open a Bot's agent");
+        outcome = { kind: "blocked", reason: BOT_QUEUE_BLOCKED.openFailed };
+      } finally {
+        this.opening.delete(botId);
+        this.openInFlight.delete(botId);
+      }
+      if (outcome.kind === "ready") this.blocks.delete(botId);
+      else this.hold(botId, "open", outcome.reason, outcome.detail, waiting);
+      await this.reconcile().catch((error: unknown) => {
+        this.options.logger.error({ err: error, botId }, "Bot task dispatch failed");
+      });
+    })();
+    this.openInFlight.set(botId, run);
+  }
+
+  private async withTimeout<T>(work: Promise<T>): Promise<T> {
+    let cancel: () => void = () => undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      cancel = this.options.schedule(this.options.openTimeoutMs ?? DEFAULT_OPEN_TIMEOUT_MS, () =>
+        reject(new Error("Opening the Bot's agent took too long")),
+      );
+    });
+    try {
+      return await Promise.race([work, timeout]);
+    } finally {
+      cancel();
+    }
+  }
+
+  /** Holds the Bot's queue back for a growing wait and says why. */
+  private hold(
+    botId: string,
+    kind: QueueBlock["kind"],
+    reason: string,
+    detail?: string,
+    previous?: QueueBlock,
+  ): void {
+    const before = previous ?? this.blocks.get(botId);
+    const attempts = (before?.attempts ?? 0) + 1;
+    const delay = Math.min(
+      (this.options.openRetryMs ?? DEFAULT_OPEN_RETRY_MS) * 2 ** (attempts - 1),
+      this.options.openRetryMaxMs ?? DEFAULT_OPEN_RETRY_MAX_MS,
+    );
+    this.blocks.set(botId, { kind, reason, attempts, retryAt: this.options.now() + delay });
+    if (before?.reason !== reason) {
+      this.options.logger.warn({ botId, reason, detail }, "A Bot's queue is held back; tasks wait");
+    }
+    this.cancelTimer(`open:${botId}`);
+    this.wakeIn(`open:${botId}`, delay);
+  }
+
+  private cancelTimer(key: string): void {
+    this.timers.get(key)?.();
+    this.timers.delete(key);
+  }
+
+  private noteBlocked(botId: string, blocked: string | null): void {
+    const known = this.lastBlocked.has(botId);
     const before = this.lastBlocked.get(botId);
     this.lastBlocked.set(botId, blocked);
-    if (before === undefined || before === blocked) return;
+    if (before === blocked || (!known && blocked === null)) return;
     for (const listener of this.blockedListeners) listener(botId);
   }
 
@@ -260,65 +464,144 @@ export class BotTaskDispatcher {
     if (!run.delivered) {
       // The message may be in the queue already (a restart keeps it); sending again is safe.
       if (!this.sent.has(key)) await this.sendMessage(task, agentId, run.nudged);
+      // Sending may have found the message delivered by an earlier process.
+      const current = await this.options.store.getStored(task.id);
+      if (current?.run && !current.run.delivered) await this.watchUnstarted(task, agentId, key);
       return;
     }
 
-    const outcome = this.ended.get(agentId);
-    if (!outcome) return;
-    if (outcome.kind === "failed") {
-      this.ended.delete(agentId);
-      await this.options.store.settle(
-        task.id,
-        { attempts: task.attempts },
-        { status: "failed", text: outcome.error || "The Bot's turn failed" },
-      );
-      return;
-    }
-    if (outcome.kind === "canceled") {
-      this.ended.delete(agentId);
-      await this.options.store.settle(
-        task.id,
-        { attempts: task.attempts },
-        { status: "waiting_user", reason: "stopped" },
-      );
-      return;
-    }
-
-    if (this.options.runtime.isBlocked(agentId)) {
-      this.unblockedSince.delete(key);
-      return;
-    }
     const settleMs = this.options.settleMs ?? DEFAULT_SETTLE_MS;
-    const since = this.unblockedSince.get(key);
-    if (since === undefined) {
-      this.unblockedSince.set(key, this.options.now());
-      this.wakeIn(key, settleMs);
-      return;
+    // A delivered task with no record of its turns: they died with an earlier process.
+    const seen = this.tracks.get(agentId) ?? restoredTurnTrack();
+    if (seen.end?.kind === "completed") this.blocks.delete(task.botId);
+    const { track, action } = decideTurn(seen, {
+      now: this.options.now(),
+      settleMs,
+      blocked: this.options.runtime.isBlocked(agentId),
+      nudged: run.nudged,
+    });
+    this.tracks.set(agentId, track);
+    const timer = `turn:${agentId}`;
+    this.cancelTimer(timer);
+    switch (action.kind) {
+      case "wait":
+        // A turn runs or a message waits. No event tells us when a waiting message is withdrawn.
+        this.wakeIn(timer, RECHECK_MS);
+        return;
+      case "recheck":
+        this.wakeIn(timer, action.inMs);
+        return;
+      case "failed":
+        await this.failTurn(task, action.error);
+        return;
+      case "park":
+        await this.options.store.settle(
+          task.id,
+          { attempts: task.attempts },
+          { status: "waiting_user", reason: action.reason },
+        );
+        return;
+      case "nudge":
+        if (await this.options.store.markNudged(task.id, { attempts: task.attempts })) {
+          const nudged = await this.options.store.getStored(task.id);
+          // The task may have been cancelled between the mark and now.
+          if (nudged?.status === "running") await this.sendMessage(nudged, agentId, true);
+        }
+        return;
     }
-    const waited = this.options.now() - since;
-    if (waited < settleMs) {
-      this.wakeIn(key, settleMs - waited);
-      return;
-    }
+  }
 
-    this.unblockedSince.delete(key);
-    this.ended.delete(agentId);
-    if (!run.nudged) {
-      if (await this.options.store.markNudged(task.id, { attempts: task.attempts })) {
-        const nudged = await this.options.store.getStored(task.id);
-        if (nudged) await this.sendMessage(nudged, agentId, true);
-      }
+  /**
+   * A task message was handed to the agent and its delivery is not recorded. Usually a turn is
+   * about to start. If the agent has run nothing for a minute, the message is stuck (a Stop holds
+   * the agent's queue, a turn ahead never ends): take it back and hand the task over again.
+   */
+  private async watchUnstarted(task: StoredBotTask, agentId: string, key: string): Promise<void> {
+    const { runtime } = this.options;
+    const track = this.tracks.get(agentId);
+    const now = this.options.now();
+    // A message already taken back only waits for its task to be released.
+    const done = this.takenBack.has(key);
+    if (track && !done && runtime.isTurnRunning(agentId)) {
+      // The minute counts idle time: a chat turn ahead of the message is not a stuck message.
+      track.sentAt = now;
+    } else if (
+      track &&
+      (done || now - track.sentAt >= UNSTARTED_MS) &&
+      (await this.takeBack(task, agentId, key))
+    ) {
+      this.poke();
       return;
     }
+    const timer = `turn:${agentId}`;
+    this.cancelTimer(timer);
+    this.wakeIn(timer, RECHECK_MS);
+  }
+
+  /**
+   * Take the message back and put the task at the front again. Only a message the provider did not
+   * admit may go: otherwise the next attempt would run the task a second time. Any failure leaves
+   * everything as it was, and the caller books another look.
+   */
+  private async takeBack(task: StoredBotTask, agentId: string, key: string): Promise<boolean> {
+    const messageId = this.parseKeyIsNudge(key) ? nudgeMessageId(task) : taskMessageId(task);
+    if (!this.takenBack.has(key)) {
+      try {
+        if (!(await this.options.runtime.withdraw(agentId, messageId))) return false;
+      } catch (error) {
+        this.options.logger.warn({ err: error, taskId: task.id }, "Could not take back a message");
+        return false;
+      }
+      this.takenBack.add(key);
+    }
+    try {
+      await this.options.store.release(task.id, { attempts: task.attempts });
+    } catch (error) {
+      // The message is gone but the task is still `running`: the next look only has to release it.
+      this.options.logger.warn({ err: error, taskId: task.id }, "Could not release a task");
+      return false;
+    }
+    this.takenBack.delete(key);
+    this.sent.delete(key);
+    this.tracks.delete(agentId);
+    return true;
+  }
+
+  private parseKeyIsNudge(key: string): boolean {
+    return key.endsWith(":nudge");
+  }
+
+  /** A turn of the task failed: for want of credentials the task waits, otherwise it fails. */
+  private async failTurn(task: StoredBotTask, error: string): Promise<void> {
+    const prior = this.blocks.get(task.botId);
+    const holds = prior?.kind === "turn" ? prior.attempts : 0;
+    if (AUTH_FAILURE.test(error) && holds < MAX_TURN_HOLDS) {
+      // Not signed in: the task is fine. It goes back to the front and the Bot waits, as it does
+      // when no provider is ready.
+      await this.options.store.release(task.id, { attempts: task.attempts });
+      this.hold(task.botId, "turn", BOT_QUEUE_BLOCKED.providerNotReady, error);
+      return;
+    }
+    this.blocks.delete(task.botId);
     await this.options.store.settle(
       task.id,
       { attempts: task.attempts },
-      { status: "waiting_user", reason: "no_report" },
+      { status: "failed", text: error || "The Bot's turn failed" },
     );
   }
 
   private async sendMessage(task: StoredBotTask, agentId: string, nudge: boolean): Promise<void> {
     const key = `${task.id}:${task.attempts}:${nudge ? "nudge" : "task"}`;
+    const now = this.options.now();
+    this.tracks.set(
+      agentId,
+      nudge
+        ? foldTurnEvent(this.tracks.get(agentId) ?? freshTurnTrack(now), {
+            kind: "reminderSent",
+            now,
+          })
+        : freshTurnTrack(now),
+    );
     try {
       const result = await this.options.runtime.send({
         agentId,
@@ -326,10 +609,14 @@ export class BotTaskDispatcher {
         taskId: task.id,
         title: `#${task.number} ${task.title}`,
         text: nudge ? buildNudgeMessage(task) : buildTaskMessage(task),
+        beforeDispatch: () => this.fold(agentId, { kind: "dispatched" }),
       });
       this.sent.add(key);
       if (result === "already_delivered") {
+        // An earlier process delivered it; the turn it started died with that process.
+        this.tracks.set(agentId, restoredTurnTrack());
         await this.options.store.markDelivered(task.id, { attempts: task.attempts, nudge });
+        this.poke();
       }
     } catch (error) {
       this.options.logger.warn({ err: error, taskId: task.id }, "Could not send a Bot task");

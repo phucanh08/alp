@@ -101,15 +101,23 @@ async function seedTasks(tasks: SeedTask[]): Promise<void> {
 }
 
 async function removeBotProjects(client: SeedDaemonClient): Promise<void> {
-  const { entries } = await client.fetchWorkspaces();
+  // The daemon opens a Bot's agent in the Bot's own directory, which makes a project, and an open
+  // that started before the Bot was deleted can finish a moment after it. Remove what is under the
+  // temp HOME until two looks in a row find nothing.
   // The daemon reports real paths; a temp HOME is often a symlink (macOS keeps /var in /private).
   const home = await realpath(HOME);
-  const ids = new Set(
-    entries
-      .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
-      .map((workspace) => workspace.projectId),
-  );
-  for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+  let quiet = 0;
+  for (let attempt = 0; attempt < 40 && quiet < 2; attempt += 1) {
+    const { entries } = await client.fetchWorkspaces();
+    const ids = new Set(
+      entries
+        .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
+        .map((workspace) => workspace.projectId),
+    );
+    quiet = ids.size === 0 ? quiet + 1 : 0;
+    for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
 }
 
 async function clearTasks(): Promise<void> {
@@ -151,10 +159,11 @@ test.describe("Bot tasks follow the daemon without polling", () => {
 
   test.afterEach(async ({ e2eWorkerClient }) => {
     const client = botApi(e2eWorkerClient);
+    // No task left, so the daemon has nothing to open a Bot for while the Bots are removed.
+    await clearTasks();
     for (const bot of await client.listBots()) {
       if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
     }
-    await clearTasks();
     await removeBotProjects(e2eWorkerClient);
   });
 
@@ -203,10 +212,11 @@ test.describe("The Main's delegated tasks", () => {
 
   test.afterEach(async ({ e2eWorkerClient }) => {
     const client = botApi(e2eWorkerClient);
+    // No task left, so the daemon has nothing to open a Bot for while the Bots are removed.
+    await clearTasks();
     for (const bot of await client.listBots()) {
       if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
     }
-    await clearTasks();
     await removeBotProjects(e2eWorkerClient);
     await main?.cleanup();
     main = null;
@@ -303,10 +313,11 @@ test.describe("The Main's delegated tasks in Vietnamese", () => {
 
   test.afterEach(async ({ e2eWorkerClient }) => {
     const client = botApi(e2eWorkerClient);
+    // No task left, so the daemon has nothing to open a Bot for while the Bots are removed.
+    await clearTasks();
     for (const bot of await client.listBots()) {
       if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
     }
-    await clearTasks();
     await removeBotProjects(e2eWorkerClient);
     await main?.cleanup();
     main = null;

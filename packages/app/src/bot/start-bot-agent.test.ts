@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
-import { BOT_ID_METADATA_KEY, BOT_METADATA_KEY } from "./bot-agent";
+import * as shared from "@alp/protocol/bot-agent-launch";
+import { BOT_ID_METADATA_KEY, BOT_METADATA_KEY, buildBotMetadata } from "./bot-agent";
 import {
   BOT_DIRECTORY_NAME,
   buildBotSystemPrompt,
@@ -26,6 +27,7 @@ function fakeClient(overrides: Partial<BotAgentClient> = {}) {
     createProjectDirectory: vi.fn(async () => ({ directoryPath: "/home/u/alp-bot" })),
     getProvidersSnapshot: vi.fn(async () => ({ entries: [entry("claude")] })),
     createAgent,
+    sendAgentMessage: vi.fn(async () => ({})),
     ...overrides,
   };
   return { client, createAgent };
@@ -304,6 +306,115 @@ describe("startBotAgent", () => {
       }),
     ).rejects.toBeInstanceOf(NoReadyProviderError);
     expect(createAgent).not.toHaveBeenCalled();
+  });
+});
+
+describe("what the app and the daemon share", () => {
+  // The daemon opens a Bot's agent with `bot-agent-launch.ts`; the app must not keep its own copy.
+  it("builds the prompt and picks the start mode and provider with the protocol's functions", () => {
+    expect(buildBotSystemPrompt).toBe(shared.buildBotSystemPrompt);
+    expect(pickReadyProvider).toBe(shared.pickReadyProvider);
+  });
+
+  it("tags the default Bot as the daemon expects", () => {
+    expect(buildBotMetadata("project")).toEqual(shared.buildBotMetadata("project"));
+    expect(buildBotMetadata("root")).toEqual(shared.buildBotMetadata("root"));
+    expect(BOT_METADATA_KEY).toBe(shared.BOT_METADATA_KEY);
+  });
+});
+
+describe("a create that meets the agent the daemon opened first", () => {
+  const exists = () =>
+    new Error('Bot "default" already has an agent (agent-9). Open it instead of creating another.');
+
+  it("sends the first Bot's message to that agent, once, with the message id of the create", async () => {
+    const { client, createAgent } = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw exists();
+      }),
+    });
+    const snapshot = await startBotAgent({
+      client,
+      name: "Cafe",
+      text: "hello",
+      remembered: "/home/u/alp-bot",
+      remember: vi.fn(),
+      clientMessageId: "m-9",
+    });
+    expect(snapshot.id).toBe("agent-9");
+    expect(client.sendAgentMessage).toHaveBeenCalledTimes(1);
+    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hello", { messageId: "m-9" });
+    void createAgent;
+  });
+
+  it("does the same for another Bot", async () => {
+    const { client } = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw exists();
+      }),
+    });
+    const snapshot = await startSpecialistAgent({
+      client,
+      bot: {
+        id: "devops",
+        name: "DevOps",
+        specialty: "",
+        directory: "/d",
+        provider: "claude",
+        model: null,
+      },
+      text: "hi",
+      clientMessageId: "m-10",
+    });
+    expect(snapshot.id).toBe("agent-9");
+    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hi", { messageId: "m-10" });
+  });
+
+  it("keeps the text when handing it over fails, and passes other failures through", async () => {
+    const failing = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw exists();
+      }),
+      sendAgentMessage: vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    });
+    await expect(
+      startSpecialistAgent({
+        client: failing.client,
+        bot: {
+          id: "d",
+          name: null,
+          specialty: "",
+          directory: "/d",
+          provider: "claude",
+          model: null,
+        },
+        text: "hi",
+        clientMessageId: "m-11",
+      }),
+    ).rejects.toThrow("offline");
+    const other = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw new Error("boom");
+      }),
+    });
+    await expect(
+      startSpecialistAgent({
+        client: other.client,
+        bot: {
+          id: "d",
+          name: null,
+          specialty: "",
+          directory: "/d",
+          provider: "claude",
+          model: null,
+        },
+        text: "hi",
+        clientMessageId: "m-12",
+      }),
+    ).rejects.toThrow("boom");
+    expect(other.client.sendAgentMessage).not.toHaveBeenCalled();
   });
 });
 

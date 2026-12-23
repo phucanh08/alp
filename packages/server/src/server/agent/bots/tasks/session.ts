@@ -117,9 +117,18 @@ export class BotTasksSession {
     if (this.unsubscribe) return;
     this.epoch += 1;
     const epoch = this.epoch;
-    this.unsubscribe = service.store.onChange((botIds) => {
-      void this.inOrder(() => this.push(service, botIds, epoch));
-    });
+    // A task changes, or what keeps a Bot's queue from moving does (`queues[].blocked`).
+    const stops = [
+      service.store.onChange((botIds) => {
+        void this.inOrder(() => this.push(service, botIds, epoch));
+      }),
+      service.onBlockedChange((botId) => {
+        void this.inOrder(() => this.push(service, [botId], epoch));
+      }),
+    ];
+    this.unsubscribe = () => {
+      for (const stop of stops) stop();
+    };
   }
 
   /** Stops pushing updates. Called when nobody asks for them and when the session ends. */

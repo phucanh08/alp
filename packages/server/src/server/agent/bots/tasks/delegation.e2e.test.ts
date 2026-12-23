@@ -166,7 +166,7 @@ describe("a Main giving a Bot a task on a real daemon", () => {
     };
     await startDaemon();
     await openAgents();
-    expect(client.supportsBotTaskDelegation()).toBe(true);
+    expect(client.supportsBotTasks()).toBe(true);
 
     const listed = await as(mainId, (main) => main.callTool({ name: "list_project_bots" }));
     expect(listed.structuredContent).toMatchObject({

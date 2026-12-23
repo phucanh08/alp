@@ -140,17 +140,44 @@ export function resolveReplyTask(
   return task && taskAcceptsReply(task) ? task : null;
 }
 
+/** Codes of `queues[].blocked` that ask the user to do something (`BOT_QUEUE_BLOCKED`). */
+export type BotBlockedCard =
+  | "not_set_up"
+  | "no_ready_provider"
+  | "provider_not_ready"
+  | "model_not_found"
+  | "open_failed";
+
+export type BotBlockedView =
+  | { kind: "card"; code: BotBlockedCard }
+  /** Nothing for the user to do: the daemon is opening the Bot, or the code is one this app lacks. */
+  | { kind: "line"; code: "opening" | "unknown" }
+  | null;
+
+const BLOCKED_CARDS: ReadonlySet<string> = new Set<BotBlockedCard>([
+  "not_set_up",
+  "no_ready_provider",
+  "provider_not_ready",
+  "model_not_found",
+  "open_failed",
+]);
+
 /**
- * Whether the Bot has queued work that cannot start because it has no agent. Only a queued task
- * waits on this: a Bot that has finished everything has nothing to open for.
+ * What to say about a queue the daemon could not start. Only a Bot with queued work has anything
+ * to say: one that finished everything has nothing to open for. The daemon opens the Bot's agent
+ * by itself, so "no agent" alone is not shown; a card appears only when the user has something to
+ * do, a light line while it opens, and a code this app does not know reads as a plain wait.
  */
-export function isBlockedWithoutAgent(
+export function describeBlocked(
   tasks: readonly BotTask[],
   botId: string,
   blocked: string | null,
-): boolean {
-  if (blocked !== "no_agent") return false;
-  return tasks.some((task) => task.botId === botId && task.status === "queued");
+): BotBlockedView {
+  if (blocked === null || blocked === "no_agent") return null;
+  if (!tasks.some((task) => task.botId === botId && task.status === "queued")) return null;
+  if (blocked === "opening") return { kind: "line", code: "opening" };
+  if (BLOCKED_CARDS.has(blocked)) return { kind: "card", code: blocked as BotBlockedCard };
+  return { kind: "line", code: "unknown" };
 }
 
 /** The words for the codes in `BotTask.waitingReason`, and the line for a code this app does not know. */

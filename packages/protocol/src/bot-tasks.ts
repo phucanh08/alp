@@ -66,12 +66,31 @@ export const BotTaskSchema = z.object({
 export type BotTask = z.infer<typeof BotTaskSchema>;
 
 /**
- * Whether a Bot's queue can move. `no_agent`: the Bot has no live agent (never opened, or just
- * cleared), so queued tasks wait for one.
+ * Why a Bot's queue cannot move, or null when it can. A Bot with queued tasks and no live agent
+ * gets one opened by the daemon, so a reason here says that opening has not worked yet and the
+ * daemon will try again. Each value is a code the client turns into words; the daemon writes no
+ * prose. A client that does not know a code shows the queue as waiting.
  */
+export const BOT_QUEUE_BLOCKED = {
+  /** The Bot has no live agent and nothing is waiting for one. */
+  noAgent: "no_agent",
+  /** The daemon is opening the Bot's agent now. */
+  opening: "opening",
+  /** No provider is enabled and ready, and the Bot's profile names none. */
+  noReadyProvider: "no_ready_provider",
+  /** The provider the Bot's profile names is not enabled or not ready (missing, not signed in). */
+  providerNotReady: "provider_not_ready",
+  /** The model the Bot's profile names is not one its provider offers. */
+  modelNotFound: "model_not_found",
+  /** The default Bot has no name or icon yet; its first chat in the app sets them up. */
+  notSetUp: "not_set_up",
+  /** Opening failed for another reason; the daemon log has it. */
+  openFailed: "open_failed",
+} as const;
+
 export const BotTaskQueueSchema = z.object({
   botId: z.string(),
-  // "no_agent" today; a string so a reason added later still parses on an older client.
+  // A string, not an enum, so a reason added later still parses on an older client.
   blocked: z.string().nullable(),
 });
 export type BotTaskQueue = z.infer<typeof BotTaskQueueSchema>;

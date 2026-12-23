@@ -125,6 +125,7 @@ interface FakeAgentSessionOptions {
   ) => TurnFailure | undefined | Promise<TurnFailure | undefined>;
   steerActiveTurn?: AgentSession["steerActiveTurn"];
   onInterrupt?: () => void;
+  interruptEndsCanceled?: boolean;
   beforeSetMode?: (modeId: string) => Promise<void>;
   historyEvents?: readonly AgentStreamEvent[];
 }
@@ -144,6 +145,10 @@ export interface TestAgentClientOptions {
   beforeSetMode?: (modeId: string) => Promise<void>;
   supportsMcpServers?: boolean;
   historyEvents?: readonly AgentStreamEvent[];
+  /** A turn that was interrupted ends `turn_canceled`, as the real providers end it. */
+  interruptEndsCanceled?: boolean;
+  /** The modes the provider lists; defaults to the plain test set. */
+  modes?: readonly AgentMode[];
 }
 
 function createDeferred<T>(): Deferred<T> {
@@ -416,6 +421,8 @@ class FakeAgentSession implements AgentSession {
 
   readonly steerActiveTurn: AgentSession["steerActiveTurn"];
   private readonly onInterrupt: (() => void) | undefined;
+  private readonly interruptEndsCanceled: boolean;
+  private interrupted = false;
   private readonly beforeSetMode: ((modeId: string) => Promise<void>) | undefined;
   private readonly closeSession: (() => Promise<void>) | undefined;
   private readonly onStartTurn: TestAgentClientOptions["onStartTurn"];
@@ -434,6 +441,7 @@ class FakeAgentSession implements AgentSession {
     this.memoryMarker = options.memoryMarker ?? null;
     this.steerActiveTurn = options.steerActiveTurn;
     this.onInterrupt = options.onInterrupt;
+    this.interruptEndsCanceled = options.interruptEndsCanceled === true;
     this.beforeSetMode = options.beforeSetMode;
     this.closeSession = options.closeSession;
     this.onStartTurn = options.onStartTurn;
@@ -839,6 +847,7 @@ class FakeAgentSession implements AgentSession {
 
   private async emitTurnEvents(prompt: AgentPromptInput): Promise<void> {
     this.interruptSignal = createDeferred<void>();
+    this.interrupted = false;
     const slashCommand = await this.resolveSlashCommandInput(prompt);
     const textPrompt = typeof prompt === "string" ? prompt : JSON.stringify(prompt);
     try {
@@ -944,6 +953,17 @@ class FakeAgentSession implements AgentSession {
       }
 
       await this.beforeTurnComplete?.(prompt);
+      if (this.interruptEndsCanceled && this.interrupted) {
+        this.interrupted = false;
+        const canceled: AgentStreamEvent = {
+          type: "turn_canceled",
+          provider: this.providerName,
+          reason: "interrupted",
+        };
+        await this.appendHistoryEvent(canceled);
+        this.notifySubscribers(canceled);
+        return;
+      }
       const completed: AgentStreamEvent = {
         type: "turn_completed",
         provider: this.providerName,
@@ -1031,6 +1051,7 @@ class FakeAgentSession implements AgentSession {
 
   async interrupt(): Promise<void> {
     this.onInterrupt?.();
+    this.interrupted = true;
     this.interruptSignal.resolve();
   }
 
@@ -1372,6 +1393,7 @@ class FakeAgentClient implements AgentClient {
       turnFailure: this.options.turnFailure,
       steerActiveTurn: this.options.steerActiveTurn,
       onInterrupt: this.options.onInterrupt,
+      interruptEndsCanceled: this.options.interruptEndsCanceled,
       beforeSetMode: this.options.beforeSetMode,
       historyEvents: this.options.historyEvents,
     });
@@ -1404,6 +1426,7 @@ class FakeAgentClient implements AgentClient {
       turnFailure: this.options.turnFailure,
       steerActiveTurn: this.options.steerActiveTurn,
       onInterrupt: this.options.onInterrupt,
+      interruptEndsCanceled: this.options.interruptEndsCanceled,
       beforeSetMode: this.options.beforeSetMode,
       historyEvents: this.options.historyEvents,
     });
@@ -1424,7 +1447,7 @@ class FakeAgentClient implements AgentClient {
         thinkingOptions: TEST_THINKING_OPTIONS,
         defaultThinkingOptionId: "low",
       })),
-      modes: TEST_MODES,
+      modes: this.options.modes ? [...this.options.modes] : TEST_MODES,
     };
   }
 

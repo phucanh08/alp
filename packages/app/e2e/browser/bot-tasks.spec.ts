@@ -35,6 +35,7 @@ interface BotClient {
   listBots(): Promise<{ id: string }[]>;
   listBotTasks(options?: { botId?: string }): Promise<{ tasks: BotTask[] }>;
   cancelBotTask(id: string): Promise<BotTask>;
+  createBotTask(options: { botId: string; title: string }): Promise<BotTask>;
 }
 const botApi = (client: SeedDaemonClient) => client as unknown as BotClient;
 
@@ -91,15 +92,23 @@ async function seedTasks(tasks: SeedTask[]): Promise<void> {
 }
 
 async function removeBotProjects(client: SeedDaemonClient): Promise<void> {
-  const { entries } = await client.fetchWorkspaces();
+  // The daemon opens a Bot's agent in the Bot's own directory, which makes a project, and an open
+  // that started before the Bot was deleted can finish a moment after it. Remove what is under the
+  // temp HOME until two looks in a row find nothing.
   // The daemon reports real paths; a temp HOME is often a symlink (macOS keeps /var in /private).
   const home = await realpath(HOME);
-  const ids = new Set(
-    entries
-      .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
-      .map((workspace) => workspace.projectId),
-  );
-  for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+  let quiet = 0;
+  for (let attempt = 0; attempt < 40 && quiet < 2; attempt += 1) {
+    const { entries } = await client.fetchWorkspaces();
+    const ids = new Set(
+      entries
+        .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
+        .map((workspace) => workspace.projectId),
+    );
+    quiet = ids.size === 0 ? quiet + 1 : 0;
+    for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
 }
 
 async function clearTasks(): Promise<void> {
@@ -112,15 +121,18 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 }
 
-async function makeDevops(client: SeedDaemonClient) {
+async function makeDevops(client: SeedDaemonClient, model = "e2e-fast-stream", name = "DevOps") {
   return botApi(client).createBot({
-    name: "DevOps",
+    name,
     icon: "🚀",
     specialty: "deploy, CI and servers",
     provider: "mock",
-    model: "e2e-fast-stream",
+    model,
   });
 }
+
+/** A Bot the daemon cannot open (its model does not exist), so its queue stays put and says why. */
+const makeBlockedDevops = (client: SeedDaemonClient) => makeDevops(client, "no-such-model");
 
 async function openBot(page: Page, id: string): Promise<void> {
   const row = page.getByTestId(`sidebar-bot-${id}`);
@@ -169,19 +181,20 @@ test.describe("Bot tasks", () => {
 
   test.afterEach(async ({ e2eWorkerClient }) => {
     const client = botApi(e2eWorkerClient);
+    // No task left, so the daemon has nothing to open a Bot for while the Bots are removed.
+    await clearTasks();
     for (const bot of await client.listBots()) {
       if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
     }
-    await clearTasks();
     await removeBotProjects(e2eWorkerClient);
   });
 
-  test("add, edit, do first, cancel and run again on a Bot that is not open", async ({
+  test("add, edit, do first, cancel and run again on a Bot the daemon cannot open", async ({
     page,
     e2eWorkerClient,
   }) => {
     await clearTasks();
-    const bot = await makeDevops(e2eWorkerClient);
+    const bot = await makeBlockedDevops(e2eWorkerClient);
     await gotoAppShell(page);
     await openBot(page, bot.id);
 
@@ -199,10 +212,14 @@ test.describe("Bot tasks", () => {
     await addTask(page, "Add admin domain", "point admin.example.com at the new server");
     await addTask(page, "Turn on staging logs");
 
-    // Not open yet: the queue waits and says how to open the Bot.
+    // The daemon cannot open the Bot: the queue waits and says what the user can do.
     await expect(group(page, "queued")).toBeVisible();
     await expect(group(page, "queued").locator('[data-testid^="bot-task-row-"]')).toHaveCount(3);
-    await expect(page.getByTestId("bot-tasks-blocked")).toBeVisible();
+    await expect(page.getByTestId("bot-tasks-blocked")).toContainText(
+      "This Bot's model was not found",
+      { timeout: 30_000 },
+    );
+    await expect(page.getByTestId("bot-tasks-open-bot")).toHaveCount(0);
     await shot(page, "tasks-wide-queued-blocked");
 
     // Edit.
@@ -468,8 +485,158 @@ test.describe("Bot tasks", () => {
   });
 });
 
+test.describe("Bot tasks open the Bot by themselves", () => {
+  test.describe.configure({ timeout: 120_000 });
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    await clearTasks();
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await removeBotProjects(e2eWorkerClient);
+  });
+
+  test("a task added to a Bot that was never opened runs without a message", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    await clearTasks();
+    const bot = await makeDevops(e2eWorkerClient);
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    await expect(page.getByTestId("bot-tasks-empty")).toBeVisible({ timeout: 30_000 });
+
+    await addTask(page, "Renew SSL");
+    // The card that asked the user to open the Bot is gone for good: Alp opens it.
+    await expect(page.getByTestId("bot-tasks-blocked")).toHaveCount(0);
+    // The queued task leaves the queue by itself, with no message sent from this screen.
+    await expect(group(page, "queued")).toHaveCount(0, { timeout: 60_000 });
+    await expect(row(page, 1)).toBeVisible();
+    await expect
+      .poll(async () => (await tasksOf(e2eWorkerClient, bot.id))[0]?.status)
+      .not.toBe("queued");
+  });
+
+  test("a message sent while the daemon opens the Bot reaches the one agent, once", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    await clearTasks();
+    // Its own name, so an agent a Bot of an earlier test opened late is never counted here.
+    const bot = await makeDevops(e2eWorkerClient, "e2e-fast-stream", "Racer");
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    await expect(page.getByTestId("bot-tasks-empty")).toBeVisible({ timeout: 30_000 });
+
+    // The message is typed first and the task added right before sending, so the send meets the
+    // daemon opening the Bot. Which side wins is the daemon's timing: the unit tests pin both paths.
+    await page.getByTestId("bot-input").fill("hello at the same time");
+    await addTask(page, "Renew SSL");
+    const sent = await page
+      .getByTestId("bot-send")
+      .click({ timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+    await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
+    // Whoever got there first, nothing failed.
+    await expect(page.getByTestId("bot-notice")).toHaveCount(0);
+    const botAgentIds = async (): Promise<string[]> => {
+      const { entries } = await e2eWorkerClient.fetchAgents();
+      return entries
+        .map((entry) => entry.agent)
+        .filter((agent) => agent.metadata?.["alp.bot-id"] === bot.id)
+        .map((agent) => agent.id);
+    };
+    await expect.poll(async () => (await botAgentIds()).length).toBe(1);
+    const [agentId] = await botAgentIds();
+    const timesInHistory = async (): Promise<number> => {
+      const timeline = await e2eWorkerClient.fetchAgentTimeline(agentId, { limit: 200 });
+      // The agent's title is taken from its first message, so count the message entries only.
+      return (
+        JSON.stringify(timeline).split('"type":"user_message","text":"hello at the same time"')
+          .length - 1
+      );
+    };
+    // A sent message is in the one agent's history once, whichever side created the agent.
+    await expect.poll(timesInHistory).toBe(sent ? 1 : 0);
+  });
+
+  test("tells the user what to do when the Bot's model is missing, in English", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    await clearTasks();
+    const bot = await makeBlockedDevops(e2eWorkerClient);
+    await botApi(e2eWorkerClient).createBotTask({ botId: bot.id, title: "Renew SSL" });
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    const card = page.getByTestId("bot-tasks-blocked");
+    await expect(card).toContainText("This Bot's model was not found", { timeout: 30_000 });
+    await expect(card).toContainText("Choose a model its provider offers");
+    await shot(page, "blocked-model-en");
+  });
+});
+
+test.describe("Blocked Bot queues in Vietnamese", () => {
+  test.use({ locale: "vi-VN" });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    await clearTasks();
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await removeBotProjects(e2eWorkerClient);
+  });
+
+  test("the model card and the provider card read in Vietnamese", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    await clearTasks();
+    const bot = await makeBlockedDevops(e2eWorkerClient);
+    await botApi(e2eWorkerClient).createBotTask({ botId: bot.id, title: "Gia hạn SSL" });
+    await gotoAppShell(page);
+    await openBot(page, bot.id);
+    const card = page.getByTestId("bot-tasks-blocked");
+    await expect(card).toContainText("Không tìm thấy model của bot này", { timeout: 30_000 });
+    await shot(page, "vi-blocked-model");
+
+    // A Bot whose provider is not one the host has: the card names the provider, not the model.
+    await botApi(e2eWorkerClient).deleteBot(bot.id);
+    const other = await botApi(e2eWorkerClient).createBot({
+      name: "Ops",
+      icon: "🛠️",
+      specialty: "ops",
+      provider: "no-such-provider",
+      model: null,
+    });
+    await botApi(e2eWorkerClient).createBotTask({ botId: other.id, title: "Gia hạn SSL" });
+    await gotoAppShell(page);
+    await openBot(page, other.id);
+    await expect(page.getByTestId("bot-tasks-blocked")).toContainText(
+      "Provider của bot này chưa sẵn sàng",
+      { timeout: 30_000 },
+    );
+    await shot(page, "vi-blocked-provider");
+  });
+});
+
 test.describe("Bot tasks in Vietnamese", () => {
   test.use({ locale: "vi-VN" });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    await clearTasks();
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await removeBotProjects(e2eWorkerClient);
+  });
 
   test("the column reads in Vietnamese", async ({ page, e2eWorkerClient }) => {
     const bot = await makeDevops(e2eWorkerClient);

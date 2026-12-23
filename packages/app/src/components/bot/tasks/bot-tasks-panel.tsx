@@ -9,6 +9,8 @@ import type { BotTasksCopy } from "@/bot/bot-tasks-copy";
 import {
   describeRowNote,
   describeTaskAuthor,
+  type BotBlockedCard,
+  type BotBlockedView,
   type BotTaskGroup,
   type BotTaskGroupId,
 } from "@/bot/bot-task-view";
@@ -85,7 +87,7 @@ export function BotTasksPanel({
   groups,
   tasks,
   agentTitle,
-  blockedWithoutAgent,
+  blockedView,
   handlers,
   onAdd,
   onRetryLoad,
@@ -101,7 +103,7 @@ export function BotTasksPanel({
   groups: readonly BotTaskGroup[];
   tasks: readonly BotTask[];
   agentTitle: (agentId: string) => string | null;
-  blockedWithoutAgent: boolean;
+  blockedView: BotBlockedView;
   handlers: BotTaskRowHandlers;
   onAdd: () => void;
   onRetryLoad: () => void;
@@ -130,15 +132,7 @@ export function BotTasksPanel({
       testID="bot-tasks-panel"
     >
       {header}
-      {blockedWithoutAgent ? (
-        <View style={styles.notice} testID="bot-tasks-blocked">
-          <Text style={styles.noticeTitle}>{copy.blocked.title}</Text>
-          <Text style={styles.noticeBody}>{copy.blocked.body}</Text>
-          <Button variant="outline" size="sm" onPress={onOpenBot} testID="bot-tasks-open-bot">
-            {copy.blocked.action}
-          </Button>
-        </View>
-      ) : null}
+      <BlockedNotice view={blockedView} copy={copy} onOpenBot={onOpenBot} />
       {status === "failed" && groups.length > 0 ? (
         <View style={styles.notice} testID="bot-tasks-load-error">
           <Text style={styles.noticeError}>{error ?? copy.loadFailed}</Text>
@@ -237,3 +231,53 @@ const styles = StyleSheet.create((theme) => ({
   noticeBody: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm },
   noticeError: { color: theme.colors.statusDanger, fontSize: theme.fontSize.sm },
 }));
+
+/** Why the queue is not moving, when it is not just waiting its turn. */
+function BlockedNotice({
+  view,
+  copy,
+  onOpenBot,
+}: {
+  view: BotBlockedView;
+  copy: BotTasksCopy;
+  onOpenBot: () => void;
+}): ReactElement | null {
+  if (!view) return null;
+  if (view.kind === "line") {
+    return (
+      <Text style={styles.muted} testID={`bot-tasks-${view.code}`}>
+        {view.code === "opening" ? copy.blocked.opening : copy.blocked.unknown}
+      </Text>
+    );
+  }
+  const card = blockedCard(copy, view.code);
+  return (
+    <View style={styles.notice} testID="bot-tasks-blocked" accessibilityRole="alert">
+      <Text style={styles.noticeTitle}>{card.title}</Text>
+      <Text style={styles.noticeBody}>{card.body}</Text>
+      {card.action ? (
+        <Button variant="outline" size="sm" onPress={onOpenBot} testID="bot-tasks-open-bot">
+          {card.action}
+        </Button>
+      ) : null}
+    </View>
+  );
+}
+
+function blockedCard(
+  copy: BotTasksCopy,
+  code: BotBlockedCard,
+): { title: string; body: string; action?: string } {
+  switch (code) {
+    case "not_set_up":
+      return copy.blocked.notSetUp;
+    case "no_ready_provider":
+      return copy.blocked.noReadyProvider;
+    case "provider_not_ready":
+      return copy.blocked.providerNotReady;
+    case "model_not_found":
+      return copy.blocked.modelNotFound;
+    case "open_failed":
+      return copy.blocked.openFailed;
+  }
+}

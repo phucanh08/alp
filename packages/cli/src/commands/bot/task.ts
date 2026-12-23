@@ -115,15 +115,6 @@ function refusedForAgent(action: string): never {
   } satisfies CommandError;
 }
 
-/** An agent's request goes through the daemon's Main rules, which an older daemon does not have. */
-function requireDelegation(client: TasksClient): void {
-  if (client.supportsBotTaskDelegation()) return;
-  throw {
-    code: "BOT_TASK_DELEGATION_UNSUPPORTED",
-    message: "This daemon cannot tell a task given by an agent from the user's. Update it first.",
-  } satisfies CommandError;
-}
-
 /** A daemon refusal is a message for the user, not a crash with a stack trace. */
 async function asCommandError<T>(task: () => Promise<T>): Promise<T> {
   try {
@@ -155,6 +146,26 @@ async function resolveTask(client: TasksClient, ref: string, botId: string): Pro
   return found.id;
 }
 
+/** What a client says about a queue that cannot move (`BOT_QUEUE_BLOCKED` in the protocol). */
+function blockedNote(blocked: string): string {
+  switch (blocked) {
+    case "opening":
+      return "is being opened; its queued tasks start in a moment.";
+    case "no_ready_provider":
+      return "cannot start: no agent provider is ready. Its queued tasks start when one is.";
+    case "provider_not_ready":
+      return "cannot start: the provider of its profile is not ready (not signed in or disabled). Its queued tasks start when it is.";
+    case "model_not_found":
+      return "cannot start: the model of its profile is not offered by its provider. Edit the Bot or fix the provider; its queued tasks start then.";
+    case "not_set_up":
+      return "has no name yet; open it in the app to set it up, and its queued tasks start.";
+    case "open_failed":
+      return "could not be started; the daemon will try again. See the daemon log.";
+    default:
+      return "has no open chat yet; its queued tasks start when it has one.";
+  }
+}
+
 const OPEN = new Set(["queued", "running", "waiting_user"]);
 
 export async function runTaskListCommand(
@@ -168,10 +179,8 @@ export async function runTaskListCommand(
     );
     const shown = options.all ? tasks : tasks.filter((task) => OPEN.has(task.status));
     for (const queue of queues) {
-      if (queue.blocked === "no_agent" && shown.some((task) => task.botId === queue.botId)) {
-        process.stderr.write(
-          `Bot "${queue.botId}" has no open chat yet; its queued tasks start when it has one.\n`,
-        );
+      if (queue.blocked !== null && shown.some((task) => task.botId === queue.botId)) {
+        process.stderr.write(`Bot "${queue.botId}" ${blockedNote(queue.blocked)}\n`);
       }
     }
     return { type: "list", data: shown.map(toRow), schema: taskSchema };
@@ -188,7 +197,6 @@ export async function runTaskAddCommand(
   const client = await connectTasks(options);
   try {
     const callerAgentId = await callerAgentOf(client);
-    if (callerAgentId !== undefined) requireDelegation(client);
     const task = await asCommandError(() =>
       client.createBotTask({
         botId: botOf(options),
@@ -245,7 +253,6 @@ function simpleCommand(change: SimpleChange) {
       const callerAgentId = await callerAgentOf(client);
       const refused = SIMPLE_CHANGE_FOR_AGENT[change];
       if (callerAgentId !== undefined && refused !== null) refusedForAgent(refused);
-      if (callerAgentId !== undefined) requireDelegation(client);
       const id = await resolveTask(client, ref, botOf(options));
       const task = await asCommandError(() =>
         change === "cancelBotTask" && callerAgentId !== undefined

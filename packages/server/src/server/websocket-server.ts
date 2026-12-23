@@ -24,7 +24,11 @@ import { loadAgentHistory } from "./agent/agent-loading.js";
 import { createToolHosts } from "./agent/host-operations/index.js";
 import { createBotAutonomy } from "./agent/bot-autonomy/wiring.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
+import { BotAgentGate } from "./agent/bots/agent-gate.js";
+import { BotAgentOpener, type BotAgentCreation } from "./agent/bots/agent-opener.js";
+import { readBotIdentity } from "./agent/bots/identity.js";
 import { createBotProfiles } from "./agent/bots/wiring.js";
+import { findOpenBotAgent } from "./agent/bots/tasks/runtime.js";
 import { createBotTasks, type BotTasks } from "./agent/bots/tasks/wiring.js";
 import { BotDelegation } from "./agent/bots/tasks/delegation.js";
 import { createDelegationCallerLookup } from "./agent/bots/tasks/delegation-wiring.js";
@@ -831,6 +835,7 @@ export class VoiceAssistantWebSocketServer {
     return this.botProfileService;
   }
   public readonly botTasks: BotTasks;
+  private readonly botAgentGate: BotAgentGate;
   /** What a Main may do with Bot tasks; its tools and `alp bot task` go through it. */
   public readonly botDelegation: BotDelegation;
   private stopBotTasks: (() => void) | null = null;
@@ -972,6 +977,8 @@ export class VoiceAssistantWebSocketServer {
     private readonly mcpServer?: AlpMcpServer,
     private readonly createWorkspaceArchive?: WorkspaceArchiveFactory,
     projectIconStore?: ProjectIconStore,
+    /** Creates a Bot's agent the way a client's create does; the daemon opens Bots that have tasks. */
+    createBotAgent?: (creation: BotAgentCreation) => Promise<{ agentId: string }>,
   ) {
     this.logger = logger.child({ module: "websocket-server" });
     this.workspaceFileObserver = wsConfig.workspaceFileObserver;
@@ -1167,6 +1174,20 @@ export class VoiceAssistantWebSocketServer {
       hosts: () => this.toolHosts(OWNER_PERMISSIONS),
       logger: this.logger,
     }).store;
+    this.botAgentGate = new BotAgentGate((botId) => findOpenBotAgent(agentStorage, botId));
+    const botAgentOpener = new BotAgentOpener({
+      gate: this.botAgentGate,
+      registry: { get: (botId) => this.botProfileService.record(botId) },
+      readIdentity: readBotIdentity,
+      listProviders: () => this.providerSnapshotManager.listProviders(),
+      findAgent: (botId) => findOpenBotAgent(agentStorage, botId),
+      archiveAgent: (agentId) => agentManager.archiveAgentForClient(agentId),
+      createAgent: async (creation) => {
+        if (!createBotAgent) throw new Error("This daemon cannot create a Bot's agent");
+        return createBotAgent(creation);
+      },
+      logger: logger.child({ module: "bot-agent-opener" }),
+    });
     this.botTasks = createBotTasks({
       alpHome,
       agentManager,
@@ -1174,6 +1195,11 @@ export class VoiceAssistantWebSocketServer {
       messages: () => this.agentMessages,
       receipts: () => this.messageReceipts,
       hasBot: (botId) => this.botProfileService.has(botId),
+      openAgent: (botId) => botAgentOpener.open(botId),
+      onOpenConditionsChange: (listener) => {
+        this.providerSnapshotManager.on("change", listener);
+        return () => this.providerSnapshotManager.off("change", listener);
+      },
       botName: async (botId) =>
         (await this.botProfileService.list()).find((bot) => bot.id === botId)?.name ?? null,
       logger: this.logger,
@@ -1184,6 +1210,8 @@ export class VoiceAssistantWebSocketServer {
       agentStorage,
       autonomyStore: this.botAutonomyStore,
       cancelBotTasks: (botId) => this.botTasks.service.cancelOpenForBot(botId),
+      // A new or edited profile may fix what kept the Bot's agent from opening.
+      onChange: () => this.botTasks.dispatcher.openConditionsChanged({ retryFailures: true }),
       logger: this.logger,
     });
     this.botDelegation = new BotDelegation({
@@ -2245,6 +2273,7 @@ export class VoiceAssistantWebSocketServer {
       botAutonomyStore: this.botAutonomyStore,
       botProfileService: this.botProfileService,
       botTaskService: this.botTasks.service,
+      botAgentGate: this.botAgentGate,
       botTaskDelegation: this.botDelegation,
       checkoutDiffManager: this.checkoutDiffManager,
       github: this.github,
@@ -2901,10 +2930,6 @@ export class VoiceAssistantWebSocketServer {
         bots: true,
         // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         botTasks: true,
-        // COMPAT(botTasksEvents): added after v0.23.0-beta.1, remove gate after 2027-12-22.
-        botTasksEvents: true,
-        // COMPAT(botTaskDelegation): added after v0.23.0-beta.1, remove gate after 2027-12-22.
-        botTaskDelegation: true,
         botProjectMemory: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,

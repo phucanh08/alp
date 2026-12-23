@@ -3,7 +3,6 @@ import type { Command } from "commander";
 
 const client = vi.hoisted(() => ({
   supportsBotTasks: vi.fn(() => true),
-  supportsBotTaskDelegation: vi.fn(() => true),
   fetchAgent: vi.fn(),
   listBotTasks: vi.fn(),
   createBotTask: vi.fn(),
@@ -61,7 +60,6 @@ describe("alp bot task", () => {
   beforeEach(() => {
     for (const fn of Object.values(client)) if ("mockReset" in fn) fn.mockReset();
     client.supportsBotTasks.mockReturnValue(true);
-    client.supportsBotTaskDelegation.mockReturnValue(true);
     client.close.mockResolvedValue(undefined);
     // The suite may run inside an agent's shell; a user runs these commands with no agent id.
     vi.stubEnv("ALP_AGENT_ID", "");
@@ -119,6 +117,28 @@ describe("alp bot task", () => {
         ["#5", "waiting_user", "parked: the Bot stopped without reporting a result"],
         ["#6", "waiting_user", "parked: future_code"],
       ]);
+    });
+
+    it("says on stderr why a Bot's open tasks cannot start", async () => {
+      const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+      try {
+        client.listBotTasks.mockResolvedValue({
+          tasks,
+          queues: [{ botId: "default", blocked: "no_ready_provider" }],
+        });
+        await runTaskListCommand(options, command);
+        expect(write).toHaveBeenCalledWith(expect.stringContaining("no agent provider is ready"));
+
+        write.mockClear();
+        client.listBotTasks.mockResolvedValue({
+          tasks,
+          queues: [{ botId: "default", blocked: "a_code_from_the_future" }],
+        });
+        await runTaskListCommand(options, command);
+        expect(write).toHaveBeenCalledWith(expect.stringContaining("no open chat yet"));
+      } finally {
+        write.mockRestore();
+      }
     });
 
     it("shows finished tasks with --all, and every Bot with --all-bots", async () => {
@@ -286,15 +306,18 @@ describe("alp bot task", () => {
       expect(client.cancelBotTask).toHaveBeenCalledWith("task-id-1", undefined, "main-1");
     });
 
-    it("says to update a daemon that cannot tell an agent from the user, instead of adding as the user", async () => {
-      client.supportsBotTaskDelegation.mockReturnValue(false);
+    it("refuses an agent on a host without Bot tasks, and sends nothing", async () => {
+      client.supportsBotTasks.mockReturnValue(false);
       await expect(runTaskAddCommand("Deploy", options, command)).rejects.toMatchObject({
-        code: "BOT_TASK_DELEGATION_UNSUPPORTED",
+        code: "BOT_TASKS_UNSUPPORTED",
       });
       await expect(runTaskCancelCommand("3", options, command)).rejects.toMatchObject({
-        code: "BOT_TASK_DELEGATION_UNSUPPORTED",
+        code: "BOT_TASKS_UNSUPPORTED",
       });
       expect(hasRun()).toBe(false);
+      // Not even a lookup of the caller or of the task number happens first.
+      expect(client.fetchAgent).not.toHaveBeenCalled();
+      expect(client.listBotTasks).not.toHaveBeenCalled();
     });
 
     it("still lists, as before", async () => {

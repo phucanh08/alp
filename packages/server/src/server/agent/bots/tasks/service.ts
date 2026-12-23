@@ -1,7 +1,7 @@
 import type { BotTask, BotTaskCreator, BotTaskQueue } from "@alp/protocol/bot-tasks";
 import type { Logger } from "pino";
 
-import type { BotTaskDispatcher, BotTaskRuntime } from "./dispatcher.js";
+import type { BotTaskDispatcher } from "./dispatcher.js";
 import { nudgeMessageId, taskMessageId } from "./messages.js";
 import {
   BotTaskError,
@@ -12,9 +12,9 @@ import {
 
 export interface BotTaskServiceDependencies {
   store: BotTaskStore;
-  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork">;
-  runtime: Pick<BotTaskRuntime, "findAgent"> & {
-    withdraw(agentId: string, messageId: string): Promise<void>;
+  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork" | "blockedOf" | "onBlockedChange">;
+  runtime: {
+    withdraw(agentId: string, messageId: string): Promise<unknown>;
   };
   /** Whether a Bot with this id exists. */
   hasBot: (botId: string) => Promise<boolean>;
@@ -28,6 +28,11 @@ export interface BotTaskServiceDependencies {
  */
 export class BotTaskService {
   constructor(private readonly deps: BotTaskServiceDependencies) {}
+
+  /** Calls `listener` when what keeps a Bot's queue from moving changes. */
+  onBlockedChange(listener: (botId: string) => void): () => void {
+    return this.deps.dispatcher.onBlockedChange(listener);
+  }
 
   get store(): BotTaskStore {
     return this.deps.store;
@@ -47,8 +52,7 @@ export class BotTaskService {
   }
 
   private async queueOf(botId: string): Promise<BotTaskQueue> {
-    const agentId = await this.deps.runtime.findAgent(botId);
-    return { botId, blocked: agentId === null ? "no_agent" : null };
+    return { botId, blocked: await this.deps.dispatcher.blockedOf(botId) };
   }
 
   private async queuesFor(tasks: readonly BotTask[], botId?: string): Promise<BotTaskQueue[]> {

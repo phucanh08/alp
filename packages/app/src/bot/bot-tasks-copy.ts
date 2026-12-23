@@ -72,7 +72,16 @@ export interface BotTasksCopy {
   };
   actionFailed: (message: string) => string;
   /** A Bot with queued tasks and no agent: it has to be opened before it can start them. */
-  blocked: { title: string; body: string; action: string };
+  /** What the queue says when the Bot could not be opened; keys are `queues[].blocked` codes. */
+  blocked: {
+    opening: string;
+    unknown: string;
+    notSetUp: { title: string; body: string; action: string };
+    noReadyProvider: { title: string; body: string };
+    providerNotReady: { title: string; body: string };
+    modelNotFound: { title: string; body: string };
+    openFailed: { title: string; body: string };
+  };
   reply: {
     chip: (number: number, title: string) => string;
     remove: string;
@@ -173,9 +182,29 @@ export const botTasksEn: BotTasksCopy = {
   },
   actionFailed: (message) => `Could not do that: ${message}`,
   blocked: {
-    title: "The Bot is not open yet",
-    body: "Its tasks wait because it has no session. Send it a message to open it, and the tasks start right after.",
-    action: "Message the Bot",
+    opening: "Opening the Bot…",
+    unknown: "The Bot has not started these tasks yet.",
+    notSetUp: {
+      title: "Set up this Bot first",
+      body: "Its tasks wait until you name it. Send it a message and it will set itself up.",
+      action: "Message the Bot",
+    },
+    noReadyProvider: {
+      title: "No agent provider is ready",
+      body: "Turn on and sign in to a provider in Settings. The tasks start as soon as one is ready.",
+    },
+    providerNotReady: {
+      title: "This Bot's provider is not ready",
+      body: "Sign in to the provider this Bot uses, or choose another one in its profile.",
+    },
+    modelNotFound: {
+      title: "This Bot's model was not found",
+      body: "Choose a model its provider offers, in the Bot's profile.",
+    },
+    openFailed: {
+      title: "The Bot could not be opened",
+      body: "Alp will try again. If it keeps failing, check the provider in Settings.",
+    },
   },
   reply: {
     chip: (number, title) => `Reply to #${number} · ${title}`,
@@ -278,9 +307,29 @@ export const botTasksVi: BotTasksCopy = {
   },
   actionFailed: (message) => `Không làm được: ${message}`,
   blocked: {
-    title: "Bot chưa được mở",
-    body: "Việc đang chờ vì bot chưa có phiên làm việc. Gửi một tin cho bot để mở, việc sẽ chạy ngay sau đó.",
-    action: "Gửi tin cho bot",
+    opening: "Đang mở bot…",
+    unknown: "Bot chưa bắt đầu những việc này.",
+    notSetUp: {
+      title: "Cần thiết lập bot này trước",
+      body: "Việc đang chờ cho tới khi anh đặt tên cho bot. Gửi một tin, bot sẽ tự thiết lập.",
+      action: "Gửi tin cho bot",
+    },
+    noReadyProvider: {
+      title: "Chưa có provider nào sẵn sàng",
+      body: "Bật và đăng nhập một provider trong Cài đặt. Việc sẽ chạy ngay khi có provider sẵn sàng.",
+    },
+    providerNotReady: {
+      title: "Provider của bot này chưa sẵn sàng",
+      body: "Đăng nhập provider mà bot dùng, hoặc chọn provider khác trong hồ sơ của bot.",
+    },
+    modelNotFound: {
+      title: "Không tìm thấy model của bot này",
+      body: "Chọn một model mà provider có, trong hồ sơ của bot.",
+    },
+    openFailed: {
+      title: "Không mở được bot",
+      body: "Alp sẽ thử lại. Nếu vẫn lỗi, kiểm tra provider trong Cài đặt.",
+    },
   },
   reply: {
     chip: (number, title) => `Trả lời #${number} · ${title}`,

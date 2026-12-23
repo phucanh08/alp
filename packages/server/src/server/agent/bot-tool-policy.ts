@@ -1,19 +1,24 @@
 import type { AgentLaunchContext } from "./agent-sdk-types.js";
 import type { ToolPolicy } from "@alp/protocol/agent-types";
+import {
+  BOT_ID_METADATA_KEY,
+  BOT_MEMORY_LAYOUT_KEY,
+  BOT_METADATA_KEY,
+  BOT_METADATA_VALUE,
+  BOT_SPECIALIST_METADATA_VALUE,
+} from "@alp/protocol/bot-agent-launch";
 import { BOT_ID_PATTERN } from "@alp/protocol/bots";
 import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import { ALP_MCP_SERVER_NAME } from "./runtime-mcp-config.js";
 
-/** Metadata the app puts on the Bot agent (`packages/app/src/bot/bot-agent.ts`). */
-export const BOT_METADATA_KEY = "alp.bot";
-/** The first Bot, the one every app before several Bots created. Its id is always `default`. */
-export const BOT_METADATA_VALUE = "personal-assistant";
-/**
- * Every other Bot. An app from before several Bots only looks for `personal-assistant`, so it
- * never takes one of these for its own Bot. The Bot's id rides in `alp.bot-id`.
- */
-export const BOT_SPECIALIST_METADATA_VALUE = "specialist";
-export const BOT_ID_METADATA_KEY = "alp.bot-id";
+// The metadata a Bot's agent carries is built in the protocol package, where the app and the
+// daemon (which opens a Bot's agent when it has tasks) share it.
+export {
+  BOT_ID_METADATA_KEY,
+  BOT_METADATA_KEY,
+  BOT_METADATA_VALUE,
+  BOT_SPECIALIST_METADATA_VALUE,
+} from "@alp/protocol/bot-agent-launch";
 
 /**
  * The Alp tools the Bot runs without asking: the read-only ones it uses to look up the user's
@@ -44,7 +49,7 @@ export const BOT_PREAPPROVED_ALP_TOOLS: readonly string[] = [
  * keeps the Bot's memory in `.alp/memory` (its system prompt says so) tags the Bot with this entry;
  * an older app's Bot keeps `MEMORY.md` in its directory root and must not also get project memory.
  */
-export const BOT_MEMORY_LAYOUT_KEY = "alp.bot.memory";
+export { BOT_MEMORY_LAYOUT_KEY } from "@alp/protocol/bot-agent-launch";
 export const BOT_MEMORY_LAYOUT_PROJECT = "project";
 
 /** The project-memory tools the Bot runs without asking; they only touch its own `.alp/memory`. */

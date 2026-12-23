@@ -6,7 +6,7 @@ import {
   describeTaskAuthor,
   describeTaskNote,
   groupBotTasks,
-  isBlockedWithoutAgent,
+  describeBlocked,
   resolveReplyTask,
   taskCanCancel,
   taskCanEdit,
@@ -152,14 +152,36 @@ describe("task actions", () => {
   });
 });
 
-describe("isBlockedWithoutAgent", () => {
-  it("is true only when the queue is blocked and has queued work", () => {
-    const tasks = [task(1)];
-    expect(isBlockedWithoutAgent(tasks, "devops", "no_agent")).toBe(true);
-    expect(isBlockedWithoutAgent(tasks, "devops", null)).toBe(false);
-    expect(isBlockedWithoutAgent(tasks, "devops", "something_new")).toBe(false);
-    expect(isBlockedWithoutAgent([task(1, { status: "done" })], "devops", "no_agent")).toBe(false);
-    expect(isBlockedWithoutAgent(tasks, "cafe", "no_agent")).toBe(false);
+describe("describeBlocked", () => {
+  const tasks = [task(1)];
+  it("asks the user only for the codes they can act on", () => {
+    for (const code of [
+      "not_set_up",
+      "no_ready_provider",
+      "provider_not_ready",
+      "model_not_found",
+      "open_failed",
+    ]) {
+      expect(describeBlocked(tasks, "devops", code)).toEqual({ kind: "card", code });
+    }
+  });
+
+  it("says nothing for no agent yet or no block, and only a light line while opening", () => {
+    expect(describeBlocked(tasks, "devops", null)).toBeNull();
+    expect(describeBlocked(tasks, "devops", "no_agent")).toBeNull();
+    expect(describeBlocked(tasks, "devops", "opening")).toEqual({ kind: "line", code: "opening" });
+  });
+
+  it("reads a code it does not know as a plain wait", () => {
+    expect(describeBlocked(tasks, "devops", "something_new")).toEqual({
+      kind: "line",
+      code: "unknown",
+    });
+  });
+
+  it("is silent when the Bot has no queued work or the queue is another Bot's", () => {
+    expect(describeBlocked([task(1, { status: "done" })], "devops", "open_failed")).toBeNull();
+    expect(describeBlocked(tasks, "cafe", "open_failed")).toBeNull();
   });
 });
 

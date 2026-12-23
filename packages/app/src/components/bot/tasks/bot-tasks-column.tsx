@@ -6,7 +6,7 @@ import { cancelTaskWithConfirm } from "@/bot/bot-task-cancel";
 import {
   describeTaskAuthor,
   groupBotTasks,
-  isBlockedWithoutAgent,
+  describeBlocked,
   taskAcceptsReply,
 } from "@/bot/bot-task-view";
 import type { BotTaskDraft } from "@/bot/bot-task-form";
@@ -90,8 +90,8 @@ export function BotTasksColumn({
   );
 
   const groups = useMemo(() => groupBotTasks(controller.tasks, botId), [botId, controller.tasks]);
-  const blockedWithoutAgent = useMemo(
-    () => isBlockedWithoutAgent(controller.tasks, botId, controller.blocked),
+  const blockedView = useMemo(
+    () => describeBlocked(controller.tasks, botId, controller.blocked),
     [botId, controller.blocked, controller.tasks],
   );
   const report = useCallback(
@@ -156,7 +156,7 @@ export function BotTasksColumn({
       groups={groups}
       tasks={controller.tasks}
       agentTitle={agentTitle}
-      blockedWithoutAgent={blockedWithoutAgent}
+      blockedView={blockedView}
       handlers={handlers}
       onAdd={openAdd}
       onRetryLoad={handleRetryLoad}

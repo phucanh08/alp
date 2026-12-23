@@ -5,6 +5,7 @@ import type { AgentStorage } from "../../agent-storage.js";
 import type { AgentMessageDelivery } from "../../agent-messages/index.js";
 import { botIdOf } from "../../bot-tool-policy.js";
 import type { MessageReceipts } from "../../../message-receipts/index.js";
+import type { BotAgentOpening } from "../agent-opener.js";
 import { BotTaskDispatcher } from "./dispatcher.js";
 import { createBotTaskRuntime, isTopLevelBotAgent } from "./runtime.js";
 import { BotTaskResultNotifier, createBotTaskResultRuntime } from "./result-delivery.js";
@@ -22,11 +23,19 @@ export interface BotTasksDependencies {
     | "getAgentWaitingOn"
     | "hasPendingWakeup"
     | "cancelAgentRun"
+    | "onStop"
   >;
   agentStorage: Pick<AgentStorage, "listActive" | "get" | "onRecordChange">;
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;
   receipts: () => Pick<MessageReceipts, "accept">;
   hasBot: (botId: string) => Promise<boolean>;
+  /** Opens the agent of a Bot that has tasks and none running. */
+  openAgent: (botId: string) => Promise<BotAgentOpening>;
+  /**
+   * Calls `listener` when something that kept a Bot's agent from opening may have changed (a
+   * provider's state). Returns what stops it.
+   */
+  onOpenConditionsChange?: (listener: () => void) => () => void;
   /** The name a Bot goes by, for the result message to the Main that gave it a task. */
   botName?: (botId: string) => Promise<string | null>;
   logger: Logger;
@@ -128,6 +137,13 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
           },
           { replayState: false },
         ),
+        // Only a real Stop parks a task; a message that replaces the turn does not.
+        deps.agentManager.onStop((agentId) => {
+          if (isBotAgent(agentId)) dispatcher.stopped(agentId);
+        }),
+        ...(deps.onOpenConditionsChange
+          ? [deps.onOpenConditionsChange(() => dispatcher.openConditionsChanged())]
+          : []),
         // An agent archived or created while it was not loaded still changes where tasks go.
         deps.agentStorage.onRecordChange(({ previous, next }) => {
           // A Main archived before its result arrived: the result ends as `recipient_closed`.

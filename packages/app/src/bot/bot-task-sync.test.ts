@@ -170,6 +170,18 @@ describe("acquireBotTaskSync", () => {
     release();
   });
 
+  it("clears the failure banner when an update arrives", async () => {
+    const client = new FakeClient();
+    client.list.mockRejectedValueOnce(new Error("busy"));
+    const release = acquireBotTaskSync("s1", client);
+    await flush();
+    expect(entry().status).toBe("failed");
+    client.push([], [{ botId: "devops", blocked: null }]);
+    expect(entry().status).toBe("ready");
+    expect(entry().error).toBeNull();
+    release();
+  });
+
   it("subscribes again for the same client after a failed subscribe or a failed subscription", async () => {
     const client = new FakeClient();
     client.list.mockResolvedValue({ tasks: [], queues: [] });

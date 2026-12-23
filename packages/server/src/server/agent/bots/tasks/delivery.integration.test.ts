@@ -81,6 +81,7 @@ describe("a Bot task through the real agent message queue", () => {
     opened.push(queue);
     delivery = queue;
     const runtime = createBotTaskRuntime({
+      openAgent: async () => ({ kind: "blocked", reason: "no_ready_provider" }),
       agentManager: {
         hasInFlightRun: () => busy,
         hasPendingPermissions: () => false,

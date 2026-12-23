@@ -17,6 +17,8 @@ export interface BotProfilesDependencies {
   autonomyStore: Pick<BotAutonomyStore, "revokeAllForBot">;
   /** Ends the Bot's unfinished tasks. */
   cancelBotTasks: (botId: string) => Promise<number>;
+  /** Called after a Bot is created or changed. */
+  onChange?: (botId: string) => void;
   logger: Logger;
   homeDir?: () => string;
 }
@@ -40,6 +42,7 @@ export function createBotProfiles(deps: BotProfilesDependencies): BotProfileServ
     registry,
     homeDir,
     logger: deps.logger,
+    ...(deps.onChange ? { onChange: deps.onChange } : {}),
     removal: {
       archiveBotAgents: async (botId) => {
         const agents = (await deps.agentStorage.listActive()).filter(

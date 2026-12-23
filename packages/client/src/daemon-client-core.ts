@@ -4540,11 +4540,6 @@ export class DaemonClientCore {
     if (!payload.deleted) throw new Error(payload.error ?? "Removing the Bot failed");
   }
 
-  /** Whether the host sends `bot.tasks.update` to a subscriber. `supportsBotTasks()` alone is not enough. */
-  supportsBotTasksEvents(): boolean {
-    return this.lastServerInfoMessage?.features?.botTasksEvents === true;
-  }
-
   supportsBotTasks(): boolean {
     return this.lastServerInfoMessage?.features?.botTasks === true;
   }
@@ -4558,13 +4553,8 @@ export class DaemonClientCore {
   observeBotTasks(
     options: { signal?: AbortSignal } = {},
   ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
-    if (!this.supportsBotTasksEvents()) throw new Error("Update the host to see Bot tasks live.");
+    if (!this.supportsBotTasks()) throw new Error("Update the host to see Bot tasks.");
     return this.observeEvents(["bot.tasks.update"], options);
-  }
-
-  /** Whether the daemon applies the Main-to-Bot rules to a task added or cancelled by an agent. */
-  supportsBotTaskDelegation(): boolean {
-    return this.lastServerInfoMessage?.features?.botTaskDelegation === true;
   }
 
   /** The tasks of one Bot, or of every Bot, in queue order, and whether each Bot's queue can move. */
@@ -4584,7 +4574,7 @@ export class DaemonClientCore {
     botId: string;
     title: string;
     description?: string;
-    /** The agent adding the task; check `supportsBotTaskDelegation()` first. */
+    /** The agent adding the task: the daemon applies the Main-to-Bot rules and records the agent as the author. */
     callerAgentId?: string;
     requestId?: string;
   }): Promise<BotTask> {
@@ -4615,7 +4605,7 @@ export class DaemonClientCore {
   async cancelBotTask(
     id: string,
     requestId?: string,
-    /** The agent cancelling; it may cancel only a task it gave. Check `supportsBotTaskDelegation()` first. */
+    /** The agent cancelling; it may cancel only a task it gave. */
     callerAgentId?: string,
   ): Promise<BotTask> {
     const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.cancel.response">({
