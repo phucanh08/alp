@@ -56,7 +56,12 @@ export class BotProfilesSession {
       const bots = await service.list();
       this.options.host.emit({
         type: "bot.profiles.list.response",
-        payload: { requestId: msg.requestId, bots, error: null },
+        payload: {
+          requestId: msg.requestId,
+          bots,
+          botsDirectory: await service.botsDirectory(),
+          error: null,
+        },
       });
     } catch (error) {
       this.options.host.emit({

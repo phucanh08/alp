@@ -361,6 +361,12 @@ export class BotProfileService {
     });
   }
 
+  /** The real path of the directory that holds the Bots of this host (it may not exist yet). */
+  async botsDirectory(): Promise<string> {
+    const parent = path.join(this.options.homeDir(), BOTS_DIRECTORY_NAME);
+    return fs.realpath(parent).catch(() => parent);
+  }
+
   /**
    * Makes `~/alp-bots/<slug>` (or `<slug>-2`, `-3`, ...) and returns the first one that is free
    * both as an id and on disk. A removed Bot's directory stays, so its name is never reused.

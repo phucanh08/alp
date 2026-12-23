@@ -4,6 +4,7 @@ import type { Logger } from "pino";
 
 import type { BotDelegation } from "./delegation.js";
 import type { BotTaskService } from "./service.js";
+import { BotTaskError } from "./store.js";
 
 type Inbound<T extends SessionInboundMessage["type"]> = Extract<SessionInboundMessage, { type: T }>;
 
@@ -63,6 +64,7 @@ export class BotTasksSession {
                 title: msg.title,
                 description: msg.description,
                 createdBy: { kind: "user" },
+                ...(msg.clientTaskId ? { clientTaskId: msg.clientTaskId } : {}),
               })
             : this.requireDelegation().give(msg.callerAgentId, {
                 botId: msg.botId,
@@ -90,7 +92,7 @@ export class BotTasksSession {
         );
       case "bot.task.reply.request":
         return this.respond(msg.requestId, "bot.task.reply.response", () =>
-          service.reply(msg.id, msg.replyId, msg.text),
+          service.reply(msg.id, msg.replyId, msg.text, msg.questionId),
         );
       default:
         return undefined;
@@ -196,6 +198,7 @@ export class BotTasksSession {
           requestId,
           task: null,
           error: error instanceof Error ? error.message : "The task request failed",
+          ...(error instanceof BotTaskError && error.code ? { errorCode: error.code } : {}),
         },
       });
     }

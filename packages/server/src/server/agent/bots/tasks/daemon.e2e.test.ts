@@ -362,6 +362,51 @@ describe("Bot tasks on a real daemon", () => {
     expect(await blocked()).toBeNull();
   }, 240_000);
 
+  test("the wire contract: a question id, a client task key and the Bots directory", async () => {
+    let asked = 0;
+    behave = async (text, bot) => {
+      asked += 1;
+      await bot.report({
+        name: "report_bot_task",
+        args: {
+          taskId: taskId(text),
+          status: asked <= 2 ? "waiting_user" : "done",
+          text: asked <= 2 ? `question ${asked}` : "ok",
+        },
+      });
+    };
+    await startDaemon();
+    const dee = await client.createBot({ name: "Dee", provider: "claude" });
+    const listed = await client.listBotProfiles();
+    expect(listed.botsDirectory).toBe(path.dirname(dee.directory));
+
+    const key = "device-1:op-1";
+    const first = await client.createBotTask({ botId: "dee", title: "ask me", clientTaskId: key });
+    const again = await client.createBotTask({
+      botId: "dee",
+      title: "changed",
+      clientTaskId: key,
+    });
+    expect(again.id).toBe(first.id);
+    expect((await client.listBotTasks({ botId: "dee" })).tasks).toHaveLength(1);
+
+    await expect
+      .poll(async () => (await statusOf("dee", "ask me"))?.status, { timeout: 60_000 })
+      .toBe("waiting_user");
+    const q1 = (await statusOf("dee", "ask me"))!.questionId!;
+    await client.replyBotTask({ id: first.id, replyId: "r1", questionId: q1, text: "yes" });
+    await expect
+      .poll(async () => (await statusOf("dee", "ask me"))?.questionId, { timeout: 60_000 })
+      .not.toBe(q1);
+    // The retry of the first answer after the Bot asked again is refused, as a coded error.
+    const refused = await client
+      .replyBotTask({ id: first.id, replyId: "r2", questionId: q1, text: "yes" })
+      .catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(DaemonRpcError);
+    expect(refused).toMatchObject({ code: "question_changed" });
+    expect((await statusOf("dee", "ask me"))?.replies).toHaveLength(1);
+  }, 120_000);
+
   test("cancelling a task that runs stops its turn, and the next task runs and finishes", async () => {
     behave = async (text, bot) => {
       if (titleOf(text) === "deploy") {

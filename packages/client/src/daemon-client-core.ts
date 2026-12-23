@@ -1436,6 +1436,29 @@ export class AgentCreateError extends DaemonRpcError {
   }
 }
 
+/** A Bot task request the daemon refused with a code (`question_changed`); `message` is its own words. */
+export class BotTaskRequestError extends DaemonRpcError {
+  constructor(params: ConstructorParameters<typeof DaemonRpcError>[0]) {
+    super(params);
+    this.name = "BotTaskRequestError";
+    this.message = params.error;
+  }
+}
+
+/** A refused Bot task request: with a code it is a `DaemonRpcError` (`code`), else a plain Error. */
+function botTaskFailure(
+  payload: { requestId: string; error: string | null; errorCode?: string | undefined },
+  fallback: string,
+): Error {
+  const message = payload.error ?? fallback;
+  if (payload.errorCode === undefined) return new Error(message);
+  return new BotTaskRequestError({
+    requestId: payload.requestId,
+    error: message,
+    code: payload.errorCode,
+  });
+}
+
 function agentCreateFailure(
   requestId: string,
   status: { error: string; errorCode?: string | undefined; existingAgentId?: string | undefined },
@@ -4526,6 +4549,13 @@ export class DaemonClientCore {
   }
 
   async listBots(options?: { requestId?: string }): Promise<BotProfile[]> {
+    return (await this.listBotProfiles(options)).bots;
+  }
+
+  /** The Bots and the real path of the directory that holds them on this host. */
+  async listBotProfiles(options?: {
+    requestId?: string;
+  }): Promise<{ bots: BotProfile[]; botsDirectory: string | null }> {
     const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.profiles.list.response">(
       {
         requestId: options?.requestId,
@@ -4533,7 +4563,7 @@ export class DaemonClientCore {
       },
     );
     if (payload.error) throw new Error(payload.error);
-    return payload.bots;
+    return { bots: payload.bots, botsDirectory: payload.botsDirectory ?? null };
   }
 
   async createBot(options: {
@@ -4621,6 +4651,8 @@ export class DaemonClientCore {
     description?: string;
     /** The agent adding the task: the daemon applies the Main-to-Bot rules and records the agent as the author. */
     callerAgentId?: string;
+    /** Your key for this task: sending it again returns the task it made and adds nothing. */
+    clientTaskId?: string;
     requestId?: string;
   }): Promise<BotTask> {
     const { requestId, ...fields } = options;
@@ -4628,7 +4660,7 @@ export class DaemonClientCore {
       requestId,
       message: { type: "bot.task.create.request", ...fields },
     });
-    if (!payload.task) throw new Error(payload.error ?? "Adding the task failed");
+    if (!payload.task) throw botTaskFailure(payload, "Adding the task failed");
     return payload.task;
   }
 
@@ -4688,6 +4720,8 @@ export class DaemonClientCore {
   async replyBotTask(options: {
     id: string;
     replyId: string;
+    /** The task's `questionId` as the user read it; another question now waiting refuses the answer with code `question_changed`. */
+    questionId?: string;
     text: string;
     requestId?: string;
   }): Promise<BotTask> {
@@ -4696,7 +4730,7 @@ export class DaemonClientCore {
       requestId,
       message: { type: "bot.task.reply.request", ...fields },
     });
-    if (!payload.task) throw new Error(payload.error ?? "Answering the task failed");
+    if (!payload.task) throw botTaskFailure(payload, "Answering the task failed");
     return payload.task;
   }
 

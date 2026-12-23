@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
+  BOT_TASK_QUESTION_CHANGED,
   BOT_TASK_TEXT_MAX_LENGTH,
   BOT_TASK_TITLE_MAX_LENGTH,
   BotTaskSchema,
@@ -47,6 +48,8 @@ const StoredBotTaskSchema = BotTaskSchema.extend({
   run: RunSchema.nullable(),
   /** Absent in a file written before results went back to the Main. */
   resultDelivery: ResultDeliverySchema.nullable().optional(),
+  /** The `clientTaskId` the task was made with: a create sent again with it finds this task. */
+  clientTaskId: z.string().optional(),
 });
 export type StoredBotTask = z.infer<typeof StoredBotTaskSchema>;
 
@@ -60,7 +63,11 @@ type TasksFile = z.infer<typeof TasksFileSchema>;
 
 /** A request the store refuses. The message is for the person or the Bot that asked. */
 export class BotTaskError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** A stable code the wire carries next to the message, for the refusals a client acts on. */
+    readonly code?: string,
+  ) {
     super(message);
     this.name = "BotTaskError";
   }
@@ -112,6 +119,7 @@ export function toBotTask(task: StoredBotTask): BotTask {
     repliesAtQuestion: _repliesAtQuestion,
     run: _run,
     resultDelivery: _resultDelivery,
+    clientTaskId: _clientTaskId,
     ...wire
   } = task;
   return wire;
@@ -305,6 +313,8 @@ export class BotTaskStore {
       title: string;
       description?: string;
       createdBy: BotTaskCreator;
+      /** A key for this creation: the same key again returns the task it made. */
+      clientTaskId?: string;
     },
     /** The most open tasks the author may have at once, counted over every Bot. */
     limits?: { maxOpenForAgent?: number },
@@ -312,6 +322,16 @@ export class BotTaskStore {
     const title = titleOrThrow(input.title);
     const description = textOrThrow(input.description ?? "", "description", { required: false });
     return this.mutate((file) => {
+      if (input.clientTaskId) {
+        const made = file.tasks.find(
+          (task) =>
+            task.clientTaskId === input.clientTaskId &&
+            task.botId === input.botId &&
+            task.createdBy.kind === input.createdBy.kind,
+        );
+        // The same key is the same request, whatever its text says now.
+        if (made) return toBotTask(made);
+      }
       if (input.createdBy.kind === "agent" && limits?.maxOpenForAgent !== undefined) {
         const agentId = input.createdBy.agentId;
         const open = file.tasks.filter(
@@ -348,6 +368,7 @@ export class BotTaskStore {
         repliesAtQuestion: 0,
         run: null,
         resultDelivery: null,
+        ...(input.clientTaskId ? { clientTaskId: input.clientTaskId } : {}),
       };
       file.tasks.push(task);
       return toBotTask(task);
@@ -435,7 +456,13 @@ export class BotTaskStore {
    * The user's answer to a waiting task: it goes to the front of the queue. `replyId` is the
    * client's own, so sending it again changes nothing, whatever the task did meanwhile.
    */
-  async reply(id: string, replyId: string, text: string): Promise<BotTask> {
+  async reply(
+    id: string,
+    replyId: string,
+    text: string,
+    /** The question the user read. A different one now waiting refuses the answer. */
+    questionId?: string,
+  ): Promise<BotTask> {
     const answer = textOrThrow(text, "answer", { required: true });
     if (replyId.length === 0) throw new BotTaskError("The answer needs an id");
     return this.mutate((file) => {
@@ -443,6 +470,12 @@ export class BotTaskStore {
       if (task.replies.some((existing) => existing.id === replyId)) return toBotTask(task);
       if (task.status !== "waiting_user") {
         throw new BotTaskError("The task is not waiting for an answer");
+      }
+      if (questionId !== undefined && questionId !== (task.questionId ?? null)) {
+        throw new BotTaskError(
+          "The task asks something else now. Read the new question first.",
+          BOT_TASK_QUESTION_CHANGED,
+        );
       }
       const now = this.now();
       task.replies.push({ id: replyId, text: answer, at: now });
@@ -598,7 +631,7 @@ export class BotTaskStore {
           `Task #${task.number} is on attempt ${task.attempts}, not ${from.attempt}`,
         );
       }
-      settleRunning(task, report.status, text, this.now());
+      settleRunning(task, report.status, text, this.now(), undefined, this.newId());
       return toBotTask(task);
     });
   }
@@ -613,7 +646,7 @@ export class BotTaskStore {
       const task = file.tasks.find((candidate) => candidate.id === id);
       if (!task || task.status !== "running" || task.attempts !== expected.attempts) return false;
       if (outcome.status === "waiting_user") {
-        settleRunning(task, "waiting_user", "", this.now(), outcome.reason);
+        settleRunning(task, "waiting_user", "", this.now(), outcome.reason, this.newId());
       } else {
         settleRunning(task, "failed", outcome.text, this.now());
       }
@@ -642,6 +675,8 @@ function settleRunning(
   now: string,
   /** Set when the daemon parks the task: the Bot said nothing, so there is no question. */
   reason?: string,
+  /** What names this wait: a new question each time the task goes to `waiting_user`. */
+  questionId?: string,
 ): void {
   task.status = status;
   task.run = null;
@@ -649,6 +684,7 @@ function settleRunning(
   task.waitingReason = reason ?? null;
   if (status === "waiting_user") {
     task.question = reason ? null : text;
+    task.questionId = questionId ?? null;
     task.repliesAtQuestion = task.replies.length;
   } else if (status === "done") {
     task.result = text.length > 0 ? text : null;

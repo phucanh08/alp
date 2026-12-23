@@ -51,7 +51,7 @@ import type {
   WorkspaceCreateRequest,
 } from "@alp/protocol/messages";
 import { DaemonClient, type CreateAgentRequestOptions } from "./daemon-client.js";
-export { AgentCreateError, DaemonRpcError } from "./daemon-client.js";
+export { AgentCreateError, BotTaskRequestError, DaemonRpcError } from "./daemon-client.js";
 export {
   AgentQueueCollection,
   ARCHIVE_HEAD_LIMIT,

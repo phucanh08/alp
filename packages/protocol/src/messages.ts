@@ -1390,6 +1390,9 @@ export const BotTaskCreateRequestSchema = z.object({
   // The agent that runs the CLI (`ALP_AGENT_ID`), when an agent adds the task. The daemon then
   // applies the Main-to-Bot rules and records the agent as the author. Absent: the user adds it.
   callerAgentId: z.string().optional(),
+  // The client's own key for this task. Sending it again returns the task it made, whatever the
+  // text now says, and creates nothing more: a retry after a lost response is safe.
+  clientTaskId: z.string().optional(),
   requestId: z.string(),
 });
 
@@ -1428,6 +1431,10 @@ export const BotTaskReplyRequestSchema = z.object({
   id: z.string(),
   // The client's own id for this answer; sending the same one again saves it once.
   replyId: z.string(),
+  // The `questionId` of the task the user read. If the task now waits on another question the
+  // answer is refused with `question_changed` and nothing is saved. A `replyId` already saved is
+  // still answered with the task, as before.
+  questionId: z.string().optional(),
   text: z.string(),
   requestId: z.string(),
 });
@@ -3034,6 +3041,8 @@ export const BotProfilesListResponseSchema = z.object({
   payload: z.object({
     requestId: z.string(),
     bots: z.array(BotProfileSchema),
+    /** The real path of the directory that holds the Bots of this host. */
+    botsDirectory: z.string().optional(),
     error: z.string().nullable(),
   }),
 });
@@ -3069,6 +3078,8 @@ const BotTaskResponsePayloadSchema = z.object({
   requestId: z.string(),
   task: BotTaskSchema.nullable(),
   error: z.string().nullable(),
+  /** A stable code for the refusals a client acts on (`question_changed`). */
+  errorCode: z.string().optional(),
 });
 
 export const BotTasksListResponseSchema = z.object({
