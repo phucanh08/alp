@@ -2432,7 +2432,7 @@ export const zhCN: TranslationResources = {
         required: "请粘贴配对链接（.../#offer=...）",
         missingOffer: "链接必须包含 #offer=...",
         emptyOffer: "配对数据为空",
-        invalid: "无效的配对链接",
+        invalid: "此配对链接已损坏或不完整。请从主机重新复制。",
         unableToPair: "无法配对主机",
       },
       alert: {

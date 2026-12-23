@@ -2471,7 +2471,8 @@ export const ja: TranslationResources = {
         required: "ペアリングリンクを貼り付けてください（.../#offer=...）",
         missingOffer: "リンクには#offer=...が必要です",
         emptyOffer: "オファーのペイロードが空です",
-        invalid: "無効なペアリングリンク",
+        invalid:
+          "このペアリングリンクは壊れているか不完全です。ホストからもう一度コピーしてください。",
         unableToPair: "ホストをペアリングできません",
       },
       alert: {

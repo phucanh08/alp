@@ -2475,7 +2475,7 @@ export const ar: TranslationResources = {
         required: "الصق رابط الاقتران (.../#offer=...)",
         missingOffer: "يجب أن يتضمن الرابط #offer=...",
         emptyOffer: "حمولة العرض فارغة",
-        invalid: "رابط الاقتران غير صالح",
+        invalid: "رابط الاقتران هذا تالف أو غير مكتمل. انسخه مرة أخرى من المضيف.",
         unableToPair: "غير قادر على إقران المضيف",
       },
       alert: {

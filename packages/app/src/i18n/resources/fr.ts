@@ -2521,7 +2521,8 @@ export const fr: TranslationResources = {
         required: "Collez un lien d’association (.../#offer=...)",
         missingOffer: "Le lien doit contenir #offer=...",
         emptyOffer: "Le contenu de l’offre est vide",
-        invalid: "Lien d’association invalide",
+        invalid:
+          "Ce lien d’association est endommagé ou incomplet. Copiez-le à nouveau depuis l’hôte.",
         unableToPair: "Impossible d’associer l’hôte",
       },
       alert: {

@@ -2505,7 +2505,8 @@ export const es: TranslationResources = {
         required: "Pegue un enlace de emparejamiento (.../#offer=...)",
         missingOffer: "El enlace debe incluir#offer=...",
         emptyOffer: "La carga útil de la oferta está vacía",
-        invalid: "Enlace de emparejamiento no válido",
+        invalid:
+          "Este enlace de emparejamiento está dañado o incompleto. Cópialo de nuevo desde el host.",
         unableToPair: "No se puede emparejar el host",
       },
       alert: {

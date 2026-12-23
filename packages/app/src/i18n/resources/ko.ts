@@ -2476,7 +2476,7 @@ export const ko: TranslationResources = {
         required: "페어링 링크를 붙여넣으세요 (.../#offer=...)",
         missingOffer: "링크에 #offer=...가 포함되어야 합니다",
         emptyOffer: "Offer 페이로드가 비어 있습니다",
-        invalid: "잘못된 페어링 링크",
+        invalid: "이 페어링 링크가 손상되었거나 불완전합니다. 호스트에서 다시 복사하세요.",
         unableToPair: "호스트를 페어링할 수 없습니다",
       },
       alert: {

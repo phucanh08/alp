@@ -2476,7 +2476,7 @@ export const vi: TranslationResources = {
         required: "Dán liên kết ghép nối (.../#offer=...)",
         missingOffer: "Liên kết phải chứa #offer=...",
         emptyOffer: "Payload offer trống",
-        invalid: "Liên kết ghép nối không hợp lệ",
+        invalid: "Liên kết ghép nối bị hỏng hoặc thiếu. Hãy sao chép lại từ máy chủ.",
         unableToPair: "Không thể ghép nối máy chủ",
       },
       alert: {

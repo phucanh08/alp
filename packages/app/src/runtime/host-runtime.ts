@@ -1,6 +1,7 @@
 import { createHostPluginClientBundleStore } from "@/plugins/client-bundles";
 import { pluginExecutionApprovals } from "@/plugins/execution-approval";
 import { watchdog } from "@/watchdog";
+import { i18n } from "@/i18n/i18next";
 import { createHostLogger } from "./host-logger";
 import {
   createAgentArchiveReconciler,
@@ -2070,6 +2071,19 @@ function isSameLinkedConnection(left: ConnectionOffer, right: ConnectionOffer): 
 }
 
 function parseOfferConnectionUrl(input: string): { offer: ConnectionOffer; password?: string } {
+  try {
+    return parseOfferConnectionUrlOrThrow(input);
+  } catch (error) {
+    // A cut or mistyped link fails in base64, TextDecoder, JSON or the schema, and those
+    // messages mean nothing to the person who pasted it.
+    throw new Error(i18n.t("pairing.link.errors.invalid"), { cause: error });
+  }
+}
+
+function parseOfferConnectionUrlOrThrow(input: string): {
+  offer: ConnectionOffer;
+  password?: string;
+} {
   if (input.trim().startsWith("relay://") || input.includes("#connect=")) {
     return parseRelayConnectionUri(input);
   }

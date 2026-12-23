@@ -2477,7 +2477,7 @@ export const en = {
         required: "Paste a pairing link (.../#offer=...)",
         missingOffer: "Link must include #offer=...",
         emptyOffer: "Offer payload is empty",
-        invalid: "Invalid pairing link",
+        invalid: "This pairing link is damaged or incomplete. Copy it again from the host.",
         unableToPair: "Unable to pair host",
       },
       alert: {

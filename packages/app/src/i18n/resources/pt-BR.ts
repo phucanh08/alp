@@ -2487,7 +2487,8 @@ export const ptBR: TranslationResources = {
         required: "Cole um link de pareamento (.../#offer=...)",
         missingOffer: "O link deve incluir #offer=...",
         emptyOffer: "O payload da oferta está vazio",
-        invalid: "Link de pareamento inválido",
+        invalid:
+          "Este link de pareamento está danificado ou incompleto. Copie-o novamente do host.",
         unableToPair: "Não foi possível parear host",
       },
       alert: {
