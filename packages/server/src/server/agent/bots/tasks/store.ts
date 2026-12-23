@@ -48,6 +48,15 @@ const StoredBotTaskSchema = BotTaskSchema.extend({
   run: RunSchema.nullable(),
   /** Absent in a file written before results went back to the Main. */
   resultDelivery: ResultDeliverySchema.nullable().optional(),
+  /** Results of older attempts that had not reached the Main when a newer attempt ended. */
+  earlierResults: z.array(ResultDeliverySchema).optional(),
+  /** When the task last ended (done, failed, cancelled): the order old tasks are dropped in. */
+  finishedAt: z.string().optional(),
+  /**
+   * The title or description changed after the question was asked or answered: what the user said
+   * yes to was the old text. The record keeps both, the message to the Bot carries neither.
+   */
+  questionStale: z.boolean().optional(),
   /** The `clientTaskId` the task was made with: a create sent again with it finds this task. */
   clientTaskId: z.string().optional(),
 });
@@ -110,6 +119,10 @@ function markResultPending(
 ): void {
   if (task.createdBy.kind !== "agent") return;
   if (task.resultDelivery?.attempt === task.attempts) return;
+  // The result of an earlier attempt that never reached the Main stays to be sent, first.
+  if (task.resultDelivery?.state === "pending") {
+    task.earlierResults = [...(task.earlierResults ?? []), task.resultDelivery];
+  }
   task.resultDelivery = { attempt: task.attempts, outcome, text, state: "pending" };
 }
 
@@ -120,6 +133,9 @@ export function toBotTask(task: StoredBotTask): BotTask {
     run: _run,
     resultDelivery: _resultDelivery,
     clientTaskId: _clientTaskId,
+    earlierResults: _earlierResults,
+    finishedAt: _finishedAt,
+    questionStale: _questionStale,
     ...wire
   } = task;
   return wire;
@@ -204,7 +220,7 @@ export class BotTaskStore {
       raw = await readFile(this.filePath, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return { version: 1, counters: {}, tasks: [] };
+        return { version: 1, counters: Object.create(null) as Record<string, number>, tasks: [] };
       }
       throw new BotTaskStoreCorruptError(this.filePath, (error as Error).message);
     }
@@ -227,7 +243,19 @@ export class BotTaskStore {
     } catch (error) {
       throw new BotTaskStoreCorruptError(this.filePath, (error as Error).message);
     }
-    return parsed.data;
+    // Ids come from people (a Bot's name makes its id), so a counter must not be found on the
+    // prototype: `constructor`, `toString` and `__proto__` are ids like any other.
+    // The counters come from the raw JSON: a schema may drop an own key named `__proto__`.
+    const counters: Record<string, number> = Object.create(null);
+    for (const [botId, next] of Object.entries(
+      (json as { counters: Record<string, unknown> }).counters,
+    )) {
+      if (!Number.isInteger(next)) {
+        throw new BotTaskStoreCorruptError(this.filePath, `counters.${botId}: not an integer`);
+      }
+      counters[botId] = next as number;
+    }
+    return { ...parsed.data, counters };
   }
 
   /**
@@ -240,6 +268,14 @@ export class BotTaskStore {
       const before = tasksByBot(file);
       const result = change(file);
       assertOneRunningPerBot(file.tasks);
+      // Never write a file the next read would refuse: that would lock every Bot out of its queue.
+      const written = TasksFileSchema.safeParse(JSON.parse(JSON.stringify(file)));
+      if (!written.success) {
+        const issue = written.error.issues[0];
+        throw new Error(
+          `The task file would not be readable after this change, so nothing was written (${issue?.path.join(".") ?? "file"}: ${issue?.message ?? "invalid"}).`,
+        );
+      }
       for (const botId of new Set(file.tasks.map((task) => task.botId))) {
         pruneFinished(file, botId, this.options.maxFinishedPerBot ?? MAX_FINISHED_TASKS_PER_BOT);
       }
@@ -287,6 +323,13 @@ export class BotTaskStore {
     return this.readOnly((file) =>
       file.tasks.some((task) => task.botId === botId && task.status === "queued"),
     );
+  }
+
+  /** The Bots that have a task not finished yet (queued, running or waiting for the user). */
+  botsWithUnfinishedTasks(): Promise<string[]> {
+    return this.readOnly((file) => [
+      ...new Set(file.tasks.filter((task) => OPEN.has(task.status)).map((task) => task.botId)),
+    ]);
   }
 
   /** The Bots that have a `queued` or `running` task. */
@@ -346,7 +389,7 @@ export class BotTaskStore {
           );
         }
       }
-      const number = file.counters[input.botId] ?? 1;
+      const number = Object.hasOwn(file.counters, input.botId) ? file.counters[input.botId]! : 1;
       file.counters[input.botId] = number + 1;
       const now = this.now();
       const task: StoredBotTask = {
@@ -393,8 +436,16 @@ export class BotTaskStore {
             : "A finished task cannot be changed",
         );
       }
+      const changed =
+        (title !== undefined && title !== task.title) ||
+        (description !== undefined && description !== task.description);
       if (title !== undefined) task.title = title;
       if (description !== undefined) task.description = description;
+      if (changed && (task.question !== null || task.replies.length > 0)) {
+        // An answer is a yes to the text the user read; it does not carry over to a new one.
+        task.repliesAtQuestion = task.replies.length;
+        task.questionStale = true;
+      }
       task.updatedAt = this.now();
       return toBotTask(task);
     });
@@ -404,7 +455,15 @@ export class BotTaskStore {
    * The user cancels any task; an agent cancels only a task it gave. The agent that gave a task
    * is told when the user cancels it, and is not told about its own cancel.
    */
-  cancel(id: string, by: BotTaskCanceller = { kind: "user" }): Promise<BotTask> {
+  async cancel(id: string, by: BotTaskCanceller = { kind: "user" }): Promise<BotTask> {
+    return (await this.cancelDetailed(id, by)).task;
+  }
+
+  /** Like `cancel`, and says what the task was at the moment it was cancelled. */
+  cancelDetailed(
+    id: string,
+    by: BotTaskCanceller = { kind: "user" },
+  ): Promise<{ task: BotTask; previous: StoredBotTask }> {
     return this.mutate((file) => {
       const task = find(file, id);
       if (
@@ -414,11 +473,13 @@ export class BotTaskStore {
         throw new BotTaskError(`No task ${id} of yours`);
       }
       if (FINISHED.has(task.status)) throw new BotTaskError("The task is already finished");
+      const previous = structuredClone(task);
       task.status = "cancelled";
+      task.finishedAt = this.now();
       task.run = null;
       task.updatedAt = this.now();
       if (by.kind === "user") markResultPending(task, "cancelled", null);
-      return toBotTask(task);
+      return { task: toBotTask(task), previous };
     });
   }
 
@@ -493,6 +554,7 @@ export class BotTaskStore {
       for (const task of file.tasks) {
         if (task.botId !== botId || FINISHED.has(task.status)) continue;
         task.status = "cancelled";
+        task.finishedAt = this.now();
         task.run = null;
         task.updatedAt = this.now();
         markResultPending(task, "bot_removed", null);
@@ -506,9 +568,7 @@ export class BotTaskStore {
 
   /** Tasks whose result still has to reach the agent that gave them. */
   pendingResults(): Promise<StoredBotTask[]> {
-    return this.readOnly((file) =>
-      file.tasks.filter((task) => task.resultDelivery?.state === "pending"),
-    );
+    return this.readOnly((file) => file.tasks.filter(hasPendingResult));
   }
 
   /** The tasks an agent gave, newest last, in queue order. */
@@ -531,11 +591,16 @@ export class BotTaskStore {
   ): Promise<boolean> {
     return this.mutate((file) => {
       const task = file.tasks.find((candidate) => candidate.id === id);
-      const delivery = task?.resultDelivery;
-      if (!task || !delivery || delivery.attempt !== attempt || delivery.state !== "pending") {
-        return false;
+      if (!task) return false;
+      if (task.resultDelivery?.attempt === attempt && task.resultDelivery.state === "pending") {
+        task.resultDelivery = { ...task.resultDelivery, state };
+        return true;
       }
-      task.resultDelivery = { ...delivery, state };
+      const earlier = task.earlierResults?.find(
+        (candidate) => candidate.attempt === attempt && candidate.state === "pending",
+      );
+      if (!earlier) return false;
+      earlier.state = state;
       return true;
     });
   }
@@ -571,6 +636,23 @@ export class BotTaskStore {
       task.run = null;
       task.updatedAt = this.now();
       moveToHeadOfQueue(file, task);
+    });
+  }
+
+  /**
+   * The reminder was taken back before the agent took it: the task goes back to "delivered, no
+   * reminder sent", so one reminder can be sent again. The task itself is not handed over again.
+   */
+  reopenNudge(id: string, expected: { attempts: number }): Promise<boolean> {
+    return this.mutate((file) => {
+      const task = file.tasks.find((candidate) => candidate.id === id);
+      if (!task || task.status !== "running" || !task.run) return false;
+      if (task.attempts !== expected.attempts || !task.run.nudged || task.run.delivered) {
+        return false;
+      }
+      task.run = { ...task.run, nudged: false, delivered: true };
+      task.updatedAt = this.now();
+      return true;
     });
   }
 
@@ -626,9 +708,15 @@ export class BotTaskStore {
       if (from && task.run && task.run.agentId !== from.agentId) {
         throw new BotTaskError(`Task #${task.number} was given to another agent`);
       }
+      if (from && from.attempt === undefined) {
+        // A report that does not say which attempt it is for could belong to one that is over.
+        throw new BotTaskError(
+          `Say which attempt you are reporting for: pass attempt ${task.attempts} (the number in the task message).`,
+        );
+      }
       if (from?.attempt !== undefined && from.attempt !== task.attempts) {
         throw new BotTaskError(
-          `Task #${task.number} is on attempt ${task.attempts}, not ${from.attempt}`,
+          `Task #${task.number} is on attempt ${task.attempts}, not ${from.attempt}. Report with attempt ${task.attempts}.`,
         );
       }
       settleRunning(task, report.status, text, this.now(), undefined, this.newId());
@@ -681,10 +769,12 @@ function settleRunning(
   task.status = status;
   task.run = null;
   task.updatedAt = now;
+  if (status !== "waiting_user") task.finishedAt = now;
   task.waitingReason = reason ?? null;
   if (status === "waiting_user") {
     task.question = reason ? null : text;
     task.questionId = questionId ?? null;
+    task.questionStale = false;
     task.repliesAtQuestion = task.replies.length;
   } else if (status === "done") {
     task.result = text.length > 0 ? text : null;
@@ -705,14 +795,26 @@ function moveToHeadOfQueue(file: TasksFile, task: StoredBotTask): void {
   file.tasks.splice(0, file.tasks.length, ...others.slice(0, rest), task, ...others.slice(rest));
 }
 
+/** A result of the task, of this attempt or an earlier one, has not reached its agent. */
+export function hasPendingResult(task: StoredBotTask): boolean {
+  return (
+    task.resultDelivery?.state === "pending" ||
+    (task.earlierResults ?? []).some((result) => result.state === "pending")
+  );
+}
+
 function pruneFinished(file: TasksFile, botId: string, max: number): void {
   // A result still on its way to the Main that gave the task is kept until it has arrived.
   const finished = file.tasks.filter(
-    (task) =>
-      task.botId === botId && FINISHED.has(task.status) && task.resultDelivery?.state !== "pending",
+    (task) => task.botId === botId && FINISHED.has(task.status) && !hasPendingResult(task),
   );
   const excess = finished.length - max;
   if (excess <= 0) return;
-  const drop = new Set(finished.slice(0, excess));
+  // The oldest to have ended go first, not the first in the queue: a task the user just cancelled
+  // is the newest of the finished ones whatever its place in the queue.
+  const byEnd = [...finished].sort((a, b) =>
+    (a.finishedAt ?? a.updatedAt).localeCompare(b.finishedAt ?? b.updatedAt),
+  );
+  const drop = new Set(byEnd.slice(0, excess));
   file.tasks.splice(0, file.tasks.length, ...file.tasks.filter((task) => !drop.has(task)));
 }

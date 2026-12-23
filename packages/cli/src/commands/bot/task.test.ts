@@ -35,6 +35,9 @@ const summary = (row: { number: string; status: string; note: string }) => [
   row.note,
 ];
 const noteOfRow = (row: { note: string }) => row.note;
+const keepQuiet = () => true;
+const idOfRow = (row: { id: string }) => row.id;
+const writtenText = (calls: unknown[][]) => calls.map((call) => String(call[0])).join("");
 
 function task(overrides: Record<string, unknown> = {}) {
   return {
@@ -320,17 +323,91 @@ describe("alp bot task", () => {
       expect(client.listBotTasks).not.toHaveBeenCalled();
     });
 
-    it("still lists, as before", async () => {
-      client.listBotTasks.mockResolvedValue({ tasks: [task()], queues: [] });
-      const result = await runTaskListCommand(options, command);
-      expect(result.data).toHaveLength(1);
+    it("lists only the tasks that agent gave", async () => {
+      client.listBotTasks.mockResolvedValue({
+        tasks: [
+          task({ id: "mine", number: 1, createdBy: { kind: "agent", agentId: "main-1" } }),
+          task({ id: "theirs", number: 2, createdBy: { kind: "agent", agentId: "main-2" } }),
+          task({ id: "users", number: 3, createdBy: { kind: "user" } }),
+        ],
+        queues: [],
+      });
+      const result = await runTaskListCommand({ ...options, all: true }, command);
+      expect(result.data.map(idOfRow)).toEqual(["mine"]);
     });
 
-    it("treats an agent id the daemon does not know as the user", async () => {
+    it("lets a Bot's own chat see only its own Bot's tasks", async () => {
+      client.fetchAgent.mockResolvedValue({
+        agent: { id: "main-1", metadata: { "alp.bot": "specialist", "alp.bot-id": "devops" } },
+      });
+      client.listBotTasks.mockResolvedValue({
+        tasks: [task({ id: "a", botId: "devops" }), task({ id: "b", botId: "default" })],
+        queues: [],
+      });
+      const result = await runTaskListCommand({ ...options, allBots: true }, command);
+      expect(result.data.map(idOfRow)).toEqual(["a"]);
+    });
+
+    it("refuses every command, reads and writes, when the daemon does not know the agent", async () => {
       client.fetchAgent.mockResolvedValue(null);
+      const runs = [
+        () => runTaskListCommand(options, command),
+        () => runTaskAddCommand("Deploy", options, command),
+        () => runTaskEditCommand("3", { ...options, title: "x" }, command),
+        () => runTaskCancelCommand("3", options, command),
+        () => runTaskFirstCommand("3", options, command),
+        () => runTaskRetryCommand("3", options, command),
+        () => runTaskReplyCommand("3", ["yes"], options, command),
+      ];
+      for (const run of runs) {
+        await expect(run()).rejects.toMatchObject({ code: "BOT_TASK_UNKNOWN_AGENT" });
+      }
+      expect(hasRun()).toBe(false);
+    });
+  });
+
+  describe("reply by the user", () => {
+    it("shows the question it answers and sends its id with the answer", async () => {
+      const write = vi.spyOn(process.stderr, "write").mockImplementation(keepQuiet);
+      client.listBotTasks.mockResolvedValue({
+        tasks: [
+          task({ status: "waiting_user", question: "Deploy to production?", questionId: "q-7" }),
+        ],
+        queues: [],
+      });
+      client.replyBotTask.mockResolvedValue(task({ status: "queued" }));
+      await runTaskReplyCommand("3", ["yes"], options, command);
+      expect(writtenText(write.mock.calls)).toContain(
+        "Answering #3 (default): Deploy to production?",
+      );
+      expect(client.replyBotTask).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "task-id-1", questionId: "q-7", text: "yes" }),
+      );
+      write.mockRestore();
+    });
+
+    it("tells the user when the Bot asked something else in the meantime, and saves nothing", async () => {
+      client.listBotTasks.mockResolvedValue({
+        tasks: [task({ status: "waiting_user", question: "old", questionId: "q-1" })],
+        queues: [],
+      });
+      client.replyBotTask.mockRejectedValue(
+        new Error("The task asks something else now. Read the new question first."),
+      );
+      await expect(runTaskReplyCommand("3", ["yes"], options, command)).rejects.toMatchObject({
+        code: "BOT_TASK_REQUEST_FAILED",
+        message: expect.stringContaining("asks something else now"),
+      });
+    });
+
+    it("sends no question id to a daemon that does not name questions", async () => {
+      client.listBotTasks.mockResolvedValue({
+        tasks: [task({ status: "waiting_user", question: "q" })],
+        queues: [],
+      });
       client.replyBotTask.mockResolvedValue(task());
       await runTaskReplyCommand("3", ["yes"], options, command);
-      expect(client.replyBotTask).toHaveBeenCalled();
+      expect(client.replyBotTask.mock.calls[0]?.[0]).not.toHaveProperty("questionId");
     });
   });
 

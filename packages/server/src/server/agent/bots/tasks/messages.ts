@@ -96,7 +96,7 @@ export function buildTaskMessage(task: StoredBotTask): string {
     );
   }
   const answers = task.replies.slice(task.repliesAtQuestion);
-  if (task.attempts > 1 && (task.question || task.waitingReason)) {
+  if (task.attempts > 1 && !task.questionStale && (task.question || task.waitingReason)) {
     lines.push("", stoppedBefore(task));
   }
   if (answers.length > 0) {

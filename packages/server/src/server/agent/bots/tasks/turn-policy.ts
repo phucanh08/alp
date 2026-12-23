@@ -67,6 +67,9 @@
  *   message never starts a turn            taken back after 60 s     (same)                      (not applicable)
  *   (a Stop holds the agent's queue)       idle; task handed over
  *                                          again
+ *   a later turn (the user's chat,   ignored                 ignored: the task's turn is  ignored: only the task's
+ *   a worker's notice) ends or fails                           over, what runs now is not   own turn can fail or
+ *   while the Bot waits for workers                            the task's                   park it
  *   cancelling the task                    message taken back        stopWork interrupts the     stopWork interrupts the
  *                                                                    task's turn (own mark)      task's turn (own mark), or
  *                                                                                                sends the cancel notice
@@ -195,6 +198,9 @@ function endedTrack(track: TurnTrack, outcome: TurnOutcome, now: number): TurnTr
   if (track.own) return { ...track, own: false, stopAt: null, end: null, turn: "over" };
   // The end of a turn that began before the task was handed over says nothing about it.
   if (!track.started) return track;
+  // Once the task's own turn is over, the turns after it are the user's chat or a worker's
+  // notice: one that fails or is stopped must not fail or park a task that waits for workers.
+  if (track.turn === "over") return track;
   const stopped =
     outcome.kind === "canceled" && track.stopAt !== null && now - track.stopAt <= STOP_WINDOW_MS;
   return {

@@ -6,7 +6,7 @@ import type { MessageReceipts } from "../../../message-receipts/index.js";
 import { fingerprintRequest } from "../../../message-receipts/index.js";
 
 import { parseResultMessageId, resultMessageId, buildResultMessage } from "./messages.js";
-import type { BotTaskStore, StoredBotTask } from "./store.js";
+import type { BotTaskResultDelivery, BotTaskStore, StoredBotTask } from "./store.js";
 
 /** What the notifier needs from the daemon. Tests give it fakes. */
 export interface BotTaskResultRuntime {
@@ -24,6 +24,13 @@ export interface BotTaskResultRuntime {
     title: string;
     text: string;
   }): Promise<"sent" | "already_delivered">;
+}
+
+/** The results of a task still to be sent, oldest attempt first. */
+function pendingDeliveries(task: StoredBotTask): BotTaskResultDelivery[] {
+  return [...(task.earlierResults ?? []), ...(task.resultDelivery ? [task.resultDelivery] : [])]
+    .filter((delivery) => delivery.state === "pending")
+    .sort((a, b) => a.attempt - b.attempt);
 }
 
 export interface BotTaskResultNotifierOptions {
@@ -92,6 +99,7 @@ export class BotTaskResultNotifier {
     const parsed = parseResultMessageId(messageId);
     if (!parsed) return;
     await this.options.store.settleResult(parsed.taskId, parsed.attempt, "delivered");
+    this.sent.delete(`${parsed.taskId}:${parsed.attempt}`);
   }
 
   /** One pass over every result still pending. Passes never overlap. */
@@ -103,28 +111,42 @@ export class BotTaskResultNotifier {
 
   private async pass(): Promise<void> {
     if (this.closed) return;
-    for (const task of await this.options.store.pendingResults()) {
-      try {
-        await this.deliver(task);
-      } catch (error) {
-        this.options.logger.error({ err: error, taskId: task.id }, "Could not return a result");
+    const pending = await this.options.store.pendingResults();
+    // What is not pending any more needs no memory here: `sent` stays as small as the backlog.
+    const live = new Set(
+      pending.flatMap((task) =>
+        pendingDeliveries(task).map((delivery) => `${task.id}:${delivery.attempt}`),
+      ),
+    );
+    for (const key of this.sent) if (!live.has(key)) this.sent.delete(key);
+    for (const task of pending) {
+      // Oldest attempt first, and none after one that failed: the Main reads them in order.
+      for (const delivery of pendingDeliveries(task)) {
+        try {
+          if (!(await this.deliver(task, delivery))) break;
+        } catch (error) {
+          this.options.logger.error({ err: error, taskId: task.id }, "Could not return a result");
+          break;
+        }
       }
     }
   }
 
-  private async deliver(task: StoredBotTask): Promise<void> {
-    const delivery = task.resultDelivery;
-    if (!delivery || delivery.state !== "pending" || task.createdBy.kind !== "agent") return;
+  /** Returns false when this result is not settled and the ones after it must wait. */
+  private async deliver(task: StoredBotTask, delivery: BotTaskResultDelivery): Promise<boolean> {
+    if (task.createdBy.kind !== "agent") return true;
     const agentId = task.createdBy.agentId;
 
     // An archived Main is not unarchived for this, and a deleted one has nobody to tell.
     if ((await this.options.runtime.recipientStatus(agentId)) !== "active") {
       await this.options.store.settleResult(task.id, delivery.attempt, "recipient_closed");
-      return;
+      this.sent.delete(`${task.id}:${delivery.attempt}`);
+      return true;
     }
 
     const key = `${task.id}:${delivery.attempt}`;
-    if (this.sent.has(key)) return;
+    // Sent and waiting for the queue to say it arrived: the next one may follow, in order.
+    if (this.sent.has(key)) return true;
     try {
       const botName = (await this.options.botName?.(task.botId).catch(() => null)) ?? null;
       const result = await this.options.runtime.send({
@@ -134,13 +156,17 @@ export class BotTaskResultNotifier {
         title: `#${task.number} ${task.title}`,
         text: buildResultMessage(task, delivery, botName),
       });
-      this.sent.add(key);
       if (result === "already_delivered") {
+        // Remembered only once the store has it: a failed write must be tried again.
         await this.options.store.settleResult(task.id, delivery.attempt, "delivered");
+      } else {
+        this.sent.add(key);
       }
+      return true;
     } catch (error) {
       this.options.logger.warn({ err: error, taskId: task.id }, "Could not send a task result");
       this.wakeIn(`retry:${key}`, this.options.retryMs ?? DEFAULT_RETRY_MS);
+      return false;
     }
   }
 

@@ -27,6 +27,15 @@ interface Mcp {
   close: () => Promise<void>;
 }
 
+/** What a model does: report with the attempt the task message names. */
+function withAttempt<T extends { args?: Record<string, unknown> | undefined }>(
+  prompt: string,
+  input: T,
+): T {
+  const attempt = Number(/attempt (\d+)/.exec(prompt)?.[1] ?? 1);
+  return { ...input, args: { attempt, ...input.args } };
+}
+
 const textOf = (prompt: AgentPromptInput): string =>
   typeof prompt === "string"
     ? prompt
@@ -109,7 +118,10 @@ describe("Main-to-Bot tasks with a Bot the daemon opens", () => {
         const mcp = await mcpOf(lastConfig).catch(() => null);
         if (!mcp) return;
         try {
-          await behave(text, mcp);
+          await behave(text, {
+            ...mcp,
+            callTool: (input) => mcp.callTool(withAttempt(text, input)),
+          });
         } finally {
           await mcp.close();
         }

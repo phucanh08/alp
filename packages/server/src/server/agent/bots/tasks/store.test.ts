@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
+import { buildTaskMessage } from "./messages.js";
 import { BotTaskError, BotTaskStore, BotTaskStoreCorruptError } from "./store.js";
 
 const numbers = (tasks: Array<{ number: number }>): number[] => tasks.map((task) => task.number);
@@ -16,6 +17,13 @@ const outcomeRow = (task: { title: string; resultDelivery?: { outcome: string } 
   task.resultDelivery?.outcome,
 ];
 const titleOf = (task: { title: string }) => task.title;
+const addJunk = (file: { tasks: unknown[] }) => {
+  file.tasks.push({ not: "a task" });
+};
+const attemptAndText = (result: { attempt: number; text: string | null }) => [
+  result.attempt,
+  result.text,
+];
 const asError = (error: unknown) => error;
 const collect = (seen: string[][]) => (botIds: string[]) => {
   seen.push(botIds);
@@ -98,6 +106,31 @@ describe("BotTaskStore", () => {
       expect(other.id).not.toBe(first.id);
       // A key is not a field of the wire task.
       expect(JSON.stringify(first)).not.toContain("clientTaskId");
+    });
+
+    it.each(["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"])(
+      "numbers the tasks of a Bot called %s from 1 and leaves the file readable",
+      async (botId) => {
+        const s = store();
+        const first = await add(s, "one", botId);
+        const second = await add(s, "two", botId);
+        const other = await add(s, "other", "devops");
+        expect([first.number, second.number, other.number]).toEqual([1, 2, 1]);
+        // A new store reads what was written: no Bot is locked out.
+        expect(numbers(await store().list(botId))).toEqual([1, 2]);
+        expect(numbers(await store().list("devops"))).toEqual([1]);
+      },
+    );
+
+    it("never writes a file it could not read back", async () => {
+      const s = store();
+      await add(s, "one");
+      const before = readFileSync(file(), "utf8");
+      const broken = (
+        s as unknown as { mutate: (change: (f: { tasks: unknown[] }) => void) => Promise<unknown> }
+      ).mutate.bind(s);
+      await expect(broken(addJunk)).rejects.toThrow(/nothing was written/);
+      expect(readFileSync(file(), "utf8")).toBe(before);
     });
 
     it("never reuses a number, even after old finished tasks are dropped", async () => {
@@ -255,6 +288,54 @@ describe("BotTaskStore", () => {
       expect((await s.get(one.id))?.questionId).toEqual(expect.any(String));
     });
 
+    it.each(["failed then edited then run again", "queued after an answer then edited"])(
+      "does not carry an answer over to text the user did not read (%s)",
+      async (route) => {
+        const s = store();
+        const one = await add(s, "Deploy staging");
+        await s.claimNext("default", "agent-1");
+        await s.report("default", one.id, { status: "waiting_user", text: "Deploy now?" });
+        await s.reply(one.id, "r1", "yes");
+        if (route.startsWith("failed")) {
+          await s.claimNext("default", "agent-1");
+          await s.report("default", one.id, { status: "failed", text: "it broke" });
+          await s.edit(one.id, { title: "Deploy production" });
+          await s.requeue(one.id);
+        } else {
+          await s.edit(one.id, { title: "Deploy production" });
+        }
+        const claimed = (await s.claimNext("default", "agent-1"))!;
+        const text = buildTaskMessage(claimed);
+        expect(text).toContain("Title: Deploy production");
+        expect(text).not.toContain("Deploy now?");
+        expect(text).not.toContain("The user answered");
+        // The record still has them.
+        const kept = (await s.get(one.id))!;
+        expect(kept.question).toBe("Deploy now?");
+        expect(kept.replies).toHaveLength(1);
+        // An answer to a question asked about the new text is carried.
+        await s.report("default", one.id, {
+          status: "waiting_user",
+          text: "Sure about production?",
+        });
+        await s.reply(one.id, "r2", "yes, production");
+        const again = (await s.claimNext("default", "agent-1"))!;
+        expect(buildTaskMessage(again)).toContain("yes, production");
+        expect(buildTaskMessage(again)).not.toContain("1. yes\n");
+      },
+    );
+
+    it("keeps an unchanged edit from dropping a real answer", async () => {
+      const s = store();
+      const one = await add(s, "same");
+      await s.claimNext("default", "agent-1");
+      await s.report("default", one.id, { status: "waiting_user", text: "q" });
+      await s.reply(one.id, "r1", "ok");
+      await s.edit(one.id, { title: "same" });
+      const claimed = (await s.claimNext("default", "agent-1"))!;
+      expect(buildTaskMessage(claimed)).toContain("The user answered");
+    });
+
     it("refuses an answer for a task that is not waiting and an empty answer", async () => {
       const s = store();
       const one = await add(s, "one");
@@ -348,6 +429,31 @@ describe("BotTaskStore", () => {
         (await s.report("default", one.id, { status: "done" }, { agentId: "agent-1", attempt: 2 }))
           .status,
       ).toBe("done");
+    });
+
+    it("refuses a report that does not name the attempt, or names an old one, and says which to use", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "agent-1");
+      await expect(
+        s.report("default", one.id, { status: "done", text: "ok" }, { agentId: "agent-1" }),
+      ).rejects.toThrow(/pass attempt 1/);
+      await expect(
+        s.report(
+          "default",
+          one.id,
+          { status: "done", text: "ok" },
+          { agentId: "agent-1", attempt: 0 },
+        ),
+      ).rejects.toThrow(/Report with attempt 1/);
+      expect((await s.get(one.id))?.status).toBe("running");
+      await s.report(
+        "default",
+        one.id,
+        { status: "done", text: "ok" },
+        { agentId: "agent-1", attempt: 1 },
+      );
+      expect((await s.get(one.id))?.status).toBe("done");
     });
 
     it("refuses a report from an agent the task was not given to", async () => {
@@ -663,6 +769,51 @@ describe("BotTaskStore", () => {
       writeFileSync(file(), JSON.stringify(saved));
       expect(await s.pendingResults()).toEqual([]);
       expect((await s.list())[0]?.status).toBe("done");
+    });
+
+    it("keeps the result of an earlier attempt when a later attempt ends, per attempt", async () => {
+      const s = store();
+      const task = await s.create({
+        botId: "default",
+        title: "a",
+        createdBy: { kind: "agent", agentId: "m" },
+      });
+      await s.claimNext("default", "b");
+      await s.report("default", task.id, { status: "failed", text: "first" });
+      await s.requeue(task.id);
+      await s.claimNext("default", "b");
+      await s.report("default", task.id, { status: "done", text: "second" });
+      const [stored] = await s.pendingResults();
+      expect((stored?.earlierResults ?? []).map(attemptAndText)).toEqual([[1, "first"]]);
+      expect([stored?.resultDelivery?.attempt, stored?.resultDelivery?.text]).toEqual([
+        2,
+        "second",
+      ]);
+      expect(await s.settleResult(task.id, 1, "delivered")).toBe(true);
+      expect((await s.pendingResults())[0]?.resultDelivery?.state).toBe("pending");
+      expect(await s.settleResult(task.id, 2, "delivered")).toBe(true);
+      expect(await s.pendingResults()).toEqual([]);
+    });
+
+    it("drops the finished task that ended first, not the one first in the queue", async () => {
+      const ticks = { n: 0 };
+      const s = new BotTaskStore({
+        alpHome,
+        now: () => new Date(Date.UTC(2026, 11, 22, 0, 0, ticks.n++)),
+        newId: () => `task-${ids++}`,
+        maxFinishedPerBot: 2,
+      });
+      const old = await add(s, "old");
+      await s.claimNext("default", "a");
+      await s.report("default", old.id, { status: "waiting_user", text: "q" });
+      for (const title of ["x", "y"]) {
+        await add(s, title);
+        const running = (await s.claimNext("default", "a"))!;
+        await s.report("default", running.id, { status: "done", text: "ok" });
+      }
+      // `old` is first in the queue but the newest to end: it is kept, `x` goes.
+      await s.cancel(old.id);
+      expect((await s.list("default")).map(titleOf)).toEqual(["old", "y"]);
     });
 
     it("keeps a result that has not arrived when old finished tasks are dropped", async () => {

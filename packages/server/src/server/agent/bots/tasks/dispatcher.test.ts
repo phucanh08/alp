@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
 import { AUTH_FAILURE, BotTaskDispatcher, type BotTaskRuntime } from "./dispatcher.js";
+import { BotTaskService } from "./service.js";
 import { BotTaskStore } from "./store.js";
 
 const logger = pino({ level: "silent" });
@@ -20,6 +21,9 @@ const whoGot = (entry: SentMessage): string => `${entry.agentId} ${entry.message
 const isCancelNotice = (entry: SentMessage): boolean =>
   entry.messageId.startsWith("bot-task-cancel");
 const agentOf = (entry: SentMessage): string => entry.agentId;
+const ticks = async (count: number): Promise<void> => {
+  for (let i = 0; i < count; i += 1) await Promise.resolve();
+};
 const noteBot = (events: string[]) => (botId: string) => {
   events.push(botId);
 };
@@ -36,6 +40,8 @@ class Harness {
   deliveredBefore = new Set<string>();
   failSends = 0;
   withdrawn: string[] = [];
+  /** Messages whose receipt says the agent took them. */
+  receipts = new Set<string>();
   /** While set, a sent message waits in the queue: `dispatch(id)` hands it to the provider. */
   holdDispatch = false;
   private queued = new Map<string, (() => void) | undefined>();
@@ -66,6 +72,7 @@ class Harness {
       // The daemon's interrupt goes through `cancelAgentRun`, which tells the stop listeners.
       this.stopHook?.(agentId);
     },
+    wasDelivered: async (_agentId, messageId) => this.receipts.has(messageId),
     withdraw: async (_agentId, messageId) => {
       if (this.withdrawResult === "throws") throw new Error("store down");
       if (this.withdrawResult) this.withdrawn.push(messageId);
@@ -181,6 +188,81 @@ describe("BotTaskDispatcher", () => {
   afterEach(() => {
     d.close();
     removeTempDirSync(alpHome);
+  });
+
+  describe("a cancel that races the claim", () => {
+    const serviceFor = () =>
+      new BotTaskService({
+        store,
+        dispatcher: d,
+        runtime: { withdraw: async (agentId, id) => void (await h.runtime.withdraw(agentId, id)) },
+        hasBot: async () => true,
+        logger: pino({ level: "silent" }),
+      });
+    /** The task message is on its way (sent, not withdrawn) after the cancel returned `cancelled`. */
+    const messageStillLive = (id: string) => h.ids().includes(id) && !h.withdrawn.includes(id);
+
+    it("does not send a task cancelled between the claim and the send", async () => {
+      const service = serviceFor();
+      await add("one");
+      const claim = store.claimNext.bind(store);
+      store.claimNext = async (...args) => {
+        const claimed = await claim(...args);
+        if (claimed) await service.cancel(claimed.id); // lands right after the claim
+        return claimed;
+      };
+      await d.reconcile();
+      expect((await only("one")).status).toBe("cancelled");
+      expect(h.ids()).toEqual([]);
+    });
+
+    it("takes the message back when the cancel read the task as queued and the claim came before it wrote", async () => {
+      const service = serviceFor();
+      const one = await add("one");
+      const read = store.getStored.bind(store);
+      let first = true;
+      store.getStored = async (id) => {
+        const before = await read(id);
+        if (first && before?.status === "queued") {
+          first = false;
+          await d.reconcile(); // the dispatcher claims and sends while the cancel is between its steps
+        }
+        return before;
+      };
+      const cancelled = await service.cancel(one.id);
+      expect(cancelled.status).toBe("cancelled");
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+      expect(h.withdrawn).toEqual(["bot-task:t1:1"]);
+      expect(messageStillLive("bot-task:t1:1")).toBe(false);
+    });
+
+    it("never leaves a live message for a task whose cancel returned, at any interleaving", async () => {
+      const dirs: string[] = [];
+      for (let round = 0; round < 60; round += 1) {
+        h = new Harness();
+        n = 1;
+        d.close();
+        const dir = createTempDirSync("bot-race-", { cleanup: "manual" });
+        dirs.push(dir);
+        store = new BotTaskStore({ alpHome: dir, newId: () => `t${n++}` });
+        d = h.dispatcher(store);
+        h.stopHook = (agentId) => d.stopped(agentId);
+        const service = serviceFor();
+        const one = await add("one");
+        const reconcileNow = () => d.reconcile();
+        const cancelOne = () => service.cancel(one.id);
+        const dispatching = ticks(round % 9).then(reconcileNow);
+        const cancelling = ticks(Math.floor(round / 9)).then(cancelOne);
+        const [, cancelled] = await Promise.all([dispatching, cancelling]);
+        await d.settled();
+        expect(cancelled.status).toBe("cancelled");
+        const id = "bot-task:t1:1";
+        const told = h.ids().includes("bot-task-cancel:t1:1");
+        expect(messageStillLive(id) && !told, `round ${round}`).toBe(false);
+        expect((await store.getStored(one.id))?.status).toBe("cancelled");
+      }
+      for (const dir of dirs) removeTempDirSync(dir);
+    });
   });
 
   describe("one task at a time", () => {
@@ -1286,6 +1368,35 @@ describe("BotTaskDispatcher", () => {
       expect(h.withdrawn).toEqual(["bot-task:t1:1"]);
       await d.reconcile();
       expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t1:2"]);
+    });
+
+    it("does not hand the task over again when a message left the queue with a receipt but no delivered mark", async () => {
+      await add("one");
+      await d.reconcile();
+      h.receipts.add("bot-task:t1:1"); // the agent took it; only the mark was lost
+      await h.advance(61_000, d);
+      const stored = (await store.getStored("t1"))!;
+      expect(stored.status).toBe("running");
+      expect(stored.attempts).toBe(1);
+      expect(stored.run?.delivered).toBe(true);
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("takes back only the reminder when the reminder is stuck, never the task", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      d.turnStarted("agent-1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d); // idle: the reminder goes out
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+      expect((await store.getStored("t1"))?.run).toMatchObject({ nudged: true, delivered: false });
+      await h.advance(61_000, d); // the reminder never starts a turn
+      expect(h.withdrawn).toEqual(["bot-task-nudge:t1:1"]);
+      const stored = (await store.getStored("t1"))!;
+      expect(stored.attempts).toBe(1);
+      expect(h.ids()).not.toContain("bot-task:t1:2");
+      expect(stored.status).toBe("running");
     });
 
     it("keeps a message the provider already admitted or that could not be taken back", async () => {

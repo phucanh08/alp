@@ -29,7 +29,11 @@ describe("BotProfilesSession", () => {
         logger,
       }),
       homeDir: () => home,
-      removal: { archiveBotAgents: async () => {}, revokeBotGrants: async () => {} },
+      removal: {
+        archiveBotAgents: async () => {},
+        revokeBotGrants: async () => {},
+        cancelBotTasks: async () => {},
+      },
       logger,
     });
     session = new BotProfilesSession({

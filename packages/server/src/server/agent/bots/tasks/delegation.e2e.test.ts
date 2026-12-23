@@ -23,6 +23,15 @@ interface Mcp {
   close: () => Promise<void>;
 }
 
+/** What a model does: report with the attempt the task message names. */
+function withAttempt<T extends { args?: Record<string, unknown> | undefined }>(
+  prompt: string,
+  input: T,
+): T {
+  const attempt = Number(/attempt (\d+)/.exec(prompt)?.[1] ?? 1);
+  return { ...input, args: { attempt, ...input.args } };
+}
+
 function textOf(prompt: AgentPromptInput): string {
   if (typeof prompt === "string") return prompt;
   return prompt.map((block) => (block.type === "text" ? block.text : "")).join("\n");
@@ -78,7 +87,13 @@ describe("a Main giving a Bot a task on a real daemon", () => {
         if (text.includes("HOLD") && holdMain) await holdMain;
         // A task handed to the Bot; the result that goes to the Main has the same words in it.
         const isTask = text.includes("Report with the report_bot_task tool");
-        if (isTask) await behave(text, await mcpFor(botId));
+        if (isTask) {
+          const mcp = await mcpFor(botId);
+          await behave(text, {
+            ...mcp,
+            callTool: (input) => mcp.callTool(withAttempt(text, input)),
+          });
+        }
       },
     });
 

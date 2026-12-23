@@ -28,6 +28,7 @@ import { BotAgentGate } from "./agent/bots/agent-gate.js";
 import { BotAgentOpener, type BotAgentCreation } from "./agent/bots/agent-opener.js";
 import { readBotIdentity } from "./agent/bots/identity.js";
 import { createBotProfiles } from "./agent/bots/wiring.js";
+import { markBotMessageDelivered } from "./agent/bots/tasks/delivered.js";
 import { findOpenBotAgent } from "./agent/bots/tasks/runtime.js";
 import { createBotTasks, type BotTasks } from "./agent/bots/tasks/wiring.js";
 import { BotDelegation } from "./agent/bots/tasks/delegation.js";
@@ -1031,15 +1032,20 @@ export class VoiceAssistantWebSocketServer {
         return agentManager.getTimeline(agentId);
       },
       onDelivered: async ({ recipientId, id, fingerprint }) => {
-        if (fingerprint)
-          await this.messageReceipts.complete({
-            agentId: recipientId,
-            messageId: id,
-            fingerprint,
-          });
-        // After the receipt, so a restart that finds the receipt also finds the task delivered.
-        await this.botTasks.dispatcher.delivered(recipientId, id);
-        await this.botTasks.results.delivered(recipientId, id);
+        await markBotMessageDelivered({
+          recipientId,
+          messageId: id,
+          completeReceipt: fingerprint
+            ? () =>
+                this.messageReceipts.complete({
+                  agentId: recipientId,
+                  messageId: id,
+                  fingerprint,
+                })
+            : null,
+          dispatcher: this.botTasks.dispatcher,
+          results: this.botTasks.results,
+        });
       },
       tryRunOutOfBand: (request, onAccepted) =>
         agentManager.tryRunOutOfBand(
@@ -1652,6 +1658,9 @@ export class VoiceAssistantWebSocketServer {
   public async startBotTasks(): Promise<void> {
     this.stopBotTasks?.();
     this.stopBotTasks = this.botTasks.attach();
+    await this.botTasks.service.cancelTasksOfRemovedBots().catch((error: unknown) => {
+      this.logger.warn({ err: error }, "could not end the tasks of removed Bots");
+    });
     await this.botTasks.dispatcher.start();
     await this.botTasks.results.start();
   }

@@ -132,7 +132,9 @@ export function registerBotTaskTools(options: RegisterBotTaskToolsOptions): void
           .number()
           .int()
           .optional()
-          .describe("The attempt number from the message that gave you the task."),
+          .describe(
+            "Required: the attempt number from the message that gave you the task. A report without it, or with an old one, is refused.",
+          ),
         text: z
           .string()
           .optional()

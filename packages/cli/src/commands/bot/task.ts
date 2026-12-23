@@ -4,7 +4,8 @@ import { Command } from "commander";
 import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import type { BotTask } from "@alp/protocol/bot-tasks";
 
-import { resolveCallerAgentId } from "../../utils/caller-agent.js";
+import { DaemonConnectionError } from "@alp/client/internal/daemon-client-core";
+
 import { connectToDaemon } from "../../utils/client.js";
 import type {
   CommandError,
@@ -105,7 +106,42 @@ type TasksClient = Awaited<ReturnType<typeof connectTasks>>;
  * command of this CLI ([docs/bot-tasks.md#known-edges]).
  */
 async function callerAgentOf(client: TasksClient): Promise<string | undefined> {
-  return resolveCallerAgentId(client);
+  return (await callerOf(client))?.agentId;
+}
+
+interface Caller {
+  agentId: string;
+  /** The Bot this agent is, when it is one (its chat); null for a Main or any other agent. */
+  botId: string | null;
+}
+
+/**
+ * Who runs the command. No `ALP_AGENT_ID`: the user. With it, the daemon must know that agent,
+ * or the command is refused: an agent that picks another host must not become the user there.
+ */
+async function callerOf(client: TasksClient): Promise<Caller | undefined> {
+  const agentId = process.env.ALP_AGENT_ID?.trim();
+  if (!agentId) return undefined;
+  const found = await client.fetchAgent({ agentId }).catch((error: unknown) => {
+    // A missing agent is a daemon answer; a lost or timed-out connection is not.
+    if (error instanceof DaemonConnectionError) throw error;
+    return null;
+  });
+  if (found?.agent.id !== agentId) {
+    throw {
+      code: "BOT_TASK_UNKNOWN_AGENT",
+      message:
+        "ALP_AGENT_ID names an agent this daemon does not know (it belongs to another host). Bot task commands are refused so that nothing is recorded as the user's.",
+    } satisfies CommandError;
+  }
+  return { agentId, botId: botIdOfAgent(found.agent.metadata) };
+}
+
+function botIdOfAgent(metadata: Record<string, unknown> | undefined): string | null {
+  const kind = metadata?.["alp.bot"];
+  if (kind === "personal-assistant") return DEFAULT_BOT_ID;
+  const id = metadata?.["alp.bot-id"];
+  return kind === "specialist" && typeof id === "string" ? id : null;
 }
 
 function refusedForAgent(action: string): never {
@@ -146,6 +182,25 @@ async function resolveTask(client: TasksClient, ref: string, botId: string): Pro
   return found.id;
 }
 
+/** The task a reference names, when the daemon lists it, and its id either way. */
+async function findTask(
+  client: TasksClient,
+  ref: string,
+  botId: string,
+): Promise<{ id: string; task: BotTask | null }> {
+  const number = /^#?(\d+)$/.exec(ref);
+  const { tasks } = await client.listBotTasks(number ? { botId } : {});
+  const found = number ? tasks.find((task) => task.number === Number(number[1])) : undefined;
+  if (number && !found) {
+    throw {
+      code: "TASK_NOT_FOUND",
+      message: `Bot "${botId}" has no task #${number[1]}`,
+    } satisfies CommandError;
+  }
+  const task = found ?? tasks.find((candidate) => candidate.id === ref) ?? null;
+  return { id: task?.id ?? ref, task };
+}
+
 /** What a client says about a queue that cannot move (`BOT_QUEUE_BLOCKED` in the protocol). */
 function blockedNote(blocked: string): string {
   switch (blocked) {
@@ -168,15 +223,24 @@ function blockedNote(blocked: string): string {
 
 const OPEN = new Set(["queued", "running", "waiting_user"]);
 
+function visibleTo(caller: Caller, task: BotTask): boolean {
+  if (caller.botId !== null) return task.botId === caller.botId;
+  return task.createdBy.kind === "agent" && task.createdBy.agentId === caller.agentId;
+}
+
 export async function runTaskListCommand(
   options: CommandOptions,
   _command: Command,
 ): Promise<ListResult<TaskRow>> {
   const client = await connectTasks(options);
   try {
-    const { tasks, queues } = await asCommandError(() =>
+    const caller = await callerOf(client);
+    const { tasks: listed, queues } = await asCommandError(() =>
       client.listBotTasks({ botId: options.allBots ? undefined : botOf(options) }),
     );
+    // An agent sees what concerns it: a Main the tasks it gave, a Bot its own queue. The user sees
+    // everything.
+    const tasks = caller ? listed.filter((task) => visibleTo(caller, task)) : listed;
     const shown = options.all ? tasks : tasks.filter((task) => OPEN.has(task.status));
     for (const queue of queues) {
       if (queue.blocked !== null && shown.some((task) => task.botId === queue.botId)) {
@@ -280,12 +344,22 @@ export async function runTaskReplyCommand(
   try {
     // The answer to a waiting task is the user's own; no agent gives it, a Main included.
     if ((await callerAgentOf(client)) !== undefined) refusedForAgent("answer a waiting task");
-    const id = await resolveTask(client, ref, botOf(options));
+    const target = await findTask(client, ref, botOf(options));
+    // Say which question this answers, and send its id along: a question the Bot asked after you
+    // read this one is refused instead of getting your answer.
+    if (target.task?.status === "waiting_user") {
+      const asked = target.task.waitingReason
+        ? `parked: ${describeReason(target.task.waitingReason)}`
+        : (target.task.question ?? "");
+      process.stderr.write(`Answering #${target.task.number} (${target.task.botId}): ${asked}\n`);
+    }
+    const questionId = target.task?.questionId ?? undefined;
     const task = await asCommandError(() =>
       client.replyBotTask({
-        id,
+        id: target.id,
         // A fresh id per command; pass --reply-id to retry the same answer safely.
         replyId: options.replyId === undefined ? randomUUID() : String(options.replyId),
+        ...(questionId === undefined ? {} : { questionId }),
         text: text.join(" "),
       }),
     );

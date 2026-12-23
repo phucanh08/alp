@@ -39,6 +39,45 @@ describe("BotTaskService", () => {
   });
   afterEach(() => removeTempDirSync(alpHome));
 
+  it("at startup ends the tasks of a Bot with no profile, and tells the Main", async () => {
+    agents.set("devops", null);
+    await service.create({
+      botId: "devops",
+      title: "a",
+      createdBy: { kind: "agent", agentId: "m" },
+    });
+    await service.create({ botId: "default", title: "b", createdBy: user });
+    agents.delete("devops"); // the daemon stopped between the two steps of the removal
+    expect(await service.cancelTasksOfRemovedBots()).toEqual(["devops"]);
+    const tasks = await store.list();
+    expect(tasks.map((task) => `${task.title}:${task.status}`)).toEqual([
+      "a:cancelled",
+      "b:queued",
+    ]);
+    const [pending] = await store.pendingResults();
+    expect(pending?.resultDelivery).toMatchObject({ outcome: "bot_removed", state: "pending" });
+  });
+
+  it("does not end any task when the Bot profiles cannot be read", async () => {
+    await service.create({ botId: "default", title: "b", createdBy: user });
+    const broken = new BotTaskService({
+      store,
+      dispatcher: {
+        poke: () => undefined,
+        stopWork,
+        onBlockedChange: () => () => undefined,
+        blockedOf: async () => null,
+      },
+      runtime: { withdraw },
+      hasBot: async () => {
+        throw new Error("bots.json cannot be read");
+      },
+      logger,
+    });
+    expect(await broken.cancelTasksOfRemovedBots()).toEqual([]);
+    expect((await store.list())[0]?.status).toBe("queued");
+  });
+
   it("adds a task only for a Bot that exists", async () => {
     await expect(service.create({ botId: "ghost", title: "x", createdBy: user })).rejects.toThrow(
       /No Bot with id "ghost"/,

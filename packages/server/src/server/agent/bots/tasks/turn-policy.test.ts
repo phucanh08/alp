@@ -171,6 +171,28 @@ describe("turn policy: how a turn ends", () => {
     expect(foldTurnEvent(late, { kind: "started" }).turn).toBe("over");
   });
 
+  it("a chat turn that fails or is stopped after the task's own turn ended does not fail or park the task", () => {
+    const afterOwn = [
+      ...delivered,
+      { kind: "ended", outcome: COMPLETED, now: 0 } as TurnEvent,
+      { kind: "started" } as TurnEvent,
+    ];
+    const failed = fold([
+      ...afterOwn,
+      { kind: "ended", outcome: { kind: "failed", error: "chat blew up" }, now: 5 },
+    ]);
+    expect(decide(failed, 5, { blocked: true }).action).toEqual({ kind: "wait" });
+    const stopped = fold([
+      ...afterOwn,
+      { kind: "stopped", now: 5 },
+      { kind: "ended", outcome: CANCELED, now: 6 },
+    ]);
+    expect(stopped.parkStopAt).toBeNull();
+    expect(decide(stopped, 6, { blocked: true }).action).toEqual({ kind: "wait" });
+    // Nothing runs afterwards: the idle rule still applies to the task.
+    expect(decide(failed, 100_000, { blocked: false }).action.kind).toBe("recheck");
+  });
+
   it("a chat turn before the task message is dispatched says nothing about the task", () => {
     const chat = fold([
       { kind: "started" },
