@@ -11,7 +11,7 @@ import {
   parseTaskMessageId,
   taskMessageId,
 } from "./messages.js";
-import type { BotTaskStore, StoredBotTask } from "./store.js";
+import type { BotTaskCanceller, BotTaskStore, StoredBotTask } from "./store.js";
 import {
   decideTurn,
   foldTurnEvent,
@@ -169,6 +169,8 @@ export class BotTaskDispatcher {
    * `no_agent` when nothing has tried.
    */
   async blockedOf(botId: string): Promise<string | null> {
+    // A Bot with nothing waiting is not held back by anything.
+    if (!(await this.options.store.botsWithOpenWork()).includes(botId)) return null;
     const agentId = await this.options.runtime.findAgent(botId);
     if (agentId === null) return this.reasonWithoutAgent(botId);
     return this.activeTurnHold(botId)?.reason ?? null;
@@ -239,7 +241,7 @@ export class BotTaskDispatcher {
    * ended its turn and waits for workers it started for the task is told, once, to stop them: the
    * workers do not stop by themselves. Nothing is sent when there is nothing to stop.
    */
-  async stopWork(task: StoredBotTask): Promise<void> {
+  async stopWork(task: StoredBotTask, by: BotTaskCanceller = { kind: "user" }): Promise<void> {
     const run = task.run;
     if (task.status !== "running" || !run) return;
     const agentId = run.agentId;
@@ -273,7 +275,7 @@ export class BotTaskDispatcher {
           messageId: cancelMessageId(task),
           taskId: task.id,
           title: `#${task.number} ${task.title}`,
-          text: buildCancelMessage(task),
+          text: buildCancelMessage(task, by),
         });
       } catch (error) {
         this.options.logger.warn(
@@ -325,6 +327,10 @@ export class BotTaskDispatcher {
       ...running.map((task) => task.botId),
       ...(await this.options.store.botsWithOpenWork()),
     ]);
+    // A Bot that had a reason and has no work left: tell the clients it is free.
+    for (const [botId, blocked] of this.lastBlocked) {
+      if (blocked !== null && !bots.has(botId)) this.noteBlocked(botId, null);
+    }
     for (const botId of bots) {
       try {
         await this.reconcileBot(

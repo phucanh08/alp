@@ -131,6 +131,7 @@ describe("a Bot task through the real agent message queue", () => {
     removeTempDirSync(receiptsDir);
   });
 
+  const dispatchedIds = () => dispatched.map((entry) => entry.ids);
   const add = (title: string) =>
     store.create({ botId: "default", title, createdBy: { kind: "user" } });
 
@@ -166,8 +167,9 @@ describe("a Bot task through the real agent message queue", () => {
     await openDaemon();
     await dispatcher.start();
     await advance(3000);
-    expect(dispatched.map((entry) => entry.ids)).toEqual([["bot-task:t1:1"]]);
-    expect((await delivery.list("agent-1")).items).toEqual([]);
+    // The queue dispatches on its own clock: wait for it instead of reading right after the advance.
+    await vi.waitFor(() => expect(dispatchedIds()).toEqual([["bot-task:t1:1"]]));
+    await vi.waitFor(async () => expect((await delivery.list("agent-1")).items).toEqual([]));
     expect((await store.getStored("t1"))?.attempts).toBe(1);
   });
 

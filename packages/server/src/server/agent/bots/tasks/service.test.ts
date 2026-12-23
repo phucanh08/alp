@@ -90,7 +90,9 @@ describe("BotTaskService", () => {
       statusWhenStopped = (await store.get(one.id))?.status;
     });
     await service.cancel(one.id);
-    expect(stopWork).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }));
+    expect(stopWork).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), {
+      kind: "user",
+    });
     expect(statusWhenStopped).toBe("running");
     expect((await store.get(one.id))?.status).toBe("cancelled");
   });

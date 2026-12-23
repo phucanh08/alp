@@ -57,7 +57,10 @@ describe("BotDelegation", () => {
     projectRoot: root ?? project,
   });
 
+  let blockedNow: string | null;
+
   beforeEach(() => {
+    blockedNow = null;
     alpHome = createTempDirSync("bot-delegation-", { cleanup: "manual" });
     mkdirSync(join(alpHome, "project"));
     mkdirSync(join(alpHome, "elsewhere"));
@@ -67,7 +70,7 @@ describe("BotDelegation", () => {
     store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
     service = new BotTaskService({
       store,
-      dispatcher: { poke: () => undefined, stopWork },
+      dispatcher: { poke: () => undefined, stopWork, blockedOf: async () => blockedNow } as never,
       runtime: { findAgent: async () => "bot-agent", withdraw: async () => undefined },
       hasBot: async (id) => bots.some((candidate) => candidate.id === id),
       logger,
@@ -209,6 +212,22 @@ describe("BotDelegation", () => {
     expect(waiting).toMatchObject({ status: "waiting_user", question: "Which region?" });
     expect(JSON.stringify(waiting)).not.toContain("private");
     expect((await delegation.given("main-2")).map((task) => task.title)).toEqual(["theirs"]);
+  });
+
+  it("shows the Main why its queued task waits, and nothing for a task that does not wait in the queue", async () => {
+    const mine = await delegation.give("main-1", { botId: "default", title: "mine" });
+    expect((await delegation.given("main-1"))[0]).toMatchObject({ blocked: null });
+    blockedNow = "provider_not_ready";
+    expect((await delegation.given("main-1"))[0]).toMatchObject({
+      id: mine.id,
+      status: "queued",
+      blocked: "provider_not_ready",
+    });
+    await store.claimNext("default", "bot-agent");
+    expect((await delegation.given("main-1")).find((task) => task.id === mine.id)).toMatchObject({
+      status: "running",
+      blocked: null,
+    });
   });
 
   it("cancels its own task, stops a Bot that works on it, and says nothing back to itself", async () => {
