@@ -1751,6 +1751,10 @@ export const vi: TranslationResources = {
     daemon: {
       title: "Daemon",
       lifecycle: {
+        startFailed: "Không thể bật daemon",
+        starting: "Đang bật…",
+        start: "Bật daemon",
+        stopped: "Daemon tích hợp đang dừng",
         owned: "Được khởi chạy bởi phiên Desktop này",
         attached: "Đã gắn vào một daemon có sẵn",
         ownedMessage: "Daemon này được khởi chạy bởi phiên Desktop này.",
@@ -1775,6 +1779,8 @@ export const vi: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Tạm dừng quản lý daemon tự động? Daemon đang không chạy, và Alp sẽ không bật nó cho đến khi bạn bật lại mục này.",
         title: "Quản lý daemon tích hợp",
         hint: "Cho phép Alp khởi động và dừng daemon tích hợp",
         pauseTitle: "Tạm dừng daemon tích hợp",

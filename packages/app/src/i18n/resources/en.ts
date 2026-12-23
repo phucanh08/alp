@@ -1752,6 +1752,10 @@ export const en = {
     daemon: {
       title: "Daemon",
       lifecycle: {
+        startFailed: "Unable to start daemon",
+        starting: "Starting…",
+        start: "Start daemon",
+        stopped: "The built-in daemon is not running",
         owned: "Launched by this Desktop session",
         attached: "Attached to an existing daemon",
         ownedMessage: "This daemon was launched by this Desktop session.",
@@ -1776,6 +1780,8 @@ export const en = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Pause automatic daemon management? The daemon is not running, and Alp will not start it until you turn this back on.",
         title: "Manage built-in daemon",
         hint: "Let Alp start and stop the built-in daemon",
         pauseTitle: "Pause built-in daemon",

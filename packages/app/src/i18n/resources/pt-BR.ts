@@ -1777,6 +1777,8 @@ export const ptBR: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Pausar o gerenciamento automático do daemon? O daemon não está em execução, e o Alp não vai iniciá-lo até você reativar esta opção.",
         title: "Gerenciar daemon integrado",
         hint: "Permitir que o Alp inicie e pare o daemon integrado",
         pauseTitle: "Pausar daemon integrado",

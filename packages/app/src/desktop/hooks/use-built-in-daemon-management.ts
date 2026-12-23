@@ -18,7 +18,7 @@ import {
 import { useDesktopIpcErrorReporter } from "@/desktop/hooks/desktop-ipc-error";
 import type { DesktopSettings } from "@/desktop/settings/desktop-settings";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
-import { upsertDesktopDaemonConnection } from "@/runtime/daemon-start-service";
+import { connectStartedDesktopDaemon } from "@/runtime/daemon-start-service";
 import { confirmDialog } from "@/utils/confirm-dialog";
 
 type DesktopDaemonSettings = DesktopSettings["daemon"];
@@ -35,6 +35,30 @@ interface UseBuiltInDaemonManagementResult {
   isUpdating: boolean;
   toggle: () => void;
   enable: () => Promise<DaemonManagementToggleResult | null>;
+}
+
+/** What turning management off does depends on whether the daemon runs and who launched it. */
+export function pauseConfirmCopy(
+  daemonStatus: DesktopDaemonStatus | null,
+  t: (key: string) => string,
+): { message: string; confirmLabel: string } {
+  const isRunning = daemonStatus?.status === "running" || daemonStatus?.status === "starting";
+  if (!isRunning) {
+    return {
+      message: t("desktop.daemon.management.pauseStoppedMessage"),
+      confirmLabel: t("desktop.daemon.lifecycle.pause"),
+    };
+  }
+  if (daemonStatus?.ownedByDesktop) {
+    return {
+      message: t("desktop.daemon.management.pauseMessage"),
+      confirmLabel: t("desktop.daemon.management.pauseAndStop"),
+    };
+  }
+  return {
+    message: t("desktop.daemon.lifecycle.pauseAttached"),
+    confirmLabel: t("desktop.daemon.lifecycle.pause"),
+  };
 }
 
 export function useBuiltInDaemonManagement(
@@ -58,16 +82,7 @@ export function useBuiltInDaemonManagement(
           confirm: () =>
             confirmDialog({
               title: t("desktop.daemon.management.pauseTitle"),
-              message: t(
-                daemonStatus?.ownedByDesktop
-                  ? "desktop.daemon.management.pauseMessage"
-                  : "desktop.daemon.lifecycle.pauseAttached",
-              ),
-              confirmLabel: t(
-                daemonStatus?.ownedByDesktop
-                  ? "desktop.daemon.management.pauseAndStop"
-                  : "desktop.daemon.lifecycle.pause",
-              ),
+              ...pauseConfirmCopy(daemonStatus, t),
               cancelLabel: t("common.actions.cancel"),
               destructive: true,
             }),
@@ -76,7 +91,7 @@ export function useBuiltInDaemonManagement(
           stopDaemon: () => stopDesktopDaemon("settings"),
         });
         if (result.kind === "enabled") {
-          const upsertResult = await upsertDesktopDaemonConnection(
+          const upsertResult = await connectStartedDesktopDaemon(
             getHostRuntimeStore(),
             result.newStatus,
           );

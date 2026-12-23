@@ -1772,6 +1772,10 @@ export const fr: TranslationResources = {
     },
     daemon: {
       lifecycle: {
+        startFailed: "Impossible de démarrer le daemon",
+        starting: "Démarrage…",
+        start: "Démarrer le daemon",
+        stopped: "Le daemon intégré n’est pas en cours d’exécution",
         owned: "Lancé par cette session de l’application de bureau",
         attached: "Rattaché à un daemon existant",
         ownedMessage: "Ce daemon a été lancé par cette session de l’application de bureau.",
@@ -1799,6 +1803,8 @@ export const fr: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Suspendre la gestion automatique du daemon ? Le daemon n’est pas en cours d’exécution et Alp ne le démarrera pas tant que vous ne réactiverez pas cette option.",
         title: "Gérer le daemon intégré",
         hint: "Laisser Alp démarrer et arrêter le daemon intégré",
         pauseTitle: "Suspendre le daemon intégré",

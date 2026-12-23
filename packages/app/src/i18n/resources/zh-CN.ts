@@ -1727,6 +1727,10 @@ export const zhCN: TranslationResources = {
     },
     daemon: {
       lifecycle: {
+        startFailed: "无法启动守护进程",
+        starting: "正在启动…",
+        start: "启动守护进程",
+        stopped: "内置守护进程未运行",
         owned: "由当前桌面会话启动",
         attached: "已连接到现有守护进程",
         ownedMessage: "此守护进程由当前桌面会话启动。",
@@ -1752,6 +1756,8 @@ export const zhCN: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "暂停自动管理守护进程？守护进程未运行，在你重新打开此选项前 Alp 不会启动它。",
         title: "管理内置守护进程",
         hint: "让 Alp 启动和停止内置守护进程",
         pauseTitle: "暂停内置守护进程",

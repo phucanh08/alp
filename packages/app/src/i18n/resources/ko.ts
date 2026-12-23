@@ -1748,6 +1748,10 @@ export const ko: TranslationResources = {
     },
     daemon: {
       lifecycle: {
+        startFailed: "데몬을 시작할 수 없습니다",
+        starting: "시작하는 중…",
+        start: "데몬 시작",
+        stopped: "내장 데몬이 실행 중이 아닙니다",
         owned: "이 데스크톱 세션에서 시작됨",
         attached: "기존 데몬에 연결됨",
         ownedMessage: "이 데몬은 현재 데스크톱 세션에서 시작되었습니다.",
@@ -1773,6 +1777,8 @@ export const ko: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "데몬 자동 관리를 일시 중지할까요? 데몬은 실행 중이 아니며, 이 설정을 다시 켤 때까지 Alp가 시작하지 않습니다.",
         title: "내장 데몬 관리",
         hint: "Alp가 내장 데몬을 시작하고 중지하도록 허용합니다",
         pauseTitle: "내장 데몬 일시 중지",

@@ -1765,6 +1765,8 @@ export const ja: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "デーモンの自動管理を一時停止しますか？ デーモンは停止しており、この設定を再びオンにするまで Alp は起動しません。",
         title: "組み込みデーモンを管理",
         hint: "Alpが組み込みデーモンを起動・停止できるようにする",
         pauseTitle: "組み込みデーモンを一時停止",

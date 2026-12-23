@@ -1786,6 +1786,8 @@ export const es: TranslationResources = {
         pid: "PID{{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "¿Pausar la gestión automática del daemon? El daemon no está en ejecución y Alp no lo iniciará hasta que vuelvas a activar esta opción.",
         title: "Administrar demonio incorporado",
         hint: "Deje queAlpinicie y detenga el demonio incorporado",
         pauseTitle: "Pausar el demonio incorporado",
