@@ -3107,6 +3107,8 @@ export const ko: TranslationResources = {
         deleteAction: "{{label}} 삭제",
         deleteTitle: "{{label}}을(를) 삭제할까요?",
         deleteMessage: "{{size}}가 확보됩니다. 나중에 다시 다운로드할 수 있습니다.",
+        keepSelected: "선택됨. 삭제하려면 다른 모델을 선택하세요.",
+        keepSelectedElsewhere: "{{site}}에 선택됨. 삭제하려면 그곳에서 다른 모델을 선택하세요.",
         languages: "{{label}} 지원 언어",
         moreLanguages: "{{languages}} 외 {{count}}개",
       },

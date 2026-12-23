@@ -3047,6 +3047,8 @@ export const zhCN: TranslationResources = {
         deleteAction: "删除 {{label}}",
         deleteTitle: "删除 {{label}}？",
         deleteMessage: "这将释放 {{size}}。之后可以重新下载。",
+        keepSelected: "已选中。请先选择其他模型再删除。",
+        keepSelectedElsewhere: "已被 {{site}} 选中。请先在那里选择其他模型再删除。",
         languages: "{{label}} 支持的语言",
         moreLanguages: "{{languages}} 等另外 {{count}} 种",
       },

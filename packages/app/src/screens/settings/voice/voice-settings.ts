@@ -205,6 +205,55 @@ export function getLocalModelState(model: LocalSpeechModel): LocalModelState {
   }
 }
 
+/**
+ * The local model each site uses: its saved model, or the default of its kind. Sites on another
+ * provider select none.
+ */
+export function selectedLocalModels(input: {
+  features: SpeechSettings;
+  localModels: readonly LocalSpeechModel[];
+}): Partial<Record<SpeechSiteId, string>> {
+  const selected: Partial<Record<SpeechSiteId, string>> = {};
+  for (const siteId of Object.keys(SPEECH_SITE_KIND) as SpeechSiteId[]) {
+    const site = getSpeechSite(input.features, siteId);
+    if (site.provider !== "local") continue;
+    const model = resolveLocalModel({
+      kind: SPEECH_SITE_KIND[siteId],
+      model: site.model,
+      localModels: input.localModels,
+    });
+    if (model) selected[siteId] = model.id;
+  }
+  return selected;
+}
+
+/**
+ * Why an installed model keeps its files. A model an enabled feature uses, or one a site selects,
+ * cannot be deleted: deleting a selected model would leave the selection naming a model that is
+ * gone, so the user chooses another model first.
+ */
+export type LocalModelDeleteBlock =
+  | { kind: "none" }
+  | { kind: "in-use" }
+  | { kind: "selected-here" }
+  | { kind: "selected-elsewhere"; siteId: SpeechSiteId };
+
+export function getLocalModelDeleteBlock(input: {
+  model: LocalSpeechModel;
+  selectedHere: boolean;
+  siteId: SpeechSiteId;
+  selected: Partial<Record<SpeechSiteId, string>>;
+}): LocalModelDeleteBlock {
+  if (input.model.inUse) return { kind: "in-use" };
+  if (input.selectedHere) return { kind: "selected-here" };
+  for (const [siteId, modelId] of Object.entries(input.selected) as [SpeechSiteId, string][]) {
+    if (siteId !== input.siteId && modelId === input.model.id) {
+      return { kind: "selected-elsewhere", siteId };
+    }
+  }
+  return { kind: "none" };
+}
+
 export function isLocalModelBusy(model: LocalSpeechModel): boolean {
   return model.status === "downloading" || model.status === "extracting";
 }

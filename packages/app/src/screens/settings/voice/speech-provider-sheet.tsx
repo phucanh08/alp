@@ -49,8 +49,11 @@ import {
   buildOpenAiVoiceOptions,
   formatLanguages,
   formatModelSize,
+  getLocalModelDeleteBlock,
   getLocalModelState,
   resolveLocalModel,
+  type LocalModelDeleteBlock,
+  type SpeechSiteId,
   type LocalModelState,
   type SpeechProvider,
 } from "./voice-settings";
@@ -60,6 +63,8 @@ const ThemedCheck = withUnistyles(Check);
 export interface SpeechProviderSheetProps extends SpeechProviderFormSnapshot {
   title: string;
   localModels: LocalSpeechModels;
+  /** The local model every site selects, so a selected model is never deleted. */
+  selectedModels: Partial<Record<SpeechSiteId, string>>;
   visible: boolean;
   onClose: () => void;
   onDismiss: () => void;
@@ -84,6 +89,7 @@ export function SpeechProviderSheet({
   site,
   envOverrides,
   localModels,
+  selectedModels,
   visible,
   onClose,
   onDismiss,
@@ -150,7 +156,13 @@ export function SpeechProviderSheet({
               <LanguageField state={state} model={model} />
             </SettingsCard>
           ) : null}
-          <LocalModelList state={state} model={model} localModels={localModels} />
+          <LocalModelList
+            state={state}
+            model={model}
+            localModels={localModels}
+            siteId={siteId}
+            selectedModels={selectedModels}
+          />
         </>
       ) : (
         <OpenAiFields state={state} model={model} />
@@ -291,7 +303,13 @@ function LocalModelList({
   state,
   model,
   localModels,
-}: FormProps & { localModels: LocalSpeechModels }) {
+  siteId,
+  selectedModels,
+}: FormProps & {
+  localModels: LocalSpeechModels;
+  siteId: SpeechSiteId;
+  selectedModels: Partial<Record<SpeechSiteId, string>>;
+}) {
   const { t } = useTranslation();
   const { models, isLoading, error, refresh, download, remove } = localModels;
   const kindModels = useMemo(
@@ -330,6 +348,12 @@ function LocalModelList({
           key={entry.id}
           model={entry}
           selected={entry.id === selectedId}
+          deleteBlock={getLocalModelDeleteBlock({
+            model: entry,
+            selectedHere: entry.id === selectedId,
+            siteId,
+            selected: selectedModels,
+          })}
           selectionLocked={source.readOnly}
           hint={entry.id === selectedId ? setByHint(t, source) : undefined}
           onSelect={model.setLocalModel}
@@ -339,6 +363,29 @@ function LocalModelList({
       ))}
     </SettingsCard>
   );
+}
+
+const SITE_LABEL_KEYS = {
+  "dictation.stt": "settings.voice.sites.dictationStt",
+  "voiceMode.stt": "settings.voice.sites.voiceModeStt",
+  "voiceMode.tts": "settings.voice.sites.voiceModeTts",
+} as const satisfies Record<SpeechSiteId, string>;
+
+function DeleteBlockHint({ block }: { block: LocalModelDeleteBlock }) {
+  const { t } = useTranslation();
+  if (block.kind === "selected-here") {
+    return <Text style={styles.metaText}>{t("settings.voice.models.keepSelected")}</Text>;
+  }
+  if (block.kind === "selected-elsewhere") {
+    return (
+      <Text style={styles.metaText}>
+        {t("settings.voice.models.keepSelectedElsewhere", {
+          site: t(SITE_LABEL_KEYS[block.siteId]),
+        })}
+      </Text>
+    );
+  }
+  return null;
 }
 
 function progressLabel(
@@ -355,6 +402,7 @@ type HoverState = PressableStateCallbackType & { hovered?: boolean };
 function LocalModelRow({
   model,
   selected,
+  deleteBlock,
   selectionLocked,
   hint,
   onSelect,
@@ -363,6 +411,7 @@ function LocalModelRow({
 }: {
   model: LocalSpeechModel;
   selected: boolean;
+  deleteBlock: LocalModelDeleteBlock;
   selectionLocked: boolean;
   /** Why the selection is fixed, shown on the selected row. */
   hint: string | undefined;
@@ -428,9 +477,11 @@ function LocalModelRow({
           />
         ) : null}
         {hint ? <Text style={styles.metaText}>{hint}</Text> : null}
+        {state.kind === "installed" ? <DeleteBlockHint block={deleteBlock} /> : null}
       </View>
     ),
     [
+      deleteBlock,
       hint,
       languages,
       model.description,
@@ -464,17 +515,18 @@ function LocalModelRow({
       </View>
     );
   } else if (state.kind === "installed") {
-    control = model.inUse ? null : (
-      <Button
-        variant="ghost"
-        leftIcon={Trash2}
-        onPress={remove}
-        accessibilityLabel={t("settings.voice.models.deleteAction", { label: model.label })}
-        testID={`voice-model-delete-${model.id}`}
-      >
-        {compact ? null : t("settings.voice.models.delete")}
-      </Button>
-    );
+    control =
+      deleteBlock.kind !== "none" ? null : (
+        <Button
+          variant="ghost"
+          leftIcon={Trash2}
+          onPress={remove}
+          accessibilityLabel={t("settings.voice.models.deleteAction", { label: model.label })}
+          testID={`voice-model-delete-${model.id}`}
+        >
+          {compact ? null : t("settings.voice.models.delete")}
+        </Button>
+      );
   } else {
     control = (
       <Button

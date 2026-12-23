@@ -3153,6 +3153,9 @@ export const fr: TranslationResources = {
         deleteAction: "Supprimer {{label}}",
         deleteTitle: "Supprimer {{label}} ?",
         deleteMessage: "Cela libère {{size}}. Vous pourrez le retélécharger plus tard.",
+        keepSelected: "Sélectionné. Choisissez un autre modèle pour le supprimer.",
+        keepSelectedElsewhere:
+          "Sélectionné pour {{site}}. Choisissez-y un autre modèle pour le supprimer.",
         languages: "Langues de {{label}}",
         moreLanguages: "{{languages}} et {{count}} autres",
       },

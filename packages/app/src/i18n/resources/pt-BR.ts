@@ -3074,6 +3074,8 @@ export const ptBR: TranslationResources = {
         deleteAction: "Excluir {{label}}",
         deleteTitle: "Excluir {{label}}?",
         deleteMessage: "Isso libera {{size}}. Você pode baixá-lo de novo depois.",
+        keepSelected: "Selecionado. Escolha outro modelo para excluí-lo.",
+        keepSelectedElsewhere: "Selecionado para {{site}}. Escolha outro modelo lá para excluí-lo.",
         languages: "Idiomas do {{label}}",
         moreLanguages: "{{languages}} e mais {{count}}",
       },

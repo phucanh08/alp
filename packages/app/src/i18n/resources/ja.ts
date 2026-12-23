@@ -3059,6 +3059,9 @@ export const ja: TranslationResources = {
         deleteAction: "{{label}} を削除",
         deleteTitle: "{{label}} を削除しますか？",
         deleteMessage: "{{size}} が解放されます。後で再ダウンロードできます。",
+        keepSelected: "選択中です。削除するには別のモデルを選んでください。",
+        keepSelectedElsewhere:
+          "{{site}} で選択中です。削除するにはそちらで別のモデルを選んでください。",
         languages: "{{label}} の対応言語",
         moreLanguages: "{{languages}} ほか {{count}} 言語",
       },

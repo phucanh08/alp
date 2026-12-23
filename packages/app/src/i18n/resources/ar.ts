@@ -3092,6 +3092,8 @@ export const ar: TranslationResources = {
         deleteAction: "حذف {{label}}",
         deleteTitle: "حذف {{label}}؟",
         deleteMessage: "سيؤدي هذا إلى تحرير {{size}}. يمكنك تنزيله مرة أخرى لاحقًا.",
+        keepSelected: "محدَّد. اختر نموذجًا آخر لحذفه.",
+        keepSelectedElsewhere: "محدَّد لـ {{site}}. اختر نموذجًا آخر هناك لحذفه.",
         languages: "لغات {{label}}",
         moreLanguages: "{{languages}} و{{count}} أخرى",
       },

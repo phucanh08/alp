@@ -28,6 +28,7 @@ import { useLocalSpeechModels } from "./use-local-speech-models";
 import {
   getSpeechSite,
   resolveLocalModel,
+  selectedLocalModels,
   summarizeSpeechSite,
   type SpeechSiteId,
   type SpeechSiteSummary,
@@ -184,6 +185,7 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
           site={sheetSite}
           envOverrides={envOverrides}
           localModels={localModels}
+          selectedModels={selectedLocalModels({ features, localModels: localModels.models })}
           visible={sheet.visible}
           onClose={closeSheet}
           onDismiss={dismissSheet}

@@ -3097,6 +3097,9 @@ export const vi: TranslationResources = {
         deleteAction: "Xóa {{label}}",
         deleteTitle: "Xóa {{label}}?",
         deleteMessage: "Thao tác này giải phóng {{size}}. Bạn có thể tải lại sau.",
+        keepSelected: "Đang được chọn. Chọn mô hình khác để xóa mô hình này.",
+        keepSelectedElsewhere:
+          "Đang được chọn cho {{site}}. Chọn mô hình khác ở đó để xóa mô hình này.",
         languages: "Ngôn ngữ của {{label}}",
         moreLanguages: "{{languages}} và {{count}} ngôn ngữ khác",
       },

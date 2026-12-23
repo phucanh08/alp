@@ -3189,6 +3189,8 @@ export const en = {
         deleteAction: "Delete {{label}}",
         deleteTitle: "Delete {{label}}?",
         deleteMessage: "This frees {{size}}. You can download it again later.",
+        keepSelected: "Selected. Choose another model to delete it.",
+        keepSelectedElsewhere: "Selected for {{site}}. Choose another model there to delete it.",
         languages: "{{label}} languages",
         moreLanguages: "{{languages}} and {{count}} more",
       },

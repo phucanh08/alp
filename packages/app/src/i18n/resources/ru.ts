@@ -3127,6 +3127,9 @@ export const ru: TranslationResources = {
         deleteAction: "Удалить {{label}}",
         deleteTitle: "Удалить {{label}}?",
         deleteMessage: "Освободится {{size}}. Позже её можно скачать снова.",
+        keepSelected: "Выбрана. Чтобы удалить её, выберите другую модель.",
+        keepSelectedElsewhere:
+          "Выбрана для «{{site}}». Чтобы удалить её, выберите там другую модель.",
         languages: "Языки {{label}}",
         moreLanguages: "{{languages}} и ещё {{count}}",
       },
