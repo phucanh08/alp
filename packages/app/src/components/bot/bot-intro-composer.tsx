@@ -26,6 +26,7 @@ import { useHostFeatureAvailability } from "@/runtime/host-features";
 import {
   choiceOfProfile,
   choiceToSave,
+  withDefaultModel,
   saveBotChoice,
   type BotChoice,
   type BotChoiceClient,
@@ -96,8 +97,10 @@ function choiceOfForm(state: {
  * opens on without a pick (the app's old rule and the daemon's). It is taken once, so a provider
  * that becomes ready later does not move the form under a pick the user made.
  */
-function useReadyProviderOnce(serverId: string, cwd: string, wanted: boolean): string | null {
-  const { entries } = useProvidersSnapshot(serverId, { cwd });
+function useReadyProviderOnce(
+  entries: ReturnType<typeof useProvidersSnapshot>["entries"],
+  wanted: boolean,
+): string | null {
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
     if (picked || !wanted || !entries) return;
@@ -105,6 +108,35 @@ function useReadyProviderOnce(serverId: string, cwd: string, wanted: boolean): s
     if (ready) setPicked(ready);
   }, [entries, picked, wanted]);
   return picked;
+}
+
+interface OpeningValues {
+  provider: string;
+  model?: string | null;
+  thinkingOptionId?: string | null;
+}
+
+/**
+ * The values with the provider's default model when they name a provider and no model (see
+ * `withDefaultModel`), taken once the catalog has it and kept: a catalog that refreshes must not
+ * reopen the form under a pick the user made.
+ */
+function useWithDefaultModelOnce(
+  values: OpeningValues | undefined,
+  entries: ReturnType<typeof useProvidersSnapshot>["entries"],
+): OpeningValues | undefined {
+  const [filled, setFilled] = useState<{ provider: string; model: string } | null>(null);
+  const provider = values?.provider;
+  const hasModel = Boolean(values?.model);
+  useEffect(() => {
+    if (!provider || hasModel || filled?.provider === provider) return;
+    const withModel = withDefaultModel<OpeningValues>({ provider }, entries);
+    if (withModel?.model) setFilled({ provider, model: withModel.model });
+  }, [entries, filled?.provider, hasModel, provider]);
+  return useMemo(() => {
+    if (!values || values.model) return values;
+    return filled?.provider === values.provider ? { ...values, model: filled.model } : values;
+  }, [filled, values]);
 }
 
 function IntroComposerBody({
@@ -125,8 +157,10 @@ function IntroComposerBody({
   const canSave = useHostFeatureAvailability(serverId, "bots") === true;
   const savedChoice = choiceOfProfile(profile);
   const tracker = useSaveTracker();
-  const readyProvider = useReadyProviderOnce(serverId, cwd, savedChoice === null);
-  const initialValues = useFormInitialValues(savedChoice, tracker, readyProvider);
+  const { entries } = useProvidersSnapshot(serverId, { cwd });
+  const readyProvider = useReadyProviderOnce(entries, savedChoice === null);
+  const opening = useFormInitialValues(savedChoice, tracker, readyProvider);
+  const initialValues = useWithDefaultModelOnce(opening, entries);
   const draftKey = useMemo(() => introDraftKey(botId), [botId]);
   const draft = useAgentInputDraft({
     draftKey,

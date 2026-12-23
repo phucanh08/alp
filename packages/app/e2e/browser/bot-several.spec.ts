@@ -468,6 +468,46 @@ test.describe("The first message has the chat's controls", () => {
     });
   });
 
+  test("a Bot with no model saved shows the default model's thinking level from the start, and saves nothing for it", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const bot = await client.createBot({ name: "Fresh", icon: "🌱", provider: "mock" });
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, bot.id)).click();
+    const intro = page.getByTestId("bot-intro-composer");
+    await expect(
+      intro.getByTestId("combined-model-selector").filter({ visible: true }),
+    ).toContainText("Five minute stream", { timeout: 30_000 });
+    // The level control belongs to the model: it is there without picking the model again.
+    await expect(
+      intro.getByTestId("agent-thinking-selector").filter({ visible: true }),
+    ).toBeVisible();
+    // Nothing the user did not touch is saved.
+    await page.waitForTimeout(1000);
+    expect(await savedChoice(client, bot.id)).toEqual({
+      provider: "mock",
+      model: null,
+      thinkingOptionId: null,
+    });
+
+    // After the first message and /clear the box opens the same way.
+    await sendFirstMessage(page, "hello fresh");
+    await page.getByRole("textbox").last().fill("/clear");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("bot-chat")).toHaveCount(0, { timeout: 30_000 });
+    await expect(
+      intro.getByTestId("agent-thinking-selector").filter({ visible: true }),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await savedChoice(client, bot.id)).toMatchObject({
+      model: null,
+      thinkingOptionId: null,
+    });
+  });
+
   test("a Bot with no model saved keeps the level changed in its chat, with no error, and after /clear", async ({
     page,
     e2eWorkerClient,

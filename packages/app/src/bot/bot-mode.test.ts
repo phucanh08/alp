@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AgentModelDefinition, AgentProvider } from "@alp/protocol/agent-types";
+import type {
+  AgentModelDefinition,
+  AgentProvider,
+  ProviderSnapshotEntry,
+} from "@alp/protocol/agent-types";
 import type { AgentProviderDefinition } from "@alp/protocol/provider-manifest";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import { sanitizeBotPreferences } from "@/create-agent-preferences/bot-scope";
@@ -9,6 +13,7 @@ import {
   INITIAL_USER_MODIFIED,
   type AgentFormReducerState,
 } from "@/provider-selection/resolve-agent-form";
+import { withDefaultModel } from "./bot-choice";
 import { startBotAgent, type BotAgentClient } from "./start-bot-agent";
 
 const claude = {
@@ -109,5 +114,65 @@ describe("a Claude Bot's mode in the first message's form", () => {
     });
     expect(remembered.providerPreferences?.claude).toEqual({ mode: "acceptEdits" });
     expect(open().form.modeId).toBe("acceptEdits");
+  });
+});
+
+describe("a Bot with no model saved opens on its provider's default model", () => {
+  const opus = {
+    provider: "claude",
+    id: "opus",
+    label: "Opus 5.6",
+    isDefault: true,
+    thinkingOptions: [
+      { id: "low", label: "Low" },
+      { id: "high", label: "High", isDefault: true },
+    ],
+    defaultThinkingOptionId: "high",
+  } as AgentModelDefinition;
+  const sonnet = { provider: "claude", id: "sonnet", label: "Sonnet" } as AgentModelDefinition;
+  const entries = [
+    { provider: "claude", status: "ready", enabled: true, models: [sonnet, opus] },
+  ] as unknown as ProviderSnapshotEntry[];
+
+  function formFor(initialValues: Parameters<typeof withDefaultModel>[0]) {
+    let state: AgentFormReducerState = {
+      form: { provider: null, modeId: "", model: "", thinkingOptionId: "", systemPrompt: "" },
+      userModified: INITIAL_USER_MODIFIED,
+      resolution: PENDING_AGENT_FORM_RESOLUTION,
+    };
+    state = resolveAgentForm(state, {
+      type: "INPUTS_CHANGED",
+      serverId: "host",
+      isVisible: true,
+      isCreateFlow: true,
+      isPreferencesLoading: false,
+      hasSnapshot: true,
+      initialValues: withDefaultModel(initialValues, entries),
+      preferences: sanitizeBotPreferences({}),
+      allowedProviderMap: new Map([["claude" as AgentProvider, claude]]),
+      providerModelsByProvider: new Map([["claude" as AgentProvider, [sonnet, opus]]]),
+    });
+    return state.form;
+  }
+
+  it("a profile with only a provider gets the default model, so its thinking options show", () => {
+    const form = formFor({ provider: "claude" });
+    expect(form.model).toBe("opus");
+    expect(opus.thinkingOptions?.length).toBeGreaterThan(0);
+  });
+
+  it("a profile with a provider and a model but no level keeps that model", () => {
+    expect(formFor({ provider: "claude", model: "sonnet", thinkingOptionId: null }).model).toBe(
+      "sonnet",
+    );
+    expect(formFor({ provider: "claude", model: "opus", thinkingOptionId: null }).model).toBe(
+      "opus",
+    );
+  });
+
+  it("changes nothing without a provider, or when the catalog has no model", () => {
+    expect(withDefaultModel(undefined, entries)).toBeUndefined();
+    expect(withDefaultModel({ provider: "codex" }, entries)).toEqual({ provider: "codex" });
+    expect(withDefaultModel({ provider: "claude" }, undefined)).toEqual({ provider: "claude" });
   });
 });

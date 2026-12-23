@@ -1,4 +1,7 @@
 import type { BotProfile } from "@alp/protocol/bots";
+import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
+import { filterSelectableModels } from "@/provider-selection/model-catalog";
+import { resolveDefaultModelId } from "@/provider-selection/resolve-agent-form";
 import { useBotListStore } from "@/stores/bot-list-store";
 
 /**
@@ -164,4 +167,20 @@ export function saveBotChoice(input: {
     run.catch(() => undefined),
   );
   return run;
+}
+
+/**
+ * The form's opening values with the provider's default model when they name a provider and no
+ * model. The form fills a model from remembered choices only, and a Bot has none, so it would open
+ * with no model selected: the picker would show the default, but the thinking level and the
+ * options that belong to a model would be missing until the user picked one. Nothing is saved by
+ * this; the profile keeps no model until the user touches a control.
+ */
+export function withDefaultModel<
+  T extends { provider: string; model?: string | null; thinkingOptionId?: string | null },
+>(values: T | undefined, entries: readonly ProviderSnapshotEntry[] | undefined): T | undefined {
+  if (!values || values.model) return values;
+  const entry = entries?.find((candidate) => candidate.provider === values.provider);
+  const id = resolveDefaultModelId(filterSelectableModels(entry?.models ?? null));
+  return id ? { ...values, model: id } : values;
 }
