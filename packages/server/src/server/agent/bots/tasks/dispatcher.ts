@@ -111,6 +111,28 @@ export const AUTH_FAILURE = new RegExp(
 );
 
 /**
+ * A cancelled task whose message the queue could not take back (it was `dispatching`: being handed
+ * to the provider, or waiting for the agent to load). The turn that message starts is cancelled
+ * work: it is interrupted the moment it starts, and the Bot's next task waits until it is over.
+ */
+interface DoomedMessage {
+  messageId: string;
+  task: StoredBotTask;
+  by: BotTaskCanceller;
+  /** The queue handed the message to the provider: the next turn that starts is its turn. */
+  armed: boolean;
+  /** The turn was interrupted; the Bot is free again once nothing runs. */
+  interrupted: boolean;
+  /** When it was marked, for a message that never starts a turn. */
+  since: number;
+}
+
+/** The delivery of a cancelled message that arrives before its turn is event-ordered this long. */
+const DOOM_ARM_MS = 5000;
+/** Handled cancelled messages remembered, so a late delivery callback does not arm another one. */
+const HANDLED_MAX = 200;
+
+/**
  * Why a Bot's queue is held back, and when it may try again: the last attempt to open its agent
  * did not work, or its agent's turn failed because the provider is not signed in.
  */
@@ -148,6 +170,10 @@ export class BotTaskDispatcher {
   private readonly opening = new Set<string>();
   private readonly openInFlight = new Map<string, Promise<void>>();
   private readonly blockedListeners = new Set<(botId: string) => void>();
+  /** By agent: the cancelled message whose turn must not be left to run. */
+  private readonly doomed = new Map<string, DoomedMessage>();
+  private readonly handledDoomed = new Set<string>();
+  private readonly interrupting = new Set<Promise<void>>();
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
 
@@ -226,6 +252,7 @@ export class BotTaskDispatcher {
   /** Resolves when no agent is being opened and the passes they started are done. */
   async settled(): Promise<void> {
     while (this.openInFlight.size > 0) await Promise.all(this.openInFlight.values());
+    while (this.interrupting.size > 0) await Promise.all(this.interrupting);
     await this.chain;
   }
 
@@ -282,8 +309,10 @@ export class BotTaskDispatcher {
     const agentId = run.agentId;
     const { runtime } = this.options;
     const seen = this.tracks.get(agentId);
-    // A message still in the queue is taken back by the caller; once a turn began on it (the
-    // delivery may not be recorded yet) the turn is the task's.
+    // A message still in the queue is taken back by the caller. If the queue cannot (it is being
+    // handed to the provider) the turn it starts is interrupted when it starts.
+    if (!run.delivered) this.doom(task, by, seen);
+    // Once a turn began on it (the delivery may not be recorded yet) the turn is the task's.
     if (!run.delivered && !seen?.started) return;
     const track = seen ?? restoredTurnTrack();
     // Once the task's own turn is over, what runs now is something else (the user's chat, a
@@ -294,6 +323,8 @@ export class BotTaskDispatcher {
       this.tracks.set(agentId, foldTurnEvent(track, { kind: "ownInterrupt" }));
       try {
         await runtime.interrupt(agentId);
+        // The turn that this message started is stopped: nothing is left to wait for.
+        this.doomed.delete(agentId);
       } catch (error) {
         const current = this.tracks.get(agentId);
         if (current) this.tracks.set(agentId, { ...current, own: false });
@@ -321,6 +352,127 @@ export class BotTaskDispatcher {
     }
   }
 
+  private doom(task: StoredBotTask, by: BotTaskCanceller, seen: TurnTrack | undefined): void {
+    const run = task.run;
+    if (!run || this.doomed.has(run.agentId)) return;
+    this.doomed.set(run.agentId, {
+      messageId: run.nudged ? nudgeMessageId(task) : taskMessageId(task),
+      task,
+      by,
+      armed: seen?.awaitingStart === true,
+      interrupted: false,
+      since: this.options.now(),
+    });
+  }
+
+  /** The queue gave the cancelled message back before the provider had it: nothing will run. */
+  messageTakenBack(agentId: string, messageId: string): void {
+    if (this.doomed.get(agentId)?.messageId !== messageId) return;
+    this.doomed.delete(agentId);
+    this.poke();
+  }
+
+  /** The queue hands a message to the provider now (before the turn it starts). */
+  private messageDispatched(agentId: string, messageId: string): void {
+    const doom = this.doomed.get(agentId);
+    if (doom?.messageId === messageId) doom.armed = true;
+    this.fold(agentId, { kind: "dispatched" });
+  }
+
+  /** The turn that a cancelled message started is stopped, then the Bot's queue is released. */
+  private interruptDoomed(agentId: string, doom: DoomedMessage): void {
+    if (doom.interrupted) return;
+    doom.interrupted = true;
+    this.handledDoomed.add(doom.messageId);
+    if (this.handledDoomed.size > HANDLED_MAX) {
+      const [oldest] = this.handledDoomed;
+      if (oldest !== undefined) this.handledDoomed.delete(oldest);
+    }
+    this.fold(agentId, { kind: "ownInterrupt" });
+    const work = (async () => {
+      try {
+        await this.options.runtime.interrupt(agentId);
+      } catch (error) {
+        this.options.logger.warn(
+          { err: error, taskId: doom.task.id },
+          "Could not stop a cancelled task's turn",
+        );
+        // Not stopped: the Bot is told, so it stops what it started.
+        await this.tellCancelled(doom.task, doom.by);
+      }
+    })().finally(() => {
+      this.interrupting.delete(work);
+      this.poke();
+    });
+    this.interrupting.add(work);
+  }
+
+  private async tellCancelled(task: StoredBotTask, by: BotTaskCanceller): Promise<void> {
+    try {
+      await this.options.runtime.send({
+        agentId: task.run?.agentId ?? "",
+        messageId: cancelMessageId(task),
+        taskId: task.id,
+        title: `#${task.number} ${task.title}`,
+        text: buildCancelMessage(task, by),
+      });
+    } catch (error) {
+      this.options.logger.warn(
+        { err: error, taskId: task.id },
+        "Could not tell a Bot about a cancel",
+      );
+    }
+  }
+
+  /**
+   * A message of a cancelled (or handed-over-again) attempt reached its agent: the turn it starts
+   * must not run. This is also how it is caught after a restart, which forgets what was marked.
+   */
+  private async orphanDelivered(agentId: string, messageId: string): Promise<void> {
+    const parsed = parseTaskMessageId(messageId);
+    if (!parsed || this.handledDoomed.has(messageId)) return;
+    const existing = this.doomed.get(agentId);
+    if (existing?.messageId === messageId) {
+      existing.armed = true;
+      if (this.options.runtime.isTurnRunning(agentId)) this.interruptDoomed(agentId, existing);
+      return;
+    }
+    const task = await this.options.store.getStored(parsed.taskId);
+    if (!task) return;
+    if (task.status !== "cancelled" && parsed.attempts >= task.attempts) return;
+    const doom: DoomedMessage = {
+      messageId,
+      task,
+      by: { kind: "user" },
+      armed: true,
+      interrupted: false,
+      since: this.options.now(),
+    };
+    this.doomed.set(agentId, doom);
+    if (this.options.runtime.isTurnRunning(agentId)) this.interruptDoomed(agentId, doom);
+    else this.wakeIn(`doom:${agentId}`, DOOM_ARM_MS);
+  }
+
+  /**
+   * Whether a cancelled message still keeps the Bot's next task back. It lets go when its turn was
+   * interrupted and nothing runs, or when nothing came of the message for the settle time.
+   */
+  private doomHolds(agentId: string): boolean {
+    const doom = this.doomed.get(agentId);
+    if (!doom) return false;
+    const { runtime } = this.options;
+    const idleFor = this.options.now() - doom.since;
+    const over = doom.interrupted
+      ? !runtime.isTurnRunning(agentId)
+      : !runtime.isBlocked(agentId) && idleFor >= (this.options.settleMs ?? DEFAULT_SETTLE_MS);
+    if (over) {
+      this.doomed.delete(agentId);
+      return false;
+    }
+    this.wakeIn(`doom:${agentId}`, RECHECK_MS);
+    return true;
+  }
+
   /**
    * The agent was told to Stop (the user's Stop, `cancel_agent`, or an archive, which stops the
    * turn first). A prompt that replaces the running turn, a reload or a rewind cancels the turn
@@ -332,6 +484,11 @@ export class BotTaskDispatcher {
 
   /** A turn started: an end seen before it belongs to an earlier turn. */
   turnStarted(agentId: string): void {
+    const doom = this.doomed.get(agentId);
+    if (doom?.armed && !doom.interrupted) {
+      this.interruptDoomed(agentId, doom);
+      return;
+    }
     this.fold(agentId, { kind: "started" });
   }
 
@@ -343,8 +500,10 @@ export class BotTaskDispatcher {
       attempts: parsed.attempts,
       nudge: parsed.nudge,
     });
-    // A callback for an attempt that is over says nothing about the task that runs now.
+    // A callback for an attempt that is over says nothing about the task that runs now, except
+    // that the turn its message started is cancelled work.
     if (accepted) this.fold(agentId, { kind: "delivered" });
+    else await this.orphanDelivered(agentId, messageId);
     this.poke();
   }
 
@@ -408,6 +567,8 @@ export class BotTaskDispatcher {
       return;
     }
     this.noteBlocked(botId, null);
+    // A cancelled task's turn is still to be stopped: the next task waits until it is over.
+    if (this.doomHolds(agentId)) return;
 
     const claimed = await this.options.store.claimNext(botId, agentId);
     if (claimed) {
@@ -703,7 +864,8 @@ export class BotTaskDispatcher {
         taskId: task.id,
         title: `#${task.number} ${task.title}`,
         text: nudge ? buildNudgeMessage(task) : buildTaskMessage(task),
-        beforeDispatch: () => this.fold(agentId, { kind: "dispatched" }),
+        beforeDispatch: () =>
+          this.messageDispatched(agentId, nudge ? nudgeMessageId(task) : taskMessageId(task)),
       });
       this.sent.add(key);
       if (result === "already_delivered") {

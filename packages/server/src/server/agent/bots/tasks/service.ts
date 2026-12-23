@@ -8,11 +8,15 @@ import {
   type BotTaskCanceller,
   type BotTaskReport,
   type BotTaskStore,
+  type StoredBotTask,
 } from "./store.js";
 
 export interface BotTaskServiceDependencies {
   store: BotTaskStore;
-  dispatcher: Pick<BotTaskDispatcher, "poke" | "stopWork" | "blockedOf" | "onBlockedChange">;
+  dispatcher: Pick<
+    BotTaskDispatcher,
+    "poke" | "stopWork" | "blockedOf" | "onBlockedChange" | "messageTakenBack"
+  >;
   runtime: {
     withdraw(agentId: string, messageId: string): Promise<unknown>;
   };
@@ -25,6 +29,10 @@ export interface BotTaskServiceDependencies {
   profilesSaved: () => Promise<boolean>;
   logger: Logger;
 }
+
+/** The message in flight for a running task: the task itself, or its one reminder. */
+const messageIdOf = (task: StoredBotTask): string =>
+  task.run?.nudged ? nudgeMessageId(task) : taskMessageId(task);
 
 /**
  * The rules around Bot tasks that need more than the store: the Bot must exist, the queue's state
@@ -128,13 +136,15 @@ export class BotTaskService {
     const sent = raced ? previous : before;
     let takenBack = false;
     if (sent?.status === "running" && sent.run && !sent.run.delivered) {
-      const messageId = sent.run.nudged ? nudgeMessageId(sent) : taskMessageId(sent);
+      const messageId = messageIdOf(sent);
       takenBack =
         (await this.deps.runtime.withdraw(sent.run.agentId, messageId).catch((error: unknown) => {
           this.deps.logger.warn({ err: error, taskId: id }, "Could not take back a cancelled task");
           return false;
         })) === true;
     }
+    if (takenBack && sent?.run)
+      this.deps.dispatcher.messageTakenBack(sent.run.agentId, messageIdOf(sent));
     // A message that was taken back never reached the Bot: it has nothing to be told to stop.
     if (raced && !takenBack) {
       await this.deps.dispatcher.stopWork(previous, by).catch((error: unknown) => {

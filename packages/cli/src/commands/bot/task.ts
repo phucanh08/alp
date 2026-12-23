@@ -357,7 +357,13 @@ async function questionToAnswer(
   task: BotTask | undefined,
   options: CommandOptions,
 ): Promise<string | undefined> {
-  if (task?.status !== "waiting_user" || !task.questionId) return undefined;
+  if (task && task.status !== "waiting_user") {
+    throw {
+      code: "BOT_TASK_NOT_WAITING",
+      message: `Task #${task.number} is ${task.status}, not waiting for an answer. Nothing was sent.`,
+    } satisfies CommandError;
+  }
+  if (!task?.questionId) return undefined;
   const asked = task.waitingReason
     ? `parked: ${describeReason(task.waitingReason)}`
     : (task.question ?? "");

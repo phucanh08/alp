@@ -14,6 +14,7 @@ describe("BotTaskService", () => {
   let agents: Map<string, string | null>;
   let withdraw: ReturnType<typeof vi.fn>;
   let stopWork: ReturnType<typeof vi.fn>;
+  let messageTakenBack: ReturnType<typeof vi.fn>;
   let service: BotTaskService;
   let profilesSaved: boolean;
   let n: number;
@@ -25,12 +26,14 @@ describe("BotTaskService", () => {
     agents = new Map([["default", "agent-1"]]);
     withdraw = vi.fn(async () => undefined);
     stopWork = vi.fn(async () => undefined);
+    messageTakenBack = vi.fn();
     profilesSaved = true;
     service = new BotTaskService({
       store,
       dispatcher: {
         poke: () => undefined,
         stopWork,
+        messageTakenBack,
         onBlockedChange: () => () => undefined,
         blockedOf: async (botId) => (agents.get(botId) ? null : "no_agent"),
       },
@@ -68,6 +71,7 @@ describe("BotTaskService", () => {
       dispatcher: {
         poke: () => undefined,
         stopWork,
+        messageTakenBack,
         onBlockedChange: () => () => undefined,
         blockedOf: async () => null,
       },
@@ -163,6 +167,20 @@ describe("BotTaskService", () => {
     await store.claimNext("default", "agent-1");
     await service.cancel(one.id);
     expect(withdraw).toHaveBeenCalledWith("agent-1", "bot-task:t1:1");
+  });
+
+  it("tells the dispatcher a message was taken back, so no turn is waited for", async () => {
+    const one = await service.create({ botId: "default", title: "a", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    withdraw.mockResolvedValueOnce(true);
+    await service.cancel(one.id);
+    expect(messageTakenBack).toHaveBeenCalledWith("agent-1", "bot-task:t1:1");
+    messageTakenBack.mockClear();
+    const two = await service.create({ botId: "default", title: "b", createdBy: user });
+    await store.claimNext("default", "agent-1");
+    withdraw.mockResolvedValueOnce(false); // the queue is already handing it to the provider
+    await service.cancel(two.id);
+    expect(messageTakenBack).not.toHaveBeenCalled();
   });
 
   it("stops the work of a running task before the store ends it, so the next task waits", async () => {
