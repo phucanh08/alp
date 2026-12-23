@@ -33,6 +33,13 @@
  *    message replaces a running turn, that turn's end arrives after `dispatched`; the task's first
  *    `started` clears whatever ended in between.
  *
+ * 8. A cancelled task's message that the queue cannot take back (it is `dispatching`: handed to the
+ *    provider, or waiting for the agent to load, possibly across a restart) still starts a turn. That
+ *    turn is cancelled work: it is interrupted the moment it starts, and the Bot's next task is not
+ *    handed over until it is over. This is the dispatcher's `doomed` mark, outside the track: the
+ *    track belongs to the task that was cancelled. After a restart the mark is gone; the delivery
+ *    callback of a message whose task is cancelled (or on a later attempt) does the same.
+ *
  * Edges the events cannot tell apart (a turn carries no message id): a Stop followed within
  * STOP_WINDOW_MS by a cancel from a replacing prompt counts as the Stop; a Stop whose turn ends
  * later than that is a turn end. Both err toward what the user last did.
@@ -75,6 +82,10 @@
  *   the point of parking `no_report`                           it; else the task is         it; else the task is
  *                                                              failed with it (or held      failed with it (or held
  *                                                              for sign-in) at that point   for sign-in) at that point
+ *   cancelling while the queue hands     taken back; else a mark   mark: interrupted when      (not applicable: delivered
+ *   the message over (`dispatching`,       (`doomed`), set before     the turn starts, or at       turns are stopped by stopWork)
+ *   agent still loading)                   the cancel is stored       its delivery callback; the
+ *                                                                    next task waits for its end
  *   cancelling the task                    message taken back        stopWork interrupts the     stopWork interrupts the
  *                                                                    task's turn (own mark)      task's turn (own mark), or
  *                                                                                                sends the cancel notice

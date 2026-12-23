@@ -236,7 +236,10 @@ describe("alp bot task", () => {
 
   describe("reply", () => {
     beforeEach(() => {
-      client.listBotTasks.mockResolvedValue({ tasks: [task({ id: "uuid-3" })], queues: [] });
+      client.listBotTasks.mockResolvedValue({
+        tasks: [task({ id: "uuid-3", status: "waiting_user", question: "q" })],
+        queues: [],
+      });
       client.replyBotTask.mockResolvedValue(task());
     });
 
@@ -438,6 +441,25 @@ describe("alp bot task", () => {
         expect.objectContaining({ questionId: "q7abcdef-1111" }),
       );
     });
+
+    it.each(["queued", "running", "done", "failed", "cancelled"])(
+      "refuses at the command a task that is %s, with or without a question code",
+      async (status) => {
+        client.listBotTasks.mockResolvedValue({
+          tasks: [waiting({ status, questionId: "q7abcdef-1111" })],
+          queues: [],
+        });
+        for (const extra of [{}, { question: "q7abcd" }]) {
+          await expect(
+            runTaskReplyCommand("3", ["yes"], { ...options, ...extra }, command),
+          ).rejects.toMatchObject({
+            code: "BOT_TASK_NOT_WAITING",
+            message: expect.stringContaining(status),
+          });
+        }
+        expect(client.replyBotTask).not.toHaveBeenCalled();
+      },
+    );
 
     it("tells the user when the Bot asked something else in the meantime, and saves nothing", async () => {
       client.listBotTasks.mockResolvedValue({ tasks: [waiting()], queues: [] });

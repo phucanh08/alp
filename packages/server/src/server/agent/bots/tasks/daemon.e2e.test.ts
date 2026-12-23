@@ -71,6 +71,8 @@ describe("Bot tasks on a real daemon", () => {
   let hangCreate: boolean;
   let createHold: Promise<void>;
   let createsStarted: number;
+  /** Loads of a stored agent that began; they wait with `hangCreate` too. */
+  let resumesStarted: number;
   /** Every config an agent was started with, in order. */
   let started: AgentSessionConfig[];
   /** What the scripted Bot does with each prompt it gets. */
@@ -98,6 +100,10 @@ describe("Bot tasks on a real daemon", () => {
       onInterrupt: () => {
         interrupts += 1;
         releaseHold?.();
+      },
+      beforeResumeSession: async () => {
+        resumesStarted += 1;
+        if (hangCreate) await createHold;
       },
       beforeCreateSession: async () => {
         createsStarted += 1;
@@ -193,6 +199,7 @@ describe("Bot tasks on a real daemon", () => {
     hangCreate = false;
     createHold = new Promise<void>(() => undefined);
     createsStarted = 0;
+    resumesStarted = 0;
     started = [];
     homeRoot = null;
     botConfig = null;
@@ -450,6 +457,57 @@ describe("Bot tasks on a real daemon", () => {
       prompts.map((text) => (text.includes("still marked running") ? "nudge" : titleOf(text))),
     ).toEqual(["deploy", "after"]);
   }, 90_000);
+
+  test("cancelling a task whose message waits for the agent to load interrupts the turn it starts, and the next task waits for it", async () => {
+    const worked: string[] = [];
+    behave = async (text, bot) => {
+      if (titleOf(text) === "victim") {
+        worked.push("victim");
+        // The Bot is working: the turn lasts until the daemon stops it (which may already have
+        // happened, since the daemon stops the turn the moment it starts).
+        await new Promise<void>((resolve) => {
+          releaseHold = resolve;
+          if (interrupts > 0) resolve();
+        });
+        return;
+      }
+      worked.push(titleOf(text));
+      await bot.report({
+        name: "report_bot_task",
+        args: { taskId: taskId(text), status: "done", text: "ok" },
+      });
+    };
+    await startDaemon();
+    await startBot();
+    // A restart leaves the Bot's agent stored but not loaded: the next message loads it first.
+    await client.close();
+    await daemon.close();
+    await startDaemon();
+    let releaseCreate: () => void = () => undefined;
+    createHold = new Promise<void>((resolve) => {
+      releaseCreate = resolve;
+    });
+    hangCreate = true;
+    const before = resumesStarted;
+    await client.createBotTask({ botId: "default", title: "victim" });
+    await expect.poll(() => resumesStarted, { timeout: 30_000 }).toBeGreaterThan(before);
+    expect(prompts).toEqual([]);
+
+    const victim = (await status("victim"))!;
+    expect((await client.cancelBotTask(victim.id)).status).toBe("cancelled");
+    await client.createBotTask({ botId: "default", title: "after" });
+
+    hangCreate = false;
+    releaseCreate();
+    // The turn that the cancelled message starts is stopped, and only then does `after` run.
+    await expect.poll(() => interrupts, { timeout: 30_000 }).toBe(1);
+    await expect
+      .poll(async () => (await status("after"))?.status, { timeout: 60_000 })
+      .toBe("done");
+    expect(worked).toEqual(["victim", "after"]);
+    expect(await status("victim")).toMatchObject({ status: "cancelled" });
+    expect(interrupts).toBe(1);
+  }, 120_000);
 
   test("the end of a stopped turn reaches the daemon before the next turn starts", async () => {
     const turnEvents: string[] = [];

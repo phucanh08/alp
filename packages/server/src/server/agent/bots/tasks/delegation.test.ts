@@ -70,7 +70,12 @@ describe("BotDelegation", () => {
     store = new BotTaskStore({ alpHome, newId: () => `t${n++}` });
     service = new BotTaskService({
       store,
-      dispatcher: { poke: () => undefined, stopWork, blockedOf: async () => blockedNow } as never,
+      dispatcher: {
+        poke: () => undefined,
+        stopWork,
+        messageTakenBack: () => undefined,
+        blockedOf: async () => blockedNow,
+      } as never,
       runtime: { findAgent: async () => "bot-agent", withdraw: async () => undefined },
       hasBot: async (id) => bots.some((candidate) => candidate.id === id),
       logger,

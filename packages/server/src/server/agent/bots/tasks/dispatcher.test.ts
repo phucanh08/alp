@@ -340,6 +340,123 @@ describe("BotTaskDispatcher", () => {
     });
   });
 
+  describe("cancelling a task whose message the queue is already handing over", () => {
+    /** The queue refuses to take the message back: it is `dispatching`. */
+    const cancelWhileDispatching = async () => {
+      const task = (await store.getStored((await only("deploy")).id))!;
+      await d.stopWork(task);
+      await store.cancel(task.id);
+    };
+    const handedOver = async () => {
+      h.holdDispatch = true;
+      h.withdrawResult = false;
+      await add("deploy");
+      await add("next");
+      await d.reconcile();
+    };
+
+    it("interrupts the turn the message starts, and gives the next task only after that turn is over", async () => {
+      await handedOver();
+      h.dispatch("bot-task:t1:1"); // the hook ran; the agent is still being loaded
+      await cancelWhileDispatching();
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1");
+      await d.settled();
+      expect(h.interrupted).toEqual(["agent-1"]);
+      // The interrupted turn has not ended yet: nothing is given to the Bot.
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1"]);
+
+      h.turnRunning.delete("agent-1");
+      await endTurn("agent-1", { kind: "canceled" });
+      await h.advance(3000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t2:1"]);
+      expect(await statuses()).toEqual(["deploy:cancelled", "next:running"]);
+    });
+
+    it("leaves alone a turn that starts before the message was handed over", async () => {
+      await handedOver();
+      await cancelWhileDispatching(); // the queue has not run the hook yet
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1"); // the user's chat
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+      h.dispatch("bot-task:t1:1"); // now the message goes to the provider
+      d.turnStarted("agent-1");
+      await d.settled();
+      expect(h.interrupted).toEqual(["agent-1"]);
+    });
+
+    it("does nothing to a later turn once the message was taken back", async () => {
+      await handedOver();
+      h.dispatch("bot-task:t1:1");
+      await cancelWhileDispatching();
+      d.messageTakenBack("agent-1", "bot-task:t1:1");
+      d.turnStarted("agent-1");
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+      await d.reconcile();
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t2:1"]);
+    });
+
+    it("does not interrupt the next task's turn or the user's chat after the cancelled turn ended", async () => {
+      await handedOver();
+      h.dispatch("bot-task:t1:1");
+      await cancelWhileDispatching();
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1");
+      await d.settled();
+      h.turnRunning.delete("agent-1");
+      await endTurn("agent-1", { kind: "canceled" });
+      // The delivery callback of the cancelled message comes late, as it does in the daemon.
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await h.advance(3000, d);
+      h.interrupted.length = 0;
+      h.dispatch("bot-task:t2:1");
+      d.turnStarted("agent-1"); // the next task's own turn
+      d.turnEnded("agent-1", { kind: "completed" });
+      d.turnStarted("agent-1"); // and a chat turn of the user
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+    });
+
+    it("after a restart interrupts the turn of a cancelled task's message when it is delivered", async () => {
+      await add("deploy");
+      await d.reconcile();
+      const task = (await only("deploy"))!;
+      await store.cancel(task.id); // the daemon was down, or the cancel was in another process
+      const restarted = h.dispatcher(store);
+      h.turnRunning.add("agent-1");
+      await restarted.delivered("agent-1", "bot-task:t1:1");
+      await restarted.settled();
+      expect(h.interrupted).toEqual(["agent-1"]);
+    });
+
+    it("after a restart interrupts the turn that starts right after such a delivery", async () => {
+      await add("deploy");
+      await d.reconcile();
+      await store.cancel((await only("deploy")).id);
+      const restarted = h.dispatcher(store);
+      await restarted.delivered("agent-1", "bot-task:t1:1");
+      h.turnRunning.add("agent-1");
+      restarted.turnStarted("agent-1");
+      await restarted.settled();
+      expect(h.interrupted).toEqual(["agent-1"]);
+    });
+
+    it("does not interrupt for a message of a task that is still the one that runs", async () => {
+      await add("deploy");
+      await d.reconcile();
+      h.turnRunning.add("agent-1");
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+    });
+  });
+
   describe("a Bot that ends its turn without reporting", () => {
     it("reminds it once, then waits for the user and moves on", async () => {
       await add("one");
