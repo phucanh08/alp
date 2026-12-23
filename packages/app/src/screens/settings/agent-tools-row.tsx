@@ -207,9 +207,6 @@ export function AgentToolsRow({
             ? t("settings.host.tools.pluginNote")
             : t("settings.host.tools.updateHostForGroups")}
         </Text>
-        <Text style={styles.noteText} testID="host-page-tools-mcp-server-note">
-          {t("settings.host.tools.mcpServerNote")}
-        </Text>
       </View>
     </SettingsCollapsibleRow>
   );
@@ -270,7 +267,6 @@ const styles = StyleSheet.create((theme) => ({
   noteRow: {
     paddingHorizontal: theme.spacing[4],
     paddingVertical: theme.spacing[2],
-    gap: theme.spacing[1],
   },
   noteText: {
     color: theme.colors.foregroundMuted,

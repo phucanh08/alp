@@ -295,7 +295,11 @@ export function HostToolsPage({ serverId }: { serverId: string }) {
               <AppendSystemPromptRow serverId={serverId} />
             </SettingsCard>
           </SettingsSection>
-          <SettingsSection title={t("settings.host.tools.toolsTitle")}>
+          <SettingsSection
+            title={t("settings.host.tools.toolsTitle")}
+            info={t("settings.host.tools.mcpServerNote")}
+            testID="host-page-agent-tools-section"
+          >
             <SettingsCard testID="host-page-inject-mcp-card">
               <HostAgentToolsRow serverId={serverId} />
             </SettingsCard>
