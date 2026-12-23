@@ -20,6 +20,9 @@ export type BotTaskStatus = z.infer<typeof BotTaskStatusSchema>;
  */
 export const BOT_TASK_WAITING_REASONS = ["no_report", "stopped"] as const;
 
+/** The code a reply is refused with when the task now waits on another question. */
+export const BOT_TASK_QUESTION_CHANGED = "question_changed";
+
 export const BOT_TASK_TITLE_MAX_LENGTH = 200;
 /** The longest description, question, result, error or reply. */
 export const BOT_TASK_TEXT_MAX_LENGTH = 8000;
@@ -50,6 +53,12 @@ export const BotTaskSchema = z.object({
   status: BotTaskStatusSchema,
   /** The Bot's own question. Set while `waiting_user` when the Bot asked, kept afterwards. */
   question: z.string().nullable(),
+  /**
+   * Names the question the task waits on: new each time the Bot asks or the daemon moves the task
+   * to `waiting_user`. Send it back with the answer so an answer to an older question is refused.
+   * Absent from a daemon that predates it.
+   */
+  questionId: z.string().nullable().optional(),
   /**
    * Set instead of `question` when the daemon parked the task (one of `BOT_TASK_WAITING_REASONS`).
    * Absent from a daemon that predates it; null when the Bot asked or the task does not wait.

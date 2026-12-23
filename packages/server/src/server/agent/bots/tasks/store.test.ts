@@ -16,6 +16,7 @@ const outcomeRow = (task: { title: string; resultDelivery?: { outcome: string } 
   task.resultDelivery?.outcome,
 ];
 const titleOf = (task: { title: string }) => task.title;
+const asError = (error: unknown) => error;
 const collect = (seen: string[][]) => (botIds: string[]) => {
   seen.push(botIds);
 };
@@ -68,6 +69,35 @@ describe("BotTaskStore", () => {
         error: null,
         replies: [],
       });
+    });
+
+    it("makes one task for one clientTaskId, whatever the retry says", async () => {
+      const s = store();
+      const first = await s.create({
+        botId: "default",
+        title: "ship",
+        createdBy: user,
+        clientTaskId: "k1",
+      });
+      const again = await s.create({
+        botId: "default",
+        title: "ship, but changed",
+        description: "other",
+        createdBy: user,
+        clientTaskId: "k1",
+      });
+      expect(again.id).toBe(first.id);
+      expect(again.title).toBe("ship");
+      expect(await s.list("default")).toHaveLength(1);
+      const other = await s.create({
+        botId: "default",
+        title: "ship",
+        createdBy: user,
+        clientTaskId: "k2",
+      });
+      expect(other.id).not.toBe(first.id);
+      // A key is not a field of the wire task.
+      expect(JSON.stringify(first)).not.toContain("clientTaskId");
     });
 
     it("never reuses a number, even after old finished tasks are dropped", async () => {
@@ -186,6 +216,43 @@ describe("BotTaskStore", () => {
       expect(again.replies).toHaveLength(1);
       expect(again.status).toBe("running");
       await expect(s.reply(one.id, "r2", "second")).rejects.toThrow(/not waiting/);
+    });
+
+    it("names each question, and refuses an answer to an older one without saving anything", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "agent-1");
+      const first = await s.report("default", one.id, { status: "waiting_user", text: "q1" });
+      expect(first.questionId).toEqual(expect.any(String));
+      await s.reply(one.id, "r1", "yes", first.questionId!);
+      await s.claimNext("default", "agent-1");
+      const second = await s.report("default", one.id, { status: "waiting_user", text: "q2" });
+      expect(second.questionId).not.toBe(first.questionId);
+
+      // The retry of the first answer, sent with the question it read, is refused as changed.
+      const refused = await s.reply(one.id, "r2", "yes", first.questionId!).catch(asError);
+      expect(refused).toBeInstanceOf(BotTaskError);
+      expect(refused).toMatchObject({ code: "question_changed" });
+      const saved = await s.get(one.id);
+      expect(saved?.replies).toHaveLength(1);
+      expect(saved?.replies[0]?.id).toBe("r1");
+      expect((await s.get(one.id))?.status).toBe("waiting_user");
+      // The same replyId is still idempotent, and an answer to the new question is taken.
+      expect((await s.reply(one.id, "r1", "yes", first.questionId!)).replies).toHaveLength(1);
+      expect((await s.reply(one.id, "r3", "no", second.questionId!)).replies).toHaveLength(2);
+    });
+
+    it("gives a question of the daemon's own (a parked task) an id too", async () => {
+      const s = store();
+      const one = await add(s, "one");
+      await s.claimNext("default", "agent-1");
+      const [running] = await s.running();
+      await s.settle(
+        one.id,
+        { attempts: running!.attempts },
+        { status: "waiting_user", reason: "no_report" },
+      );
+      expect((await s.get(one.id))?.questionId).toEqual(expect.any(String));
     });
 
     it("refuses an answer for a task that is not waiting and an empty answer", async () => {

@@ -72,6 +72,7 @@ export class BotTaskService {
       title: string;
       description?: string;
       createdBy: BotTaskCreator;
+      clientTaskId?: string;
     },
     limits?: { maxOpenForAgent?: number },
   ): Promise<BotTask> {
@@ -135,9 +136,9 @@ export class BotTaskService {
     return this.deps.store.requeue(id);
   }
 
-  async reply(id: string, replyId: string, text: string): Promise<BotTask> {
+  async reply(id: string, replyId: string, text: string, questionId?: string): Promise<BotTask> {
     await this.requireBot(id);
-    return this.deps.store.reply(id, replyId, text);
+    return this.deps.store.reply(id, replyId, text, questionId);
   }
 
   /** A Bot's report on its own running task. */
