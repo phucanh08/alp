@@ -3246,7 +3246,9 @@ export const en = {
         confirmRemoveTitle: "Remove profile {{name}}?",
         confirmRemoveMessage:
           "This permanently deletes its cookies, cache, and site data from disk.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "This permanently deletes its cookies, cache, and site data from disk. {{count}} open browser tab using this profile will close.",
+        confirmRemoveWithTabsMessage_other:
           "This permanently deletes its cookies, cache, and site data from disk. {{count}} open browser tabs using this profile will close.",
         success: "Browser data cleared",
         error: "Unable to clear browser data",
@@ -4027,6 +4029,7 @@ export const en = {
         notInstalled: "Not installed",
       },
       models: {
+        alreadyAdded: "This model is already in the list.",
         one: "1 model",
         many: "{{count}} models",
         addModel: "Add model",
@@ -4226,6 +4229,7 @@ type ProjectConfirmationPluralKey =
   `${"workspaceCount" | "agentCount" | "runningAgentCount"}_${PluralCategory}`;
 type LabelDeletePluralKey = `deleteMessage_${PluralCategory}`;
 type ProjectSuggestionsPluralKey = `addSelected_${PluralCategory}`;
+type BrowserDataRemovePluralKey = `confirmRemoveWithTabsMessage_${PluralCategory}`;
 
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
@@ -4249,6 +4253,12 @@ export type TranslationResources = TranslationResourcesBase & {
           Partial<Record<ProjectConfirmationPluralKey, string>>;
       };
     };
+  settings: TranslationResourcesBase["settings"] & {
+    general: TranslationResourcesBase["settings"]["general"] & {
+      browserData: TranslationResourcesBase["settings"]["general"]["browserData"] &
+        Partial<Record<BrowserDataRemovePluralKey, string>>;
+    };
+  };
   workspaceLabels: TranslationResourcesBase["workspaceLabels"] & {
     manage: TranslationResourcesBase["workspaceLabels"]["manage"] &
       Partial<Record<LabelDeletePluralKey, string>>;

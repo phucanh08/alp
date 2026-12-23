@@ -3102,7 +3102,9 @@ export const zhCN: TranslationResources = {
         confirmProfileClearMessage: "网站将退出登录，使用 {{name}} 的已打开标签页将重新加载。",
         confirmRemoveTitle: "要删除配置文件“{{name}}”吗？",
         confirmRemoveMessage: "这将从磁盘永久删除其 Cookie、缓存和网站数据。",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "这将从磁盘永久删除其 Cookie、缓存和网站数据，并关闭 {{count}} 个已打开的标签页。",
+        confirmRemoveWithTabsMessage_other:
           "这将从磁盘永久删除其 Cookie、缓存和网站数据，并关闭 {{count}} 个已打开的标签页。",
         success: "已清除浏览器数据。",
         error: "无法清除浏览器数据。",
@@ -3865,6 +3867,7 @@ export const zhCN: TranslationResources = {
         notInstalled: "未安装",
       },
       models: {
+        alreadyAdded: "此模型已在列表中。",
         one: "1 个模型",
         many: "{{count}} 个模型",
         addModel: "添加模型",

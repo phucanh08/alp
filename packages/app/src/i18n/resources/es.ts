@@ -3147,7 +3147,9 @@ export const es: TranslationResources = {
         confirmRemoveTitle: "¿Eliminar el perfil {{name}}?",
         confirmRemoveMessage:
           "Esto elimina permanentemente sus cookies, caché y datos de sitios del disco.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Esto elimina permanentemente sus cookies, caché y datos de sitios del disco. Se cerrará {{count}} pestaña abierta.",
+        confirmRemoveWithTabsMessage_other:
           "Esto elimina permanentemente sus cookies, caché y datos de sitios del disco. Se cerrarán {{count}} pestañas abiertas.",
         success: "Datos del navegador borrados.",
         error: "No se pudieron borrar los datos del navegador.",
@@ -3928,6 +3930,7 @@ export const es: TranslationResources = {
         notInstalled: "No instalado",
       },
       models: {
+        alreadyAdded: "Este modelo ya está en la lista.",
         one: "1 modelo",
         many: "{{count}} modelos",
         addModel: "Agregar modelo",

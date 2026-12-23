@@ -3155,7 +3155,9 @@ export const vi: TranslationResources = {
         confirmRemoveTitle: "Gỡ hồ sơ {{name}}?",
         confirmRemoveMessage:
           "Thao tác này xóa vĩnh viễn cookie, bộ nhớ đệm và dữ liệu trang web của hồ sơ khỏi đĩa.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Thao tác này xóa vĩnh viễn cookie, bộ nhớ đệm và dữ liệu trang web của hồ sơ khỏi đĩa. {{count}} tab trình duyệt đang dùng hồ sơ này sẽ bị đóng.",
+        confirmRemoveWithTabsMessage_other:
           "Thao tác này xóa vĩnh viễn cookie, bộ nhớ đệm và dữ liệu trang web của hồ sơ khỏi đĩa. {{count}} tab trình duyệt đang dùng hồ sơ này sẽ bị đóng.",
         success: "Đã xóa dữ liệu trình duyệt",
         error: "Không thể xóa dữ liệu trình duyệt",
@@ -3940,6 +3942,7 @@ export const vi: TranslationResources = {
         notInstalled: "Chưa cài đặt",
       },
       models: {
+        alreadyAdded: "Model này đã có trong danh sách.",
         one: "1 model",
         many: "{{count}} model",
         addModel: "Thêm model",

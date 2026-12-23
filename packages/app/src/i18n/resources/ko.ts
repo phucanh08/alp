@@ -3164,7 +3164,9 @@ export const ko: TranslationResources = {
           "사이트에서 로그아웃되고 {{name}}을(를) 사용하는 열린 탭이 새로고침됩니다.",
         confirmRemoveTitle: "{{name}} 프로필을 제거할까요?",
         confirmRemoveMessage: "쿠키, 캐시 및 사이트 데이터가 디스크에서 영구적으로 삭제됩니다.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "쿠키, 캐시 및 사이트 데이터가 디스크에서 영구적으로 삭제됩니다. 열려 있는 {{count}}개의 탭이 닫힙니다.",
+        confirmRemoveWithTabsMessage_other:
           "쿠키, 캐시 및 사이트 데이터가 디스크에서 영구적으로 삭제됩니다. 열려 있는 {{count}}개의 탭이 닫힙니다.",
         success: "브라우저 데이터를 삭제했습니다.",
         error: "브라우저 데이터를 삭제하지 못했습니다.",
@@ -3942,6 +3944,7 @@ export const ko: TranslationResources = {
         notInstalled: "설치되지 않음",
       },
       models: {
+        alreadyAdded: "이 모델은 이미 목록에 있습니다.",
         one: "모델 1개",
         many: "모델 {{count}}개",
         addModel: "모델 추가",

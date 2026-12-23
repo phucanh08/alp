@@ -3182,7 +3182,13 @@ export const ru: TranslationResources = {
         confirmRemoveTitle: "Удалить профиль {{name}}?",
         confirmRemoveMessage:
           "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
+        confirmRemoveWithTabsMessage_other:
+          "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
+        confirmRemoveWithTabsMessage_few:
+          "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
+        confirmRemoveWithTabsMessage_many:
           "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
         success: "Данные браузера очищены.",
         error: "Не удалось очистить данные браузера.",
@@ -3976,6 +3982,7 @@ export const ru: TranslationResources = {
         notInstalled: "Не установлен",
       },
       models: {
+        alreadyAdded: "Эта модель уже есть в списке.",
         one: "1 модель",
         many: "{{count}} моделей",
         addModel: "Добавить модель",

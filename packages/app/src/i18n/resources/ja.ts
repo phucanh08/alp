@@ -3114,7 +3114,9 @@ export const ja: TranslationResources = {
           "サイトからサインアウトされ、{{name}}を使用している開いたタブが再読み込みされます。",
         confirmRemoveTitle: "プロファイル「{{name}}」を削除しますか？",
         confirmRemoveMessage: "Cookie、キャッシュ、サイトデータがディスクから完全に削除されます。",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Cookie、キャッシュ、サイトデータがディスクから完全に削除されます。使用中の{{count}}個のタブは閉じられます。",
+        confirmRemoveWithTabsMessage_other:
           "Cookie、キャッシュ、サイトデータがディスクから完全に削除されます。使用中の{{count}}個のタブは閉じられます。",
         success: "ブラウザーデータを消去しました。",
         error: "ブラウザーデータを消去できませんでした。",
@@ -3891,6 +3893,7 @@ export const ja: TranslationResources = {
         notInstalled: "未インストール",
       },
       models: {
+        alreadyAdded: "このモデルはすでにリストにあります。",
         one: "1つのモデル",
         many: "{{count}}つのモデル",
         addModel: "モデルを追加",

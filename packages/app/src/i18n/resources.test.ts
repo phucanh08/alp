@@ -265,6 +265,18 @@ describe("translation resources", () => {
     }
   });
 
+  it("says one open browser tab in the singular", async () => {
+    const i18n = createInstance();
+    await i18n.init({
+      compatibilityJSON: "v4",
+      lng: "en",
+      resources: { en: { translation: en } },
+    });
+    const key = "settings.general.browserData.confirmRemoveWithTabsMessage";
+    expect(i18n.t(key, { count: 1 })).toContain("1 open browser tab using");
+    expect(i18n.t(key, { count: 3 })).toContain("3 open browser tabs using");
+  });
+
   it("resolves all Arabic and Russian plural forms for project and label counts", async () => {
     const i18n = createInstance();
     await i18n.init({
