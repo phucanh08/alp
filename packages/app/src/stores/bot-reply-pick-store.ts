@@ -25,6 +25,12 @@ export interface BotReplyPick {
   full: string;
   /** The question the user has read; a send says which one it answers. */
   questionId: string | undefined;
+  /** The Bot agent whose message box holds the words; another agent (after `/clear`) drops it. */
+  agentId?: string;
+  /** Which page load made it, and in what order: a screen coming up tells a pick from before
+   * from one made since. */
+  load?: string;
+  order?: number;
 }
 
 interface BotReplyPickState {
@@ -38,6 +44,16 @@ interface BotReplyPickState {
   reset: () => void;
 }
 
+const THIS_LOAD = crypto.randomUUID();
+let ticks = 0;
+/** The next place in this page load's order of picks and screens coming up. */
+export const nextReplyTick = (): number => ++ticks;
+/** True when the pick was made at or before `tick` in this page load, or by an earlier one. */
+export function pickIsOlderThan(pick: BotReplyPick, tick: number): boolean {
+  return pick.load !== THIS_LOAD || (pick.order ?? 0) < tick;
+}
+export const currentReplyLoad = (): string => THIS_LOAD;
+
 export const botReplyKey = (serverId: string | null, botId: string): string =>
   `${serverId ?? ""}:${botId}`;
 
@@ -47,6 +63,9 @@ const PickSchema = z.object({
   shown: z.string(),
   full: z.string(),
   questionId: z.string().optional(),
+  agentId: z.string().optional(),
+  load: z.string().optional(),
+  order: z.number().optional(),
 });
 const AttemptSchema = z.object({
   taskId: z.string(),
@@ -91,6 +110,7 @@ export const useBotReplyPickStore = create<BotReplyPickState>()(
         })),
       reset: () => {
         set({ picks: {}, attempts: {} });
+        senders.clear();
         sending.clear();
       },
     }),

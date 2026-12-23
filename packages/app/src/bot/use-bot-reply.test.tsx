@@ -3,11 +3,13 @@
  */
 import type { BotTask } from "@alp/protocol/bot-tasks";
 import type { ReactElement } from "react";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BotTaskRequestError } from "@alp/client";
 import { BOT_TASK_QUESTION_CHANGED } from "@alp/protocol/bot-tasks";
 import { useBotTaskStore } from "@/stores/bot-task-store";
+import { buildDraftStoreKey } from "@/stores/draft-keys";
+import { useDraftStore } from "@/stores/draft-store";
 import { useBotReplyPickStore } from "@/stores/bot-reply-pick-store";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { getBotCopy } from "./bot-copy";
@@ -57,11 +59,11 @@ function task(number: number, overrides: Partial<BotTask> = {}): BotTask {
 
 const copy = getBotCopy("en");
 let refresh: () => Promise<void> = async () => {};
-const controller = (tasks: BotTask[]) =>
+const controller = (tasks: BotTask[], status = "ready") =>
   ({
     tasks,
     supported: true,
-    status: "ready",
+    status,
     error: null,
     blocked: null,
     refresh: () => refresh(),
@@ -78,19 +80,37 @@ async function reload(): Promise<void> {
   });
 }
 
-function setup(initial: BotTask[], chatAvailable = true) {
+const replyKey = (hook: { result: { current: { reply: { key: string } | null } } }) =>
+  hook.result.current.reply?.key;
+
+const chipKeyBecomes = (
+  hook: { result: { current: { reply: { key: string } | null } } },
+  expected: string | undefined,
+) => waitFor(() => expect(replyKey(hook)).toBe(expected));
+
+const draftKey = (agentId = "a1") => buildDraftStoreKey({ serverId: "s1", agentId });
+
+/** The words the user left in the Bot's message box. */
+function leaveDraft(text: string, agentId = "a1"): void {
+  useDraftStore
+    .getState()
+    .saveDraftInput({ draftKey: draftKey(agentId), draft: { text, attachments: [] } });
+}
+
+function setup(initial: BotTask[], chatAvailable = true, agentId: string | null = "a1") {
   const onSent = vi.fn();
   const hook = renderHook(
-    ({ tasks }: { tasks: BotTask[] }) =>
+    ({ tasks, status = "ready" }: { tasks: BotTask[]; status?: string }) =>
       useBotReplyController({
         serverId: "s1",
         botId: "devops",
-        controller: controller(tasks),
+        agentId,
+        controller: controller(tasks, status),
         copy,
         chatAvailable,
         onSent,
       }),
-    { initialProps: { tasks: initial } },
+    { initialProps: { tasks: initial } as { tasks: BotTask[]; status?: string } },
   );
   return { hook, onSent };
 }
@@ -104,6 +124,7 @@ beforeEach(() => {
   useBotTaskStore.setState({ byHost: {}, changes: {} });
   disk.clear();
   useBotReplyPickStore.getState().reset();
+  useDraftStore.setState({ drafts: {} });
   mocks.reply.mockReset();
   mocks.reply.mockResolvedValue(undefined);
 });
@@ -228,6 +249,7 @@ describe("useBotReplyController", () => {
   it("after a reload, a task that no longer waits or asks something else keeps the text out of chat", async () => {
     const first = setup([task(17, { questionId: "q1" })]);
     act(() => first.hook.result.current.select(task(17, { questionId: "q1" })));
+    leaveDraft("ok");
     first.hook.unmount();
     await reload();
     const gone = setup([task(17, { status: "done", questionId: null })]);
@@ -242,6 +264,65 @@ describe("useBotReplyController", () => {
     expect(mocks.reply).not.toHaveBeenCalled();
   });
 
+  it("says the list could not be read, not that the task stopped waiting", async () => {
+    const { hook } = setup([task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    hook.rerender({ tasks: [], status: "loading" });
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.listUnavailable);
+    expect(mocks.reply).not.toHaveBeenCalled();
+  });
+
+  it("refuses a second send while one is out, so the composer keeps the words", async () => {
+    mocks.reply.mockReturnValue(new Promise(() => {}));
+    const { hook } = setup([task(17)]);
+    act(() => hook.result.current.select(task(17)));
+    // The first answer is out and has not come back.
+    void hook.result.current.reply!.submit({ text: "ok", hasAttachments: false });
+    await expect(
+      hook.result.current.reply!.submit({ text: "ok again", hasAttachments: false }),
+    ).rejects.toThrow(copy.tasks.reply.sending);
+  });
+
+  describe("coming back to the Bot screen", () => {
+    async function comeBack(options: { text: string; agentId?: string; attempt?: boolean }) {
+      const first = setup([task(17, { questionId: "q1" })]);
+      act(() => first.hook.result.current.select(task(17, { questionId: "q1" })));
+      if (options.attempt) {
+        mocks.reply.mockRejectedValueOnce(new Error("lost response"));
+        leaveDraft("ok");
+        await expect(
+          act(() => first.hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+        ).rejects.toThrow();
+      }
+      leaveDraft(options.text);
+      first.hook.unmount();
+      return setup([task(17, { questionId: "q1" })], true, options.agentId ?? "a1");
+    }
+
+    it("keeps the chip while the message box still holds words", async () => {
+      const back = await comeBack({ text: "đồng ý" });
+      await chipKeyBecomes(back.hook, "t17");
+    });
+
+    it("drops the chip when the message box is empty, so the next chat message is a chat message", async () => {
+      const back = await comeBack({ text: "" });
+      await chipKeyBecomes(back.hook, undefined);
+    });
+
+    it("drops the chip when the Bot's agent is another one, such as after /clear", async () => {
+      const back = await comeBack({ text: "đồng ý", agentId: "a2" });
+      await chipKeyBecomes(back.hook, undefined);
+    });
+
+    it("keeps the chip for an answer sent and not confirmed, whatever the box holds", async () => {
+      const back = await comeBack({ text: "", agentId: "a2", attempt: true });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(back.hook.result.current.reply?.key).toBe("t17");
+    });
+  });
+
   it("does not carry a pick to another Bot or host", () => {
     const first = setup([task(17)]);
     act(() => first.hook.result.current.select(task(17)));
@@ -250,6 +331,7 @@ describe("useBotReplyController", () => {
       useBotReplyController({
         serverId: "s2",
         botId: "devops",
+        agentId: "a1",
         controller: controller([task(17)]),
         copy,
         chatAvailable: true,
@@ -323,6 +405,7 @@ describe("useBotReplyController", () => {
         useBotReplyController({
           serverId: "s1",
           botId: "devops",
+          agentId: "a1",
           controller: controller(tasks),
           copy,
           chatAvailable: chat,

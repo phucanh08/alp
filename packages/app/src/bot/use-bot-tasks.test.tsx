@@ -147,4 +147,16 @@ describe("adding a task with the client's own key", () => {
     );
     expect(mocks.client.updateBotTask).not.toHaveBeenCalled();
   });
+
+  it("treats any state but queued as an earlier add that went on", async () => {
+    seedHost({ botTasks: true });
+    for (const status of ["waiting_user", "failed", "cancelled"] as const) {
+      mocks.client.createBotTask.mockResolvedValueOnce(task("new", { title: "New job", status }));
+      const actions = renderHook(() => useBotTaskActions("s1")).result.current;
+      await expect(actions.add({ ...input, title: "New job v2" })).rejects.toBeInstanceOf(
+        BotTaskAddedEarlierError,
+      );
+    }
+    expect(mocks.client.updateBotTask).not.toHaveBeenCalled();
+  });
 });

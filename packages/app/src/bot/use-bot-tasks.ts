@@ -79,8 +79,8 @@ export function useBotTaskNeedsUserCounts(serverId: string | null): ReadonlyMap<
 }
 
 /**
- * An add was retried with other words, but its first try had been saved and the Bot is already on
- * it (or done), so the new words cannot go into it. Nothing is changed; the caller drops its key,
+ * An add was retried with other words, but its first try had been saved and has moved on (the Bot
+ * took it, it ended or waits on a question), so the new words cannot go into it. Nothing is changed; the caller drops its key,
  * and the next add makes a new task.
  */
 export class BotTaskAddedEarlierError extends Error {
@@ -161,7 +161,7 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
         const made = await client().createBotTask({ botId, title, description, clientTaskId });
         // The key was used before (a lost answer): the task has the first words.
         if (made.title !== title || made.description !== description) {
-          if (made.status === "running" || made.status === "done") {
+          if (made.status !== "queued") {
             apply(made);
             throw new BotTaskAddedEarlierError();
           }

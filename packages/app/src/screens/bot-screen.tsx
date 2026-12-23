@@ -131,6 +131,8 @@ interface BotFrameProps {
   autonomyServerId: string | null;
   /** The Bot has an agent, so its chat is on screen and can take the answer to a task. */
   chatAvailable: boolean;
+  /** The Bot's agent, whose message box a reply is typed in. */
+  agentId?: string | null;
   children: ReactElement;
 }
 
@@ -200,6 +202,7 @@ function BotTasksFrame({
   autonomyServerId,
   workersServerId,
   chatAvailable,
+  agentId = null,
   children,
   tasks,
 }: BotFrameProps & { tasks: BotTasksController }): ReactElement {
@@ -224,6 +227,7 @@ function BotTasksFrame({
   const { select, reply } = useBotReplyController({
     serverId: autonomyServerId,
     botId,
+    agentId,
     controller: tasks,
     copy,
     chatAvailable,
@@ -494,6 +498,7 @@ function DefaultBotContent(): ReactElement {
       title={name ?? copy.title}
       autonomyServerId={agentServerId ?? botHostId}
       chatAvailable={chatAvailable}
+      agentId={agentIdOf(agent)}
     >
       {body}
     </BotFrame>
@@ -509,6 +514,10 @@ function useOnlyOldHosts(listServerId: string | null): boolean {
     connectedIds.length > 0 &&
     connectedIds.every((id) => featureByHost.get(id) === false)
   );
+}
+
+function agentIdOf(agent: BotAgentRef | null): string | null {
+  return agent ? agent.agentId : null;
 }
 
 /** The list cannot be read: it failed, or no connected host holds the Bots to ask. */
@@ -630,6 +639,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
       title={profile?.name ?? copy.title}
       autonomyServerId={agent?.serverId ?? list.serverId ?? lastHost}
       chatAvailable={agent !== null}
+      agentId={agentIdOf(agent)}
     >
       {body}
     </BotFrame>

@@ -1,8 +1,9 @@
 import { getHostRuntimeStore, isHostRuntimeConnected } from "@/runtime/host-runtime";
 import { useBotProfileStore } from "@/stores/bot-profile-store";
-import { botSyncTarget, resolveBotHost } from "./bot-host";
+import { botSyncTarget } from "./bot-host";
 import { writeBotProfile, type BotMemoryClient } from "./bot-host-memory";
 import { botMemoryLayoutForHost } from "./bot-memory-layout";
+import { getBotHostNow } from "./use-bot-host-sync";
 import { ensureBotDirectory, type BotAgentClient } from "./start-bot-agent";
 
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -15,12 +16,8 @@ async function saveNow(): Promise<void> {
     serverId: host.serverId,
     connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
   }));
-  const choice = resolveBotHost({
-    hosts,
-    pinned: state.botHostId,
-    known: Object.keys(state.directoryByHost),
-    featured: [],
-  });
+  // The same host as every other place that shows or changes the Bot.
+  const choice = getBotHostNow();
   const target = botSyncTarget(choice, hosts, true);
   const client = target ? runtime.getClient(target) : null;
   if (!target || !client) return;

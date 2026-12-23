@@ -97,6 +97,10 @@ export interface BotTasksCopy {
     notWaiting: string;
     /** The Bot asked another question while the user typed; the text is kept and not sent. */
     questionChanged: string;
+    /** The task list could not be read (just reloaded, offline): the text is kept. */
+    listUnavailable: string;
+    /** An answer is already on its way; the new one is not sent. */
+    sending: string;
   };
   /** The codes of `waitingReason` the daemon sets, and the line for a code this app does not know. */
   reasons: { known: Record<string, string>; unknown: string };
@@ -227,6 +231,9 @@ export const botTasksEn: BotTasksCopy = {
     remove: "Stop replying to this task",
     submit: (number) => `Send answer to #${number}`,
     sent: (number) => `Answer sent for #${number}`,
+    listUnavailable:
+      "The tasks could not be read yet, so the answer was not sent. Your text is kept. Try again when the host is connected.",
+    sending: "An answer is already being sent. Your text is kept.",
     questionChanged:
       "The Bot asked a different question. Your text is kept. Read the new question, then send again.",
     notWaiting:
@@ -360,6 +367,9 @@ export const botTasksVi: BotTasksCopy = {
     submit: (number) => `Gửi câu trả lời cho #${number}`,
     sent: (number) => `Đã gửi câu trả lời cho #${number}`,
     questionChanged: "Bot đã hỏi câu khác. Chữ của anh vẫn còn. Đọc câu hỏi mới rồi gửi lại.",
+    listUnavailable:
+      "Chưa đọc được danh sách việc nên câu trả lời chưa được gửi. Chữ của anh vẫn còn. Thử lại khi máy chủ đã kết nối.",
+    sending: "Một câu trả lời đang được gửi. Chữ của anh vẫn còn.",
     notWaiting:
       "Việc này không còn chờ câu trả lời. Bỏ chip trả lời để gửi chữ này thành tin chat.",
     noAttachments:
