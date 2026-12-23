@@ -1920,6 +1920,8 @@ export const fr: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS décide si Alp peut afficher des notifications. Vérifiez Alp dans Réglages Système › Notifications.",
         allowed: "Les notifications sont autorisées par le système.",
         denied: "Les notifications sont refusées dans les paramètres système.",
         notGranted: "Les notifications n’ont pas encore été autorisées.",
@@ -1937,6 +1939,7 @@ export const fr: TranslationResources = {
         unexpectedState: "État d’autorisation de notification inattendu : {{state}}",
       },
       microphone: {
+        restricted: "L’accès au micro est restreint sur ce Mac.",
         webOnly: "L’état du microphone n’est disponible que dans l’environnement web.",
         navigatorUnavailable: "L’objet navigator n’est pas disponible dans cet environnement.",
         granted: "L’accès au microphone est autorisé.",
@@ -2993,6 +2996,8 @@ export const fr: TranslationResources = {
       empty: "Les panneaux de fichier apparaissent ici quand un plugin en ajoute un",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp a transmis la notification à macOS. Si elle ne s’est pas affichée, autorisez Alp dans Réglages Système › Notifications.",
       title: "Notifications",
       enabled: {
         label: "Activer les notifications",
@@ -3567,6 +3572,7 @@ export const fr: TranslationResources = {
       refreshing: "Actualisation…",
       refreshAccessibility: "Actualiser les autorisations du bureau",
       actions: {
+        openSystemSettings: "Ouvrir Réglages Système",
         granted: "Accordée",
         request: "Demander",
         requesting: "Demande…",

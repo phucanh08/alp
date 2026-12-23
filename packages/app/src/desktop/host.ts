@@ -56,6 +56,11 @@ export interface DesktopDialogBridge {
   open?: (options?: DesktopDialogOpenOptions) => Promise<string | string[] | null>;
 }
 
+export interface DesktopPermissionsBridge {
+  getMicrophoneAccessStatus?: () => Promise<string | null>;
+  openSystemSettings?: (pane: "notifications" | "microphone") => Promise<boolean>;
+}
+
 export interface DesktopNotificationBridge {
   isSupported?: () => Promise<boolean>;
   sendNotification?: (
@@ -272,6 +277,7 @@ export interface DesktopHostBridge {
   window?: DesktopWindowModuleBridge;
   dialog?: DesktopDialogBridge;
   notification?: DesktopNotificationBridge;
+  permissions?: DesktopPermissionsBridge;
   opener?: DesktopOpenerBridge;
   editor?: DesktopEditorBridge;
   webUtils?: DesktopWebUtilsBridge;

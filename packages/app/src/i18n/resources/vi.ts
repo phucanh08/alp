@@ -1890,6 +1890,8 @@ export const vi: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS quyết định Alp có được hiện thông báo hay không. Kiểm tra mục Alp trong Cài đặt hệ thống › Thông báo.",
         allowed: "Hệ điều hành đã cho phép thông báo.",
         denied: "Thông báo bị từ chối trong cài đặt hệ thống.",
         notGranted: "Chưa cấp quyền thông báo.",
@@ -1903,6 +1905,7 @@ export const vi: TranslationResources = {
         unexpectedState: "Trạng thái quyền thông báo không mong đợi: {{state}}",
       },
       microphone: {
+        restricted: "Quyền dùng micro bị giới hạn trên máy Mac này.",
         webOnly: "Trạng thái micro desktop chỉ có trên môi trường web.",
         navigatorUnavailable: "Navigator không khả dụng trong môi trường này.",
         granted: "Đã cấp quyền truy cập micro.",
@@ -2939,6 +2942,8 @@ export const vi: TranslationResources = {
       empty: "Khung tệp sẽ xuất hiện ở đây khi một plugin thêm vào",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp đã chuyển thông báo cho macOS. Nếu không thấy thông báo, hãy cho phép Alp trong Cài đặt hệ thống › Thông báo.",
       title: "Thông báo",
       enabled: {
         label: "Bật thông báo",
@@ -3501,6 +3506,7 @@ export const vi: TranslationResources = {
       refreshing: "Đang làm mới...",
       refreshAccessibility: "Làm mới quyền desktop",
       actions: {
+        openSystemSettings: "Mở Cài đặt hệ thống",
         granted: "Đã cấp",
         request: "Yêu cầu",
         requesting: "Đang yêu cầu...",

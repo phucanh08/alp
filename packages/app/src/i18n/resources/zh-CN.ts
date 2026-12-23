@@ -1860,6 +1860,7 @@ export const zhCN: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged: "Alp 能否显示通知由 macOS 决定。请在“系统设置 › 通知”中检查 Alp。",
         allowed: "系统已允许通知。",
         denied: "系统设置中已拒绝通知。",
         notGranted: "通知权限尚未授予。",
@@ -1873,6 +1874,7 @@ export const zhCN: TranslationResources = {
         unexpectedState: "意外的通知权限状态：{{state}}",
       },
       microphone: {
+        restricted: "此 Mac 限制了麦克风访问。",
         webOnly: "桌面麦克风状态仅在网页运行环境中可用。",
         navigatorUnavailable: "此环境中 Navigator 不可用。",
         granted: "已授予麦克风访问权限。",
@@ -2892,6 +2894,8 @@ export const zhCN: TranslationResources = {
       empty: "插件添加文件面板后会显示在这里",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp 已将通知交给 macOS。如果没有出现，请在“系统设置 › 通知”中允许 Alp。",
       title: "通知",
       enabled: {
         label: "启用通知",
@@ -3441,6 +3445,7 @@ export const zhCN: TranslationResources = {
       refreshing: "正在刷新...",
       refreshAccessibility: "刷新桌面端权限",
       actions: {
+        openSystemSettings: "打开系统设置",
         granted: "已授权",
         request: "请求",
         requesting: "正在请求...",

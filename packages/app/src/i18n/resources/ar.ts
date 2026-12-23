@@ -1888,6 +1888,8 @@ export const ar: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "يقرر macOS ما إذا كان Alp يستطيع عرض الإشعارات. تحقق من Alp في إعدادات النظام › الإشعارات.",
         allowed: "يسمح نظام التشغيل بالإشعارات.",
         denied: "تم رفض الإخطارات في إعدادات النظام.",
         notGranted: "لم يتم منح الإخطارات بعد.",
@@ -1901,6 +1903,7 @@ export const ar: TranslationResources = {
         unexpectedState: "حالة إذن الإعلام غير المتوقعة:{{state}}",
       },
       microphone: {
+        restricted: "الوصول إلى الميكروفون مقيد على جهاز Mac هذا.",
         webOnly: "حالة ميكروفون سطح المكتب متاحة فقط في وقت تشغيل الويب.",
         navigatorUnavailable: "Navigator غير متوفر في هذه البيئة.",
         granted: "تم منح الوصول إلى الميكروفون.",
@@ -2936,6 +2939,8 @@ export const ar: TranslationResources = {
       empty: "تظهر لوحات الملفات هنا عندما تضيف إحدى الإضافات لوحة",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "سلّم Alp الإشعار إلى macOS. إذا لم يظهر، فاسمح لـ Alp في إعدادات النظام › الإشعارات.",
       title: "الإشعارات",
       enabled: {
         label: "تفعيل الإشعارات",
@@ -3495,6 +3500,7 @@ export const ar: TranslationResources = {
       refreshing: "منعش...",
       refreshAccessibility: "تحديث أذونات سطح المكتب",
       actions: {
+        openSystemSettings: "فتح إعدادات النظام",
         granted: "ممنوح",
         request: "طلب",
         requesting: "جارٍ الطلب...",

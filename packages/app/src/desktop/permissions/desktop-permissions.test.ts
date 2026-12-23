@@ -205,4 +205,63 @@ describe("desktop-permissions", () => {
       await i18n.changeLanguage("en");
     }
   });
+
+  it("does not report macOS notifications as granted because Electron cannot read them", async () => {
+    const isSupported = vi.fn(async () => true);
+    const mac = createDesktopPermissions(
+      fakeEnvironment({
+        desktopHost: {
+          platform: "darwin",
+          notification: { isSupported },
+          permissions: { openSystemSettings: vi.fn(async () => true) },
+        },
+      }),
+    );
+    const linux = createDesktopPermissions(
+      fakeEnvironment({ desktopHost: { platform: "linux", notification: { isSupported } } }),
+    );
+
+    expect((await mac.getDesktopPermissionSnapshot()).notifications.state).toBe("system-managed");
+    expect(mac.canOpenSystemSettings()).toBe(true);
+    expect((await linux.getDesktopPermissionSnapshot()).notifications.state).toBe("granted");
+    expect(linux.canOpenSystemSettings()).toBe(false);
+  });
+
+  it("reads microphone status from the OS before Chromium's permission state", async () => {
+    const query = vi.fn(async () => ({ state: "granted" }));
+    const navigator = { permissions: { query } };
+    const withOsStatus = (access: string | null) =>
+      createDesktopPermissions(
+        fakeEnvironment({
+          desktopHost: {
+            platform: "darwin",
+            permissions: { getMicrophoneAccessStatus: vi.fn(async () => access) },
+          },
+          navigator,
+        }),
+      );
+
+    expect((await withOsStatus("denied").getDesktopPermissionSnapshot()).microphone.state).toBe(
+      "denied",
+    );
+    expect(
+      (await withOsStatus("not-determined").getDesktopPermissionSnapshot()).microphone.state,
+    ).toBe("prompt");
+    expect(query).not.toHaveBeenCalled();
+
+    expect((await withOsStatus(null).getDesktopPermissionSnapshot()).microphone.state).toBe(
+      "granted",
+    );
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens System Settings through the desktop bridge", async () => {
+    const openSystemSettings = vi.fn(async () => true);
+    const permissions = createDesktopPermissions(
+      fakeEnvironment({ desktopHost: { platform: "darwin", permissions: { openSystemSettings } } }),
+    );
+
+    await expect(permissions.openSystemSettings("notifications")).resolves.toBe(true);
+    expect(openSystemSettings).toHaveBeenCalledWith("notifications");
+  });
 });

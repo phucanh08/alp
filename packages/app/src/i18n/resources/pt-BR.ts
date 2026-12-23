@@ -1895,6 +1895,8 @@ export const ptBR: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "O macOS decide se o Alp pode mostrar notificações. Verifique o Alp em Ajustes do Sistema › Notificações.",
         allowed: "As notificações são permitidas pelo sistema operacional.",
         denied: "As notificações estão negadas nas configurações do sistema.",
         notGranted: "As notificações ainda não foram concedidas.",
@@ -1908,6 +1910,7 @@ export const ptBR: TranslationResources = {
         unexpectedState: "Estado inesperado de permissão de notificação: {{state}}",
       },
       microphone: {
+        restricted: "O acesso ao microfone está restrito neste Mac.",
         webOnly: "O status do microfone desktop só está disponível no runtime web.",
         navigatorUnavailable: "Navigator não está disponível neste ambiente.",
         granted: "O acesso ao microfone foi concedido.",
@@ -2914,6 +2917,8 @@ export const ptBR: TranslationResources = {
       empty: "Os painéis de arquivo aparecem aqui quando um plugin adiciona um",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "O Alp entregou a notificação ao macOS. Se ela não apareceu, permita o Alp em Ajustes do Sistema › Notificações.",
       title: "Notificações",
       enabled: {
         label: "Ativar notificações",
@@ -3484,6 +3489,7 @@ export const ptBR: TranslationResources = {
       refreshing: "Atualizando...",
       refreshAccessibility: "Atualizar permissões do desktop",
       actions: {
+        openSystemSettings: "Abrir Ajustes do Sistema",
         granted: "Concedida",
         request: "Solicitar",
         requesting: "Solicitando...",

@@ -1883,6 +1883,8 @@ export const ja: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "Alp が通知を表示できるかは macOS が決めます。システム設定 › 通知 で Alp を確認してください。",
         allowed: "通知はOSによって許可されています。",
         denied: "通知はシステム設定で拒否されています。",
         notGranted: "通知はまだ許可されていません。",
@@ -1896,6 +1898,7 @@ export const ja: TranslationResources = {
         unexpectedState: "予期しない通知の権限状態: {{state}}",
       },
       microphone: {
+        restricted: "この Mac ではマイクへのアクセスが制限されています。",
         webOnly: "デスクトップマイクのステータスはWebランタイムでのみ利用できます。",
         navigatorUnavailable: "この環境ではNavigatorは利用できません。",
         granted: "マイクへのアクセスが許可されています。",
@@ -2901,6 +2904,8 @@ export const ja: TranslationResources = {
       empty: "プラグインがファイルパネルを追加すると、ここに表示されます",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp は通知を macOS に渡しました。表示されない場合は、システム設定 › 通知 で Alp を許可してください。",
       title: "通知",
       enabled: {
         label: "通知を有効にする",
@@ -3465,6 +3470,7 @@ export const ja: TranslationResources = {
       refreshing: "更新中...",
       refreshAccessibility: "デスクトップの権限を更新",
       actions: {
+        openSystemSettings: "システム設定を開く",
         granted: "許可済み",
         request: "許可を求める",
         requesting: "許可を求めています...",

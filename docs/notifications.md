@@ -65,6 +65,16 @@ This preserves notifications sent with stale presence information.
 
 Native clients have no DOM events, so presence comes from `@/hooks/native-user-activity`: touches on the root `GestureHandlerRootView` and edits in the native `EditingTextInput` refresh `lastActivityAt`. Touches inside a native `Modal` open a separate window and do not reach the root.
 
+## Desktop permission status
+
+Electron cannot read whether macOS lets the app show notifications, and
+`Notification.isSupported()` only says a presenter exists. On macOS the Settings row is
+`system-managed`: it links to System Settings › Notifications and never shows "Granted", and the
+test-notification result does not claim the banner appeared. Microphone status comes from
+`systemPreferences.getMediaAccessStatus("microphone")` on macOS and Windows, because Chromium's
+permission state does not reflect the OS consent. See
+`packages/desktop/src/features/system-permissions.ts`.
+
 ## Startup and verification
 
 Wait for the root navigator, host registry, remembered selection, and startup

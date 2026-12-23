@@ -20,6 +20,8 @@ export function DesktopNotificationsSection({ title }: { title?: string } = {}) 
   const { settings, isSaving, updateSettings } = useDesktopSettings();
   const {
     isDesktopApp,
+    canOpenSystemSettings,
+    openSystemSettings,
     snapshot,
     isRefreshing,
     requestingPermission,
@@ -36,6 +38,10 @@ export function DesktopNotificationsSection({ title }: { title?: string } = {}) 
   const handleRequestNotifications = useCallback(() => {
     void requestPermission("notifications");
   }, [requestPermission]);
+
+  const handleOpenSystemSettings = useCallback(() => {
+    openSystemSettings("notifications");
+  }, [openSystemSettings]);
 
   const handlePlaySoundChange = useCallback(
     (playSound: boolean) => {
@@ -72,6 +78,7 @@ export function DesktopNotificationsSection({ title }: { title?: string } = {}) 
       granted: t("settings.permissions.actions.granted"),
       request: t("settings.permissions.actions.request"),
       requesting: t("settings.permissions.actions.requesting"),
+      openSystemSettings: t("settings.permissions.actions.openSystemSettings"),
     }),
     [t],
   );
@@ -80,7 +87,9 @@ export function DesktopNotificationsSection({ title }: { title?: string } = {}) 
     return null;
   }
 
-  const notificationsGranted = snapshot?.notifications.state === "granted";
+  const notificationState = snapshot?.notifications.state;
+  const notificationsGranted =
+    notificationState === "granted" || notificationState === "system-managed";
 
   return (
     <SettingsSection
@@ -93,6 +102,7 @@ export function DesktopNotificationsSection({ title }: { title?: string } = {}) 
           status={snapshot?.notifications ?? null}
           isRequesting={requestingPermission === "notifications"}
           onRequest={handleRequestNotifications}
+          onOpenSystemSettings={canOpenSystemSettings ? handleOpenSystemSettings : undefined}
           labels={permissionLabels}
         />
         <SettingsRow
@@ -131,7 +141,11 @@ export function DesktopNotificationsSection({ title }: { title?: string } = {}) 
           size="sm"
           variant="success"
           title={t("settings.notifications.sentTitle")}
-          description={t("settings.notifications.sentDescription")}
+          description={
+            notificationState === "system-managed"
+              ? t("settings.notifications.sentDescriptionSystemManaged")
+              : t("settings.notifications.sentDescription")
+          }
           testID="desktop-notifications-test-success"
         />
       ) : null}

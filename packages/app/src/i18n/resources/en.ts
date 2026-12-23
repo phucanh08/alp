@@ -1890,6 +1890,8 @@ export const en = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS decides whether Alp can show notifications. Check Alp in System Settings › Notifications.",
         allowed: "Notifications are allowed by the OS.",
         denied: "Notifications are denied in system settings.",
         notGranted: "Notifications have not been granted yet.",
@@ -1903,6 +1905,7 @@ export const en = {
         unexpectedState: "Unexpected notification permission state: {{state}}",
       },
       microphone: {
+        restricted: "Microphone access is restricted on this Mac.",
         webOnly: "Desktop microphone status is only available on web runtime.",
         navigatorUnavailable: "Navigator is unavailable in this environment.",
         granted: "Microphone access is granted.",
@@ -2941,6 +2944,8 @@ export const en = {
       empty: "File panels appear here when a plugin adds one",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp handed the notification to macOS. If it did not appear, allow Alp in System Settings › Notifications.",
       title: "Notifications",
       enabled: {
         label: "Enable notifications",
@@ -3590,6 +3595,7 @@ export const en = {
       refreshing: "Refreshing...",
       refreshAccessibility: "Refresh desktop permissions",
       actions: {
+        openSystemSettings: "Open System Settings",
         granted: "Granted",
         request: "Request",
         requesting: "Requesting...",

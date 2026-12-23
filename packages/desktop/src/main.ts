@@ -57,6 +57,7 @@ import {
   registerNotificationHandlers,
   ensureNotificationCenterRegistration,
 } from "./features/notifications.js";
+import { registerSystemPermissionHandlers } from "./features/system-permissions.js";
 import { createExternalUrlOpener } from "./features/opener.js";
 import { createBrowserCaptureService } from "./features/browser-capture.js";
 import { registerEditorTargetHandlers } from "./features/editor-targets/ipc.js";
@@ -1213,6 +1214,7 @@ async function bootstrap(): Promise<void> {
   registerWindowManager({ mode: DESKTOP_WINDOW_CHROME_MODE });
   registerDialogHandlers();
   registerNotificationHandlers();
+  registerSystemPermissionHandlers();
   ipcMain.handle("alp:opener:openUrl", async (event, value: unknown) => {
     await externalUrlOpener.open(value, {
       parentWindow: BrowserWindow.fromWebContents(event.sender),

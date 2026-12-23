@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  canOpenDesktopSystemSettings,
   getDesktopPermissionSnapshot,
+  openDesktopSystemSettings,
   requestDesktopPermission,
   shouldShowDesktopPermissionSection,
   type DesktopPermissionKind,
@@ -11,6 +13,9 @@ import { sendOsNotification } from "@/utils/os-notifications";
 
 export interface UseDesktopPermissionsReturn {
   isDesktopApp: boolean;
+  /** macOS only: the permission rows link to System Settings. */
+  canOpenSystemSettings: boolean;
+  openSystemSettings: (kind: DesktopPermissionKind) => void;
   snapshot: DesktopPermissionSnapshot | null;
   isRefreshing: boolean;
   requestingPermission: DesktopPermissionKind | null;
@@ -29,6 +34,10 @@ export type TestNotificationState =
 export function useDesktopPermissions(): UseDesktopPermissionsReturn {
   const { t } = useTranslation();
   const isDesktopApp = shouldShowDesktopPermissionSection();
+  const canOpenSystemSettings = isDesktopApp && canOpenDesktopSystemSettings();
+  const openSystemSettings = useCallback((kind: DesktopPermissionKind) => {
+    void openDesktopSystemSettings(kind);
+  }, []);
   const isMountedRef = useRef(true);
   const [snapshot, setSnapshot] = useState<DesktopPermissionSnapshot | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -160,6 +169,8 @@ export function useDesktopPermissions(): UseDesktopPermissionsReturn {
 
   return {
     isDesktopApp,
+    canOpenSystemSettings,
+    openSystemSettings,
     snapshot,
     isRefreshing,
     requestingPermission,

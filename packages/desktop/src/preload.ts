@@ -101,6 +101,12 @@ contextBridge.exposeInMainWorld("alpDesktop", {
     sendNotification: (payload: { title: string; body?: string; data?: Record<string, unknown> }) =>
       ipcRenderer.invoke("alp:notification:send", payload),
   },
+  permissions: {
+    getMicrophoneAccessStatus: () =>
+      ipcRenderer.invoke("alp:permissions:getMicrophoneAccessStatus") as Promise<string | null>,
+    openSystemSettings: (pane: "notifications" | "microphone") =>
+      ipcRenderer.invoke("alp:permissions:openSystemSettings", pane) as Promise<boolean>,
+  },
   opener: {
     openUrl: (url: string) => ipcRenderer.invoke("alp:opener:openUrl", url),
     listAllowedProtocols: () =>

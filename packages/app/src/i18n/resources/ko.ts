@@ -1888,6 +1888,8 @@ export const ko: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "Alp가 알림을 표시할 수 있는지는 macOS가 결정합니다. 시스템 설정 › 알림에서 Alp를 확인하세요.",
         allowed: "OS에서 알림이 허용되어 있습니다.",
         denied: "시스템 설정에서 알림이 거부되어 있습니다.",
         notGranted: "알림이 아직 허용되지 않았습니다.",
@@ -1901,6 +1903,7 @@ export const ko: TranslationResources = {
         unexpectedState: "예기치 않은 알림 권한 상태: {{state}}",
       },
       microphone: {
+        restricted: "이 Mac에서는 마이크 접근이 제한되어 있습니다.",
         webOnly: "데스크톱 마이크 상태는 웹 런타임에서만 사용할 수 있습니다.",
         navigatorUnavailable: "이 환경에서는 Navigator를 사용할 수 없습니다.",
         granted: "마이크 접근이 허용되었습니다.",
@@ -2939,6 +2942,8 @@ export const ko: TranslationResources = {
       empty: "플러그인이 파일 패널을 추가하면 여기에 표시됩니다",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp가 알림을 macOS에 전달했습니다. 표시되지 않았다면 시스템 설정 › 알림에서 Alp를 허용하세요.",
       title: "알림",
       enabled: {
         label: "알림 사용",
@@ -3512,6 +3517,7 @@ export const ko: TranslationResources = {
       refreshing: "새로고침 중...",
       refreshAccessibility: "데스크톱 권한 새로고침",
       actions: {
+        openSystemSettings: "시스템 설정 열기",
         granted: "허용됨",
         request: "요청",
         requesting: "요청 중...",

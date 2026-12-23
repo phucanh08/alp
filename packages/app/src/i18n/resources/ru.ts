@@ -1901,6 +1901,8 @@ export const ru: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS решает, может ли Alp показывать уведомления. Проверьте Alp в разделе «Системные настройки › Уведомления».",
         allowed: "Уведомления разрешены операционной системой.",
         denied: "Уведомления запрещены в настройках системы.",
         notGranted: "Разрешение на уведомления ещё не предоставлено.",
@@ -1915,6 +1917,7 @@ export const ru: TranslationResources = {
         unexpectedState: "Неожиданное состояние разрешения на уведомления: {{state}}",
       },
       microphone: {
+        restricted: "Доступ к микрофону на этом Mac ограничен.",
         webOnly: "Статус микрофона доступен только в веб-среде выполнения.",
         navigatorUnavailable: "Объект Navigator недоступен в этой среде.",
         granted: "Доступ к микрофону разрешён.",
@@ -2966,6 +2969,8 @@ export const ru: TranslationResources = {
       empty: "Панели файлов появятся здесь, когда плагин добавит их",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp передал уведомление в macOS. Если оно не появилось, разрешите Alp в разделе «Системные настройки › Уведомления».",
       title: "Уведомления",
       enabled: {
         label: "Включить уведомления",
@@ -3539,6 +3544,7 @@ export const ru: TranslationResources = {
       refreshing: "Обновление...",
       refreshAccessibility: "Обновить разрешения рабочего стола",
       actions: {
+        openSystemSettings: "Открыть Системные настройки",
         granted: "Предоставлено",
         request: "Запросить",
         requesting: "Запрашивается...",
