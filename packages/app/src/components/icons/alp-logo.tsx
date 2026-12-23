@@ -20,3 +20,9 @@ export function AlpLogo({ size = 64, color }: AlpLogoProps) {
     </Svg>
   );
 }
+
+/** The wordmark as a CSS `mask-image`, for a web surface that animates through its shape. */
+export function alpLogoMaskImage(size: number): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 700 700'><path fill='black' d='${ALP_PATH}'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
