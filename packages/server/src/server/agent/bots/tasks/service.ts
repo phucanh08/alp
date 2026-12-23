@@ -30,14 +30,15 @@ export interface BotTaskServiceDependencies {
   logger: Logger;
 }
 
+/** The message in flight for a running task: the task itself, or its one reminder. */
+const messageIdOf = (task: StoredBotTask): string =>
+  task.run?.nudged ? nudgeMessageId(task) : taskMessageId(task);
+
 /**
  * The rules around Bot tasks that need more than the store: the Bot must exist, the queue's state
  * is read from the agents, and cancelling a task takes its message back. Everything a client or
  * a Bot does to a task goes through here.
  */
-const messageIdOf = (task: StoredBotTask): string =>
-  task.run?.nudged ? nudgeMessageId(task) : taskMessageId(task);
-
 export class BotTaskService {
   constructor(private readonly deps: BotTaskServiceDependencies) {}
 
