@@ -164,6 +164,54 @@ function LongOptionsComboboxSurface() {
   );
 }
 
+// Fills the browser viewport so the trigger can sit against its top or bottom edge.
+const EDGE_VIEWPORT_STYLE = {
+  position: "fixed" as "absolute",
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+};
+
+function PositionedLongComboboxSurface({
+  edge,
+  offset,
+  placement,
+}: {
+  edge: "top" | "bottom";
+  offset: number;
+  placement?: "top-start" | "bottom-start";
+}) {
+  const anchorRef = useRef<View | null>(null);
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState("branch-0");
+  const handleToggle = useCallback(() => setOpen((prev) => !prev), []);
+  const anchorStyle = useMemo(
+    () => ({ position: "absolute" as const, left: 40, [edge]: offset }),
+    [edge, offset],
+  );
+  return (
+    <View style={EDGE_VIEWPORT_STYLE}>
+      <View ref={anchorRef} style={anchorStyle}>
+        <Button testID="edge-picker-trigger" onPress={handleToggle}>
+          Branch
+        </Button>
+        <Combobox
+          options={LONG_PICKER_OPTIONS}
+          value={selected}
+          onSelect={setSelected}
+          open={open}
+          onOpenChange={setOpen}
+          anchorRef={anchorRef}
+          searchable
+          searchPlaceholder="Search branches"
+          desktopPlacement={placement}
+        />
+      </View>
+    </View>
+  );
+}
+
 function SearchableHostPickerSurface() {
   const anchorRef = useRef<View | null>(null);
   const [open, setOpen] = useState(false);
@@ -391,5 +439,76 @@ describe("Combobox WAI-ARIA and active-row scrolling", () => {
     const row0Rect = row0.getBoundingClientRect();
     expect(row0Rect.top).toBeGreaterThanOrEqual(containerRectAfterWrap.top - 1);
     expect(row0Rect.bottom).toBeLessThanOrEqual(containerRectAfterWrap.bottom + 1);
+  });
+});
+
+describe("Combobox desktop placement near the viewport edges", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  async function openEdgePicker(): Promise<{ trigger: DOMRect; popup: HTMLElement }> {
+    const trigger = document.querySelector<HTMLElement>('[data-testid="edge-picker-trigger"]')!;
+    await userEvent.click(trigger);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await nextFrame();
+    await nextFrame();
+    const popup = document.querySelector<HTMLElement>(
+      '[data-testid="combobox-desktop-container"]',
+    )!;
+    expect(popup).toBeTruthy();
+    expect(getComputedStyle(popup).opacity).toBe("1");
+    return { trigger: trigger.getBoundingClientRect(), popup };
+  }
+
+  it("opens above a bottom-start trigger near the bottom edge and stays put while filtering", async () => {
+    render(
+      <CoreRegistriesProvider>
+        <PositionedLongComboboxSurface edge="bottom" offset={24} />
+      </CoreRegistriesProvider>,
+    );
+
+    const { trigger, popup } = await openEdgePicker();
+    const opened = popup.getBoundingClientRect();
+    expect(opened.bottom).toBeLessThanOrEqual(trigger.top + 1);
+    // The full list used to be squeezed into the few pixels under the trigger.
+    expect(opened.height).toBeGreaterThan(300);
+    expect(document.querySelector('[data-testid="combobox-desktop-container"] input')).toBeTruthy();
+
+    await userEvent.keyboard("branch-2");
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await nextFrame();
+    const filtered = popup.getBoundingClientRect();
+    expect(filtered.height).toBeLessThan(opened.height);
+    expect(Math.abs(filtered.bottom - opened.bottom)).toBeLessThanOrEqual(1);
+
+    await userEvent.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}");
+    await userEvent.keyboard("{Backspace}{Backspace}");
+    await userEvent.keyboard("zzz");
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await nextFrame();
+    expect(Math.abs(popup.getBoundingClientRect().bottom - opened.bottom)).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps a bottom-start trigger with room below opening below", async () => {
+    render(
+      <CoreRegistriesProvider>
+        <PositionedLongComboboxSurface edge="top" offset={24} />
+      </CoreRegistriesProvider>,
+    );
+
+    const { trigger, popup } = await openEdgePicker();
+    expect(popup.getBoundingClientRect().top).toBeGreaterThanOrEqual(trigger.bottom - 1);
+  });
+
+  it("keeps an explicit top-start placement above the trigger", async () => {
+    render(
+      <CoreRegistriesProvider>
+        <PositionedLongComboboxSurface edge="bottom" offset={24} placement="top-start" />
+      </CoreRegistriesProvider>,
+    );
+
+    const { trigger, popup } = await openEdgePicker();
+    expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.top + 1);
   });
 });
