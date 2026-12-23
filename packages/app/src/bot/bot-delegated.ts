@@ -2,7 +2,11 @@ import type { BotTask } from "@alp/protocol/bot-tasks";
 import { isTaskAwaitingPermission } from "./bot-permission-wait";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 
-/** How long a finished task stays listed in the Main's chat; the list is for what is still open. */
+/**
+ * How long a finished or failed task stays listed in the Main's chat; the list is for what is
+ * still open. A failed task stays in the Bot's own column with its retry, and a retry brings it
+ * back here at once, since it is queued again.
+ */
 export const DELEGATED_FINISHED_VISIBLE_MS = 30 * 60 * 1000;
 
 const ORDER: Record<BotTask["status"], number> = {
@@ -19,8 +23,9 @@ export function delegatedStatus(task: BotTask, awaiting: ReadonlySet<string>): B
   return isTaskAwaitingPermission(task, awaiting) ? "waiting_user" : task.status;
 }
 
+/** Over for now: it leaves the Main's list after a while. */
 function isFinished(task: BotTask): boolean {
-  return task.status === "done" || task.status === "cancelled";
+  return task.status === "done" || task.status === "cancelled" || task.status === "failed";
 }
 
 /**
@@ -44,7 +49,9 @@ export function selectDelegatedTasks(
     .sort((a, b) => {
       const byState = ORDER[delegatedStatus(a, awaiting)] - ORDER[delegatedStatus(b, awaiting)];
       if (byState !== 0) return byState;
-      return isFinished(a) ? b.updatedAt.localeCompare(a.updatedAt) : 0;
+      return a.status === "done" || a.status === "cancelled"
+        ? b.updatedAt.localeCompare(a.updatedAt)
+        : 0;
     });
 }
 
@@ -137,4 +144,14 @@ export function delegatedStatusLabel(
     case "cancelled":
       return copy.cancelled;
   }
+}
+
+/**
+ * The host a task's Bot is on when that is not the host of the Main that gave it, else null. The
+ * Bot screen opens the Bot of its own host, so a tap from a Main on another host must not go there.
+ * Unknown (no Bot host yet) is not a mismatch: the Bot screen shows its offline state, which sends
+ * nothing.
+ */
+export function mismatchedBotHost(botHostId: string | null, mainHostId: string): string | null {
+  return botHostId !== null && botHostId !== mainHostId ? botHostId : null;
 }

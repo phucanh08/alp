@@ -1,9 +1,16 @@
-import { mkdir, realpath, rename, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import { waitForPermissionPrompt } from "../support/helpers/permissions";
+import { addConnectedHostAndReload } from "../support/helpers/hosts";
+import {
+  startIsolatedHostDaemon,
+  type IsolatedHostDaemon,
+} from "../support/helpers/isolated-host-daemon";
+import { seedWorkspace } from "../support/helpers/seed-client";
+import { buildAgentRoute } from "../support/helpers/mock-agent";
 import { gotoAppShell } from "../support/helpers/app";
 import type { SeedDaemonClient } from "../support/helpers/seed-client";
 import {
@@ -576,5 +583,71 @@ test.describe("A Bot waiting at a permission box in Vietnamese", () => {
       timeout: 30_000,
     });
     await shot(page, "vi-permission-column");
+  });
+});
+
+test.describe("The Main's list when the Bot is on another host", () => {
+  test.use({ locale: "vi-VN" });
+  test.describe.configure({ timeout: 180_000 });
+
+  test("says where the Bot is and does not open it", async ({ page }) => {
+    const otherHome = await mkdtemp(path.join(tmpdir(), "alp-bot-other-host-home-"));
+    const other: IsolatedHostDaemon = await startIsolatedHostDaemon("bot-other-host", {
+      environment: { ...process.env, HOME: otherHome, USERPROFILE: otherHome },
+    });
+    const workspace = await seedWorkspace({ repoPrefix: "bot-other-host-", port: other.port });
+    try {
+      const client = workspace.client;
+      const agent = await client.createAgent({
+        provider: "mock",
+        cwd: workspace.repoPath,
+        workspaceId: workspace.workspaceId,
+        title: "Main on the other host",
+        modeId: "load-test",
+        model: "e2e-fast-stream",
+        initialPrompt: "Finish this turn.",
+      });
+      await client.waitForFinish(agent.id, 20_000);
+      // A Bot the daemon cannot open (no such model) stays without an agent, so no host holds it yet.
+      const bot = await botApi(client).createBot({
+        name: "DevOps",
+        icon: "🚀",
+        specialty: "deploy",
+        provider: "mock",
+        model: "no-such-model",
+        projects: [workspace.repoPath],
+      });
+      await botApi(client).createBotTask({
+        botId: bot.id,
+        title: "Deploy staging",
+        callerAgentId: agent.id,
+      });
+
+      await gotoAppShell(page);
+      await addConnectedHostAndReload(page, {
+        serverId: other.serverId,
+        label: "Máy phụ",
+        port: other.port,
+        destination: buildAgentRoute(workspace.workspaceId, agent.id, other.serverId),
+      });
+      const pill = page.getByTestId("delegated-tasks");
+      await expect(pill).toBeVisible({ timeout: 60_000 });
+      const before = page.url();
+      await pill.click();
+      await page
+        .getByTestId("delegated-tasks-panel")
+        .locator('[data-testid^="delegated-task-"]')
+        .first()
+        .click();
+      await expect(page.getByText(/nằm ở máy .* Mở máy .* rồi vào Bot/)).toBeVisible({
+        timeout: 10_000,
+      });
+      await shot(page, "vi-other-host-toast");
+      expect(page.url()).toBe(before);
+    } finally {
+      await workspace.cleanup();
+      await other.close();
+      await rm(otherHome, { recursive: true, force: true });
+    }
   });
 });

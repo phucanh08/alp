@@ -640,6 +640,54 @@ describe("ReplicaCache", () => {
     expect(restored.agents.get("waiting")?.pendingPermissions).toEqual([request]);
   });
 
+  it("loses only a request it cannot read, never its agent or the rest of the cache", async () => {
+    // A daemon newer than the app can send a request shaped differently, and a row can be damaged.
+    const storage = new MemoryStorage();
+    const writer = createCache(storage);
+    const good = {
+      id: "permission-1",
+      provider: "codex" as const,
+      name: "shell",
+      kind: "tool" as const,
+      input: { command: "ls" },
+    };
+    const newer = { ...agent("newer"), pendingPermissions: [good] };
+    const damaged = {
+      ...agent("damaged"),
+      pendingPermissions: [good, { ...good, id: "permission-2" }],
+    };
+    const neighbour = agent("neighbour");
+    writer.commitDirectoryMutations(SERVER_ID, [
+      { kind: "agent", type: "upsert", id: newer.id, value: newer },
+      { kind: "agent", type: "upsert", id: damaged.id, value: damaged },
+      { kind: "agent", type: "upsert", id: neighbour.id, value: neighbour },
+    ]);
+    await writer.flush();
+    const rewrite = (id: string, change: (requests: unknown[]) => unknown[]) => {
+      const key = `${SERVER_ID}:agent:${id}`;
+      const row = storage.rows.get(key)!;
+      const payload = JSON.parse(row.payload);
+      payload.snapshot.pendingPermissions = change(payload.snapshot.pendingPermissions);
+      storage.rows.set(key, { ...row, payload: JSON.stringify(payload) });
+    };
+    // A field this app does not know, on an otherwise good request.
+    const withExtraField = (request: unknown) => ({ ...(request as object), extra: 1 });
+    rewrite("newer", (requests) => requests.map(withExtraField));
+    // One request with no id beside a good one.
+    rewrite("damaged", (requests) => [requests[0], { name: "shell" }]);
+
+    const restored = await createCache(storage).readDirectory(SERVER_ID);
+
+    // A field the app does not know is ignored, not a reason to drop the request.
+    expect(restored.agents.get("newer")?.pendingPermissions.map((request) => request.id)).toEqual([
+      "permission-1",
+    ]);
+    expect(restored.agents.get("damaged")?.pendingPermissions.map((request) => request.id)).toEqual(
+      ["permission-1"],
+    );
+    expect(restored.agents.has("neighbour")).toBe(true);
+  });
+
   it("keeps a background agent background across cache reopen", async () => {
     const storage = new MemoryStorage();
     const writer = createCache(storage);

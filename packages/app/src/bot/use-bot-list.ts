@@ -48,7 +48,7 @@ export function useHostsWithBotsFeature(): string[] {
  * device that never opened the Bot still shows the Bots made elsewhere. Reading the list creates
  * nothing. A host that holds the Bots is never swapped for another while it is offline.
  */
-function useBotListHost(): string | null {
+export function useBotListHostId(): string | null {
   const hosts = useHosts();
   const runtime = getHostRuntimeStore();
   const withBot = useHostsWithBot();
@@ -127,7 +127,7 @@ export interface BotListController {
  * wherever the list shows; reads from several places share one request.
  */
 export function useBotList(): BotListController {
-  const serverId = useBotListHost();
+  const serverId = useBotListHostId();
   const supported = useHostFeature(serverId, "bots");
   const entry = useBotListStore((state) => (serverId ? state.byHost[serverId] : undefined));
   const statuses = useBotAgentStatuses(serverId);

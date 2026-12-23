@@ -4,6 +4,7 @@ import {
   DELEGATED_FINISHED_VISIBLE_MS,
   delegatedPillSegments,
   delegatedStatusLabel,
+  mismatchedBotHost,
   selectDelegatedTasks,
   summarizeDelegated,
 } from "./bot-delegated";
@@ -79,6 +80,33 @@ describe("selectDelegatedTasks", () => {
       task(4, { status: "queued", updatedAt: old }),
     ];
     expect(selectDelegatedTasks(tasks, "main-1", NOW).map((t) => t.number)).toEqual([3, 4]);
+  });
+
+  it("drops a failed task after a while too, and brings it back when it is run again", () => {
+    const old = new Date(NOW - DELEGATED_FINISHED_VISIBLE_MS - 1000).toISOString();
+    const recent = new Date(NOW - 60_000).toISOString();
+    expect(
+      selectDelegatedTasks([task(1, { status: "failed", updatedAt: old })], "main-1", NOW),
+    ).toEqual([]);
+    expect(
+      selectDelegatedTasks([task(1, { status: "failed", updatedAt: recent })], "main-1", NOW).map(
+        (t) => t.number,
+      ),
+    ).toEqual([1]);
+    // Run again: the daemon queues it and stamps it anew.
+    expect(
+      selectDelegatedTasks([task(1, { status: "queued", updatedAt: recent })], "main-1", NOW).map(
+        (t) => t.number,
+      ),
+    ).toEqual([1]);
+  });
+});
+
+describe("mismatchedBotHost", () => {
+  it("names the Bot's host only when it is another one than the Main's", () => {
+    expect(mismatchedBotHost("host-b", "host-a")).toBe("host-b");
+    expect(mismatchedBotHost("host-a", "host-a")).toBeNull();
+    expect(mismatchedBotHost(null, "host-a")).toBeNull();
   });
 });
 

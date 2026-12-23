@@ -260,6 +260,16 @@ const StoredProjectPlacementSchema = z.strictObject({
   checkout: StoredProjectCheckoutSchema,
 });
 
+// One request this app cannot read (a newer daemon's shape, a damaged row) is left out; it must
+// not take the agent or the rest of the cache with it. The daemon sends the request again if it
+// is still open and the agent's entry changes.
+const StoredPermissionRequestsSchema = z.array(z.unknown()).transform((requests) =>
+  requests.flatMap((request) => {
+    const parsed = AgentPermissionRequestPayloadSchema.safeParse(request);
+    return parsed.success ? [parsed.data] : [];
+  }),
+);
+
 const StoredAgentSnapshotSchema = z.strictObject({
   id: z.string(),
   provider: AgentProviderSchema,
@@ -285,7 +295,7 @@ const StoredAgentSnapshotSchema = z.strictObject({
   availableModes: z.array(z.never()).max(0),
   // Kept: the daemon sends a request once, and a cursor that says the cached agent is current
   // would never send it again after a reload.
-  pendingPermissions: z.array(AgentPermissionRequestPayloadSchema),
+  pendingPermissions: StoredPermissionRequestsSchema,
   persistence: z.null(),
   lastError: z.string().optional(),
   title: z.string().nullable(),

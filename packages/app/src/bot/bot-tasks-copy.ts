@@ -108,6 +108,8 @@ export interface BotTasksCopy {
     /** The line under a task's title: the Bot, the number, the state. */
     rowMeta: (botName: string, number: number, status: string) => string;
     pillLabel: (text: string) => string;
+    /** The Bot is on another host than this Main: say where, and do not open it. */
+    otherHost: (botName: string, hostLabel: string) => string;
   };
   /** Read out with the number on a Bot's sidebar row. */
   sidebarNeedsUser: (count: number) => string;
@@ -235,6 +237,8 @@ export const botTasksEn: BotTasksCopy = {
     given: (count) => (count === 1 ? "1 task given" : `${count} tasks given`),
     rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
     pillLabel: (text) => `Tasks given to Bots: ${text}`,
+    otherHost: (botName, hostLabel) =>
+      `${botName} is on ${hostLabel}. Open ${hostLabel} and find the Bot in the sidebar.`,
   },
   sidebarNeedsUser: (count) => `${count} tasks need you`,
 };
@@ -361,6 +365,8 @@ export const botTasksVi: BotTasksCopy = {
     given: (count) => `${count} việc đã giao`,
     rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
     pillLabel: (text) => `Việc đã giao cho Bot: ${text}`,
+    otherHost: (botName, hostLabel) =>
+      `${botName} nằm ở máy ${hostLabel}. Mở máy ${hostLabel} rồi vào Bot ở thanh bên.`,
   },
   sidebarNeedsUser: (count) => `${count} việc cần anh`,
 };

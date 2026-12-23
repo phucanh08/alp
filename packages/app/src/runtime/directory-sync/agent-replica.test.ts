@@ -199,6 +199,39 @@ describe("AgentDirectoryReplica", () => {
     store.clearSession(serverId);
   });
 
+  it("drops a cached request the daemon resolved while the app was closed", () => {
+    const serverId = "agent-replica-resolved-while-closed";
+    const store = useSessionStore.getState();
+    store.initializeSession(serverId, null as unknown as DaemonClient);
+    const replica = new AgentDirectoryReplica(serverId, () => undefined);
+    const request = {
+      id: "permission-1",
+      provider: "codex" as const,
+      name: "shell",
+      kind: "tool" as const,
+      input: { command: "ls" },
+    };
+    replica.commitCached(
+      new Map([
+        [
+          "agent",
+          normalizeAgentSnapshot(
+            { ...payload("waiting"), pendingPermissions: [request] },
+            serverId,
+          ),
+        ],
+      ]),
+    );
+
+    // The catch-up carries the agent again, now with nothing open and the same updatedAt.
+    replica.commitChanges([entry(payload("waiting"))], [], []);
+
+    const session = useSessionStore.getState().sessions[serverId]!;
+    expect(session.agents.get("agent")?.pendingPermissions).toEqual([]);
+    expect(session.pendingPermissions.size).toBe(0);
+    store.clearSession(serverId);
+  });
+
   it("accepts the requested agent from the authoritative timeline after a cache miss", () => {
     const serverId = "agent-replica-cache-miss";
     const store = useSessionStore.getState();
