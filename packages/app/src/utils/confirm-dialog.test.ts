@@ -48,6 +48,18 @@ describe("confirmDialog", () => {
     clearDialogGlobals();
   });
 
+  it("words Cancel in the app language when the caller passes no label", async () => {
+    const askMock = vi.fn(async () => false);
+    desktopHostState.api = { dialog: { ask: askMock } };
+
+    const { confirmDialog } = await loadModuleForPlatform("web");
+    const { i18n } = await import("@/i18n/i18next");
+    await i18n.changeLanguage("vi");
+    await confirmDialog({ title: "T", message: "M", confirmLabel: "OK" });
+
+    expect(askMock).toHaveBeenCalledWith("M", expect.objectContaining({ cancelLabel: "Hủy" }));
+  });
+
   it("uses the desktop dialog bridge on web when available", async () => {
     const askMock = vi.fn(async () => true);
     const blurMock = vi.fn();
