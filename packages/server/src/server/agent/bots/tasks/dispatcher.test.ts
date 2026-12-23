@@ -2,7 +2,7 @@ import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
-import { BotTaskDispatcher, type BotTaskRuntime } from "./dispatcher.js";
+import { AUTH_FAILURE, BotTaskDispatcher, type BotTaskRuntime } from "./dispatcher.js";
 import { BotTaskStore } from "./store.js";
 
 const logger = pino({ level: "silent" });
@@ -614,24 +614,124 @@ describe("BotTaskDispatcher", () => {
       expect(h.sent.at(-1)?.agentId).toBe("opened-1");
     });
 
-    it("holds a signed-out Bot for longer each time, and fails the task after five holds", async () => {
+    const SIGNED_OUT = "Not logged in · Please run /login";
+
+    it("holds a signed-out Bot for longer each time and never fails the task for it", async () => {
       await add("one");
       await d.reconcile();
       const gaps: number[] = [];
-      for (let attempt = 1; attempt <= 5; attempt += 1) {
+      for (let attempt = 1; attempt <= 9; attempt += 1) {
         await d.delivered("agent-1", `bot-task:t1:${attempt}`);
-        await endTurn("agent-1", { kind: "failed", error: "No API key found" });
+        await endTurn("agent-1", { kind: "failed", error: SIGNED_OUT });
         expect((await only("one")).status).toBe("queued");
         const before = h.time;
         const sentBefore = h.sent.length;
         while (h.sent.length === sentBefore) await h.advance(1000, d);
         gaps.push((h.time - before) / 1000);
       }
-      // The harness caps the wait at two minutes.
-      expect(gaps).toEqual([30, 60, 120, 120, 120]);
-      await d.delivered("agent-1", "bot-task:t1:6");
-      await endTurn("agent-1", { kind: "failed", error: "No API key found" });
+      // The harness caps the wait at two minutes; the wait never ends in `failed`.
+      expect(gaps).toEqual([30, 60, 120, 120, 120, 120, 120, 120, 120]);
+      // Signed in again: the same task runs and is done.
+      await d.delivered("agent-1", "bot-task:t1:10");
+      await store.report("default", (await only("one")).id, { status: "done", text: "ok" });
+      await endTurn("agent-1", { kind: "completed" });
+      expect((await only("one")).status).toBe("done");
+    });
+
+    it("starts again at 30 s after a turn that was not a sign-in failure, even one that reported done", async () => {
+      await add("one");
+      await add("two");
+      await d.reconcile();
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        await d.delivered("agent-1", `bot-task:t1:${attempt}`);
+        await endTurn("agent-1", { kind: "failed", error: SIGNED_OUT });
+        const sentBefore = h.sent.length;
+        while (h.sent.length === sentBefore) await h.advance(1000, d);
+      }
+      // The fourth try works: the Bot reports done inside the turn.
+      await d.delivered("agent-1", "bot-task:t1:4");
+      await store.report("default", (await only("one")).id, { status: "done", text: "ok" });
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(1000, d);
+      expect((await only("two")).status).toBe("running");
+      // The next sign-in failure waits 30 s, not 4 minutes.
+      await d.delivered("agent-1", "bot-task:t2:1");
+      await endTurn("agent-1", { kind: "failed", error: SIGNED_OUT });
+      const before = h.time;
+      const sentBefore = h.sent.length;
+      while (h.sent.length === sentBefore) await h.advance(1000, d);
+      expect((h.time - before) / 1000).toBe(30);
+    });
+
+    it("runs again at once when a provider changes, and keeps counting", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "failed", error: SIGNED_OUT });
+      expect(await d.blockedOf("default")).toBe("provider_not_ready");
+      d.openConditionsChanged(); // the user signed in: the provider reports ready
+      await d.settled();
+      await h.advance(0, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t1:2"]);
+      expect(await d.blockedOf("default")).toBeNull();
+      // Still signed out after all: the wait is the second one (60 s), not the first.
+      await d.delivered("agent-1", "bot-task:t1:2");
+      await endTurn("agent-1", { kind: "failed", error: SIGNED_OUT });
+      await h.advance(59_000, d);
+      expect(h.ids()).toHaveLength(2);
+      await h.advance(1000, d);
+      expect(h.ids()).toHaveLength(3);
+    });
+
+    it("trusts the provider's own code over its words, and the words only for the two providers' sign-in errors", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "failed", error: "Something went wrong", auth: true });
+      expect((await only("one")).status).toBe("queued");
+      await h.advance(30_000, d);
+      await d.delivered("agent-1", "bot-task:t1:2");
+      await endTurn("agent-1", { kind: "failed", error: "gh auth login failed in the task" });
       expect((await only("one")).status).toBe("failed");
+    });
+
+    it("holds the Bot's other tasks too, lets the user cancel one, and leaves another Bot alone", async () => {
+      h.agents.set("devops", "agent-2");
+      await add("one");
+      await add("two");
+      await add("elsewhere", "devops");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await endTurn("agent-1", { kind: "failed", error: SIGNED_OUT });
+      expect(await d.blockedOf("default")).toBe("provider_not_ready");
+      expect(await d.blockedOf("devops")).toBeNull();
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task:t3:1"]);
+      expect((await statuses()).sort()).toEqual(["one:queued", "two:queued"]);
+      await cancel("one");
+      expect((await only("one")).status).toBe("cancelled");
+      await h.advance(30_000, d);
+      expect(h.ids()).toContain("bot-task:t2:1");
+    });
+
+    it.each([
+      // Claude Code (the CLI bundled in @anthropic-ai/claude-agent-sdk-<platform>/claude)
+      ["Not logged in · Please run /login", true],
+      ["Invalid API key · Please run /login", true],
+      ["Session expired. Please run /login to sign in again.", true],
+      // Codex: codexErrorInfo "unauthorized" (codex/usage-limit.test.ts)
+      ["Your access token could not be refreshed.", true],
+      // Not the provider's sign-in: tools the Bot ran, local checks, words the Bot wrote.
+      ["code signing failed", false],
+      ["gh auth login: To get started with GitHub CLI, please run: gh auth login", false],
+      ["npm ERR! code E401 Unauthorized - authentication required", false],
+      ["ssh: Permission denied (publickey)", false],
+      ["Error: docker login required to pull the image", false],
+      ["Invalid API key format. API key must contain only alphanumeric characters", false],
+      ["I could not sign in to the portal, please sign in for me", false],
+      ["HTTP 401", false],
+      ["authentication failed for the deploy key", false],
+    ])("reads %j as a provider sign-in failure: %s", (text, signedOut) => {
+      expect(AUTH_FAILURE.test(text)).toBe(signedOut);
     });
 
     it("stops the task's own turn after it started", async () => {
@@ -1017,7 +1117,7 @@ describe("BotTaskDispatcher", () => {
       await d.delivered("agent-1", "bot-task:t1:1");
       await endTurn("agent-1", {
         kind: "failed",
-        error: "No API key found. Use /login to sign in",
+        error: "Not logged in · Please run /login",
       });
       expect(await statuses()).toEqual(["one:queued", "two:queued"]);
       expect(await d.blockedOf("default")).toBe("provider_not_ready");

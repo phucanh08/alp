@@ -107,7 +107,7 @@ interface Deferred<T> {
 
 type TurnFailure = Pick<
   Extract<AgentStreamEvent, { type: "turn_failed" }>,
-  "error" | "code" | "usageLimit"
+  "error" | "code" | "usageLimit" | "authFailure"
 >;
 
 interface FakeAgentSessionOptions {

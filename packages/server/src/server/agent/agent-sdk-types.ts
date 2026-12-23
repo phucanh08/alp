@@ -507,6 +507,8 @@ export type AgentStreamEvent =
       diagnostic?: string;
       /** Set only when the account's usage limit ended the turn and time alone lifts it. */
       usageLimit?: AgentUsageLimit;
+      /** Set only when the provider says the account is not signed in (a structured code, not the text). */
+      authFailure?: boolean;
       turnId?: string;
     }
   | {

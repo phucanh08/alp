@@ -82,7 +82,8 @@
 export type TurnOutcome =
   | { kind: "completed" }
   | { kind: "canceled" }
-  | { kind: "failed"; error: string };
+  /** `auth`: the provider said so with a code (the account is not signed in), not by its words. */
+  | { kind: "failed"; error: string; auth?: boolean };
 
 /** What was seen of the turns of one agent since its running task was handed over. */
 export interface TurnTrack {
@@ -251,7 +252,7 @@ export type TurnAction =
   | { kind: "recheck"; inMs: number }
   | { kind: "park"; reason: "stopped" | "no_report" }
   | { kind: "nudge" }
-  | { kind: "failed"; error: string };
+  | { kind: "failed"; error: string; auth?: boolean };
 
 export interface TurnContext {
   now: number;
@@ -278,7 +279,14 @@ export function decideTurn(
     };
   }
   if (track.end?.kind === "failed") {
-    return { track: { ...track, end: null }, action: { kind: "failed", error: track.end.error } };
+    return {
+      track: { ...track, end: null },
+      action: {
+        kind: "failed",
+        error: track.end.error,
+        ...(track.end.auth ? { auth: true } : {}),
+      },
+    };
   }
   if (ctx.blocked) return { track: { ...track, idleSince: null }, action: { kind: "wait" } };
 

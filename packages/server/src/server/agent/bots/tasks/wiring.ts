@@ -127,7 +127,11 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
                   dispatcher.turnEnded(event.agentId, { kind: "canceled" });
                 } else if (turn.type === "turn_failed" && !turn.usageLimit) {
                   // A usage limit lifts by itself and the agent continues, so the task goes on.
-                  dispatcher.turnEnded(event.agentId, { kind: "failed", error: turn.error });
+                  dispatcher.turnEnded(event.agentId, {
+                    kind: "failed",
+                    error: turn.error,
+                    ...(turn.authFailure ? { auth: true } : {}),
+                  });
                 }
                 return;
               }

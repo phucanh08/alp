@@ -95,10 +95,18 @@ const UNSTARTED_MS = 60_000;
 const RECHECK_MS = 10_000;
 
 /** A turn that failed because the provider has no credentials: waiting helps, failing the task does not. */
-const AUTH_FAILURE =
-  /\b(?:no|missing|invalid|incorrect) api key|\blog ?in\b|sign(?:ed)?[ -]?in|unauthori[sz]ed|authenticat(?:e|ion)|invalid credentials|\b401\b/i;
-/** After this many holds in a row for one Bot, a sign-in failure fails the task: the error is not one waiting fixes. */
-const MAX_TURN_HOLDS = 5;
+export const AUTH_FAILURE = new RegExp(
+  [
+    // Claude Code's own wording (the CLI bundled with the Agent SDK): "Not logged in · Please run
+    // /login", "Session expired. Please run /login to sign in again." Not matched on purpose: bare
+    // "log in", "sign in", "unauthorized", "401", "authentication" (a tool the Bot ran, code signing)
+    // and "Invalid API key format" (a local check, not a sign-in failure).
+    "please run /login",
+    // Codex, `codexErrorInfo: "unauthorized"`.
+    "your access token could not be refreshed",
+  ].join("|"),
+  "i",
+);
 
 /**
  * Why a Bot's queue is held back, and when it may try again: the last attempt to open its agent
@@ -126,6 +134,8 @@ interface QueueBlock {
 export class BotTaskDispatcher {
   /** What was seen of each agent's turns for its running task (`turn-policy.ts`). */
   private readonly tracks = new Map<string, TurnTrack>();
+  /** The Bot each agent we sent a message to belongs to, for what a turn end means to its queue. */
+  private readonly botOfAgent = new Map<string, string>();
   /** Messages this process sent (or found delivered), so a pass does not send them twice. */
   private readonly sent = new Set<string>();
   /** Messages withdrawn whose task is not yet released (the store write failed). */
@@ -197,8 +207,15 @@ export class BotTaskDispatcher {
     let cleared = false;
     for (const [botId, block] of this.blocks) {
       if (block.reason === BOT_QUEUE_BLOCKED.openFailed && !options.retryFailures) continue;
-      this.blocks.delete(botId);
       this.cancelTimer(`open:${botId}`);
+      this.cancelTimer(`hold:${botId}`);
+      if (block.kind === "turn") {
+        // Try again now, but keep how often it failed: if the account is still signed out the wait
+        // goes on growing instead of starting over at 30 s.
+        this.blocks.set(botId, { ...block, retryAt: this.options.now() });
+      } else {
+        this.blocks.delete(botId);
+      }
       cleared = true;
     }
     if (cleared) this.poke();
@@ -232,7 +249,23 @@ export class BotTaskDispatcher {
   /** The agent's turn ended. */
   turnEnded(agentId: string, outcome: TurnOutcome): void {
     this.fold(agentId, { kind: "ended", outcome, now: this.options.now() });
+    this.forgetSignInFailures(agentId, outcome);
     this.poke();
+  }
+
+  /**
+   * The wait after a sign-in failure only grows while sign-in keeps failing. A turn that ends any
+   * other way once the wait is over (the Bot reported `done` in it, it ran out of things to say,
+   * it failed for another reason) shows the provider works, so the next failure starts at 30 s.
+   */
+  private forgetSignInFailures(agentId: string, outcome: TurnOutcome): void {
+    const botId = this.botOfAgent.get(agentId);
+    if (botId === undefined) return;
+    const block = this.blocks.get(botId);
+    if (block?.kind !== "turn" || this.options.now() < block.retryAt) return;
+    const signedOut =
+      outcome.kind === "failed" && (outcome.auth === true || AUTH_FAILURE.test(outcome.error));
+    if (!signedOut) this.blocks.delete(botId);
   }
 
   /**
@@ -498,7 +531,7 @@ export class BotTaskDispatcher {
         this.wakeIn(timer, action.inMs);
         return;
       case "failed":
-        await this.failTurn(task, action.error);
+        await this.failTurn(task, action.error, action.auth === true);
         return;
       case "park":
         await this.options.store.settle(
@@ -577,13 +610,13 @@ export class BotTaskDispatcher {
     return key.endsWith(":nudge");
   }
 
-  /** A turn of the task failed: for want of credentials the task waits, otherwise it fails. */
-  private async failTurn(task: StoredBotTask, error: string): Promise<void> {
-    const prior = this.blocks.get(task.botId);
-    const holds = prior?.kind === "turn" ? prior.attempts : 0;
-    if (AUTH_FAILURE.test(error) && holds < MAX_TURN_HOLDS) {
-      // Not signed in: the task is fine. It goes back to the front and the Bot waits, as it does
-      // when no provider is ready.
+  /**
+   * A turn of the task failed. For want of credentials (the provider's code, or its own wording
+   * of it) the task goes back to the front and the Bot waits, longer each time up to 5 minutes and
+   * at once when a provider changes; it is never failed for that. Any other error fails the task.
+   */
+  private async failTurn(task: StoredBotTask, error: string, auth: boolean): Promise<void> {
+    if (auth || AUTH_FAILURE.test(error)) {
       await this.options.store.release(task.id, { attempts: task.attempts });
       this.hold(task.botId, "turn", BOT_QUEUE_BLOCKED.providerNotReady, error);
       return;
@@ -599,6 +632,7 @@ export class BotTaskDispatcher {
   private async sendMessage(task: StoredBotTask, agentId: string, nudge: boolean): Promise<void> {
     const key = `${task.id}:${task.attempts}:${nudge ? "nudge" : "task"}`;
     const now = this.options.now();
+    this.botOfAgent.set(agentId, task.botId);
     this.tracks.set(
       agentId,
       nudge

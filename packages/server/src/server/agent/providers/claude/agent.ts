@@ -238,6 +238,11 @@ function formatClaudeMcpVersionUpdateMessage(version?: string): string {
   return `Update Claude Code to ${CLAUDE_MCP_SERVERS_VIA_INITIALIZE_MIN_VERSION} or later to use MCP servers with Alp${foundSuffix}.`;
 }
 
+/** The SDK's own code for a 401 (not logged in, invalid key, an expired token), not its words. */
+function claudeAuthFailure(errorKind: string | undefined): { authFailure?: true } {
+  return errorKind === "authentication_failed" ? { authFailure: true } : {};
+}
+
 function normalizeClaudeSdkErrorMessage(message: string): string {
   const match = matchClaudeSdkMcpInitializeVersionError(message);
   if (!match) {
@@ -6295,6 +6300,7 @@ class ClaudeAgentSession implements AgentSession {
       events.push({
         ...this.buildTurnFailedEvent(errorText),
         ...(usageLimit ? { usageLimit } : {}),
+        ...claudeAuthFailure(errorKind),
       });
       return;
     }
