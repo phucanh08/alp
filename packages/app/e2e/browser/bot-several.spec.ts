@@ -365,6 +365,15 @@ async function savedChoice(client: BotClient, id: string) {
   };
 }
 
+/** What the app stored as remembered choices, the chat's and the Bots'; runs in the page. */
+function readPreferenceValues(): Array<string | null> {
+  const keys = Object.keys(window.localStorage).filter(
+    (key) =>
+      key.startsWith("@alp:bot-form-preferences:") || key === "@alp:create-agent-preferences",
+  );
+  return keys.map((key) => window.localStorage.getItem(key));
+}
+
 /** What the app stored under the Bot composer's own keys; runs in the page. */
 function readBotPreferenceValues(): Array<string | null> {
   const keys = Object.keys(window.localStorage).filter((key) =>
@@ -457,6 +466,88 @@ test.describe("The first message has the chat's controls", () => {
       model: "ten-second-stream",
       thinkingOptionId: "medium",
     });
+  });
+
+  test("a Bot with no model saved keeps the level changed in its chat, with no error, and after /clear", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    // The Bot's profile names a provider and no model, as a Bot the user never configured.
+    const bot = await client.createBot({ name: "Unset", icon: "⚪", provider: "mock" });
+    expect(await savedChoice(client, bot.id)).toEqual({
+      provider: "mock",
+      model: null,
+      thinkingOptionId: null,
+    });
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, bot.id)).click();
+    // Nothing in the box is touched: the first message just goes.
+    await sendFirstMessage(page, "hello unset");
+    expect(await savedChoice(client, bot.id)).toMatchObject({ model: null });
+
+    // The level changed in the chat belongs to the model the agent runs; both are saved.
+    await chooseThinking(page, "Medium");
+    await expect
+      .poll(() => savedChoice(client, bot.id))
+      .toEqual({ provider: "mock", model: "five-minute-stream", thinkingOptionId: "medium" });
+    await expect(page.getByText(/chưa lưu được/)).toHaveCount(0);
+
+    await page.getByRole("textbox").last().fill("/clear");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("bot-chat")).toHaveCount(0, { timeout: 30_000 });
+    await sendFirstMessage(page, "hello again");
+    expect(
+      ((await agentsOfBots(e2eWorkerClient))[0] as { thinkingOptionId?: string }).thinkingOptionId,
+    ).toBe("medium");
+    expect(await savedChoice(client, bot.id)).toMatchObject({ thinkingOptionId: "medium" });
+    await expect(page.getByText(/chưa lưu được/)).toHaveCount(0);
+  });
+
+  test("a mode picked before the first message is that agent's alone, even when the model is picked after it", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const bot = await client.createBot({ name: "Moded", icon: "🛡️", provider: "mock" });
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, bot.id)).click();
+    const intro = page.getByTestId("bot-intro-composer");
+    const modePill = intro.getByTestId("mode-control").filter({ visible: true });
+    const modelPill = intro.getByTestId("combined-model-selector").filter({ visible: true });
+    await expect(modePill).toContainText(/load test/i, { timeout: 30_000 });
+
+    // The mode first, the model after it: saving the model must not take the mode back.
+    await modePill.click();
+    await page
+      .getByText(/^approval test$/i)
+      .filter({ visible: true })
+      .last()
+      .click();
+    await expect(modePill).toContainText(/approval test/i);
+    await modelPill.click();
+    await page.getByTestId("model-row-mock-ten-second-stream").click();
+    await expect
+      .poll(() => savedChoice(client, bot.id))
+      .toMatchObject({ model: "ten-second-stream" });
+    await expect(modePill).toContainText(/approval test/i);
+
+    await sendFirstMessage(page, "hello moded");
+    const first = (await agentsOfBots(e2eWorkerClient))[0] as { currentModeId?: string };
+    expect(first.currentModeId).toBe("approval-test");
+
+    // After /clear the box is back on the Bot's own mode.
+    await page.getByRole("textbox").last().fill("/clear");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("bot-chat")).toHaveCount(0, { timeout: 30_000 });
+    await expect(modePill).toContainText(/load test/i);
+    await sendFirstMessage(page, "hello again");
+    const second = (await agentsOfBots(e2eWorkerClient))[0] as { currentModeId?: string };
+    expect(second.currentModeId).toBe("load-test");
+
+    // Neither the chat's remembered choices nor the Bot's own keep the mode.
+    const stored = await page.evaluate(readPreferenceValues);
+    expect(JSON.stringify(stored)).not.toContain("approval-test");
   });
 
   test("a Bot's pick stays out of a new chat's remembered choice, and the other way round", async ({

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BotProfile } from "@alp/protocol/bots";
 import { useBotListStore } from "@/stores/bot-list-store";
 import {
+  catalogModelOf,
   choiceAfterLiveChange,
   choiceOfProfile,
   choiceToSave,
@@ -87,10 +88,55 @@ describe("a change made in the open chat", () => {
     ).toEqual({ provider: "codex", model: "gpt-x", thinkingOptionId: null });
   });
 
-  it("does not carry another provider's model into the agent's", () => {
+  it("does not carry another provider's model into the agent's, and never sends a level with no model", () => {
+    // The daemon refuses "a thinking level needs a model"; nothing is sent.
     expect(
       choiceAfterLiveChange({ thinkingOptionId: "low" }, { agentProvider: "codex", saved }),
-    ).toEqual({ provider: "codex", model: null, thinkingOptionId: "low" });
+    ).toBeNull();
+  });
+
+  it("a Bot whose profile has no model takes the model the agent runs, so the level can be saved", () => {
+    expect(
+      choiceAfterLiveChange(
+        { thinkingOptionId: "low" },
+        { agentProvider: "mock", agentModel: "five-minute-stream", saved: null },
+      ),
+    ).toEqual({ provider: "mock", model: "five-minute-stream", thinkingOptionId: "low" });
+    // A profile with a provider and no model is the same.
+    expect(
+      choiceAfterLiveChange(
+        { thinkingOptionId: "high" },
+        {
+          agentProvider: "mock",
+          agentModel: "five-minute-stream",
+          saved: { provider: "mock", model: null, thinkingOptionId: null },
+        },
+      ),
+    ).toEqual({ provider: "mock", model: "five-minute-stream", thinkingOptionId: "high" });
+  });
+
+  it("the saved model wins over the agent's", () => {
+    expect(
+      choiceAfterLiveChange(
+        { thinkingOptionId: "low" },
+        { agentProvider: "claude", agentModel: "other", saved },
+      ),
+    ).toMatchObject({ model: "opus" });
+  });
+
+  it("back to the default model drops the level, even when a level came with it", () => {
+    expect(
+      choiceAfterLiveChange(
+        { modelId: null, thinkingOptionId: "low" },
+        { agentProvider: "claude", agentModel: "opus", saved },
+      ),
+    ).toEqual({ provider: "claude", model: null, thinkingOptionId: null });
+  });
+
+  it("another provider whose agent has no known model saves the provider alone", () => {
+    expect(
+      choiceAfterLiveChange({ modelId: null }, { agentProvider: "codex", agentModel: null, saved }),
+    ).toEqual({ provider: "codex", model: null, thinkingOptionId: null });
   });
 
   it("has no choice while the agent's provider is unknown", () => {
@@ -211,5 +257,21 @@ describe("when the form's choice is saved", () => {
     expect(choiceToSave({ ...ready, saved: { ...form } })).toBeNull();
     expect(choiceToSave({ ...ready, lastTried: { ...form } })).toBeNull();
     expect(choiceToSave({ ...ready, saved: { ...form, model: "sonnet" } })).toEqual(form);
+  });
+});
+
+describe("the model a running agent reports", () => {
+  const catalog = [{ id: "opus", aliases: ["claude-opus-4-8"] }, { id: "sonnet" }];
+
+  it("is a catalog id, whether the runtime says the id or an alias", () => {
+    expect(catalogModelOf("opus", catalog)).toBe("opus");
+    expect(catalogModelOf("claude-opus-4-8", catalog)).toBe("opus");
+  });
+
+  it("is no model when the catalog does not know it, or is not loaded, or the agent has none", () => {
+    expect(catalogModelOf("mystery", catalog)).toBeNull();
+    expect(catalogModelOf("opus", null)).toBeNull();
+    expect(catalogModelOf(null, catalog)).toBeNull();
+    expect(catalogModelOf("", catalog)).toBeNull();
   });
 });

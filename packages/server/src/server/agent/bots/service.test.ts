@@ -312,6 +312,32 @@ describe("BotProfileService", () => {
       ).rejects.toThrow(/needs a (model|provider)/);
     });
 
+    it("takes what the app sends after a level change on an unset Bot, and refuses a level with no model", async () => {
+      const bot = await service.create({ name: "Unset", provider: "mock" });
+      // The app sends the model the agent runs together with the level.
+      expect(
+        await service.update({
+          id: bot.id,
+          provider: "mock",
+          model: "five-minute-stream",
+          thinkingOptionId: "medium",
+        }),
+      ).toMatchObject({ model: "five-minute-stream", thinkingOptionId: "medium" });
+      // Back to the default model: the level goes with it, in one request.
+      expect(
+        await service.update({
+          id: bot.id,
+          provider: "mock",
+          model: null,
+          thinkingOptionId: null,
+        }),
+      ).toMatchObject({ model: null, thinkingOptionId: null });
+      // What the app no longer sends: a level on a Bot that has no model.
+      await expect(
+        service.update({ id: bot.id, provider: "mock", model: null, thinkingOptionId: "low" }),
+      ).rejects.toThrow(/needs a model/);
+    });
+
     it("lists the default Bot's saved model and level after a restart, and the new Bot a restart", async () => {
       await service.update({
         id: "default",

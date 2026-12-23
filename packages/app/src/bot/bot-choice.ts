@@ -50,24 +50,55 @@ export interface LiveChange {
   thinkingOptionId?: string | null;
 }
 
+/** A model as the provider's catalog lists it. */
+export interface CatalogModel {
+  id: string;
+  aliases?: readonly string[];
+}
+
+/**
+ * The model the running agent reports, as a catalog id. A runtime may report another form of the
+ * id (an alias, or a resolved name); one the catalog does not list is not a model the daemon would
+ * take, so it is no model at all.
+ */
+export function catalogModelOf(
+  reported: string | null | undefined,
+  catalog: readonly CatalogModel[] | null,
+): string | null {
+  if (!reported || !catalog) return null;
+  const found = catalog.find((model) => model.id === reported || model.aliases?.includes(reported));
+  return found?.id ?? null;
+}
+
 /**
  * The choice to save after the user changed the open chat's model or thinking level: the saved one
  * with that change on top, on the provider the agent runs. A new model drops the old model's level;
- * another provider's model is never carried into this one. Null while the provider is unknown.
+ * another provider's model is never carried into this one. A Bot whose profile has no model yet takes
+ * the model the agent runs (`agentModel`, already a catalog id) so a level can be saved with it.
+ * Null when there is nothing the daemon would accept: the provider is unknown, or a level was set
+ * and no model is known to hold it.
  */
 export function choiceAfterLiveChange(
   change: LiveChange,
-  context: { agentProvider: string | null; saved: BotChoice | null },
+  context: { agentProvider: string | null; agentModel?: string | null; saved: BotChoice | null },
 ): BotChoice | null {
   const { agentProvider, saved } = context;
   if (!agentProvider) return null;
   const same = saved?.provider === agentProvider ? saved : null;
-  const model = change.modelId !== undefined ? change.modelId : (same?.model ?? null);
+  let model: string | null;
+  if (change.modelId !== undefined) model = change.modelId;
+  else model = same?.model ?? context.agentModel ?? null;
   let thinking: string | null;
   if (change.thinkingOptionId !== undefined) {
     thinking = change.thinkingOptionId === "default" ? null : change.thinkingOptionId;
   } else {
     thinking = change.modelId !== undefined ? null : (same?.thinkingOptionId ?? null);
+  }
+  // The default model has no level of its own to keep; a level with no known model cannot be saved.
+  if (model === null && thinking !== null) {
+    return change.modelId === null
+      ? { provider: agentProvider, model, thinkingOptionId: null }
+      : null;
   }
   return { provider: agentProvider, model, thinkingOptionId: thinking };
 }
