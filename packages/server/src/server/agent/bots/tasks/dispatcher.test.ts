@@ -45,6 +45,16 @@ class Harness {
   /** While set, a sent message waits in the queue: `dispatch(id)` hands it to the provider. */
   holdDispatch = false;
   private queued = new Map<string, (() => void) | undefined>();
+  private admitHooks = new Map<string, (() => void) | undefined>();
+  private handedBackHooks = new Map<string, (() => void) | undefined>();
+  /** The provider admits the message (the queue can no longer take it back). */
+  admit(messageId: string) {
+    this.admitHooks.get(messageId)?.();
+  }
+  /** The queue gives the message back (the dispatch failed); it waits in the queue again. */
+  handBack(messageId: string) {
+    this.handedBackHooks.get(messageId)?.();
+  }
   textOf(messageId: string): string {
     return this.sent.find((entry) => entry.messageId === messageId)?.text ?? "";
   }
@@ -102,6 +112,8 @@ class Harness {
           text: message.text,
           title: message.title,
         });
+        this.admitHooks.set(message.messageId, message.onAdmitted);
+        this.handedBackHooks.set(message.messageId, message.onHandedBack);
         if (this.holdDispatch) this.queued.set(message.messageId, message.beforeDispatch);
         else message.beforeDispatch?.();
       }
@@ -362,6 +374,7 @@ describe("BotTaskDispatcher", () => {
       await d.reconcile();
       expect(h.ids()).toEqual(["bot-task:t1:1"]);
 
+      h.admit("bot-task:t1:1"); // loaded: the provider admits the prompt
       h.turnRunning.add("agent-1");
       d.turnStarted("agent-1");
       await d.settled();
@@ -385,6 +398,10 @@ describe("BotTaskDispatcher", () => {
       await d.settled();
       expect(h.interrupted).toEqual([]);
       h.dispatch("bot-task:t1:1"); // now the message goes to the provider
+      d.turnStarted("agent-1"); // still not admitted: a turn that starts now is not its turn
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+      h.admit("bot-task:t1:1");
       d.turnStarted("agent-1");
       await d.settled();
       expect(h.interrupted).toEqual(["agent-1"]);
@@ -406,6 +423,7 @@ describe("BotTaskDispatcher", () => {
       await handedOver();
       h.dispatch("bot-task:t1:1");
       await cancelWhileDispatching();
+      h.admit("bot-task:t1:1");
       h.turnRunning.add("agent-1");
       d.turnStarted("agent-1");
       await d.settled();
@@ -454,6 +472,98 @@ describe("BotTaskDispatcher", () => {
       await d.delivered("agent-1", "bot-task:t1:1");
       await d.settled();
       expect(h.interrupted).toEqual([]);
+    });
+
+    const HOUR = 3_600_000;
+
+    it("R1: a message the queue hands back is withdrawn at once, and a later chat turn is not interrupted", async () => {
+      await handedOver();
+      h.dispatch("bot-task:t1:1");
+      h.admit("bot-task:t1:1");
+      await cancelWhileDispatching();
+      h.withdrawResult = true; // back in the queue: it can be taken out now
+      h.handBack("bot-task:t1:1");
+      await d.settled();
+      expect(h.withdrawn).toContain("bot-task:t1:1");
+      await h.advance(HOUR, d);
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1"); // the user's chat, an hour later
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+    });
+
+    it("R1: a message handed back that cannot be withdrawn yet is interrupted when it runs after all", async () => {
+      await handedOver();
+      h.dispatch("bot-task:t1:1");
+      h.admit("bot-task:t1:1");
+      await cancelWhileDispatching();
+      h.handBack("bot-task:t1:1"); // withdrawResult is still false: it is dispatching again
+      await d.settled();
+      h.dispatch("bot-task:t1:1");
+      h.admit("bot-task:t1:1");
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1");
+      await d.settled();
+      expect(h.interrupted).toEqual(["agent-1"]);
+    });
+
+    it("R2: after a restart a delivery with no turn does not leave the next turn to be interrupted", async () => {
+      await add("deploy");
+      await d.reconcile();
+      await store.cancel((await only("deploy")).id);
+      const restarted = h.dispatcher(store);
+      await restarted.delivered("agent-1", "bot-task:t1:1"); // reported delivered, no turn runs
+      await h.advance(10_000, restarted);
+      await h.advance(HOUR, restarted);
+      h.turnRunning.add("agent-1");
+      restarted.turnStarted("agent-1"); // the user's chat an hour later
+      await restarted.settled();
+      expect(h.interrupted).toEqual([]);
+    });
+
+    it("a mark of a message that is admitted and starts no turn expires", async () => {
+      await handedOver();
+      h.dispatch("bot-task:t1:1");
+      h.admit("bot-task:t1:1");
+      await cancelWhileDispatching();
+      await h.advance(HOUR, d);
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1");
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+      // And the Bot is free again.
+      expect(h.ids()).toContain("bot-task:t2:1");
+    });
+
+    it("a mark expires when the Bot has no work left, with nothing to wake the dispatcher", async () => {
+      h.holdDispatch = true;
+      h.withdrawResult = false;
+      await add("deploy");
+      await d.reconcile();
+      h.dispatch("bot-task:t1:1");
+      await cancelWhileDispatching(); // no other task: the Bot has no open work
+      await h.advance(HOUR, d);
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1"); // the user's chat
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+    });
+
+    it("the user chatting right when the task is cancelled is not interrupted, and the cancelled turn still is", async () => {
+      await handedOver();
+      h.dispatch("bot-task:t1:1");
+      await cancelWhileDispatching();
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1"); // the chat turn, before the message is admitted
+      await d.settled();
+      expect(h.interrupted).toEqual([]);
+      h.turnRunning.delete("agent-1");
+      d.turnEnded("agent-1", { kind: "completed" });
+      h.admit("bot-task:t1:1");
+      h.turnRunning.add("agent-1");
+      d.turnStarted("agent-1");
+      await d.settled();
+      expect(h.interrupted).toEqual(["agent-1"]);
     });
   });
 
