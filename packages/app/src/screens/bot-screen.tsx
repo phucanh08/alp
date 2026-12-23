@@ -81,6 +81,8 @@ import {
 import type { BotProfile } from "@alp/protocol/bots";
 import type { ComposerAttachment } from "@/attachments/types";
 import { useSessionStore } from "@/stores/session-store";
+import { useDraftStore } from "@/stores/draft-store";
+import { introDraftKey } from "@/bot/use-intro-choice";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
 
@@ -854,6 +856,7 @@ function BotIntroConversation(props: BotIntroConversationProps): ReactElement {
         />
       ) : (
         <NoHostInput
+          botId={props.botId}
           copy={copy}
           busy={busy}
           onPending={onPending}
@@ -870,20 +873,39 @@ function BotIntroConversation(props: BotIntroConversationProps): ReactElement {
  * is the plain box the Bot always had, until a host appears and the chat's composer replaces it.
  */
 function NoHostInput({
+  botId,
   copy,
   busy,
   onPending,
   onReady,
   onSend,
 }: {
+  botId: string;
   copy: BotCopy;
   busy: boolean;
   onPending: (pending: boolean) => void;
   onReady: (controls: BotIntroControls) => void;
   onSend: (text: string, attachments: ComposerAttachment[]) => Promise<boolean>;
 }): ReactElement {
-  const [draft, setDraft] = useState("");
+  // The words live in the Bot's draft, the one the chat's composer takes over when a host appears,
+  // so nothing typed here is lost when the box changes.
+  const draftKey = useMemo(() => introDraftKey(botId), [botId]);
+  const [draft, setDraft] = useState(
+    () => useDraftStore.getState().getDraftInput(draftKey)?.text ?? "",
+  );
   const inputRef = useRef<EditingTextInputHandle>(null);
+  useEffect(() => {
+    if (draft) inputRef.current?.replaceText(draft);
+    // Only the words that were there when the box opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const handleChange = useCallback(
+    (value: string) => {
+      setDraft(value);
+      useDraftStore.getState().editDraftText({ draftKey, text: value });
+    },
+    [draftKey],
+  );
   const pending = busy || draft.trim().length > 0;
   useEffect(() => {
     onPending(pending);
@@ -898,8 +920,9 @@ function NoHostInput({
       if (kept) return;
       inputRef.current?.replaceText("");
       setDraft("");
+      useDraftStore.getState().clearDraftInput({ draftKey, lifecycle: "sent" });
     })();
-  }, [busy, draft, onSend]);
+  }, [busy, draft, draftKey, onSend]);
   useEffect(() => {
     onReady({ retry: submit });
   }, [onReady, submit]);
@@ -908,7 +931,7 @@ function NoHostInput({
       <FormTextInput
         frameStyle={styles.input}
         ref={inputRef}
-        onChangeText={setDraft}
+        onChangeText={handleChange}
         onSubmitEditing={submit}
         placeholder={copy.messagePlaceholder}
         autoFocus

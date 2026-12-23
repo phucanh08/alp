@@ -23,18 +23,16 @@ import { useToast } from "@/contexts/toast-context";
 import { BotPreferencesScope } from "@/components/bot/bot-preferences-scope";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useHostFeatureAvailability } from "@/runtime/host-features";
-import { buildDraftStoreKey } from "@/stores/draft-keys";
 import {
   choiceOfProfile,
   choiceToSave,
-  initialValuesOf,
-  sameChoice,
   saveBotChoice,
   type BotChoice,
   type BotChoiceClient,
 } from "@/bot/bot-choice";
 import type { BotStartChoice } from "@/bot/start-bot-agent";
 import { subscribeBotInputFocus } from "@/bot/bot-focus";
+import { introDraftKey, useFormInitialValues, useSaveTracker } from "@/bot/use-intro-choice";
 
 /** What the intro hands the screen when the user sends. */
 export interface BotIntroSend {
@@ -75,7 +73,7 @@ export interface BotIntroComposerProps {
 export function BotIntroComposer(props: BotIntroComposerProps): ReactElement {
   return (
     <BotPreferencesScope serverId={props.serverId} botId={props.botId}>
-      <IntroComposerBody {...props} />
+      <IntroComposerBody key={`${props.serverId}:${props.botId}`} {...props} />
     </BotPreferencesScope>
   );
 }
@@ -91,29 +89,6 @@ function choiceOfForm(state: {
     model: state.effectiveModelId,
     thinkingOptionId: state.effectiveThinkingOptionId || null,
   };
-}
-
-/**
- * The values the form opens on. A save of the user's own pick must not reopen the form on that
- * pick (it would forget a mode picked for this message), so only a change the profile got from
- * elsewhere (the Bot's form, another device, the CLI) is taken in.
- */
-function useFormInitialValues(
-  profileChoice: BotChoice | null,
-  lastSent: { current: BotChoice | null },
-  readyProvider: string | null,
-) {
-  const [adopted, setAdopted] = useState(profileChoice);
-  const seen = useRef(profileChoice);
-  useEffect(() => {
-    if (sameChoice(seen.current, profileChoice)) return;
-    seen.current = profileChoice;
-    if (!sameChoice(lastSent.current, profileChoice)) setAdopted(profileChoice);
-  }, [lastSent, profileChoice]);
-  return useMemo(
-    () => initialValuesOf(adopted) ?? (readyProvider ? { provider: readyProvider } : undefined),
-    [adopted, readyProvider],
-  );
 }
 
 /**
@@ -149,13 +124,10 @@ function IntroComposerBody({
   const client = useHostRuntimeClient(serverId);
   const canSave = useHostFeatureAvailability(serverId, "bots") === true;
   const savedChoice = choiceOfProfile(profile);
-  const lastSent = useRef<BotChoice | null>(null);
+  const tracker = useSaveTracker();
   const readyProvider = useReadyProviderOnce(serverId, cwd, savedChoice === null);
-  const initialValues = useFormInitialValues(savedChoice, lastSent, readyProvider);
-  const draftKey = useMemo(
-    () => buildDraftStoreKey({ serverId, agentId: `bot-intro-${botId}` }),
-    [botId, serverId],
-  );
+  const initialValues = useFormInitialValues(savedChoice, tracker, readyProvider);
+  const draftKey = useMemo(() => introDraftKey(botId), [botId]);
   const draft = useAgentInputDraft({
     draftKey,
     composer: {
@@ -266,10 +238,10 @@ function IntroComposerBody({
     });
     if (!choice || !client) return;
     lastTried.current = choice;
-    lastSent.current = choice;
-    saveBotChoice({ client: client as unknown as BotChoiceClient, serverId, botId, choice }).catch(
-      () => toast.error(choiceNotSaved),
-    );
+    tracker.begin(choice);
+    saveBotChoice({ client: client as unknown as BotChoiceClient, serverId, botId, choice })
+      .catch(() => toast.error(choiceNotSaved))
+      .finally(tracker.end);
   }, [
     botId,
     canSave,
@@ -283,6 +255,7 @@ function IntroComposerBody({
     serverId,
     toast,
     touches,
+    tracker,
   ]);
 
   const controls = useMemo<DraftAgentControlsProps>(() => {

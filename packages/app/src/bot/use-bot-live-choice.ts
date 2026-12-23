@@ -109,6 +109,7 @@ export function useBotLiveChoiceSync(input: {
         ? liveThinking(agent.thinkingOptionId ?? agent.runtimeInfo?.thinkingOptionId)
         : null,
     };
+    if (sameChoice(choice, savedChoiceNow(serverId, botId))) return;
     saveBotChoice({ client: current as unknown as BotChoiceClient, serverId, botId, choice }).catch(
       () => toaster.error(latest.current.choiceNotSaved),
     );
