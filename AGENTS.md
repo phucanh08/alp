@@ -28,7 +28,7 @@ At the start of non-trivial work, list `docs/` and skim anything relevant to the
 | [docs/agent-lifecycle.md](docs/agent-lifecycle.md)                   | Agent states, parent/child relationships, archive semantics, tabs vs archive, subagents track                                   |
 | [docs/data-model.md](docs/data-model.md)                             | File-based JSON persistence, Zod schemas, atomic writes, no migrations                                                          |
 | [docs/utracode.md](docs/utracode.md)                                 | Native Main/Worker orchestration: opt-in, layers, permissions ceiling, what is not ported yet, the old plugin                   |
-| [docs/bot.md](docs/bot.md)                                           | The Bot: one `alp.bot` agent, host memory files, connected hosts, "Needs you", what is enforced vs only told, planned items     |
+| [docs/bot.md](docs/bot.md)                                           | The Bot: one and several Bots, memory, permissions and "Needs you", delegation, autonomy, enforced vs told, planned items       |
 | [docs/bot-tasks.md](docs/bot-tasks.md)                               | Bot task list: states, one task at a time, hand-over, queue that does not stick, restart, wire, CLI                             |
 | [docs/project-memory.md](docs/project-memory.md)                     | Project memory in `.alp/memory/`: launch prompt, memory tools, why writes go through the daemon, limits                         |
 | [docs/glossary.md](docs/glossary.md)                                 | Authoritative terminology — UI label wins, no synonyms                                                                          |
