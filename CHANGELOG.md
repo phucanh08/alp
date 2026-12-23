@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.23.0-beta.1 - 2026-12-22
+
+- **Claude Opus 5.6 and Sonnet 5.6:** Choose Claude Opus 5.6 and Sonnet 5.6 for Claude Code agents. ([#469](https://github.com/phucanh08/alp/pull/469))
+- **Newest models for UtraCode:** UtraCode workers and workflows that ask for a model family such as Opus or Sonnet now run its newest model on the host. ([#469](https://github.com/phucanh08/alp/pull/469))
+- **Paseo 0.22 updates:** Alp now includes Paseo 0.21.6 through 0.22.2, with security updates and fixes for Claude Code, Codex and Android. ([#468](https://github.com/phucanh08/alp/pull/468))
+- **Workspaces without a project:** Start a task without picking a repository. ([#12887](https://github.com/getpaseo/paseo/pull/12887))
+- **Mistral Vibe provider:** Run Mistral Vibe agents from Alp. ([#14025](https://github.com/getpaseo/paseo/pull/14025))
+- **Reopen closed tabs:** Cmd/Ctrl+Shift+T reopens the last tab you closed. ([#13152](https://github.com/getpaseo/paseo/pull/13152))
+- **Outline for long chats:** On desktop and web, long chats get an outline of their prompts. ([#12895](https://github.com/getpaseo/paseo/pull/12895))
+
+### Breaking
+
+- Replaced `notifyOnFinish` on `create_agent` and `send_agent_prompt` with agent subscriptions such as `subscribe_agent` ([#13335](https://github.com/getpaseo/paseo/pull/13335))
+
+### Security
+
+- Changed the local CLI and Alp Desktop to connect to the daemon over a private socket or named pipe instead of a token file ([#13415](https://github.com/getpaseo/paseo/pull/13415))
+- Updated Alp Desktop to Electron 44.12.2 ([#12622](https://github.com/getpaseo/paseo/pull/12622))
+- Updated `ws`, `undici`, `body-parser` and `@modelcontextprotocol/sdk` ([#12976](https://github.com/getpaseo/paseo/pull/12976))
+
+### Fixed
+
+- Fixed What's new showing Paseo's changelog instead of Alp's ([#469](https://github.com/phucanh08/alp/pull/469))
+- Fixed Claude Code sessions failing to start on Claude Code older than 2.1.326 ([#13361](https://github.com/getpaseo/paseo/pull/13361))
+- Fixed the first Claude Code tool call after automatic compaction staying stuck as running ([#11296](https://github.com/getpaseo/paseo/pull/11296))
+- Fixed follow-up messages blocking on **Send now** when steering a running Codex goal ([#14124](https://github.com/getpaseo/paseo/pull/14124))
+- Fixed an app crash when an activity heartbeat fires while a host connection is closing ([#13684](https://github.com/getpaseo/paseo/pull/13684))
+- Fixed picking a file over 50 MB crashing the Android app ([#12427](https://github.com/getpaseo/paseo/pull/12427))
+- Fixed opening minified JSON and other dense single-line files freezing the Android app ([#6447](https://github.com/getpaseo/paseo/pull/6447))
+
 ## 0.20.3 - 2026-12-10
 
 - **Personal Bot assistant:** Alp now has a Bot that remembers you and your projects and shows which agents need you. ([#444](https://github.com/phucanh08/alp/pull/444))
