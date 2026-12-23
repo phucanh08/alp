@@ -62,7 +62,8 @@ describe("hideBotWorkspaces", () => {
 
 describe("hideBotWorkspaces for several Bots", () => {
   const botDirs = { a: "/home/u/alp-bot" };
-  const botsHosts = new Set(["a"]);
+  // The host reports where it keeps the Bots; the folder's name is not what says it is theirs.
+  const botsDirs = { a: "/home/u/alp-bots" };
 
   it("hides the directory of every other Bot the host lists, before and after any chat", () => {
     const devops = project({ key: "devops", root: "/home/u/alp-bots/devops" });
@@ -82,13 +83,22 @@ describe("hideBotWorkspaces for several Bots", () => {
   it("hides a removed Bot's directory the host keeps, and a Bot the list has not reported yet", () => {
     const removed = project({ key: "removed", root: "/home/u/alp-bots/old" });
     const mine = project({ key: "mine", root: "/home/u/repo" });
-    expect(hideBotWorkspaces([removed, mine], botDirs, {}, botsHosts)).toEqual([mine]);
+    expect(hideBotWorkspaces([removed, mine], botDirs, {}, botsDirs)).toEqual([mine]);
   });
 
   it("keeps a project in a folder named alp-bots on a host that does not keep several Bots", () => {
     const mine = project({ key: "site", root: "/mnt/team/alp-bots/website" });
     expect(hideBotWorkspaces([mine], botDirs)).toEqual([mine]);
-    expect(hideBotWorkspaces([mine], botDirs, {}, new Set(["b"]))).toEqual([mine]);
+    expect(hideBotWorkspaces([mine], botDirs, {}, { b: "/home/v/alp-bots" })).toEqual([mine]);
+    expect(hideBotWorkspaces([mine], botDirs, {}, { a: null })).toEqual([mine]);
+  });
+
+  it("hides by the directory the host reports, whatever the folder is called", () => {
+    const inCustom = project({ key: "c", root: "/srv/helpers/devops" });
+    const inDefaultName = project({ key: "d", root: "/home/u/alp-bots/devops" });
+    expect(
+      hideBotWorkspaces([inCustom, inDefaultName], botDirs, {}, { a: "/srv/helpers" }),
+    ).toEqual([inDefaultName]);
   });
 
   it("keeps a user's project that only shares a name or sits deeper in alp-bots", () => {
@@ -99,7 +109,7 @@ describe("hideBotWorkspaces for several Bots", () => {
       [sameName, deeper, otherHost],
       botDirs,
       { a: ["/home/u/alp-bots/devops"] },
-      botsHosts,
+      botsDirs,
     );
     expect(hidden).toEqual([sameName, deeper, otherHost]);
   });

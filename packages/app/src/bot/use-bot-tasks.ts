@@ -78,41 +78,28 @@ export function useBotTaskNeedsUserCounts(serverId: string | null): ReadonlyMap<
   }, [supported, tasks, awaiting]);
 }
 
-/**
- * A retry of "add task" could not tell whether the first try had been saved: the list could not be
- * read. The daemon has no key to make a repeated create safe, so the task is not created again
- * until the list can be read and shows it is missing.
- */
-export class BotTaskAddUnverifiedError extends Error {
-  constructor() {
-    super("Could not check whether the task was saved");
-    this.name = "BotTaskAddUnverifiedError";
-  }
-}
-
 export interface BotTaskActions {
-  /** The ids of the Bot's tasks, read fresh; throws `BotTaskAddUnverifiedError` if they cannot be. */
-  listedIds: () => Promise<Set<string>>;
   /**
-   * Adds a task. On a retry of an add that failed, pass `retry`: the ids the Bot had before the
-   * first try and every draft tried since. The list is read first. A task that is new and matches
-   * a draft already tried is that try having been saved, so nothing is created twice; if the user
-   * has changed the words since, that task is edited to the new words instead.
+   * Adds a task. `clientTaskId` is the user's key for this add: after a lost answer the same key
+   * is sent again and the daemon returns the task it already made, so nothing is created twice. If
+   * the user changed the words between tries, that task is edited to the new words.
    */
   add: (input: {
     botId: string;
     title: string;
     description: string;
-    retry?: {
-      seen: ReadonlySet<string>;
-      drafts: readonly { title: string; description: string }[];
-    };
+    clientTaskId: string;
   }) => Promise<void>;
   edit: (input: { id: string; title: string; description: string }) => Promise<void>;
   moveFirst: (id: string) => Promise<void>;
   cancel: (id: string) => Promise<void>;
   retry: (id: string) => Promise<void>;
-  reply: (input: { id: string; replyId: string; text: string }) => Promise<void>;
+  reply: (input: {
+    id: string;
+    replyId: string;
+    questionId?: string;
+    text: string;
+  }) => Promise<void>;
 }
 
 interface ActionClient {
@@ -120,6 +107,7 @@ interface ActionClient {
     botId: string;
     title: string;
     description?: string;
+    clientTaskId?: string;
   }) => Promise<BotTask>;
   updateBotTask: (options: {
     id: string;
@@ -129,7 +117,12 @@ interface ActionClient {
   moveBotTaskFirst: (id: string) => Promise<BotTask>;
   cancelBotTask: (id: string) => Promise<BotTask>;
   requeueBotTask: (id: string) => Promise<BotTask>;
-  replyBotTask: (options: { id: string; replyId: string; text: string }) => Promise<BotTask>;
+  replyBotTask: (options: {
+    id: string;
+    replyId: string;
+    questionId?: string;
+    text: string;
+  }) => Promise<BotTask>;
 }
 
 /**
@@ -144,15 +137,6 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
       if (!current) throw new Error("Host offline");
       return current as unknown as ActionClient;
     };
-    const readFreshTasks = async (): Promise<readonly BotTask[]> => {
-      if (!serverId) throw new BotTaskAddUnverifiedError();
-      const current = getHostRuntimeStore().getClient(serverId);
-      if (!current) throw new Error("Host offline");
-      await refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
-      const entry = useBotTaskStore.getState().byHost[serverId];
-      if (!entry || entry.status !== "ready") throw new BotTaskAddUnverifiedError();
-      return entry.tasks;
-    };
     const apply = (task: BotTask) => {
       if (!serverId) return;
       useBotTaskStore.getState().upsertTask(serverId, task);
@@ -161,35 +145,22 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
       if (current) void refreshBotTasks(serverId, current as unknown as BotTaskSyncClient);
     };
     return {
-      listedIds: async () => new Set((await readFreshTasks()).map((task) => task.id)),
-      add: async ({ botId, title, description, retry }) => {
-        if (retry) {
-          const listed = await readFreshTasks();
-          const saved = listed.find(
-            (task) =>
-              task.botId === botId &&
-              task.createdBy.kind === "user" &&
-              !retry.seen.has(task.id) &&
-              retry.drafts.some(
-                (draft) => draft.title === task.title && draft.description === task.description,
-              ),
-          );
-          if (saved) {
-            if (saved.title !== title || saved.description !== description) {
-              apply(await client().updateBotTask({ id: saved.id, title, description }));
-            }
-            return;
-          }
+      add: async ({ botId, title, description, clientTaskId }) => {
+        const made = await client().createBotTask({ botId, title, description, clientTaskId });
+        // The key was used before (a lost answer): the task has the first words.
+        if (made.title !== title || made.description !== description) {
+          apply(await client().updateBotTask({ id: made.id, title, description }));
+          return;
         }
-        apply(await client().createBotTask({ botId, title, description }));
+        apply(made);
       },
       edit: async ({ id, title, description }) =>
         apply(await client().updateBotTask({ id, title, description })),
       moveFirst: async (id) => apply(await client().moveBotTaskFirst(id)),
       cancel: async (id) => apply(await client().cancelBotTask(id)),
       retry: async (id) => apply(await client().requeueBotTask(id)),
-      reply: async ({ id, replyId, text }) =>
-        apply(await client().replyBotTask({ id, replyId, text })),
+      reply: async ({ id, replyId, questionId, text }) =>
+        apply(await client().replyBotTask({ id, replyId, questionId, text })),
     };
   }, [serverId]);
 }

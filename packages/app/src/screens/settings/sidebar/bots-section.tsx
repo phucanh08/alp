@@ -10,7 +10,11 @@ import { removeBotProfile, submitBotForm, type BotManageClient } from "@/bot/bot
 import { resolveBotPresentation } from "@/bot/bot-presentation";
 import { selectBotProjectChoices } from "@/bot/bot-projects";
 import { useBotCopy } from "@/bot/use-bot-copy";
-import { useBotList, useOtherBotDirectoriesByHost } from "@/bot/use-bot-list";
+import {
+  useBotList,
+  useBotsDirectoryByHost,
+  useOtherBotDirectoriesByHost,
+} from "@/bot/use-bot-list";
 import { BotRowGlyph } from "@/components/sidebar/bot-row-glyph";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useBotProfileStore } from "@/stores/bot-profile-store";
@@ -108,6 +112,7 @@ function BotsManager({
     return editing ? { mode: "edit", bot: editing } : null;
   }, [editing, panel.kind]);
 
+  const botsDirectory = useBotsDirectoryByHost()[serverId] ?? null;
   const botDirectories = useMemo(
     () => [
       ...(directoryByHost[serverId] ? [directoryByHost[serverId]] : []),
@@ -120,9 +125,10 @@ function BotsManager({
       selectBotProjectChoices({
         workspaces: sessionWorkspaces?.values() ?? [],
         botDirectories,
+        botsDirectory,
         selected: editing?.projects ?? [],
       }),
-    [botDirectories, editing?.projects, sessionWorkspaces],
+    [botDirectories, botsDirectory, editing?.projects, sessionWorkspaces],
   );
 
   const submit = useCallback(

@@ -7,9 +7,11 @@
  * - A send that fails (or whose answer was lost) is tried again with the same `replyId` when the
  *   text and task are unchanged, so an answer the daemon did save is not saved twice.
  * - A different text, or another task, is a different answer and gets its own id.
+ * - The answer keeps the `questionId` it started with: a retry after a lost response says the same
+ *   thing it first said, so the daemon can tell it from an answer to a later question.
  */
 export interface ReplySender {
-  send: (taskId: string, text: string) => Promise<void>;
+  send: (taskId: string, text: string, questionId?: string) => Promise<void>;
   /** The `replyId` of an answer that was sent and not confirmed, or null. */
   pendingId: (taskId: string, text: string) => string | null;
   /** Forgets an unconfirmed answer whose id the daemon already holds, so the same words can be said again. */
@@ -17,10 +19,15 @@ export interface ReplySender {
 }
 
 export function createReplySender(input: {
-  reply: (request: { id: string; replyId: string; text: string }) => Promise<void>;
+  reply: (request: {
+    id: string;
+    replyId: string;
+    questionId?: string;
+    text: string;
+  }) => Promise<void>;
   newId: () => string;
 }): ReplySender {
-  let attempt: { taskId: string; text: string; replyId: string } | null = null;
+  let attempt: { taskId: string; text: string; replyId: string; questionId?: string } | null = null;
   let inFlight: { taskId: string; text: string; promise: Promise<void> } | null = null;
 
   return {
@@ -30,16 +37,21 @@ export function createReplySender(input: {
     discard(taskId, text) {
       if (attempt && attempt.taskId === taskId && attempt.text === text) attempt = null;
     },
-    send(taskId, text) {
+    send(taskId, text, questionId) {
       if (inFlight && inFlight.taskId === taskId && inFlight.text === text) {
         return inFlight.promise;
       }
       if (!attempt || attempt.taskId !== taskId || attempt.text !== text) {
-        attempt = { taskId, text, replyId: input.newId() };
+        attempt = { taskId, text, replyId: input.newId(), questionId };
       }
       const current = attempt;
       const promise = input
-        .reply({ id: taskId, replyId: current.replyId, text })
+        .reply({
+          id: taskId,
+          replyId: current.replyId,
+          ...(current.questionId === undefined ? {} : { questionId: current.questionId }),
+          text,
+        })
         .then(() => {
           // Saved: the same words for the same task now are a new answer.
           if (attempt === current) attempt = null;

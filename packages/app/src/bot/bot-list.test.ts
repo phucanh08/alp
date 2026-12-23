@@ -42,40 +42,55 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+interface Listing {
+  bots: BotProfile[];
+  botsDirectory: string | null;
+}
+const listing = (bots: BotProfile[], botsDirectory: string | null = null): Listing => ({
+  bots,
+  botsDirectory,
+});
+
 describe("refreshBotList", () => {
   it("caches what the daemon lists, in its order", async () => {
-    const client = { listBots: vi.fn(async () => [bot("default"), bot("devops")]) };
+    const client = {
+      listBotProfiles: vi.fn(async () => ({
+        bots: [bot("default"), bot("devops")],
+        botsDirectory: "/home/u/alp-bots",
+      })),
+    };
     await refreshBotList("s1", client);
     const entry = useBotListStore.getState().byHost.s1;
     expect(entry.status).toBe("ready");
     expect(entry.bots.map((candidate) => candidate.id)).toEqual(["default", "devops"]);
+    expect(entry.botsDirectory).toBe("/home/u/alp-bots");
   });
 
   it("shares one request between callers and reads once more for a change made meanwhile", async () => {
-    const first = deferred<BotProfile[]>();
+    const first = deferred<Listing>();
     const listBots = vi
-      .fn<() => Promise<BotProfile[]>>()
+      .fn<() => Promise<Listing>>()
       .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce([bot("default"), bot("cafe")]);
-    const one = refreshBotList("s1", { listBots });
-    const two = refreshBotList("s1", { listBots });
+      .mockResolvedValueOnce(listing([bot("default"), bot("cafe")]));
+    const one = refreshBotList("s1", { listBotProfiles: listBots });
+    const two = refreshBotList("s1", { listBotProfiles: listBots });
     expect(listBots).toHaveBeenCalledTimes(1);
-    first.resolve([bot("default")]);
+    first.resolve(listing([bot("default")]));
     await Promise.all([one, two]);
     expect(listBots).toHaveBeenCalledTimes(2);
     expect(useBotListStore.getState().byHost.s1.bots.map((b) => b.id)).toEqual(["default", "cafe"]);
   });
 
   it("does not put back a list that predates an edit made while it was out", async () => {
-    const stale = deferred<BotProfile[]>();
+    const stale = deferred<Listing>();
     const listBots = vi
-      .fn<() => Promise<BotProfile[]>>()
+      .fn<() => Promise<Listing>>()
       .mockReturnValueOnce(stale.promise)
-      .mockResolvedValueOnce([bot("default"), bot("ops")]);
+      .mockResolvedValueOnce(listing([bot("default"), bot("ops")]));
     useBotListStore.getState().setBots("s1", [bot("default")]);
-    const reading = refreshBotList("s1", { listBots });
+    const reading = refreshBotList("s1", { listBotProfiles: listBots });
     useBotListStore.getState().upsertBot("s1", bot("ops"));
-    stale.resolve([bot("default")]);
+    stale.resolve(listing([bot("default")]));
     await reading;
     expect(useBotListStore.getState().byHost.s1.bots.map((b) => b.id)).toEqual(["default", "ops"]);
     expect(listBots).toHaveBeenCalledTimes(2);
@@ -83,9 +98,11 @@ describe("refreshBotList", () => {
 
   it("keeps the last good list when a read fails and says so", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    await refreshBotList("s1", { listBots: async () => [bot("default"), bot("devops")] });
     await refreshBotList("s1", {
-      listBots: async () => {
+      listBotProfiles: async () => listing([bot("default"), bot("devops")]),
+    });
+    await refreshBotList("s1", {
+      listBotProfiles: async () => {
         throw new Error("boom");
       },
     });
@@ -95,8 +112,10 @@ describe("refreshBotList", () => {
   });
 
   it("does not mix hosts", async () => {
-    await refreshBotList("s1", { listBots: async () => [bot("default"), bot("devops")] });
-    await refreshBotList("s2", { listBots: async () => [bot("default")] });
+    await refreshBotList("s1", {
+      listBotProfiles: async () => listing([bot("default"), bot("devops")]),
+    });
+    await refreshBotList("s2", { listBotProfiles: async () => listing([bot("default")]) });
     const { byHost } = useBotListStore.getState();
     expect(byHost.s1.bots).toHaveLength(2);
     expect(byHost.s2.bots).toHaveLength(1);

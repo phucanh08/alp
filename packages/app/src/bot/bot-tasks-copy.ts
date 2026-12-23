@@ -58,8 +58,6 @@ export interface BotTasksCopy {
     titleTooLong: (max: number) => string;
     descriptionTooLong: (max: number) => string;
     failed: (message: string) => string;
-    /** A retry could not read the list to see whether the first try was saved. */
-    unverified: string;
   };
   detail: {
     description: string;
@@ -93,6 +91,8 @@ export interface BotTasksCopy {
     noAttachments: string;
     /** The task no longer waits, so the answer cannot go to it. */
     notWaiting: string;
+    /** The Bot asked another question while the user typed; the text is kept and not sent. */
+    questionChanged: string;
   };
   /** The codes of `waitingReason` the daemon sets, and the line for a code this app does not know. */
   reasons: { known: Record<string, string>; unknown: string };
@@ -174,8 +174,6 @@ export const botTasksEn: BotTasksCopy = {
     titleTooLong: (max) => `At most ${max} characters.`,
     descriptionTooLong: (max) => `At most ${max} characters.`,
     failed: (message) => `Could not save the task: ${message}`,
-    unverified:
-      "Could not check whether the task was saved. Check the list when you are back online before adding it again.",
   },
   detail: {
     description: "Description",
@@ -218,6 +216,8 @@ export const botTasksEn: BotTasksCopy = {
     remove: "Stop replying to this task",
     submit: (number) => `Send answer to #${number}`,
     sent: (number) => `Answer sent for #${number}`,
+    questionChanged:
+      "The Bot asked a different question. Your text is kept. Read the new question, then send again.",
     notWaiting:
       "This task no longer waits for an answer. Remove the reply chip to send the text as a chat message.",
     noAttachments:
@@ -302,8 +302,6 @@ export const botTasksVi: BotTasksCopy = {
     titleTooLong: (max) => `Tối đa ${max} ký tự.`,
     descriptionTooLong: (max) => `Tối đa ${max} ký tự.`,
     failed: (message) => `Không lưu được việc: ${message}`,
-    unverified:
-      "Chưa kiểm tra được việc đã được lưu chưa. Khi có mạng lại, xem danh sách trước khi thêm lần nữa.",
   },
   detail: {
     description: "Mô tả",
@@ -346,6 +344,7 @@ export const botTasksVi: BotTasksCopy = {
     remove: "Bỏ trả lời việc này",
     submit: (number) => `Gửi câu trả lời cho #${number}`,
     sent: (number) => `Đã gửi câu trả lời cho #${number}`,
+    questionChanged: "Bot đã hỏi câu khác. Chữ của anh vẫn còn. Đọc câu hỏi mới rồi gửi lại.",
     notWaiting:
       "Việc này không còn chờ câu trả lời. Bỏ chip trả lời để gửi chữ này thành tin chat.",
     noAttachments:

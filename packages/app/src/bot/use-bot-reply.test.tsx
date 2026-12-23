@@ -5,13 +5,18 @@ import type { BotTask } from "@alp/protocol/bot-tasks";
 import type { ReactElement } from "react";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BotTaskRequestError } from "@alp/client";
+import { BOT_TASK_QUESTION_CHANGED } from "@alp/protocol/bot-tasks";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { getBotCopy } from "./bot-copy";
 import { useBotReplyController } from "./use-bot-reply";
 import type { BotTasksController } from "./use-bot-tasks";
 
 const mocks = vi.hoisted(() => ({
-  reply: vi.fn<(request: { id: string; replyId: string; text: string }) => Promise<void>>(),
+  reply:
+    vi.fn<
+      (request: { id: string; replyId: string; questionId?: string; text: string }) => Promise<void>
+    >(),
 }));
 vi.mock("./use-bot-tasks", () => {
   const actions = { reply: (request: never) => mocks.reply(request) };
@@ -47,6 +52,7 @@ const controller = (tasks: BotTask[]) =>
     status: "ready",
     error: null,
     blocked: null,
+    refresh: async () => {},
   }) as unknown as BotTasksController;
 
 function setup(initial: BotTask[], chatAvailable = true) {
@@ -218,21 +224,78 @@ describe("useBotReplyController", () => {
     expect(hook.result.current.reply?.key).toBe("t17");
   });
 
-  it("sends the same words again as a new answer once the saved one is on the task", async () => {
+  it("sends the questionId of the question the user was reading", async () => {
+    const { hook } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
+    await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
+    expect(mocks.reply.mock.calls[0][0]).toMatchObject({ id: "t17", questionId: "q1" });
+  });
+
+  it("treats a retry as done when its answer was saved, even if the Bot now asks something else", async () => {
     mocks.reply.mockRejectedValueOnce(new Error("lost response"));
-    const { hook } = setup([task(17)]);
-    act(() => hook.result.current.select(task(17)));
+    const { hook, onSent } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
     await expect(
       act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
     ).rejects.toThrow();
     const firstId = mocks.reply.mock.calls[0][0].replyId;
 
-    // The Bot asked again; the first "ok" is on the task, and the user says "ok" once more.
+    // The first "ok" got through; the Bot has asked again, so the task waits on question q2.
     hook.rerender({
-      tasks: [task(17, { replies: [{ id: firstId, text: "ok", at: "x" }] })],
+      tasks: [task(17, { questionId: "q2", replies: [{ id: firstId, text: "ok", at: "x" }] })],
     });
     await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
+    expect(mocks.reply).toHaveBeenCalledTimes(1);
+    expect(onSent).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a lost response with the same replyId and the original questionId", async () => {
+    mocks.reply.mockRejectedValueOnce(new Error("lost response"));
+    const { hook } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow();
+    await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
+    const [first, second] = mocks.reply.mock.calls.map((call) => call[0]);
+    expect(second).toEqual(first);
+  });
+
+  it("keeps the text and shows the new question when the daemon says it changed", async () => {
+    mocks.reply.mockRejectedValueOnce(
+      new BotTaskRequestError({
+        requestId: "r",
+        error: "The Bot asked a new question",
+        code: BOT_TASK_QUESTION_CHANGED,
+      }),
+    );
+    const { hook, onSent } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    expect(onSent).not.toHaveBeenCalled();
+    // The list catches up with the new question.
+    hook.rerender({ tasks: [task(17, { questionId: "q2", question: "Which region?" })] });
+    // The chip still stands and now names the new question; sending again is the user's choice.
+    const chip = hook.result.current.reply!.slot as ReactElement<{ label: string }>;
+    expect(chip.props.label).toContain("Which region?");
+    await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
     expect(mocks.reply).toHaveBeenCalledTimes(2);
-    expect(mocks.reply.mock.calls[1][0].replyId).not.toBe(firstId);
+    expect(mocks.reply.mock.calls[1][0]).toMatchObject({ questionId: "q2" });
+    expect(mocks.reply.mock.calls[1][0].replyId).not.toBe(mocks.reply.mock.calls[0][0].replyId);
+  });
+
+  it("does not send an answer to a question the list already shows as changed", async () => {
+    const { hook, onSent } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
+    hook.rerender({ tasks: [task(17, { questionId: "q2" })] });
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    expect(mocks.reply).not.toHaveBeenCalled();
+    expect(onSent).not.toHaveBeenCalled();
+    await act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }));
+    expect(mocks.reply.mock.calls[0][0]).toMatchObject({ questionId: "q2" });
   });
 });

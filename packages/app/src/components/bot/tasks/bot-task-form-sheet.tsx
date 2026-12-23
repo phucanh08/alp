@@ -5,7 +5,6 @@ import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
-import { BotTaskAddUnverifiedError } from "@/bot/use-bot-tasks";
 import { Field, FormTextInput } from "@/components/ui/form-field";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import {
@@ -80,11 +79,7 @@ export function BotTaskFormSheet({
       await onSubmit(normalizeBotTaskDraft(draft));
       onClose();
     } catch (error) {
-      setFailure(
-        error instanceof BotTaskAddUnverifiedError
-          ? copy.form.unverified
-          : copy.form.failed(error instanceof Error ? error.message : String(error)),
-      );
+      setFailure(copy.form.failed(error instanceof Error ? error.message : String(error)));
     } finally {
       pendingRef.current = false;
       setPending(false);

@@ -4,6 +4,7 @@ import { createReplySender } from "./bot-reply";
 interface Request {
   id: string;
   replyId: string;
+  questionId?: string;
   text: string;
 }
 
@@ -24,12 +25,12 @@ describe("createReplySender", () => {
   it("sends a double tap once: the second call is the first", async () => {
     let finish: () => void = () => {};
     const { sender, calls } = setup(() => new Promise<void>((resolve) => (finish = resolve)));
-    const first = sender.send("t17", "ok deploy");
-    const second = sender.send("t17", "ok deploy");
+    const first = sender.send("t17", "ok deploy", "q1");
+    const second = sender.send("t17", "ok deploy", "q1");
     expect(second).toBe(first);
     finish();
     await Promise.all([first, second]);
-    expect(calls).toEqual([{ id: "t17", replyId: "r1", text: "ok deploy" }]);
+    expect(calls).toEqual([{ id: "t17", replyId: "r1", questionId: "q1", text: "ok deploy" }]);
   });
 
   it("retries a failed send with the same replyId, so a lost response cannot save it twice", async () => {
@@ -73,5 +74,31 @@ describe("createReplySender", () => {
     const { sender, calls } = setup(async () => {});
     await sender.send("t17", "ok deploy");
     expect(calls.map((call) => call.id)).toEqual(["t17"]);
+  });
+});
+
+describe("createReplySender and the question", () => {
+  it("keeps the first questionId across a retry of the same answer", async () => {
+    const reply = vi
+      .fn<(request: Request) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(undefined);
+    const { sender, calls } = setup(reply);
+    await expect(sender.send("t17", "ok", "q1")).rejects.toThrow();
+    await sender.send("t17", "ok", "q2");
+    expect(calls.map((call) => call.questionId)).toEqual(["q1", "q1"]);
+  });
+
+  it("starts a fresh answer, with a new id, after the old one was dropped", async () => {
+    const { sender, calls } = setup(async () => {
+      throw new Error("x");
+    });
+    await expect(sender.send("t17", "ok", "q1")).rejects.toThrow();
+    sender.discard("t17", "ok");
+    await expect(sender.send("t17", "ok", "q2")).rejects.toThrow();
+    expect(calls.map((call) => [call.replyId, call.questionId])).toEqual([
+      ["r1", "q1"],
+      ["r2", "q2"],
+    ]);
   });
 });

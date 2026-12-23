@@ -7,6 +7,8 @@ export interface BotListEntry {
   status: BotListStatus;
   /** The daemon's list in the Bots' order; the last good one while a refresh is out or failed. */
   bots: readonly BotProfile[];
+  /** The real path of the folder the host keeps its Bots in; null when it did not say. */
+  botsDirectory: string | null;
 }
 
 interface BotListState {
@@ -18,7 +20,7 @@ interface BotListState {
   /** Counts the edits applied from a daemon reply, so a read that began before one is not trusted. */
   edits: Record<string, number>;
   setLoading: (serverId: string) => void;
-  setBots: (serverId: string, bots: readonly BotProfile[]) => void;
+  setBots: (serverId: string, bots: readonly BotProfile[], botsDirectory?: string | null) => void;
   setFailed: (serverId: string) => void;
   /** Applies a daemon reply for one Bot without waiting for the next list. */
   upsertBot: (serverId: string, bot: BotProfile) => void;
@@ -34,21 +36,35 @@ export const useBotListStore = create<BotListState>()((set) => ({
     set((state) => ({
       byHost: {
         ...state.byHost,
-        [serverId]: { status: "loading", bots: state.byHost[serverId]?.bots ?? EMPTY },
+        [serverId]: {
+          status: "loading",
+          bots: state.byHost[serverId]?.bots ?? EMPTY,
+          botsDirectory: state.byHost[serverId]?.botsDirectory ?? null,
+        },
       },
     })),
-  setBots: (serverId, bots) =>
-    set((state) => ({ byHost: { ...state.byHost, [serverId]: { status: "ready", bots } } })),
+  setBots: (serverId, bots, botsDirectory = null) =>
+    set((state) => ({
+      byHost: { ...state.byHost, [serverId]: { status: "ready", bots, botsDirectory } },
+    })),
   setFailed: (serverId) =>
     set((state) => ({
       byHost: {
         ...state.byHost,
-        [serverId]: { status: "failed", bots: state.byHost[serverId]?.bots ?? EMPTY },
+        [serverId]: {
+          status: "failed",
+          bots: state.byHost[serverId]?.bots ?? EMPTY,
+          botsDirectory: state.byHost[serverId]?.botsDirectory ?? null,
+        },
       },
     })),
   upsertBot: (serverId, bot) =>
     set((state) => {
-      const entry = state.byHost[serverId] ?? { status: "ready" as const, bots: EMPTY };
+      const entry = state.byHost[serverId] ?? {
+        status: "ready" as const,
+        bots: EMPTY,
+        botsDirectory: null,
+      };
       const exists = entry.bots.some((candidate) => candidate.id === bot.id);
       const bots = exists
         ? entry.bots.map((candidate) => (candidate.id === bot.id ? bot : candidate))

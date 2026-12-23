@@ -29,12 +29,26 @@ describe("selectBotProjectChoices", () => {
         }),
       ],
       botDirectories: ["/home/u/alp-bot"],
+      botsDirectory: "/home/u/alp-bots",
       selected: [],
     });
     expect(choices).toEqual([
       { path: "/work/api", name: "api" },
       { path: "/work/web", name: "web" },
     ]);
+  });
+
+  it("goes by the folder the host reports, not by a folder called alp-bots", () => {
+    const choices = selectBotProjectChoices({
+      workspaces: [
+        workspace({ id: "1", projectRootPath: "/srv/helpers/ops", projectDisplayName: "ops" }),
+        workspace({ id: "2", projectRootPath: "/mnt/alp-bots/site", projectDisplayName: "site" }),
+      ],
+      botDirectories: [],
+      botsDirectory: "/srv/helpers",
+      selected: [],
+    });
+    expect(choices).toEqual([{ path: "/mnt/alp-bots/site", name: "site" }]);
   });
 
   it("keeps a project the Bot looks after that the host no longer lists", () => {

@@ -143,3 +143,13 @@ export function useOtherBotDirectoriesByHost(): Record<string, string[]> {
     return result;
   }, [agentKey, byHost]);
 }
+
+/** Where each host says it keeps its Bots, once its list has been read. */
+export function useBotsDirectoryByHost(): Record<string, string | null> {
+  const byHost = useBotListStore((state) => state.byHost);
+  return useMemo(() => {
+    const result: Record<string, string | null> = {};
+    for (const [serverId, entry] of Object.entries(byHost)) result[serverId] = entry.botsDirectory;
+    return result;
+  }, [byHost]);
+}

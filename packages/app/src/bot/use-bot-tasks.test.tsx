@@ -6,12 +6,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBotTaskStore } from "@/stores/bot-task-store";
 import { useSessionStore } from "@/stores/session-store";
-import {
-  BotTaskAddUnverifiedError,
-  useBotTaskActions,
-  useBotTaskNeedsUserCounts,
-  useBotTasks,
-} from "./use-bot-tasks";
+import { useBotTaskActions, useBotTaskNeedsUserCounts, useBotTasks } from "./use-bot-tasks";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: vi.fn(async () => null), setItem: vi.fn(), removeItem: vi.fn() },
@@ -98,74 +93,40 @@ describe("a host without botTasks", () => {
   });
 });
 
-describe("adding a task twice after a lost answer", () => {
-  const input = { botId: "devops", title: "New job", description: "" };
+describe("adding a task with the client's own key", () => {
+  const input = { botId: "devops", title: "New job", description: "", clientTaskId: "key-1" };
 
-  it("does not create it again when the list shows the first try was saved", async () => {
+  it("sends the key with the create and reads nothing before it", async () => {
     seedHost({ botTasks: true });
-    useBotTaskStore.getState().setList("s1", [task("old")], []);
-    mocks.client.listBotTasks.mockResolvedValue({
-      tasks: [task("old"), task("new", { title: "New job", number: 2 })],
-      queues: [],
-    });
+    mocks.client.createBotTask.mockResolvedValue(task("new", { title: "New job" }));
     const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await actions.add({ ...input, retry: { seen: new Set(["old"]), drafts: [input] } });
-    expect(mocks.client.createBotTask).not.toHaveBeenCalled();
-  });
-
-  it("creates it when the list shows it is missing", async () => {
-    seedHost({ botTasks: true });
-    useBotTaskStore.getState().setList("s1", [task("old")], []);
-    mocks.client.listBotTasks.mockResolvedValue({ tasks: [task("old")], queues: [] });
-    mocks.client.createBotTask.mockResolvedValue(task("new", { title: "New job", number: 2 }));
-    const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await actions.add({ ...input, retry: { seen: new Set(["old"]), drafts: [input] } });
-    expect(mocks.client.createBotTask).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses to create it blindly when the list cannot be read", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    seedHost({ botTasks: true });
-    mocks.client.listBotTasks.mockRejectedValue(new Error("offline"));
-    const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await expect(
-      actions.add({ ...input, retry: { seen: new Set(), drafts: [input] } }),
-    ).rejects.toBeInstanceOf(BotTaskAddUnverifiedError);
-    expect(mocks.client.createBotTask).not.toHaveBeenCalled();
-  });
-
-  it("edits the saved task to the new words when the user changed them before retrying", async () => {
-    seedHost({ botTasks: true });
-    useBotTaskStore.getState().setList("s1", [task("old")], []);
-    mocks.client.listBotTasks.mockResolvedValue({
-      tasks: [task("old"), task("new", { title: "New job", number: 2 })],
-      queues: [],
-    });
-    mocks.client.updateBotTask.mockResolvedValue(task("new", { title: "New job v2", number: 2 }));
-    const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await actions.add({
+    await actions.add(input);
+    expect(mocks.client.createBotTask).toHaveBeenCalledWith({
       botId: "devops",
-      title: "New job v2",
+      title: "New job",
       description: "",
-      retry: { seen: new Set(["old"]), drafts: [input, { title: "New job v2", description: "" }] },
+      clientTaskId: "key-1",
     });
-    expect(mocks.client.createBotTask).not.toHaveBeenCalled();
+    expect(mocks.client.updateBotTask).not.toHaveBeenCalled();
+    // The only read is the one after the create, to put the queue in order.
+    const reads = mocks.client.listBotTasks.mock.invocationCallOrder;
+    const creates = mocks.client.createBotTask.mock.invocationCallOrder;
+    expect(reads.every((order) => order > creates[0])).toBe(true);
+  });
+
+  it("edits the task the key already made to the new words when the user changed them", async () => {
+    seedHost({ botTasks: true });
+    // The daemon answers the repeated key with the task it made from the first words.
+    mocks.client.createBotTask.mockResolvedValue(
+      task("new", { title: "New job", description: "" }),
+    );
+    mocks.client.updateBotTask.mockResolvedValue(task("new", { title: "New job v2" }));
+    const actions = renderHook(() => useBotTaskActions("s1")).result.current;
+    await actions.add({ ...input, title: "New job v2" });
     expect(mocks.client.updateBotTask).toHaveBeenCalledWith({
       id: "new",
       title: "New job v2",
       description: "",
     });
-  });
-
-  it("creates it straight away on a first try", async () => {
-    seedHost({ botTasks: true });
-    mocks.client.createBotTask.mockResolvedValue(task("new", { title: "New job" }));
-    const actions = renderHook(() => useBotTaskActions("s1")).result.current;
-    await actions.add(input);
-    expect(mocks.client.createBotTask).toHaveBeenCalledTimes(1);
-    // The only read is the one after the create, to put the queue in order.
-    const reads = mocks.client.listBotTasks.mock.invocationCallOrder;
-    const creates = mocks.client.createBotTask.mock.invocationCallOrder;
-    expect(reads.every((order) => order > creates[0])).toBe(true);
   });
 });

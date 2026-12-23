@@ -4,8 +4,8 @@ export type BotDirectoryByHost = Readonly<Record<string, string>>;
 /** The directories of the other Bots per host, from the daemon's list and their live agents. */
 export type BotDirectoriesByHost = Readonly<Record<string, readonly string[]>>;
 
-/** The folder the daemon makes every other Bot's directory in (`~/alp-bots/<id>`). */
-const BOTS_PARENT_DIRECTORY_NAME = "alp-bots";
+/** The folder each host keeps its Bots in, as the host reports it; null when it did not say. */
+export type BotsDirectoryByHost = Readonly<Record<string, string | null>>;
 
 function normalizeDirectory(directory: string): string {
   const trimmed = directory.length > 1 ? directory.replace(/[\\/]+$/u, "") : directory;
@@ -25,34 +25,41 @@ interface BotFilterProject<W extends BotFilterWorkspace> {
 }
 
 /**
- * True for a direct child of a folder named `alp-bots`. A Bot that was removed keeps its
- * directory and its workspace on the host, and a Bot just created has one before the list
- * knows it; neither may read as a project the user opened.
+ * True for a direct child of the folder the host keeps its Bots in. A Bot that was removed keeps
+ * its directory and its workspace on the host, and a Bot just created has one before the list
+ * knows it; neither may read as a project the user opened. The host names the folder: a folder
+ * that is only called `alp-bots` is the user's own.
  */
-function isInBotsParent(directory: string): boolean {
+function isInBotsParent(directory: string, botsDirectory: string | null | undefined): boolean {
+  if (!botsDirectory) return false;
+  const parent = normalizeDirectory(botsDirectory);
   const parts = normalizeDirectory(directory).split("/");
-  return parts.length >= 3 && parts[parts.length - 2] === BOTS_PARENT_DIRECTORY_NAME;
+  return parts.length >= 3 && parts.slice(0, -1).join("/") === parent;
 }
 
-/** True when `directory` is one of `known` or sits directly inside `alp-bots`. */
-export function isBotOwnedDirectory(directory: string, known: readonly string[]): boolean {
+/** True when `directory` is one of `known` or sits directly inside the host's Bots folder. */
+export function isBotOwnedDirectory(
+  directory: string,
+  known: readonly string[],
+  botsDirectory: string | null = null,
+): boolean {
   const normalized = normalizeDirectory(directory);
   return (
-    isInBotsParent(normalized) || known.some((other) => normalizeDirectory(other) === normalized)
+    isInBotsParent(normalized, botsDirectory) ||
+    known.some((other) => normalizeDirectory(other) === normalized)
   );
 }
 
 function isBotDirectory(
   directoryByHost: BotDirectoryByHost,
   otherByHost: BotDirectoriesByHost,
-  botsHosts: ReadonlySet<string>,
+  botsDirectories: BotsDirectoryByHost,
   serverId: string,
   directory: string | undefined,
 ): boolean {
   if (!directory) return false;
   const normalized = normalizeDirectory(directory);
-  // Only a host that keeps several Bots makes directories in `alp-bots`.
-  if (botsHosts.has(serverId) && isInBotsParent(normalized)) return true;
+  if (isInBotsParent(normalized, botsDirectories[serverId])) return true;
   const botDirectory = directoryByHost[serverId];
   if (botDirectory && normalizeDirectory(botDirectory) === normalized) return true;
   return (otherByHost[serverId] ?? []).some((other) => normalizeDirectory(other) === normalized);
@@ -68,8 +75,8 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
   projects: readonly P[],
   directoryByHost: BotDirectoryByHost,
   otherByHost: BotDirectoriesByHost = {},
-  /** Hosts that report `bots`: only there is a folder named `alp-bots` the daemon's. */
-  botsHosts: ReadonlySet<string> = new Set(),
+  /** Where each host says it keeps its Bots; only a folder it names is the daemon's. */
+  botsDirectories: BotsDirectoryByHost = {},
 ): P[] {
   const result: P[] = [];
   for (const project of projects) {
@@ -78,14 +85,14 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
         !isBotDirectory(
           directoryByHost,
           otherByHost,
-          botsHosts,
+          botsDirectories,
           workspace.serverId,
           workspace.workspaceDirectory,
         ) &&
         !isBotDirectory(
           directoryByHost,
           otherByHost,
-          botsHosts,
+          botsDirectories,
           workspace.serverId,
           workspace.projectRootPath,
         ),
@@ -97,7 +104,7 @@ export function hideBotWorkspaces<W extends BotFilterWorkspace, P extends BotFil
           isBotDirectory(
             directoryByHost,
             otherByHost,
-            botsHosts,
+            botsDirectories,
             host.serverId,
             project.iconWorkingDir,
           ),

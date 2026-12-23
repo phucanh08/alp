@@ -6,7 +6,7 @@ import { shouldRefreshBotMemory } from "./bot-memory-refresh";
 
 /** The slice of the daemon client the Bot list needs. */
 export interface BotListClient {
-  listBots(): Promise<BotProfile[]>;
+  listBotProfiles(): Promise<{ bots: BotProfile[]; botsDirectory: string | null }>;
 }
 
 const inFlight = new Map<string, Promise<void>>();
@@ -30,11 +30,11 @@ export function refreshBotList(serverId: string, client: BotListClient): Promise
       for (;;) {
         refreshAgain.delete(serverId);
         const editsBefore = useBotListStore.getState().edits[serverId] ?? 0;
-        const bots = await client.listBots();
+        const { bots, botsDirectory } = await client.listBotProfiles();
         // An edit applied while this read was out (a Bot just made or removed) is newer than the
         // answer, which may predate it: read again instead of putting the old list back.
         if ((useBotListStore.getState().edits[serverId] ?? 0) !== editsBefore) continue;
-        useBotListStore.getState().setBots(serverId, bots);
+        useBotListStore.getState().setBots(serverId, bots, botsDirectory);
         if (!refreshAgain.has(serverId)) return;
       }
     } catch (error) {

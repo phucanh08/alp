@@ -22,6 +22,8 @@ export function selectBotProjectChoices(input: {
   workspaces: Iterable<WorkspaceDescriptor>;
   /** Every Bot's directory the app knows on that host. */
   botDirectories: readonly string[];
+  /** The folder the host keeps its Bots in, from the host; null when unknown. */
+  botsDirectory?: string | null;
   /** The paths the form currently has selected. */
   selected: readonly string[];
 }): BotProjectChoice[] {
@@ -29,7 +31,11 @@ export function selectBotProjectChoices(input: {
   for (const workspace of input.workspaces) {
     const path = workspace.projectRootPath;
     if (!path || workspace.background || !workspace.projectDisplayName) continue;
-    if (choices.has(path) || isBotOwnedDirectory(path, input.botDirectories)) continue;
+    if (
+      choices.has(path) ||
+      isBotOwnedDirectory(path, input.botDirectories, input.botsDirectory ?? null)
+    )
+      continue;
     choices.set(path, { path, name: workspace.projectDisplayName });
   }
   const sorted = [...choices.values()].sort((a, b) => a.name.localeCompare(b.name));

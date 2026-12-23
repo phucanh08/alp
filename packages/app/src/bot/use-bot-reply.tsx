@@ -1,4 +1,5 @@
-import type { BotTask } from "@alp/protocol/bot-tasks";
+import { BotTaskRequestError } from "@alp/client";
+import { BOT_TASK_QUESTION_CHANGED, type BotTask } from "@alp/protocol/bot-tasks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EmbeddedReply } from "@/agent-embed";
 import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
@@ -34,6 +35,11 @@ export function useBotReplyController(input: {
   const tasksRef = useRef(controller.tasks);
   tasksRef.current = controller.tasks;
   const sendingRef = useRef(false);
+  // The question the user was reading when the pick was made; a send says which one it answers.
+  const questionRef = useRef<string | undefined>(undefined);
+  const adoptQuestionRef = useRef(false);
+  const controllerRef = useRef(controller);
+  controllerRef.current = controller;
   const sender = useMemo(
     () =>
       createReplySender({
@@ -63,6 +69,8 @@ export function useBotReplyController(input: {
     if (!serverId || !chatAvailable || !waitingIntentId || sendingRef.current) return;
     const taken = useBotReplyIntentStore.getState().take(serverId, botId);
     if (taken && taken.taskId === waitingIntentId) {
+      questionRef.current =
+        findBotTask(tasksRef.current, botId, taken.taskId)?.questionId ?? undefined;
       setUnconfirmedId(null);
       setPickedId(taken.taskId);
     }
@@ -70,6 +78,8 @@ export function useBotReplyController(input: {
 
   const select = useCallback((next: BotTask) => {
     if (sendingRef.current) return;
+    questionRef.current = next.questionId ?? undefined;
+    adoptQuestionRef.current = false;
     setUnconfirmedId(null);
     setPickedId(next.id);
   }, []);
@@ -98,24 +108,42 @@ export function useBotReplyController(input: {
           setUnconfirmedId(null);
           onSent(current);
         };
+        // An answer that was out and whose id is on the task got through, however the Bot has
+        // moved on since: it is done, and nothing is sent for a later question.
+        const pending = sender.pendingId(current.id, text);
+        if (pending && current.replies.some((entry) => entry.id === pending)) {
+          finish();
+          return;
+        }
         if (!resolveReplyTask(tasksRef.current, botId, current.id)) {
-          // It stopped waiting. If it is because the answer that was out got through, that is done.
-          const pending = sender.pendingId(current.id, text);
-          if (pending && current.replies.some((entry) => entry.id === pending)) {
-            finish();
-            return;
-          }
           throw new Error(tasksCopy.reply.notWaiting);
         }
-        // The same words again, while the saved answer is on the task: it is a new answer.
-        const saved = sender.pendingId(current.id, text);
-        if (saved && current.replies.some((entry) => entry.id === saved)) {
+        // The Bot asked something else since the user began: keep the text, show the new question
+        // and send only when the user presses send again.
+        const questionChanged = () => {
+          // The next send answers the question the list shows by then.
+          adoptQuestionRef.current = true;
           sender.discard(current.id, text);
+          setUnconfirmedId(null);
+          void controllerRef.current.refresh();
+          return new Error(tasksCopy.reply.questionChanged);
+        };
+        if (adoptQuestionRef.current) {
+          adoptQuestionRef.current = false;
+          questionRef.current = current.questionId ?? undefined;
+        } else if (current.questionId && questionRef.current !== current.questionId) {
+          if (questionRef.current !== undefined) {
+            adoptQuestionRef.current = true;
+            throw questionChanged();
+          }
         }
         sendingRef.current = true;
         try {
-          await sender.send(current.id, text);
+          await sender.send(current.id, text, questionRef.current);
         } catch (error) {
+          if (error instanceof BotTaskRequestError && error.code === BOT_TASK_QUESTION_CHANGED) {
+            throw questionChanged();
+          }
           setUnconfirmedId(current.id);
           throw error;
         } finally {

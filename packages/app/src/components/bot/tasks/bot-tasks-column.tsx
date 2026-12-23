@@ -210,29 +210,18 @@ export function BotTaskSheets({
   );
   const closeForm = useCallback(() => setForm({ kind: "closed" }), [setForm]);
   const closeDetail = useCallback(() => setDetailId(null), [setDetailId]);
-  // An add that failed, kept here and not in the form: closing the form and typing the task again
-  // is still a retry. It holds the ids the Bot had before the first try and each draft tried.
-  const addAttempt = useRef<{
-    seen: ReadonlySet<string>;
-    drafts: { title: string; description: string }[];
-  } | null>(null);
+  // The key of an add that failed, kept here and not in the form: closing the form and typing the
+  // task again is still a retry, and the daemon returns the task the first try made.
+  const addKey = useRef<string | null>(null);
   const handleSubmitForm = useCallback(
     async (draft: BotTaskDraft) => {
       if (form.kind === "edit") {
         await actions.edit({ id: form.task.id, ...draft });
         return;
       }
-      // Without a list there is nothing to tell a first try from a retry by: read it first.
-      const previous = addAttempt.current;
-      const attempt = previous ?? { seen: await actions.listedIds(), drafts: [] };
-      attempt.drafts.push(draft);
-      addAttempt.current = attempt;
-      await actions.add({
-        botId,
-        ...draft,
-        retry: previous ? { seen: attempt.seen, drafts: attempt.drafts } : undefined,
-      });
-      addAttempt.current = null;
+      const clientTaskId = (addKey.current ??= crypto.randomUUID());
+      await actions.add({ botId, ...draft, clientTaskId });
+      addKey.current = null;
     },
     [actions, botId, form],
   );
