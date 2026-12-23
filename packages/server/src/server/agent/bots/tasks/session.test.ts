@@ -38,6 +38,11 @@ describe("BotTasksSession", () => {
   };
   const last = () => emitted.at(-1) as { type: string; payload: Record<string, unknown> };
   const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
+  /** For a push that must come: a fixed wait is too short on a busy machine. */
+  const pushed = () =>
+    vi.waitFor(() =>
+      expect(emitted.some((message) => message.type === "bot.tasks.update")).toBe(true),
+    );
 
   beforeEach(() => {
     alpHome = createTempDirSync("bot-task-session-", { cleanup: "manual" });
@@ -135,7 +140,7 @@ describe("BotTasksSession", () => {
     emitted.length = 0;
     blockedNow = "no_ready_provider";
     for (const listener of blockedListeners) listener("default");
-    await flush();
+    await pushed();
     expect(last()).toMatchObject({
       type: "bot.tasks.update",
       payload: { queues: [{ botId: "default", blocked: "no_ready_provider" }] },
@@ -202,7 +207,7 @@ describe("BotTasksSession", () => {
     session.observe(true);
     emitted.length = 0;
     await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
-    await flush();
+    await pushed();
     expect(last()).toMatchObject({
       type: "bot.tasks.update",
       payload: {
@@ -222,6 +227,7 @@ describe("BotTasksSession", () => {
     session.observe(true);
     emitted.length = 0;
     await store.create({ botId: "default", title: "a", createdBy: { kind: "user" } });
+    await pushed();
     await flush();
     expect(emitted.filter((message) => message.type === "bot.tasks.update")).toHaveLength(1);
     session.dispose();
@@ -261,7 +267,7 @@ describe("BotTasksSession", () => {
     await flush();
     release();
     await listing;
-    await flush();
+    await pushed();
     const order = emitted.map((message) => message.type);
     expect(order).toEqual(["bot.tasks.list.response", "bot.tasks.update"]);
     // What arrives last is the newest.
