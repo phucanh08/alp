@@ -50,7 +50,7 @@ function textResult(text: string, structuredContent: Record<string, unknown>): A
  * The tools a Main has to give work to the Bots of its project. They are the Main's whole part:
  * giving a task, seeing it, cancelling it. The caller is the agent the daemon launched the tool
  * for, never a parameter, and the daemon checks who it is and which project it works in
- * (`BotDelegation`, [docs/bot-tasks.md#main-gives-a-bot-a-task]).
+ * (`BotDelegation`, [docs/bot-tasks.md#a-main-gives-a-bot-a-task]).
  */
 export function registerBotDelegationTools(options: RegisterBotDelegationToolsOptions): void {
   const asMain = async <T>(run: (delegation: BotDelegation, agentId: string) => Promise<T>) => {
