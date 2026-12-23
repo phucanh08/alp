@@ -666,6 +666,22 @@ export class DaemonConfigStore {
     );
   }
 
+  /**
+   * Re-reads the speech view for the config on disk. The speech runtime decides some of it after
+   * startup (whether dictation awaits opt-in), so it calls this when that answer changes.
+   */
+  public refreshSpeechSettings(): Promise<MutableDaemonConfig> {
+    return this.enqueue(async () => {
+      if (!this.speechOwner) return this.current;
+      const next = MutableDaemonConfigSchema.parse({
+        ...this.current,
+        ...this.readSpeech(this.lastKnownPersisted),
+      });
+      this.applyReplacement(next, { removedProviders: [] });
+      return this.current;
+    });
+  }
+
   public setAgentSkillSelection(selection: AgentSkillSelection): Promise<MutableDaemonConfig> {
     return this.enqueue(() => this.applySupportedPatch({ skills: { selection } }));
   }
