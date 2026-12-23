@@ -535,7 +535,7 @@ describe("BotTaskStore", () => {
           { status: "done", text: "late" },
           { agentId: "agent-1", attempt: 1 },
         ),
-      ).rejects.toThrow(/attempt 2, not 1/);
+      ).rejects.toThrow(/^Attempt 1 of task #1 is over/);
       expect((await s.get(one.id))?.status).toBe("running");
       expect(
         (await s.report("default", one.id, { status: "done" }, { agentId: "agent-1", attempt: 2 }))
@@ -543,13 +543,13 @@ describe("BotTaskStore", () => {
       ).toBe("done");
     });
 
-    it("refuses a report that does not name the attempt, or names an old one, and says which to use", async () => {
+    it("refuses a report that does not name the attempt, or names an old one, without telling it the current one", async () => {
       const s = store();
       const one = await add(s, "one");
       await s.claimNext("default", "agent-1");
       await expect(
         s.report("default", one.id, { status: "done", text: "ok" }, { agentId: "agent-1" }),
-      ).rejects.toThrow(/pass attempt 1.*latest (task )?message/s);
+      ).rejects.toThrow(/^(?!.*attempt 1).*attempt number of the task message/s);
       await expect(
         s.report(
           "default",
@@ -557,7 +557,7 @@ describe("BotTaskStore", () => {
           { status: "done", text: "ok" },
           { agentId: "agent-1", attempt: 0 },
         ),
-      ).rejects.toThrow(/currently on attempt 1.*latest (task )?message/s);
+      ).rejects.toThrow(/^(?!.*attempt 1).*was not recorded/s);
       expect((await s.get(one.id))?.status).toBe("running");
       await s.report(
         "default",

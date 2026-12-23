@@ -728,13 +728,14 @@ export class BotTaskStore {
       }
       if (from && from.attempt === undefined) {
         // A report that does not say which attempt it is for could belong to one that is over.
+        // Neither refusal names the current attempt: a late report would copy it and end that one.
         throw new BotTaskError(
-          `Say which attempt you are reporting for. Task #${task.number} is on attempt ${task.attempts}: pass attempt ${task.attempts}, the number in the latest task message about this task.`,
+          `Say which attempt you are reporting for: pass the attempt number of the task message you worked from.`,
         );
       }
       if (from?.attempt !== undefined && from.attempt !== task.attempts) {
         throw new BotTaskError(
-          `Task #${task.number} is on attempt ${task.attempts}, not ${from.attempt}: it is currently on attempt ${task.attempts}. Use the attempt number in the latest task message about this task, and report again.`,
+          `Attempt ${from.attempt} of task #${task.number} is over, so this report was not recorded. If you got a newer task message about it, do the work in that message and report with its attempt number.`,
         );
       }
       settleRunning(task, report.status, text, this.now(), undefined, this.newId());
