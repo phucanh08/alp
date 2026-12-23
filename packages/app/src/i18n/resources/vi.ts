@@ -832,6 +832,31 @@ export const vi: TranslationResources = {
         errorTitle: "Không thể kết nối proxy trình duyệt",
         browseLocally: "Duyệt cục bộ",
       },
+      certificate: {
+        title: "Chứng chỉ của {{host}} không đáng tin cậy",
+        description:
+          "Có thể ai đó đang giả mạo trang này hoặc đọc được dữ liệu bạn gửi. Chỉ tiếp tục nếu bạn biết máy chủ này, ví dụ máy chủ dev trong mạng của bạn.",
+        blockedDescription: "Alp không mở được trang này vì lỗi chứng chỉ này không thể bỏ qua.",
+        problems: {
+          selfSigned: "Chứng chỉ tự ký",
+          untrustedIssuer: "Chứng chỉ do một nơi cấp mà máy này không tin cậy",
+          expired: "Chứng chỉ đã hết hạn",
+          notYetValid: "Chứng chỉ chưa đến ngày hiệu lực",
+          nameMismatch: "Chứng chỉ được cấp cho tên miền khác",
+          other: "Không xác minh được chứng chỉ ({{code}})",
+        },
+        back: "Quay lại",
+        continue: "Vẫn tiếp tục",
+        continueFailed: "Không tiếp tục được tới trang này. Hãy tải lại rồi thử lần nữa.",
+        notSecure: "Không an toàn",
+        notSecureHint: "Chứng chỉ của trang này không đáng tin cậy",
+        notTls: {
+          title: "{{host}} không dùng HTTPS ở cổng này",
+          description:
+            "Máy chủ trả lời không qua TLS nên trang không mở được bằng https://. Nếu đây là máy chủ HTTP thường, hãy mở bằng http://.",
+          openHttp: "Mở bằng http://",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "Máy chủ chưa kết nối",

@@ -830,6 +830,31 @@ export const ar: TranslationResources = {
         errorTitle: "تعذر الاتصال بوكيل المتصفح",
         browseLocally: "التصفح محلياً",
       },
+      certificate: {
+        title: "شهادة {{host}} غير موثوقة",
+        description:
+          "قد يكون أحدهم ينتحل هذا الموقع أو يقرأ ما ترسله. لا تتابع إلا إذا كنت تعرف هذا الخادم، مثل خادم تطوير على شبكتك.",
+        blockedDescription: "لا يمكن لـ Alp فتح هذه الصفحة لأنه لا يمكن تجاوز خطأ الشهادة هذا.",
+        problems: {
+          selfSigned: "إنها موقّعة ذاتيًا",
+          untrustedIssuer: "أصدرتها جهة لا يثق بها هذا الكمبيوتر",
+          expired: "انتهت صلاحيتها",
+          notYetValid: "لم تصبح صالحة بعد",
+          nameMismatch: "صدرت لنطاق آخر",
+          other: "تعذّر التحقق منها ({{code}})",
+        },
+        back: "رجوع",
+        continue: "المتابعة على أي حال",
+        continueFailed: "تعذّرت المتابعة إلى هذه الصفحة. أعد التحميل وحاول مرة أخرى.",
+        notSecure: "غير آمن",
+        notSecureHint: "شهادة هذا الموقع غير موثوقة",
+        notTls: {
+          title: "{{host}} لا يستخدم HTTPS على هذا المنفذ",
+          description:
+            "ردّ الخادم دون TLS، لذا لا يمكن فتح الصفحة عبر https://. إذا كان خادم HTTP عاديًا فافتحها عبر http://.",
+          openHttp: "فتح عبر http://",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "Host غير متصل",

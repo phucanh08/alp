@@ -829,6 +829,33 @@ export const fr: TranslationResources = {
         errorTitle: "Impossible de connecter le proxy du navigateur",
         browseLocally: "Naviguer en local",
       },
+      certificate: {
+        title: "Le certificat de {{host}} n'est pas fiable",
+        description:
+          "Quelqu'un pourrait usurper ce site ou lire ce que vous envoyez. Ne continuez que si vous connaissez ce serveur, par exemple un serveur de développement sur votre réseau.",
+        blockedDescription:
+          "Alp ne peut pas ouvrir cette page, car cette erreur de certificat ne peut pas être ignorée.",
+        problems: {
+          selfSigned: "Il est auto-signé",
+          untrustedIssuer:
+            "Il a été émis par une autorité à laquelle cet ordinateur ne fait pas confiance",
+          expired: "Il a expiré",
+          notYetValid: "Il n'est pas encore valide",
+          nameMismatch: "Il a été émis pour un autre domaine",
+          other: "Il n'a pas pu être vérifié ({{code}})",
+        },
+        back: "Retour",
+        continue: "Continuer quand même",
+        continueFailed: "Impossible de continuer vers cette page. Rechargez et réessayez.",
+        notSecure: "Non sécurisé",
+        notSecureHint: "Le certificat de ce site n'est pas fiable",
+        notTls: {
+          title: "{{host}} n'utilise pas HTTPS sur ce port",
+          description:
+            "Le serveur a répondu sans TLS : la page ne peut pas s'ouvrir en https://. S'il s'agit d'un serveur HTTP simple, ouvrez-la en http://.",
+          openHttp: "Ouvrir en http://",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "L’hôte n’est pas connecté",

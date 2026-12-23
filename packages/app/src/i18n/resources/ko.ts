@@ -823,6 +823,31 @@ export const ko: TranslationResources = {
         errorTitle: "브라우저 프록시에 연결할 수 없습니다",
         browseLocally: "로컬로 탐색",
       },
+      certificate: {
+        title: "{{host}}의 인증서를 신뢰할 수 없습니다",
+        description:
+          "누군가 이 사이트를 사칭하거나 보내는 내용을 읽고 있을 수 있습니다. 네트워크의 개발 서버처럼 알고 있는 서버일 때만 계속하세요.",
+        blockedDescription: "이 인증서 오류는 무시할 수 없어 Alp에서 이 페이지를 열 수 없습니다.",
+        problems: {
+          selfSigned: "자체 서명된 인증서입니다",
+          untrustedIssuer: "이 컴퓨터가 신뢰하지 않는 기관에서 발급했습니다",
+          expired: "만료되었습니다",
+          notYetValid: "아직 유효하지 않습니다",
+          nameMismatch: "다른 도메인용으로 발급되었습니다",
+          other: "확인할 수 없습니다({{code}})",
+        },
+        back: "뒤로",
+        continue: "그래도 계속",
+        continueFailed: "이 페이지로 계속할 수 없습니다. 새로고침한 뒤 다시 시도하세요.",
+        notSecure: "안전하지 않음",
+        notSecureHint: "이 사이트의 인증서를 신뢰할 수 없습니다",
+        notTls: {
+          title: "{{host}}은(는) 이 포트에서 HTTPS를 사용하지 않습니다",
+          description:
+            "서버가 TLS 없이 응답해 https://로 페이지를 열 수 없습니다. 일반 HTTP 서버라면 http://로 여세요.",
+          openHttp: "http://로 열기",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "호스트가 연결되어 있지 않습니다",

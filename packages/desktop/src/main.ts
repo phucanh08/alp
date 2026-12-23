@@ -101,6 +101,7 @@ import {
   applyProxiedWebContentsPolicy,
   createElectronBrowserProxyController,
 } from "./features/browser-proxy/index.js";
+import { createBrowserCertificateController } from "./features/browser-certificates/index.js";
 import { parseOpenProjectPathFromArgv } from "./open-project-routing.js";
 import {
   createDesktopWindowOwner,
@@ -228,6 +229,24 @@ function readActiveBrowserInput(
 const browserKeyboard = new BrowserKeyboard(getAlpBrowserWebviewRegistry());
 browserKeyboard.registerIpc();
 const browserProxy = createElectronBrowserProxyController();
+const browserCertificates = createBrowserCertificateController({
+  findBrowserGuest: getAlpBrowserWebContentsForHostWindow,
+  onDecision: ({ contentsId, url, error, isMainFrame, decision }) => {
+    if (!isMainFrame) {
+      return;
+    }
+    log.info("[browser-certificate] decision", {
+      webContentsId: contentsId,
+      origin: extractOrigin(url),
+      error,
+      decision,
+    });
+  },
+  onLoadError: (error) => {
+    log.warn("[browser-certificate] failed to load page after the user continued", error);
+  },
+});
+browserCertificates.registerIpc(ipcMain);
 
 function showBrowserWebviewContextMenu(
   win: BrowserWindow,
@@ -322,6 +341,7 @@ function installBrowserWindowOpenHandler(input: {
   contents.on("did-create-window", (popupWindow) => {
     const popupContents = popupWindow.webContents;
     applyProxiedWebContentsPolicy(popupContents, browserProxy.manager);
+    browserCertificates.enroll(popupContents);
     registerBrowserWebviewNavigationGuards(popupContents);
     popupContents.on("context-menu", (_event, params) => {
       showBrowserWebviewContextMenu(popupWindow, popupContents, params);
@@ -1019,6 +1039,8 @@ async function createWindow(
   });
   mainWindow.webContents.on("did-attach-webview", (_event, contents) => {
     applyProxiedWebContentsPolicy(contents, browserProxy.manager);
+    // Only guests that passed will-attach-webview get certificate exceptions.
+    browserCertificates.enroll(contents);
     prepareAlpBrowserWebContents(contents);
     contents.once("destroyed", () => {
       pendingBrowserWindowOpenRequests.delete(contents.id);

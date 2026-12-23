@@ -821,6 +821,32 @@ export const en = {
         errorTitle: "Could not connect browser proxy",
         browseLocally: "Browse locally",
       },
+      certificate: {
+        title: "The certificate for {{host}} isn't trusted",
+        description:
+          "Someone could be impersonating this site or reading what you send. Continue only if you know this server, such as a dev server on your network.",
+        blockedDescription:
+          "Alp can't open this page because this certificate error can't be bypassed.",
+        problems: {
+          selfSigned: "It's self-signed",
+          untrustedIssuer: "It was issued by an authority this computer doesn't trust",
+          expired: "It has expired",
+          notYetValid: "It isn't valid yet",
+          nameMismatch: "It was issued for a different domain",
+          other: "It couldn't be verified ({{code}})",
+        },
+        back: "Back",
+        continue: "Continue anyway",
+        continueFailed: "Unable to continue to this page. Reload and try again.",
+        notSecure: "Not secure",
+        notSecureHint: "This site's certificate isn't trusted",
+        notTls: {
+          title: "{{host}} isn't using HTTPS on this port",
+          description:
+            "The server answered without TLS, so the page can't open over https://. If it's a plain HTTP server, open it over http://.",
+          openHttp: "Open with http://",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "Host is not connected",

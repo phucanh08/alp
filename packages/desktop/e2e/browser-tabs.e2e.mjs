@@ -30,6 +30,7 @@ import {
   runBrowserFocusIsolationRegression,
 } from "./browser-focus.electron.mjs";
 import { runBrowserPermissionsRegression } from "./browser-permissions.electron.mjs";
+import { runBrowserCertificatesRegression } from "./browser-certificates.electron.mjs";
 import { runBrowserTabDragRegression } from "./browser-tab-drag.electron.mjs";
 import { runSettingsMemoryRegression } from "./settings-memory.electron.mjs";
 
@@ -1729,6 +1730,7 @@ async function main() {
     browserProfiles: process.env.ALP_DESKTOP_BROWSER_PROFILES_ONLY === "1",
     browserTabDrag: process.env.ALP_DESKTOP_BROWSER_TAB_DRAG_ONLY === "1",
     browserPermissions: process.env.ALP_DESKTOP_BROWSER_PERMISSIONS_ONLY === "1",
+    browserCertificates: process.env.ALP_DESKTOP_BROWSER_CERTIFICATES_ONLY === "1",
     browserFocus: process.env.ALP_DESKTOP_BROWSER_FOCUS_ONLY === "1",
     workspaceSwitcher: process.env.ALP_DESKTOP_WORKSPACE_SWITCHER_ONLY === "1",
     pluginLinks: process.env.ALP_DESKTOP_PLUGIN_LINKS_ONLY === "1",
@@ -1941,6 +1943,16 @@ async function main() {
         targetUrl: target.url,
         browserWorkspaceId: workspaceIds[0],
       });
+    const checkCertificates = (browserClient) =>
+      runBrowserCertificatesRegression({
+        page,
+        client: browserClient,
+        call: (name, args) => callBrowserTool(browserClient, name, args),
+        serverId: status.serverId,
+        browserWorkspaceId: workspaceIds[0],
+        artifactDir,
+        evaluateMain: (expression) => evaluateDesktopWindow(inspectorPort, expression),
+      });
     const checkTabDrag = async () => {
       const workspaceId = workspaceIds[2];
       const agentId = await createCallerAgent(daemonPort, alpHome, workspaceId);
@@ -1967,12 +1979,29 @@ async function main() {
       console.log("Tab drag over a browser pane regression passed.");
       return;
     }
-    if (only.browserPermissions) {
+    // Journeys that need only one agent's browser tools.
+    const singleClientJourney = [
+      {
+        enabled: only.browserPermissions,
+        key: "permissions",
+        run: checkPermissions,
+        passed: "Desktop browser permissions regression passed.",
+      },
+      {
+        enabled: only.browserCertificates,
+        key: "certificates",
+        run: checkCertificates,
+        passed: "Desktop browser certificate regression passed.",
+      },
+    ].find((journey) => journey.enabled);
+    if (singleClientJourney) {
       const callerAgentId = await createCallerAgent(daemonPort, alpHome);
       client = await connectBrowserToolClient(daemonPort, alpHome, callerAgentId);
-      const permissions = await checkPermissions(client);
-      writeJson(path.join(artifactDir, "result.json"), { permissions });
-      console.log("Desktop browser permissions regression passed.");
+      const journeyResult = await singleClientJourney.run(client);
+      writeJson(path.join(artifactDir, "result.json"), {
+        [singleClientJourney.key]: journeyResult,
+      });
+      console.log(singleClientJourney.passed);
       return;
     }
     if (only.browserFocus) {
@@ -2068,6 +2097,7 @@ async function main() {
       evaluateMain: (expression) => evaluateDesktopWindow(inspectorPort, expression),
     });
     const permissions = await checkPermissions(client);
+    const certificates = await checkCertificates(client);
     const pluginLinks = await checkPluginLinks();
     const tabDrag = await checkTabDrag();
     const routingClient = await connectBrowserToolClient(daemonPort, alpHome, typingAgent.agentId);
@@ -2099,6 +2129,7 @@ async function main() {
       focusIsolation,
       workspaceSwitcher,
       permissions,
+      certificates,
       settingsMemory,
       pluginLinks,
       adaptiveTheme,
