@@ -29,7 +29,9 @@
  *    to the provider (`dispatched`, from the queue's `beforeDispatch`). A chat turn that starts,
  *    fails, is stopped or ends while the message is still queued is not the task's: nothing it
  *    does is counted, and a cancel does not interrupt it. A message restored after a restart has
- *    no such hook; the delivery callback marks it, and a turn that ran before that is missed.
+ *    no such hook; the delivery callback marks it, and a turn that ran before that is missed. When the
+ *    message replaces a running turn, that turn's end arrives after `dispatched`; the task's first
+ *    `started` clears whatever ended in between.
  *
  * Edges the events cannot tell apart (a turn carries no message id): a Stop followed within
  * STOP_WINDOW_MS by a cancel from a replacing prompt counts as the Stop; a Stop whose turn ends
@@ -100,6 +102,8 @@ export interface TurnTrack {
   idleSince: number | null;
   /** When the message was handed to the agent (task or reminder), for a message that never starts. */
   sentAt: number;
+  /** The message was dispatched and its turn has not started: what ends now may be the replaced chat's. */
+  awaitingStart: boolean;
 }
 
 /**
@@ -131,6 +135,7 @@ export function freshTurnTrack(now = 0): TurnTrack {
     own: false,
     idleSince: null,
     sentAt: now,
+    awaitingStart: false,
   };
 }
 
@@ -153,6 +158,35 @@ function dispatchedTrack(track: TurnTrack): TurnTrack {
     parkStopAt: null,
     end: null,
     idleSince: null,
+    awaitingStart: true,
+  };
+}
+
+function startedTrack(track: TurnTrack): TurnTrack {
+  // A turn that begins before the message was dispatched is the chat's, not the task's.
+  if (!track.started) return track;
+  if (track.awaitingStart) {
+    // The task's own turn. Whatever ended since the hand-over was the chat turn it replaced.
+    return {
+      ...track,
+      awaitingStart: false,
+      own: false,
+      stopAt: null,
+      parkStopAt: null,
+      end: null,
+      idleSince: null,
+      turn: "running",
+    };
+  }
+  // A new turn is not the one a Stop or an interrupt was for. An error stays until it has been
+  // acted on, so a turn that starts right after a failed one cannot hide the failure.
+  return {
+    ...track,
+    own: false,
+    stopAt: null,
+    end: track.end?.kind === "failed" ? track.end : null,
+    idleSince: null,
+    turn: track.turn === "none" ? "running" : track.turn,
   };
 }
 
@@ -182,19 +216,7 @@ export function foldTurnEvent(track: TurnTrack, event: TurnEvent): TurnTrack {
     case "dispatched":
       return dispatchedTrack(track);
     case "started":
-      // A turn that begins before the message was dispatched is the chat's, not the task's.
-      if (!track.started) return track;
-      // A new turn is not the one a Stop or an interrupt was for. An error stays until it has been
-      // acted on, so a turn that starts right after a failed one cannot hide the failure.
-      return {
-        ...track,
-        started: true,
-        own: false,
-        stopAt: null,
-        end: track.end?.kind === "failed" ? track.end : null,
-        idleSince: null,
-        turn: track.turn === "none" ? "running" : track.turn,
-      };
+      return startedTrack(track);
     case "delivered":
       // The message left the queue (the turn ahead of it, if any, is over): a Stop or an end from
       // now on is about the task. This never moves `turn`: the callback can come after the turn.
@@ -209,6 +231,7 @@ export function foldTurnEvent(track: TurnTrack, event: TurnEvent): TurnTrack {
         end: null,
         idleSince: null,
         sentAt: event.now,
+        awaitingStart: false,
       };
     case "ownInterrupt":
       return { ...track, own: true };

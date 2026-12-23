@@ -187,6 +187,28 @@ describe("turn policy: how a turn ends", () => {
     });
   });
 
+  it("a chat turn the task message replaces ends after the hand-over without ending the task's turn", () => {
+    const replaced = fold([
+      { kind: "dispatched" },
+      { kind: "ended", outcome: CANCELED, now: 0 },
+      { kind: "started" },
+      { kind: "delivered" },
+      { kind: "stopped", now: 5 },
+      { kind: "ended", outcome: CANCELED, now: 6 },
+    ]);
+    expect(decide(replaced, 6, { blocked: false }).action).toEqual({
+      kind: "recheck",
+      inMs: 3000,
+    });
+    expect(replaced.parkStopAt).toBe(6);
+    const failedChat = fold([
+      { kind: "dispatched" },
+      { kind: "ended", outcome: { kind: "failed", error: "chat" }, now: 0 },
+      { kind: "started" },
+    ]);
+    expect(failedChat).toMatchObject({ end: null, turn: "running" });
+  });
+
   it("a Stop of a chat turn that runs after the task's turn is over does not park the task", () => {
     const chat = fold([
       ...delivered,
