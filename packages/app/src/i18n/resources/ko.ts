@@ -3087,6 +3087,7 @@ export const ko: TranslationResources = {
         apiKeyHint: "호스트에 저장되며 다시 표시되지 않습니다.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "저장됨",
+        savedKeyHint: "호스트에 키가 저장되어 있습니다. 바꾸려면 새 키를 입력하세요.",
         missingKey: "API 키 없음",
         baseUrl: "기본 URL",
         baseUrlHint: "OpenAI 호환 서버용입니다. OpenAI를 사용하려면 비워 두세요.",

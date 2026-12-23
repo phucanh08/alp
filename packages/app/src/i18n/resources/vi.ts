@@ -3077,6 +3077,7 @@ export const vi: TranslationResources = {
         apiKeyHint: "Được lưu trên máy chủ và không bao giờ hiển thị lại.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Đã lưu",
+        savedKeyHint: "Đã có khóa lưu trên máy chủ. Nhập khóa mới để thay.",
         missingKey: "Thiếu API key",
         baseUrl: "Base URL",
         baseUrlHint: "Dành cho máy chủ tương thích OpenAI. Để trống để dùng OpenAI.",

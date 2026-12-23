@@ -3027,6 +3027,7 @@ export const zhCN: TranslationResources = {
         apiKeyHint: "保存在主机上，不会再次显示。",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "已保存",
+        savedKeyHint: "主机上已保存密钥。输入新密钥即可替换。",
         missingKey: "缺少 API 密钥",
         baseUrl: "基础 URL",
         baseUrlHint: "用于兼容 OpenAI 的服务器。留空则使用 OpenAI。",

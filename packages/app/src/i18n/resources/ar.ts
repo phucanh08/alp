@@ -3072,6 +3072,7 @@ export const ar: TranslationResources = {
         apiKeyHint: "يُحفظ على المضيف ولا يُعرض مرة أخرى.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "محفوظ",
+        savedKeyHint: "يوجد مفتاح محفوظ على المضيف. اكتب مفتاحًا جديدًا لاستبداله.",
         missingKey: "مفتاح API مفقود",
         baseUrl: "عنوان URL الأساسي",
         baseUrlHint: "للخوادم المتوافقة مع OpenAI. اتركه فارغًا لاستخدام OpenAI.",

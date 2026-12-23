@@ -253,7 +253,10 @@ function OpenAiFields({ state, model }: FormProps) {
       <SettingsInput
         label={t("settings.voice.openai.apiKey")}
         labelAccessory={apiKeyInfo}
-        hint={setByHint(t, state.fields.apiKey)}
+        hint={
+          setByHint(t, state.fields.apiKey) ??
+          (state.hasSavedApiKey ? t("settings.voice.openai.savedKeyHint") : undefined)
+        }
         initialValue={state.apiKey}
         onChangeText={model.setApiKey}
         secureTextEntry

@@ -3071,6 +3071,7 @@ export const es: TranslationResources = {
         apiKeyHint: "Se guarda en el host y no se vuelve a mostrar.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Guardada",
+        savedKeyHint: "Hay una clave guardada en el host. Escribe una nueva para reemplazarla.",
         missingKey: "Falta la clave de API",
         baseUrl: "URL base",
         baseUrlHint: "Para servidores compatibles con OpenAI. Déjala vacía para usar OpenAI.",

@@ -3054,6 +3054,7 @@ export const ptBR: TranslationResources = {
         apiKeyHint: "Salva no host e nunca mostrada novamente.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Salva",
+        savedKeyHint: "Há uma chave salva no host. Digite uma nova para substituí-la.",
         missingKey: "Chave de API ausente",
         baseUrl: "URL base",
         baseUrlHint: "Para servidores compatíveis com a OpenAI. Deixe vazio para usar a OpenAI.",

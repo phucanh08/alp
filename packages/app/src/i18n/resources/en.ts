@@ -3169,6 +3169,7 @@ export const en = {
         apiKeyHint: "Saved on the host and never shown again.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Saved",
+        savedKeyHint: "A key is saved on the host. Type a new one to replace it.",
         missingKey: "API key missing",
         baseUrl: "Base URL",
         baseUrlHint: "For OpenAI-compatible servers. Leave empty to use OpenAI.",

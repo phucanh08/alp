@@ -3133,6 +3133,8 @@ export const fr: TranslationResources = {
         apiKeyHint: "Enregistrée sur l'hôte, jamais réaffichée.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Enregistrée",
+        savedKeyHint:
+          "Une clé est enregistrée sur l'hôte. Saisissez-en une nouvelle pour la remplacer.",
         missingKey: "Clé d'API manquante",
         baseUrl: "URL de base",
         baseUrlHint: "Pour les serveurs compatibles OpenAI. Laissez vide pour utiliser OpenAI.",

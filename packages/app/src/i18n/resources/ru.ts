@@ -3106,6 +3106,7 @@ export const ru: TranslationResources = {
         apiKeyHint: "Хранится на хосте и больше не показывается.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Сохранён",
+        savedKeyHint: "Ключ сохранён на хосте. Введите новый, чтобы заменить его.",
         missingKey: "Нет API-ключа",
         baseUrl: "Базовый URL",
         baseUrlHint:

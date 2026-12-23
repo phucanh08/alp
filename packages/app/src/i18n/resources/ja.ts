@@ -3039,6 +3039,7 @@ export const ja: TranslationResources = {
         apiKeyHint: "ホストに保存され、再表示されません。",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "保存済み",
+        savedKeyHint: "キーはホストに保存済みです。置き換えるには新しいキーを入力します。",
         missingKey: "API キーがありません",
         baseUrl: "ベース URL",
         baseUrlHint: "OpenAI 互換サーバー用です。OpenAI を使う場合は空欄のままにします。",
