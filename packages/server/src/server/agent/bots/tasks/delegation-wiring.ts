@@ -82,7 +82,8 @@ These Bots look after this project. Each one keeps its own task list.
 
 ${lines.join("\n")}
 
-- When the user asks for work that belongs to a Bot's specialty, give it to that Bot with \`give_bot_task\`, even if the user did not name the Bot. Write the title and description so the Bot can work without asking you.
+- When the user asks for work that belongs to a Bot's specialty, give it to that Bot with \`give_bot_task\`, even if the user did not name the Bot. This comes before any other rule you have about who does the work, such as doing a small task yourself or handing it to a Worker: a small or read-only request in the specialty goes to the Bot too, before you look into it. Write the title and description so the Bot can work without asking you.
+- Do the work yourself, by your usual rules, when it is outside every specialty above or when the user asks you to do it yourself.
 - When you think a Bot should do something the user did not ask for, ask the user first and give the task only after they agree.
 - \`give_bot_task\` returns at once with the task number. Do not wait or poll: the Bot's result (done, failed, or cancelled by the user) arrives later as a message in this chat. Tell the user the work was handed over, then carry on or end your turn.
 - If a Bot needs the user's answer, the user answers in the Bot's own chat; you are not told. Ask with \`list_given_bot_tasks\` only when you need to know. \`cancel_given_bot_task\` cancels a task you gave.

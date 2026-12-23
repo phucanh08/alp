@@ -334,6 +334,9 @@ describe("the Main's launch prompt", () => {
     const prompt = result?.prompts[0] ?? "";
     expect(prompt).toContain("`devops` (Ops): Deploys and releases");
     expect(prompt).toContain("even if the user did not name the Bot");
+    // A real Main kept small work for itself: its own "do small tasks yourself" rule won.
+    expect(prompt).toContain("This comes before any other rule you have about who does the work");
+    expect(prompt).toContain("when the user asks you to do it yourself");
     expect(prompt).toContain("ask the user first");
     expect(prompt).toContain("Do not wait or poll");
     expect(prompt).toContain("not the user's approval");
