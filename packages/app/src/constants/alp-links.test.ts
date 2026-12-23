@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { AGENT_PROVIDER_DEFINITIONS } from "@alp/protocol/provider-manifest";
 import { ALP_DOCS, ALP_REPO_URL } from "./alp-links";
 
 const REPO_ROOT = join(__dirname, "../../../..");
@@ -36,6 +37,15 @@ describe("Alp docs links", () => {
     expect(existsSync(file), `${path} exists`).toBe(true);
     if (anchor) {
       expect(githubHeadingSlugs(readFileSync(file, "utf8"))).toContain(anchor);
+    }
+  });
+
+  it("every built-in provider's help link points at a file in public-docs", () => {
+    const urls = AGENT_PROVIDER_DEFINITIONS.flatMap((provider) => provider.docsUrl ?? []);
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) {
+      expect(url.startsWith(`${DOCS_PREFIX}public-docs/providers/`), url).toBe(true);
+      expect(existsSync(join(REPO_ROOT, url.slice(DOCS_PREFIX.length))), url).toBe(true);
     }
   });
 });
