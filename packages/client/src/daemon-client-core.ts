@@ -1398,6 +1398,8 @@ export class DaemonRpcError extends Error {
   readonly code?: string;
   readonly serverId?: string;
   readonly userMessage: string;
+  /** With `code: "bot_agent_exists"`: the agent the Bot already has. */
+  readonly agentId?: string;
 
   constructor(params: {
     requestId: string;
@@ -1405,6 +1407,7 @@ export class DaemonRpcError extends Error {
     requestType?: string;
     code?: string;
     serverId?: string;
+    agentId?: string;
   }) {
     const parts = [params.error];
     if (params.requestType) parts.push(`requestType=${params.requestType}`);
@@ -1416,7 +1419,37 @@ export class DaemonRpcError extends Error {
     this.code = params.code;
     this.serverId = params.serverId;
     this.userMessage = params.error;
+    this.agentId = params.agentId;
   }
+}
+
+/**
+ * A create the daemon refused with a code. It is a `DaemonRpcError` whose message stays the
+ * daemon's own words, as `createAgent` always threw it, so callers that show `message` see no
+ * change and callers that branch read `code` (and `agentId` for `bot_agent_exists`).
+ */
+export class AgentCreateError extends DaemonRpcError {
+  constructor(params: ConstructorParameters<typeof DaemonRpcError>[0]) {
+    super(params);
+    this.name = "AgentCreateError";
+    this.message = params.error;
+  }
+}
+
+function agentCreateFailure(
+  requestId: string,
+  status: { error: string; errorCode?: string | undefined; existingAgentId?: string | undefined },
+): Error {
+  if (status.errorCode === undefined || status.errorCode === "unknown") {
+    return new Error(status.error);
+  }
+  return new AgentCreateError({
+    requestId,
+    error: status.error,
+    requestType: "create_agent_request",
+    code: status.errorCode,
+    ...(status.existingAgentId !== undefined ? { agentId: status.existingAgentId } : {}),
+  });
 }
 
 export interface RemoveProjectOptions {
@@ -4090,7 +4123,21 @@ export class DaemonClientCore {
         ? await this.routeLegacyCreateConfig(config)
         : config,
     });
-    if (result.error || !result.agent) throw new Error(result.error ?? "Agent creation failed");
+    if (result.error || !result.agent) {
+      const code = result.errorCode ?? result.creation?.errorCode;
+      const agentId = result.existingAgentId ?? result.creation?.existingAgentId;
+      // A refusal with a code is a typed error: the app branches on `code`, not on the words.
+      if (code !== undefined && code !== "unknown") {
+        throw new AgentCreateError({
+          requestId: result.requestId ?? options.requestId ?? "",
+          error: result.error ?? "Agent creation failed",
+          requestType: "agent.create.request",
+          code,
+          ...(agentId !== undefined ? { agentId } : {}),
+        });
+      }
+      throw new Error(result.error ?? "Agent creation failed");
+    }
     return result.agent;
   }
 
@@ -4171,9 +4218,7 @@ export class DaemonClientCore {
         return null;
       },
     });
-    if (status.status === "agent_create_failed") {
-      throw new Error(status.error);
-    }
+    if (status.status === "agent_create_failed") throw agentCreateFailure(requestId, status);
 
     return status.agent;
   }

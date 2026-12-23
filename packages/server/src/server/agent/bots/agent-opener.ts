@@ -24,6 +24,19 @@ export interface BotAgentCreation {
   modeId?: string;
   systemPrompt: string;
   metadata: Record<string, JsonValue>;
+  /**
+   * False once the Bot has been removed. The creation checks it before it registers anything and
+   * after, and takes back what it made (agent, workspace) if the Bot is gone.
+   */
+  stillWanted: () => Promise<boolean>;
+}
+
+/** Thrown by a creation that found the Bot removed and took back what it had made. */
+export class BotRemovedWhileOpeningError extends Error {
+  constructor(botId: string) {
+    super(`Bot "${botId}" was removed while its agent was being made`);
+    this.name = "BotRemovedWhileOpeningError";
+  }
 }
 
 export type BotAgentOpening =
@@ -89,19 +102,30 @@ export class BotAgentOpener {
 
     await (deps.ensureDirectory ?? ensureDirectory)(record.directory);
     const modeId = pickBotModeId(provider);
-    const created = await deps.createAgent({
-      provider,
-      cwd: record.directory,
-      systemPrompt: buildBotSystemPrompt(
-        identity.name,
-        record.directory,
-        "project",
-        isDefault ? undefined : { specialty: record.specialty },
-      ),
-      ...(modeId ? { modeId } : {}),
-      ...(record.model ? { model: record.model } : {}),
-      metadata: isDefault ? buildBotMetadata("project") : buildSpecialistMetadata(botId),
-    });
+    const stillWanted = async () => (await deps.registry.get(botId)) !== null;
+    let created: { agentId: string };
+    try {
+      created = await deps.createAgent({
+        provider,
+        cwd: record.directory,
+        systemPrompt: buildBotSystemPrompt(
+          identity.name,
+          record.directory,
+          "project",
+          isDefault ? undefined : { specialty: record.specialty },
+        ),
+        ...(modeId ? { modeId } : {}),
+        ...(record.model ? { model: record.model } : {}),
+        metadata: isDefault ? buildBotMetadata("project") : buildSpecialistMetadata(botId),
+        stillWanted,
+      });
+    } catch (error) {
+      // Removed while it opened: the creation took back what it made, and there is nothing to retry.
+      if (error instanceof BotRemovedWhileOpeningError || !(await stillWanted())) {
+        return blocked(BOT_QUEUE_BLOCKED.noAgent);
+      }
+      throw error;
+    }
     // The Bot may have been removed while the agent was being made: removal archives the agents it
     // sees, and this one did not exist yet.
     if (!(await deps.registry.get(botId))) {
@@ -124,7 +148,12 @@ function chooseProvider(
   entries: readonly ProviderSnapshotEntry[],
 ): string | BotAgentOpening {
   const provider = record.provider ?? pickReadyProvider(entries);
-  if (provider === null) return blocked(BOT_QUEUE_BLOCKED.noReadyProvider);
+  if (provider === null) {
+    // Providers still loading may turn out ready: that is an opening in progress, not a verdict.
+    const loading = entries.find((entry) => entry.enabled && entry.status === "loading");
+    if (loading) return blocked(BOT_QUEUE_BLOCKED.opening, `${loading.provider} is loading`);
+    return blocked(BOT_QUEUE_BLOCKED.noReadyProvider);
+  }
   // The app picks after the catalog has loaded. A provider listed before the first ready one that
   // is still loading may turn out ready, so the choice waits for it instead of going to whichever
   // provider answered first.
@@ -133,10 +162,12 @@ function chooseProvider(
     const loading = entries
       .slice(0, firstReady)
       .find((entry) => entry.enabled && entry.status === "loading");
-    if (loading)
-      return blocked(BOT_QUEUE_BLOCKED.noReadyProvider, `${loading.provider} is loading`);
+    if (loading) return blocked(BOT_QUEUE_BLOCKED.opening, `${loading.provider} is loading`);
   }
   const entry = entries.find((candidate) => candidate.provider === provider);
+  if (entry?.enabled && entry.status === "loading") {
+    return blocked(BOT_QUEUE_BLOCKED.opening, `${provider} is loading`);
+  }
   if (!entry || !entry.enabled || entry.status !== "ready") {
     return blocked(BOT_QUEUE_BLOCKED.providerNotReady, entry?.error ?? provider);
   }

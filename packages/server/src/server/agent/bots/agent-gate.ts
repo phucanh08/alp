@@ -5,6 +5,8 @@ import { botIdOf } from "../bot-tool-policy.js";
 /** A create for a Bot that already has a live agent. The app opens that agent instead. */
 export class BotAgentExistsError extends Error {
   readonly code = "bot_agent_exists";
+  /** The wire carries it as `existingAgentId` next to the code. */
+  readonly existingAgentId: string;
 
   constructor(
     readonly botId: string,
@@ -12,6 +14,7 @@ export class BotAgentExistsError extends Error {
   ) {
     super(`Bot "${botId}" already has an agent (${agentId}). Open it instead of creating another.`);
     this.name = "BotAgentExistsError";
+    this.existingAgentId = agentId;
   }
 }
 

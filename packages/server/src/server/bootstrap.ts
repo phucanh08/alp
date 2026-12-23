@@ -139,7 +139,7 @@ import {
   createSkillsLaunchPrompts,
   createUtracodeLaunchPrompts,
 } from "./utracode/launch-prompts.js";
-import type { BotAgentCreation } from "./agent/bots/agent-opener.js";
+import { BotRemovedWhileOpeningError, type BotAgentCreation } from "./agent/bots/agent-opener.js";
 import { createBotTaskLaunchPrompts } from "./agent/bots/tasks/launch-prompt.js";
 import { createBotDelegationLaunchPrompts } from "./agent/bots/tasks/delegation-wiring.js";
 import {
@@ -1598,6 +1598,13 @@ async function assembleAlpDaemon({
   const createBotAgentExternal = async (
     creation: BotAgentCreation,
   ): Promise<{ agentId: string }> => {
+    if (!(await creation.stillWanted())) throw new BotRemovedWhileOpeningError(creation.cwd);
+    const hadWorkspace = (await workspaceRegistry!.listActive()).some(
+      (workspace) => workspace.cwd === creation.cwd,
+    );
+    const projectsBefore = new Set(
+      (await projectRegistry.list()).map((project) => project.projectId),
+    );
     const workspaceId = await workspaceProvisioning.resolveOrCreateWorkspaceIdForCreateAgent({
       createdWorktree: null,
       cwd: creation.cwd,
@@ -1605,22 +1612,59 @@ async function assembleAlpDaemon({
       background: false,
     });
     await emitWorkspaceUpdatesExternal([workspaceId]);
-    const { snapshot } = await createAgent({
-      kind: "session",
-      config: {
-        provider: creation.provider,
-        cwd: creation.cwd,
-        systemPrompt: creation.systemPrompt,
-        ...(creation.modeId ? { modeId: creation.modeId } : {}),
-        ...(creation.model ? { model: creation.model } : {}),
-      },
-      workspaceId,
-      background: false,
-      labels: {},
-      metadata: creation.metadata,
-      provisionalTitle: null,
-      firstAgentContext: {},
-    });
+    // A Bot removed while its agent is made keeps nothing that this creation registered. The
+    // memory directory stays, as it does for any removed Bot; a workspace that was there before
+    // this creation is the Bot's earlier work and stays too.
+    const takeBackIfRemoved = async (agentId: string | null): Promise<boolean> => {
+      if (await creation.stillWanted()) return false;
+      if (agentId) {
+        await agentManager.archiveAgentForClient(agentId).catch((error: unknown) => {
+          logger.warn({ err: error, agentId }, "could not archive the agent of a removed Bot");
+        });
+      }
+      if (!hadWorkspace) {
+        const projectId = (await workspaceRegistry!.get(workspaceId))?.projectId ?? null;
+        await archiveWorkspaceByIdExternal(workspaceId, `bot-removed:${workspaceId}`).catch(
+          (error: unknown) => {
+            logger.warn(
+              { err: error, workspaceId },
+              "could not archive the workspace of a removed Bot",
+            );
+          },
+        );
+        // The project this creation made goes with it, unless other workspaces use it.
+        if (projectId && !projectsBefore.has(projectId)) {
+          const inUse = (await workspaceRegistry!.listActive()).some(
+            (workspace) => workspace.projectId === projectId,
+          );
+          if (!inUse) await projectRegistry.remove(projectId);
+        }
+      }
+      return true;
+    };
+    let snapshot;
+    try {
+      ({ snapshot } = await createAgent({
+        kind: "session",
+        config: {
+          provider: creation.provider,
+          cwd: creation.cwd,
+          systemPrompt: creation.systemPrompt,
+          ...(creation.modeId ? { modeId: creation.modeId } : {}),
+          ...(creation.model ? { model: creation.model } : {}),
+        },
+        workspaceId,
+        background: false,
+        labels: {},
+        metadata: creation.metadata,
+        provisionalTitle: null,
+        firstAgentContext: {},
+      }));
+    } catch (error) {
+      if (await takeBackIfRemoved(null)) throw new BotRemovedWhileOpeningError(creation.cwd);
+      throw error;
+    }
+    if (await takeBackIfRemoved(snapshot.id)) throw new BotRemovedWhileOpeningError(creation.cwd);
     return { agentId: snapshot.id };
   };
   const archiveWorkspaceByIdExternal = async (

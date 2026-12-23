@@ -570,6 +570,7 @@ class SessionRequestError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly existingAgentId?: string,
   ) {
     super(message);
     this.name = "SessionRequestError";
@@ -5882,7 +5883,14 @@ export class Session {
       this.emitForSource(
         {
           type: "agent.create.response",
-          payload: { requestId, agent: creation.agent ?? null, error: creation.error, creation },
+          payload: {
+            requestId,
+            agent: creation.agent ?? null,
+            error: creation.error,
+            ...(creation.errorCode ? { errorCode: creation.errorCode } : {}),
+            ...(creation.existingAgentId ? { existingAgentId: creation.existingAgentId } : {}),
+            creation,
+          },
         },
         source,
       );
@@ -6058,6 +6066,7 @@ export class Session {
           throw new SessionRequestError(
             creation.errorCode ?? "unknown",
             creation.error ?? "Agent creation failed",
+            creation.existingAgentId,
           );
         const record = await this.agentStorage.get(creation.agent.id);
         if (!record) throw new Error("Previously created agent no longer exists");
@@ -6084,6 +6093,7 @@ export class Session {
           requestId: msg.requestId,
           error: wireError.message,
           errorCode: wireError.code,
+          ...(wireError.existingAgentId ? { existingAgentId: wireError.existingAgentId } : {}),
         },
       });
       this.emit({
