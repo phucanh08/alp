@@ -3371,6 +3371,7 @@ export const ja: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "代替",
       dialogTitle: "ショートカット",
       searchPlaceholder: "ショートカットを検索",
       unavailableOnMobile: "キーボードショートカットはデスクトップでのみ利用できます",
@@ -3397,6 +3398,8 @@ export const ja: TranslationResources = {
         agentInput: "エージェント入力",
       },
       help: {
+        undoArchiveWorkspace: "ワークスペースのアーカイブを取り消す",
+        pinChat: "チャットを固定",
         openProject: "プロジェクトを開く",
         newWorkspace: "新しいワークスペース",
         newWorktree: "新しいワークツリー",

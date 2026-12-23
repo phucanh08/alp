@@ -3445,6 +3445,7 @@ export const ru: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "альтернативный",
       dialogTitle: "Сочетания клавиш",
       searchPlaceholder: "Поиск сочетаний клавиш",
       unavailableOnMobile: "Сочетания клавиш доступны только на рабочем столе.",
@@ -3472,6 +3473,8 @@ export const ru: TranslationResources = {
         agentInput: "Ввод для агента",
       },
       help: {
+        undoArchiveWorkspace: "Отменить архивирование рабочего пространства",
+        pinChat: "Закрепить чат",
         openProject: "Открыть проект",
         newWorkspace: "Новое рабочее пространство",
         newWorktree: "Новый worktree",

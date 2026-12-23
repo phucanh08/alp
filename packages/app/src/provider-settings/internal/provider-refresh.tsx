@@ -1,7 +1,9 @@
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { useTimeAgo } from "@/hooks/use-time-ago";
+import { useRelativeTimeLabel } from "@/hooks/use-time-ago";
+import { formatAgo } from "@/usage/format";
+import { describeTimeAgo, type RelativeTimeLabel } from "@/utils/time";
 
 /** Asking the provider again for its status, version and models. */
 export interface ProviderRefresh {
@@ -12,10 +14,21 @@ export interface ProviderRefresh {
   run: () => void;
 }
 
+// The prose `describeTimeAgo` is English only; the usage timing strings are translated.
+function describeCheckedAgo(date: Date): RelativeTimeLabel {
+  return {
+    label: formatAgo(date.toISOString()) ?? "",
+    resolution: describeTimeAgo(date).resolution,
+  };
+}
+
 /** "Checked 5m ago", kept current, or nothing before the provider's first answer. */
 export function useCheckedLabel(refresh: ProviderRefresh): string | undefined {
   const { t } = useTranslation();
-  const time = useTimeAgo(refresh.checkedAt ? new Date(refresh.checkedAt) : null);
+  const time = useRelativeTimeLabel(
+    refresh.checkedAt ? new Date(refresh.checkedAt) : null,
+    describeCheckedAgo,
+  );
   return refresh.checkedAt ? t("settings.providers.detail.checked", { time }) : undefined;
 }
 

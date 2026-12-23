@@ -3411,6 +3411,7 @@ export const es: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternativo",
       dialogTitle: "Atajos",
       searchPlaceholder: "Buscar atajos",
       unavailableOnMobile: "Los atajos de teclado solo están disponibles en el escritorio",
@@ -3437,6 +3438,8 @@ export const es: TranslationResources = {
         agentInput: "EntradaAgent",
       },
       help: {
+        undoArchiveWorkspace: "Deshacer archivado del espacio de trabajo",
+        pinChat: "Anclar chat",
         openProject: "Abrir proyecto",
         newWorkspace: "Nuevo espacio de trabajo",
         newWorktree: "Nuevo árbol de trabajo",

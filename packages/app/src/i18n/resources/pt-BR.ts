@@ -3389,6 +3389,7 @@ export const ptBR: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternativo",
       dialogTitle: "Atalhos",
       searchPlaceholder: "Pesquisar atalhos",
       unavailableOnMobile: "Atalhos de teclado estão disponíveis apenas no desktop",
@@ -3416,6 +3417,8 @@ export const ptBR: TranslationResources = {
         agentInput: "Entrada do agente",
       },
       help: {
+        undoArchiveWorkspace: "Desfazer arquivamento do workspace",
+        pinChat: "Fixar chat",
         openProject: "Abrir projeto",
         newWorkspace: "Novo workspace",
         newWorktree: "Novo worktree",

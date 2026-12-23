@@ -27,7 +27,8 @@ export function useCompactTimeAgo(date: Date | null): string {
   return useRelativeTimeLabel(date, describeCompactTimeAgo);
 }
 
-function useRelativeTimeLabel(
+/** A relative label from a caller's `describe`, kept current. `describe` must be stable. */
+export function useRelativeTimeLabel(
   date: Date | null,
   describe: (date: Date) => RelativeTimeLabel,
 ): string {

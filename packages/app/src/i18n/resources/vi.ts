@@ -151,7 +151,7 @@ export const vi: TranslationResources = {
       unexpectedDictationError: "Đã xảy ra lỗi không mong muốn khi xử lý đọc chính tả.",
     },
     connectionStatus: {
-      online: "Trực tuyến",
+      online: "Đã kết nối",
       connecting: "Đang kết nối",
       offline: "Ngoại tuyến",
       error: "Lỗi",
@@ -244,7 +244,7 @@ export const vi: TranslationResources = {
       interruptAgent: "Ngắt agent",
       queueMessage: "Xếp hàng tin nhắn",
       sendAndInterrupt: "Gửi và ngắt",
-      sendAndSteer: "Gửi và điều hướng",
+      sendAndSteer: "Gửi và chen vào",
       sendMessage: "Gửi tin nhắn",
       longPressToQueue: "Nhấn giữ để xếp hàng",
       longPressToSendNow: "Nhấn giữ để gửi ngay",
@@ -3161,18 +3161,18 @@ export const vi: TranslationResources = {
         descriptions: {
           interrupt: "Khi agent đang chạy, Enter sẽ ngắt. Command/Ctrl+Enter sẽ xếp hàng.",
           steer:
-            "Khi agent đang chạy, Enter sẽ điều hướng lượt hiện tại. Command/Ctrl+Enter sẽ xếp hàng.",
+            "Khi agent đang chạy, Enter sẽ chen tin nhắn vào lượt hiện tại. Command/Ctrl+Enter sẽ xếp hàng.",
           queue: "Khi agent đang chạy, Enter sẽ xếp hàng. Command/Ctrl+Enter sẽ gửi.",
         },
         commandEnterDescriptions: {
           interrupt: "Khi agent đang chạy, {{modifier}}+Enter sẽ ngắt. Enter chèn dòng mới.",
           steer:
-            "Khi agent đang chạy, {{modifier}}+Enter sẽ điều hướng lượt hiện tại. Enter chèn dòng mới.",
+            "Khi agent đang chạy, {{modifier}}+Enter sẽ chen tin nhắn vào lượt hiện tại. Enter chèn dòng mới.",
           queue: "Khi agent đang chạy, {{modifier}}+Enter sẽ xếp hàng. Enter chèn dòng mới.",
         },
         options: {
           interrupt: "Ngắt",
-          steer: "Điều hướng",
+          steer: "Chen vào",
           queue: "Xếp hàng",
         },
       },
@@ -3407,6 +3407,7 @@ export const vi: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "phím thay thế",
       dialogTitle: "Phím tắt",
       searchPlaceholder: "Tìm kiếm phím tắt",
       unavailableOnMobile: "Phím tắt chỉ có trên desktop",
@@ -3433,6 +3434,8 @@ export const vi: TranslationResources = {
         agentInput: "Nhập liệu cho agent",
       },
       help: {
+        undoArchiveWorkspace: "Hoàn tác lưu trữ workspace",
+        pinChat: "Ghim chat",
         openProject: "Mở dự án",
         newWorkspace: "Workspace mới",
         newWorktree: "Worktree mới",

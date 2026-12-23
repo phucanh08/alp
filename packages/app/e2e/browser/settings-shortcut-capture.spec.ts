@@ -13,10 +13,11 @@ import {
 // Explorer sidebar has a row for Ctrl+E and another for its alternate, Ctrl+`.
 const COMMAND_CENTER = "Toggle command center";
 const EXPLORER_SIDEBAR = "Toggle Explorer sidebar";
+const EXPLORER_SIDEBAR_ALTERNATE = "Toggle Explorer sidebar (alternate)";
 const MODE_CYCLE = "Cycle agent mode";
 
 function explorerBackquoteRow(page: Page) {
-  return shortcutRow(page, EXPLORER_SIDEBAR).filter({ hasText: "`" });
+  return shortcutRow(page, EXPLORER_SIDEBAR_ALTERNATE);
 }
 
 test.describe("Settings → Shortcuts capture", () => {
@@ -55,7 +56,8 @@ test.describe("Settings → Shortcuts capture", () => {
       await expect(shortcutRow(page, COMMAND_CENTER)).toContainText(
         `Also used by ${EXPLORER_SIDEBAR}`,
       );
-      await expect(shortcutRow(page, EXPLORER_SIDEBAR)).toHaveCount(2);
+      await expect(shortcutRow(page, EXPLORER_SIDEBAR)).toHaveCount(1);
+      await expect(explorerBackquoteRow(page)).toHaveCount(1);
       await expect(
         page.getByRole("button", { name: `Actions for ${EXPLORER_SIDEBAR} (1/2, Ctrl+E)` }),
       ).toBeVisible();
@@ -63,9 +65,7 @@ test.describe("Settings → Shortcuts capture", () => {
         page.getByRole("button", { name: `Actions for ${EXPLORER_SIDEBAR} (2/2, Ctrl+\`)` }),
       ).toBeVisible();
       await expect(explorerBackquoteRow(page)).toContainText(`Also used by ${COMMAND_CENTER}`);
-      await expect(
-        shortcutRow(page, EXPLORER_SIDEBAR).filter({ hasNotText: "`" }),
-      ).not.toContainText("Also used by");
+      await expect(shortcutRow(page, EXPLORER_SIDEBAR)).not.toContainText("Also used by");
     });
 
     await test.step("runs the user's shortcut, not the default it shares keys with", async () => {

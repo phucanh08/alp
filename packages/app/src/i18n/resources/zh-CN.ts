@@ -3347,6 +3347,7 @@ export const zhCN: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "备用",
       dialogTitle: "快捷键",
       searchPlaceholder: "搜索快捷键",
       unavailableOnMobile: "键盘快捷键仅在桌面端可用",
@@ -3373,6 +3374,8 @@ export const zhCN: TranslationResources = {
         agentInput: "智能体输入",
       },
       help: {
+        undoArchiveWorkspace: "撤销归档工作区",
+        pinChat: "置顶聊天",
         openProject: "打开项目",
         newWorkspace: "新建工作区",
         newWorktree: "新建 worktree",

@@ -3402,6 +3402,7 @@ export const ar: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "بديل",
       dialogTitle: "الاختصارات",
       searchPlaceholder: "البحث في الاختصارات",
       unavailableOnMobile: "اختصارات لوحة المفاتيح متاحة فقط على سطح المكتب",
@@ -3428,6 +3429,8 @@ export const ar: TranslationResources = {
         agentInput: "إدخال Agent",
       },
       help: {
+        undoArchiveWorkspace: "التراجع عن أرشفة مساحة العمل",
+        pinChat: "تثبيت المحادثة",
         openProject: "مشروع مفتوح",
         newWorkspace: "مساحة عمل جديدة",
         newWorktree: "شجرة عمل جديدة",

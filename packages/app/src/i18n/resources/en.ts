@@ -3497,6 +3497,7 @@ export const en = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternate",
       dialogTitle: "Shortcuts",
       searchPlaceholder: "Search shortcuts",
       unavailableOnMobile: "Keyboard shortcuts are only available on desktop",
@@ -3523,6 +3524,8 @@ export const en = {
         agentInput: "Agent Input",
       },
       help: {
+        undoArchiveWorkspace: "Undo archive workspace",
+        pinChat: "Pin chat",
         openProject: "Open project",
         newWorkspace: "New workspace",
         newWorktree: "New worktree",

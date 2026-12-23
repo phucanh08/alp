@@ -65,9 +65,12 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
         labelKey: "settings.shortcuts.help.previousWorkspace",
       },
       { actionId: "alp/workspace.next", labelKey: "settings.shortcuts.help.nextWorkspace" },
-      { actionId: "alp/workspace.pin", labelKey: "Pin chat" },
+      { actionId: "alp/workspace.pin", labelKey: "settings.shortcuts.help.pinChat" },
       { actionId: "alp/workspace.archive", labelKey: "settings.shortcuts.help.archiveWorkspace" },
-      { actionId: "alp/workspace.archive.undo", labelKey: "Undo archive workspace" },
+      {
+        actionId: "alp/workspace.archive.undo",
+        labelKey: "settings.shortcuts.help.undoArchiveWorkspace",
+      },
     ],
   },
   {
@@ -234,15 +237,18 @@ function rowsFor(
   definition: { actionId: string; label: string; note?: string },
   bindings: readonly EffectiveKeybinding[],
   platform: DisplayPlatform,
+  alternateLabel: string,
 ): ShortcutRow[] {
   const rows: ShortcutRow[] = [];
   for (const binding of bindings) {
     if (binding.actionId !== definition.actionId || !whenMatchesPlatform(binding.when, platform)) {
       continue;
     }
+    const isAlternate = rows.length > 0;
     const row: ShortcutRow = {
-      id: rows.length === 0 ? definition.actionId : `${definition.actionId}#${binding.id}`,
-      label: definition.label,
+      id: isAlternate ? `${definition.actionId}#${binding.id}` : definition.actionId,
+      // Two rows with one label read as two different actions with the same name.
+      label: isAlternate ? `${definition.label} (${alternateLabel})` : definition.label,
       binding,
       chord: binding.parsedChord.length === 0 ? null : chordStringToShortcutKeys(binding.combo),
     };
@@ -272,8 +278,9 @@ export function buildShortcutSections(input: {
       ...(row.noteKey ? { note: translate(row.noteKey) } : {}),
     })),
   }));
+  const alternateLabel = translate("settings.shortcuts.alternateShortcut");
   return [...core, ...(input.sections ?? [])].flatMap((section) => {
-    const rows = section.rows.flatMap((row) => rowsFor(row, bindings, platform));
+    const rows = section.rows.flatMap((row) => rowsFor(row, bindings, platform, alternateLabel));
     return rows.length > 0 ? [{ id: section.id, title: section.title, rows }] : [];
   });
 }

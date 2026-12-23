@@ -3473,6 +3473,7 @@ export const fr: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternatif",
       dialogTitle: "Raccourcis",
       searchPlaceholder: "Rechercher des raccourcis",
       unavailableOnMobile: "Les raccourcis clavier ne sont disponibles que sur l’app de bureau",
@@ -3499,6 +3500,8 @@ export const fr: TranslationResources = {
         agentInput: "Zone de saisie",
       },
       help: {
+        undoArchiveWorkspace: "Annuler l’archivage de l’espace de travail",
+        pinChat: "Épingler le chat",
         openProject: "Ouvrir un projet",
         newWorkspace: "Nouvel espace de travail",
         newWorktree: "Nouveau worktree",
