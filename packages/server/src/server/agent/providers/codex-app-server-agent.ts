@@ -7748,6 +7748,8 @@ export class CodexAppServerAgentSession implements AgentSession {
         error,
         ...(usageLimit ? { usageLimit } : {}),
         ...(parsed.errorCode ? { code: parsed.errorCode } : {}),
+        // `codexErrorInfo: "unauthorized"`: the account is not signed in or its token cannot refresh.
+        ...(parsed.errorCode === "unauthorized" ? { authFailure: true } : {}),
       });
     } else if (parsed.status === "interrupted") {
       this.finishInterruptedTurn();

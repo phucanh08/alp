@@ -55,6 +55,9 @@ describe("Bot tasks on a real daemon", () => {
   let fakeHome: string;
   let realHome: string | undefined;
   let providersAvailable: boolean;
+  /** While set, every turn that carries a task fails the way a signed-out provider's does. */
+  let signedOut: boolean;
+  let signInFailures: number;
   /** While set, creating a provider session never finishes: the daemon stops in the middle of it. */
   let hangCreate: boolean;
   let createHold: Promise<void>;
@@ -108,6 +111,11 @@ describe("Bot tasks on a real daemon", () => {
           permissionTier: "safe",
         },
       ],
+      turnFailure: (prompt) => {
+        if (!signedOut || !textOf(prompt).includes("<alp-message")) return undefined;
+        signInFailures += 1;
+        return { error: "Not logged in · Please run /login" };
+      },
       onStartTurn: (_prompt, config) => {
         botConfig = config;
         started.push(config);
@@ -171,6 +179,8 @@ describe("Bot tasks on a real daemon", () => {
     fakeHome = createTempDirSync("alp-bot-open-home-");
     process.env.HOME = fakeHome;
     providersAvailable = true;
+    signedOut = false;
+    signInFailures = 0;
     hangCreate = false;
     createHold = new Promise<void>(() => undefined);
     createsStarted = 0;
@@ -295,6 +305,62 @@ describe("Bot tasks on a real daemon", () => {
       prompts.map((text) => (text.includes("still marked running") ? "nudge" : titleOf(text))),
     ).toEqual(["nudge", "next"]);
   }, 120_000);
+
+  test("a Bot whose provider is signed out waits through many failures, tells the clients, survives a restart, and runs when signed in again", async () => {
+    signedOut = true;
+    behave = reportDone;
+    await startDaemon();
+    await startBot();
+    await client.createBotTask({ botId: "default", title: "needs login" });
+    await client.createBotTask({ botId: "default", title: "second" });
+    const blocked = async () =>
+      (await client.listBotTasks({ botId: "default" })).queues[0]?.blocked;
+    // At least seven failures in a row, each retried at once because a provider changed (the
+    // daemon's own wait would be 30 s, 60 s, ... up to 5 min). Past five, the task is still
+    // queued, not failed.
+    const retryNow = async () => {
+      const before = signInFailures;
+      providersAvailable = false;
+      await client.refreshProvidersSnapshot();
+      providersAvailable = true;
+      await client.refreshProvidersSnapshot();
+      await expect.poll(() => signInFailures, { timeout: 60_000 }).toBeGreaterThan(before);
+    };
+    await expect.poll(() => signInFailures, { timeout: 60_000 }).toBeGreaterThanOrEqual(1);
+    for (let round = 1; round <= 8; round += 1) {
+      await expect.poll(blocked, { timeout: 30_000 }).toBe("provider_not_ready");
+      expect((await status("needs login"))?.status).toBe("queued");
+      expect((await status("second"))?.status).toBe("queued");
+      if (round === 3) {
+        // A restart in the middle of the wait loses nothing; the first try after it fails again.
+        const before = signInFailures;
+        await client.close();
+        await daemon.close();
+        await startDaemon();
+        await expect.poll(() => signInFailures, { timeout: 60_000 }).toBeGreaterThan(before);
+        await expect.poll(blocked, { timeout: 30_000 }).toBe("provider_not_ready");
+      }
+      await retryNow();
+    }
+    expect(signInFailures).toBeGreaterThanOrEqual(8);
+    const bots = (await daemon.daemon.agentStorage.listActive()).filter(
+      (record) => record.metadata?.["alp.bot"] === "personal-assistant",
+    );
+    expect(bots).toHaveLength(1);
+
+    signedOut = false; // signed in again
+    providersAvailable = false;
+    await client.refreshProvidersSnapshot();
+    providersAvailable = true;
+    await client.refreshProvidersSnapshot();
+    await expect
+      .poll(async () => [(await status("needs login"))?.status, (await status("second"))?.status], {
+        timeout: 60_000,
+        interval: 500,
+      })
+      .toEqual(["done", "done"]);
+    expect(await blocked()).toBeNull();
+  }, 240_000);
 
   test("cancelling a task that runs stops its turn, and the next task runs and finishes", async () => {
     behave = async (text, bot) => {
