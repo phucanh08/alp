@@ -47,7 +47,7 @@ const actionsAt = (track: TurnTrack, times: number[], options: { nudged?: boolea
   });
 };
 
-const delivered: TurnEvent[] = [{ kind: "delivered" }, { kind: "started" }];
+const delivered: TurnEvent[] = [{ kind: "dispatched" }, { kind: "started" }, { kind: "delivered" }];
 
 describe("turn policy: how a turn ends", () => {
   it("a normal end with no report: idle for the settle time, one reminder, then the user", () => {
@@ -161,10 +161,30 @@ describe("turn policy: how a turn ends", () => {
   });
 
   it("a delivery callback that comes after the turn did not start it over", () => {
-    const over = fold([{ kind: "started" }, { kind: "ended", outcome: COMPLETED, now: 0 }]);
+    const over = fold([
+      { kind: "dispatched" },
+      { kind: "started" },
+      { kind: "ended", outcome: COMPLETED, now: 0 },
+    ]);
     const late = foldTurnEvent(over, { kind: "delivered" });
     expect(late.turn).toBe("over");
     expect(foldTurnEvent(late, { kind: "started" }).turn).toBe("over");
+  });
+
+  it("a chat turn before the task message is dispatched says nothing about the task", () => {
+    const chat = fold([
+      { kind: "started" },
+      { kind: "ended", outcome: { kind: "failed", error: "chat" }, now: 0 },
+      { kind: "started" },
+      { kind: "stopped", now: 1 },
+      { kind: "ended", outcome: CANCELED, now: 2 },
+    ]);
+    expect(chat).toMatchObject({ started: false, end: null, parkStopAt: null, stopAt: null });
+    const task = foldTurnEvent(chat, { kind: "dispatched" });
+    expect(foldTurnEvent(task, { kind: "started" }).turn).toBe("running");
+    expect(decide(foldTurnEvent(task, { kind: "started" }), 0, { blocked: true }).action).toEqual({
+      kind: "wait",
+    });
   });
 
   it("a Stop of a chat turn that runs after the task's turn is over does not park the task", () => {

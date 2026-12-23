@@ -25,11 +25,15 @@
  *    release is tried again 10 s later; while a turn runs or a message waits the dispatcher looks
  *    again every 10 s, because nothing tells it when a message is withdrawn.
  *
+ * 7. The task's turn is whatever starts after the queue hands the task's or the reminder's message
+ *    to the provider (`dispatched`, from the queue's `beforeDispatch`). A chat turn that starts,
+ *    fails, is stopped or ends while the message is still queued is not the task's: nothing it
+ *    does is counted, and a cancel does not interrupt it. A message restored after a restart has
+ *    no such hook; the delivery callback marks it, and a turn that ran before that is missed.
+ *
  * Edges the events cannot tell apart (a turn carries no message id): a Stop followed within
  * STOP_WINDOW_MS by a cancel from a replacing prompt counts as the Stop; a Stop whose turn ends
- * later than that is a turn end; a chat turn that starts while the task or reminder is still
- * queued counts as the task's turn, and a Stop of it parks the task. All three err toward what the
- * user last did.
+ * later than that is a turn end. Both err toward what the user last did.
  *
  * What ended the turn × when it ended (rows) → the task's state, and who wakes the queue:
  *
@@ -107,6 +111,8 @@ export const STOP_WINDOW_MS = 30_000;
 
 export type TurnEvent =
   | { kind: "started" }
+  /** The queue is about to hand the task's or the reminder's message to the provider. */
+  | { kind: "dispatched" }
   | { kind: "ended"; outcome: TurnOutcome; now: number }
   | { kind: "stopped"; now: number }
   /** The task's or the reminder's message reached the Bot (the store accepted it). */
@@ -133,6 +139,39 @@ export function restoredTurnTrack(): TurnTrack {
   return { ...freshTurnTrack(), started: true, turn: "over", end: { kind: "completed" } };
 }
 
+/**
+ * From the hand-over on the next turn is the task's. Whatever ran or ended before (the user's chat,
+ * a Stop of it, an error of it) was not about the task and is dropped.
+ */
+function dispatchedTrack(track: TurnTrack): TurnTrack {
+  return {
+    ...track,
+    started: true,
+    turn: "none",
+    own: false,
+    stopAt: null,
+    parkStopAt: null,
+    end: null,
+    idleSince: null,
+  };
+}
+
+function endedTrack(track: TurnTrack, outcome: TurnOutcome, now: number): TurnTrack {
+  if (track.own) return { ...track, own: false, stopAt: null, end: null, turn: "over" };
+  // The end of a turn that began before the task was handed over says nothing about it.
+  if (!track.started) return track;
+  const stopped =
+    outcome.kind === "canceled" && track.stopAt !== null && now - track.stopAt <= STOP_WINDOW_MS;
+  return {
+    ...track,
+    turn: "over",
+    stopAt: null,
+    parkStopAt: stopped ? now : track.parkStopAt,
+    end: stopped ? null : endAfter(track.end, outcome),
+    idleSince: null,
+  };
+}
+
 /** An error that has not been acted on is not replaced by a later turn that went well. */
 function endAfter(prior: TurnOutcome | null, next: TurnOutcome): TurnOutcome {
   return prior?.kind === "failed" ? prior : next;
@@ -140,7 +179,11 @@ function endAfter(prior: TurnOutcome | null, next: TurnOutcome): TurnOutcome {
 
 export function foldTurnEvent(track: TurnTrack, event: TurnEvent): TurnTrack {
   switch (event.kind) {
+    case "dispatched":
+      return dispatchedTrack(track);
     case "started":
+      // A turn that begins before the message was dispatched is the chat's, not the task's.
+      if (!track.started) return track;
       // A new turn is not the one a Stop or an interrupt was for. An error stays until it has been
       // acted on, so a turn that starts right after a failed one cannot hide the failure.
       return {
@@ -173,23 +216,8 @@ export function foldTurnEvent(track: TurnTrack, event: TurnEvent): TurnTrack {
       // Only the task's own turn can be stopped for it; a chat that runs after it cannot.
       if (!track.started || track.own || track.turn === "over") return track;
       return { ...track, stopAt: event.now };
-    case "ended": {
-      if (track.own) return { ...track, own: false, stopAt: null, end: null, turn: "over" };
-      // The end of a turn that began before the task was handed over says nothing about it.
-      if (!track.started) return track;
-      const stopped =
-        event.outcome.kind === "canceled" &&
-        track.stopAt !== null &&
-        event.now - track.stopAt <= STOP_WINDOW_MS;
-      return {
-        ...track,
-        turn: "over",
-        stopAt: null,
-        parkStopAt: stopped ? event.now : track.parkStopAt,
-        end: stopped ? null : endAfter(track.end, event.outcome),
-        idleSince: null,
-      };
-    }
+    case "ended":
+      return endedTrack(track, event.outcome, event.now);
   }
 }
 

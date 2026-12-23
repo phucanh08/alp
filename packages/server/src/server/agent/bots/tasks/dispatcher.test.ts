@@ -36,6 +36,13 @@ class Harness {
   deliveredBefore = new Set<string>();
   failSends = 0;
   withdrawn: string[] = [];
+  /** While set, a sent message waits in the queue: `dispatch(id)` hands it to the provider. */
+  holdDispatch = false;
+  private queued = new Map<string, (() => void) | undefined>();
+  dispatch(messageId: string) {
+    this.queued.get(messageId)?.();
+    this.queued.delete(messageId);
+  }
   /** What `withdraw` answers: false is a message the provider already admitted. */
   withdrawResult: boolean | "throws" = true;
   stopHook: ((agentId: string) => void) | null = null;
@@ -85,6 +92,8 @@ class Harness {
           text: message.text,
           title: message.title,
         });
+        if (this.holdDispatch) this.queued.set(message.messageId, message.beforeDispatch);
+        else message.beforeDispatch?.();
       }
       return "sent";
     },
@@ -402,12 +411,32 @@ describe("BotTaskDispatcher", () => {
     });
 
     it("does not stop the user's own chat turn while the task message still waits behind it", async () => {
+      h.holdDispatch = true; // the message waits in the queue behind the chat
       await add("deploy");
       await d.reconcile();
       h.turnRunning.add("agent-1"); // the user's chat; the task is claimed but not delivered
+      d.turnStarted("agent-1");
       await cancel("deploy");
       expect(h.interrupted).toEqual([]);
       expect(h.ids()).toEqual(["bot-task:t1:1"]);
+    });
+
+    it("a chat turn that starts and fails while the task message waits does not fail the task, and a cancel stops the task's own turn", async () => {
+      h.holdDispatch = true;
+      await add("deploy");
+      await d.reconcile();
+      d.turnStarted("agent-1"); // the user's chat
+      d.turnEnded("agent-1", { kind: "failed", error: "chat blew up" });
+      d.turnStarted("agent-1");
+      d.turnEnded("agent-1", { kind: "completed" });
+      h.dispatch("bot-task:t1:1"); // the queue hands the task over
+      d.turnStarted("agent-1"); // the task's turn
+      h.turnRunning.add("agent-1");
+      await d.delivered("agent-1", "bot-task:t1:1");
+      await d.reconcile();
+      expect((await only("deploy")).status).toBe("running");
+      await cancel("deploy");
+      expect(h.interrupted).toEqual(["agent-1"]);
     });
 
     it("does not stop a chat turn that runs after the task's own turn already ended", async () => {
@@ -454,6 +483,7 @@ describe("BotTaskDispatcher", () => {
     });
 
     it("does nothing for a task that is not running or was not delivered", async () => {
+      h.holdDispatch = true;
       await add("deploy");
       await add("queued");
       await d.reconcile();
@@ -1103,11 +1133,14 @@ describe("BotTaskDispatcher", () => {
     });
 
     it("a delivery callback for an attempt that is over changes nothing for the task that runs now", async () => {
+      h.holdDispatch = true;
       await add("one");
       await d.reconcile();
       await d.delivered("agent-1", "bot-task:t1:9"); // no such attempt: the store refuses it
+      d.turnStarted("agent-1");
       d.stopped("agent-1"); // the user stops the chat turn ahead of the task message
       d.turnEnded("agent-1", { kind: "canceled" });
+      h.dispatch("bot-task:t1:1");
       await d.delivered("agent-1", "bot-task:t1:1");
       h.blocked.add("agent-1"); // the task's turn runs
       await d.reconcile();

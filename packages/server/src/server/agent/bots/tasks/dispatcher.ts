@@ -28,7 +28,7 @@ export type { TurnOutcome };
 export interface BotTaskRuntime {
   /**
    * The agent a Bot's tasks go to: its oldest live agent without a parent (as the app picks it), or null. Archived
-   * agents do not count, so after `/clear` the Bot has none until the next chat opens one.
+   * agents do not count, so after `/clear` the Bot has none until the daemon opens one for its next task or the user's next chat.
    */
   findAgent(botId: string): Promise<string | null>;
   /**
@@ -61,6 +61,8 @@ export interface BotTaskRuntime {
     taskId: string;
     title: string;
     text: string;
+    /** Runs when the queue hands the message to the provider, before the turn it starts. */
+    beforeDispatch?: () => void;
   }): Promise<"sent" | "already_delivered">;
 }
 
@@ -607,6 +609,7 @@ export class BotTaskDispatcher {
         taskId: task.id,
         title: `#${task.number} ${task.title}`,
         text: nudge ? buildNudgeMessage(task) : buildTaskMessage(task),
+        beforeDispatch: () => this.fold(agentId, { kind: "dispatched" }),
       });
       this.sent.add(key);
       if (result === "already_delivered") {
