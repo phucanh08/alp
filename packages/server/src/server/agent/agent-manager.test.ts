@@ -4393,6 +4393,77 @@ test("createAgent passes daemon launch env through the provider launch context",
   });
 });
 
+describe("an agent whose own policy refuses what it does not list is not widened", () => {
+  async function launches(toolPolicy: AgentSessionConfig["toolPolicy"]) {
+    const workdir = mkdtempSync(join(tmpdir(), "agent-manager-deny-policy-"));
+    const storage = new AgentStorage(join(workdir, "agents"), logger);
+    class CaptureClient implements AgentClient {
+      readonly provider = "codex" as const;
+      readonly capabilities = TEST_CAPABILITIES;
+      created: AgentLaunchContext | undefined;
+      resumed: AgentLaunchContext | undefined;
+      async isAvailable(): Promise<boolean> {
+        return true;
+      }
+      async createSession(
+        config: AgentSessionConfig,
+        launchContext?: AgentLaunchContext,
+      ): Promise<AgentSession> {
+        this.created = launchContext;
+        return new TestAgentSession(config);
+      }
+      async resumeSession(
+        handle: AgentPersistenceHandle,
+        overrides?: Partial<AgentSessionConfig>,
+        launchContext?: AgentLaunchContext,
+      ): Promise<AgentSession> {
+        this.resumed = launchContext;
+        const metadata = (handle.metadata ?? {}) as Partial<AgentSessionConfig>;
+        return new TestAgentSession({
+          ...metadata,
+          ...overrides,
+          provider: "codex",
+          cwd: overrides?.cwd ?? metadata.cwd ?? process.cwd(),
+        });
+      }
+    }
+    const client = new CaptureClient();
+    const manager = new AgentManager({
+      clients: { codex: client },
+      registry: storage,
+      logger,
+      idFactory: () => "00000000-0000-4000-8000-000000000109",
+    });
+    const snapshot = await manager.createAgent(
+      { provider: "codex", cwd: workdir, ...(toolPolicy ? { toolPolicy } : {}) },
+      undefined,
+      { workspaceId: undefined },
+    );
+    await manager.reloadAgentSession(snapshot.id, { systemPrompt: "reloaded" });
+    return { client, manager, snapshot };
+  }
+
+  const deny = {
+    preapproved: [{ kind: "tool" as const, name: "Bash" }],
+    unmatched: "deny" as const,
+  };
+
+  test("gets none of the four Main tools at launch or after a reload, and its policy is not stored widened", async () => {
+    const { client, snapshot, manager } = await launches(deny);
+    expect(client.created?.preapprovedAlpTools).toEqual({ preapproved: [] });
+    expect(client.resumed?.preapprovedAlpTools).toEqual({ preapproved: [] });
+    expect(manager.getAgent(snapshot.id)?.config.toolPolicy).toEqual(deny);
+  });
+
+  test("an agent with a policy that asks, or none, still gets them, at launch and after a reload", async () => {
+    for (const policy of [undefined, { preapproved: [], unmatched: "ask" as const }]) {
+      const { client } = await launches(policy);
+      expect(client.created?.preapprovedAlpTools).toEqual(MAIN_TASK_POLICY);
+      expect(client.resumed?.preapprovedAlpTools).toEqual(MAIN_TASK_POLICY);
+    }
+  });
+});
+
 test.each([
   { provider: "codex", hasHandle: true },
   { provider: "opencode", hasHandle: true },

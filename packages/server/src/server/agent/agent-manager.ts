@@ -9748,7 +9748,7 @@ export class AgentManager {
       alpToolPolicy,
       toolSupport,
     });
-    attachBotToolPreapproval(launchContext, opening?.metadata);
+    attachBotToolPreapproval(launchContext, opening?.metadata, storedConfig.toolPolicy);
     await this.attachProjectResourceApproval(launchContext, cwd, opening);
     return { launchContext, alpToolsDelivery: toolSupport.delivery };
   }
@@ -10032,7 +10032,10 @@ export function commandMayHaveChangedExternalState(command: string): boolean {
 
 /** The stored policy plus the grants that follow the agent's metadata (a Bot's read tools, a Main's Bot-task tools) and are never stored. */
 function liveToolPolicy(agent: ActiveManagedAgent): ToolPolicy | undefined {
-  return withPreapprovals(agent.config.toolPolicy, launchToolPolicyFor(agent.metadata));
+  return withPreapprovals(
+    agent.config.toolPolicy,
+    launchToolPolicyFor(agent.metadata, agent.config.toolPolicy),
+  );
 }
 type AlpToolsDelivery = "native" | "http" | "none";
 

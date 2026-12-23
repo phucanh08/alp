@@ -130,22 +130,31 @@ export function botToolPolicyFor(metadata: Record<string, unknown> | undefined):
   };
 }
 
-/** What every agent runs without asking: a Bot's tools for a Bot, the Main's tools for any other. */
-export function launchToolPolicyFor(metadata: Record<string, unknown> | undefined): ToolPolicy {
-  return (
-    botToolPolicyFor(metadata) ?? {
-      preapproved: MAIN_BOT_TASK_TOOLS.map((tool) => ({
-        kind: "mcp" as const,
-        server: ALP_MCP_SERVER_NAME,
-        tool,
-      })),
-    }
-  );
+/**
+ * What every agent runs without asking: a Bot's tools for a Bot, the Main's tools for any other.
+ * `own` is the agent's own policy. One that refuses what it does not list (`unmatched: "deny"`, as a
+ * daemon execution's has) is not widened: it gets no Main tools, so its policy binds it as written.
+ */
+export function launchToolPolicyFor(
+  metadata: Record<string, unknown> | undefined,
+  own?: ToolPolicy | undefined,
+): ToolPolicy {
+  const bot = botToolPolicyFor(metadata);
+  if (bot) return bot;
+  if (own?.unmatched === "deny") return { preapproved: [] };
+  return {
+    preapproved: MAIN_BOT_TASK_TOOLS.map((tool) => ({
+      kind: "mcp" as const,
+      server: ALP_MCP_SERVER_NAME,
+      tool,
+    })),
+  };
 }
 
 export function attachBotToolPreapproval(
   context: AgentLaunchContext,
   metadata: Record<string, unknown> | undefined,
+  own?: ToolPolicy | undefined,
 ): void {
-  context.preapprovedAlpTools = launchToolPolicyFor(metadata);
+  context.preapprovedAlpTools = launchToolPolicyFor(metadata, own);
 }

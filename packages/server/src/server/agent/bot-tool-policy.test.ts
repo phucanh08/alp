@@ -82,6 +82,23 @@ describe("Bot tool policy", () => {
     expect(botToolPolicyFor({})).toBeNull();
   });
 
+  test("a policy that refuses what it does not list is not widened with the Main's tools; a Bot's does not change", () => {
+    const deny = {
+      preapproved: [{ kind: "mcp" as const, server: "hub", tool: "finish_execution" }],
+      unmatched: "deny" as const,
+    };
+    expect(launchToolPolicyFor({}, deny)).toEqual({ preapproved: [] });
+    expect(launchToolPolicyFor({ "alp.bot": "other" }, deny)).toEqual({ preapproved: [] });
+    for (const own of [
+      undefined,
+      { preapproved: [] },
+      { preapproved: [], unmatched: "ask" as const },
+    ]) {
+      expect(launchToolPolicyFor({}, own).preapproved).toHaveLength(MAIN_BOT_TASK_TOOLS.length);
+    }
+    expect(launchToolPolicyFor(BOT, deny)).toEqual(botToolPolicyFor(BOT));
+  });
+
   test("a specialist with no valid id has a Bot's limits but no task tools", () => {
     const tools = botToolPolicyFor({ "alp.bot": "specialist" })?.preapproved.map((entry) =>
       entry.kind === "mcp" ? entry.tool : entry.kind,
