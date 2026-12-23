@@ -371,7 +371,7 @@ test.describe("Bot tasks", () => {
     await page.getByTestId("bot-task-detail-close").click();
     await expect(page.getByTestId("bot-reply-chip")).toHaveCount(0);
 
-    await page.getByTestId("bot-input").fill("hello");
+    await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello");
     await page.getByTestId("bot-send").click();
     await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
     await expect(row(page, 17)).toBeVisible();
@@ -423,7 +423,7 @@ test.describe("Bot tasks", () => {
     await gotoAppShell(page);
     await page.getByTestId("menu-button").first().click();
     await page.getByTestId(`sidebar-bot-${bot.id}`).click();
-    await page.getByTestId("bot-input").fill("hello");
+    await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello");
     await page.getByTestId("bot-send").click();
     await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
 
@@ -551,7 +551,10 @@ test.describe("Bot tasks open the Bot by themselves", () => {
 
     // The message is typed first and the task added right before sending, so the send meets the
     // daemon opening the Bot. Which side wins is the daemon's timing: the unit tests pin both paths.
-    await page.getByTestId("bot-input").fill("hello at the same time");
+    await page
+      .getByTestId("bot-intro-composer")
+      .getByRole("textbox")
+      .fill("hello at the same time");
     await addTask(page, "Renew SSL");
     // The box stays while it holds words, even if the daemon opened the Bot meanwhile.
     await page.getByTestId("bot-send").click();
@@ -775,7 +778,7 @@ function answeringSuite(scheme: "light" | "dark"): void {
       "Em thấy có hai cách triển khai staging: chạy migration trước rồi mới đổi code, hoặc đổi code trước rồi chạy migration sau khi kiểm tra. Anh muốn em làm theo cách nào, và có cần em báo lại sau mỗi bước không?";
 
     async function startChat(page: Page): Promise<void> {
-      await page.getByTestId("bot-input").fill("xin chào");
+      await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("xin chào");
       await page.getByTestId("bot-send").click();
       await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
       // The turn has ended: the Bot's end of turn touches its tasks, and a file written while that

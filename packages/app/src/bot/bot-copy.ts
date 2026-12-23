@@ -30,6 +30,8 @@ export interface BotCopy {
   noProviderBody: string;
   startFailed: (message: string) => string;
   starting: string;
+  /** Toast when the model, provider or thinking level the user picked could not be saved in the Bot's profile. */
+  choiceNotSaved: string;
   /** Shown after `/clear`: the conversation is gone, the memory is not. */
   cleared: string;
   /** What a Bot other than the first says before its first message; `specialty` may be empty. */
@@ -148,6 +150,7 @@ const en: BotCopy = {
     "No agent provider is ready on this host. Set one up in Settings, then try again.",
   startFailed: (message) => `I couldn't start: ${message}`,
   starting: "Getting ready…",
+  choiceNotSaved: "I couldn't save that model choice. It still applies to this message.",
   cleared: "Conversation cleared. I still remember everything you've told me.",
   specialistIntro: (name, specialty) =>
     specialty
@@ -275,6 +278,7 @@ const vi: BotCopy = {
     "Máy chủ này chưa có nhà cung cấp agent nào sẵn sàng. Hãy thiết lập trong Cài đặt rồi thử lại.",
   startFailed: (message) => `Mình chưa khởi động được: ${message}`,
   starting: "Đang chuẩn bị…",
+  choiceNotSaved: "Mình chưa lưu được lựa chọn mô hình này. Tin nhắn này vẫn dùng lựa chọn đó.",
   cleared: "Đã xóa cuộc trò chuyện. Mình vẫn nhớ những gì bạn đã kể.",
   specialistIntro: (name, specialty) =>
     specialty
@@ -400,6 +404,7 @@ const es: BotCopy = {
     "Ningún proveedor de agentes está listo en este host. Configúralo en Ajustes e inténtalo de nuevo.",
   startFailed: (message) => `No pude arrancar: ${message}`,
   starting: "Preparándome…",
+  choiceNotSaved: "No pude guardar esa elección de modelo. Sigue valiendo para este mensaje.",
   cleared: "Conversación borrada. Sigo recordando todo lo que me has contado.",
   needsYou: {
     title: "Te necesitan",
@@ -445,6 +450,8 @@ const fr: BotCopy = {
     "Aucun fournisseur d'agent n'est prêt sur cet hôte. Configurez-en un dans les Réglages puis réessayez.",
   startFailed: (message) => `Je n'ai pas pu démarrer : ${message}`,
   starting: "Préparation…",
+  choiceNotSaved:
+    "Je n'ai pas pu enregistrer ce choix de modèle. Il reste valable pour ce message.",
   cleared: "Conversation effacée. Je me souviens toujours de tout ce que vous m'avez dit.",
   needsYou: {
     title: "Besoin de vous",
@@ -489,6 +496,8 @@ const ptBR: BotCopy = {
     "Nenhum provedor de agente está pronto neste host. Configure um em Ajustes e tente de novo.",
   startFailed: (message) => `Não consegui iniciar: ${message}`,
   starting: "Preparando…",
+  choiceNotSaved:
+    "Não consegui salvar essa escolha de modelo. Ela continua valendo para esta mensagem.",
   cleared: "Conversa limpa. Eu ainda lembro de tudo o que você me contou.",
   needsYou: {
     title: "Precisam de você",
@@ -532,6 +541,7 @@ const ru: BotCopy = {
     "На этом хосте нет готового провайдера агентов. Настройте его в Настройках и повторите.",
   startFailed: (message) => `Не удалось запуститься: ${message}`,
   starting: "Готовлюсь…",
+  choiceNotSaved: "Не удалось сохранить выбор модели. Для этого сообщения он всё равно действует.",
   cleared: "Разговор очищен. Я по-прежнему помню всё, что вы мне рассказали.",
   needsYou: {
     title: "Нужны вы",
@@ -571,6 +581,7 @@ const zhCN: BotCopy = {
   noProviderBody: "此主机上没有可用的智能体提供方。请在设置中配置后重试。",
   startFailed: (message) => `我没能启动：${message}`,
   starting: "准备中…",
+  choiceNotSaved: "没能保存这个模型选择。它仍适用于这条消息。",
   cleared: "对话已清除。你告诉过我的一切我都还记得。",
   needsYou: {
     title: "需要你",
@@ -613,6 +624,8 @@ const ja: BotCopy = {
     "このホストには利用可能なエージェントプロバイダーがありません。設定で用意してから再試行してください。",
   startFailed: (message) => `起動できませんでした: ${message}`,
   starting: "準備中…",
+  choiceNotSaved:
+    "このモデルの選択を保存できませんでした。このメッセージには引き続き適用されます。",
   cleared: "会話を消去しました。教えてもらったことはちゃんと覚えています。",
   needsYou: {
     title: "あなたの確認待ち",
@@ -655,6 +668,7 @@ const ko: BotCopy = {
     "이 호스트에 준비된 에이전트 제공자가 없어요. 설정에서 구성한 뒤 다시 시도해 주세요.",
   startFailed: (message) => `시작하지 못했어요: ${message}`,
   starting: "준비 중…",
+  choiceNotSaved: "이 모델 선택을 저장하지 못했어요. 이 메시지에는 그대로 적용돼요.",
   cleared: "대화를 지웠어요. 알려주신 내용은 계속 기억하고 있어요.",
   needsYou: {
     title: "확인이 필요해요",
@@ -694,6 +708,7 @@ const ar: BotCopy = {
   noProviderBody: "لا يوجد مزوّد وكلاء جاهز على هذا المضيف. اضبطه في الإعدادات ثم أعد المحاولة.",
   startFailed: (message) => `تعذّر البدء: ${message}`,
   starting: "جارٍ التحضير…",
+  choiceNotSaved: "تعذّر حفظ اختيار النموذج. ما زال ساريًا على هذه الرسالة.",
   cleared: "تم مسح المحادثة. ما زلت أتذكر كل ما أخبرتني به.",
   needsYou: {
     title: "بحاجة إليك",

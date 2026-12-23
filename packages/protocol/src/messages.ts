@@ -1352,6 +1352,7 @@ export const BotProfileCreateRequestSchema = z.object({
   specialty: z.string().optional(),
   provider: z.string().nullable().optional(),
   model: z.string().nullable().optional(),
+  thinkingOptionId: z.string().nullable().optional(),
   projects: z.array(z.string()).optional(),
   requestId: z.string(),
 });
@@ -1365,6 +1366,8 @@ export const BotProfileUpdateRequestSchema = z.object({
   specialty: z.string().optional(),
   provider: z.string().nullable().optional(),
   model: z.string().nullable().optional(),
+  // A null clears it; a new model without one drops the old model's level.
+  thinkingOptionId: z.string().nullable().optional(),
   projects: z.array(z.string()).optional(),
   requestId: z.string(),
 });

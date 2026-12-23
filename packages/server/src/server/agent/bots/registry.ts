@@ -16,6 +16,8 @@ const BotRecordSchema = z.object({
   specialty: z.string(),
   provider: z.string().nullable(),
   model: z.string().nullable(),
+  // Absent in a file from before it, which reads as the model's default.
+  thinkingOptionId: z.string().nullable().optional(),
   projects: z.array(z.string()),
   directory: z.string().refine((value) => path.isAbsolute(value), "must be an absolute path"),
 });

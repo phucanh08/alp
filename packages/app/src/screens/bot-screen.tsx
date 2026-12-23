@@ -25,7 +25,7 @@ import { FilePanelLoading } from "@/file-panels/loading";
 import { useAddHost } from "@/hosts/add-host";
 import { DEFAULT_BOT_ID } from "@/bot/bot-agent";
 import { findBotProfile } from "@/bot/bot-list";
-import { useBotList, type BotListController } from "@/bot/use-bot-list";
+import { useBotList, useBotProfileOnHost, type BotListController } from "@/bot/use-bot-list";
 import { router } from "expo-router";
 import { useHostFeatureAvailability, useHostFeatureAvailabilityMap } from "@/runtime/host-features";
 import { buildBotRoute } from "@/utils/host-routes";
@@ -67,7 +67,20 @@ import {
   startBotAgent,
   startSpecialistAgent,
   type BotAgentClient,
+  type BotStartChoice,
+  type BotStartMedia,
 } from "@/bot/start-bot-agent";
+import { buildBotMedia } from "@/bot/bot-intro-media";
+import { useBotLiveChoiceSync } from "@/bot/use-bot-live-choice";
+import { BotPreferencesScope } from "@/components/bot/bot-preferences-scope";
+import {
+  BotIntroComposer,
+  type BotIntroControls,
+  type BotIntroSend,
+} from "@/components/bot/bot-intro-composer";
+import type { BotProfile } from "@alp/protocol/bots";
+import type { ComposerAttachment } from "@/attachments/types";
+import { useSessionStore } from "@/stores/session-store";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
 
@@ -367,23 +380,34 @@ function BotTasksFrame({
 
 function BotChat({
   agent,
+  botId,
   composer,
 }: {
   agent: BotAgentRef;
+  botId: string;
   composer: { inputMode: "chat"; placeholder: string; onClear: () => void };
 }): ReactElement {
+  const copy = useBotCopy();
   const reply = useBotReply();
   const withReply = useMemo(() => (reply ? { ...composer, reply } : composer), [composer, reply]);
+  useBotLiveChoiceSync({
+    serverId: agent.serverId,
+    botId,
+    agentId: agent.agentId,
+    choiceNotSaved: copy.choiceNotSaved,
+  });
   return (
     <View style={styles.body} testID="bot-chat">
-      <Suspense fallback={LOADING}>
-        <AgentEmbed
-          serverId={agent.serverId}
-          agentId={agent.agentId}
-          composer={withReply}
-          testID="bot-agent-embed"
-        />
-      </Suspense>
+      <BotPreferencesScope serverId={agent.serverId} botId={botId}>
+        <Suspense fallback={LOADING}>
+          <AgentEmbed
+            serverId={agent.serverId}
+            agentId={agent.agentId}
+            composer={withReply}
+            testID="bot-agent-embed"
+          />
+        </Suspense>
+      </BotPreferencesScope>
     </View>
   );
 }
@@ -431,6 +455,13 @@ function DefaultBotContent(): ReactElement {
   const [introPending, setIntroPending] = useState(false);
   const messageId = useStableMessageId();
   const agent = existing ?? created;
+  // Keeps the host's Bot list read, as the sidebar does, so the profile below is there.
+  useBotList();
+  const defaultProfile = useBotProfileOnHost(botHostId, DEFAULT_BOT_ID);
+  const rememberedDirectory = useBotProfileStore((state) =>
+    botHostId ? (state.directoryByHost[botHostId] ?? null) : null,
+  );
+  const defaultDirectory = rememberedDirectory ?? defaultProfile?.directory ?? "";
   const handleClear = useCallback(() => {
     setCreated(null);
     setCleared(true);
@@ -454,7 +485,7 @@ function DefaultBotContent(): ReactElement {
     [botHostId],
   );
   const start = useCallback(
-    async (client: BotAgentClient, serverId: string, text: string) => {
+    async (client: BotAgentClient, serverId: string, text: string, extras: BotStartExtras) => {
       const snapshot = await startBotAgent({
         client,
         name,
@@ -463,6 +494,7 @@ function DefaultBotContent(): ReactElement {
         remember: (directory) => useBotProfileStore.getState().setDirectory(serverId, directory),
         clientMessageId: messageId.idFor(text),
         memoryLayout: botMemoryLayoutForHost(serverId),
+        ...extras,
       });
       messageId.reset();
       return snapshot;
@@ -478,7 +510,7 @@ function DefaultBotContent(): ReactElement {
     body = <View style={styles.body} />;
   } else if (agent && name !== null && iconDecided && !introPending) {
     chatAvailable = true;
-    body = <BotChat agent={agent} composer={embedComposer} />;
+    body = <BotChat agent={agent} botId={DEFAULT_BOT_ID} composer={embedComposer} />;
   } else {
     body = (
       <BotIntroConversation
@@ -488,6 +520,10 @@ function DefaultBotContent(): ReactElement {
         start={start}
         onCreated={handleCreated}
         onPending={setIntroPending}
+        botId={DEFAULT_BOT_ID}
+        hostServerId={botHostId}
+        profile={defaultProfile}
+        directory={defaultDirectory}
       />
     );
   }
@@ -584,7 +620,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
     [list.serverId],
   );
   const start = useCallback(
-    async (client: BotAgentClient, _serverId: string, text: string) => {
+    async (client: BotAgentClient, _serverId: string, text: string, extras: BotStartExtras) => {
       if (!profile) throw new Error(copy.botLoadFailed);
       const snapshot = await startSpecialistAgent({
         client,
@@ -598,6 +634,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
         },
         text,
         clientMessageId: messageId.idFor(text),
+        ...extras,
       });
       messageId.reset();
       return snapshot;
@@ -607,7 +644,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
 
   let body: ReactElement;
   if (agent && !introPending) {
-    body = <BotChat agent={agent} composer={embedComposer} />;
+    body = <BotChat agent={agent} botId={botId} composer={embedComposer} />;
   } else if (profile) {
     body = (
       <BotIntroConversation
@@ -617,6 +654,10 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
         start={start}
         onCreated={handleCreated}
         onPending={setIntroPending}
+        botId={botId}
+        hostServerId={list.serverId}
+        profile={profile}
+        directory={profile.directory}
       />
     );
   } else if (botListUnavailable(list)) {
@@ -683,56 +724,78 @@ type Notice =
   | { kind: "offline"; label: string }
   | { kind: "failed"; message: string };
 
-function BotIntroConversation({
-  copy,
-  lines,
-  resolveTarget,
-  start,
-  onCreated,
-  onPending,
-}: {
+/** What the screen needs to build the Bot's first message: the choice, the media and the words. */
+interface BotStartExtras {
+  choice?: BotStartChoice;
+  media?: BotStartMedia;
+}
+
+interface BotIntroConversationProps {
   copy: BotCopy;
   lines: readonly BotLine[];
   /** Which host takes the first message; the first Bot's is any connected host, another Bot's is its own. */
   resolveTarget: (hosts: readonly BotHostAvailability[]) => BotSendTarget;
-  start: (client: BotAgentClient, serverId: string, text: string) => Promise<{ id: string }>;
+  start: (
+    client: BotAgentClient,
+    serverId: string,
+    text: string,
+    extras: BotStartExtras,
+  ) => Promise<{ id: string }>;
   onCreated: (agent: BotAgentRef) => void;
   /** True while there are words in the box or a send is out; the screen keeps this box then. */
   onPending: (pending: boolean) => void;
-}): ReactElement {
+  botId: string;
+  /** The host that holds the Bot, when it is known; the box needs one to offer the model controls. */
+  hostServerId: string | null;
+  /** The Bot's profile on that host: where its saved model and thinking level live. */
+  profile: BotProfile | null;
+  /** The Bot's own directory, when it is known. */
+  directory: string;
+}
+
+function BotIntroConversation(props: BotIntroConversationProps): ReactElement {
+  const { copy, lines, resolveTarget, start, onCreated, onPending } = props;
   const hosts = useHostAvailability();
-  const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
   const [busy, setBusy] = useState(false);
-  const pending = busy || draft.trim().length > 0;
-  useEffect(() => {
-    onPending(pending);
-  }, [onPending, pending]);
-  useEffect(() => () => onPending(false), [onPending]);
   const busyRef = useRef(false);
-  const inputRef = useRef<EditingTextInputHandle>(null);
-  const clearDraft = useCallback(() => {
-    inputRef.current?.replaceText("");
-    setDraft("");
-  }, []);
+  const controlsRef = useRef<BotIntroControls | null>(null);
   const addHost = useAddHost({ onAdded: () => setNotice({ kind: "none" }) });
-  // "Message the Bot" in the Việc column asks for the cursor here: the first message opens the Bot.
-  useEffect(() => subscribeBotInputFocus(() => inputRef.current?.focus()), []);
+  const target = resolveTarget(hosts);
+  // A host that is down still holds the Bot: the box stays, and a send says the host is offline.
+  const composerServerId = target.kind === "host" ? target.serverId : props.hostServerId;
 
+  /** Resolves true when the message did not go: what the user wrote stays in the box. */
   const sendMessage = useCallback(
-    async (text: string) => {
-      const target = resolveTarget(hosts);
-      if (target.kind === "no-host") return setNotice({ kind: "no-host" });
-      if (target.kind === "offline") return setNotice({ kind: "offline", label: target.label });
-      const client = getHostRuntimeStore().getClient(target.serverId);
-      if (!client) return setNotice({ kind: "offline", label: target.serverId });
+    async (text: string, attachments: ComposerAttachment[], choice?: BotStartChoice) => {
+      const to = resolveTarget(hosts);
+      if (to.kind === "no-host") {
+        setNotice({ kind: "no-host" });
+        return true;
+      }
+      if (to.kind === "offline") {
+        setNotice({ kind: "offline", label: to.label });
+        return true;
+      }
+      const client = getHostRuntimeStore().getClient(to.serverId);
+      if (!client) {
+        setNotice({ kind: "offline", label: to.serverId });
+        return true;
+      }
       busyRef.current = true;
       setBusy(true);
       try {
-        const snapshot = await start(client as BotAgentClient, target.serverId, text);
-        clearDraft();
+        const supportsForge =
+          useSessionStore.getState().sessions[to.serverId]?.serverInfo?.features?.forgeSearch ===
+          true;
+        const media = await buildBotMedia(client, attachments, supportsForge);
+        const snapshot = await start(client as BotAgentClient, to.serverId, text, {
+          ...(choice ? { choice } : {}),
+          media,
+        });
         setNotice({ kind: "none" });
-        onCreated({ serverId: target.serverId, agentId: snapshot.id });
+        onCreated({ serverId: to.serverId, agentId: snapshot.id });
+        return false;
       } catch (error) {
         setNotice({
           kind: "failed",
@@ -741,19 +804,26 @@ function BotIntroConversation({
               ? copy.noProviderBody
               : copy.startFailed(error instanceof Error ? error.message : String(error)),
         });
+        return true;
       } finally {
         busyRef.current = false;
         setBusy(false);
       }
     },
-    [clearDraft, copy, hosts, onCreated, resolveTarget, start],
+    [copy, hosts, onCreated, resolveTarget, start],
   );
 
-  const submit = useCallback(() => {
-    if (busyRef.current) return;
-    const text = draft.trim();
-    if (text) void sendMessage(text);
-  }, [draft, sendMessage]);
+  const handleIntroSend = useCallback(
+    (input: BotIntroSend) => {
+      if (busyRef.current) return Promise.resolve(true);
+      return sendMessage(input.text, input.attachments, input.choice);
+    },
+    [sendMessage],
+  );
+  const handleReady = useCallback((controls: BotIntroControls) => {
+    controlsRef.current = controls;
+  }, []);
+  const handleRetry = useCallback(() => controlsRef.current?.retry(), []);
 
   return (
     <View style={styles.body}>
@@ -767,25 +837,89 @@ function BotIntroConversation({
             <Text style={styles.bubbleText}>{line.text}</Text>
           </View>
         ))}
-        <NoticeCard copy={copy} notice={notice} onAddHost={addHost} onRetry={submit} />
+        <NoticeCard copy={copy} notice={notice} onAddHost={addHost} onRetry={handleRetry} />
       </ScrollView>
-      <View style={styles.composer}>
-        <FormTextInput
-          frameStyle={styles.input}
-          ref={inputRef}
-          onChangeText={setDraft}
-          onSubmitEditing={submit}
+      {composerServerId ? (
+        <BotIntroComposer
+          serverId={composerServerId}
+          botId={props.botId}
+          profile={props.profile}
+          cwd={props.directory}
           placeholder={copy.messagePlaceholder}
-          autoFocus
-          returnKeyType="send"
-          blurOnSubmit={false}
-          editable={!busy}
-          testID="bot-input"
+          busy={busy}
+          onSend={handleIntroSend}
+          onPending={onPending}
+          onReady={handleReady}
+          choiceNotSaved={copy.choiceNotSaved}
         />
-        <Button onPress={submit} disabled={busy || draft.trim().length === 0} testID="bot-send">
-          {busy ? copy.starting : copy.send}
-        </Button>
-      </View>
+      ) : (
+        <NoHostInput
+          copy={copy}
+          busy={busy}
+          onPending={onPending}
+          onReady={handleReady}
+          onSend={sendMessage}
+        />
+      )}
+    </View>
+  );
+}
+
+/**
+ * The box while no host is known: there is nothing to pick a model from, and a send says so. It
+ * is the plain box the Bot always had, until a host appears and the chat's composer replaces it.
+ */
+function NoHostInput({
+  copy,
+  busy,
+  onPending,
+  onReady,
+  onSend,
+}: {
+  copy: BotCopy;
+  busy: boolean;
+  onPending: (pending: boolean) => void;
+  onReady: (controls: BotIntroControls) => void;
+  onSend: (text: string, attachments: ComposerAttachment[]) => Promise<boolean>;
+}): ReactElement {
+  const [draft, setDraft] = useState("");
+  const inputRef = useRef<EditingTextInputHandle>(null);
+  const pending = busy || draft.trim().length > 0;
+  useEffect(() => {
+    onPending(pending);
+  }, [onPending, pending]);
+  useEffect(() => () => onPending(false), [onPending]);
+  useEffect(() => subscribeBotInputFocus(() => inputRef.current?.focus()), []);
+  const submit = useCallback(() => {
+    const text = draft.trim();
+    if (!text || busy) return;
+    void (async () => {
+      const kept = await onSend(text, []);
+      if (kept) return;
+      inputRef.current?.replaceText("");
+      setDraft("");
+    })();
+  }, [busy, draft, onSend]);
+  useEffect(() => {
+    onReady({ retry: submit });
+  }, [onReady, submit]);
+  return (
+    <View style={styles.composer}>
+      <FormTextInput
+        frameStyle={styles.input}
+        ref={inputRef}
+        onChangeText={setDraft}
+        onSubmitEditing={submit}
+        placeholder={copy.messagePlaceholder}
+        autoFocus
+        returnKeyType="send"
+        blurOnSubmit={false}
+        editable={!busy}
+        testID="bot-input"
+      />
+      <Button onPress={submit} disabled={busy || draft.trim().length === 0} testID="bot-send">
+        {busy ? copy.starting : copy.send}
+      </Button>
     </View>
   );
 }

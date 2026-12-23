@@ -122,7 +122,9 @@ const botSchema: OutputSchema<BotRow> = {
 
 function describeProvider(bot: BotProfile): string {
   if (!bot.provider) return "-";
-  return bot.model ? `${bot.provider}/${bot.model}` : bot.provider;
+  if (!bot.model) return bot.provider;
+  const model = `${bot.provider}/${bot.model}`;
+  return bot.thinkingOptionId ? `${model} (${bot.thinkingOptionId})` : model;
 }
 
 function toBotRow(bot: BotProfile): BotRow {
@@ -195,6 +197,7 @@ export async function runBotAddCommand(
         specialty: options.specialty === undefined ? undefined : String(options.specialty),
         provider: options.provider === undefined ? undefined : String(options.provider),
         model: options.model === undefined ? undefined : String(options.model),
+        thinkingOptionId: options.thinking === undefined ? undefined : String(options.thinking),
         projects: (options.project as string[] | undefined) ?? undefined,
       }),
     );
@@ -222,6 +225,7 @@ export async function runBotEditCommand(
         specialty: options.specialty === undefined ? undefined : String(options.specialty),
         provider: clearable(options.provider),
         model: clearable(options.model),
+        thinkingOptionId: clearable(options.thinking),
         projects,
       }),
     );
@@ -259,6 +263,7 @@ export function createBotCommand(): Command {
       .option("--specialty <text>", "What the Bot is for")
       .option("--provider <id>", "Provider the Bot runs on (claude, codex, ...)")
       .option("--model <id>", "Model of that provider")
+      .option("--thinking <id>", "Thinking level of that model")
       .option(
         "--project <path>",
         "A project the Bot looks after (repeatable)",
@@ -276,6 +281,7 @@ export function createBotCommand(): Command {
       .option("--specialty <text>", "New specialty")
       .option("--provider <id|none>", "New provider")
       .option("--model <id|none>", "New model")
+      .option("--thinking <id|none>", "New thinking level")
       .option(
         "--project <path>",
         "Set the projects the Bot looks after (repeatable, replaces the list)",

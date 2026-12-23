@@ -1,0 +1,136 @@
+import type { BotProfile } from "@alp/protocol/bots";
+import { useBotListStore } from "@/stores/bot-list-store";
+
+/**
+ * The provider, model and thinking level a Bot's agents start on: the Bot's profile on its host.
+ * The mode is not part of it; see `create-agent-preferences/bot-scope.ts`.
+ */
+export interface BotChoice {
+  provider: string;
+  /** Null is the provider's own default model. */
+  model: string | null;
+  /** Null is the model's own default level. */
+  thinkingOptionId: string | null;
+}
+
+/** The Bot's saved choice; null while the profile names no provider (the first ready one is used). */
+export function choiceOfProfile(profile: BotProfile | null | undefined): BotChoice | null {
+  if (!profile?.provider) return null;
+  return {
+    provider: profile.provider,
+    model: profile.model,
+    thinkingOptionId: profile.thinkingOptionId ?? null,
+  };
+}
+
+export function sameChoice(left: BotChoice | null, right: BotChoice | null): boolean {
+  if (left === null || right === null) return left === right;
+  return (
+    left.provider === right.provider &&
+    left.model === right.model &&
+    left.thinkingOptionId === right.thinkingOptionId
+  );
+}
+
+/** What the composer's form opens on: the saved choice, and no mode (a message's mode is its own). */
+export function initialValuesOf(
+  choice: BotChoice | null,
+): { provider: string; model: string | null; thinkingOptionId: string | null } | undefined {
+  if (!choice) return undefined;
+  return {
+    provider: choice.provider,
+    model: choice.model,
+    thinkingOptionId: choice.thinkingOptionId,
+  };
+}
+
+/** A model or level the user set on the running agent, as `subscribeLiveAgentChoice` reports it. */
+export interface LiveChange {
+  modelId?: string | null;
+  thinkingOptionId?: string | null;
+}
+
+/**
+ * The choice to save after the user changed the open chat's model or thinking level: the saved one
+ * with that change on top, on the provider the agent runs. A new model drops the old model's level;
+ * another provider's model is never carried into this one. Null while the provider is unknown.
+ */
+export function choiceAfterLiveChange(
+  change: LiveChange,
+  context: { agentProvider: string | null; saved: BotChoice | null },
+): BotChoice | null {
+  const { agentProvider, saved } = context;
+  if (!agentProvider) return null;
+  const same = saved?.provider === agentProvider ? saved : null;
+  const model = change.modelId !== undefined ? change.modelId : (same?.model ?? null);
+  let thinking: string | null;
+  if (change.thinkingOptionId !== undefined) {
+    thinking = change.thinkingOptionId === "default" ? null : change.thinkingOptionId;
+  } else {
+    thinking = change.modelId !== undefined ? null : (same?.thinkingOptionId ?? null);
+  }
+  return { provider: agentProvider, model, thinkingOptionId: thinking };
+}
+
+/**
+ * The choice the composer's form should save now, or null. Nothing is saved before the user touched
+ * a control (the form fills its defaults by itself), on a host that keeps no profiles, while the
+ * models are still loading, for a choice the profile already has, or for one already tried: a host
+ * that keeps no thinking level answers with a profile that still differs, and asking again would not
+ * change that.
+ */
+export function choiceToSave(input: {
+  touched: boolean;
+  canSave: boolean;
+  loading: boolean;
+  form: BotChoice | null;
+  saved: BotChoice | null;
+  lastTried: BotChoice | null;
+}): BotChoice | null {
+  const { form } = input;
+  if (!input.touched || !input.canSave || input.loading || !form) return null;
+  if (sameChoice(form, input.saved) || sameChoice(form, input.lastTried)) return null;
+  return form;
+}
+
+/** What the daemon client needs to save one choice. */
+export interface BotChoiceClient {
+  updateBot(options: {
+    id: string;
+    provider: string;
+    model: string | null;
+    thinkingOptionId: string | null;
+  }): Promise<BotProfile>;
+}
+
+const saves = new Map<string, Promise<unknown>>();
+
+/**
+ * Saves the choice in the Bot's profile and puts the daemon's answer in the list, so every screen
+ * that reads the profile sees it before the next list read. Saves of one Bot go one after another,
+ * in the order they were asked, so the profile ends on the last pick.
+ */
+export function saveBotChoice(input: {
+  client: BotChoiceClient;
+  serverId: string;
+  botId: string;
+  choice: BotChoice;
+}): Promise<BotProfile> {
+  const key = `${input.serverId}\0${input.botId}`;
+  const previous = saves.get(key) ?? Promise.resolve();
+  const run = previous.then(async () => {
+    const bot = await input.client.updateBot({
+      id: input.botId,
+      provider: input.choice.provider,
+      model: input.choice.model,
+      thinkingOptionId: input.choice.thinkingOptionId,
+    });
+    useBotListStore.getState().upsertBot(input.serverId, bot);
+    return bot;
+  });
+  saves.set(
+    key,
+    run.catch(() => undefined),
+  );
+  return run;
+}

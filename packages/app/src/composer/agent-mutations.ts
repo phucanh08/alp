@@ -139,6 +139,33 @@ function optionPatch(key: string, value: unknown): EntitySlotPatch<Agent> {
   };
 }
 
+/** A model or thinking level the user set on a running agent, once the host has taken it. */
+export interface LiveAgentChoice {
+  serverId: string;
+  agentId: string;
+  /** Present when the model was set; null means the provider's default. */
+  modelId?: string | null;
+  thinkingOptionId?: string | null;
+}
+
+const choiceListeners = new Set<(choice: LiveAgentChoice) => void>();
+
+/**
+ * Lets a screen that keeps the choice beyond the agent (a Bot saves it in its profile) hear what the
+ * user picked in the chat's controls, instead of guessing it from the agent's reported state, which
+ * also changes when the runtime fills in a default.
+ */
+export function subscribeLiveAgentChoice(listener: (choice: LiveAgentChoice) => void): () => void {
+  choiceListeners.add(listener);
+  return () => {
+    choiceListeners.delete(listener);
+  };
+}
+
+function announceChoice(choice: LiveAgentChoice): void {
+  for (const listener of choiceListeners) listener(choice);
+}
+
 export async function setLiveAgentModel(
   input: AgentTarget & { modelId: string | null },
 ): Promise<boolean> {
@@ -152,6 +179,9 @@ export async function setLiveAgentModel(
     send: () =>
       client.setAgentModel(input.agentId, input.modelId, providerGuard(input.expectedProvider)),
   });
+  if (outcome.status === "applied") {
+    announceChoice({ serverId: input.serverId, agentId: input.agentId, modelId: input.modelId });
+  }
   return outcome.status === "applied";
 }
 
@@ -184,6 +214,13 @@ export async function setLiveAgentThinkingOption(
         providerGuard(input.expectedProvider),
       ),
   });
+  if (outcome.status === "applied") {
+    announceChoice({
+      serverId: input.serverId,
+      agentId: input.agentId,
+      thinkingOptionId: input.thinkingOptionId,
+    });
+  }
   return outcome.status === "applied" ? outcome.result : null;
 }
 
@@ -227,6 +264,19 @@ export async function applyLiveAgentConfig(
     send: () =>
       client.applyAgentConfig(input.agentId, input.config, providerGuard(input.expectedProvider)),
   });
+  if (
+    outcome.status === "applied" &&
+    (input.config.modelId !== undefined || input.config.thinkingOptionId !== undefined)
+  ) {
+    announceChoice({
+      serverId: input.serverId,
+      agentId: input.agentId,
+      ...(input.config.modelId !== undefined ? { modelId: input.config.modelId } : {}),
+      ...(input.config.thinkingOptionId !== undefined
+        ? { thinkingOptionId: input.config.thinkingOptionId }
+        : {}),
+    });
+  }
   return outcome.status === "applied" ? outcome.result : null;
 }
 

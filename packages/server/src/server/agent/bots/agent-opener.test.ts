@@ -119,6 +119,39 @@ describe("BotAgentOpener", () => {
     ]);
   });
 
+  it("opens on the saved model and thinking level, and always in the Bot's own mode", async () => {
+    // An earlier agent of this Bot may have run in Bypass; the new one never inherits that.
+    h.bot({ id: "default", directory: "/home/u/alp-bot", provider: "claude", model: "opus" });
+    h.records.set("default", { ...h.records.get("default")!, thinkingOptionId: "high" });
+    h.providers = [
+      entry("claude", {
+        models: [{ id: "opus", thinkingOptions: [{ id: "low" }, { id: "high" }] } as never],
+      }),
+    ];
+    await new BotAgentOpener(h.deps()).open("default");
+    expect(h.created[0]).toMatchObject({
+      provider: "claude",
+      model: "opus",
+      thinkingOptionId: "high",
+      modeId: "acceptEdits",
+    });
+  });
+
+  it("leaves out a saved thinking level the model no longer offers, and a profile without one", async () => {
+    h.bot({ id: "devops", provider: "claude", model: "opus", directory: "/bots/devops" });
+    h.records.set("devops", { ...h.records.get("devops")!, thinkingOptionId: "ultra" });
+    h.providers = [
+      entry("claude", { models: [{ id: "opus", thinkingOptions: [{ id: "low" }] } as never] }),
+    ];
+    await new BotAgentOpener(h.deps()).open("devops");
+    expect(h.created[0]).not.toHaveProperty("thinkingOptionId");
+    h.created = [];
+    h.live.clear();
+    h.records.set("devops", { ...h.records.get("devops")!, thinkingOptionId: undefined });
+    await new BotAgentOpener(h.deps()).open("devops");
+    expect(h.created[0]).not.toHaveProperty("thinkingOptionId");
+  });
+
   it("opens the default Bot as a personal assistant with the project layout, and Claude's mode", async () => {
     h.bot({ id: "default", directory: "/home/u/alp-bot" });
     await new BotAgentOpener(h.deps()).open("default");

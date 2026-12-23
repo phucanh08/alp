@@ -37,6 +37,12 @@ interface BotClient {
     provider?: string | null;
     model?: string | null;
   }): Promise<BotProfile>;
+  updateBot(options: {
+    id: string;
+    provider?: string | null;
+    model?: string | null;
+    thinkingOptionId?: string | null;
+  }): Promise<BotProfile>;
   deleteBot(id: string): Promise<void>;
   listBots(): Promise<BotProfile[]>;
   createBotAutonomyGrant(options: {
@@ -88,7 +94,7 @@ async function openSidebarSettings(page: Page): Promise<void> {
 }
 
 async function sendFirstMessage(page: Page, text: string): Promise<void> {
-  await page.getByTestId("bot-input").fill(text);
+  await page.getByTestId("bot-intro-composer").getByRole("textbox").fill(text);
   await page.getByTestId("bot-send").click();
   await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
 }
@@ -195,7 +201,7 @@ test.describe("Several Bots", () => {
       await (await waitForBotRow(page, beta.id)).click();
       await expect(page).toHaveURL(/\/bot\?id=beta$/);
       // Beta has no chat of its own yet, and none of Alpha's grants.
-      await expect(page.getByTestId("bot-input")).toBeVisible();
+      await expect(page.getByTestId("bot-intro-composer").getByRole("textbox")).toBeVisible();
       await expect(page.getByTestId("bot-chat")).toHaveCount(0);
       await expect(page.locator('[data-testid^="bot-autonomy-row-"]')).toHaveCount(0);
       await sendFirstMessage(page, "hello beta");
@@ -340,5 +346,253 @@ test.describe("Several Bots", () => {
     await page.getByTestId("bot-settings-edit-epsilon").click();
     await expect(page.getByTestId("bot-form")).toBeVisible();
     await shot(page, "settings-compact");
+  });
+});
+
+/** The Bot's saved choice, read from the host. */
+async function savedChoice(client: BotClient, id: string) {
+  const bot = (await client.listBots()).find((candidate) => candidate.id === id) as
+    | (BotProfile & {
+        provider?: string | null;
+        model?: string | null;
+        thinkingOptionId?: string | null;
+      })
+    | undefined;
+  return {
+    provider: bot?.provider ?? null,
+    model: bot?.model ?? null,
+    thinkingOptionId: bot?.thinkingOptionId ?? null,
+  };
+}
+
+/** What the app stored under the Bot composer's own keys; runs in the page. */
+function readBotPreferenceValues(): Array<string | null> {
+  const keys = Object.keys(window.localStorage).filter((key) =>
+    key.startsWith("@alp:bot-form-preferences:"),
+  );
+  return keys.map((key) => window.localStorage.getItem(key));
+}
+
+async function chooseThinking(page: Page, label: string): Promise<void> {
+  await page.getByTestId("agent-thinking-selector").filter({ visible: true }).first().click();
+  // The menu is a popover over the box; its rows are the only visible text with that label.
+  await page.getByText(label, { exact: true }).filter({ visible: true }).last().click();
+}
+
+test.describe("The first message has the chat's controls", () => {
+  test.use({ locale: "vi-VN" });
+
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await removeBotProjects(e2eWorkerClient);
+  });
+
+  test("what is picked before the first message is the Bot's, in the chat and after /clear", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const bot = await client.createBot({ name: "Picker", icon: "🎛️", provider: "mock" });
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, bot.id)).click();
+
+    const intro = page.getByTestId("bot-intro-composer");
+    const modelPill = intro.getByTestId("combined-model-selector").filter({ visible: true });
+    await expect(modelPill).toBeVisible({ timeout: 30_000 });
+    await expect(intro.getByTestId("mode-control").filter({ visible: true })).toBeVisible();
+    await shot(page, "picker-intro-wide-vi");
+
+    // On a phone the same controls are there.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(modelPill).toBeVisible();
+    await shot(page, "picker-intro-phone-vi");
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // A model picked in the box is saved in the Bot's profile as soon as it is picked.
+    await modelPill.click();
+    await page.getByTestId("model-row-mock-ten-second-stream").click();
+    await expect
+      .poll(() => savedChoice(client, bot.id))
+      .toEqual({ provider: "mock", model: "ten-second-stream", thinkingOptionId: "low" });
+    await expect(modelPill).toContainText("Ten second stream");
+    await chooseThinking(page, "High");
+    await expect
+      .poll(() => savedChoice(client, bot.id))
+      .toEqual({ provider: "mock", model: "ten-second-stream", thinkingOptionId: "high" });
+
+    // The first message makes the agent on that model and thinking level.
+    await sendFirstMessage(page, "hello picker");
+    const agentOf = async () => (await agentsOfBots(e2eWorkerClient))[0];
+    expect(await agentOf()).toMatchObject({ model: "ten-second-stream", thinkingOptionId: "high" });
+    await shot(page, "picker-chat-wide-vi");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "picker-chat-phone-vi");
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // Changed in the open chat, it is saved too.
+    await chooseThinking(page, "Medium");
+    await expect
+      .poll(() => savedChoice(client, bot.id))
+      .toEqual({ provider: "mock", model: "ten-second-stream", thinkingOptionId: "medium" });
+
+    // After /clear the box opens on the Bot's choice, and so does the next agent.
+    await page.getByRole("textbox").last().fill("/clear");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("bot-chat")).toHaveCount(0, { timeout: 30_000 });
+    await expect(modelPill).toContainText("Ten second stream");
+    await sendFirstMessage(page, "hello again");
+    expect(await agentOf()).toMatchObject({
+      model: "ten-second-stream",
+      thinkingOptionId: "medium",
+    });
+    await expect(await savedChoice(client, bot.id)).toEqual({
+      provider: "mock",
+      model: "ten-second-stream",
+      thinkingOptionId: "medium",
+    });
+  });
+
+  test("a Bot's pick stays out of a new chat's remembered choice, and the other way round", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const bot = await client.createBot({ name: "Apart", icon: "🧭", provider: "mock" });
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, bot.id)).click();
+    const modelPill = page
+      .getByTestId("bot-intro-composer")
+      .getByTestId("combined-model-selector")
+      .filter({ visible: true });
+    await modelPill.click();
+    await page.getByTestId("model-row-mock-bursty-stream").click();
+    await expect.poll(() => savedChoice(client, bot.id)).toMatchObject({ model: "bursty-stream" });
+
+    // What the chat remembers is read where a new chat opens: the same app storage key.
+    const chatRemembers = () =>
+      page.evaluate(() => window.localStorage.getItem("@alp:create-agent-preferences"));
+    expect(await chatRemembers()).not.toContain("bursty-stream");
+    const botRemembers = await page.evaluate(readBotPreferenceValues);
+    expect(JSON.stringify(botRemembers)).not.toContain("bursty-stream");
+  });
+
+  test("two Bots keep the words in the box and the pick apart", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const alpha = await client.createBot({ name: "Alpha", icon: "🅰️", provider: "mock" });
+    const beta = await client.createBot({ name: "Beta", icon: "🅱️", provider: "mock" });
+    await gotoAppShell(page);
+    const box = () => page.getByTestId("bot-intro-composer").getByRole("textbox");
+    const pill = () =>
+      page.getByTestId("bot-intro-composer").getByTestId("combined-model-selector").filter({
+        visible: true,
+      });
+
+    await (await waitForBotRow(page, alpha.id)).click();
+    await expect(pill()).toBeVisible({ timeout: 30_000 });
+    await pill().click();
+    await page.getByTestId("model-row-mock-bursty-stream").click();
+    await box().fill("words for alpha");
+    await expect(pill()).toContainText("Bursty stream");
+
+    await (await waitForBotRow(page, beta.id)).click();
+    // An id is never reused, so it is "beta-2" after an earlier Beta was removed.
+    await expect(page).toHaveURL(new RegExp(`/bot\\?id=${beta.id}$`));
+    await expect(pill()).toBeVisible();
+    await expect(box()).toHaveValue("");
+    await expect(pill()).not.toContainText("Bursty stream");
+    await pill().click();
+    await page.getByTestId("model-row-mock-one-minute-stream").click();
+    await expect(pill()).toContainText("One minute stream");
+
+    await (await waitForBotRow(page, alpha.id)).click();
+    await expect(box()).toHaveValue("words for alpha");
+    await expect(pill()).toContainText("Bursty stream");
+    expect(await savedChoice(client, alpha.id)).toMatchObject({ model: "bursty-stream" });
+    expect(await savedChoice(client, beta.id)).toMatchObject({ model: "one-minute-stream" });
+  });
+
+  test("a slash command typed before the first message makes nothing and sends nothing", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const bot = await client.createBot({ name: "Slash", icon: "⚡", provider: "mock" });
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, bot.id)).click();
+    const box = page.getByTestId("bot-intro-composer").getByRole("textbox");
+    await expect(box).toBeVisible({ timeout: 30_000 });
+    await box.fill("/clear");
+    await page.keyboard.press("Enter");
+    await expect(box).toHaveValue("");
+    await expect(page.getByTestId("bot-chat")).toHaveCount(0);
+    expect(await agentsOfBots(e2eWorkerClient)).toEqual([]);
+  });
+
+  test("a message that could not start stays in the box and goes when tried again", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const bot = await client.createBot({ name: "Retry", icon: "🔁", provider: "mock" });
+    // The Bot's directory is gone: the host cannot make its agent there.
+    await rm(bot.directory, { recursive: true, force: true });
+    await writeFile(bot.directory, "a file where the directory should be");
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, bot.id)).click();
+    const box = page.getByTestId("bot-intro-composer").getByRole("textbox");
+    await expect(box).toBeVisible({ timeout: 30_000 });
+    await box.fill("hello retry");
+    await page.getByTestId("bot-send").click();
+    await expect(page.getByTestId("bot-notice")).toBeVisible({ timeout: 30_000 });
+    await shot(page, "picker-failed-vi");
+    await expect(box).toHaveValue("hello retry");
+    expect(await agentsOfBots(e2eWorkerClient)).toEqual([]);
+
+    await rm(bot.directory, { force: true });
+    await mkdir(bot.directory, { recursive: true });
+    await page.getByTestId("bot-notice").getByRole("button").click();
+    await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
+    expect((await agentsOfBots(e2eWorkerClient)).length).toBe(1);
+  });
+
+  test("the first Bot has the same controls and saves its pick in its own profile", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    await gotoAppShell(page);
+    await page.getByTestId("sidebar-bot").click();
+    const modelPill = page
+      .getByTestId("bot-intro-composer")
+      .getByTestId("combined-model-selector")
+      .filter({ visible: true });
+    try {
+      await expect(modelPill).toBeVisible({ timeout: 30_000 });
+      await modelPill.click();
+      // The first ready provider is the one an unset Bot starts on; the picker opens on it.
+      await page.getByTestId("model-provider-mock").click();
+      await page.getByTestId("model-row-mock-one-minute-stream").click();
+      await expect
+        .poll(() => savedChoice(client, "default"))
+        .toMatchObject({ provider: "mock", model: "one-minute-stream" });
+    } finally {
+      // The first Bot's profile outlives this test: leave it as it was.
+      await client.updateBot({
+        id: "default",
+        provider: null,
+        model: null,
+        thinkingOptionId: null,
+      });
+    }
   });
 });

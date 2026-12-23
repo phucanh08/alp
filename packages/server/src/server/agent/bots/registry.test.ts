@@ -57,6 +57,16 @@ describe("BotRegistry", () => {
     expect(readdirSync(home)).toEqual([]);
   });
 
+  it("reads a profile file from before the thinking level, as a Bot without one", async () => {
+    mkdirSync(join(alpHome, "bots"), { recursive: true });
+    const { thinkingOptionId: _unused, ...oldRecord } = { ...extra, thinkingOptionId: null };
+    const defaultRecord = { ...oldRecord, id: "default", directory: join(home, "alp-bot") };
+    writeFileSync(filePath(), JSON.stringify({ version: 1, bots: [defaultRecord, oldRecord] }));
+    const bots = await registry().list();
+    expect(bots.map((bot) => bot.id)).toEqual(["default", "devops"]);
+    expect(bots[1]?.thinkingOptionId ?? null).toBeNull();
+  });
+
   it("falls back to ~/alp-bot when no Bot agent is alive", async () => {
     expect((await registry().list())[0]?.directory).toBe(join(home, "alp-bot"));
   });

@@ -658,6 +658,7 @@ Simple set of Expo push notification tokens. Loaded with permissive parsing (fil
       "specialty": "",
       "provider": null,
       "model": null,
+      "thinkingOptionId": null,
       "projects": [],
       "directory": "/home/u/alp-bot"
     }
@@ -669,6 +670,7 @@ Simple set of Expo push notification tokens. Loaded with permissive parsing (fil
 - **No file means one Bot.** Until the first add or profile edit the registry is built in memory from the oldest live agent tagged `personal-assistant` (its `cwd`), else `~/alp-bot`. Listing never writes. The first write saves that derived `default` entry with the new Bot, so the old Bot keeps its directory.
 - **Name and icon are not here.** They are the `- Name:` and `- Icon:` lines of the Bot's `.alp/memory/MEMORY.md`; the file the app and the Bot edit stays the only copy.
 - **A broken file is never overwritten.** An unreadable or invalid file fails every list and write with an error naming the path, until the user fixes or removes it.
+- **`provider`, `model` and `thinkingOptionId`** are what the Bot's agents start on, and the app saves them when the user picks in the Bot's composer. A new model drops the old model's level unless the request carries one, and a level needs a model. A file from before the level reads as none (the field is optional in the file and on the wire), so an older daemon that rewrites the file drops it. The daemon leaves a saved level out when the model no longer offers it. The session mode is not here: an agent always starts in the Bot's own mode.
 - **`projects`** are real paths on this host, checked when set. A Bot's directory is `~/alp-bots/<id>` for a new Bot and never changes with its name. Removing a Bot leaves its directory and memory on disk, and its name is not reused.
 
 ---

@@ -153,3 +153,10 @@ export function useBotsDirectoryByHost(): Record<string, string | null> {
     return result;
   }, [byHost]);
 }
+
+/** One Bot's profile as the host last listed it; null before the first list or on a host that has none. */
+export function useBotProfileOnHost(serverId: string | null, botId: string): BotProfile | null {
+  return useBotListStore((state) =>
+    serverId ? (state.byHost[serverId]?.bots.find((bot) => bot.id === botId) ?? null) : null,
+  );
+}

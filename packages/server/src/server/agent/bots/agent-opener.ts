@@ -20,6 +20,7 @@ import type { BotRecord } from "./registry.js";
 export interface BotAgentCreation {
   provider: string;
   model?: string;
+  thinkingOptionId?: string;
   cwd: string;
   modeId?: string;
   systemPrompt: string;
@@ -97,11 +98,13 @@ export class BotAgentOpener {
       return blocked(BOT_QUEUE_BLOCKED.notSetUp);
     }
 
-    const provider = chooseProvider(record, await deps.listProviders());
+    const entries = await deps.listProviders();
+    const provider = chooseProvider(record, entries);
     if (typeof provider !== "string") return provider;
 
     await (deps.ensureDirectory ?? ensureDirectory)(record.directory);
     const modeId = pickBotModeId(provider);
+    const thinkingOptionId = savedThinking(record, provider, entries);
     const stillWanted = async () => (await deps.registry.get(botId)) !== null;
     let created: { agentId: string };
     try {
@@ -116,6 +119,7 @@ export class BotAgentOpener {
         ),
         ...(modeId ? { modeId } : {}),
         ...(record.model ? { model: record.model } : {}),
+        ...(thinkingOptionId ? { thinkingOptionId } : {}),
         metadata: isDefault ? buildBotMetadata("project") : buildSpecialistMetadata(botId),
         stillWanted,
       });
@@ -180,4 +184,20 @@ function chooseProvider(
 /** The default Bot's directory is not made until its first agent; the others are made with the Bot. */
 async function ensureDirectory(directory: string): Promise<void> {
   await fs.mkdir(directory, { recursive: true });
+}
+
+/**
+ * The thinking level the profile saved, when the model still offers it. One it no longer offers is
+ * left out, so the agent opens on the model's default as a new chat does.
+ */
+function savedThinking(
+  record: BotRecord,
+  provider: string,
+  entries: readonly ProviderSnapshotEntry[],
+): string | undefined {
+  const level = record.thinkingOptionId;
+  if (!level || !record.model) return undefined;
+  const entry = entries.find((candidate) => candidate.provider === provider);
+  const model = entry?.models?.find((candidate) => candidate.id === record.model);
+  return model?.thinkingOptions?.some((option) => option.id === level) ? level : undefined;
 }

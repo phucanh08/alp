@@ -4573,6 +4573,7 @@ export class DaemonClientCore {
     specialty?: string;
     provider?: string | null;
     model?: string | null;
+    thinkingOptionId?: string | null;
     projects?: string[];
     requestId?: string;
   }): Promise<BotProfile> {
@@ -4593,6 +4594,7 @@ export class DaemonClientCore {
     specialty?: string;
     provider?: string | null;
     model?: string | null;
+    thinkingOptionId?: string | null;
     projects?: string[];
     requestId?: string;
   }): Promise<BotProfile> {

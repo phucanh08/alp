@@ -91,6 +91,7 @@ describe("BotProfileService", () => {
           specialty: "",
           provider: null,
           model: null,
+          thinkingOptionId: null,
           projects: [],
           directory: old,
         },
@@ -132,6 +133,7 @@ describe("BotProfileService", () => {
         specialty: "Deploys and CI",
         provider: "claude",
         model: "sonnet",
+        thinkingOptionId: null,
         projects: [project],
         directory: join(home, "alp-bots", "devops"),
       });
@@ -279,6 +281,51 @@ describe("BotProfileService", () => {
         model: null,
       });
       await expect(service.update({ id: bot.id, model: "x" })).rejects.toThrow(/needs a provider/);
+    });
+
+    it("saves a thinking level with the model, drops it with a new model, and needs a model", async () => {
+      const bot = await service.create({
+        name: "A",
+        provider: "claude",
+        model: "opus",
+        thinkingOptionId: "high",
+      });
+      expect(bot.thinkingOptionId).toBe("high");
+      expect(await service.update({ id: bot.id, model: "sonnet" })).toMatchObject({
+        model: "sonnet",
+        thinkingOptionId: null,
+      });
+      expect(
+        await service.update({ id: bot.id, model: "opus", thinkingOptionId: "low" }),
+      ).toMatchObject({ model: "opus", thinkingOptionId: "low" });
+      expect(await service.update({ id: bot.id, specialty: "s" })).toMatchObject({
+        thinkingOptionId: "low",
+      });
+      expect(await service.update({ id: bot.id, thinkingOptionId: null })).toMatchObject({
+        thinkingOptionId: null,
+      });
+      await expect(
+        service.create({ name: "B", provider: "claude", thinkingOptionId: "high" }),
+      ).rejects.toThrow(/needs a model/);
+      await expect(
+        service.update({ id: bot.id, provider: null, thinkingOptionId: "high" }),
+      ).rejects.toThrow(/needs a (model|provider)/);
+    });
+
+    it("lists the default Bot's saved model and level after a restart, and the new Bot a restart", async () => {
+      await service.update({
+        id: "default",
+        provider: "claude",
+        model: "opus",
+        thinkingOptionId: "high",
+      });
+      const again = build();
+      expect((await again.list())[0]).toMatchObject({
+        id: "default",
+        provider: "claude",
+        model: "opus",
+        thinkingOptionId: "high",
+      });
     });
 
     it("renames the default Bot in its old memory file and leaves bots.json alone", async () => {

@@ -267,7 +267,7 @@ test.describe("The Main's delegated tasks", () => {
     // The Bot needs an open chat to be answered in, as it does when it is working a task.
     await gotoAppShell(page);
     await openBot(page, bot.id);
-    await page.getByTestId("bot-input").fill("hello");
+    await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello");
     await page.getByTestId("bot-send").click();
     await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
     await seedTasks([

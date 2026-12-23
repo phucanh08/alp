@@ -40,6 +40,7 @@ export interface BotCreateInput {
   specialty?: string;
   provider?: string | null;
   model?: string | null;
+  thinkingOptionId?: string | null;
   projects?: string[];
 }
 
@@ -50,6 +51,7 @@ export interface BotUpdateInput {
   specialty?: string;
   provider?: string | null;
   model?: string | null;
+  thinkingOptionId?: string | null;
   projects?: string[];
 }
 
@@ -95,6 +97,14 @@ function providerOrThrow(raw: string): string {
     throw new BotRequestError("The provider must be a provider id such as claude or codex");
   }
   return provider;
+}
+
+function thinkingOrThrow(raw: string): string {
+  const level = raw.trim();
+  if (level.length === 0 || level.length > 200 || CONTROL_CHARACTERS.test(level)) {
+    throw new BotRequestError("The thinking level must be a level id");
+  }
+  return level;
 }
 
 function modelOrThrow(raw: string): string {
@@ -148,6 +158,16 @@ async function applyProfileChanges(
   }
   if (next.model !== null && next.provider === null) {
     throw new BotRequestError("A model needs a provider");
+  }
+  if (input.thinkingOptionId !== undefined) {
+    next.thinkingOptionId =
+      input.thinkingOptionId === null ? null : thinkingOrThrow(input.thinkingOptionId);
+  } else if (next.model !== record.model) {
+    // A thinking level belongs to its model, so a new model drops the old one's level.
+    next.thinkingOptionId = null;
+  }
+  if ((next.thinkingOptionId ?? null) !== null && next.model === null) {
+    throw new BotRequestError("A thinking level needs a model");
   }
   if (input.projects !== undefined) next.projects = await projectsOrThrow(input.projects, homeDir);
   return next;
@@ -218,6 +238,7 @@ export class BotProfileService {
       specialty: record.specialty,
       provider: record.provider,
       model: record.model,
+      thinkingOptionId: record.thinkingOptionId ?? null,
       projects: record.projects,
       directory: record.directory,
     };
@@ -265,6 +286,11 @@ export class BotProfileService {
       if (model !== null && provider === null) {
         throw new BotRequestError("A model needs a provider");
       }
+      const thinkingOptionId =
+        input.thinkingOptionId == null ? null : thinkingOrThrow(input.thinkingOptionId);
+      if (thinkingOptionId !== null && model === null) {
+        throw new BotRequestError("A thinking level needs a model");
+      }
       const projects = await projectsOrThrow(input.projects ?? [], this.options.homeDir());
 
       const existing = await this.options.registry.list();
@@ -279,7 +305,15 @@ export class BotProfileService {
           iconDecided: input.icon !== undefined,
         };
         await writeBotIdentity(directory, identity);
-        const record: BotRecord = { id, specialty, provider, model, projects, directory };
+        const record: BotRecord = {
+          id,
+          specialty,
+          provider,
+          model,
+          thinkingOptionId,
+          projects,
+          directory,
+        };
         await this.options.registry.mutate((bots) => ({ bots: [...bots, record], result: null }));
         this.changed(id);
         return await this.toProfile(record);
@@ -300,6 +334,7 @@ export class BotProfileService {
         input.specialty !== undefined ||
         input.provider !== undefined ||
         input.model !== undefined ||
+        input.thinkingOptionId !== undefined ||
         input.projects !== undefined;
       if (!touchesIdentity && !touchesProfile) throw new BotRequestError("Nothing to change");
 

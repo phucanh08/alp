@@ -1652,6 +1652,7 @@ async function assembleAlpDaemon({
           systemPrompt: creation.systemPrompt,
           ...(creation.modeId ? { modeId: creation.modeId } : {}),
           ...(creation.model ? { model: creation.model } : {}),
+          ...(creation.thinkingOptionId ? { thinkingOptionId: creation.thinkingOptionId } : {}),
         },
         workspaceId,
         background: false,

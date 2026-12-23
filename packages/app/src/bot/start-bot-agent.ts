@@ -25,13 +25,55 @@ export function existingBotAgentId(error: unknown): string | null {
 }
 
 /**
+ * What the user chose in the first message's controls. The agent the message opens is made on it;
+ * an agent the daemon opened first keeps the settings the daemon gave it (it is mid-task, and a
+ * model changed under a running turn is not what the user asked for), and the choice stays in the
+ * Bot's profile for the next one.
+ */
+export interface BotStartChoice {
+  provider: string;
+  model: string | null;
+  thinkingOptionId: string | null;
+  /** The mode picked for this message; null starts in the Bot's own (`pickBotModeId`). */
+  modeId: string | null;
+  providerOptions: Record<string, unknown>;
+}
+
+/** What the message carries besides its words. */
+export interface BotStartMedia {
+  images?: Array<{ data: string; mimeType: string }>;
+  attachments?: BotAgentCreateOptions["attachments"];
+}
+
+type BotAgentCreateOptions = Parameters<BotAgentClient["createAgent"]>[0];
+
+/** The create options the user's choice and media add to the Bot's own. */
+function chosenOptions(
+  provider: string,
+  choice: BotStartChoice | undefined,
+  media: BotStartMedia | undefined,
+): Partial<BotAgentCreateOptions> {
+  const modeId = choice?.modeId || pickBotModeId(provider);
+  return {
+    ...(modeId ? { modeId } : {}),
+    ...(choice?.model ? { model: choice.model } : {}),
+    ...(choice?.thinkingOptionId ? { thinkingOptionId: choice.thinkingOptionId } : {}),
+    ...(choice && Object.keys(choice.providerOptions).length > 0
+      ? { providerOptions: choice.providerOptions }
+      : {}),
+    ...(media?.images?.length ? { images: media.images } : {}),
+    ...(media?.attachments?.length ? { attachments: media.attachments } : {}),
+  };
+}
+
+/**
  * Creates the Bot's agent with the user's first message, or, when the daemon got there first,
  * sends that message to the agent it made. The create's `clientMessageId` is the message id on
  * both paths, so the text reaches the Bot once. Any other failure is the caller's.
  */
 async function createOrJoin(
   client: BotAgentClient,
-  options: Parameters<BotAgentClient["createAgent"]>[0],
+  options: BotAgentCreateOptions,
 ): Promise<{ id: string }> {
   try {
     return await client.createAgent(options);
@@ -42,6 +84,8 @@ async function createOrJoin(
     await client.sendAgentMessage(agentId, options.initialPrompt, {
       messageId: options.clientMessageId,
       activeTurnBehavior: "queue",
+      ...(options.images?.length ? { images: options.images } : {}),
+      ...(options.attachments?.length ? { attachments: options.attachments } : {}),
     });
     return { id: agentId };
   }
@@ -62,13 +106,22 @@ export interface BotAgentClient {
     clientMessageId: string;
     modeId?: string;
     model?: string;
+    thinkingOptionId?: string;
+    providerOptions?: Record<string, unknown>;
+    images?: Array<{ data: string; mimeType: string }>;
+    attachments?: Array<Record<string, unknown>>;
     metadata: Record<string, ReturnType<typeof buildBotMetadata>[string]>;
   }): Promise<AgentSnapshotPayload>;
   /** Used only to hand the message to an agent the daemon opened first (`bot_agent_exists`). */
   sendAgentMessage(
     agentId: string,
     text: string,
-    options?: { messageId?: string; activeTurnBehavior?: "queue" },
+    options?: {
+      messageId?: string;
+      activeTurnBehavior?: "queue";
+      images?: Array<{ data: string; mimeType: string }>;
+      attachments?: Array<Record<string, unknown>>;
+    },
   ): Promise<unknown>;
 }
 
@@ -111,9 +164,12 @@ export async function startBotAgent(input: {
   clientMessageId: string;
   /** Where this host keeps the Bot's memory; "root" for a host without botProjectMemory. */
   memoryLayout?: BotMemoryLayout;
+  choice?: BotStartChoice;
+  media?: BotStartMedia;
 }): Promise<{ id: string }> {
-  const { entries } = await input.client.getProvidersSnapshot();
-  const provider = pickReadyProvider(entries);
+  const provider =
+    input.choice?.provider ??
+    pickReadyProvider((await input.client.getProvidersSnapshot()).entries);
   if (!provider) throw new NoReadyProviderError();
   const cwd = await ensureBotDirectory(input);
   return await createOrJoin(input.client, {
@@ -122,7 +178,7 @@ export async function startBotAgent(input: {
     initialPrompt: input.text,
     systemPrompt: buildBotSystemPrompt(input.name, cwd, input.memoryLayout),
     clientMessageId: input.clientMessageId,
-    ...(pickBotModeId(provider) ? { modeId: pickBotModeId(provider) } : {}),
+    ...chosenOptions(provider, input.choice, input.media),
     metadata: buildBotMetadata(input.memoryLayout),
   });
 }
@@ -148,15 +204,23 @@ export async function startSpecialistAgent(input: {
   bot: SpecialistTarget;
   text: string;
   clientMessageId: string;
+  choice?: BotStartChoice;
+  media?: BotStartMedia;
 }): Promise<{ id: string }> {
   const { bot } = input;
-  let provider = bot.provider;
+  let provider: string | null = input.choice?.provider ?? bot.provider;
   if (!provider) {
     const { entries } = await input.client.getProvidersSnapshot();
     provider = pickReadyProvider(entries);
   }
   if (!provider) throw new NoReadyProviderError();
-  const modeId = pickBotModeId(provider);
+  // With no choice the profile's model applies; with one, the choice is all the user asked for.
+  const chosen = input.choice
+    ? chosenOptions(provider, input.choice, input.media)
+    : {
+        ...chosenOptions(provider, undefined, input.media),
+        ...(bot.model && bot.provider ? { model: bot.model } : {}),
+      };
   return await createOrJoin(input.client, {
     provider,
     cwd: bot.directory,
@@ -165,8 +229,7 @@ export async function startSpecialistAgent(input: {
       specialty: bot.specialty,
     }),
     clientMessageId: input.clientMessageId,
-    ...(modeId ? { modeId } : {}),
-    ...(bot.model ? { model: bot.model } : {}),
+    ...chosen,
     metadata: buildSpecialistMetadata(bot.id),
   });
 }

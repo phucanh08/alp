@@ -15,6 +15,11 @@ export const BotProfileSchema = z.object({
   specialty: z.string(),
   provider: z.string().nullable(),
   model: z.string().nullable(),
+  /**
+   * The thinking level of that model the Bot's agents start on. Optional on the wire: a daemon from
+   * before it omits it, and omitted means the model's own default.
+   */
+  thinkingOptionId: z.string().nullable().optional(),
   /** Real paths of the projects the Bot looks after, on this host. */
   projects: z.array(z.string()),
   /** The Bot's working directory; its memory is `.alp/memory` inside it. */
