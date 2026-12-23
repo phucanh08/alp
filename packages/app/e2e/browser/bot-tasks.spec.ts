@@ -536,11 +536,8 @@ test.describe("Bot tasks open the Bot by themselves", () => {
     // daemon opening the Bot. Which side wins is the daemon's timing: the unit tests pin both paths.
     await page.getByTestId("bot-input").fill("hello at the same time");
     await addTask(page, "Renew SSL");
-    const sent = await page
-      .getByTestId("bot-send")
-      .click({ timeout: 3000 })
-      .then(() => true)
-      .catch(() => false);
+    // The box stays while it holds words, even if the daemon opened the Bot meanwhile.
+    await page.getByTestId("bot-send").click();
     await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
     // Whoever got there first, nothing failed.
     await expect(page.getByTestId("bot-notice")).toHaveCount(0);
@@ -561,8 +558,8 @@ test.describe("Bot tasks open the Bot by themselves", () => {
           .length - 1
       );
     };
-    // A sent message is in the one agent's history once, whichever side created the agent.
-    await expect.poll(timesInHistory).toBe(sent ? 1 : 0);
+    // The message is in the one agent's history once, whichever side created the agent.
+    await expect.poll(timesInHistory).toBe(1);
   });
 
   test("tells the user what to do when the Bot's model is missing, in English", async ({

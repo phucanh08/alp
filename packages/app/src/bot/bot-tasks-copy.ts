@@ -71,7 +71,6 @@ export interface BotTasksCopy {
     replyInChat: string;
   };
   actionFailed: (message: string) => string;
-  /** A Bot with queued tasks and no agent: it has to be opened before it can start them. */
   /** What the queue says when the Bot could not be opened; keys are `queues[].blocked` codes. */
   blocked: {
     opening: string;
@@ -186,7 +185,7 @@ export const botTasksEn: BotTasksCopy = {
     unknown: "The Bot has not started these tasks yet.",
     notSetUp: {
       title: "Set up this Bot first",
-      body: "Its tasks wait until you name it. Send it a message and it will set itself up.",
+      body: "Its tasks wait until the Bot is set up. Send it a message to start it.",
       action: "Message the Bot",
     },
     noReadyProvider: {
@@ -311,7 +310,7 @@ export const botTasksVi: BotTasksCopy = {
     unknown: "Bot chưa bắt đầu những việc này.",
     notSetUp: {
       title: "Cần thiết lập bot này trước",
-      body: "Việc đang chờ cho tới khi anh đặt tên cho bot. Gửi một tin, bot sẽ tự thiết lập.",
+      body: "Việc đang chờ cho tới khi bot được thiết lập. Gửi một tin cho bot để bắt đầu.",
       action: "Gửi tin cho bot",
     },
     noReadyProvider: {

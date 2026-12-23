@@ -73,12 +73,10 @@ export const useBotTaskStore = create<BotTaskState>()((set) => ({
         byHost: {
           ...state.byHost,
           [serverId]: {
-            // An update is the daemon's own word on these Bots, so it ends an earlier read failure
-            // (a host that was not ready) for the Bots it names; the next read fills in the rest.
-            status: entry?.status === "loading" ? "loading" : "ready",
+            status: entry?.status ?? "ready",
             tasks: [...keptTasks, ...tasks],
             queues: [...keptQueues, ...queues],
-            error: null,
+            error: entry?.error ?? null,
           },
         },
         changes: bump(state.changes, serverId),

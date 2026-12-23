@@ -410,6 +410,27 @@ function useBotComposer(onClear: () => void) {
   );
 }
 
+/**
+ * The message id of one send, kept while the same words are retried. A send that failed after the
+ * daemon had it must not reach the Bot twice when the user presses Retry, so the retry carries the
+ * same id; `reset` (after a send that worked) makes the next message a new one.
+ */
+function useStableMessageId(): { idFor: (text: string) => string; reset: () => void } {
+  const last = useRef<{ text: string; id: string } | null>(null);
+  return useMemo(
+    () => ({
+      idFor: (text: string) => {
+        if (last.current?.text !== text) last.current = { text, id: crypto.randomUUID() };
+        return last.current.id;
+      },
+      reset: () => {
+        last.current = null;
+      },
+    }),
+    [],
+  );
+}
+
 function DefaultBotContent(): ReactElement {
   const copy = useBotCopy();
   const hydrated = useBotProfileHydrated();
@@ -419,6 +440,10 @@ function DefaultBotContent(): ReactElement {
   const existing = useExistingBotAgent(DEFAULT_BOT_ID);
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);
+  // The intro box holds words or a send in flight: the chat waits, so nothing typed is lost when
+  // the daemon opens the Bot's agent meanwhile.
+  const [introPending, setIntroPending] = useState(false);
+  const messageId = useStableMessageId();
   const agent = existing ?? created;
   const handleClear = useCallback(() => {
     setCreated(null);
@@ -443,17 +468,20 @@ function DefaultBotContent(): ReactElement {
     [],
   );
   const start = useCallback(
-    (client: BotAgentClient, serverId: string, text: string) =>
-      startBotAgent({
+    async (client: BotAgentClient, serverId: string, text: string) => {
+      const snapshot = await startBotAgent({
         client,
         name,
         text,
         remembered: useBotProfileStore.getState().directoryByHost[serverId] ?? null,
         remember: (directory) => useBotProfileStore.getState().setDirectory(serverId, directory),
-        clientMessageId: crypto.randomUUID(),
+        clientMessageId: messageId.idFor(text),
         memoryLayout: botMemoryLayoutForHost(serverId),
-      }),
-    [name],
+      });
+      messageId.reset();
+      return snapshot;
+    },
+    [messageId, name],
   );
 
   // Until the host's memory has been read, an unnamed Bot may just be one this device has not
@@ -462,7 +490,7 @@ function DefaultBotContent(): ReactElement {
   let chatAvailable = false;
   if (!hydrated || pending) {
     body = <View style={styles.body} />;
-  } else if (agent && name !== null && iconDecided) {
+  } else if (agent && name !== null && iconDecided && !introPending) {
     chatAvailable = true;
     body = <BotChat agent={agent} composer={embedComposer} />;
   } else {
@@ -473,6 +501,7 @@ function DefaultBotContent(): ReactElement {
         resolveTarget={resolveTarget}
         start={start}
         onCreated={handleCreated}
+        onPending={setIntroPending}
       />
     );
   }
@@ -489,6 +518,17 @@ function DefaultBotContent(): ReactElement {
   );
 }
 
+/** Online hosts that all answered without `bots` are an older setup, not an offline one. */
+function useOnlyOldHosts(listServerId: string | null): boolean {
+  const connectedIds = useConnectedServerIds();
+  const featureByHost = useHostFeatureAvailabilityMap(connectedIds, "bots");
+  return (
+    listServerId === null &&
+    connectedIds.length > 0 &&
+    connectedIds.every((id) => featureByHost.get(id) === false)
+  );
+}
+
 /** A Bot other than the first: its profile comes from the daemon, its agent from the store. */
 function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   const copy = useBotCopy();
@@ -498,6 +538,8 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   const existing = useExistingBotAgent(botId, list.serverId);
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);
+  const [introPending, setIntroPending] = useState(false);
+  const messageId = useStableMessageId();
   const agent = existing ?? created;
   const handleClear = useCallback(() => {
     setCreated(null);
@@ -515,13 +557,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   // A Bot the host no longer has (removed, or a stale link) and a host that never had several
   // Bots both lead back to the first Bot, which is always there.
   const gone = list.settled && list.status === "ready" && profile === null && existing === null;
-  // Online hosts that all answered without `bots` are an older setup, not an offline one.
-  const connectedIds = useConnectedServerIds();
-  const featureByHost = useHostFeatureAvailabilityMap(connectedIds, "bots");
-  const onlyOldHosts =
-    list.serverId === null &&
-    connectedIds.length > 0 &&
-    connectedIds.every((id) => featureByHost.get(id) === false);
+  const onlyOldHosts = useOnlyOldHosts(list.serverId);
   const unsupported = (list.serverId !== null && featureKnown === false) || onlyOldHosts;
   useEffect(() => {
     if (gone || unsupported) router.replace(buildBotRoute());
@@ -549,9 +585,9 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
     [list.serverId],
   );
   const start = useCallback(
-    (client: BotAgentClient, _serverId: string, text: string) => {
+    async (client: BotAgentClient, _serverId: string, text: string) => {
       if (!profile) throw new Error(copy.botLoadFailed);
-      return startSpecialistAgent({
+      const snapshot = await startSpecialistAgent({
         client,
         bot: {
           id: profile.id,
@@ -562,14 +598,16 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
           model: profile.model,
         },
         text,
-        clientMessageId: crypto.randomUUID(),
+        clientMessageId: messageId.idFor(text),
       });
+      messageId.reset();
+      return snapshot;
     },
-    [copy.botLoadFailed, profile],
+    [copy.botLoadFailed, messageId, profile],
   );
 
   let body: ReactElement;
-  if (agent) {
+  if (agent && !introPending) {
     body = <BotChat agent={agent} composer={embedComposer} />;
   } else if (profile) {
     body = (
@@ -579,6 +617,7 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
         resolveTarget={resolveTarget}
         start={start}
         onCreated={handleCreated}
+        onPending={setIntroPending}
       />
     );
   } else if (list.status === "failed" || (list.status === "idle" && list.serverId === null)) {
@@ -639,6 +678,7 @@ function BotIntroConversation({
   resolveTarget,
   start,
   onCreated,
+  onPending,
 }: {
   copy: BotCopy;
   lines: readonly BotLine[];
@@ -646,11 +686,18 @@ function BotIntroConversation({
   resolveTarget: (hosts: readonly BotHostAvailability[]) => BotSendTarget;
   start: (client: BotAgentClient, serverId: string, text: string) => Promise<{ id: string }>;
   onCreated: (agent: BotAgentRef) => void;
+  /** True while there are words in the box or a send is out; the screen keeps this box then. */
+  onPending: (pending: boolean) => void;
 }): ReactElement {
   const hosts = useHostAvailability();
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
   const [busy, setBusy] = useState(false);
+  const pending = busy || draft.trim().length > 0;
+  useEffect(() => {
+    onPending(pending);
+  }, [onPending, pending]);
+  useEffect(() => () => onPending(false), [onPending]);
   const busyRef = useRef(false);
   const inputRef = useRef<EditingTextInputHandle>(null);
   const clearDraft = useCallback(() => {

@@ -317,8 +317,12 @@ describe("what the app and the daemon share", () => {
   });
 
   it("tags the default Bot as the daemon expects", () => {
-    expect(buildBotMetadata("project")).toEqual(shared.buildBotMetadata("project"));
-    expect(buildBotMetadata("root")).toEqual(shared.buildBotMetadata("root"));
+    // The daemon finds the Bot's agent by exactly these entries.
+    expect(buildBotMetadata("project")).toEqual({
+      "alp.bot": "personal-assistant",
+      "alp.bot.memory": "project",
+    });
+    expect(buildBotMetadata("root")).toEqual({ "alp.bot": "personal-assistant" });
     expect(BOT_METADATA_KEY).toBe(shared.BOT_METADATA_KEY);
   });
 });
@@ -343,7 +347,10 @@ describe("a create that meets the agent the daemon opened first", () => {
     });
     expect(snapshot.id).toBe("agent-9");
     expect(client.sendAgentMessage).toHaveBeenCalledTimes(1);
-    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hello", { messageId: "m-9" });
+    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hello", {
+      messageId: "m-9",
+      activeTurnBehavior: "queue",
+    });
     void createAgent;
   });
 
@@ -367,7 +374,10 @@ describe("a create that meets the agent the daemon opened first", () => {
       clientMessageId: "m-10",
     });
     expect(snapshot.id).toBe("agent-9");
-    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hi", { messageId: "m-10" });
+    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hi", {
+      messageId: "m-10",
+      activeTurnBehavior: "queue",
+    });
   });
 
   it("keeps the text when handing it over fails, and passes other failures through", async () => {

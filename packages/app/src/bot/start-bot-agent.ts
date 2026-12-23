@@ -38,8 +38,10 @@ async function createOrJoin(
   } catch (error) {
     const agentId = existingBotAgentId(error);
     if (!agentId) throw error;
+    // Queued, so it never interrupts the turn the daemon started for a task.
     await client.sendAgentMessage(agentId, options.initialPrompt, {
       messageId: options.clientMessageId,
+      activeTurnBehavior: "queue",
     });
     return { id: agentId };
   }
@@ -66,7 +68,7 @@ export interface BotAgentClient {
   sendAgentMessage(
     agentId: string,
     text: string,
-    options?: { messageId?: string },
+    options?: { messageId?: string; activeTurnBehavior?: "queue" },
   ): Promise<unknown>;
 }
 

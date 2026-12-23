@@ -170,13 +170,18 @@ describe("acquireBotTaskSync", () => {
     release();
   });
 
-  it("clears the failure banner when an update arrives", async () => {
+  it("keeps the failure after an update and reads the whole list again, which ends it", async () => {
     const client = new FakeClient();
     client.list.mockRejectedValueOnce(new Error("busy"));
+    client.list.mockResolvedValue({ tasks: [], queues: [{ botId: "cafe", blocked: null }] });
     const release = acquireBotTaskSync("s1", client);
     await flush();
     expect(entry().status).toBe("failed");
     client.push([], [{ botId: "devops", blocked: null }]);
+    // The update alone does not say the other Bots' lists are known.
+    expect(entry().status).toBe("failed");
+    await flush();
+    expect(client.list).toHaveBeenCalledTimes(2);
     expect(entry().status).toBe("ready");
     expect(entry().error).toBeNull();
     release();

@@ -95,7 +95,11 @@ function startSync(serverId: string, client: BotTaskSyncClient, onDead: () => vo
     update: (message) => {
       if (message.type !== "bot.tasks.update") return;
       const { tasks, queues } = message.payload as { tasks: BotTask[]; queues: BotTaskQueue[] };
+      const failedBefore = useBotTaskStore.getState().byHost[serverId]?.status === "failed";
       useBotTaskStore.getState().applyUpdate(serverId, tasks, queues);
+      // An update names only the Bots that changed. After a failed read the rest of the list is
+      // missing, so the failure stays on screen until a read has filled it in.
+      if (failedBefore) void refreshBotTasks(serverId, client);
     },
     error: (error) => {
       useBotTaskStore
