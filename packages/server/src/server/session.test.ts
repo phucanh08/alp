@@ -370,10 +370,15 @@ interface SessionForTestOptions {
   agentMessages?: SessionOptions["agentMessages"];
   agentQueue?: AgentQueueBackend;
   messageReceipts?: SessionOptions["messageReceipts"];
+  logger?: pino.Logger;
+}
+
+function silentUnless(logger: pino.Logger | undefined): pino.Logger {
+  return logger ?? pino({ level: "silent" });
 }
 
 function createSessionForTest(options: SessionForTestOptions = {}): Session {
-  const logger = pino({ level: "silent" });
+  const logger = silentUnless(options.logger);
   const github = options.github ?? {
     invalidate: vi.fn(),
     searchIssuesAndPrs: vi.fn(),
@@ -1355,6 +1360,52 @@ describe("project command-center RPCs", () => {
       ]);
     } finally {
       rmSync(parentDirectory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a project directory that already exists", () => {
+  test("is answered as before and logged below the error level; any other failure stays an error", async () => {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "alp-project-exists-")));
+    mkdirSync(join(parent, "alp-bot"));
+    const lines: Array<{ level: number; msg?: string }> = [];
+    const logger = pino(
+      { level: "trace" },
+      { write: (line: string) => lines.push(JSON.parse(line)) },
+    );
+    const messages: SessionOutboundMessage[] = [];
+    const session = createSessionForTest({ messages, logger });
+    try {
+      await session.handleMessage({
+        type: "project.create_directory.request",
+        parentPath: parent,
+        name: "alp-bot",
+        requestId: "req-exists",
+      });
+      expect(messages).toEqual([
+        {
+          type: "project.create_directory.response",
+          payload: expect.objectContaining({
+            requestId: "req-exists",
+            errorCode: "directory_exists",
+            directoryPath: join(parent, "alp-bot"),
+          }),
+        },
+      ]);
+      const failed = lines.filter((line) => line.msg === "Failed to create project directory");
+      expect(failed.map((line) => line.level)).toEqual([pino.levels.values.debug]);
+
+      lines.length = 0;
+      await session.handleMessage({
+        type: "project.create_directory.request",
+        parentPath: join(parent, "missing-parent"),
+        name: "x",
+        requestId: "req-missing",
+      });
+      const other = lines.filter((line) => line.msg === "Failed to create project directory");
+      expect(other.map((line) => line.level)).toEqual([pino.levels.values.error]);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
     }
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useSessionStore } from "@/stores/session-store";
-import { useBotProfileStore } from "@/stores/bot-profile-store";
+import { whenBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { hostSupportsFeature } from "@/runtime/host-features";
 import { findBotAgent, hasBotMetadata } from "./bot-agent";
@@ -20,6 +20,8 @@ type HostClient = NonNullable<ReturnType<ReturnType<typeof getHostRuntimeStore>[
 
 /** Reads the Bot's memory on one host into this profile; local identity fills an unnamed host. */
 async function loadBotProfile(target: string, client: HostClient): Promise<void> {
+  // The directory this device remembers comes from storage: ask the host only when it is not there.
+  await whenBotProfileHydrated();
   const directory = await ensureBotDirectory({
     client: client as Pick<BotAgentClient, "createProjectDirectory">,
     remembered: useBotProfileStore.getState().directoryByHost[target] ?? null,

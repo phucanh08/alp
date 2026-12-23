@@ -41,6 +41,7 @@ import { buildProviderRegistry } from "./provider-registry.js";
 import { ProviderOverrideSchema } from "@alp/protocol/provider-config";
 import { PluginAgentClientRegistry } from "./plugin-provider.js";
 import { runProviderRefreshWithDeadline } from "./provider-refresh-deadline.js";
+import { MAIN_BOT_TASK_TOOLS } from "./bot-tool-policy.js";
 import {
   isStaleProviderSessionError,
   StaleProviderSessionError,
@@ -4479,7 +4480,14 @@ describe("plugin provider tool policy", () => {
 
     expect(result.error).toBeNull();
     expect(result.opened).toHaveLength(1);
-    expect(result.opened[0]).toHaveProperty("config.toolPolicy", grants);
+    // The grants the request carried, and the four a Main gives a Bot work with (every agent that
+    // is not a Bot is launched with them, docs/bot-tasks.md): both are MCP grants the plugin is told.
+    expect(result.opened[0]).toHaveProperty("config.toolPolicy", {
+      preapproved: [
+        ...grants.preapproved,
+        ...MAIN_BOT_TASK_TOOLS.map((tool) => ({ kind: "mcp" as const, server: "paseo", tool })),
+      ],
+    });
   });
 });
 

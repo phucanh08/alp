@@ -91,6 +91,20 @@ import { OpenCodeV2AgentClient } from "./providers/opencode/v2/agent.js";
 import { CursorACPAgentClient } from "./providers/cursor-acp-agent.js";
 import { fileURLToPath } from "node:url";
 import { V2Harness } from "./providers/opencode/test-utils/v2-harness.js";
+import { BOT_PREAPPROVED_ALP_TOOLS, MAIN_BOT_TASK_TOOLS } from "./bot-tool-policy.js";
+
+/**
+ * What every agent that is not a Bot is launched with (`launchToolPolicyFor`, docs/bot-tasks.md):
+ * the four tools a Main gives work to a Bot with. The handlers refuse a worker, so the grant is
+ * only a permission, never a capability.
+ */
+const MAIN_TASK_POLICY = {
+  preapproved: MAIN_BOT_TASK_TOOLS.map((tool) => ({
+    kind: "mcp" as const,
+    server: "paseo",
+    tool,
+  })),
+};
 
 const DESKTOP_OPEN_AGENT_TAB_LABEL = getOpenAgentTabLabel("desktop-client");
 const MOBILE_OPEN_AGENT_TAB_LABEL = getOpenAgentTabLabel("mobile-client");
@@ -4367,9 +4381,11 @@ test("createAgent passes daemon launch env through the provider launch context",
     provider: "codex",
     cwd: workdir,
     model: "gpt-5.4",
+    toolPolicy: MAIN_TASK_POLICY,
   });
   expect(client.lastLaunchContext).toEqual({
     agentId: snapshot.id,
+    preapprovedAlpTools: MAIN_TASK_POLICY,
     env: {
       ALP_AGENT_ID: snapshot.id,
       ALP_AGENT_CWD: workdir,
@@ -4448,11 +4464,13 @@ test.each([
       });
       expect(client.lastLaunchContext).toEqual({
         agentId: agent.id,
+        preapprovedAlpTools: MAIN_TASK_POLICY,
         env: { ...expectedEnv, ALP_AGENT_ID: agent.id, ALP_AGENT_CWD: workdir },
       });
       await manager.reloadAgentSession(agent.id);
       expect(client.lastLaunchContext).toEqual({
         agentId: agent.id,
+        preapprovedAlpTools: MAIN_TASK_POLICY,
         env: { ...expectedEnv, ALP_AGENT_ID: agent.id, ALP_AGENT_CWD: workdir },
       });
       expect(toAgentPayload(resumed)).not.toHaveProperty("launchEnv");
@@ -6785,6 +6803,7 @@ test("resumeAgentFromPersistence keeps metadata config, applies overrides, and p
   expect(client.lastResumeOverrides).not.toHaveProperty("modeId");
   expect(client.lastResumeLaunchContext).toEqual({
     agentId: resumed.id,
+    preapprovedAlpTools: MAIN_TASK_POLICY,
     env: {
       ALP_AGENT_ID: resumed.id,
       ALP_AGENT_CWD: workdir,
@@ -6978,6 +6997,7 @@ test("importProviderSession imports the selected session without listing and pub
   expect(client.importInput).toEqual({ providerHandleId: "thread-selected", cwd: workdir });
   expect(client.importLaunchContext).toEqual({
     agentId: imported.id,
+    preapprovedAlpTools: MAIN_TASK_POLICY,
     env: {
       ALP_AGENT_ID: imported.id,
       ALP_AGENT_CWD: workdir,
@@ -7205,6 +7225,7 @@ test("reloadAgentSession passes daemon launch env through the provider launch co
 
   expect(client.lastCreateLaunchContext).toEqual({
     agentId: snapshot.id,
+    preapprovedAlpTools: MAIN_TASK_POLICY,
     env: {
       ALP_AGENT_ID: snapshot.id,
       ALP_AGENT_CWD: workdir,
@@ -7217,6 +7238,7 @@ test("reloadAgentSession passes daemon launch env through the provider launch co
 
   expect(client.lastResumeLaunchContext).toEqual({
     agentId: snapshot.id,
+    preapprovedAlpTools: MAIN_TASK_POLICY,
     env: {
       ALP_AGENT_ID: snapshot.id,
       ALP_AGENT_CWD: workdir,
@@ -20702,7 +20724,7 @@ describe("Bot read-tool preapproval at launch", () => {
     return { client, storage, snapshot };
   }
 
-  test("a Bot agent launches with exactly the nine read tools preapproved on the paseo server", async () => {
+  test("a Bot agent launches with exactly the nine read tools and its two task tools preapproved on the paseo server, and none of a Main's", async () => {
     const { client } = await launch({ provider: "claude", metadata: BOT_METADATA });
     expect(client.lastConfig?.toolPolicy).toEqual({
       preapproved: [
@@ -20715,6 +20737,8 @@ describe("Bot read-tool preapproval at launch", () => {
         { kind: "mcp", server: "paseo", tool: "list_providers" },
         { kind: "mcp", server: "paseo", tool: "list_models" },
         { kind: "mcp", server: "paseo", tool: "inspect_provider" },
+        { kind: "mcp", server: "paseo", tool: "list_bot_tasks" },
+        { kind: "mcp", server: "paseo", tool: "report_bot_task" },
       ],
     });
   });
@@ -20724,16 +20748,25 @@ describe("Bot read-tool preapproval at launch", () => {
     expect((await storage.get(snapshot.id))?.config?.toolPolicy).toBeUndefined();
   });
 
-  test("an agent without the Bot metadata gets no preapproval", async () => {
+  test("an agent without the Bot metadata gets none of the Bot's read tools, only the four tools that give a Bot work", async () => {
     const plain = await launch({ provider: "claude" });
-    expect(plain.client.lastConfig?.toolPolicy).toBeUndefined();
+    expect(plain.client.lastConfig?.toolPolicy).toEqual(MAIN_TASK_POLICY);
     const other = await launch({ provider: "claude", metadata: { "alp.bot": "something-else" } });
-    expect(other.client.lastConfig?.toolPolicy).toBeUndefined();
+    expect(other.client.lastConfig?.toolPolicy).toEqual(MAIN_TASK_POLICY);
+    expect(MAIN_BOT_TASK_TOOLS).toEqual([
+      "list_project_bots",
+      "give_bot_task",
+      "list_given_bot_tasks",
+      "cancel_given_bot_task",
+    ]);
+    for (const read of BOT_PREAPPROVED_ALP_TOOLS) {
+      expect(JSON.stringify(plain.client.lastConfig?.toolPolicy)).not.toContain(`"${read}"`);
+    }
   });
 
   test("a provider without native tool rules gets the same grants, which the daemon answers", async () => {
     const { client } = await launch({ provider: "copilot", metadata: BOT_METADATA });
-    expect(client.lastConfig?.toolPolicy?.preapproved).toHaveLength(9);
+    expect(client.lastConfig?.toolPolicy?.preapproved).toHaveLength(11);
   });
 });
 

@@ -9717,7 +9717,13 @@ export class Session {
               "registration_failed",
               error instanceof Error ? error.message : "Failed to create project directory",
             );
-      this.sessionLogger.error(
+      // A directory that is already there is an answer, not a fault: a client asks for the Bot's
+      // directory on every load and adopts it. Anything else is still an error.
+      const log =
+        requestError.code === "directory_exists"
+          ? this.sessionLogger.debug.bind(this.sessionLogger)
+          : this.sessionLogger.error.bind(this.sessionLogger);
+      log(
         {
           err: error,
           parentPath: request.parentPath,

@@ -47,6 +47,6 @@ describe("saveBotProfileToHost", () => {
         ]),
       );
     saveBotProfileToHost();
-    return Promise.resolve().then(() => expect(mocks.asked).toEqual(["b"]));
+    return vi.waitFor(() => expect(mocks.asked).toEqual(["b"]));
   });
 });

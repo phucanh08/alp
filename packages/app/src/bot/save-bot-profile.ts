@@ -1,5 +1,5 @@
 import { getHostRuntimeStore, isHostRuntimeConnected } from "@/runtime/host-runtime";
-import { useBotProfileStore } from "@/stores/bot-profile-store";
+import { useBotProfileStore, whenBotProfileHydrated } from "@/stores/bot-profile-store";
 import { botSyncTarget } from "./bot-host";
 import { writeBotProfile, type BotMemoryClient } from "./bot-host-memory";
 import { botMemoryLayoutForHost } from "./bot-memory-layout";
@@ -10,6 +10,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let queue: Promise<void> = Promise.resolve();
 
 async function saveNow(): Promise<void> {
+  await whenBotProfileHydrated();
   const runtime = getHostRuntimeStore();
   const state = useBotProfileStore.getState();
   const hosts = runtime.getHosts().map((host) => ({
