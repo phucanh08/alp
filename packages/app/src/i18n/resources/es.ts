@@ -3724,7 +3724,8 @@ export const es: TranslationResources = {
         argsLabel: "Arguments",
         nameRequired: "Name is required",
         commandRequired: "Command is required",
-        argsHint: "Space-separated arguments passed to the command",
+        argsHint:
+          "Argumentos separados por espacios que se pasan al comando. Pon entre comillas un argumento que contenga espacios.",
         saving: "Saving...",
         remove: "Remove",
         removeConfirmTitle: "Remove profile?",

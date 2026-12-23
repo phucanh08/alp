@@ -3735,7 +3735,8 @@ export const vi: TranslationResources = {
         argsLabel: "Đối số",
         nameRequired: "Tên là bắt buộc",
         commandRequired: "Lệnh là bắt buộc",
-        argsHint: "Các đối số cách nhau bằng dấu cách, được truyền cho lệnh",
+        argsHint:
+          "Các đối số cách nhau bằng dấu cách, được truyền cho lệnh. Đặt đối số có dấu cách trong dấu nháy.",
         saving: "Đang lưu...",
         remove: "Gỡ",
         removeConfirmTitle: "Gỡ hồ sơ?",

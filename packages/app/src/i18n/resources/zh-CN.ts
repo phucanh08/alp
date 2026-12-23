@@ -3670,7 +3670,7 @@ export const zhCN: TranslationResources = {
         argsLabel: "参数",
         nameRequired: "名称必填",
         commandRequired: "命令必填",
-        argsHint: "传递给命令的参数，以空格分隔",
+        argsHint: "传递给命令的参数，以空格分隔。包含空格的参数请用引号括起来。",
         saving: "正在保存...",
         remove: "移除",
         removeConfirmTitle: "移除配置？",

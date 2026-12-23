@@ -3712,7 +3712,8 @@ export const ar: TranslationResources = {
         argsLabel: "Arguments",
         nameRequired: "Name is required",
         commandRequired: "Command is required",
-        argsHint: "Space-separated arguments passed to the command",
+        argsHint:
+          "وسائط مفصولة بمسافات تُمرَّر إلى الأمر. ضع الوسيط الذي يحتوي على مسافات بين علامتي اقتباس.",
         saving: "Saving...",
         remove: "Remove",
         removeConfirmTitle: "Remove profile?",

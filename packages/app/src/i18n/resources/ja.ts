@@ -3686,7 +3686,7 @@ export const ja: TranslationResources = {
         argsLabel: "引数",
         nameRequired: "名前は必須です",
         commandRequired: "コマンドは必須です",
-        argsHint: "コマンドに渡すスペース区切りの引数",
+        argsHint: "コマンドに渡すスペース区切りの引数。スペースを含む引数は引用符で囲みます。",
         saving: "保存中...",
         remove: "削除",
         removeConfirmTitle: "プロファイルを削除しますか？",

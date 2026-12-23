@@ -3791,7 +3791,8 @@ export const fr: TranslationResources = {
         argsLabel: "Arguments",
         nameRequired: "Le nom est obligatoire",
         commandRequired: "La commande est obligatoire",
-        argsHint: "Arguments séparés par des espaces, transmis à la commande",
+        argsHint:
+          "Arguments séparés par des espaces, transmis à la commande. Mettez entre guillemets un argument qui contient des espaces.",
         saving: "Enregistrement…",
         remove: "Supprimer",
         removeConfirmTitle: "Supprimer le profil ?",

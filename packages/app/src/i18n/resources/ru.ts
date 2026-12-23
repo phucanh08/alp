@@ -3773,7 +3773,8 @@ export const ru: TranslationResources = {
         argsLabel: "Аргументы",
         nameRequired: "Укажите название",
         commandRequired: "Укажите команду",
-        argsHint: "Аргументы, разделённые пробелами и передаваемые команде",
+        argsHint:
+          "Аргументы, разделённые пробелами и передаваемые команде. Аргумент с пробелами заключите в кавычки.",
         saving: "Сохранение...",
         remove: "Удалить",
         removeConfirmTitle: "Удалить профиль?",

@@ -3734,7 +3734,7 @@ export const ko: TranslationResources = {
         argsLabel: "인수",
         nameRequired: "이름을 입력하세요",
         commandRequired: "명령을 입력하세요",
-        argsHint: "명령에 전달되는 공백으로 구분된 인수",
+        argsHint: "명령에 전달되는 공백으로 구분된 인수. 공백이 있는 인수는 따옴표로 묶으세요.",
         saving: "저장하는 중...",
         remove: "제거",
         removeConfirmTitle: "프로필을 제거할까요?",

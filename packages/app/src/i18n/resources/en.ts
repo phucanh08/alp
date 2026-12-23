@@ -3822,7 +3822,8 @@ export const en = {
         argsLabel: "Arguments",
         nameRequired: "Name is required",
         commandRequired: "Command is required",
-        argsHint: "Space-separated arguments passed to the command",
+        argsHint:
+          "Space-separated arguments passed to the command. Quote an argument that contains spaces.",
         saving: "Saving...",
         remove: "Remove",
         removeConfirmTitle: "Remove profile?",

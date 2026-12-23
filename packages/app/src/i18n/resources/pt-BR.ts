@@ -3703,7 +3703,8 @@ export const ptBR: TranslationResources = {
         argsLabel: "Argumentos",
         nameRequired: "O nome é obrigatório",
         commandRequired: "O comando é obrigatório",
-        argsHint: "Argumentos separados por espaço passados para o comando",
+        argsHint:
+          "Argumentos separados por espaço passados para o comando. Coloque entre aspas um argumento com espaços.",
         saving: "Salvando...",
         remove: "Remover",
         removeConfirmTitle: "Remover perfil?",
