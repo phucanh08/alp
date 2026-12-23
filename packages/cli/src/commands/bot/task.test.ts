@@ -14,6 +14,11 @@ const client = vi.hoisted(() => ({
   close: vi.fn(async () => {}),
 }));
 vi.mock("../../utils/client.js", () => ({ connectToDaemon: vi.fn(async () => client) }));
+const confirm = vi.hoisted(() => ({ ask: vi.fn(), interactive: vi.fn(() => false) }));
+vi.mock("./confirm.js", () => ({
+  confirmAnswer: confirm.ask,
+  isInteractive: confirm.interactive,
+}));
 
 import { createBotCommand } from "./index.js";
 import {
@@ -367,40 +372,88 @@ describe("alp bot task", () => {
   });
 
   describe("reply by the user", () => {
-    it("shows the question it answers and sends its id with the answer", async () => {
-      const write = vi.spyOn(process.stderr, "write").mockImplementation(keepQuiet);
-      client.listBotTasks.mockResolvedValue({
-        tasks: [
-          task({ status: "waiting_user", question: "Deploy to production?", questionId: "q-7" }),
-        ],
-        queues: [],
+    const waiting = (overrides: Record<string, unknown> = {}) =>
+      task({
+        status: "waiting_user",
+        question: "Deploy to production?",
+        questionId: "q7abcdef-1111",
+        ...overrides,
       });
+    const terminal = (isTty: boolean) => confirm.interactive.mockReturnValue(isTty);
+    beforeEach(() => confirm.interactive.mockReturnValue(false));
+    afterEach(() => vi.restoreAllMocks());
+
+    it("shows a short code of the question in ls", async () => {
+      client.listBotTasks.mockResolvedValue({ tasks: [waiting()], queues: [] });
+      const result = await runTaskListCommand(options, command);
+      expect(result.data[0]).toMatchObject({ question: "q7abcd" });
+    });
+
+    it("answers the question whose code the user names, and sends its id", async () => {
+      const write = vi.spyOn(process.stderr, "write").mockImplementation(keepQuiet);
+      client.listBotTasks.mockResolvedValue({ tasks: [waiting()], queues: [] });
       client.replyBotTask.mockResolvedValue(task({ status: "queued" }));
-      await runTaskReplyCommand("3", ["yes"], options, command);
+      await runTaskReplyCommand("3", ["yes"], { ...options, question: "q7abcd" }, command);
       expect(writtenText(write.mock.calls)).toContain(
         "Answering #3 (default): Deploy to production?",
       );
       expect(client.replyBotTask).toHaveBeenCalledWith(
-        expect.objectContaining({ id: "task-id-1", questionId: "q-7", text: "yes" }),
+        expect.objectContaining({ id: "task-id-1", questionId: "q7abcdef-1111", text: "yes" }),
       );
-      write.mockRestore();
+      expect(confirm.ask).not.toHaveBeenCalled();
+    });
+
+    it("refuses a code that is not the question that waits now, and saves nothing", async () => {
+      client.listBotTasks.mockResolvedValue({ tasks: [waiting()], queues: [] });
+      await expect(
+        runTaskReplyCommand("3", ["yes"], { ...options, question: "zzzzzz" }, command),
+      ).rejects.toMatchObject({ code: "BOT_TASK_QUESTION_CHANGED" });
+      expect(client.replyBotTask).not.toHaveBeenCalled();
+    });
+
+    it("refuses with no code when there is no terminal to ask in, and says how to give it", async () => {
+      terminal(false);
+      client.listBotTasks.mockResolvedValue({ tasks: [waiting()], queues: [] });
+      await expect(runTaskReplyCommand("3", ["yes"], options, command)).rejects.toMatchObject({
+        code: "BOT_TASK_QUESTION_REQUIRED",
+        message: expect.stringContaining("--question"),
+      });
+      expect(client.replyBotTask).not.toHaveBeenCalled();
+    });
+
+    it("in a terminal asks to confirm the question, and sends the answer only on yes", async () => {
+      terminal(true);
+      vi.spyOn(process.stderr, "write").mockImplementation(keepQuiet);
+      client.listBotTasks.mockResolvedValue({ tasks: [waiting()], queues: [] });
+      client.replyBotTask.mockResolvedValue(task({ status: "queued" }));
+      confirm.ask.mockResolvedValueOnce(false);
+      await expect(runTaskReplyCommand("3", ["yes"], options, command)).rejects.toMatchObject({
+        code: "BOT_TASK_REPLY_DECLINED",
+      });
+      expect(client.replyBotTask).not.toHaveBeenCalled();
+      expect(confirm.ask).toHaveBeenCalledWith(expect.stringContaining("Deploy to production?"));
+      confirm.ask.mockResolvedValueOnce(true);
+      await runTaskReplyCommand("3", ["yes"], options, command);
+      expect(client.replyBotTask).toHaveBeenCalledWith(
+        expect.objectContaining({ questionId: "q7abcdef-1111" }),
+      );
     });
 
     it("tells the user when the Bot asked something else in the meantime, and saves nothing", async () => {
-      client.listBotTasks.mockResolvedValue({
-        tasks: [task({ status: "waiting_user", question: "old", questionId: "q-1" })],
-        queues: [],
-      });
+      client.listBotTasks.mockResolvedValue({ tasks: [waiting()], queues: [] });
       client.replyBotTask.mockRejectedValue(
         new Error("The task asks something else now. Read the new question first."),
       );
-      await expect(runTaskReplyCommand("3", ["yes"], options, command)).rejects.toMatchObject({
+      await expect(
+        runTaskReplyCommand("3", ["yes"], { ...options, question: "q7abcd" }, command),
+      ).rejects.toMatchObject({
         code: "BOT_TASK_REQUEST_FAILED",
         message: expect.stringContaining("asks something else now"),
       });
     });
 
     it("sends no question id to a daemon that does not name questions", async () => {
+      terminal(false);
       client.listBotTasks.mockResolvedValue({
         tasks: [task({ status: "waiting_user", question: "q" })],
         queues: [],

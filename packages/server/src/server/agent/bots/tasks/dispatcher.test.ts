@@ -364,6 +364,22 @@ describe("BotTaskDispatcher", () => {
       expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1", "bot-task:t2:1"]);
     });
 
+    it("fails the task with the error of the turn that handled a worker's message, instead of parking it as no_report", async () => {
+      await add("one");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      d.turnStarted("agent-1"); // the task's turn
+      await endTurn("agent-1", { kind: "completed" }); // it handed the work to a worker
+      d.turnStarted("agent-1"); // the worker's notice resumes it
+      await endTurn("agent-1", { kind: "failed", error: "provider exploded" });
+      await h.advance(3000, d);
+      expect(h.ids()).toEqual(["bot-task:t1:1", "bot-task-nudge:t1:1"]);
+      await d.delivered("agent-1", "bot-task-nudge:t1:1");
+      await endTurn("agent-1", { kind: "completed" });
+      await h.advance(3000, d);
+      expect(await only("one")).toMatchObject({ status: "failed", error: "provider exploded" });
+    });
+
     it("does not remind a Bot that reports in time", async () => {
       const one = await add("one");
       await d.reconcile();

@@ -57,6 +57,12 @@ const StoredBotTaskSchema = BotTaskSchema.extend({
    * yes to was the old text. The record keeps both, the message to the Bot carries neither.
    */
   questionStale: z.boolean().optional(),
+  /**
+   * The user ran the task again with this many replies on record: the ones before this index were
+   * given in an earlier run. They are shown to the Bot as reference, never as an answer to what it
+   * is asked now. The daemon handing the task over again does not move it.
+   */
+  rerunFrom: z.number().int().optional(),
   /** The `clientTaskId` the task was made with: a create sent again with it finds this task. */
   clientTaskId: z.string().optional(),
 });
@@ -136,6 +142,7 @@ export function toBotTask(task: StoredBotTask): BotTask {
     earlierResults: _earlierResults,
     finishedAt: _finishedAt,
     questionStale: _questionStale,
+    rerunFrom: _rerunFrom,
     ...wire
   } = task;
   return wire;
@@ -446,6 +453,14 @@ export class BotTaskStore {
         task.repliesAtQuestion = task.replies.length;
         task.questionStale = true;
       }
+      if (changed && task.status === "waiting_user") {
+        // The question was asked about the old text. It is void: the task runs again, first, and
+        // the Bot asks again if it needs to. An answer sent for the old question is refused.
+        task.status = "queued";
+        task.questionId = null;
+        task.waitingReason = null;
+        moveToHeadOfQueue(file, task);
+      }
       task.updatedAt = this.now();
       return toBotTask(task);
     });
@@ -506,6 +521,7 @@ export class BotTaskStore {
       task.error = null;
       task.waitingReason = null;
       task.run = null;
+      task.rerunFrom = task.replies.length;
       task.updatedAt = this.now();
       file.tasks.splice(file.tasks.indexOf(task), 1);
       file.tasks.push(task);
@@ -529,14 +545,16 @@ export class BotTaskStore {
     return this.mutate((file) => {
       const task = find(file, id);
       if (task.replies.some((existing) => existing.id === replyId)) return toBotTask(task);
-      if (task.status !== "waiting_user") {
-        throw new BotTaskError("The task is not waiting for an answer");
-      }
+      // An answer to a question that is gone (replaced, or voided by an edit) is refused as that,
+      // whatever the task does now.
       if (questionId !== undefined && questionId !== (task.questionId ?? null)) {
         throw new BotTaskError(
           "The task asks something else now. Read the new question first.",
           BOT_TASK_QUESTION_CHANGED,
         );
+      }
+      if (task.status !== "waiting_user") {
+        throw new BotTaskError("The task is not waiting for an answer");
       }
       const now = this.now();
       task.replies.push({ id: replyId, text: answer, at: now });
@@ -711,12 +729,12 @@ export class BotTaskStore {
       if (from && from.attempt === undefined) {
         // A report that does not say which attempt it is for could belong to one that is over.
         throw new BotTaskError(
-          `Say which attempt you are reporting for: pass attempt ${task.attempts} (the number in the task message).`,
+          `Say which attempt you are reporting for. Task #${task.number} is on attempt ${task.attempts}: pass attempt ${task.attempts}, the number in the latest task message about this task.`,
         );
       }
       if (from?.attempt !== undefined && from.attempt !== task.attempts) {
         throw new BotTaskError(
-          `Task #${task.number} is on attempt ${task.attempts}, not ${from.attempt}. Report with attempt ${task.attempts}.`,
+          `Task #${task.number} is on attempt ${task.attempts}, not ${from.attempt}: it is currently on attempt ${task.attempts}. Use the attempt number in the latest task message about this task, and report again.`,
         );
       }
       settleRunning(task, report.status, text, this.now(), undefined, this.newId());

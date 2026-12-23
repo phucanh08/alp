@@ -50,7 +50,7 @@ export class BotRegistryCorruptError extends Error {
     reason: string,
   ) {
     super(
-      `${filePath} cannot be read (${reason}). Fix or remove it; Alp will not overwrite it while it is broken.`,
+      `${filePath} cannot be read (${reason}). Fix it or restore it from a backup; Alp will not overwrite it while it is broken. Deleting it makes Alp forget every Bot except the default one, and the tasks of those Bots wait in tasks.json until the Bots are added again.`,
     );
     this.name = "BotRegistryCorruptError";
   }
@@ -130,6 +130,11 @@ export class BotRegistry {
   /** Never writes. */
   list(): Promise<BotRecord[]> {
     return this.serialize(async () => (await this.readFileOrDerive()).bots);
+  }
+
+  /** The profile file exists and can be read: what it lists is the user's, not a derived default. */
+  async isSaved(): Promise<boolean> {
+    return this.serialize(async () => (await this.readFileOrDerive()).persisted);
   }
 
   async get(id: string): Promise<BotRecord | null> {

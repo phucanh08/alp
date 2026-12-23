@@ -229,6 +229,15 @@ export class BotProfileService {
     return Promise.all(records.map((record) => this.toProfile(record)));
   }
 
+  /** Whether the profile file exists and can be read. A missing or broken one says nothing about which Bots were removed. */
+  async profilesSaved(): Promise<boolean> {
+    try {
+      return await this.options.registry.isSaved();
+    } catch {
+      return false;
+    }
+  }
+
   async has(id: string): Promise<boolean> {
     return (await this.options.registry.get(id)) !== null;
   }

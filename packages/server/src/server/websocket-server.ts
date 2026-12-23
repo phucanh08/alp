@@ -1201,6 +1201,7 @@ export class VoiceAssistantWebSocketServer {
       messages: () => this.agentMessages,
       receipts: () => this.messageReceipts,
       hasBot: (botId) => this.botProfileService.has(botId),
+      profilesSaved: () => this.botProfileService.profilesSaved(),
       openAgent: (botId) => botAgentOpener.open(botId),
       onOpenConditionsChange: (listener) => {
         this.providerSnapshotManager.on("change", listener);

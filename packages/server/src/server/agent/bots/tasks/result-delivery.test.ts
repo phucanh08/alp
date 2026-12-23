@@ -178,6 +178,35 @@ describe("BotTaskResultNotifier", () => {
     expect(await settled(id)).toBe("delivered");
   });
 
+  it("tries again when marking a delivered result fails, instead of forgetting it was sent", async () => {
+    await give("a");
+    const id = await finish("default", { status: "done", text: "ok" });
+    await notifier.reconcile();
+    expect(sent).toHaveLength(1);
+    const real = store.settleResult.bind(store);
+    let failures = 1;
+    store.settleResult = async (...args) => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error("disk full");
+      }
+      return real(...args);
+    };
+    timers = [];
+    await expect(notifier.delivered("main", `bot-task-result:${id}:1`)).rejects.toThrow(
+      "disk full",
+    );
+    expect(await settled(id)).toBe("pending");
+    // A retry is booked, and the next pass looks at the result again (the queue's receipt says
+    // it was delivered, so nothing is sent twice).
+    expect(timers.length).toBeGreaterThan(0);
+    alreadyDelivered.add(`bot-task-result:${id}:1`);
+    for (const timer of timers.splice(0)) timer();
+    await notifier.reconcile();
+    expect(await settled(id)).toBe("delivered");
+    expect(sent).toHaveLength(1);
+  });
+
   it("does not remember results that are settled", async () => {
     for (let i = 0; i < 30; i += 1) {
       await give(`t${i}`);

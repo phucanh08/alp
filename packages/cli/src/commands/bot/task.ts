@@ -16,6 +16,7 @@ import type {
 } from "../../output/index.js";
 import { withOutput } from "../../output/index.js";
 import { addJsonAndDaemonHostOptions } from "../../utils/command-options.js";
+import { confirmAnswer, isInteractive } from "./confirm.js";
 
 interface TaskRow {
   id: string;
@@ -26,6 +27,8 @@ interface TaskRow {
   note: string;
   tries: string;
   by: string;
+  /** A short code of the question a waiting task asks; `reply --question` takes it. */
+  question: string;
 }
 
 const taskSchema: OutputSchema<TaskRow> = {
@@ -34,6 +37,7 @@ const taskSchema: OutputSchema<TaskRow> = {
     { header: "#", field: "number", width: 5 },
     { header: "BOT", field: "bot", width: 14 },
     { header: "STATUS", field: "status", width: 13 },
+    { header: "Q", field: "question", width: 7 },
     { header: "TITLE", field: "title", width: 34 },
     { header: "NOTE", field: "note", width: 40 },
     { header: "TRIES", field: "tries", width: 6 },
@@ -72,6 +76,15 @@ function noteOf(task: BotTask): string {
   }
 }
 
+const QUESTION_CODE_LENGTH = 6;
+
+/** The first characters of the id of the question a task waits on: what `reply --question` takes. */
+function questionCodeOf(task: BotTask): string {
+  return task.status === "waiting_user" && task.questionId
+    ? task.questionId.slice(0, QUESTION_CODE_LENGTH)
+    : "";
+}
+
 function toRow(task: BotTask): TaskRow {
   return {
     id: task.id,
@@ -81,6 +94,7 @@ function toRow(task: BotTask): TaskRow {
     title: task.title,
     note: noteOf(task),
     tries: String(task.attempts),
+    question: questionCodeOf(task),
     by: task.createdBy.kind === "user" ? "user" : `agent ${task.createdBy.agentId}`,
   };
 }
@@ -334,6 +348,46 @@ export const runTaskCancelCommand = simpleCommand("cancelBotTask");
 export const runTaskFirstCommand = simpleCommand("moveBotTaskFirst");
 export const runTaskRetryCommand = simpleCommand("requeueBotTask");
 
+/**
+ * Which question the user's answer is for. The newest one is never taken on trust: the user names
+ * it (`--question <code>` from `ls`), or confirms the question that is shown. Without a terminal
+ * and without the code nothing is sent. A daemon that does not name questions has nothing to name.
+ */
+async function questionToAnswer(
+  task: BotTask | undefined,
+  options: CommandOptions,
+): Promise<string | undefined> {
+  if (task?.status !== "waiting_user" || !task.questionId) return undefined;
+  const asked = task.waitingReason
+    ? `parked: ${describeReason(task.waitingReason)}`
+    : (task.question ?? "");
+  const code = typeof options.question === "string" ? options.question.trim() : "";
+  if (code.length > 0) {
+    if (!task.questionId.startsWith(code)) {
+      throw {
+        code: "BOT_TASK_QUESTION_CHANGED",
+        message: `Task #${task.number} no longer asks question ${code}. It asks (code ${questionCodeOf(task)}): ${asked}\nRun \`alp bot task ls\` and answer again with the new code.`,
+      } satisfies CommandError;
+    }
+    process.stderr.write(`Answering #${task.number} (${task.botId}): ${asked}\n`);
+    return task.questionId;
+  }
+  if (!isInteractive()) {
+    throw {
+      code: "BOT_TASK_QUESTION_REQUIRED",
+      message: `Task #${task.number} waits for an answer to: ${asked}\nSay which question you answer: add --question ${questionCodeOf(task)} (the code in the Q column of \`alp bot task ls\`). The newest question is not assumed, because the Bot may have asked another one since you read the list.`,
+    } satisfies CommandError;
+  }
+  const shown = `Answering #${task.number} (${task.botId}): ${asked}\nIs this the question you are answering?`;
+  if (!(await confirmAnswer(shown))) {
+    throw {
+      code: "BOT_TASK_REPLY_DECLINED",
+      message: "Nothing was sent.",
+    } satisfies CommandError;
+  }
+  return task.questionId;
+}
+
 export async function runTaskReplyCommand(
   ref: string,
   text: string[],
@@ -345,15 +399,7 @@ export async function runTaskReplyCommand(
     // The answer to a waiting task is the user's own; no agent gives it, a Main included.
     if ((await callerAgentOf(client)) !== undefined) refusedForAgent("answer a waiting task");
     const target = await findTask(client, ref, botOf(options));
-    // Say which question this answers, and send its id along: a question the Bot asked after you
-    // read this one is refused instead of getting your answer.
-    if (target.task?.status === "waiting_user") {
-      const asked = target.task.waitingReason
-        ? `parked: ${describeReason(target.task.waitingReason)}`
-        : (target.task.question ?? "");
-      process.stderr.write(`Answering #${target.task.number} (${target.task.botId}): ${asked}\n`);
-    }
-    const questionId = target.task?.questionId ?? undefined;
+    const questionId = await questionToAnswer(target.task ?? undefined, options);
     const task = await asCommandError(() =>
       client.replyBotTask({
         id: target.id,
@@ -428,6 +474,10 @@ export function createBotTaskCommand(): Command {
       .argument("<task>", "Task number or id")
       .argument("<text...>", "Your answer")
       .option(...botOption)
+      .option(
+        "--question <code>",
+        "The question you answer: the code in the Q column of `ls`. Without it you are asked to confirm the question",
+      )
       .option("--reply-id <id>", "Your own id for this answer; the same id is saved once"),
   ).action(withOutput(runTaskReplyCommand));
   return task;

@@ -213,6 +213,118 @@ describe("BotTaskStore", () => {
     });
   });
 
+  describe("editing a task that waits for an answer", () => {
+    const waiting = async (s: BotTaskStore) => {
+      const one = await add(s, "Deploy staging");
+      await s.claimNext("default", "agent-1");
+      const asked = await s.report("default", one.id, {
+        status: "waiting_user",
+        text: "Deploy now?",
+      });
+      return { id: one.id, questionId: asked.questionId! };
+    };
+
+    it("puts the task first in the queue, with no question left to answer", async () => {
+      const s = store();
+      const { id } = await waiting(s);
+      await add(s, "other");
+      const edited = await s.edit(id, { title: "Deploy production" });
+      expect(edited).toMatchObject({ status: "queued" });
+      expect(edited.questionId).toBeNull();
+      expect((await s.list("default")).map(titleOf)).toEqual(["Deploy production", "other"]);
+      const text = buildTaskMessage((await s.claimNext("default", "agent-1"))!);
+      expect(text).toContain("Title: Deploy production");
+      expect(text).not.toContain("Deploy now?");
+      expect(text).not.toContain("You stopped on this task before");
+    });
+
+    it("refuses an answer from a device that has not seen the edit, and saves nothing", async () => {
+      const s = store();
+      const { id, questionId } = await waiting(s);
+      await s.edit(id, { description: "to production" });
+      const refused = await s.reply(id, "r1", "yes", questionId).catch(asError);
+      expect(refused).toMatchObject({ code: "question_changed" });
+      expect((await s.get(id))?.replies).toEqual([]);
+      // The task still runs on the new text and asks again.
+      await s.claimNext("default", "agent-1");
+      const again = await s.report("default", id, { status: "waiting_user", text: "Sure?" });
+      expect((await s.reply(id, "r2", "yes", again.questionId!)).replies).toHaveLength(1);
+    });
+
+    it("keeps a task whose text did not change waiting", async () => {
+      const s = store();
+      const { id } = await waiting(s);
+      const same = await s.edit(id, { title: "Deploy staging" });
+      expect(same.status).toBe("waiting_user");
+    });
+  });
+
+  describe("running a finished task again", () => {
+    const answered = async (s: BotTaskStore) => {
+      const one = await add(s, "Deploy staging");
+      await s.claimNext("default", "agent-1");
+      const asked = await s.report("default", one.id, {
+        status: "waiting_user",
+        text: "Deploy to 10.0.0.5?",
+      });
+      await s.reply(one.id, "r1", "yes", asked.questionId!);
+      await s.claimNext("default", "agent-1");
+      return one.id;
+    };
+
+    it.each(["done", "failed", "cancelled"] as const)(
+      "does not offer the answer as consent for the new run (%s)",
+      async (end) => {
+        const s = store();
+        const id = await answered(s);
+        if (end === "cancelled") await s.cancel(id);
+        else await s.report("default", id, { status: end, text: "x" });
+        await s.requeue(id);
+        const text = buildTaskMessage((await s.claimNext("default", "agent-1"))!);
+        expect(text).not.toContain("The user answered");
+        expect(text).toContain("earlier run");
+        expect(text).toContain("Deploy to 10.0.0.5?");
+        expect(text).toContain("1. yes");
+        expect(text).toMatch(/not (an )?approval for this run/i);
+        expect(text).not.toContain("You stopped on this task before and asked");
+      },
+    );
+
+    it("keeps an answer given after the new run asked again", async () => {
+      const s = store();
+      const id = await answered(s);
+      await s.report("default", id, { status: "done", text: "x" });
+      await s.requeue(id);
+      await s.claimNext("default", "agent-1");
+      const asked = await s.report("default", id, { status: "waiting_user", text: "Again?" });
+      await s.reply(id, "r2", "yes, again", asked.questionId!);
+      const text = buildTaskMessage((await s.claimNext("default", "agent-1"))!);
+      expect(text).toContain("The user answered (oldest first):\n1. yes, again");
+      expect(text).not.toContain("earlier run");
+    });
+
+    it("keeps the answer valid when the daemon, not the user, hands the task over again", async () => {
+      const s = store();
+      const id = await answered(s);
+      const [running] = await s.running();
+      await s.release(id, { attempts: running!.attempts });
+      const text = buildTaskMessage((await s.claimNext("default", "agent-1"))!);
+      expect(text).toContain("The user answered (oldest first):\n1. yes");
+      expect(text).not.toContain("earlier run");
+    });
+
+    it("drops the old answers when the text was edited before the new run", async () => {
+      const s = store();
+      const id = await answered(s);
+      await s.report("default", id, { status: "failed", text: "x" });
+      await s.edit(id, { title: "Deploy production" });
+      await s.requeue(id);
+      const text = buildTaskMessage((await s.claimNext("default", "agent-1"))!);
+      expect(text).not.toContain("10.0.0.5");
+      expect(text).not.toContain("1. yes");
+    });
+  });
+
   describe("waiting for the user", () => {
     it("frees the Bot for the next task, and an answer puts the task first", async () => {
       const s = store();
@@ -437,7 +549,7 @@ describe("BotTaskStore", () => {
       await s.claimNext("default", "agent-1");
       await expect(
         s.report("default", one.id, { status: "done", text: "ok" }, { agentId: "agent-1" }),
-      ).rejects.toThrow(/pass attempt 1/);
+      ).rejects.toThrow(/pass attempt 1.*latest (task )?message/s);
       await expect(
         s.report(
           "default",
@@ -445,7 +557,7 @@ describe("BotTaskStore", () => {
           { status: "done", text: "ok" },
           { agentId: "agent-1", attempt: 0 },
         ),
-      ).rejects.toThrow(/Report with attempt 1/);
+      ).rejects.toThrow(/currently on attempt 1.*latest (task )?message/s);
       expect((await s.get(one.id))?.status).toBe("running");
       await s.report(
         "default",
@@ -477,8 +589,11 @@ describe("BotTaskStore", () => {
       await s.claimNext("default", "a");
       await expect(s.edit(one.id, { title: "x" })).rejects.toThrow(/working on this task/);
       await s.report("default", one.id, { status: "waiting_user", text: "q" });
-      expect((await s.edit(one.id, { description: "more" })).description).toBe("more");
-      await s.reply(one.id, "r", "a");
+      const edited = await s.edit(one.id, { description: "more" });
+      expect(edited).toMatchObject({ description: "more", status: "queued" });
+      await s.claimNext("default", "a");
+      const again = await s.report("default", one.id, { status: "waiting_user", text: "q2" });
+      await s.reply(one.id, "r", "a", again.questionId!);
       await s.claimNext("default", "a");
       await s.report("default", one.id, { status: "done" });
       await expect(s.edit(one.id, { title: "x" })).rejects.toThrow(/finished/);

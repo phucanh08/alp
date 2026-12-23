@@ -98,8 +98,17 @@ export class BotTaskResultNotifier {
   async delivered(_agentId: string, messageId: string): Promise<void> {
     const parsed = parseResultMessageId(messageId);
     if (!parsed) return;
-    await this.options.store.settleResult(parsed.taskId, parsed.attempt, "delivered");
-    this.sent.delete(`${parsed.taskId}:${parsed.attempt}`);
+    const key = `${parsed.taskId}:${parsed.attempt}`;
+    try {
+      await this.options.store.settleResult(parsed.taskId, parsed.attempt, "delivered");
+    } catch (error) {
+      // The store does not have it: forget that it was sent, so the next pass looks again (the
+      // queue's receipt keeps a second send from being a second message), and book that pass.
+      this.sent.delete(key);
+      this.wakeIn(`retry:${key}`, this.options.retryMs ?? DEFAULT_RETRY_MS);
+      throw error;
+    }
+    this.sent.delete(key);
   }
 
   /** One pass over every result still pending. Passes never overlap. */

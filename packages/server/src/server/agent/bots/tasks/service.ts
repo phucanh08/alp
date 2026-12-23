@@ -18,6 +18,11 @@ export interface BotTaskServiceDependencies {
   };
   /** Whether a Bot with this id exists. */
   hasBot: (botId: string) => Promise<boolean>;
+  /**
+   * The Bot profile file exists and can be read. Without it (deleted, or never written) the
+   * registry lists only the default Bot, which says nothing about the others being removed.
+   */
+  profilesSaved: () => Promise<boolean>;
   logger: Logger;
 }
 
@@ -121,13 +126,17 @@ export class BotTaskService {
     // sent (or is about to send) is then known only from what the store held at the cancel.
     const raced = previous.status === "running" && before?.status !== "running";
     const sent = raced ? previous : before;
+    let takenBack = false;
     if (sent?.status === "running" && sent.run && !sent.run.delivered) {
       const messageId = sent.run.nudged ? nudgeMessageId(sent) : taskMessageId(sent);
-      await this.deps.runtime.withdraw(sent.run.agentId, messageId).catch((error: unknown) => {
-        this.deps.logger.warn({ err: error, taskId: id }, "Could not take back a cancelled task");
-      });
+      takenBack =
+        (await this.deps.runtime.withdraw(sent.run.agentId, messageId).catch((error: unknown) => {
+          this.deps.logger.warn({ err: error, taskId: id }, "Could not take back a cancelled task");
+          return false;
+        })) === true;
     }
-    if (raced) {
+    // A message that was taken back never reached the Bot: it has nothing to be told to stop.
+    if (raced && !takenBack) {
       await this.deps.dispatcher.stopWork(previous, by).catch((error: unknown) => {
         this.deps.logger.warn({ err: error, taskId: id }, "Could not stop a cancelled task's work");
       });
@@ -169,11 +178,27 @@ export class BotTaskService {
    * At startup: the tasks of a Bot whose profile is gone (the daemon stopped in the middle of
    * removing it, or a write failed) end as if the Bot had just been removed, and the Main that gave
    * them is told. A registry that cannot be read says nothing about any Bot, so then nothing is
-   * touched.
+   * touched, and neither is the work of a Bot when the profile file is missing: that is a deleted
+   * file as much as a removed Bot, so the daemon only says so in its log.
    */
   async cancelTasksOfRemovedBots(): Promise<string[]> {
     const removed: string[] = [];
-    for (const botId of await this.deps.store.botsWithUnfinishedTasks()) {
+    const botIds = await this.deps.store.botsWithUnfinishedTasks();
+    if (botIds.length === 0) return removed;
+    if (!(await this.deps.profilesSaved().catch(() => false))) {
+      const unknown: string[] = [];
+      for (const botId of botIds) {
+        if (!(await this.deps.hasBot(botId).catch(() => true))) unknown.push(botId);
+      }
+      if (unknown.length > 0) {
+        this.deps.logger.warn(
+          { botIds: unknown },
+          "Bot tasks wait for Bots that have no profile, and the profile file is missing or unreadable; nothing was cancelled",
+        );
+      }
+      return removed;
+    }
+    for (const botId of botIds) {
       let exists: boolean;
       try {
         exists = await this.deps.hasBot(botId);
