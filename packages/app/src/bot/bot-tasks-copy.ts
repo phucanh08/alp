@@ -108,8 +108,11 @@ export interface BotTasksCopy {
     /** The line under a task's title: the Bot, the number, the state. */
     rowMeta: (botName: string, number: number, status: string) => string;
     pillLabel: (text: string) => string;
-    /** The Bot is on another host than this Main: say where, and do not open it. */
-    otherHost: (botName: string, hostLabel: string) => string;
+    /**
+     * The task's Bot is on this Main's host, and the app shows the Bots of another one. It does not
+     * name the Bot: the app holds only the names of the host it shows.
+     */
+    otherHost: (taskHost: string, shownHost: string) => string;
   };
   /** Read out with the number on a Bot's sidebar row. */
   sidebarNeedsUser: (count: number) => string;
@@ -237,8 +240,8 @@ export const botTasksEn: BotTasksCopy = {
     given: (count) => (count === 1 ? "1 task given" : `${count} tasks given`),
     rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
     pillLabel: (text) => `Tasks given to Bots: ${text}`,
-    otherHost: (botName, hostLabel) =>
-      `${botName} is on ${hostLabel}. Open ${hostLabel} and find the Bot in the sidebar.`,
+    otherHost: (taskHost, shownHost) =>
+      `This task's Bot is on ${taskHost}, and this app shows the Bots of ${shownHost}. Open Alp on ${taskHost} to answer it.`,
   },
   sidebarNeedsUser: (count) => `${count} tasks need you`,
 };
@@ -365,8 +368,8 @@ export const botTasksVi: BotTasksCopy = {
     given: (count) => `${count} việc đã giao`,
     rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
     pillLabel: (text) => `Việc đã giao cho Bot: ${text}`,
-    otherHost: (botName, hostLabel) =>
-      `${botName} nằm ở máy ${hostLabel}. Mở máy ${hostLabel} rồi vào Bot ở thanh bên.`,
+    otherHost: (taskHost, shownHost) =>
+      `Bot của việc này ở máy ${taskHost}, còn app đang hiện bot của máy ${shownHost}. Mở Alp trên máy ${taskHost} để trả lời.`,
   },
   sidebarNeedsUser: (count) => `${count} việc cần anh`,
 };

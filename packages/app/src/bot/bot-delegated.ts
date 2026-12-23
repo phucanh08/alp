@@ -147,8 +147,9 @@ export function delegatedStatusLabel(
 }
 
 /**
- * The host a task's Bot is on when that is not the host of the Main that gave it, else null. The
- * Bot screen opens the Bot of its own host, so a tap from a Main on another host must not go there.
+ * The host whose Bots the app shows when that is not the host of this Main, else null. A Main and
+ * its Bot share a host, and the Bot screen opens a Bot of the host it shows, so a tap must not go
+ * there.
  * Unknown (no Bot host yet) is not a mismatch: the Bot screen shows its offline state, which sends
  * nothing.
  */

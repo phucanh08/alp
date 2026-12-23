@@ -56,7 +56,7 @@ export function DelegatedTasksTrack({
     [agentId, awaiting, now, supported, tasks],
   );
   const summary = useMemo(() => summarizeDelegated(rows, awaiting), [awaiting, rows]);
-  const otherHostLabel = useOtherBotHostLabel(serverId);
+  const otherHost = useOtherBotHost(serverId);
   const segments = useMemo(
     () =>
       delegatedPillSegments(summary, (botId) => names(botId).label, copy.delegated).map(
@@ -80,7 +80,7 @@ export function DelegatedTasksTrack({
           task={task}
           presentation={names(task.botId)}
           awaiting={awaiting}
-          otherHostLabel={otherHostLabel}
+          otherHost={otherHost}
         />
       ))}
     </ComposerTrackPill>
@@ -92,38 +92,29 @@ function DelegatedTaskRow({
   task,
   presentation,
   awaiting,
-  otherHostLabel,
+  otherHost,
 }: {
   serverId: string;
   task: BotTask;
   presentation: BotPresentation;
   awaiting: ReadonlySet<string>;
   /** The host the Bot screen would open, when it is not this Main's host. */
-  otherHostLabel: string | null;
+  otherHost: OtherBotHost | null;
 }): ReactElement {
   const copy = useBotCopy().tasks;
   const toast = useToast();
   const open = useCallback(() => {
     // The Bot screen opens the Bot of its own host: from another host's Main, a tap must not land
     // there, where an answer would go to a different Bot.
-    if (otherHostLabel !== null) {
-      toast.show(copy.delegated.otherHost(presentation.label, otherHostLabel));
+    if (otherHost !== null) {
+      toast.show(copy.delegated.otherHost(otherHost.taskHost, otherHost.shownHost));
       return;
     }
     if (task.status === "waiting_user") {
       useBotReplyIntentStore.getState().request({ serverId, botId: task.botId, taskId: task.id });
     }
     router.push(buildBotRoute(task.botId));
-  }, [
-    copy.delegated,
-    otherHostLabel,
-    presentation.label,
-    serverId,
-    task.botId,
-    task.id,
-    task.status,
-    toast,
-  ]);
+  }, [copy.delegated, otherHost, serverId, task.botId, task.id, task.status, toast]);
   // A task at a permission box has no text answer: the tap opens the chat, which holds the box.
   const waiting = delegatedStatus(task, awaiting) === "waiting_user";
   const meta = copy.delegated.rowMeta(
@@ -148,13 +139,20 @@ function DelegatedTaskRow({
   );
 }
 
-/** The label of the host the Bot screen opens, when it is another host than this Main's. */
-function useOtherBotHostLabel(serverId: string): string | null {
+/** Labels for a task whose Bot is on this Main's host while the app shows another host's Bots. */
+interface OtherBotHost {
+  taskHost: string;
+  shownHost: string;
+}
+
+/** Null when the Bot screen opens the Bots of this Main's host. */
+function useOtherBotHost(serverId: string): OtherBotHost | null {
   const botHostId = useBotListHostId();
   const hosts = useHosts();
   const other = mismatchedBotHost(botHostId, serverId);
   if (other === null) return null;
-  return hosts.find((host) => host.serverId === other)?.label ?? other;
+  const labelOf = (id: string) => hosts.find((host) => host.serverId === id)?.label ?? id;
+  return { taskHost: labelOf(serverId), shownHost: labelOf(other) };
 }
 
 /** Name and icon of a Bot: the first Bot from this app's profile, the others from the host's list. */

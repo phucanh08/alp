@@ -639,7 +639,9 @@ test.describe("The Main's list when the Bot is on another host", () => {
         .locator('[data-testid^="delegated-task-"]')
         .first()
         .click();
-      await expect(page.getByText(/nằm ở máy .* Mở máy .* rồi vào Bot/)).toBeVisible({
+      await expect(
+        page.getByText(/Bot của việc này ở máy Máy phụ, còn app .* Mở Alp trên máy Máy phụ/),
+      ).toBeVisible({
         timeout: 10_000,
       });
       await shot(page, "vi-other-host-toast");
