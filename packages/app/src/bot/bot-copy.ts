@@ -280,17 +280,17 @@ const vi: BotCopy = {
     specialty
       ? `Em là ${name}, phụ trách ${specialty}. Anh nhắn việc ở đây.`
       : `Em là ${name}. Anh nhắn việc ở đây.`,
-  botLoadFailed: "Không tải được bot này từ máy chủ.",
+  botLoadFailed: "Không tải được Bot này từ máy chủ.",
   manage: {
     edit: "Sửa",
-    addRowLabel: "Thêm bot chuyên trách",
-    add: "Thêm bot",
-    createTitle: "Thêm bot",
+    addRowLabel: "Thêm Bot chuyên trách",
+    add: "Thêm Bot",
+    createTitle: "Thêm Bot",
     editTitle: (name) => `Sửa ${name}`,
     newNamePlaceholder: "Ví dụ DevOps",
     specialtyLabel: "Chuyên môn",
     specialtyPlaceholder: "Bot phụ trách việc gì, ví dụ deploy, CI, server và tên miền",
-    specialtyHint: "Main đọc phần này để biết khi nào giao việc cho bot.",
+    specialtyHint: "Main đọc phần này để biết khi nào giao việc cho Bot.",
     specialtyTooLong: (max) => `Tối đa ${max} ký tự thôi anh.`,
     projectsLabel: "Dự án phụ trách",
     projectsSummary: (count) => (count === 0 ? "Chưa có" : `${count} dự án`),
@@ -302,12 +302,12 @@ const vi: BotCopy = {
     save: "Lưu",
     saving: "Đang lưu…",
     cancel: "Huỷ",
-    remove: "Xoá bot",
+    remove: "Xoá Bot",
     removeTitle: (name) => `Xoá ${name}?`,
     removeMessage: (name, directory) =>
-      `${name} sẽ biến mất khỏi thanh bên và các cuộc trò chuyện đang mở được lưu trữ. Bộ nhớ và thư mục của bot vẫn còn trên máy, ở ${directory}.`,
+      `${name} sẽ biến mất khỏi thanh bên và các cuộc trò chuyện đang mở được lưu trữ. Bộ nhớ và thư mục của Bot vẫn còn trên máy, ở ${directory}.`,
     removeConfirm: "Xoá",
-    removeFailed: (message) => `Không xoá được bot: ${message}`,
+    removeFailed: (message) => `Không xoá được Bot: ${message}`,
     saveFailed: (message) => `Không lưu được: ${message}`,
   },
   needsYou: {
@@ -336,7 +336,7 @@ const vi: BotCopy = {
   autonomy: {
     title: "Tự kiểm",
     intro:
-      "Cấp quyền cho một dự án để bot tự làm các bước thường. Deploy, push, xoá và tốn tiền vẫn chờ anh duyệt.",
+      "Cấp quyền cho một dự án để Bot tự làm các bước thường. Deploy, push, xoá và tốn tiền vẫn chờ anh duyệt.",
     grant: "Cấp quyền tự kiểm",
     revoke: "Thu hồi",
     revoking: "Đang thu hồi…",

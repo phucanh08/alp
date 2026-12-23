@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   botTaskDraftChanged,
   botTaskDraftIsValid,
+  editVoidsQuestion,
   normalizeBotTaskDraft,
   validateBotTaskDraft,
 } from "./bot-task-form";
@@ -36,5 +37,14 @@ describe("normalizeBotTaskDraft and botTaskDraftChanged", () => {
     const original = { title: "A", description: "b" };
     expect(botTaskDraftChanged({ title: " A", description: "b " }, original)).toBe(false);
     expect(botTaskDraftChanged({ title: "A", description: "c" }, original)).toBe(true);
+  });
+});
+
+describe("editVoidsQuestion", () => {
+  it("is true only for a task that waits on a question: the daemon sends an edited one back to the queue", () => {
+    expect(editVoidsQuestion({ status: "waiting_user" })).toBe(true);
+    for (const status of ["queued", "failed", "cancelled"]) {
+      expect(editVoidsQuestion({ status })).toBe(false);
+    }
   });
 });

@@ -26,6 +26,34 @@ describe("resolveBotSendTarget", () => {
   });
 });
 
+describe("resolveBotSendTarget with a host that holds the Bot", () => {
+  const hosts = [
+    { serverId: "a", label: "Mac", connected: true },
+    { serverId: "b", label: "Box", connected: true },
+  ];
+
+  it("sends to the host that holds the Bot even when another connected host comes first", () => {
+    expect(resolveBotSendTarget(hosts, "b")).toEqual({ kind: "host", serverId: "b" });
+  });
+
+  it("says that host is offline rather than starting a Bot on another one", () => {
+    expect(
+      resolveBotSendTarget(
+        [
+          { ...hosts[0], connected: true },
+          { ...hosts[1], connected: false },
+        ],
+        "b",
+      ),
+    ).toEqual({ kind: "offline", label: "Box" });
+  });
+
+  it("takes the first connected host only when no host holds the Bot", () => {
+    expect(resolveBotSendTarget(hosts, null)).toEqual({ kind: "host", serverId: "a" });
+    expect(resolveBotSendTarget(hosts, "removed")).toEqual({ kind: "host", serverId: "a" });
+  });
+});
+
 describe("resolveBotLocale", () => {
   it("greets a Vietnamese system in Vietnamese", () => {
     expect(resolveBotLocale("system", ["vi-VN", "en-US"])).toBe("vi");

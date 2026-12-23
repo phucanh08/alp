@@ -38,7 +38,7 @@ import {
 } from "@/bot/bot-conversation";
 import type { BotCopy } from "@/bot/bot-copy";
 import { useBotCopy } from "@/bot/use-bot-copy";
-import { useBotHost, useBotHostSync, usePinBotHost } from "@/bot/use-bot-host-sync";
+import { useBotHostSync, usePinBotHost } from "@/bot/use-bot-host-sync";
 import type { NeedsYouRow } from "@/bot/bot-needs-you";
 import type { WorkingRow } from "@/bot/bot-working";
 import { useNeedsYouRows, useWorkingRows } from "@/bot/use-bot-rows";
@@ -419,7 +419,6 @@ function DefaultBotContent(): ReactElement {
   const name = useBotProfileStore((state) => state.name);
   const iconDecided = useBotProfileStore((state) => state.iconDecided);
   const { pending, ownerServerId: botHostId } = useBotHostSync({ explicit: true });
-  const { connected: hostConnected } = useBotHost();
   const existing = useExistingBotAgent(DEFAULT_BOT_ID, botHostId);
   const [created, setCreated] = useState<BotAgentRef | null>(null);
   const [cleared, setCleared] = useState(false);
@@ -445,13 +444,10 @@ function DefaultBotContent(): ReactElement {
     [copy, name, cleared],
   );
   const resolveTarget = useCallback(
-    (hosts: readonly BotHostAvailability[]): BotSendTarget => {
-      // The Bot lives on one host: with it down, say so rather than start another Bot elsewhere.
-      const owner = hosts.find((candidate) => candidate.serverId === botHostId);
-      if (owner && !hostConnected) return { kind: "offline", label: owner.label };
-      return resolveBotSendTarget(hosts);
-    },
-    [botHostId, hostConnected],
+    // The Bot lives on one host: with it down, say so rather than start another Bot elsewhere.
+    (hosts: readonly BotHostAvailability[]): BotSendTarget =>
+      resolveBotSendTarget(hosts, botHostId),
+    [botHostId],
   );
   const start = useCallback(
     async (client: BotAgentClient, serverId: string, text: string) => {
@@ -615,7 +611,14 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
       />
     );
   } else if (botListUnavailable(list)) {
-    body = <BotUnavailable copy={copy} failed={list.status === "failed"} onRetry={list.refresh} />;
+    body = (
+      <BotUnavailable
+        copy={copy}
+        failed={list.status === "failed"}
+        hostServerId={list.serverId}
+        onRetry={list.refresh}
+      />
+    );
   } else {
     body = <View style={styles.body} />;
   }
@@ -637,10 +640,13 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
 function BotUnavailable({
   copy,
   failed,
+  hostServerId,
   onRetry,
 }: {
   copy: BotCopy;
   failed: boolean;
+  /** The host that holds the Bot: the one to reconnect. */
+  hostServerId: string | null;
   onRetry: () => Promise<void>;
 }): ReactElement {
   const hosts = useHostAvailability();
@@ -649,8 +655,9 @@ function BotUnavailable({
   const notice = useMemo<Notice>(() => {
     if (failed) return { kind: "failed", message: copy.botLoadFailed };
     if (hosts.length === 0) return { kind: "no-host" };
-    return { kind: "offline", label: hosts[0].label };
-  }, [copy.botLoadFailed, failed, hosts]);
+    const holder = hosts.find((host) => host.serverId === hostServerId) ?? hosts[0];
+    return { kind: "offline", label: holder.label };
+  }, [copy.botLoadFailed, failed, hostServerId, hosts]);
   return (
     <View style={styles.body}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>

@@ -1,4 +1,4 @@
-import { mkdir, realpath, rename, writeFile } from "node:fs/promises";
+import { mkdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -11,6 +11,12 @@ import type { SeedDaemonClient } from "../support/helpers/seed-client";
 // `~/alp-bots` are never read or created.
 const HOME = path.join(tmpdir(), `alp-bot-tasks-home-${process.pid}`);
 test.use({ e2eDaemonEnvironment: { HOME, USERPROFILE: HOME } });
+
+// The daemon of these specs writes about 90 MB under HOME. It is this spec's own directory, so it
+// goes when the file's tests end, passed or not.
+test.afterAll(async () => {
+  await rm(HOME, { recursive: true, force: true });
+});
 
 const SHOTS = process.env.E2E_BOT_SHOTS ?? "";
 
@@ -663,7 +669,7 @@ test.describe("Blocked Bot queues in Vietnamese", () => {
     await gotoAppShell(page);
     await openBot(page, bot.id);
     const card = page.getByTestId("bot-tasks-blocked");
-    await expect(card).toContainText("Không tìm thấy model của bot này", { timeout: 30_000 });
+    await expect(card).toContainText("Không tìm thấy model của Bot này", { timeout: 30_000 });
     await shot(page, "vi-blocked-model");
 
     // A Bot whose provider is not one the host has: the card names the provider, not the model.
@@ -679,7 +685,7 @@ test.describe("Blocked Bot queues in Vietnamese", () => {
     await gotoAppShell(page);
     await openBot(page, other.id);
     await expect(page.getByTestId("bot-tasks-blocked")).toContainText(
-      "Provider của bot này chưa sẵn sàng",
+      "Provider của Bot này chưa sẵn sàng",
       { timeout: 30_000 },
     );
     await shot(page, "vi-blocked-provider");
@@ -733,7 +739,7 @@ test.describe("Bot tasks in Vietnamese", () => {
     await expect(group(page, "needs_you")).toContainText("Cần anh");
     await expect(page.getByTestId("bot-task-status-14")).toHaveText("Chờ anh");
     await expect(page.getByTestId("bot-task-note-17")).toHaveText(
-      "Lượt làm việc bị dừng trước khi bot báo kết quả",
+      "Lượt làm việc bị dừng trước khi Bot báo kết quả",
     );
     await expect(group(page, "queued")).toContainText("Hàng chờ");
     await expect(group(page, "done")).toContainText("Đã xong");
@@ -843,6 +849,80 @@ function answeringSuite(scheme: "light" | "dark"): void {
         await page.keyboard.press("Enter");
         await expect.poll(repliesOf20).toEqual(["từ máy khác", "đồng ý"]);
       });
+    });
+
+    test("keeps the reply when the screen is rebuilt by a theme change", async ({
+      page,
+      e2eWorkerClient,
+    }) => {
+      const bot = await makeDevops(e2eWorkerClient);
+      await seedTasks([
+        {
+          botId: bot.id,
+          number: 20,
+          title: "Triển khai staging",
+          status: "waiting_user",
+          question: "Triển khai lên staging nhé?",
+          questionId: "qid-20-1",
+        },
+      ]);
+      await gotoAppShell(page);
+      await openBot(page, bot.id);
+      await startChat(page);
+      await page.getByTestId("bot-task-press-20").click();
+      const box = page.getByRole("textbox").last();
+      await box.fill("đồng ý");
+      // The system theme changes and the screen is built again.
+      await page.emulateMedia({ colorScheme: scheme === "dark" ? "light" : "dark" });
+      await expect(page.getByTestId("bot-reply-chip")).toContainText("Trả lời #20", {
+        timeout: 15_000,
+      });
+      await expect(page.getByRole("textbox").last()).toHaveValue("đồng ý");
+      await page.getByRole("button", { name: "Gửi câu trả lời cho #20" }).click();
+      // The words reach the task, not the chat.
+      await expect.poll(() => replyTextsOf(e2eWorkerClient, bot.id, 20)).toEqual(["đồng ý"]);
+    });
+
+    test("editing a waiting task says what it does, and the open chip does not send the text to chat", async ({
+      page,
+      e2eWorkerClient,
+    }) => {
+      const bot = await makeDevops(e2eWorkerClient);
+      await seedTasks([
+        {
+          botId: bot.id,
+          number: 20,
+          title: "Triển khai staging",
+          status: "waiting_user",
+          question: "Triển khai lên staging nhé?",
+          questionId: "qid-20-1",
+        },
+      ]);
+      await gotoAppShell(page);
+      await openBot(page, bot.id);
+      await startChat(page);
+      await page.getByTestId("bot-task-press-20").click();
+      const box = page.getByRole("textbox").last();
+      await box.fill("đồng ý");
+
+      await rowAction(page, 20, "edit");
+      await expect(page.getByTestId("bot-task-form-voids-question")).toContainText(
+        "đưa việc này về đầu hàng",
+      );
+      await shotTheme(page, "vi-edit-waiting-note");
+      await page.getByTestId("bot-task-form-title").fill("Triển khai staging và prod");
+      await page.getByTestId("bot-task-form-submit").click();
+      await expect(page.getByTestId("bot-task-form")).toHaveCount(0, { timeout: 30_000 });
+
+      // The question no longer counts: the chip stays, the send is refused, the text stays.
+      await expect(page.getByTestId("bot-reply-chip")).toBeVisible();
+      await page.getByRole("textbox").last().focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByText(/không còn chờ câu trả lời|Bot đã hỏi câu khác/).first(),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("textbox").last()).toHaveValue("đồng ý");
+      expect(await replyTextsOf(e2eWorkerClient, bot.id, 20)).toEqual([]);
     });
 
     test("adding the same task twice with one key makes one task", async ({ e2eWorkerClient }) => {

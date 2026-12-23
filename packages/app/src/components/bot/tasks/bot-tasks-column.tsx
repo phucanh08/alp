@@ -12,7 +12,11 @@ import {
 } from "@/bot/bot-task-view";
 import type { BotTaskDraft } from "@/bot/bot-task-form";
 import { useBotsAwaitingPermission } from "@/bot/use-bot-permission-wait";
-import { useBotTaskActions, type BotTasksController } from "@/bot/use-bot-tasks";
+import {
+  BotTaskAddedEarlierError,
+  useBotTaskActions,
+  type BotTasksController,
+} from "@/bot/use-bot-tasks";
 import { useSessionStore } from "@/stores/session-store";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { BotTaskDetailSheet } from "./bot-task-detail-sheet";
@@ -220,7 +224,13 @@ export function BotTaskSheets({
         return;
       }
       const clientTaskId = (addKey.current ??= crypto.randomUUID());
-      await actions.add({ botId, ...draft, clientTaskId });
+      try {
+        await actions.add({ botId, ...draft, clientTaskId });
+      } catch (error) {
+        // The earlier try is a task of its own now: the next add must make another.
+        if (error instanceof BotTaskAddedEarlierError) addKey.current = null;
+        throw error;
+      }
       addKey.current = null;
     },
     [actions, botId, form],

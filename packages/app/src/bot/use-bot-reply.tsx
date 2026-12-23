@@ -1,23 +1,31 @@
 import { BotTaskRequestError } from "@alp/client";
 import { BOT_TASK_QUESTION_CHANGED, type BotTask } from "@alp/protocol/bot-tasks";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { EmbeddedReply } from "@/agent-embed";
 import { BotReplyChip } from "@/components/bot/tasks/bot-reply-chip";
 import type { BotCopy } from "./bot-copy";
-import { createReplySender } from "./bot-reply";
 import { useBotTaskStore } from "@/stores/bot-task-store";
+import {
+  botReplyKey,
+  replyInFlight,
+  replySenderFor,
+  useBotReplyPickStore,
+} from "@/stores/bot-reply-pick-store";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { replySubject, resolveReplyTask } from "./bot-task-view";
 import { useBotTaskActions, type BotTasksController } from "./use-bot-tasks";
 
 /**
  * Answers one task from the chat: the pick, the chip above the message box, and the send. The
- * pick lives here, so another Bot's screen never inherits it.
+ * pick is kept per host and Bot outside the screen (`bot-reply-pick-store.ts`), so building the
+ * screen again (a theme or width change, leaving and coming back) keeps it, and another Bot or
+ * host never inherits it.
  *
- * - The chip goes when the task stops waiting, unless an answer for it was sent and not confirmed:
- *   then the chip stays, so a retry cannot turn into a chat message. If the daemon did save that
- *   answer (its `replyId` is on the task) the retry just finishes; if not, the send says the task
- *   no longer waits and keeps the text until the user drops the chip.
+ * - Words typed for a task never become a chat message by themselves. The chip stays until the
+ *   user drops it or the answer is sent, even when the task stops waiting (edited, answered on
+ *   another device, gone): then a send says so and keeps the text.
+ * - An answer that was out and not confirmed is retried with the same `replyId`; if the daemon did
+ *   save it (its `replyId` is on the task) the retry just finishes.
  * - Picking another task while an answer is out is ignored, so a failed send never lands under the
  *   wrong chip and a finished one never removes the chip of another task.
  */
@@ -31,40 +39,48 @@ export function useBotReplyController(input: {
 }): { select: (task: BotTask) => void; reply: EmbeddedReply | null } {
   const { serverId, botId, controller, copy, chatAvailable, onSent } = input;
   const actions = useBotTaskActions(serverId);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const [unconfirmedId, setUnconfirmedId] = useState<string | null>(null);
+  const key = botReplyKey(serverId, botId);
+  const pick = useBotReplyPickStore((state) => state.picks[key]);
   const tasksRef = useRef(controller.tasks);
   tasksRef.current = controller.tasks;
-  const sendingRef = useRef(false);
-  // The question the user has read and is answering; a send says which one it answers. A pick
-  // sets it, and so does the notice that the Bot asked something else (to the question then on the
-  // chip), so a question that changes after a notice is announced again.
-  const questionRef = useRef<string | undefined>(undefined);
   const controllerRef = useRef(controller);
   controllerRef.current = controller;
-  // Every way to start or end a reply sets the same four things.
-  const beginReply = useCallback((id: string | null, questionId?: string | null) => {
-    questionRef.current = questionId ?? undefined;
-    setUnconfirmedId(null);
-    setPickedId(id);
-  }, []);
-  const sender = useMemo(
-    () =>
-      createReplySender({
-        reply: (request) => actions.reply(request),
-        newId: () => crypto.randomUUID(),
-      }),
-    [actions],
+  // Every way to start or end a reply sets the same thing: the task, the question read, nothing
+  // else carried over.
+  const beginReply = useCallback(
+    (next: BotTask | null) => {
+      if (!next) {
+        useBotReplyPickStore.getState().set(key, null);
+        return;
+      }
+      const subject = replySubject(next);
+      useBotReplyPickStore.getState().set(key, {
+        taskId: next.id,
+        number: next.number,
+        shown: subject.shown,
+        full: subject.full,
+        questionId: next.questionId ?? undefined,
+      });
+    },
+    [key],
   );
+  const sender = replySenderFor(key, (request) => actions.reply(request));
 
+  const pickedId = pick?.taskId ?? null;
   const task = pickedId ? findBotTask(controller.tasks, botId, pickedId) : null;
-  const waiting = task !== null && resolveReplyTask(controller.tasks, botId, pickedId) !== null;
-  // No chat (the host dropped for a moment) only hides the chip; the pick and the text wait for it.
-  const visible = chatAvailable && task !== null && (waiting || unconfirmedId === pickedId);
-  // A pick the task has left is forgotten, so it cannot come back when the task waits again.
+  // The chip names the question as the list shows it now, and as last seen when the task is gone.
+  const subject = task ? replySubject(task) : null;
   useEffect(() => {
-    if (pickedId && chatAvailable && !visible && !sendingRef.current) setPickedId(null);
-  }, [chatAvailable, pickedId, visible]);
+    if (!pick || !task || !subject) return;
+    if (pick.number === task.number && pick.shown === subject.shown && pick.full === subject.full) {
+      return;
+    }
+    useBotReplyPickStore
+      .getState()
+      .patch(key, { number: task.number, shown: subject.shown, full: subject.full });
+  }, [key, pick, subject, task]);
+  // No chat (the host dropped for a moment) only hides the chip; the pick and the text wait for it.
+  const visible = chatAvailable && pick !== undefined;
 
   // A tap on a waiting task in a Main's chat opens this Bot with the task already picked. The
   // request is used once, and only if the task still waits and the chat can take the answer.
@@ -74,29 +90,28 @@ export function useBotReplyController(input: {
     return resolveReplyTask(controller.tasks, botId, intent.taskId)?.id ?? null;
   }, [botId, controller.tasks, intent, serverId]);
   useEffect(() => {
-    if (!serverId || !chatAvailable || !waitingIntentId || sendingRef.current) return;
+    if (!serverId || !chatAvailable || !waitingIntentId || replyInFlight.has(key)) return;
     const taken = useBotReplyIntentStore.getState().take(serverId, botId);
     if (taken && taken.taskId === waitingIntentId) {
-      beginReply(taken.taskId, findBotTask(tasksRef.current, botId, taken.taskId)?.questionId);
+      beginReply(findBotTask(tasksRef.current, botId, taken.taskId));
     }
-  }, [beginReply, botId, chatAvailable, serverId, waitingIntentId]);
+  }, [beginReply, botId, chatAvailable, key, serverId, waitingIntentId]);
 
   const select = useCallback(
     (next: BotTask) => {
-      if (sendingRef.current) return;
-      beginReply(next.id, next.questionId);
+      if (replyInFlight.has(key)) return;
+      beginReply(next);
     },
-    [beginReply],
+    [beginReply, key],
   );
   const dismiss = useCallback(() => {
-    if (sendingRef.current) return;
+    if (replyInFlight.has(key)) return;
     beginReply(null);
-  }, [beginReply]);
+  }, [beginReply, key]);
   const shownId = visible ? pickedId : null;
-  const shownNumber = task?.number ?? 0;
-  const shownSubject = task ? replySubject(task) : { shown: "", full: "" };
-  const shownQuestion = shownSubject.shown;
-  const shownFull = shownSubject.full;
+  const shownNumber = pick?.number ?? 0;
+  const shownQuestion = pick?.shown ?? "";
+  const shownFull = pick?.full ?? "";
   const tasksCopy = copy.tasks;
   const reply = useMemo<EmbeddedReply | null>(() => {
     if (!shownId) return null;
@@ -106,10 +121,11 @@ export function useBotReplyController(input: {
         const current = findBotTask(tasksRef.current, botId, shownId);
         if (!current) throw new Error(tasksCopy.reply.notWaiting);
         if (hasAttachments) throw new Error(tasksCopy.reply.noAttachments);
-        if (sendingRef.current) return;
+        if (replyInFlight.has(key)) return;
         const finish = () => {
-          setPickedId((id) => (id === current.id ? null : id));
-          setUnconfirmedId(null);
+          if (useBotReplyPickStore.getState().picks[key]?.taskId === current.id) {
+            beginReply(null);
+          }
           onSent(current);
         };
         // An answer that was out and whose id is on the task got through, however the Bot has
@@ -126,18 +142,17 @@ export function useBotReplyController(input: {
         // new question and send only when the user presses send again. The question on the chip
         // now counts as read; if it changes again before the next send, that is announced again.
         const questionChanged = (shownNow: string | null | undefined) => {
-          questionRef.current = shownNow ?? undefined;
+          useBotReplyPickStore.getState().patch(key, { questionId: shownNow ?? undefined });
           sender.discard(current.id, text);
-          setUnconfirmedId(null);
           return new Error(tasksCopy.reply.questionChanged);
         };
-        const read = questionRef.current;
+        const read = useBotReplyPickStore.getState().picks[key]?.questionId;
         if (read !== undefined && current.questionId && current.questionId !== read) {
           throw questionChanged(current.questionId);
         }
-        sendingRef.current = true;
+        replyInFlight.set(key, true);
         try {
-          await sender.send(current.id, text, questionRef.current);
+          await sender.send(current.id, text, read);
         } catch (error) {
           if (error instanceof BotTaskRequestError && error.code === BOT_TASK_QUESTION_CHANGED) {
             // The daemon knows the new question before this list does: read it, so the chip
@@ -148,10 +163,9 @@ export function useBotReplyController(input: {
               : undefined;
             throw questionChanged(latest?.questionId ?? current.questionId);
           }
-          setUnconfirmedId(current.id);
           throw error;
         } finally {
-          sendingRef.current = false;
+          replyInFlight.set(key, false);
         }
         finish();
       },
@@ -166,8 +180,10 @@ export function useBotReplyController(input: {
       ),
     };
   }, [
+    beginReply,
     botId,
     dismiss,
+    key,
     onSent,
     sender,
     serverId,

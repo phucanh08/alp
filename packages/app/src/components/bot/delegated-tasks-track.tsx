@@ -16,7 +16,7 @@ import {
   summarizeDelegated,
 } from "@/bot/bot-delegated";
 import { resolveBotPresentation, type BotPresentation } from "@/bot/bot-presentation";
-import { useBotListHostId } from "@/bot/use-bot-list";
+import { getBotHostNow } from "@/bot/use-bot-host-sync";
 import { useBotsAwaitingPermission } from "@/bot/use-bot-permission-wait";
 import { useBotTaskSync } from "@/bot/use-bot-tasks";
 import { ComposerTrackPill, ComposerTrackRow } from "@/composer/tracks";
@@ -56,7 +56,7 @@ export function DelegatedTasksTrack({
     [agentId, awaiting, now, supported, tasks],
   );
   const summary = useMemo(() => summarizeDelegated(rows, awaiting), [awaiting, rows]);
-  const otherHost = useOtherBotHost(serverId);
+  const checkOtherHost = useOtherBotHostCheck(serverId);
   const segments = useMemo(
     () =>
       delegatedPillSegments(summary, (botId) => names(botId).label, copy.delegated).map(
@@ -80,7 +80,7 @@ export function DelegatedTasksTrack({
           task={task}
           presentation={names(task.botId)}
           awaiting={awaiting}
-          otherHost={otherHost}
+          checkOtherHost={checkOtherHost}
         />
       ))}
     </ComposerTrackPill>
@@ -92,20 +92,21 @@ function DelegatedTaskRow({
   task,
   presentation,
   awaiting,
-  otherHost,
+  checkOtherHost,
 }: {
   serverId: string;
   task: BotTask;
   presentation: BotPresentation;
   awaiting: ReadonlySet<string>;
   /** The host the Bot screen would open, when it is not this Main's host. */
-  otherHost: OtherBotHost | null;
+  checkOtherHost: () => OtherBotHost | null;
 }): ReactElement {
   const copy = useBotCopy().tasks;
   const toast = useToast();
   const open = useCallback(() => {
     // The Bot screen opens the Bot of its own host: from another host's Main, a tap must not land
     // there, where an answer would go to a different Bot.
+    const otherHost = checkOtherHost();
     if (otherHost !== null) {
       toast.show(copy.delegated.otherHost(otherHost.taskHost, otherHost.shownHost));
       return;
@@ -114,7 +115,7 @@ function DelegatedTaskRow({
       useBotReplyIntentStore.getState().request({ serverId, botId: task.botId, taskId: task.id });
     }
     router.push(buildBotRoute(task.botId));
-  }, [copy.delegated, otherHost, serverId, task.botId, task.id, task.status, toast]);
+  }, [checkOtherHost, copy.delegated, serverId, task.botId, task.id, task.status, toast]);
   // A task at a permission box has no text answer: the tap opens the chat, which holds the box.
   const waiting = delegatedStatus(task, awaiting) === "waiting_user";
   const meta = copy.delegated.rowMeta(
@@ -145,14 +146,18 @@ interface OtherBotHost {
   shownHost: string;
 }
 
-/** Null when the Bot screen opens the Bots of this Main's host. */
-function useOtherBotHost(serverId: string): OtherBotHost | null {
-  const botHostId = useBotListHostId();
+/**
+ * Asked when a row is tapped, not on every render: null when the Bot screen opens the Bots of this
+ * Main's host. Every chat has this list, so nothing here may scan the stores while it only sits.
+ */
+function useOtherBotHostCheck(serverId: string): () => OtherBotHost | null {
   const hosts = useHosts();
-  const other = mismatchedBotHost(botHostId, serverId);
-  if (other === null) return null;
-  const labelOf = (id: string) => hosts.find((host) => host.serverId === id)?.label ?? id;
-  return { taskHost: labelOf(serverId), shownHost: labelOf(other) };
+  return useCallback(() => {
+    const other = mismatchedBotHost(getBotHostNow().serverId, serverId);
+    if (other === null) return null;
+    const labelOf = (id: string) => hosts.find((host) => host.serverId === id)?.label ?? id;
+    return { taskHost: labelOf(serverId), shownHost: labelOf(other) };
+  }, [hosts, serverId]);
 }
 
 /** Name and icon of a Bot: the first Bot from this app's profile, the others from the host's list. */

@@ -44,51 +44,59 @@ function basename(path: string): string {
   );
 }
 
+type Sessions = ReturnType<typeof useSessionStore.getState>["sessions"];
+
+function hostsWithBotIn(sessions: Sessions): string[] {
+  const found: string[] = [];
+  for (const [serverId, session] of Object.entries(sessions)) {
+    const hasAgent = findBotAgent(session.agents.values()) !== null;
+    const hasDirectory =
+      !hasAgent &&
+      [...session.workspaces.values()].some(
+        (workspace) => basename(workspace.workspaceDirectory) === BOT_DIRECTORY_NAME,
+      );
+    if (hasAgent || hasDirectory) found.push(serverId);
+  }
+  return found;
+}
+
+function hostsWithAnyBotAgentIn(sessions: Sessions): string[] {
+  const found: string[] = [];
+  for (const [serverId, session] of Object.entries(sessions)) {
+    for (const agent of session.agents.values()) {
+      if (hasBotMetadata(agent)) {
+        found.push(serverId);
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+function hostsWithBotsFeatureIn(sessions: Sessions): string[] {
+  return Object.entries(sessions)
+    .filter(([, session]) => hostSupportsFeature(session.serverInfo, "bots"))
+    .map(([serverId]) => serverId);
+}
+
+function useStableIds(select: (state: { sessions: Sessions }) => string[]): string[] {
+  const key = useSessionStore((state) => select(state).join(SEPARATOR));
+  return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
+}
+
 /** Hosts holding a live Bot agent or a workspace in a directory named like the Bot's. */
 export function useHostsWithBot(): string[] {
-  const key = useSessionStore((state) => {
-    const found: string[] = [];
-    for (const [serverId, session] of Object.entries(state.sessions)) {
-      const hasAgent = findBotAgent(session.agents.values()) !== null;
-      const hasDirectory =
-        !hasAgent &&
-        [...session.workspaces.values()].some(
-          (workspace) => basename(workspace.workspaceDirectory) === BOT_DIRECTORY_NAME,
-        );
-      if (hasAgent || hasDirectory) found.push(serverId);
-    }
-    return found.join(SEPARATOR);
-  });
-  return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
+  return useStableIds((state) => hostsWithBotIn(state.sessions));
 }
 
 /** Hosts that hold the agent of any Bot, so a Bot that is not the default one still marks its host. */
 function useHostsWithAnyBotAgent(): string[] {
-  const key = useSessionStore((state) => {
-    const found: string[] = [];
-    for (const [serverId, session] of Object.entries(state.sessions)) {
-      for (const agent of session.agents.values()) {
-        if (hasBotMetadata(agent)) {
-          found.push(serverId);
-          break;
-        }
-      }
-    }
-    return found.join(SEPARATOR);
-  });
-  return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
+  return useStableIds((state) => hostsWithAnyBotAgentIn(state.sessions));
 }
 
 /** Connected-or-not hosts that report `server_info.features.bots`, as one stable string. */
 export function useHostsWithBotsFeature(): string[] {
-  const key = useSessionStore((state) => {
-    const found: string[] = [];
-    for (const [serverId, session] of Object.entries(state.sessions)) {
-      if (hostSupportsFeature(session.serverInfo, "bots")) found.push(serverId);
-    }
-    return found.join(SEPARATOR);
-  });
-  return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
+  return useStableIds((state) => hostsWithBotsFeatureIn(state.sessions));
 }
 
 function inHostOrder(hosts: readonly { serverId: string }[], ids: readonly string[]): string[] {
@@ -132,6 +140,31 @@ export function useBotHost(): BotHostChoice {
     [connection, hosts, pinned, remembered, runtime, withAnyBotAgent, withBot, withBotsFeature],
   );
   return resolved;
+}
+
+/**
+ * The Bot's host read once, at the moment of a tap. Places that need it only then (a task row of a
+ * Main's list) use this and so do not scan every session on every render; the answer is the same
+ * as `useBotHost`.
+ */
+export function getBotHostNow(): BotHostChoice {
+  const runtime = getHostRuntimeStore();
+  const hosts = runtime.getHosts().map((host) => ({
+    serverId: host.serverId,
+    connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
+  }));
+  const { sessions } = useSessionStore.getState();
+  const profile = useBotProfileStore.getState();
+  return resolveBotHost({
+    hosts,
+    pinned: profile.botHostId,
+    known: [
+      ...inHostOrder(hosts, Object.keys(profile.directoryByHost)),
+      ...inHostOrder(hosts, hostsWithBotIn(sessions)),
+      ...inHostOrder(hosts, hostsWithAnyBotAgentIn(sessions)),
+    ],
+    featured: hostsWithBotsFeatureIn(sessions),
+  });
 }
 
 /**

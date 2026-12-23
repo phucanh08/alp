@@ -39,3 +39,12 @@ export function botTaskDraftChanged(
   const next = normalizeBotTaskDraft(draft);
   return next.title !== original.title.trim() || next.description !== original.description.trim();
 }
+
+/**
+ * Saving new words for a task that waits on a question sends it to the front of the queue and
+ * voids the question (the user's answer was a yes to the old text); the Bot asks again if it needs
+ * to. The form says so before the user saves.
+ */
+export function editVoidsQuestion(task: { status: string }): boolean {
+  return task.status === "waiting_user";
+}

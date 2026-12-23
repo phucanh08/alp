@@ -8,10 +8,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BotTaskRequestError } from "@alp/client";
 import { BOT_TASK_QUESTION_CHANGED } from "@alp/protocol/bot-tasks";
 import { useBotTaskStore } from "@/stores/bot-task-store";
+import { useBotReplyPickStore } from "@/stores/bot-reply-pick-store";
 import { useBotReplyIntentStore } from "@/stores/bot-reply-intent-store";
 import { getBotCopy } from "./bot-copy";
 import { useBotReplyController } from "./use-bot-reply";
 import type { BotTasksController } from "./use-bot-tasks";
+
+const disk = vi.hoisted(() => new Map<string, string>());
+vi.mock("@react-native-async-storage/async-storage", () => ({
+  default: {
+    getItem: vi.fn(async (key: string) => disk.get(key) ?? null),
+    setItem: vi.fn(async (key: string, value: string) => void disk.set(key, value)),
+    removeItem: vi.fn(async (key: string) => void disk.delete(key)),
+  },
+}));
 
 const mocks = vi.hoisted(() => ({
   reply:
@@ -57,6 +67,17 @@ const controller = (tasks: BotTask[]) =>
     refresh: () => refresh(),
   }) as unknown as BotTasksController;
 
+/** The page is loaded again: memory is empty and the saved copy is read back. */
+async function reload(): Promise<void> {
+  const saved = new Map(disk);
+  useBotReplyPickStore.setState({ picks: {}, attempts: {} }, false);
+  disk.clear();
+  for (const [key, value] of saved) disk.set(key, value);
+  await act(async () => {
+    await useBotReplyPickStore.persist.rehydrate();
+  });
+}
+
 function setup(initial: BotTask[], chatAvailable = true) {
   const onSent = vi.fn();
   const hook = renderHook(
@@ -81,6 +102,8 @@ beforeEach(() => {
   refresh = async () => {};
   useBotReplyIntentStore.setState({ intent: null });
   useBotTaskStore.setState({ byHost: {}, changes: {} });
+  disk.clear();
+  useBotReplyPickStore.getState().reset();
   mocks.reply.mockReset();
   mocks.reply.mockResolvedValue(undefined);
 });
@@ -136,14 +159,104 @@ describe("useBotReplyController", () => {
     expect(mocks.reply).not.toHaveBeenCalled();
   });
 
-  it("drops the chip when the task stops waiting, and does not bring it back", () => {
-    const { hook } = setup([task(17)]);
-    act(() => hook.result.current.select(task(17)));
-    expect(hook.result.current.reply).not.toBeNull();
-    hook.rerender({ tasks: [task(17, { status: "queued" })] });
-    expect(hook.result.current.reply).toBeNull();
-    hook.rerender({ tasks: [task(17)] });
-    expect(hook.result.current.reply).toBeNull();
+  it("keeps the chip when the task stops waiting, and refuses the text instead of sending it to chat", async () => {
+    // The task was edited (the daemon sends it back to the queue and voids the question), or it
+    // was answered elsewhere: the words typed for it must not turn into a chat message.
+    const { hook } = setup([task(17, { questionId: "q1" })]);
+    act(() => hook.result.current.select(task(17, { questionId: "q1" })));
+    hook.rerender({ tasks: [task(17, { status: "queued", questionId: null })] });
+    const chip = hook.result.current.reply;
+    expect(chip).not.toBeNull();
+    await expect(
+      act(() => chip!.submit({ text: "đồng ý", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.notWaiting);
+    expect(mocks.reply).not.toHaveBeenCalled();
+    // The Bot asks again: the chip is still there for the new question.
+    hook.rerender({ tasks: [task(17, { questionId: "q2" })] });
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "đồng ý", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+  });
+
+  it("keeps the chip when the task is gone from the list", async () => {
+    const { hook } = setup([task(17, { question: "Deploy?" })]);
+    act(() => hook.result.current.select(task(17, { question: "Deploy?" })));
+    hook.rerender({ tasks: [] });
+    const chip = hook.result.current.reply!.slot as ReactElement<{ label: string }>;
+    expect(chip.props.label).toContain("Deploy?");
+    await expect(
+      act(() => hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.notWaiting);
+  });
+
+  it("keeps the pick, the question read and the unconfirmed answer when the screen is rebuilt", async () => {
+    mocks.reply.mockRejectedValueOnce(new Error("lost response"));
+    const first = setup([task(17, { questionId: "q1" })]);
+    act(() => first.hook.result.current.select(task(17, { questionId: "q1" })));
+    await expect(
+      act(() => first.hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow("lost response");
+    // A change of theme or width builds the screen again.
+    first.hook.unmount();
+    const second = setup([task(17, { questionId: "q1" })]);
+    expect(second.hook.result.current.reply?.key).toBe("t17");
+    await act(() =>
+      second.hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }),
+    );
+    const [lost, retried] = mocks.reply.mock.calls.map((call) => call[0]);
+    expect(retried).toEqual(lost);
+  });
+
+  it("brings the pick, the question read and the unconfirmed answer back after a reload", async () => {
+    mocks.reply.mockRejectedValueOnce(new Error("lost response"));
+    const first = setup([task(17, { questionId: "q1" })]);
+    act(() => first.hook.result.current.select(task(17, { questionId: "q1" })));
+    await expect(
+      act(() => first.hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow("lost response");
+    first.hook.unmount();
+    await reload();
+    const second = setup([task(17, { questionId: "q1" })]);
+    expect(second.hook.result.current.reply?.key).toBe("t17");
+    await act(() =>
+      second.hook.result.current.reply!.submit({ text: "ok", hasAttachments: false }),
+    );
+    const [lost, retried] = mocks.reply.mock.calls.map((call) => call[0]);
+    expect(retried).toEqual(lost);
+  });
+
+  it("after a reload, a task that no longer waits or asks something else keeps the text out of chat", async () => {
+    const first = setup([task(17, { questionId: "q1" })]);
+    act(() => first.hook.result.current.select(task(17, { questionId: "q1" })));
+    first.hook.unmount();
+    await reload();
+    const gone = setup([task(17, { status: "done", questionId: null })]);
+    await expect(
+      act(() => gone.hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.notWaiting);
+    gone.hook.unmount();
+    const changed = setup([task(17, { questionId: "q2" })]);
+    await expect(
+      act(() => changed.hook.result.current.reply!.submit({ text: "ok", hasAttachments: false })),
+    ).rejects.toThrow(copy.tasks.reply.questionChanged);
+    expect(mocks.reply).not.toHaveBeenCalled();
+  });
+
+  it("does not carry a pick to another Bot or host", () => {
+    const first = setup([task(17)]);
+    act(() => first.hook.result.current.select(task(17)));
+    first.hook.unmount();
+    const other = renderHook(() =>
+      useBotReplyController({
+        serverId: "s2",
+        botId: "devops",
+        controller: controller([task(17)]),
+        copy,
+        chatAvailable: true,
+        onSent: vi.fn(),
+      }),
+    );
+    expect(other.result.current.reply).toBeNull();
   });
 
   it("keeps the chip after a failed send, even if the task stopped waiting, so a retry is not a chat message", async () => {

@@ -10,10 +10,12 @@ import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import {
   botTaskDraftChanged,
   botTaskDraftIsValid,
+  editVoidsQuestion,
   normalizeBotTaskDraft,
   validateBotTaskDraft,
   type BotTaskDraft,
 } from "@/bot/bot-task-form";
+import { BotTaskAddedEarlierError } from "@/bot/use-bot-tasks";
 import type { BotTasksCopy } from "@/bot/bot-tasks-copy";
 
 const DESCRIPTION_LINES = 4;
@@ -23,6 +25,7 @@ export interface BotTaskFormTarget {
   number: number;
   title: string;
   description: string;
+  status: string;
 }
 
 /**
@@ -79,7 +82,11 @@ export function BotTaskFormSheet({
       await onSubmit(normalizeBotTaskDraft(draft));
       onClose();
     } catch (error) {
-      setFailure(copy.form.failed(error instanceof Error ? error.message : String(error)));
+      setFailure(
+        error instanceof BotTaskAddedEarlierError
+          ? copy.form.addedEarlier
+          : copy.form.failed(error instanceof Error ? error.message : String(error)),
+      );
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -161,6 +168,11 @@ export function BotTaskFormSheet({
             testID="bot-task-form-description"
           />
         </Field>
+        {target && editVoidsQuestion(target) ? (
+          <Text style={styles.note} testID="bot-task-form-voids-question">
+            {copy.form.voidsQuestion}
+          </Text>
+        ) : null}
         {failure ? (
           <Text style={styles.failure} testID="bot-task-form-error">
             {failure}
@@ -175,4 +187,5 @@ const styles = StyleSheet.create((theme) => ({
   body: { gap: theme.spacing[3] },
   footer: { flexDirection: "row", justifyContent: "flex-end", gap: theme.spacing[2] },
   failure: { color: theme.colors.statusDanger, fontSize: theme.fontSize.sm },
+  note: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm },
 }));

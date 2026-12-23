@@ -6,7 +6,12 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBotTaskStore } from "@/stores/bot-task-store";
 import { useSessionStore } from "@/stores/session-store";
-import { useBotTaskActions, useBotTaskNeedsUserCounts, useBotTasks } from "./use-bot-tasks";
+import {
+  BotTaskAddedEarlierError,
+  useBotTaskActions,
+  useBotTaskNeedsUserCounts,
+  useBotTasks,
+} from "./use-bot-tasks";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: vi.fn(async () => null), setItem: vi.fn(), removeItem: vi.fn() },
@@ -128,5 +133,18 @@ describe("adding a task with the client's own key", () => {
       title: "New job v2",
       description: "",
     });
+  });
+
+  it("says the earlier try was saved and is already running, and edits nothing", async () => {
+    seedHost({ botTasks: true });
+    // The key made a task that has since started; the new words cannot go into it.
+    mocks.client.createBotTask.mockResolvedValue(
+      task("new", { title: "New job", status: "running" }),
+    );
+    const actions = renderHook(() => useBotTaskActions("s1")).result.current;
+    await expect(actions.add({ ...input, title: "New job v2" })).rejects.toBeInstanceOf(
+      BotTaskAddedEarlierError,
+    );
+    expect(mocks.client.updateBotTask).not.toHaveBeenCalled();
   });
 });

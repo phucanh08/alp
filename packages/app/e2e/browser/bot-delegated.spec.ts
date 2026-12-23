@@ -24,6 +24,12 @@ import {
 const HOME = path.join(tmpdir(), `alp-bot-delegated-home-${process.pid}`);
 test.use({ e2eDaemonEnvironment: { HOME, USERPROFILE: HOME } });
 
+// The daemon of these specs writes about 90 MB under HOME. It is this spec's own directory, so it
+// goes when the file's tests end, passed or not.
+test.afterAll(async () => {
+  await rm(HOME, { recursive: true, force: true });
+});
+
 const SHOTS = process.env.E2E_BOT_SHOTS ?? "";
 
 interface BotTask {

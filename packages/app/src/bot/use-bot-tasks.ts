@@ -78,6 +78,18 @@ export function useBotTaskNeedsUserCounts(serverId: string | null): ReadonlyMap<
   }, [supported, tasks, awaiting]);
 }
 
+/**
+ * An add was retried with other words, but its first try had been saved and the Bot is already on
+ * it (or done), so the new words cannot go into it. Nothing is changed; the caller drops its key,
+ * and the next add makes a new task.
+ */
+export class BotTaskAddedEarlierError extends Error {
+  constructor() {
+    super("The earlier try was saved and is already under way");
+    this.name = "BotTaskAddedEarlierError";
+  }
+}
+
 export interface BotTaskActions {
   /**
    * Adds a task. `clientTaskId` is the user's key for this add: after a lost answer the same key
@@ -149,6 +161,10 @@ export function useBotTaskActions(serverId: string | null): BotTaskActions {
         const made = await client().createBotTask({ botId, title, description, clientTaskId });
         // The key was used before (a lost answer): the task has the first words.
         if (made.title !== title || made.description !== description) {
+          if (made.status === "running" || made.status === "done") {
+            apply(made);
+            throw new BotTaskAddedEarlierError();
+          }
           apply(await client().updateBotTask({ id: made.id, title, description }));
           return;
         }

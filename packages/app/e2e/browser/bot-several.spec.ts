@@ -1,4 +1,4 @@
-import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -11,6 +11,12 @@ import { seedWorkspace, type SeedDaemonClient } from "../support/helpers/seed-cl
 // `~/alp-bot` and `~/alp-bots` are never read or created.
 const HOME = path.join(tmpdir(), `alp-several-bots-home-${process.pid}`);
 test.use({ e2eDaemonEnvironment: { HOME, USERPROFILE: HOME } });
+
+// The daemon of these specs writes about 90 MB under HOME. It is this spec's own directory, so it
+// goes when the file's tests end, passed or not.
+test.afterAll(async () => {
+  await rm(HOME, { recursive: true, force: true });
+});
 
 const SHOTS = process.env.E2E_BOT_SHOTS ?? "";
 

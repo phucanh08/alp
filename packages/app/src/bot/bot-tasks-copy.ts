@@ -58,6 +58,10 @@ export interface BotTasksCopy {
     titleTooLong: (max: number) => string;
     descriptionTooLong: (max: number) => string;
     failed: (message: string) => string;
+    /** Shown when editing a task that waits on a question. */
+    voidsQuestion: string;
+    /** A retried add whose first try was saved and is already running. */
+    addedEarlier: string;
   };
   detail: {
     description: string;
@@ -121,7 +125,10 @@ export interface BotTasksCopy {
 export const botTasksEn: BotTasksCopy = {
   title: "Tasks",
   add: "Add task",
-  open: (count) => (count > 0 ? `Tasks, ${count} need you` : "Tasks"),
+  open: (count) => {
+    if (count === 0) return "Tasks";
+    return count === 1 ? "Tasks, 1 needs you" : `Tasks, ${count} need you`;
+  },
   hideColumn: "Hide tasks",
   showColumn: "Show tasks",
   empty: "No tasks yet",
@@ -174,6 +181,10 @@ export const botTasksEn: BotTasksCopy = {
     titleTooLong: (max) => `At most ${max} characters.`,
     descriptionTooLong: (max) => `At most ${max} characters.`,
     failed: (message) => `Could not save the task: ${message}`,
+    voidsQuestion:
+      "Saving new words sends this task back to the front of the queue. The Bot's question no longer counts, and it asks again if it needs to.",
+    addedEarlier:
+      "The first try was saved and the Bot is already on it, so your new words were not added. Press Add again to make them a new task.",
   },
   detail: {
     description: "Description",
@@ -235,7 +246,7 @@ export const botTasksEn: BotTasksCopy = {
   delegated: {
     panelTitle: "Tasks given",
     waitingOne: (botName) => `${botName} · Needs you`,
-    waitingMany: (count) => `${count} tasks need you`,
+    waitingMany: (count) => (count === 1 ? "1 task needs you" : `${count} tasks need you`),
     failed: (count) => `${count} failed`,
     given: (count) => (count === 1 ? "1 task given" : `${count} tasks given`),
     rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
@@ -243,7 +254,7 @@ export const botTasksEn: BotTasksCopy = {
     otherHost: (taskHost, shownHost) =>
       `This task's Bot is on ${taskHost}, and this app shows the Bots of ${shownHost}. Open Alp on ${taskHost} to answer it.`,
   },
-  sidebarNeedsUser: (count) => `${count} tasks need you`,
+  sidebarNeedsUser: (count) => (count === 1 ? "1 task needs you" : `${count} tasks need you`),
 };
 
 export const botTasksVi: BotTasksCopy = {
@@ -284,7 +295,7 @@ export const botTasksVi: BotTasksCopy = {
   },
   cancelRunning: {
     title: (number) => `Huỷ việc #${number}?`,
-    body: "Bot đang làm việc này. Huỷ sẽ dừng lượt đang chạy của bot và báo bot dừng các worker đã mở cho việc này.",
+    body: "Bot đang làm việc này. Huỷ sẽ dừng lượt đang chạy của Bot và báo Bot dừng các worker đã mở cho việc này.",
     confirm: "Huỷ việc",
     keep: "Giữ lại",
   },
@@ -294,7 +305,7 @@ export const botTasksVi: BotTasksCopy = {
     titleLabel: "Tiêu đề",
     titlePlaceholder: "Việc cần làm",
     descriptionLabel: "Mô tả (tuỳ chọn)",
-    descriptionPlaceholder: "Điều bot cần biết thêm",
+    descriptionPlaceholder: "Điều Bot cần biết thêm",
     add: "Thêm",
     save: "Lưu",
     cancel: "Thôi",
@@ -302,6 +313,10 @@ export const botTasksVi: BotTasksCopy = {
     titleTooLong: (max) => `Tối đa ${max} ký tự.`,
     descriptionTooLong: (max) => `Tối đa ${max} ký tự.`,
     failed: (message) => `Không lưu được việc: ${message}`,
+    voidsQuestion:
+      "Lưu chữ mới sẽ đưa việc này về đầu hàng. Câu hỏi của Bot không còn hiệu lực, Bot sẽ hỏi lại nếu cần.",
+    addedEarlier:
+      "Lần thêm trước đã được lưu và Bot đang làm việc đó, nên chữ mới chưa được thêm. Bấm Thêm lần nữa để tạo việc mới từ chữ này.",
   },
   detail: {
     description: "Mô tả",
@@ -315,27 +330,27 @@ export const botTasksVi: BotTasksCopy = {
   },
   actionFailed: (message) => `Không làm được: ${message}`,
   blocked: {
-    opening: "Đang mở bot…",
+    opening: "Đang mở Bot…",
     unknown: "Bot chưa bắt đầu những việc này.",
     notSetUp: {
-      title: "Cần thiết lập bot này trước",
-      body: "Việc đang chờ cho tới khi bot được thiết lập. Gửi một tin cho bot để bắt đầu.",
-      action: "Gửi tin cho bot",
+      title: "Cần thiết lập Bot này trước",
+      body: "Việc đang chờ cho tới khi Bot được thiết lập. Gửi một tin cho Bot để bắt đầu.",
+      action: "Gửi tin cho Bot",
     },
     noReadyProvider: {
       title: "Chưa có provider nào sẵn sàng",
       body: "Bật và đăng nhập một provider trong Cài đặt. Việc sẽ chạy ngay khi có provider sẵn sàng.",
     },
     providerNotReady: {
-      title: "Provider của bot này chưa sẵn sàng",
-      body: "Đăng nhập provider mà bot dùng, hoặc chọn provider khác trong hồ sơ của bot.",
+      title: "Provider của Bot này chưa sẵn sàng",
+      body: "Đăng nhập provider mà Bot dùng, hoặc chọn provider khác trong hồ sơ của Bot.",
     },
     modelNotFound: {
-      title: "Không tìm thấy model của bot này",
-      body: "Chọn một model mà provider có, trong hồ sơ của bot.",
+      title: "Không tìm thấy model của Bot này",
+      body: "Chọn một model mà provider có, trong hồ sơ của Bot.",
     },
     openFailed: {
-      title: "Không mở được bot",
+      title: "Không mở được Bot",
       body: "Alp sẽ thử lại. Nếu vẫn lỗi, kiểm tra provider trong Cài đặt.",
     },
   },
@@ -353,7 +368,7 @@ export const botTasksVi: BotTasksCopy = {
   reasons: {
     known: {
       no_report: "Bot dừng mà chưa báo kết quả",
-      stopped: "Lượt làm việc bị dừng trước khi bot báo kết quả",
+      stopped: "Lượt làm việc bị dừng trước khi Bot báo kết quả",
     },
     unknown: "Đang chờ anh",
   },
@@ -368,7 +383,7 @@ export const botTasksVi: BotTasksCopy = {
     rowMeta: (botName, number, status) => `${botName} · #${number} · ${status}`,
     pillLabel: (text) => `Việc đã giao cho Bot: ${text}`,
     otherHost: (taskHost, shownHost) =>
-      `Bot của việc này ở máy ${taskHost}, còn app đang hiện bot của máy ${shownHost}. Mở Alp trên máy ${taskHost} để trả lời.`,
+      `Bot của việc này ở máy ${taskHost}, còn app đang hiện Bot của máy ${shownHost}. Mở Alp trên máy ${taskHost} để trả lời.`,
   },
   sidebarNeedsUser: (count) => `${count} việc cần anh`,
 };
