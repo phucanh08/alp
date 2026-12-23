@@ -1,4 +1,5 @@
 import type { BotTask } from "@alp/protocol/bot-tasks";
+import { isTaskAwaitingPermission } from "./bot-permission-wait";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 
 /** How long a finished task stays listed in the Main's chat; the list is for what is still open. */
@@ -13,6 +14,11 @@ const ORDER: Record<BotTask["status"], number> = {
   cancelled: 4,
 };
 
+/** The state the Main's list shows: a running task at a permission box reads as waiting. */
+export function delegatedStatus(task: BotTask, awaiting: ReadonlySet<string>): BotTask["status"] {
+  return isTaskAwaitingPermission(task, awaiting) ? "waiting_user" : task.status;
+}
+
 function isFinished(task: BotTask): boolean {
   return task.status === "done" || task.status === "cancelled";
 }
@@ -26,6 +32,7 @@ export function selectDelegatedTasks(
   tasks: readonly BotTask[],
   agentId: string,
   now: number,
+  awaiting: ReadonlySet<string> = new Set(),
 ): BotTask[] {
   return tasks
     .filter((task) => task.createdBy.kind === "agent" && task.createdBy.agentId === agentId)
@@ -35,7 +42,7 @@ export function selectDelegatedTasks(
       return Number.isNaN(ended) || now - ended < DELEGATED_FINISHED_VISIBLE_MS;
     })
     .sort((a, b) => {
-      const byState = ORDER[a.status] - ORDER[b.status];
+      const byState = ORDER[delegatedStatus(a, awaiting)] - ORDER[delegatedStatus(b, awaiting)];
       if (byState !== 0) return byState;
       return isFinished(a) ? b.updatedAt.localeCompare(a.updatedAt) : 0;
     });
@@ -49,8 +56,11 @@ export interface DelegatedSummary {
   onlyWaitingBotId: string | null;
 }
 
-export function summarizeDelegated(rows: readonly BotTask[]): DelegatedSummary {
-  const waiting = rows.filter((task) => task.status === "waiting_user");
+export function summarizeDelegated(
+  rows: readonly BotTask[],
+  awaiting: ReadonlySet<string> = new Set(),
+): DelegatedSummary {
+  const waiting = rows.filter((task) => delegatedStatus(task, awaiting) === "waiting_user");
   return {
     total: rows.length,
     waiting: waiting.length,
@@ -98,6 +108,7 @@ export function delegatedPillSegments(
 
 export interface DelegatedStatusCopy {
   waiting: string;
+  permission: string;
   failed: string;
   running: string;
   queued: string;
@@ -106,8 +117,13 @@ export interface DelegatedStatusCopy {
 }
 
 /** The state word under a task in the Main's list. */
-export function delegatedStatusLabel(status: BotTask["status"], copy: DelegatedStatusCopy): string {
-  switch (status) {
+export function delegatedStatusLabel(
+  task: BotTask,
+  copy: DelegatedStatusCopy,
+  awaiting: ReadonlySet<string> = new Set(),
+): string {
+  if (isTaskAwaitingPermission(task, awaiting)) return copy.permission;
+  switch (task.status) {
     case "waiting_user":
       return copy.waiting;
     case "failed":

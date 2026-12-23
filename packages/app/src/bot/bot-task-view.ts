@@ -6,6 +6,8 @@ export type BotTaskGroupId = "needs_you" | "running" | "queued" | "done";
 /** What a row says about its task. `next` is a queued task the user has just answered. */
 export type BotTaskRowState =
   | "waiting"
+  /** Running, but its Bot waits for the user to allow something in the chat. */
+  | "permission"
   | "failed"
   | "running"
   | "queued"
@@ -82,8 +84,15 @@ function byUpdatedAtDescending(a: BotTask, b: BotTask): number {
  * over. An empty group is left out. The array order of `tasks` is the daemon's queue order, so the
  * waiting and queued groups keep it; finished work lists newest first.
  */
-export function groupBotTasks(tasks: readonly BotTask[], botId: string): BotTaskGroup[] {
+export function groupBotTasks(
+  tasks: readonly BotTask[],
+  botId: string,
+  awaitingPermission = false,
+): BotTaskGroup[] {
   const own = tasks.filter((task) => task.botId === botId);
+  const running = own.filter((task) => task.status === "running");
+  // The Bot is stopped at a permission box, so its running task needs the user like a waiting one.
+  const blockedRunning: BotTask[] = awaitingPermission ? running : [];
   const waiting = own.filter((task) => task.status === "waiting_user");
   const failed = own.filter((task) => task.status === "failed").sort(byUpdatedAtDescending);
   const queued = own.filter((task) => task.status === "queued");
@@ -96,13 +105,16 @@ export function groupBotTasks(tasks: readonly BotTask[], botId: string): BotTask
   const groups: BotTaskGroup[] = [
     {
       id: "needs_you",
-      rows: [...waiting, ...failed].map((task) => ({ task, state: rowState(task, false) })),
+      rows: [
+        ...blockedRunning.map((task) => ({ task, state: "permission" as const })),
+        ...[...waiting, ...failed].map((task) => ({ task, state: rowState(task, false) })),
+      ],
     },
     {
       id: "running",
-      rows: own
-        .filter((task) => task.status === "running")
-        .map((task) => ({ task, state: rowState(task, false) })),
+      rows: awaitingPermission
+        ? []
+        : running.map((task) => ({ task, state: rowState(task, false) })),
     },
     {
       id: "queued",
@@ -116,12 +128,20 @@ export function groupBotTasks(tasks: readonly BotTask[], botId: string): BotTask
   return groups.filter((group) => group.rows.length > 0);
 }
 
-/** How many tasks of each Bot need the user; a Bot with none is absent. */
-export function countTasksNeedingUser(tasks: readonly BotTask[]): ReadonlyMap<string, number> {
+/**
+ * How many things of each Bot need the user, for the sidebar: its waiting and failed tasks, and one
+ * more while its agent waits for a permission, whether or not a task is running; a Bot with none is
+ * absent.
+ */
+export function countTasksNeedingUser(
+  tasks: readonly BotTask[],
+  awaitingPermission: ReadonlySet<string> = new Set(),
+): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const task of tasks) {
     if (taskNeedsUser(task)) counts.set(task.botId, (counts.get(task.botId) ?? 0) + 1);
   }
+  for (const botId of awaitingPermission) counts.set(botId, (counts.get(botId) ?? 0) + 1);
   return counts;
 }
 

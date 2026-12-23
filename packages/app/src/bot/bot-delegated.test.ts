@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DELEGATED_FINISHED_VISIBLE_MS,
   delegatedPillSegments,
+  delegatedStatusLabel,
   selectDelegatedTasks,
   summarizeDelegated,
 } from "./bot-delegated";
@@ -110,5 +111,49 @@ describe("the pill", () => {
     expect(segments([task(1, { status: "done" }), task(2, { status: "running" })])).toEqual([
       { bucket: null, text: "2 việc đã giao" },
     ]);
+  });
+});
+
+describe("a Bot waiting at a permission box", () => {
+  const awaiting = new Set(["devops"]);
+  const words = {
+    waiting: "Chờ anh",
+    permission: "Chờ anh cho phép",
+    failed: "Lỗi",
+    running: "Đang làm",
+    queued: "Chờ",
+    done: "Xong",
+    cancelled: "Đã huỷ",
+  };
+
+  it("makes its running task read as waiting, first in the list, named by its Bot", () => {
+    const rows = selectDelegatedTasks(
+      [task(1, { status: "queued" }), task(2, { status: "running" })],
+      "main-1",
+      NOW,
+      awaiting,
+    );
+    expect(rows.map((row) => row.number)).toEqual([2, 1]);
+    const summary = summarizeDelegated(rows, awaiting);
+    expect(summary).toMatchObject({ waiting: 1, onlyWaitingBotId: "devops" });
+    expect(
+      delegatedPillSegments(summary, () => "DevOps", {
+        waitingOne: (name) => `${name} · Chờ anh`,
+        waitingMany: (count) => `${count} việc chờ anh`,
+        failed: (count) => `${count} việc lỗi`,
+        given: (count) => `${count} việc đã giao`,
+      }),
+    ).toEqual([{ bucket: "needs_input", text: "DevOps · Chờ anh" }]);
+  });
+
+  it("says it waits for permission, and only for a running task of that Bot", () => {
+    expect(delegatedStatusLabel(task(1, { status: "running" }), words, awaiting)).toBe(
+      "Chờ anh cho phép",
+    );
+    expect(delegatedStatusLabel(task(1, { status: "running" }), words)).toBe("Đang làm");
+    expect(
+      delegatedStatusLabel(task(1, { status: "running", botId: "cafe" }), words, awaiting),
+    ).toBe("Đang làm");
+    expect(delegatedStatusLabel(task(1, { status: "queued" }), words, awaiting)).toBe("Chờ");
   });
 });

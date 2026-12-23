@@ -18,6 +18,8 @@ export interface BotTasksCopy {
   sessions: { needsYou: string; working: string };
   status: {
     waiting: string;
+    /** A running task whose Bot waits at a permission box in the chat. */
+    permission: string;
     failed: string;
     running: string;
     queued: string;
@@ -124,6 +126,7 @@ export const botTasksEn: BotTasksCopy = {
   sessions: { needsYou: "Sessions waiting for you", working: "Workers running" },
   status: {
     waiting: "Needs you",
+    permission: "Waiting for your permission",
     failed: "Failed",
     running: "Working",
     queued: "Queued",
@@ -249,6 +252,7 @@ export const botTasksVi: BotTasksCopy = {
   sessions: { needsYou: "Phiên chờ anh", working: "Worker đang chạy" },
   status: {
     waiting: "Chờ anh",
+    permission: "Chờ anh cho phép",
     failed: "Lỗi",
     running: "Đang làm",
     queued: "Chờ",

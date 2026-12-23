@@ -242,3 +242,25 @@ describe("describeTaskAuthor", () => {
     expect(describeTaskAuthor(fromMain, copy, () => "  ")).toBe("Main giao");
   });
 });
+
+describe("a Bot at a permission box", () => {
+  const running = task(1, { status: "running" });
+  const queued = task(2);
+
+  it("moves its running task into the group that needs the user", () => {
+    const groups = groupBotTasks([running, queued], "devops", true);
+    expect(groups.map((group) => group.id)).toEqual(["needs_you", "queued"]);
+    expect(groups[0].rows).toEqual([{ task: running, state: "permission" }]);
+  });
+
+  it("leaves a running task in Working when the Bot is not waiting", () => {
+    expect(groupBotTasks([running], "devops").map((group) => group.id)).toEqual(["running"]);
+  });
+
+  it("counts the Bot once more, with or without a task", () => {
+    const waiting = task(3, { status: "waiting_user" });
+    expect(countTasksNeedingUser([running, waiting], new Set(["devops"])).get("devops")).toBe(2);
+    expect(countTasksNeedingUser([], new Set(["default"])).get("default")).toBe(1);
+    expect(countTasksNeedingUser([running]).get("devops")).toBeUndefined();
+  });
+});

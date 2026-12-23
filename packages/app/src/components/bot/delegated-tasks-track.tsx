@@ -8,12 +8,14 @@ import { DEFAULT_BOT_ID } from "@/bot/bot-agent";
 import { useBotCopy } from "@/bot/use-bot-copy";
 import {
   delegatedPillSegments,
+  delegatedStatus,
   delegatedStatusLabel,
   selectDelegatedTasks,
   summarizeDelegated,
   DELEGATED_FINISHED_VISIBLE_MS,
 } from "@/bot/bot-delegated";
 import { resolveBotPresentation, type BotPresentation } from "@/bot/bot-presentation";
+import { useBotsAwaitingPermission } from "@/bot/use-bot-permission-wait";
 import { useBotTaskSync } from "@/bot/use-bot-tasks";
 import { ComposerTrackPill, ComposerTrackRow } from "@/composer/tracks";
 import { BotRowGlyph } from "@/components/sidebar/bot-row-glyph";
@@ -43,11 +45,13 @@ export function DelegatedTasksTrack({
   const tasks = useBotTaskStore((state) => state.byHost[serverId]?.tasks) ?? EMPTY_TASKS;
   const names = useBotNames(serverId);
   const now = useMinuteClock(tasks);
+  // A Bot at a permission box stops its running task: the Main's list shows it as waiting.
+  const awaiting = useBotsAwaitingPermission(serverId);
   const rows = useMemo(
-    () => (supported ? selectDelegatedTasks(tasks, agentId, now) : []),
-    [agentId, now, supported, tasks],
+    () => (supported ? selectDelegatedTasks(tasks, agentId, now, awaiting) : []),
+    [agentId, awaiting, now, supported, tasks],
   );
-  const summary = useMemo(() => summarizeDelegated(rows), [rows]);
+  const summary = useMemo(() => summarizeDelegated(rows, awaiting), [awaiting, rows]);
   const segments = useMemo(
     () =>
       delegatedPillSegments(summary, (botId) => names(botId).label, copy.delegated).map(
@@ -70,6 +74,7 @@ export function DelegatedTasksTrack({
           serverId={serverId}
           task={task}
           presentation={names(task.botId)}
+          awaiting={awaiting}
         />
       ))}
     </ComposerTrackPill>
@@ -80,10 +85,12 @@ function DelegatedTaskRow({
   serverId,
   task,
   presentation,
+  awaiting,
 }: {
   serverId: string;
   task: BotTask;
   presentation: BotPresentation;
+  awaiting: ReadonlySet<string>;
 }): ReactElement {
   const copy = useBotCopy().tasks;
   const open = useCallback(() => {
@@ -92,10 +99,12 @@ function DelegatedTaskRow({
     }
     router.push(buildBotRoute(task.botId));
   }, [serverId, task.botId, task.id, task.status]);
+  // A task at a permission box has no text answer: the tap opens the chat, which holds the box.
+  const waiting = delegatedStatus(task, awaiting) === "waiting_user";
   const meta = copy.delegated.rowMeta(
     presentation.label,
     task.number,
-    delegatedStatusLabel(task.status, copy.status),
+    delegatedStatusLabel(task, copy.status, awaiting),
   );
   return (
     <ComposerTrackRow onPress={open} testID={`delegated-task-${task.id}`}>
@@ -106,10 +115,7 @@ function DelegatedTaskRow({
         <Text style={styles.title} numberOfLines={1}>
           {task.title}
         </Text>
-        <Text
-          style={task.status === "waiting_user" ? styles.metaWaiting : styles.meta}
-          numberOfLines={1}
-        >
+        <Text style={waiting ? styles.metaWaiting : styles.meta} numberOfLines={1}>
           {meta}
         </Text>
       </View>

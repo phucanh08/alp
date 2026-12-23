@@ -55,6 +55,7 @@ import {
 import { BotReplyProvider, useBotReply } from "@/bot/bot-reply-context";
 import { subscribeBotInputFocus } from "@/bot/bot-focus";
 import { taskNeedsUser } from "@/bot/bot-task-view";
+import { useBotsAwaitingPermission } from "@/bot/use-bot-permission-wait";
 import { useBotTasks, type BotTasksController } from "@/bot/use-bot-tasks";
 import { useBotReplyController } from "@/bot/use-bot-reply";
 import { useBotTasksColumnStore } from "@/stores/bot-tasks-column-store";
@@ -274,9 +275,12 @@ function BotTasksFrame({
     () => ({ ...copy.working, title: copy.tasks.sessions.working }),
     [copy.working, copy.tasks.sessions.working],
   );
+  const awaitingPermission = useBotsAwaitingPermission(autonomyServerId).has(botId);
   const needsUserCount = useMemo(
-    () => tasks.tasks.filter((task) => task.botId === botId && taskNeedsUser(task)).length,
-    [botId, tasks.tasks],
+    () =>
+      tasks.tasks.filter((task) => task.botId === botId && taskNeedsUser(task)).length +
+      (awaitingPermission ? 1 : 0),
+    [awaitingPermission, botId, tasks.tasks],
   );
 
   const columnContent = (

@@ -49,6 +49,8 @@ function statusLabel(copy: BotTasksCopy, state: BotTaskRowState): string {
   switch (state) {
     case "waiting":
       return copy.status.waiting;
+    case "permission":
+      return copy.status.permission;
     case "failed":
       return copy.status.failed;
     case "running":
@@ -65,7 +67,7 @@ function statusLabel(copy: BotTasksCopy, state: BotTaskRowState): string {
 }
 
 function statusStyle(state: BotTaskRowState) {
-  if (state === "waiting") return styles.statusWaiting;
+  if (state === "waiting" || state === "permission") return styles.statusWaiting;
   if (state === "failed") return styles.statusFailed;
   if (state === "running" || state === "next") return styles.statusActive;
   return styles.statusMuted;

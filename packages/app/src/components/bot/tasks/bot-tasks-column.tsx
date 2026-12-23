@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { BotTask } from "@alp/protocol/bot-tasks";
 import type { BotCopy } from "@/bot/bot-copy";
+import { isTaskAwaitingPermission } from "@/bot/bot-permission-wait";
 import { requestBotInputFocus } from "@/bot/bot-focus";
 import { cancelTaskWithConfirm } from "@/bot/bot-task-cancel";
 import {
@@ -10,6 +11,7 @@ import {
   taskAcceptsReply,
 } from "@/bot/bot-task-view";
 import type { BotTaskDraft } from "@/bot/bot-task-form";
+import { useBotsAwaitingPermission } from "@/bot/use-bot-permission-wait";
 import { useBotTaskActions, type BotTasksController } from "@/bot/use-bot-tasks";
 import { useSessionStore } from "@/stores/session-store";
 import { confirmDialog } from "@/utils/confirm-dialog";
@@ -70,7 +72,7 @@ export function BotTasksColumn({
   showTitle: boolean;
   /** The user picked a waiting task to answer in the chat. */
   onSelectReply: (task: BotTask) => void;
-  /** Called after "Message the Bot", so a sheet can close and show the message box. */
+  /** Called when the user is sent to the chat ("Message the Bot", a permission box), so a sheet can close. */
   onAfterOpenBot?: () => void;
   /** Where a refused action is told to the user; the column may sit in a sheet with no toasts. */
   onError: (message: string) => void;
@@ -89,7 +91,12 @@ export function BotTasksColumn({
     [agents],
   );
 
-  const groups = useMemo(() => groupBotTasks(controller.tasks, botId), [botId, controller.tasks]);
+  const awaitingSet = useBotsAwaitingPermission(serverId);
+  const awaitingPermission = awaitingSet.has(botId);
+  const groups = useMemo(
+    () => groupBotTasks(controller.tasks, botId, awaitingPermission),
+    [awaitingPermission, botId, controller.tasks],
+  );
   const blockedView = useMemo(
     () => describeBlocked(controller.tasks, botId, controller.blocked),
     [botId, controller.blocked, controller.tasks],
@@ -102,9 +109,11 @@ export function BotTasksColumn({
   const handlePress = useCallback(
     (task: BotTask) => {
       if (taskAcceptsReply(task) && chatAvailable) onSelectReply(task);
+      // The permission box is in the chat: show the chat (a sheet closes), no second box here.
+      else if (isTaskAwaitingPermission(task, awaitingSet) && chatAvailable) onAfterOpenBot?.();
       else setDetailId(task.id);
     },
-    [chatAvailable, onSelectReply, setDetailId],
+    [awaitingSet, chatAvailable, onAfterOpenBot, onSelectReply, setDetailId],
   );
   const handleDetails = useCallback((task: BotTask) => setDetailId(task.id), [setDetailId]);
   const handleEdit = useCallback((task: BotTask) => setForm({ kind: "edit", task }), [setForm]);

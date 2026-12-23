@@ -9,10 +9,10 @@ import {
 import { useBotTaskStore, type BotTaskListStatus } from "@/stores/bot-task-store";
 import { acquireBotTaskSync, refreshBotTasks, type BotTaskSyncClient } from "./bot-task-sync";
 import { countTasksNeedingUser } from "./bot-task-view";
+import { useBotsAwaitingPermission } from "./use-bot-permission-wait";
 
 const EMPTY_TASKS: readonly BotTask[] = [];
 const EMPTY_QUEUES: readonly BotTaskQueue[] = [];
-const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map();
 
 /**
  * Keeps the host's tasks in the store while the caller is mounted. Mount it wherever the tasks
@@ -67,14 +67,15 @@ export function useBotTasks(serverId: string | null, botId: string): BotTasksCon
   };
 }
 
-/** How many tasks of each Bot wait for the user, for the sidebar. Syncs the host while mounted. */
+/** How many things of each Bot wait for the user, for the sidebar. Syncs the host while mounted. */
 export function useBotTaskNeedsUserCounts(serverId: string | null): ReadonlyMap<string, number> {
   const supported = useBotTaskSync(serverId);
   const tasks = useBotTaskStore((state) => (serverId ? state.byHost[serverId]?.tasks : undefined));
-  return useMemo(
-    () => (supported && tasks ? countTasksNeedingUser(tasks) : EMPTY_COUNTS),
-    [supported, tasks],
-  );
+  const awaiting = useBotsAwaitingPermission(serverId);
+  return useMemo(() => {
+    // A Bot waiting at a permission box counts on a host with no task list too.
+    return countTasksNeedingUser(supported ? (tasks ?? EMPTY_TASKS) : EMPTY_TASKS, awaiting);
+  }, [supported, tasks, awaiting]);
 }
 
 /**

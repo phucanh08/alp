@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
+import { waitForPermissionPrompt } from "../support/helpers/permissions";
 import { gotoAppShell } from "../support/helpers/app";
 import type { SeedDaemonClient } from "../support/helpers/seed-client";
 import {
@@ -35,6 +36,7 @@ interface BotClient {
     specialty?: string;
     provider?: string | null;
     model?: string | null;
+    projects?: string[];
   }): Promise<{ id: string; directory: string }>;
   deleteBot(id: string): Promise<void>;
   listBots(): Promise<{ id: string }[]>;
@@ -132,13 +134,14 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 }
 
-async function makeDevops(client: SeedDaemonClient) {
+async function makeDevops(client: SeedDaemonClient, projects: string[] = []) {
   return botApi(client).createBot({
     name: "DevOps",
     icon: "🚀",
     specialty: "deploy, CI and servers",
     provider: "mock",
     model: "e2e-fast-stream",
+    projects,
   });
 }
 
@@ -150,6 +153,7 @@ async function openBot(page: Page, id: string): Promise<void> {
 }
 
 const row = (page: Page, number: number) => page.getByTestId(`bot-task-row-${number}`);
+const group = (page: Page, id: string) => page.getByTestId(`bot-task-group-${id}`);
 
 /** Long enough that a poll of a few seconds would have shown a change by now. */
 const QUIET_MS = 4500;
@@ -386,5 +390,148 @@ test.describe("The Main's delegated tasks in Vietnamese", () => {
     await pill.click();
     await expect(page.getByTestId("delegated-tasks-panel")).toBeVisible();
     await shot(page, "vi-delegated-dark-panel");
+  });
+});
+
+// The mock Bot stops at a synthetic permission box when its task says so.
+const ASKS_PERMISSION = "emit a synthetic permission with long options";
+
+test.describe("A Bot waiting at a permission box", () => {
+  test.describe.configure({ timeout: 180_000 });
+
+  let main: MockAgentWorkspace | null = null;
+
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    await clearTasks();
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await removeBotProjects(e2eWorkerClient);
+    await main?.cleanup();
+    main = null;
+  });
+
+  async function giveTask(e2eWorkerClient: SeedDaemonClient): Promise<{ botId: string }> {
+    main = await seedMockAgentWorkspace({
+      repoPrefix: "bot-permission-",
+      title: "Main session",
+      initialPrompt: "Finish this turn.",
+    });
+    await main.client.waitForFinish(main.agentId, 20_000);
+    // A Main can only give work to a Bot that looks after its project.
+    const bot = await makeDevops(e2eWorkerClient, [main.cwd]);
+    await botApi(e2eWorkerClient).createBotTask({
+      botId: bot.id,
+      title: ASKS_PERMISSION,
+      callerAgentId: main.agentId,
+    });
+    return { botId: bot.id };
+  }
+
+  test("shows in the sidebar, the column and the Main's list, and clears once allowed", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const { botId } = await giveTask(e2eWorkerClient);
+    await gotoAppShell(page);
+    // The sidebar counts the Bot before its screen was ever opened.
+    await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveText("1", { timeout: 60_000 });
+
+    await test.step("the Main's list reads it as waiting for the user", async () => {
+      await openAgentRoute(page, { workspaceId: main!.workspaceId, agentId: main!.agentId });
+      const pill = page.getByTestId("delegated-tasks");
+      await expect(pill).toContainText("DevOps · Needs you", { timeout: 30_000 });
+      await pill.click();
+      await expect(page.getByTestId("delegated-tasks-panel")).toContainText(
+        "DevOps · #1 · Waiting for your permission",
+      );
+      await shot(page, "permission-main-strip");
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("the column says what the Bot waits for, and the box is in the chat", async () => {
+      await openBot(page, botId);
+      await expect(page.getByTestId("bot-task-status-1")).toHaveText(
+        "Waiting for your permission",
+        { timeout: 30_000 },
+      );
+      await expect(group(page, "needs_you")).toContainText("Waiting for your permission");
+      await waitForPermissionPrompt(page);
+      await shot(page, "permission-column");
+      // Pressing the row only shows the chat; the box is not drawn a second time.
+      await page.getByTestId("bot-task-press-1").click();
+      await expect(page.getByTestId("permission-request-question")).toHaveCount(1);
+    });
+
+    await test.step("allowing it clears the sidebar, the column and the Main's list", async () => {
+      // The mock asks a question with its own options; the first one answers it.
+      await page.getByText("No code change yet", { exact: false }).first().click();
+      await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.getByTestId("bot-task-status-1")).not.toHaveText(
+        "Waiting for your permission",
+      );
+    });
+  });
+});
+
+test.describe("A Bot waiting at a permission box in Vietnamese", () => {
+  test.use({ locale: "vi-VN" });
+  test.describe.configure({ timeout: 180_000 });
+
+  let main: MockAgentWorkspace | null = null;
+
+  test.beforeAll(async () => {
+    await mkdir(HOME, { recursive: true });
+  });
+
+  test.afterEach(async ({ e2eWorkerClient }) => {
+    const client = botApi(e2eWorkerClient);
+    await clearTasks();
+    for (const bot of await client.listBots()) {
+      if (bot.id !== "default") await client.deleteBot(bot.id).catch(() => undefined);
+    }
+    await removeBotProjects(e2eWorkerClient);
+    await main?.cleanup();
+    main = null;
+  });
+
+  test("reads in Vietnamese in the sidebar, the column and the Main's list", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    main = await seedMockAgentWorkspace({
+      repoPrefix: "bot-permission-vi-",
+      title: "Main",
+      initialPrompt: "Finish this turn.",
+    });
+    await main.client.waitForFinish(main.agentId, 20_000);
+    const bot = await makeDevops(e2eWorkerClient, [main.cwd]);
+    await botApi(e2eWorkerClient).createBotTask({
+      botId: bot.id,
+      title: ASKS_PERMISSION,
+      callerAgentId: main.agentId,
+    });
+    await gotoAppShell(page);
+    await expect(page.getByTestId("sidebar-bot-needs-user")).toHaveText("1", { timeout: 60_000 });
+    await shot(page, "vi-permission-sidebar");
+    await openAgentRoute(page, { workspaceId: main.workspaceId, agentId: main.agentId });
+    const pill = page.getByTestId("delegated-tasks");
+    await expect(pill).toContainText("DevOps · Chờ anh", { timeout: 30_000 });
+    await pill.click();
+    await expect(page.getByTestId("delegated-tasks-panel")).toContainText(
+      "DevOps · #1 · Chờ anh cho phép",
+    );
+    await shot(page, "vi-permission-main-strip");
+    await page.keyboard.press("Escape");
+    await openBot(page, bot.id);
+    await expect(page.getByTestId("bot-task-status-1")).toHaveText("Chờ anh cho phép", {
+      timeout: 30_000,
+    });
+    await shot(page, "vi-permission-column");
   });
 });
