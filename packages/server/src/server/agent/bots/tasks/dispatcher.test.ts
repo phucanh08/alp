@@ -39,6 +39,9 @@ class Harness {
   /** While set, a sent message waits in the queue: `dispatch(id)` hands it to the provider. */
   holdDispatch = false;
   private queued = new Map<string, (() => void) | undefined>();
+  textOf(messageId: string): string {
+    return this.sent.find((entry) => entry.messageId === messageId)?.text ?? "";
+  }
   dispatch(messageId: string) {
     this.queued.get(messageId)?.();
     this.queued.delete(messageId);
@@ -482,6 +485,18 @@ describe("BotTaskDispatcher", () => {
       expect(h.ids()).toContain("bot-task-cancel:t1:1");
     });
 
+    it("tells the Bot who cancelled: the user, or the agent that gave the task", async () => {
+      await add("deploy");
+      await d.reconcile();
+      await d.delivered("agent-1", "bot-task:t1:1");
+      h.waiting.add("agent-1");
+      await d.stopWork(await running("deploy"), { kind: "creator", agentId: "main-9" });
+      const text = h.textOf("bot-task-cancel:t1:1");
+      expect(text).toContain("The agent that gave you task #1");
+      expect(text).toContain("not the user's words");
+      expect(text).not.toContain("The user cancelled");
+    });
+
     it("does nothing for a task that is not running or was not delivered", async () => {
       h.holdDispatch = true;
       await add("deploy");
@@ -817,7 +832,7 @@ describe("BotTaskDispatcher", () => {
       h.cannotOpen = null;
       await flush();
       expect(h.openCalls).toEqual([]);
-      expect(await d.blockedOf("default")).toBe("no_agent");
+      expect(await d.blockedOf("default")).toBeNull(); // nothing waits, so nothing blocks
       const waiting = await add("wait");
       await store.cancel(waiting.id);
       await flush();
@@ -851,6 +866,19 @@ describe("BotTaskDispatcher", () => {
       h.agents.set("default", null); // /clear with nothing left to do
       await flush();
       expect(h.openCalls).toEqual(["default"]);
+    });
+
+    it("tells the client the queue is free when the only waiting task is cancelled", async () => {
+      const events: string[] = [];
+      d.onBlockedChange(noteBot(events));
+      await add("one");
+      await flush();
+      expect(await d.blockedOf("default")).toBe("no_ready_provider");
+      events.length = 0;
+      await store.cancel((await only("one")).id);
+      await d.reconcile();
+      expect(events).toEqual(["default"]);
+      expect(await d.blockedOf("default")).toBeNull();
     });
 
     it("tells the client why it cannot open and keeps the task queued", async () => {

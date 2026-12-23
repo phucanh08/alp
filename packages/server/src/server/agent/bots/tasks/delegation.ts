@@ -46,6 +46,8 @@ export interface GivenTask {
   /** What the Bot asked the user, while the task waits for them. */
   question: string | null;
   waitingReason: string | null;
+  /** Why the Bot's queue cannot move while this task waits in it (`queues[].blocked`), else null. */
+  blocked: string | null;
 }
 
 /** A Main is a top-level agent that is not a Bot: no Bot, no worker of one, no subagent. */
@@ -123,20 +125,26 @@ export class BotDelegation {
   async given(agentId: string): Promise<GivenTask[]> {
     await this.requireMain(agentId);
     const tasks = await this.deps.service.store.listGivenBy(agentId);
-    return tasks
-      .filter(
-        (task) =>
-          task.status === "queued" || task.status === "running" || task.status === "waiting_user",
-      )
-      .map((task) => ({
-        id: task.id,
-        botId: task.botId,
-        number: task.number,
-        title: task.title,
-        status: task.status,
-        question: task.question,
-        waitingReason: task.waitingReason ?? null,
-      }));
+    const open = tasks.filter(
+      (task) =>
+        task.status === "queued" || task.status === "running" || task.status === "waiting_user",
+    );
+    const blocked = new Map<string, string | null>();
+    for (const task of open) {
+      if (task.status === "queued" && !blocked.has(task.botId)) {
+        blocked.set(task.botId, await this.deps.service.blockedOf(task.botId));
+      }
+    }
+    return open.map((task) => ({
+      id: task.id,
+      botId: task.botId,
+      number: task.number,
+      title: task.title,
+      status: task.status,
+      question: task.question,
+      waitingReason: task.waitingReason ?? null,
+      blocked: task.status === "queued" ? (blocked.get(task.botId) ?? null) : null,
+    }));
   }
 
   /** Cancels a task this Main gave. A task of the user or of another Main is refused. */

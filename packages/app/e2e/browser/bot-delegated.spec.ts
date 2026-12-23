@@ -101,22 +101,24 @@ async function seedTasks(tasks: SeedTask[]): Promise<void> {
 }
 
 async function removeBotProjects(client: SeedDaemonClient): Promise<void> {
-  // The daemon opens a Bot's agent in the Bot's own directory, which makes a project, and an open
-  // that started before the Bot was deleted can finish a moment after it. Remove what is under the
-  // temp HOME until two looks in a row find nothing.
+  // The daemon opens a Bot's agent in the Bot's own directory, which makes a project. A Bot
+  // deleted while that is going on has the project taken back by the daemon a moment later, so
+  // wait for it to go; whatever is still there after that is removed so the next test starts clean.
   // The daemon reports real paths; a temp HOME is often a symlink (macOS keeps /var in /private).
   const home = await realpath(HOME);
-  let quiet = 0;
-  for (let attempt = 0; attempt < 40 && quiet < 2; attempt += 1) {
+  const underHome = async (): Promise<Set<string>> => {
     const { entries } = await client.fetchWorkspaces();
-    const ids = new Set(
+    return new Set(
       entries
         .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
         .map((workspace) => workspace.projectId),
     );
-    quiet = ids.size === 0 ? quiet + 1 : 0;
-    for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+  };
+  for (let attempt = 0; attempt < 25 && (await underHome()).size > 0; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  for (const projectId of await underHome()) {
+    await client.removeProject(projectId).catch(() => undefined);
   }
 }
 
@@ -198,6 +200,13 @@ test.describe("Bot tasks follow the daemon without polling", () => {
     await expect(row(page, 2)).toBeVisible({ timeout: 3000 });
     await expect(badge).toContainText("1", { timeout: 3000 });
     await shot(page, "live-column");
+    // The queued task makes the daemon open the Bot; let that finish so the cleanup meets no open
+    // in flight.
+    const botHasAgent = async (): Promise<boolean> => {
+      const { entries } = await e2eWorkerClient.fetchAgents();
+      return entries.some((entry) => entry.agent.metadata?.["alp.bot-id"] === bot.id);
+    };
+    await expect.poll(botHasAgent).toBe(true);
   });
 });
 

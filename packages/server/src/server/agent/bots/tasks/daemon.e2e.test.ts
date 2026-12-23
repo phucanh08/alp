@@ -8,6 +8,7 @@ import {
 } from "@alp/protocol/bot-agent-launch";
 import { experimental_createMCPClient } from "ai";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { DaemonRpcError } from "@alp/client/internal/daemon-client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import type { AgentPromptInput, AgentSessionConfig } from "../../agent-sdk-types.js";
@@ -384,6 +385,21 @@ describe("Bot tasks on a real daemon", () => {
       (record) =>
         record.metadata?.["alp.bot-id"] === botId && !record.labels?.["paseo.parent-agent-id"],
     );
+  /** The projects the daemon keeps for a directory (its project registry file). */
+  const projectsAt = (directory: string): unknown[] => {
+    const file = path.join(daemon.alpHome, "projects", "projects.json");
+    if (!existsSync(file)) return [];
+    const found: Array<{ rootPath?: string; archivedAt?: string | null }> = [];
+    const walk = (value: unknown): void => {
+      if (Array.isArray(value)) value.forEach(walk);
+      else if (value && typeof value === "object") {
+        if ("rootPath" in value) found.push(value as { rootPath?: string });
+        Object.values(value).forEach(walk);
+      }
+    };
+    walk(JSON.parse(readFileSync(file, "utf8")));
+    return found.filter((project) => project.rootPath === directory && !project.archivedAt);
+  };
   const archivedCount = async () => {
     const records = await daemon.daemon.agentStorage.listAll();
     return records.filter(isArchived).length;
@@ -620,6 +636,10 @@ describe("Bot tasks on a real daemon", () => {
       });
     const first = await create();
     await expect(create()).rejects.toThrow(`already has an agent (${first.id})`);
+    // The refusal is typed: the app reads the code and the id, not the words.
+    const refused = await create().catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(DaemonRpcError);
+    expect(refused).toMatchObject({ code: "bot_agent_exists", agentId: first.id });
     expect(await liveAgents("dee")).toHaveLength(1);
 
     // An agent that is not the Bot's own is not held back, and once the Bot's agent is
@@ -712,6 +732,51 @@ describe("Bot tasks on a real daemon", () => {
     release();
     await expect.poll(archivedCount, { timeout: 30_000 }).toBe(1);
     expect(await liveAgents("dee")).toEqual([]);
+  }, 90_000);
+
+  test("a Bot removed while its agent is being made leaves no project or workspace; one removed after keeps what it had", async () => {
+    hangCreate = true;
+    let release: () => void = () => undefined;
+    createHold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await startDaemon();
+    const dee = await client.createBot({ name: "Dee", provider: "claude" });
+    await client.createBotTask({ botId: "dee", title: "later" });
+    await expect.poll(() => createsStarted, { timeout: 30_000 }).toBe(1);
+    await client.deleteBot("dee");
+    release();
+    await expect.poll(archivedCount, { timeout: 30_000 }).toBe(1);
+    // Give anything the creation still registers time to land before looking.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const workspacesOf = async (directory: string) =>
+      (await client.fetchWorkspaces({})).entries.filter(
+        (entry) => entry.workspaceDirectory === directory,
+      );
+    expect(await workspacesOf(dee.directory)).toEqual([]);
+    expect(projectsAt(dee.directory)).toEqual([]);
+    expect(await liveAgents("dee")).toEqual([]);
+    // The Bot's memory directory stays, as for any removed Bot.
+    expect(existsSync(dee.directory)).toBe(true);
+  }, 90_000);
+
+  test("a Bot removed after its agent was opened keeps its workspace and project (as removal always did)", async () => {
+    behave = reportDone;
+    await startDaemon();
+    const eve = await client.createBot({ name: "Eve", provider: "claude" });
+    await client.createBotTask({ botId: "eve", title: "first" });
+    await expect
+      .poll(async () => (await statusOf("eve", "first"))?.status, { timeout: 60_000 })
+      .toBe("done");
+    await client.deleteBot("eve");
+    await expect.poll(async () => (await liveAgents("eve")).length, { timeout: 30_000 }).toBe(0);
+    expect(
+      (await client.fetchWorkspaces({})).entries.some(
+        (entry) => entry.workspaceDirectory === eve.directory,
+      ),
+    ).toBe(true);
+    expect(projectsAt(eve.directory)).toHaveLength(1);
+    expect(existsSync(eve.directory)).toBe(true);
   }, 90_000);
 
   test("the default Bot's old directory keeps its files when the daemon opens its agent", async () => {

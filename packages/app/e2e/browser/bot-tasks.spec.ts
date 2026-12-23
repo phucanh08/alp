@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
+import { startSpecialistAgent, type BotAgentClient } from "../../src/bot/start-bot-agent";
 import { gotoAppShell } from "../support/helpers/app";
 import type { SeedDaemonClient } from "../support/helpers/seed-client";
 
@@ -92,22 +93,24 @@ async function seedTasks(tasks: SeedTask[]): Promise<void> {
 }
 
 async function removeBotProjects(client: SeedDaemonClient): Promise<void> {
-  // The daemon opens a Bot's agent in the Bot's own directory, which makes a project, and an open
-  // that started before the Bot was deleted can finish a moment after it. Remove what is under the
-  // temp HOME until two looks in a row find nothing.
+  // The daemon opens a Bot's agent in the Bot's own directory, which makes a project. A Bot
+  // deleted while that is going on has the project taken back by the daemon a moment later, so
+  // wait for it to go; whatever is still there after that is removed so the next test starts clean.
   // The daemon reports real paths; a temp HOME is often a symlink (macOS keeps /var in /private).
   const home = await realpath(HOME);
-  let quiet = 0;
-  for (let attempt = 0; attempt < 40 && quiet < 2; attempt += 1) {
+  const underHome = async (): Promise<Set<string>> => {
     const { entries } = await client.fetchWorkspaces();
-    const ids = new Set(
+    return new Set(
       entries
         .filter((workspace) => (workspace.projectRootPath ?? "").startsWith(home))
         .map((workspace) => workspace.projectId),
     );
-    quiet = ids.size === 0 ? quiet + 1 : 0;
-    for (const projectId of ids) await client.removeProject(projectId).catch(() => undefined);
+  };
+  for (let attempt = 0; attempt < 25 && (await underHome()).size > 0; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  for (const projectId of await underHome()) {
+    await client.removeProject(projectId).catch(() => undefined);
   }
 }
 
@@ -562,6 +565,52 @@ test.describe("Bot tasks open the Bot by themselves", () => {
     await expect.poll(timesInHistory).toBe(1);
   });
 
+  test("the app joins the agent the daemon opened first, with the real client", async ({
+    e2eWorkerClient,
+  }) => {
+    await clearTasks();
+    const bot = await makeDevops(e2eWorkerClient, "e2e-fast-stream", "Joiner");
+    // The daemon opens the Bot's agent for this task.
+    await botApi(e2eWorkerClient).createBotTask({ botId: bot.id, title: "Renew SSL" });
+    const botAgentIds = async (): Promise<string[]> => {
+      const { entries } = await e2eWorkerClient.fetchAgents();
+      return entries
+        .map((entry) => entry.agent)
+        .filter((agent) => agent.metadata?.["alp.bot-id"] === bot.id)
+        .map((agent) => agent.id);
+    };
+    await expect.poll(async () => (await botAgentIds()).length, { timeout: 30_000 }).toBe(1);
+    const [daemonAgentId] = await botAgentIds();
+
+    // The app's own create, as when the user's first message crosses the daemon's open: the real
+    // client throws `AgentCreateError` and the app sends the text to that agent instead.
+    const snapshot = await startSpecialistAgent({
+      client: e2eWorkerClient as unknown as BotAgentClient,
+      bot: {
+        id: bot.id,
+        name: "Joiner",
+        specialty: "deploy, CI and servers",
+        directory: bot.directory,
+        provider: "mock",
+        model: "e2e-fast-stream",
+      },
+      text: "joined by the app",
+      clientMessageId: "11111111-1111-4111-8111-111111111111",
+    });
+    expect(snapshot.id).toBe(daemonAgentId);
+    expect(await botAgentIds()).toEqual([daemonAgentId]);
+    const timesInHistory = async (): Promise<number> => {
+      const timeline = await e2eWorkerClient.fetchAgentTimeline(daemonAgentId, { limit: 200 });
+      return (
+        JSON.stringify(timeline).split('"type":"user_message","text":"joined by the app"').length -
+        1
+      );
+    };
+    await expect.poll(timesInHistory).toBe(1);
+    // Let the turns end, so removing the Bot afterwards finds nothing running.
+    await e2eWorkerClient.waitForFinish(daemonAgentId, 30_000);
+  });
+
   test("tells the user what to do when the Bot's model is missing, in English", async ({
     page,
     e2eWorkerClient,
@@ -575,6 +624,12 @@ test.describe("Bot tasks open the Bot by themselves", () => {
     await expect(card).toContainText("This Bot's model was not found", { timeout: 30_000 });
     await expect(card).toContainText("Choose a model its provider offers");
     await shot(page, "blocked-model-en");
+
+    // The task is cancelled: the Bot has nothing queued, the daemon reports no block, and the card goes.
+    await botApi(e2eWorkerClient).cancelBotTask(
+      (await botApi(e2eWorkerClient).listBotTasks({ botId: bot.id })).tasks[0].id,
+    );
+    await expect(card).toHaveCount(0, { timeout: 10_000 });
   });
 });
 
@@ -636,7 +691,8 @@ test.describe("Bot tasks in Vietnamese", () => {
   });
 
   test("the column reads in Vietnamese", async ({ page, e2eWorkerClient }) => {
-    const bot = await makeDevops(e2eWorkerClient);
+    // A Bot the daemon cannot open, so the queued task stays queued while the page is read.
+    const bot = await makeBlockedDevops(e2eWorkerClient);
     await seedTasks([
       {
         botId: bot.id,

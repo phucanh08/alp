@@ -51,6 +51,11 @@ export class BotTaskService {
     return { tasks, queues };
   }
 
+  /** Why a Bot's queue cannot move (null when nothing blocks it or nothing waits). */
+  blockedOf(botId: string): Promise<string | null> {
+    return this.deps.dispatcher.blockedOf(botId);
+  }
+
   private async queueOf(botId: string): Promise<BotTaskQueue> {
     return { botId, blocked: await this.deps.dispatcher.blockedOf(botId) };
   }
@@ -106,7 +111,7 @@ export class BotTaskService {
     }
     // Before the store ends the task, so the next task cannot be claimed while the turn is stopped.
     if (before?.status === "running") {
-      await this.deps.dispatcher.stopWork(before).catch((error: unknown) => {
+      await this.deps.dispatcher.stopWork(before, by).catch((error: unknown) => {
         this.deps.logger.warn({ err: error, taskId: id }, "Could not stop a cancelled task's work");
       });
     }

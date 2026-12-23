@@ -14,6 +14,7 @@ import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-d
 import { BotAgentGate } from "./agent-gate.js";
 import {
   BotAgentOpener,
+  BotRemovedWhileOpeningError,
   type BotAgentCreation,
   type BotAgentOpenerDependencies,
 } from "./agent-opener.js";
@@ -113,6 +114,7 @@ describe("BotAgentOpener", () => {
           specialty: "deploys",
         }),
         metadata: buildSpecialistMetadata("devops"),
+        stillWanted: expect.any(Function),
       },
     ]);
   });
@@ -127,6 +129,7 @@ describe("BotAgentOpener", () => {
         modeId: "acceptEdits",
         systemPrompt: buildBotSystemPrompt("Pam", "/home/u/alp-bot", "project"),
         metadata: buildBotMetadata("project"),
+        stillWanted: expect.any(Function),
       },
     ]);
   });
@@ -185,12 +188,48 @@ describe("BotAgentOpener", () => {
     expect(h.created).toEqual([]);
   });
 
+  it("passes the creation a way to ask whether the Bot is still wanted, and a creation that took itself back is not an error", async () => {
+    h.bot({ id: "devops" });
+    let wanted: (() => Promise<boolean>) | null = null;
+    const deps = h.deps();
+    const opener = new BotAgentOpener({
+      ...deps,
+      createAgent: async (creation) => {
+        wanted = creation.stillWanted;
+        expect(await creation.stillWanted()).toBe(true);
+        h.records.delete("devops");
+        expect(await creation.stillWanted()).toBe(false);
+        throw new BotRemovedWhileOpeningError("devops");
+      },
+    });
+    expect(await opener.open("devops")).toEqual({ kind: "blocked", reason: "no_agent" });
+    expect(wanted).not.toBeNull();
+  });
+
+  it("counts a provider that is still loading as opening, not as none ready", async () => {
+    h.bot({ id: "devops" });
+    h.providers = [entry("claude", { status: "loading" }), entry("codex", { status: "error" })];
+    expect(await new BotAgentOpener(h.deps()).open("devops")).toMatchObject({
+      kind: "blocked",
+      reason: "opening",
+    });
+    h.bot({ id: "devops", provider: "claude" });
+    expect(await new BotAgentOpener(h.deps()).open("devops")).toMatchObject({ reason: "opening" });
+    // Loading is over and nothing is ready: now it is a verdict.
+    h.providers = [entry("claude", { status: "error" }), entry("codex", { status: "error" })];
+    h.bot({ id: "devops" });
+    expect(await new BotAgentOpener(h.deps()).open("devops")).toMatchObject({
+      reason: "no_ready_provider",
+    });
+    expect(h.created).toEqual([]);
+  });
+
   it("waits for a provider listed before the first ready one that is still loading", async () => {
     h.bot({ id: "devops" });
     h.providers = [entry("claude", { status: "loading" }), entry("codex")];
     expect(await new BotAgentOpener(h.deps()).open("devops")).toEqual({
       kind: "blocked",
-      reason: "no_ready_provider",
+      reason: "opening",
       detail: "claude is loading",
     });
     h.providers = [entry("claude"), entry("codex")];

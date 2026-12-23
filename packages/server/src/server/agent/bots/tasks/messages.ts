@@ -1,4 +1,4 @@
-import type { BotTaskResultDelivery, StoredBotTask } from "./store.js";
+import type { BotTaskCanceller, BotTaskResultDelivery, StoredBotTask } from "./store.js";
 
 /** The id the daemon gives the message that hands a task over. One per attempt. */
 export function taskMessageId(task: { id: string; attempts: number }): string {
@@ -27,10 +27,20 @@ export function cancelMessageId(task: { id: string; attempts: number }): string 
   return `bot-task-cancel:${task.id}:${task.attempts}`;
 }
 
-/** Tells a Bot that waits for workers that the task they serve is cancelled. */
-export function buildCancelMessage(task: StoredBotTask): string {
+/**
+ * Tells a Bot that waits for workers that the task they serve is cancelled, and by whom: the user,
+ * or the agent that gave it. The Bot must not read an agent's cancel as the user's words.
+ */
+export function buildCancelMessage(
+  task: StoredBotTask,
+  by: BotTaskCanceller = { kind: "user" },
+): string {
+  const head =
+    by.kind === "user"
+      ? `The user cancelled task #${task.number} (task id ${task.id}).`
+      : `The agent that gave you task #${task.number} (task id ${task.id}) cancelled it. That is the agent's decision, not the user's words.`;
   return [
-    `The user cancelled task #${task.number} (task id ${task.id}).`,
+    head,
     "Stop the workers you started for it and do nothing else for it. Do not report on it: it is cancelled.",
   ].join("\n");
 }

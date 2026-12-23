@@ -22,8 +22,23 @@ export interface RegisterBotDelegationToolsOptions {
   delegation: () => BotDelegation | null;
 }
 
-function noteOf(task: { question: string | null; waitingReason: string | null }): string {
+const BLOCKED_TEXT: Record<string, string> = {
+  opening: "the Bot's agent is being opened",
+  no_agent: "the Bot has no agent yet",
+  no_ready_provider: "no provider is ready for the Bot",
+  provider_not_ready: "the Bot's provider is not ready or not signed in",
+  model_not_found: "the Bot's model is not available",
+  not_set_up: "the Bot is not set up yet (the user names it in the app)",
+  open_failed: "the Bot's agent could not be opened",
+};
+
+function noteOf(task: {
+  question: string | null;
+  waitingReason: string | null;
+  blocked: string | null;
+}): string {
   if (task.question) return ` — the Bot asked the user: ${task.question}`;
+  if (task.blocked) return ` — waiting: ${BLOCKED_TEXT[task.blocked] ?? task.blocked}`;
   return task.waitingReason ? ` — parked: ${task.waitingReason}` : "";
 }
 

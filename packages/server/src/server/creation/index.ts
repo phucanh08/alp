@@ -98,6 +98,7 @@ export class CreationService {
           phase: record.snapshot.workspace ? "workspace_ready" : "accepted",
           error: null,
           errorCode: undefined,
+          existingAgentId: undefined,
           failedStage: undefined,
           outcomeUnknown: undefined,
         });
@@ -196,7 +197,7 @@ export class CreationService {
       const stage = record.inFlight ?? "agent";
       const resourceId =
         stage === "workspace" ? record.snapshot.workspaceId : record.snapshot.agentId;
-      const { code, message } = toWireError(error);
+      const { code, message, existingAgentId } = toWireError(error);
       const rejectedBeforeProvision = code === "directory_not_found" || code === "source_required";
       const unknown =
         stage === "prompt" ||
@@ -209,6 +210,7 @@ export class CreationService {
         phase: "failed",
         error: message,
         errorCode: code,
+        existingAgentId,
         failedStage: stage,
         outcomeUnknown: unknown,
       });
@@ -238,6 +240,7 @@ export class CreationService {
       workspaceId: agent.workspaceId ?? record.snapshot.workspaceId,
       error: null,
       errorCode: undefined,
+      existingAgentId: undefined,
       failedStage: undefined,
       outcomeUnknown: undefined,
     });

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
+import { AgentCreateError } from "@alp/client";
 import * as shared from "@alp/protocol/bot-agent-launch";
 import { BOT_ID_METADATA_KEY, BOT_METADATA_KEY, buildBotMetadata } from "./bot-agent";
 import {
@@ -329,7 +330,13 @@ describe("what the app and the daemon share", () => {
 
 describe("a create that meets the agent the daemon opened first", () => {
   const exists = () =>
-    new Error('Bot "default" already has an agent (agent-9). Open it instead of creating another.');
+    new AgentCreateError({
+      requestId: "r-1",
+      error: 'Bot "default" already has an agent (agent-9). Open it instead of creating another.',
+      requestType: "create_agent_request",
+      code: "bot_agent_exists",
+      agentId: "agent-9",
+    });
 
   it("sends the first Bot's message to that agent, once, with the message id of the create", async () => {
     const { client, createAgent } = fakeClient({
@@ -352,6 +359,25 @@ describe("a create that meets the agent the daemon opened first", () => {
       activeTurnBehavior: "queue",
     });
     void createAgent;
+  });
+
+  it("does not treat a plain error that looks like the refusal as the refusal", async () => {
+    const { client } = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw new Error('Bot "default" already has an agent (agent-9).');
+      }),
+    });
+    await expect(
+      startBotAgent({
+        client,
+        name: null,
+        text: "hello",
+        remembered: "/home/u/alp-bot",
+        remember: vi.fn(),
+        clientMessageId: "m-13",
+      }),
+    ).rejects.toThrow("already has an agent");
+    expect(client.sendAgentMessage).not.toHaveBeenCalled();
   });
 
   it("does the same for another Bot", async () => {

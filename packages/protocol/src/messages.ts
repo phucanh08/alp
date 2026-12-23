@@ -5307,6 +5307,8 @@ export const AgentCreateFailedStatusPayloadSchema = z.object({
   requestId: z.string(),
   error: z.string(),
   errorCode: z.string().optional(),
+  /** With `errorCode: "bot_agent_exists"`: the live agent the Bot already has. */
+  existingAgentId: z.string().optional(),
 });
 
 export const AgentResumedStatusPayloadSchema = z
@@ -6602,6 +6604,8 @@ export const CreationSnapshotSchema = z.object({
   error: z.string().nullable(),
   setupSkippedReason: z.string().optional(),
   errorCode: z.string().optional(),
+  /** With `errorCode: "bot_agent_exists"`: the live agent the Bot already has. */
+  existingAgentId: z.string().optional(),
   failedStage: z.enum(["workspace", "agent", "prompt"]).optional(),
   outcomeUnknown: z.boolean().optional(),
 });
@@ -6631,6 +6635,8 @@ export const AgentCreateResponseSchema = z.object({
     requestId: z.string(),
     agent: AgentSnapshotPayloadSchema.nullable(),
     error: z.string().nullable(),
+    errorCode: z.string().optional(),
+    existingAgentId: z.string().optional(),
     creation: CreationSnapshotSchema.optional(),
   }),
 });

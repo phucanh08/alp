@@ -1,3 +1,4 @@
+import { AgentCreateError } from "@alp/client";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { AgentProvider, ProviderSnapshotEntry } from "@alp/protocol/agent-types";
 import {
@@ -16,12 +17,11 @@ export const BOT_DIRECTORY_NAME = "alp-bot";
 
 /**
  * The daemon opens a Bot's agent when the Bot has tasks, so a create the app sends in the same
- * moment is refused with `bot_agent_exists`, and the message names the agent that won. The client
- * hands the app only the message text (the code does not reach it), so the id is read from it.
+ * moment is refused with `bot_agent_exists`; the error names the agent that won.
  */
 export function existingBotAgentId(error: unknown): string | null {
-  const message = error instanceof Error ? error.message : "";
-  return /already has an agent \(([^)\s]+)\)/.exec(message)?.[1] ?? null;
+  if (!(error instanceof AgentCreateError) || error.code !== "bot_agent_exists") return null;
+  return error.agentId ?? null;
 }
 
 /**
