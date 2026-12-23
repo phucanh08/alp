@@ -77,7 +77,16 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
       await deps.agentManager.cancelAgentRun(agentId);
     },
 
-    async send({ agentId, messageId, taskId, title, text, beforeDispatch }) {
+    async send({
+      agentId,
+      messageId,
+      taskId,
+      title,
+      text,
+      beforeDispatch,
+      onAdmitted,
+      onHandedBack,
+    }) {
       const request = { kind: "bot-task", messageId };
       let admitted = false;
       await deps.receipts().accept({
@@ -96,6 +105,8 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
             text,
             unarchive: false,
             beforeDispatch,
+            onAdmitted,
+            onHandedBack,
           });
         },
       });

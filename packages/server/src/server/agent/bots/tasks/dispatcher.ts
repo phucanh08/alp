@@ -65,6 +65,10 @@ export interface BotTaskRuntime {
     text: string;
     /** Runs when the queue hands the message to the provider, before the turn it starts. */
     beforeDispatch?: () => void;
+    /** The provider admitted the prompt: the next turn that starts is this message's. */
+    onAdmitted?: () => void;
+    /** The dispatch did not happen: the message waits in the queue again. */
+    onHandedBack?: () => void;
   }): Promise<"sent" | "already_delivered">;
 }
 
@@ -119,16 +123,27 @@ interface DoomedMessage {
   messageId: string;
   task: StoredBotTask;
   by: BotTaskCanceller;
-  /** The queue handed the message to the provider: the next turn that starts is its turn. */
-  armed: boolean;
+  /**
+   * When the provider admitted the message: the next turn that starts is its turn. Null before,
+   * and the user's chat turns that start meanwhile are never touched.
+   */
+  armedAt: number | null;
+  /** How long after `armedAt` its turn may still start. */
+  armWindowMs: number;
   /** The turn was interrupted; the Bot is free again once nothing runs. */
   interrupted: boolean;
-  /** When it was marked, for a message that never starts a turn. */
+  /** When it was marked. */
   since: number;
 }
 
-/** The delivery of a cancelled message that arrives before its turn is event-ordered this long. */
+/** A message the provider admitted starts its turn within this long, or never does. */
+const DOOM_ADMITTED_MS = 30_000;
+/** After a restart the delivery callback comes after admission; its turn starts within this long. */
 const DOOM_ARM_MS = 5000;
+/** A mark whose message is still pending (the agent is loading) is dropped after this long. */
+const DOOM_PENDING_MAX_MS = 10 * 60_000;
+/** How often a mark is looked at, whether or not the Bot has work. */
+const DOOM_CHECK_MS = 2000;
 /** Handled cancelled messages remembered, so a late delivery callback does not arm another one. */
 const HANDLED_MAX = 200;
 
@@ -173,6 +188,8 @@ export class BotTaskDispatcher {
   /** By agent: the cancelled message whose turn must not be left to run. */
   private readonly doomed = new Map<string, DoomedMessage>();
   private readonly handledDoomed = new Set<string>();
+  /** Messages the provider admitted, for a cancel that comes after the admission. */
+  private readonly admittedMessages = new Map<string, number>();
   private readonly interrupting = new Set<Promise<void>>();
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
@@ -311,7 +328,7 @@ export class BotTaskDispatcher {
     const seen = this.tracks.get(agentId);
     // A message still in the queue is taken back by the caller. If the queue cannot (it is being
     // handed to the provider) the turn it starts is interrupted when it starts.
-    if (!run.delivered) this.doom(task, by, seen);
+    if (!run.delivered) this.doom(task, by);
     // Once a turn began on it (the delivery may not be recorded yet) the turn is the task's.
     if (!run.delivered && !seen?.started) return;
     const track = seen ?? restoredTurnTrack();
@@ -352,30 +369,112 @@ export class BotTaskDispatcher {
     }
   }
 
-  private doom(task: StoredBotTask, by: BotTaskCanceller, seen: TurnTrack | undefined): void {
+  private doom(task: StoredBotTask, by: BotTaskCanceller): void {
     const run = task.run;
     if (!run || this.doomed.has(run.agentId)) return;
-    this.doomed.set(run.agentId, {
-      messageId: run.nudged ? nudgeMessageId(task) : taskMessageId(task),
+    const messageId = run.nudged ? nudgeMessageId(task) : taskMessageId(task);
+    const admittedAt = this.admittedMessages.get(messageId) ?? null;
+    const doom: DoomedMessage = {
+      messageId,
       task,
       by,
-      armed: seen?.awaitingStart === true,
+      armedAt: admittedAt,
+      armWindowMs: DOOM_ADMITTED_MS,
       interrupted: false,
       since: this.options.now(),
-    });
+    };
+    this.doomed.set(run.agentId, doom);
+    this.watchDoom(run.agentId, doom);
   }
 
   /** The queue gave the cancelled message back before the provider had it: nothing will run. */
   messageTakenBack(agentId: string, messageId: string): void {
     if (this.doomed.get(agentId)?.messageId !== messageId) return;
+    this.dropDoom(agentId);
+  }
+
+  private dropDoom(agentId: string): void {
     this.doomed.delete(agentId);
+    this.cancelTimer(`doom-check:${agentId}`);
     this.poke();
   }
 
-  /** The queue hands a message to the provider now (before the turn it starts). */
-  private messageDispatched(agentId: string, messageId: string): void {
+  /**
+   * A mark expires by its own timer, whether or not the Bot has work (a Bot with nothing left is
+   * never looked at by a pass), so the next turn of the agent, an hour later or a chat, is safe.
+   */
+  private watchDoom(agentId: string, doom: DoomedMessage): void {
+    const key = `doom-check:${agentId}`;
+    this.cancelTimer(key);
+    if (this.closed) return;
+    this.timers.set(
+      key,
+      this.options.schedule(DOOM_CHECK_MS, () => {
+        this.timers.delete(key);
+        if (this.doomed.get(agentId) !== doom) return;
+        if (this.doomExpired(agentId, doom)) this.dropDoom(agentId);
+        else this.watchDoom(agentId, doom);
+      }),
+    );
+  }
+
+  private doomExpired(agentId: string, doom: DoomedMessage): boolean {
+    const { runtime } = this.options;
+    const now = this.options.now();
+    if (doom.interrupted) return !runtime.isTurnRunning(agentId);
+    if (doom.armedAt !== null) return now - doom.armedAt >= doom.armWindowMs;
+    // Not admitted yet: the agent may still be loading while the message waits in the queue.
+    if (now - doom.since >= DOOM_PENDING_MAX_MS) return true;
+    return (
+      !runtime.isBlocked(agentId) &&
+      now - doom.since >= (this.options.settleMs ?? DEFAULT_SETTLE_MS)
+    );
+  }
+
+  /** The provider admitted the message: the turn that starts next is its turn. */
+  private messageAdmitted(agentId: string, messageId: string): void {
+    const now = this.options.now();
+    this.admittedMessages.set(messageId, now);
+    if (this.admittedMessages.size > HANDLED_MAX) {
+      const [oldest] = this.admittedMessages.keys();
+      if (oldest !== undefined) this.admittedMessages.delete(oldest);
+    }
+    // A message admitted again after it was handed back is a new dispatch: its turn is not one
+    // that was already dealt with.
+    this.handledDoomed.delete(messageId);
     const doom = this.doomed.get(agentId);
-    if (doom?.messageId === messageId) doom.armed = true;
+    if (doom?.messageId === messageId) {
+      doom.armedAt = now;
+      doom.armWindowMs = DOOM_ADMITTED_MS;
+    }
+  }
+
+  /**
+   * The queue gave the message back: it was not admitted after all. A cancelled task's message is
+   * taken out of the queue at once, so it cannot run later; if that is not possible yet the mark
+   * stays, unarmed, until the message is admitted again or the mark expires.
+   */
+  private messageHandedBack(agentId: string, messageId: string): void {
+    this.admittedMessages.delete(messageId);
+    const doom = this.doomed.get(agentId);
+    if (doom?.messageId !== messageId || doom.interrupted) return;
+    doom.armedAt = null;
+    void (async () => {
+      try {
+        if (await this.options.runtime.withdraw(agentId, messageId)) {
+          if (this.doomed.get(agentId) === doom) this.dropDoom(agentId);
+        }
+      } catch (error) {
+        this.options.logger.warn(
+          { err: error, taskId: doom.task.id },
+          "Could not take back a cancelled task's message",
+        );
+      }
+    })();
+  }
+
+  /** The queue hands a message to the provider now (before the turn it starts). */
+  private messageDispatched(agentId: string): void {
     this.fold(agentId, { kind: "dispatched" });
   }
 
@@ -433,7 +532,8 @@ export class BotTaskDispatcher {
     if (!parsed || this.handledDoomed.has(messageId)) return;
     const existing = this.doomed.get(agentId);
     if (existing?.messageId === messageId) {
-      existing.armed = true;
+      existing.armedAt = this.options.now();
+      existing.armWindowMs = DOOM_ARM_MS;
       if (this.options.runtime.isTurnRunning(agentId)) this.interruptDoomed(agentId, existing);
       return;
     }
@@ -444,32 +544,25 @@ export class BotTaskDispatcher {
       messageId,
       task,
       by: { kind: "user" },
-      armed: true,
+      armedAt: this.options.now(),
+      armWindowMs: DOOM_ARM_MS,
       interrupted: false,
       since: this.options.now(),
     };
     this.doomed.set(agentId, doom);
+    this.watchDoom(agentId, doom);
     if (this.options.runtime.isTurnRunning(agentId)) this.interruptDoomed(agentId, doom);
-    else this.wakeIn(`doom:${agentId}`, DOOM_ARM_MS);
   }
 
-  /**
-   * Whether a cancelled message still keeps the Bot's next task back. It lets go when its turn was
-   * interrupted and nothing runs, or when nothing came of the message for the settle time.
-   */
+  /** Whether a cancelled message still keeps the Bot's next task back (its mark expires by timer). */
   private doomHolds(agentId: string): boolean {
     const doom = this.doomed.get(agentId);
     if (!doom) return false;
-    const { runtime } = this.options;
-    const idleFor = this.options.now() - doom.since;
-    const over = doom.interrupted
-      ? !runtime.isTurnRunning(agentId)
-      : !runtime.isBlocked(agentId) && idleFor >= (this.options.settleMs ?? DEFAULT_SETTLE_MS);
-    if (over) {
+    if (this.doomExpired(agentId, doom)) {
       this.doomed.delete(agentId);
+      this.cancelTimer(`doom-check:${agentId}`);
       return false;
     }
-    this.wakeIn(`doom:${agentId}`, RECHECK_MS);
     return true;
   }
 
@@ -485,7 +578,7 @@ export class BotTaskDispatcher {
   /** A turn started: an end seen before it belongs to an earlier turn. */
   turnStarted(agentId: string): void {
     const doom = this.doomed.get(agentId);
-    if (doom?.armed && !doom.interrupted) {
+    if (doom && doom.armedAt !== null && !doom.interrupted) {
       this.interruptDoomed(agentId, doom);
       return;
     }
@@ -496,6 +589,7 @@ export class BotTaskDispatcher {
   async delivered(agentId: string, messageId: string): Promise<void> {
     const parsed = parseTaskMessageId(messageId);
     if (!parsed) return;
+    this.admittedMessages.delete(messageId);
     const accepted = await this.options.store.markDelivered(parsed.taskId, {
       attempts: parsed.attempts,
       nudge: parsed.nudge,
@@ -864,8 +958,11 @@ export class BotTaskDispatcher {
         taskId: task.id,
         title: `#${task.number} ${task.title}`,
         text: nudge ? buildNudgeMessage(task) : buildTaskMessage(task),
-        beforeDispatch: () =>
-          this.messageDispatched(agentId, nudge ? nudgeMessageId(task) : taskMessageId(task)),
+        beforeDispatch: () => this.messageDispatched(agentId),
+        onAdmitted: () =>
+          this.messageAdmitted(agentId, nudge ? nudgeMessageId(task) : taskMessageId(task)),
+        onHandedBack: () =>
+          this.messageHandedBack(agentId, nudge ? nudgeMessageId(task) : taskMessageId(task)),
       });
       this.sent.add(key);
       if (result === "already_delivered") {

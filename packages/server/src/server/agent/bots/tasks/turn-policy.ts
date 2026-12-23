@@ -35,8 +35,12 @@
  *
  * 8. A cancelled task's message that the queue cannot take back (it is `dispatching`: handed to the
  *    provider, or waiting for the agent to load, possibly across a restart) still starts a turn. That
- *    turn is cancelled work: it is interrupted the moment it starts, and the Bot's next task is not
- *    handed over until it is over. This is the dispatcher's `doomed` mark, outside the track: the
+ *    turn is cancelled work, but only once the provider has admitted the message (`onAdmitted`):
+ *    the turn that starts after that is its turn and is interrupted at once, and the Bot's next task
+ *    is not handed over until it is over. A turn that starts earlier (the user's chat) is never
+ *    touched. The mark expires by its own timer (30 s after admission, 5 s after a restart's
+ *    delivery callback, 10 min while the message still waits), whether or not the Bot has work. A
+ *    message the queue hands back (`onHandedBack`) is withdrawn at once. This is the dispatcher's `doomed` mark, outside the track: the
  *    track belongs to the task that was cancelled. After a restart the mark is gone; the delivery
  *    callback of a message whose task is cancelled (or on a later attempt) does the same.
  *
