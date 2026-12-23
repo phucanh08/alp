@@ -109,7 +109,7 @@ A skill is a set of instructions for one kind of task that both the user and the
 - **Library** lists agents, workflows and scripts with their layer, then commands and skills (read only, from the snapshot's optional `commands` and `skills`, so an older host shows none). Editing a project or bundled entry saves a host copy that overrides it; deleting a host copy restores the bundled one. A host copy keeps the agent's or workflow's `skills`. The app never writes the project layer; only the agent tools do.
 - **Runs** poll `utracode.runs.list` every 4 seconds for the chosen workspace. A run that ended asking for a decision shows its questions and an answer box; resume sends the answer as `decisions`. Run rows link to the caller and the last Worker.
 
-The strings live in a separate `utracode` i18n namespace and ship in English only: `i18n/resources.test.ts` holds each locale to parity and a translated-string threshold, so the copy is translated in one pass later.
+The strings live in a separate `utracode` i18n namespace, outside the locale files that `i18n/resources.test.ts` holds to parity. English and Vietnamese are translated; other locales fall back to English. Add a locale by registering its file in `utracodeLoaders` (`i18n/i18next.ts`); `i18n/utracode-resources.test.ts` shows the key and interpolation checks to copy.
 
 ## Session prompts
 

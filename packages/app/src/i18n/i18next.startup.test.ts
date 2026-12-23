@@ -50,6 +50,7 @@ function runStartupProbe(actions = "") {
              language: i18n.language,
              cancel: i18n.t("common.actions.cancel"),
              fallback: i18n.t("startupProbeOnlyInEnglish"),
+             utracodeResume: i18n.t("runs.resume", { ns: "utracode" }),
            }));
          })();`,
     }),
@@ -112,6 +113,28 @@ describe("bundled translation startup", () => {
       language: locale,
       cancel,
       fallback: "English fallback",
+      utracodeResume: "Resume",
     });
+  });
+
+  it("translates UtraCode in Vietnamese and falls back to English elsewhere", () => {
+    expect(
+      runStartupProbe(`
+        await loadLocale("vi");
+        await i18n.changeLanguage("vi");
+      `),
+    ).toMatchObject({ language: "vi", utracodeResume: "Tiếp tục" });
+    expect(
+      runStartupProbe(`
+        await i18n.changeLanguage("vi");
+        await i18n.loadNamespaces("utracode");
+      `),
+    ).toMatchObject({ language: "vi", utracodeResume: "Tiếp tục" });
+    expect(
+      runStartupProbe(`
+        await i18n.changeLanguage("ja");
+        await i18n.loadNamespaces("utracode");
+      `),
+    ).toMatchObject({ language: "ja", cancel: "キャンセル", utracodeResume: "Resume" });
   });
 });
