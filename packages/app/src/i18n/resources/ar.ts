@@ -149,6 +149,7 @@ export const ar: TranslationResources = {
       offline: "غير متصل",
       error: "خطأ",
       idle: "عاطل",
+      stopped: "متوقف",
     },
   },
   shell: {

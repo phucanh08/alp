@@ -37,3 +37,21 @@ export function getConnectionStatusTone(status: HostRuntimeConnectionStatus): Co
       return assertUnreachable(status);
   }
 }
+
+/**
+ * The host status badge. A built-in daemon the user stopped reads as stopped, not as the error
+ * its refused socket produces; a live connection wins over a stale stopped status.
+ */
+export function describeHostStatus(
+  status: HostRuntimeConnectionStatus,
+  builtInStopped: boolean,
+): { label: string; tone: ConnectionStatusTone; stopped: boolean } {
+  if (builtInStopped && status !== "online") {
+    return { label: i18n.t("common.connectionStatus.stopped"), tone: "muted", stopped: true };
+  }
+  return {
+    label: formatConnectionStatus(status),
+    tone: getConnectionStatusTone(status),
+    stopped: false,
+  };
+}

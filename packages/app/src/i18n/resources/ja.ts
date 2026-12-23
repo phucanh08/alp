@@ -150,6 +150,7 @@ export const ja: TranslationResources = {
       offline: "オフライン",
       error: "エラー",
       idle: "アイドル",
+      stopped: "停止中",
     },
   },
   shell: {

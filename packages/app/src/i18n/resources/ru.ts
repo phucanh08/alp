@@ -150,6 +150,7 @@ export const ru: TranslationResources = {
       offline: "Оффлайн",
       error: "Ошибка",
       idle: "Ожидание",
+      stopped: "Остановлен",
     },
   },
   shell: {

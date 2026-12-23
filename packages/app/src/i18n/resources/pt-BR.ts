@@ -150,6 +150,7 @@ export const ptBR: TranslationResources = {
       offline: "Offline",
       error: "Erro",
       idle: "Ocioso",
+      stopped: "Parado",
     },
   },
   shell: {

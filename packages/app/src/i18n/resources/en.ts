@@ -147,6 +147,7 @@ export const en = {
       offline: "Offline",
       error: "Error",
       idle: "Idle",
+      stopped: "Stopped",
     },
   },
   shell: {

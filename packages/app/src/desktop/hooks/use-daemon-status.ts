@@ -9,12 +9,18 @@ import {
   type DesktopDaemonStatus,
 } from "@/desktop/daemon/desktop-daemon";
 import { useDesktopIpcQueryErrorToast } from "@/desktop/hooks/desktop-ipc-error";
+import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 
 const DAEMON_STATUS_QUERY_KEY = ["desktopDaemonStatus"] as const;
 
 interface DaemonStatusData {
   status: DesktopDaemonStatus;
   logs: DesktopDaemonLogs;
+}
+
+async function loadDaemonStatus(): Promise<DaemonStatusData> {
+  const [status, logs] = await Promise.all([getDesktopDaemonStatus(), getDesktopDaemonLogs()]);
+  return { status, logs };
 }
 
 export function useDaemonStatus() {
@@ -28,10 +34,7 @@ export function useDaemonStatus() {
     staleTime: 30_000,
     refetchOnMount: "always",
     retry: false,
-    queryFn: async () => {
-      const [status, logs] = await Promise.all([getDesktopDaemonStatus(), getDesktopDaemonLogs()]);
-      return { status, logs };
-    },
+    queryFn: loadDaemonStatus,
   });
   useDesktopIpcQueryErrorToast({
     error: query.error,
@@ -59,4 +62,22 @@ export function useDaemonStatus() {
     setStatus,
     refetch,
   };
+}
+
+/**
+ * The built-in daemon this app runs on `serverId` is stopped, as the desktop reports it. Its
+ * connection then fails because nothing is listening, which is the expected state rather than an
+ * error. Reads the same query as the Daemon page, without its failure toast.
+ */
+export function useIsBuiltInDaemonStopped(serverId: string): boolean {
+  const localServerId = useLocalDaemonServerId();
+  const isBuiltIn = localServerId !== null && localServerId === serverId;
+  const query = useQuery<DaemonStatusData, Error>({
+    queryKey: DAEMON_STATUS_QUERY_KEY,
+    enabled: shouldUseDesktopDaemon() && isBuiltIn,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: loadDaemonStatus,
+  });
+  return isBuiltIn && query.data?.status.status === "stopped";
 }

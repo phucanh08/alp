@@ -149,6 +149,7 @@ export const ko: TranslationResources = {
       offline: "오프라인",
       error: "오류",
       idle: "대기 중",
+      stopped: "중지됨",
     },
   },
   shell: {

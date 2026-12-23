@@ -156,6 +156,7 @@ export const vi: TranslationResources = {
       offline: "Ngoại tuyến",
       error: "Lỗi",
       idle: "Rảnh",
+      stopped: "Đã dừng",
     },
   },
   shell: {

@@ -32,6 +32,7 @@ import {
   TerminalProfileEditModal,
 } from "@/screens/settings/terminal-profile-edit-modal";
 import { LocalDaemonSection } from "@/desktop/components/desktop-updates-section";
+import { useIsBuiltInDaemonStopped } from "@/desktop/hooks/use-daemon-status";
 import { ConnectedDevicesView } from "@/devices";
 import { useActiveRefusalHost } from "@/hosts/host-refusal-sheet-state";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
@@ -56,7 +57,7 @@ import type { HostProfile } from "@/types/host-connection";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { isVersionMismatch } from "@/desktop/updates/desktop-updates";
 import { resolveAppVersion } from "@/utils/app-version";
-import { formatConnectionStatus, getConnectionStatusTone } from "@/utils/daemons";
+import { describeHostStatus } from "@/utils/daemons";
 import { HostRefusalAlert } from "@/hosts/host-refusal-alert";
 import { ICON_SIZE } from "@/styles/theme";
 import type { Theme } from "@/styles/theme";
@@ -176,8 +177,9 @@ function HostStatusBadges({ serverId }: { serverId: string }) {
 
   const connectionStatus = snapshot?.connectionStatus ?? "connecting";
   const activeConnection = snapshot?.activeConnection ?? null;
-  const statusLabel = formatConnectionStatus(connectionStatus);
-  const statusTone = getConnectionStatusTone(connectionStatus);
+  const status = describeHostStatus(connectionStatus, useIsBuiltInDaemonStopped(serverId));
+  const statusLabel = status.label;
+  const statusTone = status.tone;
   let statusVariant: StatusBadgeVariant = "muted";
   let statusDotColor = theme.colors.foregroundMuted;
   if (statusTone === "success") {
@@ -233,6 +235,8 @@ export function HostConnectionError({ serverId }: { serverId: string }) {
   useActiveRefusalHost(serverId, isFocused);
   const snapshot = useHostRuntimeSnapshot(serverId);
   const host = useHostProfile(serverId);
+  const builtInStopped =
+    useIsBuiltInDaemonStopped(serverId) && snapshot?.connectionStatus !== "online";
   const hostName = host?.label?.trim() || serverId;
   if (snapshot?.helloRejection) {
     return (
@@ -246,6 +250,8 @@ export function HostConnectionError({ serverId }: { serverId: string }) {
       </View>
     );
   }
+  // The socket error of a stopped built-in daemon only says nothing is listening.
+  if (builtInStopped) return null;
   const lastError = snapshot?.lastError ?? null;
   const connectionError =
     typeof lastError === "string" && lastError.trim().length > 0 ? lastError.trim() : null;

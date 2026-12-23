@@ -150,6 +150,7 @@ export const fr: TranslationResources = {
       offline: "Hors ligne",
       error: "Erreur",
       idle: "Inactif",
+      stopped: "Arrêté",
     },
   },
   shell: {

@@ -149,6 +149,7 @@ export const zhCN: TranslationResources = {
       offline: "离线",
       error: "错误",
       idle: "空闲",
+      stopped: "已停止",
     },
   },
   shell: {

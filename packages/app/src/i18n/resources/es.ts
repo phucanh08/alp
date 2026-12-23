@@ -150,6 +150,7 @@ export const es: TranslationResources = {
       offline: "Desconectado",
       error: "Error",
       idle: "Inactivo",
+      stopped: "Detenido",
     },
   },
   shell: {
