@@ -45,6 +45,7 @@ describe("createBotProfiles", () => {
       agentManager: { archiveAgentForClient: vi.fn() },
       agentStorage: { listActive: async () => agents as never },
       autonomyStore: new BotAutonomyStore({ alpHome, logger }),
+      cancelBotTasks: async () => {},
       logger,
     });
     expect((await service.list())[0]?.directory).toBe("/b/older");
@@ -73,6 +74,7 @@ describe("createBotProfiles", () => {
       agentManager: { archiveAgentForClient: archive },
       agentStorage: { listActive: async () => agents as never },
       autonomyStore: store,
+      cancelBotTasks: async () => {},
       logger,
     });
     const bot = await service.create({ name: "DevOps" });

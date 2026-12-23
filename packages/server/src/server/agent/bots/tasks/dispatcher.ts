@@ -51,6 +51,8 @@ export interface BotTaskRuntime {
   /** Takes a message back out of the agent's queue (it may already be gone). */
   /** True when the message is gone and the provider never admitted it. */
   withdraw(agentId: string, messageId: string): Promise<boolean>;
+  /** Whether the message's receipt says the agent took it (the queue forgets a message once it did). */
+  wasDelivered(agentId: string, messageId: string): Promise<boolean>;
   /**
    * Puts the message in the agent's durable queue behind the turn that runs, without cutting it
    * short. Idempotent per `messageId`: "already_delivered" says an earlier process delivered it.
@@ -409,7 +411,12 @@ export class BotTaskDispatcher {
 
     const claimed = await this.options.store.claimNext(botId, agentId);
     if (claimed) {
+      // A cancel that landed between the claim and now has nothing left to take back.
+      if ((await this.stillRunning(claimed)) === false) return;
       await this.sendMessage(claimed, agentId, false);
+      // And one that landed while the message was being sent: take the message back, or tell the
+      // Bot, since the cancel could not see it yet.
+      if ((await this.stillRunning(claimed)) === false) await this.undoSend(claimed, agentId);
       // Nothing may come of the message (a Stop holds the agent's queue): look again.
       this.wakeIn(`turn:${agentId}`, RECHECK_MS);
     }
@@ -550,6 +557,36 @@ export class BotTaskDispatcher {
     }
   }
 
+  /** False when the task was cancelled (or put back) since this attempt was claimed. */
+  private async stillRunning(task: StoredBotTask): Promise<boolean> {
+    const current = await this.options.store.getStored(task.id);
+    return current?.status === "running" && current.attempts === task.attempts;
+  }
+
+  private async undoSend(task: StoredBotTask, agentId: string): Promise<void> {
+    this.sent.delete(`${task.id}:${task.attempts}:task`);
+    this.tracks.delete(agentId);
+    const taken = await this.options.runtime
+      .withdraw(agentId, taskMessageId(task))
+      .catch(() => false);
+    if (taken) return;
+    // The agent already took it: say so, the way a cancel is told to a Bot that waits for workers.
+    await this.options.runtime
+      .send({
+        agentId,
+        messageId: cancelMessageId(task),
+        taskId: task.id,
+        title: `#${task.number} ${task.title}`,
+        text: buildCancelMessage(task),
+      })
+      .catch((error: unknown) => {
+        this.options.logger.warn(
+          { err: error, taskId: task.id },
+          "Could not tell a Bot about a cancel",
+        );
+      });
+  }
+
   /**
    * A task message was handed to the agent and its delivery is not recorded. Usually a turn is
    * about to start. If the agent has run nothing for a minute, the message is stuck (a Stop holds
@@ -593,11 +630,28 @@ export class BotTaskDispatcher {
       }
       this.takenBack.add(key);
     }
+    const nudge = this.parseKeyIsNudge(key);
+    // A message that left the queue may have left because the agent took it, and only the write
+    // that says so failed. The receipt tells; a task that ran must not be handed over again.
     try {
-      await this.options.store.release(task.id, { attempts: task.attempts });
+      if (await this.options.runtime.wasDelivered(agentId, messageId)) {
+        await this.options.store.markDelivered(task.id, { attempts: task.attempts, nudge });
+        this.takenBack.delete(key);
+        this.tracks.set(agentId, restoredTurnTrack());
+        return true;
+      }
+    } catch (error) {
+      this.options.logger.warn({ err: error, taskId: task.id }, "Could not read a receipt");
+      return false;
+    }
+    try {
+      // Only the reminder is taken back for a reminder: the task itself was delivered and the Bot
+      // has done what it did in that turn.
+      if (nudge) await this.options.store.reopenNudge(task.id, { attempts: task.attempts });
+      else await this.options.store.release(task.id, { attempts: task.attempts });
     } catch (error) {
       // The message is gone but the task is still `running`: the next look only has to release it.
-      this.options.logger.warn({ err: error, taskId: task.id }, "Could not release a task");
+      this.options.logger.warn({ err: error, taskId: task.id }, "Could not put a task back");
       return false;
     }
     this.takenBack.delete(key);

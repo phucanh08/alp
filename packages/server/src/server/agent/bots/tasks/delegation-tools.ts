@@ -38,7 +38,8 @@ function noteOf(task: {
   blocked: string | null;
 }): string {
   if (task.question) return ` — the Bot asked the user: ${task.question}`;
-  if (task.blocked) return ` — waiting: ${BLOCKED_TEXT[task.blocked] ?? task.blocked}`;
+  if (task.blocked)
+    return ` — waiting: ${(Object.hasOwn(BLOCKED_TEXT, task.blocked) ? BLOCKED_TEXT[task.blocked] : null) ?? task.blocked}`;
   return task.waitingReason ? ` — parked: ${task.waitingReason}` : "";
 }
 

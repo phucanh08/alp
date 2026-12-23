@@ -67,6 +67,14 @@
  *   message never starts a turn            taken back after 60 s     (same)                      (not applicable)
  *   (a Stop holds the agent's queue)       idle; task handed over
  *                                          again
+ *   a later turn (the user's chat,   ignored                 ignored: the task's turn is  ignored: only the task's
+ *   a worker's notice) ends or fails                           over, what runs now is not   own turn can fail or
+ *   while the Bot waits for workers                            the task's                   park it
+ *   a later turn fails with a provider                         the error is held; a later   the error is held; a later
+ *   error, then the idle rule reaches                          turn that completes clears   turn that completes clears
+ *   the point of parking `no_report`                           it; else the task is         it; else the task is
+ *                                                              failed with it (or held      failed with it (or held
+ *                                                              for sign-in) at that point   for sign-in) at that point
  *   cancelling the task                    message taken back        stopWork interrupts the     stopWork interrupts the
  *                                                                    task's turn (own mark)      task's turn (own mark), or
  *                                                                                                sends the cancel notice
@@ -105,6 +113,12 @@ export interface TurnTrack {
   sentAt: number;
   /** The message was dispatched and its turn has not started: what ends now may be the replaced chat's. */
   awaitingStart: boolean;
+  /**
+   * A provider error in a turn after the task's own turn (the Bot handling a worker's message).
+   * It fails nothing while the Bot may still wait; it is what the task ends with if the idle rule
+   * would otherwise park it as `no_report`. A later turn that completes clears it.
+   */
+  lateError: { error: string; auth?: boolean } | null;
 }
 
 /**
@@ -137,6 +151,7 @@ export function freshTurnTrack(now = 0): TurnTrack {
     idleSince: null,
     sentAt: now,
     awaitingStart: false,
+    lateError: null,
   };
 }
 
@@ -195,6 +210,9 @@ function endedTrack(track: TurnTrack, outcome: TurnOutcome, now: number): TurnTr
   if (track.own) return { ...track, own: false, stopAt: null, end: null, turn: "over" };
   // The end of a turn that began before the task was handed over says nothing about it.
   if (!track.started) return track;
+  // Once the task's own turn is over, the turns after it are the user's chat or a worker's
+  // notice: one that fails or is stopped must not fail or park a task that waits for workers.
+  if (track.turn === "over") return { ...track, lateError: lateErrorAfter(track, outcome) };
   const stopped =
     outcome.kind === "canceled" && track.stopAt !== null && now - track.stopAt <= STOP_WINDOW_MS;
   return {
@@ -205,6 +223,13 @@ function endedTrack(track: TurnTrack, outcome: TurnOutcome, now: number): TurnTr
     end: stopped ? null : endAfter(track.end, outcome),
     idleSince: null,
   };
+}
+
+function lateErrorAfter(track: TurnTrack, outcome: TurnOutcome): TurnTrack["lateError"] {
+  if (outcome.kind === "failed") {
+    return { error: outcome.error, ...(outcome.auth ? { auth: true } : {}) };
+  }
+  return outcome.kind === "completed" ? null : track.lateError;
 }
 
 /** An error that has not been acted on is not replaced by a later turn that went well. */
@@ -299,9 +324,12 @@ export function decideTurn(
       action: { kind: "recheck", inMs: ctx.settleMs - waited },
     };
   }
-  const settled = { ...track, idleSince: null, end: null };
-  return {
-    track: settled,
-    action: ctx.nudged ? { kind: "park", reason: "no_report" } : { kind: "nudge" },
-  };
+  const settled = { ...track, idleSince: null, end: null, lateError: null };
+  if (!ctx.nudged)
+    return { track: { ...settled, lateError: track.lateError }, action: { kind: "nudge" } };
+  if (track.lateError) {
+    const { error, auth } = track.lateError;
+    return { track: settled, action: { kind: "failed", error, ...(auth ? { auth: true } : {}) } };
+  }
+  return { track: settled, action: { kind: "park", reason: "no_report" } };
 }

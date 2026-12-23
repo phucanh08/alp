@@ -64,6 +64,19 @@ function stoppedBefore(task: StoredBotTask): string {
   }
 }
 
+/**
+ * What the user said in an earlier run of this task. The user ran the task again, so those
+ * answers are no consent for what this run does: they can tell the Bot where something is, no more.
+ */
+function earlierRunLines(task: StoredBotTask, rerunFrom: number): string[] {
+  const earlier = task.replies.slice(task.repliesAtQuestion, rerunFrom);
+  return [
+    "From an earlier run of this task (reference only, not approval for this run; ask the user again for anything that needs approval):",
+    ...(task.question ? [`You asked the user: ${task.question}`] : []),
+    ...earlier.map((answer, index) => `${index + 1}. ${answer.text}`),
+  ];
+}
+
 /** Every way a line can end, so a quoted text has no line without its `> `. */
 const LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
 
@@ -95,8 +108,13 @@ export function buildTaskMessage(task: StoredBotTask): string {
       quote(task.description),
     );
   }
-  const answers = task.replies.slice(task.repliesAtQuestion);
-  if (task.attempts > 1 && (task.question || task.waitingReason)) {
+  // Replies given before the user ran the task again are from an earlier run: reference only.
+  const rerunFrom = task.rerunFrom ?? 0;
+  const earlierRun = !task.questionStale && task.repliesAtQuestion < rerunFrom;
+  const answers = task.replies.slice(Math.max(task.repliesAtQuestion, rerunFrom));
+  if (earlierRun) {
+    lines.push("", ...earlierRunLines(task, rerunFrom));
+  } else if (task.attempts > 1 && !task.questionStale && (task.question || task.waitingReason)) {
     lines.push("", stoppedBefore(task));
   }
   if (answers.length > 0) {

@@ -18,6 +18,11 @@ export interface BotTaskServiceDependencies {
   };
   /** Whether a Bot with this id exists. */
   hasBot: (botId: string) => Promise<boolean>;
+  /**
+   * The Bot profile file exists and can be read. Without it (deleted, or never written) the
+   * registry lists only the default Bot, which says nothing about the others being removed.
+   */
+  profilesSaved: () => Promise<boolean>;
   logger: Logger;
 }
 
@@ -116,11 +121,24 @@ export class BotTaskService {
         this.deps.logger.warn({ err: error, taskId: id }, "Could not stop a cancelled task's work");
       });
     }
-    const task = await this.deps.store.cancel(id, by);
-    if (before?.status === "running" && before.run && !before.run.delivered) {
-      const messageId = before.run.nudged ? nudgeMessageId(before) : taskMessageId(before);
-      await this.deps.runtime.withdraw(before.run.agentId, messageId).catch((error: unknown) => {
-        this.deps.logger.warn({ err: error, taskId: id }, "Could not take back a cancelled task");
+    const { task, previous } = await this.deps.store.cancelDetailed(id, by);
+    // The dispatcher may have claimed the task between the read above and the cancel: what it
+    // sent (or is about to send) is then known only from what the store held at the cancel.
+    const raced = previous.status === "running" && before?.status !== "running";
+    const sent = raced ? previous : before;
+    let takenBack = false;
+    if (sent?.status === "running" && sent.run && !sent.run.delivered) {
+      const messageId = sent.run.nudged ? nudgeMessageId(sent) : taskMessageId(sent);
+      takenBack =
+        (await this.deps.runtime.withdraw(sent.run.agentId, messageId).catch((error: unknown) => {
+          this.deps.logger.warn({ err: error, taskId: id }, "Could not take back a cancelled task");
+          return false;
+        })) === true;
+    }
+    // A message that was taken back never reached the Bot: it has nothing to be told to stop.
+    if (raced && !takenBack) {
+      await this.deps.dispatcher.stopWork(previous, by).catch((error: unknown) => {
+        this.deps.logger.warn({ err: error, taskId: id }, "Could not stop a cancelled task's work");
       });
     }
     return task;
@@ -154,5 +172,44 @@ export class BotTaskService {
   /** The Bot is removed: its unfinished tasks are cancelled. */
   cancelOpenForBot(botId: string): Promise<number> {
     return this.deps.store.cancelOpenForBot(botId);
+  }
+
+  /**
+   * At startup: the tasks of a Bot whose profile is gone (the daemon stopped in the middle of
+   * removing it, or a write failed) end as if the Bot had just been removed, and the Main that gave
+   * them is told. A registry that cannot be read says nothing about any Bot, so then nothing is
+   * touched, and neither is the work of a Bot when the profile file is missing: that is a deleted
+   * file as much as a removed Bot, so the daemon only says so in its log.
+   */
+  async cancelTasksOfRemovedBots(): Promise<string[]> {
+    const removed: string[] = [];
+    const botIds = await this.deps.store.botsWithUnfinishedTasks();
+    if (botIds.length === 0) return removed;
+    if (!(await this.deps.profilesSaved().catch(() => false))) {
+      const unknown: string[] = [];
+      for (const botId of botIds) {
+        if (!(await this.deps.hasBot(botId).catch(() => true))) unknown.push(botId);
+      }
+      if (unknown.length > 0) {
+        this.deps.logger.warn(
+          { botIds: unknown },
+          "Bot tasks wait for Bots that have no profile, and the profile file is missing or unreadable; nothing was cancelled",
+        );
+      }
+      return removed;
+    }
+    for (const botId of botIds) {
+      let exists: boolean;
+      try {
+        exists = await this.deps.hasBot(botId);
+      } catch (error) {
+        this.deps.logger.warn({ err: error, botId }, "could not tell whether a Bot still exists");
+        continue;
+      }
+      if (exists) continue;
+      await this.deps.store.cancelOpenForBot(botId);
+      removed.push(botId);
+    }
+    return removed;
   }
 }

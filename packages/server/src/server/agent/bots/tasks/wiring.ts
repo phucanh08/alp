@@ -29,6 +29,8 @@ export interface BotTasksDependencies {
   messages: () => Pick<AgentMessageDelivery, "enqueue" | "hasPending" | "withdraw">;
   receipts: () => Pick<MessageReceipts, "accept">;
   hasBot: (botId: string) => Promise<boolean>;
+  /** The Bot profile file exists and can be read (see `BotTaskService`). */
+  profilesSaved: () => Promise<boolean>;
   /** Opens the agent of a Bot that has tasks and none running. */
   openAgent: (botId: string) => Promise<BotAgentOpening>;
   /**
@@ -84,6 +86,7 @@ export function createBotTasks(deps: BotTasksDependencies): BotTasks {
     dispatcher,
     runtime,
     hasBot: deps.hasBot,
+    profilesSaved: deps.profilesSaved,
     logger,
   });
 

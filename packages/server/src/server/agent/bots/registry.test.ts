@@ -71,6 +71,25 @@ describe("BotRegistry", () => {
     expect(reopened[0]?.directory).toBe(join(home, "old-place"));
   });
 
+  it("says whether the profile file exists and can be read", async () => {
+    const r = registry();
+    expect(await r.isSaved()).toBe(false);
+    await r.mutate((bots) => ({ bots, result: undefined }));
+    expect(await registry().isSaved()).toBe(true);
+    writeFileSync(join(alpHome, "bots", "bots.json"), "{ not json");
+    await expect(registry().isSaved()).rejects.toBeInstanceOf(BotRegistryCorruptError);
+  });
+
+  it("does not tell the user to remove a broken file without saying what that costs", async () => {
+    mkdirSync(join(alpHome, "bots"), { recursive: true });
+    writeFileSync(join(alpHome, "bots", "bots.json"), "{ not json");
+    const error = await registry()
+      .list()
+      .catch((caught: unknown) => caught as Error);
+    expect(error.message).not.toMatch(/Fix or remove it/);
+    expect(error.message).toMatch(/forget every Bot except the default/);
+  });
+
   it("refuses a broken file without changing it", async () => {
     mkdirSync(join(alpHome, "bots"));
     for (const broken of [

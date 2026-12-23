@@ -15,6 +15,7 @@ describe("BotTaskService", () => {
   let withdraw: ReturnType<typeof vi.fn>;
   let stopWork: ReturnType<typeof vi.fn>;
   let service: BotTaskService;
+  let profilesSaved: boolean;
   let n: number;
 
   beforeEach(() => {
@@ -24,6 +25,7 @@ describe("BotTaskService", () => {
     agents = new Map([["default", "agent-1"]]);
     withdraw = vi.fn(async () => undefined);
     stopWork = vi.fn(async () => undefined);
+    profilesSaved = true;
     service = new BotTaskService({
       store,
       dispatcher: {
@@ -34,10 +36,51 @@ describe("BotTaskService", () => {
       },
       runtime: { withdraw },
       hasBot: async (botId) => agents.has(botId),
+      profilesSaved: async () => profilesSaved,
       logger,
     });
   });
   afterEach(() => removeTempDirSync(alpHome));
+
+  it("at startup ends the tasks of a Bot with no profile, and tells the Main", async () => {
+    agents.set("devops", null);
+    await service.create({
+      botId: "devops",
+      title: "a",
+      createdBy: { kind: "agent", agentId: "m" },
+    });
+    await service.create({ botId: "default", title: "b", createdBy: user });
+    agents.delete("devops"); // the daemon stopped between the two steps of the removal
+    expect(await service.cancelTasksOfRemovedBots()).toEqual(["devops"]);
+    const tasks = await store.list();
+    expect(tasks.map((task) => `${task.title}:${task.status}`)).toEqual([
+      "a:cancelled",
+      "b:queued",
+    ]);
+    const [pending] = await store.pendingResults();
+    expect(pending?.resultDelivery).toMatchObject({ outcome: "bot_removed", state: "pending" });
+  });
+
+  it("does not end any task when the Bot profiles cannot be read", async () => {
+    await service.create({ botId: "default", title: "b", createdBy: user });
+    const broken = new BotTaskService({
+      store,
+      dispatcher: {
+        poke: () => undefined,
+        stopWork,
+        onBlockedChange: () => () => undefined,
+        blockedOf: async () => null,
+      },
+      runtime: { withdraw },
+      profilesSaved: async () => true,
+      hasBot: async () => {
+        throw new Error("bots.json cannot be read");
+      },
+      logger,
+    });
+    expect(await broken.cancelTasksOfRemovedBots()).toEqual([]);
+    expect((await store.list())[0]?.status).toBe("queued");
+  });
 
   it("adds a task only for a Bot that exists", async () => {
     await expect(service.create({ botId: "ghost", title: "x", createdBy: user })).rejects.toThrow(
@@ -73,6 +116,46 @@ describe("BotTaskService", () => {
     const snapshot = await service.snapshot(["default"]);
     expect(snapshot.tasks.map((task) => task.title)).toEqual(["a"]);
     expect(snapshot.queues).toEqual([{ botId: "default", blocked: null }]);
+  });
+
+  it("does not cancel the tasks of Bots with no profile when the profile file is missing", async () => {
+    agents.set("devops", null);
+    await service.create({
+      botId: "devops",
+      title: "a",
+      createdBy: { kind: "agent", agentId: "m" },
+    });
+    agents.delete("devops");
+    profilesSaved = false;
+    expect(await service.cancelTasksOfRemovedBots()).toEqual([]);
+    expect((await store.list()).map((task) => task.status)).toEqual(["queued"]);
+    expect(await store.pendingResults()).toEqual([]);
+    // The profile file is back: now the Bot really is gone.
+    profilesSaved = true;
+    expect(await service.cancelTasksOfRemovedBots()).toEqual(["devops"]);
+  });
+
+  describe("a cancel that races the dispatcher", () => {
+    // The dispatcher claims the task between the service's read and the store's cancel.
+    const raceWith = async (taken: boolean) => {
+      const one = await service.create({ botId: "default", title: "a", createdBy: user });
+      const queued = await store.getStored(one.id);
+      vi.spyOn(store, "getStored").mockResolvedValueOnce(queued);
+      await store.claimNext("default", "agent-1");
+      withdraw.mockResolvedValue(taken);
+      await service.cancel(one.id);
+    };
+
+    it("sends no cancel notice for a message that was taken back", async () => {
+      await raceWith(true);
+      expect(withdraw).toHaveBeenCalledWith("agent-1", "bot-task:t1:1");
+      expect(stopWork).not.toHaveBeenCalled();
+    });
+
+    it("stops the work of a message the queue was already handing over", async () => {
+      await raceWith(false);
+      expect(stopWork).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("takes back the message of a cancelled task the Bot has not received", async () => {

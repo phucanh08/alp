@@ -4,7 +4,8 @@ import { Command } from "commander";
 import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import type { BotTask } from "@alp/protocol/bot-tasks";
 
-import { resolveCallerAgentId } from "../../utils/caller-agent.js";
+import { DaemonConnectionError } from "@alp/client/internal/daemon-client-core";
+
 import { connectToDaemon } from "../../utils/client.js";
 import type {
   CommandError,
@@ -15,6 +16,7 @@ import type {
 } from "../../output/index.js";
 import { withOutput } from "../../output/index.js";
 import { addJsonAndDaemonHostOptions } from "../../utils/command-options.js";
+import { confirmAnswer, isInteractive } from "./confirm.js";
 
 interface TaskRow {
   id: string;
@@ -25,6 +27,8 @@ interface TaskRow {
   note: string;
   tries: string;
   by: string;
+  /** A short code of the question a waiting task asks; `reply --question` takes it. */
+  question: string;
 }
 
 const taskSchema: OutputSchema<TaskRow> = {
@@ -33,6 +37,7 @@ const taskSchema: OutputSchema<TaskRow> = {
     { header: "#", field: "number", width: 5 },
     { header: "BOT", field: "bot", width: 14 },
     { header: "STATUS", field: "status", width: 13 },
+    { header: "Q", field: "question", width: 7 },
     { header: "TITLE", field: "title", width: 34 },
     { header: "NOTE", field: "note", width: 40 },
     { header: "TRIES", field: "tries", width: 6 },
@@ -71,6 +76,15 @@ function noteOf(task: BotTask): string {
   }
 }
 
+const QUESTION_CODE_LENGTH = 6;
+
+/** The first characters of the id of the question a task waits on: what `reply --question` takes. */
+function questionCodeOf(task: BotTask): string {
+  return task.status === "waiting_user" && task.questionId
+    ? task.questionId.slice(0, QUESTION_CODE_LENGTH)
+    : "";
+}
+
 function toRow(task: BotTask): TaskRow {
   return {
     id: task.id,
@@ -80,6 +94,7 @@ function toRow(task: BotTask): TaskRow {
     title: task.title,
     note: noteOf(task),
     tries: String(task.attempts),
+    question: questionCodeOf(task),
     by: task.createdBy.kind === "user" ? "user" : `agent ${task.createdBy.agentId}`,
   };
 }
@@ -105,7 +120,42 @@ type TasksClient = Awaited<ReturnType<typeof connectTasks>>;
  * command of this CLI ([docs/bot-tasks.md#known-edges]).
  */
 async function callerAgentOf(client: TasksClient): Promise<string | undefined> {
-  return resolveCallerAgentId(client);
+  return (await callerOf(client))?.agentId;
+}
+
+interface Caller {
+  agentId: string;
+  /** The Bot this agent is, when it is one (its chat); null for a Main or any other agent. */
+  botId: string | null;
+}
+
+/**
+ * Who runs the command. No `ALP_AGENT_ID`: the user. With it, the daemon must know that agent,
+ * or the command is refused: an agent that picks another host must not become the user there.
+ */
+async function callerOf(client: TasksClient): Promise<Caller | undefined> {
+  const agentId = process.env.ALP_AGENT_ID?.trim();
+  if (!agentId) return undefined;
+  const found = await client.fetchAgent({ agentId }).catch((error: unknown) => {
+    // A missing agent is a daemon answer; a lost or timed-out connection is not.
+    if (error instanceof DaemonConnectionError) throw error;
+    return null;
+  });
+  if (found?.agent.id !== agentId) {
+    throw {
+      code: "BOT_TASK_UNKNOWN_AGENT",
+      message:
+        "ALP_AGENT_ID names an agent this daemon does not know (it belongs to another host). Bot task commands are refused so that nothing is recorded as the user's.",
+    } satisfies CommandError;
+  }
+  return { agentId, botId: botIdOfAgent(found.agent.metadata) };
+}
+
+function botIdOfAgent(metadata: Record<string, unknown> | undefined): string | null {
+  const kind = metadata?.["alp.bot"];
+  if (kind === "personal-assistant") return DEFAULT_BOT_ID;
+  const id = metadata?.["alp.bot-id"];
+  return kind === "specialist" && typeof id === "string" ? id : null;
 }
 
 function refusedForAgent(action: string): never {
@@ -146,6 +196,25 @@ async function resolveTask(client: TasksClient, ref: string, botId: string): Pro
   return found.id;
 }
 
+/** The task a reference names, when the daemon lists it, and its id either way. */
+async function findTask(
+  client: TasksClient,
+  ref: string,
+  botId: string,
+): Promise<{ id: string; task: BotTask | null }> {
+  const number = /^#?(\d+)$/.exec(ref);
+  const { tasks } = await client.listBotTasks(number ? { botId } : {});
+  const found = number ? tasks.find((task) => task.number === Number(number[1])) : undefined;
+  if (number && !found) {
+    throw {
+      code: "TASK_NOT_FOUND",
+      message: `Bot "${botId}" has no task #${number[1]}`,
+    } satisfies CommandError;
+  }
+  const task = found ?? tasks.find((candidate) => candidate.id === ref) ?? null;
+  return { id: task?.id ?? ref, task };
+}
+
 /** What a client says about a queue that cannot move (`BOT_QUEUE_BLOCKED` in the protocol). */
 function blockedNote(blocked: string): string {
   switch (blocked) {
@@ -168,15 +237,24 @@ function blockedNote(blocked: string): string {
 
 const OPEN = new Set(["queued", "running", "waiting_user"]);
 
+function visibleTo(caller: Caller, task: BotTask): boolean {
+  if (caller.botId !== null) return task.botId === caller.botId;
+  return task.createdBy.kind === "agent" && task.createdBy.agentId === caller.agentId;
+}
+
 export async function runTaskListCommand(
   options: CommandOptions,
   _command: Command,
 ): Promise<ListResult<TaskRow>> {
   const client = await connectTasks(options);
   try {
-    const { tasks, queues } = await asCommandError(() =>
+    const caller = await callerOf(client);
+    const { tasks: listed, queues } = await asCommandError(() =>
       client.listBotTasks({ botId: options.allBots ? undefined : botOf(options) }),
     );
+    // An agent sees what concerns it: a Main the tasks it gave, a Bot its own queue. The user sees
+    // everything.
+    const tasks = caller ? listed.filter((task) => visibleTo(caller, task)) : listed;
     const shown = options.all ? tasks : tasks.filter((task) => OPEN.has(task.status));
     for (const queue of queues) {
       if (queue.blocked !== null && shown.some((task) => task.botId === queue.botId)) {
@@ -270,6 +348,46 @@ export const runTaskCancelCommand = simpleCommand("cancelBotTask");
 export const runTaskFirstCommand = simpleCommand("moveBotTaskFirst");
 export const runTaskRetryCommand = simpleCommand("requeueBotTask");
 
+/**
+ * Which question the user's answer is for. The newest one is never taken on trust: the user names
+ * it (`--question <code>` from `ls`), or confirms the question that is shown. Without a terminal
+ * and without the code nothing is sent. A daemon that does not name questions has nothing to name.
+ */
+async function questionToAnswer(
+  task: BotTask | undefined,
+  options: CommandOptions,
+): Promise<string | undefined> {
+  if (task?.status !== "waiting_user" || !task.questionId) return undefined;
+  const asked = task.waitingReason
+    ? `parked: ${describeReason(task.waitingReason)}`
+    : (task.question ?? "");
+  const code = typeof options.question === "string" ? options.question.trim() : "";
+  if (code.length > 0) {
+    if (!task.questionId.startsWith(code)) {
+      throw {
+        code: "BOT_TASK_QUESTION_CHANGED",
+        message: `Task #${task.number} no longer asks question ${code}. It asks (code ${questionCodeOf(task)}): ${asked}\nRun \`alp bot task ls\` and answer again with the new code.`,
+      } satisfies CommandError;
+    }
+    process.stderr.write(`Answering #${task.number} (${task.botId}): ${asked}\n`);
+    return task.questionId;
+  }
+  if (!isInteractive()) {
+    throw {
+      code: "BOT_TASK_QUESTION_REQUIRED",
+      message: `Task #${task.number} waits for an answer to: ${asked}\nSay which question you answer: add --question ${questionCodeOf(task)} (the code in the Q column of \`alp bot task ls\`). The newest question is not assumed, because the Bot may have asked another one since you read the list.`,
+    } satisfies CommandError;
+  }
+  const shown = `Answering #${task.number} (${task.botId}): ${asked}\nIs this the question you are answering?`;
+  if (!(await confirmAnswer(shown))) {
+    throw {
+      code: "BOT_TASK_REPLY_DECLINED",
+      message: "Nothing was sent.",
+    } satisfies CommandError;
+  }
+  return task.questionId;
+}
+
 export async function runTaskReplyCommand(
   ref: string,
   text: string[],
@@ -280,12 +398,14 @@ export async function runTaskReplyCommand(
   try {
     // The answer to a waiting task is the user's own; no agent gives it, a Main included.
     if ((await callerAgentOf(client)) !== undefined) refusedForAgent("answer a waiting task");
-    const id = await resolveTask(client, ref, botOf(options));
+    const target = await findTask(client, ref, botOf(options));
+    const questionId = await questionToAnswer(target.task ?? undefined, options);
     const task = await asCommandError(() =>
       client.replyBotTask({
-        id,
+        id: target.id,
         // A fresh id per command; pass --reply-id to retry the same answer safely.
         replyId: options.replyId === undefined ? randomUUID() : String(options.replyId),
+        ...(questionId === undefined ? {} : { questionId }),
         text: text.join(" "),
       }),
     );
@@ -354,6 +474,10 @@ export function createBotTaskCommand(): Command {
       .argument("<task>", "Task number or id")
       .argument("<text...>", "Your answer")
       .option(...botOption)
+      .option(
+        "--question <code>",
+        "The question you answer: the code in the Q column of `ls`. Without it you are asked to confirm the question",
+      )
       .option("--reply-id <id>", "Your own id for this answer; the same id is saved once"),
   ).action(withOutput(runTaskReplyCommand));
   return task;

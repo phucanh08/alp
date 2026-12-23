@@ -171,6 +171,28 @@ describe("turn policy: how a turn ends", () => {
     expect(foldTurnEvent(late, { kind: "started" }).turn).toBe("over");
   });
 
+  it("a chat turn that fails or is stopped after the task's own turn ended does not fail or park the task", () => {
+    const afterOwn = [
+      ...delivered,
+      { kind: "ended", outcome: COMPLETED, now: 0 } as TurnEvent,
+      { kind: "started" } as TurnEvent,
+    ];
+    const failed = fold([
+      ...afterOwn,
+      { kind: "ended", outcome: { kind: "failed", error: "chat blew up" }, now: 5 },
+    ]);
+    expect(decide(failed, 5, { blocked: true }).action).toEqual({ kind: "wait" });
+    const stopped = fold([
+      ...afterOwn,
+      { kind: "stopped", now: 5 },
+      { kind: "ended", outcome: CANCELED, now: 6 },
+    ]);
+    expect(stopped.parkStopAt).toBeNull();
+    expect(decide(stopped, 6, { blocked: true }).action).toEqual({ kind: "wait" });
+    // Nothing runs afterwards: the idle rule still applies to the task.
+    expect(decide(failed, 100_000, { blocked: false }).action.kind).toBe("recheck");
+  });
+
   it("a chat turn before the task message is dispatched says nothing about the task", () => {
     const chat = fold([
       { kind: "started" },
@@ -256,6 +278,66 @@ describe("turn policy: how a turn ends", () => {
     expect(sent).toMatchObject({ started: false, turn: "none", end: null, sentAt: 7 });
     expect(foldTurnEvent(sent, { kind: "ended", outcome: CANCELED, now: 8 })).toEqual(sent);
     expect(foldTurnEvent(sent, { kind: "delivered" }).started).toBe(true);
+  });
+
+  describe("an error in a turn after the task's own turn", () => {
+    const afterOwn: TurnEvent[] = [
+      ...delivered,
+      { kind: "ended", outcome: COMPLETED, now: 0 },
+      { kind: "started" },
+    ];
+    const providerError = { kind: "failed", error: "provider exploded" } as const;
+
+    it("is kept, and fails the task instead of parking it as no_report", () => {
+      const failed = fold([...afterOwn, { kind: "ended", outcome: providerError, now: 5 }]);
+      // Nothing happens while the Bot may still wait for workers.
+      expect(decide(failed, 5, { blocked: true }).action).toEqual({ kind: "wait" });
+      const nudge = decide(failed, 100_000);
+      expect(nudge.action).toEqual({ kind: "recheck", inMs: SETTLE });
+      const reminded = fold(
+        [
+          { kind: "reminderSent", now: 100_000 },
+          { kind: "delivered" },
+          { kind: "started" },
+          { kind: "ended", outcome: COMPLETED, now: 100_100 },
+        ],
+        failed,
+      );
+      expect(actionsAt(reminded, [100_100], { nudged: true })).toEqual(["recheck 3000"]);
+      const parked = decide(decide(reminded, 100_100, { nudged: true }).track, 103_100, {
+        nudged: true,
+      });
+      expect(parked.action).toEqual({ kind: "failed", error: "provider exploded" });
+    });
+
+    it("keeps the sign-in flag, so the dispatcher holds the task instead of failing it", () => {
+      const failed = fold([
+        ...afterOwn,
+        { kind: "ended", outcome: { kind: "failed", error: "login", auth: true }, now: 5 },
+      ]);
+      const first = decide(failed, 10, { nudged: true });
+      const last = decide(first.track, 10 + SETTLE, { nudged: true });
+      expect(last.action).toEqual({ kind: "failed", error: "login", auth: true });
+    });
+
+    it("is cleared by a later turn that runs fine", () => {
+      const healed = fold([
+        ...afterOwn,
+        { kind: "ended", outcome: providerError, now: 5 },
+        { kind: "started" },
+        { kind: "ended", outcome: COMPLETED, now: 9 },
+      ]);
+      const first = decide(healed, 10, { nudged: true });
+      const last = decide(first.track, 10 + SETTLE, { nudged: true });
+      expect(last.action).toEqual({ kind: "park", reason: "no_report" });
+    });
+
+    it("is not left behind when the task is settled again", () => {
+      const failed = fold([...afterOwn, { kind: "ended", outcome: providerError, now: 5 }]);
+      const first = decide(failed, 10, { nudged: true });
+      const last = decide(first.track, 10 + SETTLE, { nudged: true });
+      expect(last.track.lateError).toBeNull();
+    });
   });
 
   it("after the task's turn the turns that follow are strays", () => {

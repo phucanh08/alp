@@ -355,11 +355,28 @@ describe("BotProfileService", () => {
       expect(revokeBotGrants).toHaveBeenCalledTimes(2);
     });
 
-    it("cancels the Bot's unfinished tasks once the profile is gone", async () => {
+    it("cancels the Bot's unfinished tasks before the profile goes, and again after", async () => {
       const bot = await service.create({ name: "DevOps" });
+      const seen: string[][] = [];
+      const record = async () => {
+        seen.push(idsOf(await service.list()));
+      };
+      cancelBotTasks.mockImplementation(record);
       await service.remove(bot.id, "client:app");
-      expect(cancelBotTasks).toHaveBeenCalledTimes(1);
+      expect(cancelBotTasks).toHaveBeenCalledTimes(2);
       expect(cancelBotTasks).toHaveBeenCalledWith("devops");
+      expect(seen[0]).toContain("devops");
+      expect(seen[1]).not.toContain("devops");
+    });
+
+    it("keeps the Bot, and reports the failure, when its tasks cannot be cancelled", async () => {
+      const bot = await service.create({ name: "DevOps" });
+      cancelBotTasks.mockRejectedValueOnce(new Error("tasks file broken"));
+      await expect(service.remove(bot.id, "client:app")).rejects.toThrow("tasks file broken");
+      expect(idsOf(await service.list())).toContain("devops");
+      // The request can be repeated and then finishes.
+      await service.remove(bot.id, "client:app");
+      expect(idsOf(await service.list())).not.toContain("devops");
     });
 
     it("keeps the Bot's tasks when the removal fails before the profile is gone", async () => {
@@ -369,9 +386,9 @@ describe("BotProfileService", () => {
       expect(cancelBotTasks).not.toHaveBeenCalled();
     });
 
-    it("still revokes and archives when cancelling the tasks fails", async () => {
+    it("still reports success when cancelling the tasks fails in the second pass", async () => {
       const bot = await service.create({ name: "DevOps" });
-      cancelBotTasks.mockRejectedValueOnce(new Error("tasks file broken"));
+      cancelBotTasks.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("broken"));
       await service.remove(bot.id, "client:app");
       expect(archiveBotAgents).toHaveBeenCalledTimes(2);
       expect(revokeBotGrants).toHaveBeenCalledTimes(2);

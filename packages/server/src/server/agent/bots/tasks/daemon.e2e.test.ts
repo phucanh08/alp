@@ -32,6 +32,15 @@ interface McpTool {
 
 const isArchived = (record: StoredAgentRecord): boolean => Boolean(record.archivedAt);
 
+/** What a model does: report with the attempt the task message names. */
+function withAttempt<T extends { args?: Record<string, unknown> | undefined }>(
+  prompt: string,
+  input: T,
+): T {
+  const attempt = Number(/attempt (\d+)/.exec(prompt)?.[1] ?? 1);
+  return { ...input, args: { attempt, ...input.args } };
+}
+
 function textOf(prompt: AgentPromptInput): string {
   if (typeof prompt === "string") return prompt;
   return prompt.map((block) => (block.type === "text" ? block.text : "")).join("\n");
@@ -134,7 +143,7 @@ describe("Bot tasks on a real daemon", () => {
         try {
           await behave(text, {
             report: async (input) => {
-              const result = await mcp.callTool(input);
+              const result = await mcp.callTool(withAttempt(text, input));
               expect(result.isError, JSON.stringify(result)).not.toBe(true);
               return result;
             },

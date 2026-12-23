@@ -102,6 +102,20 @@ export function createBotTaskRuntime(deps: BotTaskRuntimeDependencies): BotTaskR
       return admitted ? "sent" : "already_delivered";
     },
 
+    async wasDelivered(agentId, messageId) {
+      let missing = false;
+      await deps.receipts().accept({
+        agentId,
+        messageId,
+        request: { kind: "bot-task", messageId },
+        // Asked for, never admitted: only the receipt is being read.
+        admit: async () => {
+          missing = true;
+        },
+      });
+      return !missing;
+    },
+
     async withdraw(agentId, messageId) {
       const result = await deps.messages().withdraw(agentId, messageId);
       // `not_found` means someone else (a client) already took it back: it is gone all the same.

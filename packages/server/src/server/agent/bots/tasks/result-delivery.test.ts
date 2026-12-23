@@ -119,6 +119,105 @@ describe("BotTaskResultNotifier", () => {
     expect(sent).toEqual([]);
   });
 
+  it("keeps the result of an attempt that never arrived when the next attempt ends, and sends both in order", async () => {
+    await give("a");
+    failNext = 1000; // the Main's queue cannot take anything
+    const id = await finish("default", { status: "failed", text: "first failure" });
+    await notifier.reconcile();
+    expect(sent).toEqual([]);
+    await store.requeue(id);
+    await finish("default", { status: "done", text: "second try" });
+    await notifier.reconcile();
+    expect(sent).toEqual([]);
+    expect((await store.pendingResults()).map((task) => task.id)).toEqual([id]);
+    failNext = 0;
+    await notifier.reconcile();
+    expect(sent.map((message) => message.messageId)).toEqual([
+      `bot-task-result:${id}:1`,
+      `bot-task-result:${id}:2`,
+    ]);
+    expect(sent[0]?.text).toContain("first failure");
+    expect(sent[1]?.text).toContain("second try");
+    await notifier.delivered("main-1", `bot-task-result:${id}:2`);
+    await notifier.delivered("main-1", `bot-task-result:${id}:1`);
+    expect((await store.pendingResults()).length).toBe(0);
+  });
+
+  it("does not let the later result overtake an earlier one that failed to send", async () => {
+    await give("a");
+    const id = await finish("default", { status: "failed", text: "one" });
+    await store.requeue(id);
+    await finish("default", { status: "done", text: "two" });
+    failNext = 1; // only the first send fails
+    await notifier.reconcile();
+    expect(sent).toEqual([]);
+    await notifier.reconcile();
+    expect(sent.map((message) => message.messageId)).toEqual([
+      `bot-task-result:${id}:1`,
+      `bot-task-result:${id}:2`,
+    ]);
+  });
+
+  it("tries again to mark a result delivered when the store write failed once", async () => {
+    await give("a");
+    const id = await finish("default", { status: "done", text: "ok" });
+    alreadyDelivered.add(`bot-task-result:${id}:1`);
+    const real = store.settleResult.bind(store);
+    let failures = 1;
+    store.settleResult = async (...args) => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error("disk full");
+      }
+      return real(...args);
+    };
+    await notifier.reconcile();
+    expect(await settled(id)).toBe("pending");
+    for (const timer of timers.splice(0)) timer();
+    await notifier.reconcile();
+    expect(await settled(id)).toBe("delivered");
+  });
+
+  it("tries again when marking a delivered result fails, instead of forgetting it was sent", async () => {
+    await give("a");
+    const id = await finish("default", { status: "done", text: "ok" });
+    await notifier.reconcile();
+    expect(sent).toHaveLength(1);
+    const real = store.settleResult.bind(store);
+    let failures = 1;
+    store.settleResult = async (...args) => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error("disk full");
+      }
+      return real(...args);
+    };
+    timers = [];
+    await expect(notifier.delivered("main", `bot-task-result:${id}:1`)).rejects.toThrow(
+      "disk full",
+    );
+    expect(await settled(id)).toBe("pending");
+    // A retry is booked, and the next pass looks at the result again (the queue's receipt says
+    // it was delivered, so nothing is sent twice).
+    expect(timers.length).toBeGreaterThan(0);
+    alreadyDelivered.add(`bot-task-result:${id}:1`);
+    for (const timer of timers.splice(0)) timer();
+    await notifier.reconcile();
+    expect(await settled(id)).toBe("delivered");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("does not remember results that are settled", async () => {
+    for (let i = 0; i < 30; i += 1) {
+      await give(`t${i}`);
+      const id = await finish("default", { status: "done", text: "ok" });
+      await notifier.reconcile();
+      await notifier.delivered("main-1", `bot-task-result:${id}:1`);
+    }
+    await notifier.reconcile();
+    expect((notifier as unknown as { sent: Set<string> }).sent.size).toBe(0);
+  });
+
   it("does not send again after a restart that finds the result already delivered", async () => {
     await give("a");
     const id = await finish("default", { status: "done", text: "ok" });

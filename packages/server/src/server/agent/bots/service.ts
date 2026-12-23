@@ -229,6 +229,15 @@ export class BotProfileService {
     return Promise.all(records.map((record) => this.toProfile(record)));
   }
 
+  /** Whether the profile file exists and can be read. A missing or broken one says nothing about which Bots were removed. */
+  async profilesSaved(): Promise<boolean> {
+    try {
+      return await this.options.registry.isSaved();
+    } catch {
+      return false;
+    }
+  }
+
   async has(id: string): Promise<boolean> {
     return (await this.options.registry.get(id)) !== null;
   }
@@ -336,6 +345,10 @@ export class BotProfileService {
       if (!record) throw new BotRequestError(`No Bot with id "${id}"`);
       await this.options.removal.archiveBotAgents(id);
       await this.options.removal.revokeBotGrants(id, removedBy);
+      // Before the profile goes: the Main that gave a task must hear that the Bot was removed, and
+      // a failure here leaves the Bot in place so the removal can be repeated. The profile is the
+      // last to go, so a daemon that stops in between finds the tasks ended and the Bot there.
+      await this.options.removal.cancelBotTasks(id);
       await this.options.registry.mutate((bots) => ({
         bots: bots.filter((bot) => bot.id !== id),
         result: null,

@@ -128,7 +128,7 @@ describe("Bot task tools", () => {
       await store.claimNext("default", "agent-1");
       await expect(
         call("report_bot_task", { taskId: one.id, status: "done", attempt: 5 }),
-      ).rejects.toThrow(/attempt 1, not 5/);
+      ).rejects.toThrow(/^Attempt 5 of task #1 is over/);
       caller = { ...DEFAULT, id: "agent-2" } as Caller;
       await expect(call("report_bot_task", { taskId: one.id, status: "done" })).rejects.toThrow(
         /another agent/,
