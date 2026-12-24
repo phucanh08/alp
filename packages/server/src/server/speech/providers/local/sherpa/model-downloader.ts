@@ -124,6 +124,24 @@ function getSherpaOnnxModelPaths(
   };
 }
 
+/**
+ * Whether this model left anything in the models directory: its extracted folder, or an archive
+ * a download has not finished moving into place.
+ */
+export async function hasSherpaOnnxModelFilesOnDisk(
+  modelsDir: string,
+  modelId: SherpaOnnxModelId,
+): Promise<boolean> {
+  const { modelDir, archivePath } = getSherpaOnnxModelPaths(modelsDir, modelId);
+  const exists = (filePath: string) =>
+    stat(filePath).then(
+      () => true,
+      () => false,
+    );
+  const [hasModelDir, hasArchive] = await Promise.all([exists(modelDir), exists(archivePath)]);
+  return hasModelDir || hasArchive;
+}
+
 // The archive is removed only as its model moves into place, so a model whose archive is
 // still in .downloads did not finish installing and may hold truncated files.
 export async function isSherpaOnnxModelInstalled(

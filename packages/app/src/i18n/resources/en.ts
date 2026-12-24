@@ -3175,6 +3175,14 @@ export const en = {
         title: "Dictation",
         enabled: "Dictation",
         enabledHint: "Speak into the message box instead of typing",
+        downloadTitle: "Turn on dictation?",
+        downloadMessage:
+          "This host will download {{label}} ({{size}}) to transcribe what you say. Dictation works once the download finishes.",
+        downloadMessageSize:
+          "This host will download a {{size}} speech model to transcribe what you say. Dictation works once the download finishes.",
+        downloadConfirm: "Download and turn on",
+        downloadStarted:
+          "Downloading the dictation model ({{size}}). Dictation works once it finishes.",
       },
       voiceMode: {
         title: "Voice mode",
@@ -3187,6 +3195,7 @@ export const en = {
         apiKeyHint: "Saved on the host and never shown again.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Saved",
+        savedKeyHint: "A key is saved on the host. Type a new one to replace it.",
         missingKey: "API key missing",
         baseUrl: "Base URL",
         baseUrlHint: "For OpenAI-compatible servers. Leave empty to use OpenAI.",
@@ -3207,6 +3216,8 @@ export const en = {
         deleteAction: "Delete {{label}}",
         deleteTitle: "Delete {{label}}?",
         deleteMessage: "This frees {{size}}. You can download it again later.",
+        keepSelected: "Selected. Choose another model to delete it.",
+        keepSelectedElsewhere: "Selected for {{site}}. Choose another model there to delete it.",
         languages: "{{label}} languages",
         moreLanguages: "{{languages}} and {{count}} more",
       },
@@ -3838,7 +3849,8 @@ export const en = {
         argsLabel: "Arguments",
         nameRequired: "Name is required",
         commandRequired: "Command is required",
-        argsHint: "Space-separated arguments passed to the command",
+        argsHint:
+          "Space-separated arguments passed to the command. Quote an argument that contains spaces.",
         saving: "Saving...",
         remove: "Remove",
         removeConfirmTitle: "Remove profile?",

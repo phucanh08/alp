@@ -3044,6 +3044,14 @@ export const ja: TranslationResources = {
         title: "音声入力",
         enabled: "音声入力",
         enabledHint: "入力する代わりにメッセージ欄に話しかけます",
+        downloadTitle: "音声入力をオンにしますか？",
+        downloadMessage:
+          "このホストは音声を文字に起こすために {{label}}（{{size}}）をダウンロードします。ダウンロードが終わると音声入力を使えます。",
+        downloadMessageSize:
+          "このホストは音声を文字に起こすために {{size}} の音声モデルをダウンロードします。ダウンロードが終わると音声入力を使えます。",
+        downloadConfirm: "ダウンロードしてオン",
+        downloadStarted:
+          "音声入力モデルをダウンロード中です（{{size}}）。完了すると音声入力を使えます。",
       },
       voiceMode: {
         title: "ボイスモード",
@@ -3056,6 +3064,7 @@ export const ja: TranslationResources = {
         apiKeyHint: "ホストに保存され、再表示されません。",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "保存済み",
+        savedKeyHint: "キーはホストに保存済みです。置き換えるには新しいキーを入力します。",
         missingKey: "API キーがありません",
         baseUrl: "ベース URL",
         baseUrlHint: "OpenAI 互換サーバー用です。OpenAI を使う場合は空欄のままにします。",
@@ -3076,6 +3085,9 @@ export const ja: TranslationResources = {
         deleteAction: "{{label}} を削除",
         deleteTitle: "{{label}} を削除しますか？",
         deleteMessage: "{{size}} が解放されます。後で再ダウンロードできます。",
+        keepSelected: "選択中です。削除するには別のモデルを選んでください。",
+        keepSelectedElsewhere:
+          "{{site}} で選択中です。削除するにはそちらで別のモデルを選んでください。",
         languages: "{{label}} の対応言語",
         moreLanguages: "{{languages}} ほか {{count}} 言語",
       },
@@ -3700,7 +3712,7 @@ export const ja: TranslationResources = {
         argsLabel: "引数",
         nameRequired: "名前は必須です",
         commandRequired: "コマンドは必須です",
-        argsHint: "コマンドに渡すスペース区切りの引数",
+        argsHint: "コマンドに渡すスペース区切りの引数。スペースを含む引数は引用符で囲みます。",
         saving: "保存中...",
         remove: "削除",
         removeConfirmTitle: "プロファイルを削除しますか？",

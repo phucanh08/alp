@@ -57,6 +57,49 @@ describe("desktop app updater — check", () => {
     expect(port.recordedChecks).toEqual([{ releaseChannel: "stable", intent: "automatic" }]);
   });
 
+  it("sends one request when several surfaces start the same silent check at once", async () => {
+    const { updater, port } = createUpdater();
+    const deferred = port.deferNextCheck();
+
+    const checks = [1, 2, 3, 4].map(() =>
+      updater.checkForUpdates({ releaseChannel: "beta", intent: "automatic", silent: true }),
+    );
+    deferred.resolve(buildFakeCheckResult({ hasUpdate: true, latestVersion: "1.2.4" }));
+    const results = await Promise.all(checks);
+
+    expect(port.recordedChecks).toEqual([{ releaseChannel: "beta", intent: "automatic" }]);
+    expect(results.map((result) => result?.latestVersion)).toEqual([
+      "1.2.4",
+      "1.2.4",
+      "1.2.4",
+      "1.2.4",
+    ]);
+
+    port.nextCheckResult(buildFakeCheckResult());
+    await updater.checkForUpdates({ releaseChannel: "beta", intent: "automatic", silent: true });
+    expect(port.recordedChecks).toHaveLength(2);
+  });
+
+  it("asks again when the channel changes while a silent check is in flight", async () => {
+    const { updater, port } = createUpdater();
+    const stable = port.deferNextCheck();
+    port.nextCheckResult(buildFakeCheckResult());
+
+    const first = updater.checkForUpdates({
+      releaseChannel: "stable",
+      intent: "automatic",
+      silent: true,
+    });
+    await updater.checkForUpdates({ releaseChannel: "beta", intent: "automatic", silent: true });
+    stable.resolve(buildFakeCheckResult());
+    await first;
+
+    expect(port.recordedChecks).toEqual([
+      { releaseChannel: "stable", intent: "automatic" },
+      { releaseChannel: "beta", intent: "automatic" },
+    ]);
+  });
+
   it("does not add manual last-checked feedback for automatic checks", async () => {
     const { updater, port } = createUpdater({ now: () => 42 });
     port.nextCheckResult(buildFakeCheckResult({ hasUpdate: true, readyToInstall: false }));
@@ -253,9 +296,10 @@ describe("desktop app updater — check", () => {
 
   it("does not let an older silent check supersede a newer silent check", async () => {
     const { updater, port } = createUpdater();
+    // Identical silent checks share one request, so the older one asks about the other channel.
     const olderCheck = port.deferNextCheck();
     const olderPending = updater.checkForUpdates({
-      releaseChannel: "stable",
+      releaseChannel: "beta",
       intent: "automatic",
       silent: true,
     });
@@ -286,9 +330,10 @@ describe("desktop app updater — check", () => {
 
   it("lets a newer silent check win after an older silent check resolves first", async () => {
     const { updater, port } = createUpdater();
+    // Identical silent checks share one request, so the older one asks about the other channel.
     const olderCheck = port.deferNextCheck();
     const olderPending = updater.checkForUpdates({
-      releaseChannel: "stable",
+      releaseChannel: "beta",
       intent: "automatic",
       silent: true,
     });

@@ -52,8 +52,9 @@ channels and for why macOS opens the release page instead of installing.
 
 ### Update manifests
 
-An installed app finds a release only through its manifests, so a release without them is invisible
-to **Check** and shows as "no update". electron-builder writes them for every build because
+An installed app downloads and installs a release only through its manifests. Without them, older apps
+show "no update", and apps since 0.23.0-beta.2 can only report the version and open its release
+page. electron-builder writes them for every build because
 `electron-builder.yml` has a `publish:` target, even with `--publish never`. It names them after
 the channel only when told, so every build passes `-c.publish.channel=beta` (or `latest`); without
 it a beta version still writes `latest*.yml`:
@@ -80,14 +81,32 @@ uploads them, checks that all three are on the release, and only then ends the d
 
 ### Release from a local build
 
-When the installers are built locally instead of by `desktop-release.yml`, upload the installers and manifests together, as the workflow does:
+When the installers are built locally and you publish them yourself with `gh release create`, you
+also own the three manifests the workflow would upload. Upload them with the installers, or the
+release has the problem described under [Update manifests](#update-manifests).
 
 1. Build each target with `--publish never -c.publish.channel=<beta|latest>`, keeping each macOS architecture's `<channel>-mac.yml`
    from its own `release/` folder before the next build overwrites it.
-2. Run `node scripts/desktop-release-manifests.mjs assemble --tag <tag> --out <dir> …` with
-   `--assets` for every folder that holds installers. Fix any error before going on.
-3. Create the draft release with the installers, upload `<dir>/*.yml` next to them, then publish.
-   Do not upload the per-build `.yml` files from `release/`.
+2. Run `node scripts/desktop-release-manifests.mjs assemble --tag <tag> --out <dir> --mac-arm64 … --mac-x64 … --linux … --windows …`
+   with `--assets` for every folder that holds installers. Fix any error before going on. Do not
+   upload the per-build `.yml` files from `release/`.
+3. Create the release as a draft with the installers and the three assembled manifests together:
+   `gh release create <tag> --repo phucanh08/alp --draft [--prerelease] --notes-file <notes> <installers…> <dir>/*.yml`.
+   To add the manifests to a release that already exists, use `gh release upload <tag> <dir>/*.yml --clobber`.
+4. Check the draft before you publish it. The asset list must contain all three manifests of the
+   channel (`latest-mac.yml`, `latest-linux.yml`, `latest.yml`, or the `beta` names), and the
+   manifests must match what was uploaded:
+
+   ```bash
+   gh release view <tag> --repo phucanh08/alp --json assets --jq '.assets[].name' | grep -E '\.yml$'
+   gh release view <tag> --repo phucanh08/alp --json assets \
+     --jq '.assets[] | "\(.name)\t\(.size)"' > /tmp/release-assets.tsv
+   node scripts/desktop-release-manifests.mjs assemble --tag <tag> --out /tmp/check-manifests \
+     --mac-arm64 … --mac-x64 … --linux … --windows … --release-assets /tmp/release-assets.tsv
+   ```
+
+5. Publish with `gh release edit <tag> --repo phucanh08/alp --draft=false`, then run **Check** in
+   an installed app on the previous version of the channel and confirm it finds the new version.
 
 ## Paseo full-product release reference
 

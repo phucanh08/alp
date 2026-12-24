@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { LocalSpeechModel } from "@alp/protocol/speech/rpc-schemas";
+import type { LocalSpeechModel, SpeechSettings } from "@alp/protocol/speech/rpc-schemas";
 import {
   buildOpenAiModelOptions,
+  getLocalModelDeleteBlock,
   getSpeechSite,
+  selectedLocalModels,
   formatLanguages,
   formatModelSize,
   getLocalModelState,
@@ -118,5 +120,70 @@ describe("voice settings", () => {
     expect(formatLanguages({ languages: whisper, locale: "en", formatMore })).toBe(
       "English, Chinese, German, Spanish, Russian, Korean, French, Japanese, Portuguese, Turkish and 2 more",
     );
+  });
+});
+
+describe("deleting a local model", () => {
+  const installed = (id: string, inUse = false): LocalSpeechModel => ({
+    id,
+    kind: "stt",
+    label: id,
+    description: "",
+    languages: ["en"],
+    downloadSizeBytes: 1,
+    isDefault: id === "parakeet-tdt-0.6b-v2-int8",
+    inUse,
+    status: "installed",
+  });
+  const v2 = installed("parakeet-tdt-0.6b-v2-int8");
+  const v3 = installed("parakeet-tdt-0.6b-v3-int8");
+
+  it("is refused for the model a site selects, even while its feature is off", () => {
+    const features = {
+      dictation: { enabled: false, stt: { provider: "local", model: "parakeet-tdt-0.6b-v3-int8" } },
+      voiceMode: {
+        enabled: false,
+        stt: { provider: "local" },
+        tts: { provider: "openai", hasApiKey: false },
+      },
+    } as unknown as SpeechSettings;
+    const selected = selectedLocalModels({ features, localModels: [v2, v3] });
+
+    expect(selected).toEqual({
+      "dictation.stt": "parakeet-tdt-0.6b-v3-int8",
+      "voiceMode.stt": "parakeet-tdt-0.6b-v2-int8",
+    });
+    expect(
+      getLocalModelDeleteBlock({
+        model: v3,
+        selectedHere: true,
+        siteId: "dictation.stt",
+        selected,
+      }),
+    ).toEqual({ kind: "selected-here" });
+    expect(
+      getLocalModelDeleteBlock({
+        model: v2,
+        selectedHere: false,
+        siteId: "dictation.stt",
+        selected,
+      }),
+    ).toEqual({ kind: "selected-elsewhere", siteId: "voiceMode.stt" });
+    expect(
+      getLocalModelDeleteBlock({
+        model: installed("whisper-base"),
+        selectedHere: false,
+        siteId: "dictation.stt",
+        selected,
+      }),
+    ).toEqual({ kind: "none" });
+    expect(
+      getLocalModelDeleteBlock({
+        model: installed("whisper-base", true),
+        selectedHere: false,
+        siteId: "dictation.stt",
+        selected,
+      }),
+    ).toEqual({ kind: "in-use" });
   });
 });

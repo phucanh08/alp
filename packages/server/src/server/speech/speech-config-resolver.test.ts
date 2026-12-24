@@ -22,6 +22,7 @@ describe("resolveSpeechConfig", () => {
       provider: "local",
       explicit: false,
       enabled: true,
+      enabledIfSetUp: true,
     });
     expect(result.speech.providers.voiceTurnDetection).toEqual({
       provider: "local",
@@ -102,6 +103,7 @@ describe("resolveSpeechConfig", () => {
       provider: "local",
       explicit: true,
       enabled: true,
+      enabledIfSetUp: true,
     });
     expect(result.speech.providers.voiceStt).toEqual({
       provider: "openai",
@@ -317,6 +319,65 @@ describe("resolveSpeechConfig", () => {
       provider: "local",
       explicit: false,
       enabled: false,
+    });
+  });
+});
+
+describe("dictation nobody set up", () => {
+  const resolve = (env: Record<string, string> = {}, config: unknown = {}) =>
+    resolveSpeechConfig({
+      alpHome: "/tmp/alp-home",
+      env: env as NodeJS.ProcessEnv,
+      persisted: PersistedConfigSchema.parse(config),
+    }).speech.providers.dictationStt;
+
+  test("is on only where the host already holds a speech-to-text model", () => {
+    expect(resolve()).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: true,
+      enabledIfSetUp: true,
+    });
+  });
+
+  test("stays on where OpenAI dictation is configured", () => {
+    for (const dictation of [
+      resolve({}, { features: { dictation: { stt: { provider: "openai" } } } }),
+      resolve({ ALP_DICTATION_STT_PROVIDER: "openai" }),
+    ]) {
+      expect(dictation.enabled).toBe(true);
+      expect(dictation.enabledIfSetUp).toBeUndefined();
+    }
+  });
+
+  test("leaves a chosen local model to the speech runtime, which checks that model is on disk", () => {
+    for (const dictation of [
+      resolve(
+        {},
+        { features: { dictation: { stt: { provider: "local", model: "whisper-base" } } } },
+      ),
+      resolve({ ALP_DICTATION_LOCAL_STT_MODEL: "whisper-base" }),
+    ]) {
+      expect(dictation).toMatchObject({ provider: "local", enabled: true, enabledIfSetUp: true });
+    }
+  });
+
+  test("follows ALP_DICTATION_ENABLED and an explicit setting", () => {
+    expect(resolve({ ALP_DICTATION_ENABLED: "1" })).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: true,
+    });
+    expect(resolve({ ALP_DICTATION_ENABLED: "false" }).enabled).toBe(false);
+    expect(resolve({}, { features: { dictation: { enabled: false } } })).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: false,
+    });
+    expect(resolve({}, { features: { dictation: { enabled: true } } })).toEqual({
+      provider: "local",
+      explicit: false,
+      enabled: true,
     });
   });
 });

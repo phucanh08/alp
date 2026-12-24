@@ -64,6 +64,7 @@ import { useProviderIcon } from "@/components/provider-icons";
 import { HostAgentToolsRow } from "./agent-tools-row";
 import { RestartRecoveryRow } from "./restart-recovery-card";
 import { IdleRuntimeCleanupRow } from "./idle-runtime-cleanup-card";
+import { formatProfileArgs, parseProfileArgs } from "./terminal-profile-args";
 import { restartDaemonFromSettings, updateDaemonFromSettings } from "./daemon-lifecycle";
 
 const ThemedRestart = withUnistyles(RotateCw);
@@ -978,15 +979,6 @@ function generateProfileId(): string {
   return `profile_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
 }
 
-function parseArgsString(raw: string): string[] | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  return trimmed
-    .split(/\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 const EMPTY_PROFILE_DRAFT: ProfileDraft = { name: "", command: "", args: "" };
 
 interface TerminalProfileRowProps {
@@ -1017,7 +1009,7 @@ function TerminalProfileRow({
 
   const commandText =
     profile.args && profile.args.length > 0
-      ? `${profile.command} ${profile.args.join(" ")}`
+      ? `${profile.command} ${formatProfileArgs(profile.args)}`
       : profile.command;
 
   const icon = getTerminalProfileIcon(profile);
@@ -1118,7 +1110,7 @@ function TerminalProfilesSection({ serverId }: { serverId: string }) {
           id: generateProfileId(),
           name: draft.name,
           command: draft.command,
-          args: parseArgsString(draft.args),
+          args: parseProfileArgs(draft.args),
         },
       ];
       await saveProfiles(next);
@@ -1136,7 +1128,7 @@ function TerminalProfilesSection({ serverId }: { serverId: string }) {
         draft: {
           name: profile.name,
           command: profile.command,
-          args: profile.args ? profile.args.join(" ") : "",
+          args: formatProfileArgs(profile.args),
         },
       });
     },
@@ -1154,7 +1146,7 @@ function TerminalProfilesSection({ serverId }: { serverId: string }) {
               ...p,
               name: draft.name,
               command: draft.command,
-              args: parseArgsString(draft.args),
+              args: parseProfileArgs(draft.args),
             }
           : p,
       );

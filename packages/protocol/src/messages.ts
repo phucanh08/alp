@@ -4652,6 +4652,9 @@ export const DictationStreamErrorMessageSchema = z.object({
 export const ServerCapabilityStateSchema = z.object({
   enabled: z.boolean(),
   reason: z.string(),
+  // Present while the feature is off only because nobody turned it on. Turning it on downloads
+  // `downloadBytes` of local models first (0 when they are already on the host).
+  setup: z.object({ downloadBytes: z.number() }).optional(),
 });
 
 export const ServerVoiceCapabilitiesSchema = z.object({

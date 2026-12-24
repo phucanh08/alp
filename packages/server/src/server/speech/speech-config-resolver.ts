@@ -43,9 +43,9 @@ const RequestedSpeechProvidersSchema = z.object({
   voiceTts: OptionalSpeechProviderSchema.default("local"),
 });
 
-// Dictation is on unless turned off. Voice mode is opt-in: it downloads its own models and
-// runs a hidden agent, so a host only pays for it once someone turns it on.
-export const DICTATION_ENABLED_BY_DEFAULT = true;
+// Voice mode is opt-in: it downloads its own models and runs a hidden agent, so a host only pays
+// for it once someone turns it on. Dictation is on by default only where it is already set up,
+// so a new host downloads nothing until someone turns dictation on (see resolveDictationEnabled).
 export const VOICE_MODE_ENABLED_BY_DEFAULT = false;
 
 function resolveOptionalBooleanFlag(value: unknown, fallback: boolean): boolean {
@@ -55,6 +55,34 @@ function resolveOptionalBooleanFlag(value: unknown, fallback: boolean): boolean 
 interface FeatureProviderInputs {
   configuredValue: string | undefined;
   enabled: boolean;
+  enabledIfSetUp?: boolean;
+}
+
+/**
+ * An explicit setting or ALP_DICTATION_ENABLED decides. Otherwise dictation through OpenAI stays
+ * on, as it was before dictation became opt-in, since it downloads nothing. Local dictation is on
+ * only where the model it uses is already on disk, which the speech runtime checks. A change of
+ * model or provider while dictation awaits opt-in is saved with dictation off
+ * (DaemonConfigStore), so choosing a model never turns dictation on by itself.
+ */
+function resolveDictationEnabled(params: { env: NodeJS.ProcessEnv; persisted: PersistedConfig }): {
+  enabled: boolean;
+  enabledIfSetUp?: boolean;
+} {
+  const { env, persisted } = params;
+  const explicit = OptionalBooleanFlagSchema.parse(
+    firstSpeechDefinedValue<string | boolean>([
+      env.ALP_DICTATION_ENABLED,
+      persisted.features?.dictation?.enabled,
+    ]),
+  );
+  if (explicit !== undefined) {
+    return { enabled: explicit };
+  }
+  const provider =
+    env.ALP_DICTATION_STT_PROVIDER?.trim().toLowerCase() ||
+    persisted.features?.dictation?.stt?.provider;
+  return provider === "openai" ? { enabled: true } : { enabled: true, enabledIfSetUp: true };
 }
 
 function firstSpeechDefinedValue<T>(values: Array<T | null | undefined>): T | undefined {
@@ -83,13 +111,7 @@ function buildFeatureProviderInputs(params: {
         params.env.ALP_DICTATION_STT_PROVIDER,
         params.persisted.features?.dictation?.stt?.provider,
       ]),
-      enabled: resolveOptionalBooleanFlag(
-        firstSpeechDefinedValue<string | boolean>([
-          params.env.ALP_DICTATION_ENABLED,
-          params.persisted.features?.dictation?.enabled,
-        ]),
-        DICTATION_ENABLED_BY_DEFAULT,
-      ),
+      ...resolveDictationEnabled(params),
     },
     voiceTurnDetection: {
       configuredValue: firstSpeechDefinedValue<string>([
@@ -123,6 +145,7 @@ function buildRequestedFeatureProvider(
     provider: parsedValue,
     explicit: inputs.configuredValue !== undefined,
     enabled: inputs.enabled,
+    ...(inputs.enabledIfSetUp ? { enabledIfSetUp: true } : {}),
   };
 }
 

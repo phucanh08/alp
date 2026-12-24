@@ -1,8 +1,39 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildWorkspaceSource } from "./create.js";
+import { buildWorkspaceSource, resolveProjectRootPath } from "./create.js";
 
 describe("workspace create source", () => {
+  it("backs a local workspace with the project's directory when no path is given", () => {
+    expect(
+      buildWorkspaceSource(
+        { isolation: "local", project: "project-1" },
+        { projectRootPath: "/srv/project-1" },
+      ),
+    ).toEqual({ kind: "directory", path: "/srv/project-1", projectId: "project-1" });
+    expect(
+      buildWorkspaceSource(
+        { isolation: "local", project: "project-1", path: "/tmp/elsewhere" },
+        { projectRootPath: "/srv/project-1" },
+      ),
+    ).toEqual({ kind: "directory", path: "/tmp/elsewhere", projectId: "project-1" });
+  });
+
+  it("finds the directory of the project a local workspace names", async () => {
+    const client = {
+      listProjects: async () => ({
+        projects: [
+          { projectId: "project-1", projectRootPath: "/srv/project-1" },
+          { projectId: "project-2", projectRootPath: "/srv/project-2" },
+        ],
+      }),
+    };
+
+    await expect(resolveProjectRootPath(client, "project-2")).resolves.toBe("/srv/project-2");
+    await expect(resolveProjectRootPath(client, "missing")).rejects.toMatchObject({
+      code: "PROJECT_NOT_FOUND",
+    });
+  });
+
   it("maps local isolation to a directory workspace", () => {
     expect(
       buildWorkspaceSource({ isolation: "local", path: "/tmp/project", project: "project-1" }),

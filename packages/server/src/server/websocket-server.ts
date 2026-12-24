@@ -513,6 +513,9 @@ function toServerCapabilityState(params: {
   return {
     enabled: state.enabled,
     reason,
+    ...(state.setupDownloadBytes !== undefined
+      ? { setup: { downloadBytes: state.setupDownloadBytes } }
+      : {}),
   };
 }
 

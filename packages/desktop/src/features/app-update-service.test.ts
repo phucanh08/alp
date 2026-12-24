@@ -19,6 +19,7 @@ import {
   type AppUpdateRuntime,
   type AppUpdateRuntimeConfiguration,
   type RuntimeDownloadProgressInfo,
+  type RuntimeUpdateCheckOutcome,
   type RuntimeUpdateCheckResult,
   type RuntimeUpdateInfo,
 } from "./app-update-service";
@@ -30,6 +31,7 @@ class FakeAppUpdateRuntime implements AppUpdateRuntime {
     | Error
     | { kind: "check-error"; error: Error; emitRuntimeError: boolean }
     | { kind: "deferred"; promise: Promise<RuntimeUpdateCheckResult | null> }
+    | { missingManifestVersion: string }
   > = [];
   private gate: ((info: RuntimeUpdateInfo) => boolean | Promise<boolean>) | null = null;
   private configuration: AppUpdateRuntimeConfiguration | null = null;
@@ -66,6 +68,10 @@ class FakeAppUpdateRuntime implements AppUpdateRuntime {
 
   nextCheck(result: { isUpdateAvailable: boolean; updateInfo: RuntimeUpdateInfo } | null): void {
     this.checks.push(result);
+  }
+
+  nextCheckMissingManifest(version: string): void {
+    this.checks.push({ missingManifestVersion: version });
   }
 
   failNextCheck(error: Error): void {
@@ -135,10 +141,7 @@ class FakeAppUpdateRuntime implements AppUpdateRuntime {
     return { resolve: activeDownload.resolve, reject: activeDownload.reject };
   }
 
-  async checkForUpdates(): Promise<{
-    isUpdateAvailable: boolean;
-    updateInfo: RuntimeUpdateInfo;
-  } | null> {
+  async checkForUpdates(): Promise<RuntimeUpdateCheckOutcome> {
     this.checkCount += 1;
     const result = this.checks.shift() ?? null;
     if (result instanceof Error) throw result;
@@ -151,6 +154,7 @@ class FakeAppUpdateRuntime implements AppUpdateRuntime {
     if (result?.kind === "deferred") {
       return result.promise;
     }
+    if (result && "missingManifestVersion" in result) return result;
     if (!result || !this.gate) return result;
     const admitted = await this.gate(result.updateInfo);
     const isUpdateAvailable = result.isUpdateAvailable && admitted;
@@ -198,6 +202,7 @@ function createService(input?: {
   updateMode?: () => DesktopUpdateMode | Promise<DesktopUpdateMode>;
   reportSettingsError?: (error: unknown) => void;
   onDownloadProgress?: (progress: AppUpdateDownloadProgress | null) => void;
+  openReleasePage?: (version: string) => Promise<void>;
 }) {
   const runtime = new FakeAppUpdateRuntime();
   const service = createAppUpdateService({
@@ -209,6 +214,7 @@ function createService(input?: {
     updateMode: input?.updateMode,
     reportSettingsError: input?.reportSettingsError,
     onDownloadProgress: input?.onDownloadProgress,
+    openReleasePage: input?.openReleasePage,
   });
   return { runtime, service };
 }
@@ -2068,5 +2074,185 @@ describe("rollout admission", () => {
       latestVersion: "1.2.4",
       errorMessage: null,
     });
+  });
+});
+
+describe("a newer release whose manifest is missing", () => {
+  it("is offered through its release page and asked about again at each background check", async () => {
+    const install = await createInstall();
+    const userData = await mkdtemp(path.join(os.tmpdir(), "alp-update-service-"));
+    tempDirs.push(userData);
+    const pacing = createAppUpdatePacing({
+      filePath: () => path.join(userData, "app-update-pacing.json"),
+      currentVersion: () => "1.2.3",
+      now: install.now,
+    });
+    const opened: string[] = [];
+    const { runtime, service } = createService({
+      now: install.now,
+      pacing,
+      openReleasePage: async (version) => {
+        opened.push(version);
+      },
+    });
+    const check = () =>
+      service.checkForAppUpdate({
+        currentVersion: "1.2.3",
+        releaseChannel: "stable",
+        intent: "automatic",
+        autoDownload: true,
+      });
+    const releasePageUpdate = {
+      installMethod: "release-page",
+      hasUpdate: true,
+      readyToInstall: false,
+      downloading: false,
+      latestVersion: "1.2.4",
+      errorMessage: null,
+    };
+
+    runtime.nextCheckMissingManifest("1.2.4");
+    runtime.nextCheckMissingManifest("1.2.4");
+    expect(await check()).toMatchObject(releasePageUpdate);
+    expect(await check()).toMatchObject(releasePageUpdate);
+    expect(runtime.checkCount).toBe(2);
+    expect(runtime.downloadCallCount).toBe(0);
+
+    install.advance(AUTOMATIC_CHECK_INTERVAL_MS);
+    runtime.nextCheck({ isUpdateAvailable: true, updateInfo: { version: "1.2.4" } });
+    const withManifest = await check();
+    expect(withManifest).toMatchObject({ hasUpdate: true, latestVersion: "1.2.4" });
+    expect(withManifest.installMethod).toBeUndefined();
+    expect(opened).toEqual([]);
+  });
+
+  it("reports an error instead of no update when the release page cannot be offered", async () => {
+    const { runtime, service } = createService();
+    runtime.nextCheckMissingManifest("1.2.4");
+
+    const result = await service.checkForAppUpdate({
+      currentVersion: "1.2.3",
+      releaseChannel: "beta",
+      intent: "manual",
+    });
+
+    expect(result).toMatchObject({ hasUpdate: false, latestVersion: "1.2.3" });
+    expect(result.errorMessage).toMatch(/1\.2\.4 is published without its update manifest/);
+  });
+
+  it("is no update when the release is the one this app runs", async () => {
+    const { runtime, service } = createService({ openReleasePage: async () => undefined });
+    runtime.nextCheckMissingManifest("1.2.3");
+
+    const result = await service.checkForAppUpdate({
+      currentVersion: "1.2.3",
+      releaseChannel: "stable",
+      intent: "manual",
+    });
+
+    expect(result).toEqual({
+      hasUpdate: false,
+      readyToInstall: false,
+      downloading: false,
+      currentVersion: "1.2.3",
+      latestVersion: "1.2.3",
+      body: null,
+      date: null,
+      errorMessage: null,
+    });
+  });
+});
+
+describe("a missing manifest and the checks that follow", () => {
+  async function startPacedApp(bucket = 0.99) {
+    const userData = await mkdtemp(path.join(os.tmpdir(), "alp-update-service-"));
+    tempDirs.push(userData);
+    let now = START;
+    const launch = async () => {
+      const pacing = createAppUpdatePacing({
+        filePath: () => path.join(userData, "app-update-pacing.json"),
+        currentVersion: () => "1.2.3",
+        now: () => now,
+      });
+      await pacing.start();
+      const { runtime, service } = createService({
+        now: () => now,
+        pacing,
+        bucket: async () => bucket,
+        openReleasePage: async () => undefined,
+      });
+      const check = () =>
+        service.checkForAppUpdate({
+          currentVersion: "1.2.3",
+          releaseChannel: "stable",
+          intent: "automatic",
+          autoDownload: true,
+        });
+      return { runtime, service, check };
+    };
+    return { launch, advance: (ms: number) => (now += ms) };
+  }
+
+  it("does not start the six-hour wait, so a manifest uploaded later is found", async () => {
+    const install = await startPacedApp(0);
+    const app = await install.launch();
+    app.runtime.nextCheckMissingManifest("1.2.4");
+    expect(await app.check()).toMatchObject({ installMethod: "release-page", hasUpdate: true });
+
+    install.advance(10 * 60 * 1000);
+    app.runtime.nextCheck({ isUpdateAvailable: true, updateInfo: { version: "1.2.4" } });
+    const found = await app.check();
+    expect(found).toMatchObject({ hasUpdate: true, latestVersion: "1.2.4" });
+    expect(found.installMethod).toBeUndefined();
+    expect(app.runtime.checkCount).toBe(2);
+  });
+
+  it("asks again after a restart instead of reporting no update", async () => {
+    const install = await startPacedApp();
+    const first = await install.launch();
+    first.runtime.nextCheckMissingManifest("1.2.4");
+    await first.check();
+
+    const second = await install.launch();
+    second.runtime.nextCheckMissingManifest("1.2.4");
+    expect(await second.check()).toMatchObject({ installMethod: "release-page", hasUpdate: true });
+    expect(second.runtime.checkCount).toBe(1);
+  });
+
+  it("does not count the release-page notice as admission once its manifest is paced", async () => {
+    const install = await startPacedApp(0.99);
+    const app = await install.launch();
+    app.runtime.nextCheckMissingManifest("1.2.4");
+    await app.check();
+
+    app.runtime.nextCheck({
+      isUpdateAvailable: true,
+      updateInfo: {
+        version: "1.2.4",
+        releaseDate: new Date(START).toISOString(),
+        rolloutHours: 24,
+      },
+    });
+    expect(await app.check()).toMatchObject({ hasUpdate: false });
+    expect(app.runtime.downloadCallCount).toBe(0);
+  });
+
+  it("installs nothing at quit when only a release page is offered", async () => {
+    const install = await startPacedApp(0);
+    const app = await install.launch();
+    app.runtime.nextCheck({ isUpdateAvailable: true, updateInfo: { version: "1.2.4" } });
+    await app.check();
+    app.runtime.finishUpdateDownload({ version: "1.2.4" });
+
+    app.runtime.nextCheckMissingManifest("1.2.5");
+    const installed = await app.service.installUpdateOnQuit({
+      currentVersion: "1.2.3",
+      releaseChannel: "stable",
+      signal: new AbortController().signal,
+    });
+
+    expect(installed).toBe(false);
+    expect(app.runtime.requestedDownloadVersions).not.toContain("1.2.5");
+    expect(app.runtime.installedVersions).toEqual([]);
   });
 });

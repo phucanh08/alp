@@ -777,6 +777,17 @@ async function assembleAlpDaemon({
       },
     },
   });
+  // Whether unconfigured dictation awaits opt-in is known only once the speech runtime has looked
+  // at the models directory, after the config store first read the speech settings.
+  let lastDictationAwaitsOptIn = speechService.dictationAwaitsOptIn();
+  speechService.onReadinessChange(() => {
+    const awaitsOptIn = speechService.dictationAwaitsOptIn();
+    if (awaitsOptIn === lastDictationAwaitsOptIn) return;
+    lastDictationAwaitsOptIn = awaitsOptIn;
+    daemonConfigStore.refreshSpeechSettings().catch((error: unknown) => {
+      logger.warn({ err: error }, "Failed to refresh speech settings");
+    });
+  });
   const orchestrationSkills = createOrchestrationSkills(daemonConfigStore);
   void orchestrationSkills.autoUpdate().catch((error) => {
     logger.error({ err: error }, "Failed to maintain orchestration skills at startup");

@@ -3082,6 +3082,14 @@ export const vi: TranslationResources = {
         title: "Đọc chính tả",
         enabled: "Đọc chính tả",
         enabledHint: "Nói vào ô tin nhắn thay vì gõ",
+        downloadTitle: "Bật đọc chính tả?",
+        downloadMessage:
+          "Máy chủ này sẽ tải {{label}} ({{size}}) để chuyển lời nói thành chữ. Đọc chính tả dùng được khi tải xong.",
+        downloadMessageSize:
+          "Máy chủ này sẽ tải một mô hình giọng nói {{size}} để chuyển lời nói thành chữ. Đọc chính tả dùng được khi tải xong.",
+        downloadConfirm: "Tải và bật",
+        downloadStarted:
+          "Đang tải mô hình đọc chính tả ({{size}}). Đọc chính tả dùng được khi tải xong.",
       },
       voiceMode: {
         title: "Chế độ giọng nói",
@@ -3094,6 +3102,7 @@ export const vi: TranslationResources = {
         apiKeyHint: "Được lưu trên máy chủ và không bao giờ hiển thị lại.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Đã lưu",
+        savedKeyHint: "Đã có khóa lưu trên máy chủ. Nhập khóa mới để thay.",
         missingKey: "Thiếu API key",
         baseUrl: "Base URL",
         baseUrlHint: "Dành cho máy chủ tương thích OpenAI. Để trống để dùng OpenAI.",
@@ -3114,6 +3123,9 @@ export const vi: TranslationResources = {
         deleteAction: "Xóa {{label}}",
         deleteTitle: "Xóa {{label}}?",
         deleteMessage: "Thao tác này giải phóng {{size}}. Bạn có thể tải lại sau.",
+        keepSelected: "Đang được chọn. Chọn mô hình khác để xóa mô hình này.",
+        keepSelectedElsewhere:
+          "Đang được chọn cho {{site}}. Chọn mô hình khác ở đó để xóa mô hình này.",
         languages: "Ngôn ngữ của {{label}}",
         moreLanguages: "{{languages}} và {{count}} ngôn ngữ khác",
       },
@@ -3749,7 +3761,8 @@ export const vi: TranslationResources = {
         argsLabel: "Đối số",
         nameRequired: "Tên là bắt buộc",
         commandRequired: "Lệnh là bắt buộc",
-        argsHint: "Các đối số cách nhau bằng dấu cách, được truyền cho lệnh",
+        argsHint:
+          "Các đối số cách nhau bằng dấu cách, được truyền cho lệnh. Đặt đối số có dấu cách trong dấu nháy.",
         saving: "Đang lưu...",
         remove: "Gỡ",
         removeConfirmTitle: "Gỡ hồ sơ?",

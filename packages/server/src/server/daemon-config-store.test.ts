@@ -2013,7 +2013,10 @@ describe("DaemonConfigStore speech settings", () => {
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
   });
 
+  const runtime = { dictationAwaitsOptIn: true };
+
   function createSpeechStore(initialPersisted?: unknown, env: NodeJS.ProcessEnv = {}) {
+    runtime.dictationAwaitsOptIn = true;
     const alpHome = mkdtempSync(path.join(tmpdir(), "alp-daemon-config-speech-"));
     tempDirs.push(alpHome);
     if (initialPersisted) {
@@ -2025,7 +2028,7 @@ describe("DaemonConfigStore speech settings", () => {
     const persisted = loadPersistedConfig(alpHome);
     const applied: PersistedConfig[] = [];
     const speech = {
-      read: (next: PersistedConfig) => readSpeechSettings(next, env),
+      read: (next: PersistedConfig) => readSpeechSettings(next, env, runtime),
       apply: (next: PersistedConfig) => applied.push(next),
     };
     const store = new DaemonConfigStore(alpHome, reloadableConfig(persisted), undefined, {
@@ -2066,16 +2069,56 @@ describe("DaemonConfigStore speech settings", () => {
     });
   });
 
-  test("keeps voice mode off until it is turned on", async () => {
+  test("keeps voice mode and dictation off on a new host until they are turned on", async () => {
     const { alpHome, store } = createSpeechStore();
 
-    expect(store.get().features?.dictation.enabled).toBe(true);
+    expect(store.get().features?.dictation.enabled).toBe(false);
     expect(store.get().features?.voiceMode.enabled).toBe(false);
 
-    const result = await store.patch({ features: { voiceMode: { enabled: true } } });
+    const result = await store.patch({
+      features: { voiceMode: { enabled: true }, dictation: { enabled: true } },
+    });
 
     expect(result.features?.voiceMode.enabled).toBe(true);
+    expect(result.features?.dictation.enabled).toBe(true);
     expect(loadPersistedConfig(alpHome).features?.voiceMode?.enabled).toBe(true);
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(true);
+  });
+
+  test("shows dictation on once the speech runtime finds a model on disk", async () => {
+    const { store } = createSpeechStore();
+    expect(store.get().features?.dictation.enabled).toBe(false);
+
+    runtime.dictationAwaitsOptIn = false;
+    await store.refreshSpeechSettings();
+
+    expect(store.get().features?.dictation.enabled).toBe(true);
+  });
+
+  test("keeps dictation off when its model or provider changes while it awaits opt-in", async () => {
+    const { alpHome, store } = createSpeechStore();
+
+    const result = await store.patch({
+      features: { dictation: { stt: { provider: "local", model: "whisper-base" } } },
+    });
+
+    expect(result.features?.dictation.enabled).toBe(false);
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(false);
+
+    await store.patch({ features: { dictation: { stt: { provider: "openai" } } } });
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(false);
+  });
+
+  test("keeps dictation on when its model changes while it runs without a setting", async () => {
+    const { alpHome, store } = createSpeechStore();
+    runtime.dictationAwaitsOptIn = false;
+    await store.refreshSpeechSettings();
+
+    await store.patch({
+      features: { dictation: { stt: { provider: "local", model: "whisper-base" } } },
+    });
+
+    expect(loadPersistedConfig(alpHome).features?.dictation?.enabled).toBe(true);
   });
 
   test("stores the OpenAI key without ever returning it", async () => {

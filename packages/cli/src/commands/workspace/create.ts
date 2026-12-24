@@ -140,7 +140,16 @@ function buildManagedWorkspaceSource(options: WorkspaceCreateOptions) {
   return { kind: "managed_directory" as const };
 }
 
-export function buildWorkspaceSource(options: WorkspaceCreateOptions) {
+/** What the command looked up before building the source. */
+export interface WorkspaceSourceContext {
+  /** Directory of `--project`, for a local workspace given no `--path`. */
+  projectRootPath?: string;
+}
+
+export function buildWorkspaceSource(
+  options: WorkspaceCreateOptions,
+  context: WorkspaceSourceContext = {},
+) {
   if (options.isolation === "managed") {
     return buildManagedWorkspaceSource(options);
   }
@@ -165,13 +174,34 @@ export function buildWorkspaceSource(options: WorkspaceCreateOptions) {
   const callerPath =
     options.path === undefined ? undefined : resolveCallerPath(options.path, options.daemonTarget);
   if (options.isolation === "local") {
-    return buildLocalWorkspaceSource(options, callerPath ?? process.cwd());
+    return buildLocalWorkspaceSource(
+      options,
+      callerPath ?? context.projectRootPath ?? process.cwd(),
+    );
   }
   if (options.isolation === "worktree") {
     const sourcePath = callerPath ?? (options.project ? undefined : process.cwd());
     return buildWorktreeWorkspaceSource(options, sourcePath);
   }
   throw new Error(`Unsupported workspace isolation: ${String(options.isolation)}`);
+}
+
+export async function resolveProjectRootPath(
+  client: {
+    listProjects(): Promise<{ projects: { projectId: string; projectRootPath: string }[] }>;
+  },
+  projectId: string,
+): Promise<string> {
+  const { projects } = await client.listProjects();
+  const project = projects.find((entry) => entry.projectId === projectId);
+  if (!project) {
+    throw {
+      code: "PROJECT_NOT_FOUND",
+      message: `Project not found: ${projectId}`,
+      details: "Run `alp project ls` to see project IDs.",
+    } satisfies CommandError;
+  }
+  return project.projectRootPath;
 }
 
 export async function runCreateCommand(
@@ -189,8 +219,13 @@ export async function runCreateCommand(
 
   try {
     const callerAgentId = await resolveCallerAgentId(client);
+    // A local workspace of a project lives in the project's directory, not where the command runs.
+    const projectRootPath =
+      options.isolation === "local" && options.project && options.path === undefined
+        ? await resolveProjectRootPath(client, options.project)
+        : undefined;
     const payload = await client.createWorkspace({
-      source: buildWorkspaceSource(options),
+      source: buildWorkspaceSource(options, { projectRootPath }),
       ...(options.title ? { title: options.title } : {}),
       ...(options.background !== undefined ? { background: options.background } : {}),
       ...(callerAgentId ? { callerAgentId } : {}),

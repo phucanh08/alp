@@ -3077,6 +3077,14 @@ export const es: TranslationResources = {
         title: "Dictado",
         enabled: "Dictado",
         enabledHint: "Habla en el cuadro de mensaje en lugar de escribir",
+        downloadTitle: "¿Activar el dictado?",
+        downloadMessage:
+          "Este host descargará {{label}} ({{size}}) para transcribir lo que dices. El dictado funcionará cuando termine la descarga.",
+        downloadMessageSize:
+          "Este host descargará un modelo de voz de {{size}} para transcribir lo que dices. El dictado funcionará cuando termine la descarga.",
+        downloadConfirm: "Descargar y activar",
+        downloadStarted:
+          "Descargando el modelo de dictado ({{size}}). El dictado funcionará cuando termine.",
       },
       voiceMode: {
         title: "Modo de voz",
@@ -3089,6 +3097,7 @@ export const es: TranslationResources = {
         apiKeyHint: "Se guarda en el host y no se vuelve a mostrar.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Guardada",
+        savedKeyHint: "Hay una clave guardada en el host. Escribe una nueva para reemplazarla.",
         missingKey: "Falta la clave de API",
         baseUrl: "URL base",
         baseUrlHint: "Para servidores compatibles con OpenAI. Déjala vacía para usar OpenAI.",
@@ -3109,6 +3118,9 @@ export const es: TranslationResources = {
         deleteAction: "Eliminar {{label}}",
         deleteTitle: "¿Eliminar {{label}}?",
         deleteMessage: "Esto libera {{size}}. Puedes volver a descargarlo más tarde.",
+        keepSelected: "Seleccionado. Elige otro modelo para eliminarlo.",
+        keepSelectedElsewhere:
+          "Seleccionado para {{site}}. Elige otro modelo allí para eliminarlo.",
         languages: "Idiomas de {{label}}",
         moreLanguages: "{{languages}} y {{count}} más",
       },
@@ -3739,7 +3751,8 @@ export const es: TranslationResources = {
         argsLabel: "Arguments",
         nameRequired: "Name is required",
         commandRequired: "Command is required",
-        argsHint: "Space-separated arguments passed to the command",
+        argsHint:
+          "Argumentos separados por espacios que se pasan al comando. Pon entre comillas un argumento que contenga espacios.",
         saving: "Saving...",
         remove: "Remove",
         removeConfirmTitle: "Remove profile?",

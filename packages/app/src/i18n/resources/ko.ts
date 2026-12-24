@@ -3092,6 +3092,14 @@ export const ko: TranslationResources = {
         title: "받아쓰기",
         enabled: "받아쓰기",
         enabledHint: "입력하는 대신 메시지 상자에 말하세요",
+        downloadTitle: "받아쓰기를 켤까요?",
+        downloadMessage:
+          "이 호스트가 음성을 텍스트로 변환하기 위해 {{label}}({{size}})을(를) 다운로드합니다. 다운로드가 끝나면 받아쓰기를 사용할 수 있습니다.",
+        downloadMessageSize:
+          "이 호스트가 음성을 텍스트로 변환하기 위해 {{size}} 크기의 음성 모델을 다운로드합니다. 다운로드가 끝나면 받아쓰기를 사용할 수 있습니다.",
+        downloadConfirm: "다운로드하고 켜기",
+        downloadStarted:
+          "받아쓰기 모델을 다운로드하는 중입니다({{size}}). 완료되면 받아쓰기를 사용할 수 있습니다.",
       },
       voiceMode: {
         title: "음성 모드",
@@ -3104,6 +3112,7 @@ export const ko: TranslationResources = {
         apiKeyHint: "호스트에 저장되며 다시 표시되지 않습니다.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "저장됨",
+        savedKeyHint: "호스트에 키가 저장되어 있습니다. 바꾸려면 새 키를 입력하세요.",
         missingKey: "API 키 없음",
         baseUrl: "기본 URL",
         baseUrlHint: "OpenAI 호환 서버용입니다. OpenAI를 사용하려면 비워 두세요.",
@@ -3124,6 +3133,8 @@ export const ko: TranslationResources = {
         deleteAction: "{{label}} 삭제",
         deleteTitle: "{{label}}을(를) 삭제할까요?",
         deleteMessage: "{{size}}가 확보됩니다. 나중에 다시 다운로드할 수 있습니다.",
+        keepSelected: "선택됨. 삭제하려면 다른 모델을 선택하세요.",
+        keepSelectedElsewhere: "{{site}}에 선택됨. 삭제하려면 그곳에서 다른 모델을 선택하세요.",
         languages: "{{label}} 지원 언어",
         moreLanguages: "{{languages}} 외 {{count}}개",
       },
@@ -3749,7 +3760,7 @@ export const ko: TranslationResources = {
         argsLabel: "인수",
         nameRequired: "이름을 입력하세요",
         commandRequired: "명령을 입력하세요",
-        argsHint: "명령에 전달되는 공백으로 구분된 인수",
+        argsHint: "명령에 전달되는 공백으로 구분된 인수. 공백이 있는 인수는 따옴표로 묶으세요.",
         saving: "저장하는 중...",
         remove: "제거",
         removeConfirmTitle: "프로필을 제거할까요?",

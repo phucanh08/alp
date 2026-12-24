@@ -2,6 +2,8 @@ import type { Logger } from "pino";
 
 import type { AlpOpenAIConfig, AlpSpeechConfig } from "../bootstrap.js";
 import type { LocalSpeechModelId } from "./providers/local/config.js";
+import { DEFAULT_LOCAL_STT_MODEL } from "./providers/local/models.js";
+import { getSherpaOnnxModelSpec } from "./providers/local/sherpa/model-catalog.js";
 import {
   LocalSpeechModelLibrary,
   type LocalSpeechModelEntry,
@@ -35,6 +37,9 @@ export interface SpeechReadinessState {
   message: string;
   retryable: boolean;
   missingModelIds: LocalSpeechModelId[];
+  // Set while dictation is off only because nobody turned it on: bytes its local model needs to
+  // download once someone does (0 when it is already on disk).
+  setupDownloadBytes?: number;
 }
 
 export interface SpeechReadinessSnapshot {
@@ -71,6 +76,16 @@ function resolveRequestedSpeechProviders(
     voiceStt: fromConfig.voiceStt ?? defaults.voiceStt,
     voiceTts: fromConfig.voiceTts ?? defaults.voiceTts,
   };
+}
+
+// Dictation that awaits opt-in runs as if it were off.
+function applyDictationOptIn(
+  providers: RequestedSpeechProviders,
+  awaitsOptIn: boolean,
+): RequestedSpeechProviders {
+  return awaitsOptIn
+    ? { ...providers, dictationStt: { ...providers.dictationStt, enabled: false } }
+    : providers;
 }
 
 function joinModelIds(modelIds: LocalSpeechModelId[]): string {
@@ -143,6 +158,8 @@ function buildRealtimeVoiceReadiness(params: {
 function buildDictationReadiness(params: {
   providers: RequestedSpeechProviders;
   dictationSttService: SpeechToTextProvider | null;
+  setupDownloadBytes: number | null;
+  starting: boolean;
 }): SpeechReadinessState {
   const enabled = params.providers.dictationStt.enabled !== false;
   if (!enabled) {
@@ -153,6 +170,9 @@ function buildDictationReadiness(params: {
       message: "Dictation is off. Turn it on in Settings > Voice.",
       retryable: false,
       missingModelIds: [],
+      ...(params.setupDownloadBytes !== null
+        ? { setupDownloadBytes: params.setupDownloadBytes }
+        : {}),
     };
   }
   if (!params.dictationSttService) {
@@ -160,8 +180,10 @@ function buildDictationReadiness(params: {
       enabled: true,
       available: false,
       reasonCode: "stt_unavailable",
-      message: "Dictation is unavailable: speech-to-text service is not ready.",
-      retryable: false,
+      message: params.starting
+        ? "Dictation is starting. Try again in a moment."
+        : "Dictation is unavailable: speech-to-text service is not ready.",
+      retryable: params.starting,
       missingModelIds: [],
     };
   }
@@ -326,6 +348,8 @@ export interface SpeechService {
   listLocalModels: () => Promise<LocalSpeechModelStatus[]>;
   downloadLocalModel: (modelId: LocalSpeechModelId) => void;
   deleteLocalModel: (modelId: LocalSpeechModelId) => Promise<void>;
+  // Dictation is off only because nobody turned it on and the host has no speech-to-text model.
+  dictationAwaitsOptIn: () => boolean;
   start: () => void;
   stop: () => Promise<void>;
   ready: Promise<void>;
@@ -339,8 +363,13 @@ export function createSpeechService(
   const logger = params.logger.child({ module: "speech-runtime" });
   let speechConfig = params.speechConfig ?? null;
   let openaiConfig = params.openaiConfig;
-  let providers = resolveRequestedSpeechProviders(speechConfig);
-  let requestedProviders = describeRequestedProviders(providers);
+  let configuredProviders = resolveRequestedSpeechProviders(speechConfig);
+  // Unknown until the first reconcile has looked at the models directory. Until then dictation
+  // reads as starting, not off, so a host already using it never shows it off at startup.
+  let dictationAwaitsOptIn = false;
+  let firstReconcileDone = false;
+  let providers = applyDictationOptIn(configuredProviders, dictationAwaitsOptIn);
+  let requestedProviders = describeRequestedProviders(configuredProviders);
   // The models directory is fixed for the daemon's lifetime; settings changes only pick
   // which of its models are used.
   const modelLibrary = speechConfig
@@ -377,6 +406,7 @@ export function createSpeechService(
   let localVoiceTtsProvider: TextToSpeechProvider | null = null;
 
   let missingLocalModelIds: LocalSpeechModelId[] = [];
+  let dictationSetupDownloadBytes: number | null = null;
   let backgroundDownloadInProgress = false;
   let backgroundDownloadPromise: Promise<void> | null = null;
   let backgroundDownloadError: string | null = null;
@@ -405,6 +435,8 @@ export function createSpeechService(
     const dictation = buildDictationReadiness({
       providers,
       dictationSttService,
+      setupDownloadBytes: dictationSetupDownloadBytes,
+      starting: !firstReconcileDone,
     });
     const voiceFeature = buildVoiceFeatureReadiness({
       realtimeVoice,
@@ -482,7 +514,32 @@ export function createSpeechService(
         : [];
   };
 
+  const dictationModelId = (): LocalSpeechModelId =>
+    speechConfig?.local?.models.dictationStt ?? DEFAULT_LOCAL_STT_MODEL;
+
+  // What turning dictation on would download, asked only while dictation awaits opt-in.
+  const refreshDictationSetupDownload = async (): Promise<void> => {
+    if (!dictationAwaitsOptIn || !modelLibrary) {
+      dictationSetupDownloadBytes = null;
+      return;
+    }
+    const missing = await modelLibrary.listMissing([dictationModelId()]);
+    dictationSetupDownloadBytes = missing
+      .map((modelId) => getSherpaOnnxModelSpec(modelId).downloadSizeBytes)
+      .reduce((total, bytes) => total + bytes, 0);
+  };
+
+  const refreshDictationOptIn = async (): Promise<void> => {
+    // Only the model dictation itself uses counts: another speech-to-text model on disk is no
+    // consent to download this one.
+    dictationAwaitsOptIn =
+      configuredProviders.dictationStt.enabledIfSetUp === true &&
+      !(modelLibrary ? await modelLibrary.hasFilesOnDisk(dictationModelId()) : false);
+    providers = applyDictationOptIn(configuredProviders, dictationAwaitsOptIn);
+  };
+
   const reconcileServices = async (): Promise<void> => {
+    await refreshDictationOptIn();
     const nextLocalSpeech = await initializeLocalSpeechServices({
       providers,
       speechConfig,
@@ -511,6 +568,8 @@ export function createSpeechService(
     previousLocalCleanup();
 
     await refreshMissingLocalModels();
+    await refreshDictationSetupDownload();
+    firstReconcileDone = true;
 
     const effectiveProviders = resolveEffectiveProviderIds({
       turnDetectionService,
@@ -661,8 +720,12 @@ export function createSpeechService(
   const reconfigure = (next: SpeechServiceConfig): void => {
     speechConfig = next.speechConfig ?? null;
     openaiConfig = next.openaiConfig;
-    providers = resolveRequestedSpeechProviders(speechConfig);
-    requestedProviders = describeRequestedProviders(providers);
+    configuredProviders = resolveRequestedSpeechProviders(speechConfig);
+    // A setting that turns dictation on or off ends the wait for opt-in at once.
+    dictationAwaitsOptIn =
+      dictationAwaitsOptIn && configuredProviders.dictationStt.enabledIfSetUp === true;
+    providers = applyDictationOptIn(configuredProviders, dictationAwaitsOptIn);
+    requestedProviders = describeRequestedProviders(configuredProviders);
     // A failure for the previous selection must not block downloading the new one.
     backgroundDownloadError = null;
     logReconciliationStart();
@@ -750,6 +813,7 @@ export function createSpeechService(
     listLocalModels,
     downloadLocalModel,
     deleteLocalModel,
+    dictationAwaitsOptIn: () => dictationAwaitsOptIn,
     start,
     stop,
     ready,

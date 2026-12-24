@@ -3140,6 +3140,14 @@ export const fr: TranslationResources = {
         title: "Dictée",
         enabled: "Dictée",
         enabledHint: "Parlez dans la zone de message au lieu de taper",
+        downloadTitle: "Activer la dictée ?",
+        downloadMessage:
+          "Cet hôte va télécharger {{label}} ({{size}}) pour transcrire ce que vous dites. La dictée fonctionne une fois le téléchargement terminé.",
+        downloadMessageSize:
+          "Cet hôte va télécharger un modèle vocal de {{size}} pour transcrire ce que vous dites. La dictée fonctionne une fois le téléchargement terminé.",
+        downloadConfirm: "Télécharger et activer",
+        downloadStarted:
+          "Téléchargement du modèle de dictée ({{size}}). La dictée fonctionnera une fois terminé.",
       },
       voiceMode: {
         title: "Mode vocal",
@@ -3152,6 +3160,8 @@ export const fr: TranslationResources = {
         apiKeyHint: "Enregistrée sur l'hôte, jamais réaffichée.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Enregistrée",
+        savedKeyHint:
+          "Une clé est enregistrée sur l'hôte. Saisissez-en une nouvelle pour la remplacer.",
         missingKey: "Clé d'API manquante",
         baseUrl: "URL de base",
         baseUrlHint: "Pour les serveurs compatibles OpenAI. Laissez vide pour utiliser OpenAI.",
@@ -3172,6 +3182,9 @@ export const fr: TranslationResources = {
         deleteAction: "Supprimer {{label}}",
         deleteTitle: "Supprimer {{label}} ?",
         deleteMessage: "Cela libère {{size}}. Vous pourrez le retélécharger plus tard.",
+        keepSelected: "Sélectionné. Choisissez un autre modèle pour le supprimer.",
+        keepSelectedElsewhere:
+          "Sélectionné pour {{site}}. Choisissez-y un autre modèle pour le supprimer.",
         languages: "Langues de {{label}}",
         moreLanguages: "{{languages}} et {{count}} autres",
       },
@@ -3807,7 +3820,8 @@ export const fr: TranslationResources = {
         argsLabel: "Arguments",
         nameRequired: "Le nom est obligatoire",
         commandRequired: "La commande est obligatoire",
-        argsHint: "Arguments séparés par des espaces, transmis à la commande",
+        argsHint:
+          "Arguments séparés par des espaces, transmis à la commande. Mettez entre guillemets un argument qui contient des espaces.",
         saving: "Enregistrement…",
         remove: "Supprimer",
         removeConfirmTitle: "Supprimer le profil ?",

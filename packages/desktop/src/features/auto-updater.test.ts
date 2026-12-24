@@ -117,8 +117,8 @@ describe("checkForAppUpdate", () => {
     vi.restoreAllMocks();
   });
 
-  it("treats an unpublished channel manifest as an unavailable update", async () => {
-    const error = Object.assign(new Error("Cannot find latest-mac.yml"), {
+  it("treats a missing manifest on the release this install already runs as no update", async () => {
+    const error = Object.assign(new Error("Cannot find latest-linux.yml"), {
       code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND",
     });
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -129,7 +129,7 @@ describe("checkForAppUpdate", () => {
     });
 
     const result = await checkForAppUpdate({
-      currentVersion: "1.2.3",
+      currentVersion: "9.9.9",
       releaseChannel: "stable",
       intent: "manual",
     });
@@ -138,8 +138,8 @@ describe("checkForAppUpdate", () => {
       hasUpdate: false,
       readyToInstall: false,
       downloading: false,
-      currentVersion: "1.2.3",
-      latestVersion: "1.2.3",
+      currentVersion: "9.9.9",
+      latestVersion: "9.9.9",
       body: null,
       date: null,
       errorMessage: null,
@@ -708,6 +708,81 @@ describe("the release an update check reads", () => {
     netFetchMock.mockImplementation(listReleases);
     consoleError.mockRestore();
   });
+});
+
+describe("a newer release whose update manifest is missing", () => {
+  const missingManifest = () =>
+    Object.assign(new Error('Cannot find channel "latest.yml" update info: HttpError: 404'), {
+      code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND",
+    });
+
+  beforeEach(() => {
+    desktopSettingsMock.mode = "automatic";
+    autoUpdaterMock.downloadUpdate.mockClear();
+    autoUpdaterMock.quitAndInstall.mockClear();
+  });
+  afterEach(() => {
+    autoUpdaterMock.checkForUpdates.mockReset();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { platform: "linux", releaseChannel: "stable", version: "9.9.9" },
+    { platform: "linux", releaseChannel: "beta", version: "9.9.10-beta.1" },
+    { platform: "win32", releaseChannel: "stable", version: "9.9.9" },
+    { platform: "win32", releaseChannel: "beta", version: "9.9.10-beta.1" },
+    { platform: "darwin", releaseChannel: "stable", version: "9.9.9" },
+    { platform: "darwin", releaseChannel: "beta", version: "9.9.10-beta.1" },
+  ] as const)(
+    "reports $version on $platform $releaseChannel and opens its release page",
+    async ({ platform, releaseChannel, version }) => {
+      vi.spyOn(process, "platform", "get").mockReturnValue(platform);
+      const { shell } = await import("electron");
+      const openExternal = vi.mocked(shell.openExternal);
+      openExternal.mockClear();
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      autoUpdaterMock.checkForUpdates.mockImplementation(async () => {
+        const error = missingManifest();
+        autoUpdaterMock.handlers.get("error")?.(error);
+        throw error;
+      });
+
+      const result = await checkForAppUpdate({
+        currentVersion: "9.9.8",
+        releaseChannel,
+        intent: "automatic",
+        autoDownload: true,
+      });
+
+      expect(result).toEqual({
+        installMethod: "release-page",
+        hasUpdate: true,
+        readyToInstall: false,
+        downloading: false,
+        currentVersion: "9.9.8",
+        latestVersion: version,
+        body: null,
+        date: null,
+        errorMessage: null,
+      });
+
+      const install = await downloadAndInstallUpdate({ currentVersion: "9.9.8", releaseChannel });
+      expect(install).toMatchObject({ installed: false, openedReleasePage: true });
+      expect(openExternal).toHaveBeenCalledExactlyOnceWith(
+        `https://github.com/phucanh08/alp/releases/tag/desktop-v${version}`,
+      );
+      expect(autoUpdaterMock.downloadUpdate).not.toHaveBeenCalled();
+      expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled();
+      await expect(
+        installAppUpdateOnQuit({
+          currentVersion: "9.9.8",
+          releaseChannel,
+          signal: new AbortController().signal,
+        }),
+      ).resolves.toBe(false);
+      expect(consoleError).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("updates on macOS", () => {

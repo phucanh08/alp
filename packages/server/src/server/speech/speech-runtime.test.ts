@@ -8,8 +8,15 @@ import type { SpeechToTextProvider, TextToSpeechProvider } from "./speech-provid
 import type { TurnDetectionProvider } from "./turn-detection-provider.js";
 import { createSpeechService, LocalSpeechModelInUseError } from "./speech-runtime.js";
 
-const { ensureSherpaOnnxModelMock, initializeLocalSpeechServicesMock } = vi.hoisted(() => ({
+const {
+  ensureSherpaOnnxModelMock,
+  hasSherpaOnnxModelFilesOnDiskMock,
+  isSherpaOnnxModelInstalledMock,
+  initializeLocalSpeechServicesMock,
+} = vi.hoisted(() => ({
   ensureSherpaOnnxModelMock: vi.fn(async (_options: { signal?: AbortSignal }) => ""),
+  hasSherpaOnnxModelFilesOnDiskMock: vi.fn(async (_modelsDir: string, _modelId: string) => false),
+  isSherpaOnnxModelInstalledMock: vi.fn(async (_modelsDir: string, _modelId: string) => false),
   initializeLocalSpeechServicesMock: vi.fn<(args: unknown) => Promise<InitializedLocalSpeech>>(),
 }));
 
@@ -37,7 +44,8 @@ vi.mock("./providers/openai/runtime.js", () => ({
 
 vi.mock("./providers/local/sherpa/model-downloader.js", () => ({
   ensureSherpaOnnxModel: ensureSherpaOnnxModelMock,
-  isSherpaOnnxModelInstalled: vi.fn(async () => false),
+  isSherpaOnnxModelInstalled: isSherpaOnnxModelInstalledMock,
+  hasSherpaOnnxModelFilesOnDisk: hasSherpaOnnxModelFilesOnDiskMock,
   deleteSherpaOnnxModel: vi.fn(async () => {}),
 }));
 
@@ -209,6 +217,190 @@ describe("createSpeechService readiness", () => {
     await runtime.stop();
 
     expect(downloadSignal?.aborted).toBe(true);
+  });
+});
+
+describe("createSpeechService dictation nobody set up", () => {
+  const unconfigured = createSpeechConfig({
+    dictationStt: { provider: "local", enabled: true, explicit: false, enabledIfSetUp: true },
+    voiceTurnDetection: { provider: "local", enabled: false, explicit: false },
+    voiceStt: { provider: "local", enabled: false, explicit: false },
+    voiceTts: { provider: "local", enabled: false, explicit: false },
+  });
+
+  // Mirrors the local runtime: dictation needs its model only while it is on.
+  function localSpeechFor(args: unknown): InitializedLocalSpeech {
+    const { providers } = args as { providers: AlpSpeechConfig["providers"] };
+    const dictationOn = providers.dictationStt.enabled !== false;
+    return {
+      turnDetectionService: null,
+      sttService: null,
+      ttsService: null,
+      dictationSttService: null,
+      localVoiceTtsProvider: null,
+      localModelConfig: {
+        modelsDir: "/tmp/missing-local-speech-models",
+        defaultModelIds: dictationOn ? ["parakeet-tdt-0.6b-v2-int8"] : [],
+      },
+      availability: { configured: true, modelsDir: "/tmp/missing-local-speech-models" },
+      cleanup: () => {},
+    };
+  }
+
+  beforeEach(() => {
+    ensureSherpaOnnxModelMock.mockReset();
+    ensureSherpaOnnxModelMock.mockImplementation(({ signal }) => rejectWhenAborted(signal));
+    hasSherpaOnnxModelFilesOnDiskMock.mockReset();
+    hasSherpaOnnxModelFilesOnDiskMock.mockResolvedValue(false);
+    isSherpaOnnxModelInstalledMock.mockReset();
+    isSherpaOnnxModelInstalledMock.mockResolvedValue(false);
+    initializeLocalSpeechServicesMock.mockReset();
+    initializeLocalSpeechServicesMock.mockImplementation(async (args) => localSpeechFor(args));
+  });
+
+  it("downloads nothing on a new host and reports what turning dictation on downloads", async () => {
+    const runtime = createSpeechService({
+      logger: pino({ level: "silent" }),
+      speechConfig: unconfigured,
+    });
+    runtime.start();
+    await runtime.ready;
+
+    expect(runtime.dictationAwaitsOptIn()).toBe(true);
+    expect(runtime.getReadiness().dictation).toMatchObject({
+      enabled: false,
+      reasonCode: "disabled",
+      setupDownloadBytes: 482_440_461,
+    });
+    expect(runtime.getReadiness().download.inProgress).toBe(false);
+    expect(ensureSherpaOnnxModelMock).not.toHaveBeenCalled();
+
+    await runtime.stop();
+  });
+
+  it("starts the download once dictation is turned on", async () => {
+    const runtime = createSpeechService({
+      logger: pino({ level: "silent" }),
+      speechConfig: unconfigured,
+    });
+    runtime.start();
+    await runtime.ready;
+
+    const downloading = new Promise<void>((resolve) => {
+      runtime.onReadinessChange((snapshot) => {
+        if (snapshot.download.inProgress) resolve();
+      });
+    });
+    runtime.reconfigure({
+      speechConfig: createSpeechConfig({
+        ...unconfigured.providers,
+        dictationStt: { provider: "local", enabled: true, explicit: false },
+      }),
+    });
+    await downloading;
+
+    expect(runtime.dictationAwaitsOptIn()).toBe(false);
+    expect(runtime.getReadiness().dictation.setupDownloadBytes).toBeUndefined();
+    expect(ensureSherpaOnnxModelMock).toHaveBeenCalledOnce();
+    await runtime.stop();
+  });
+
+  it("stays off and downloads nothing where only another speech-to-text model is on disk", async () => {
+    hasSherpaOnnxModelFilesOnDiskMock.mockImplementation(
+      async (_modelsDir, modelId) => modelId === "parakeet-tdt-0.6b-v3-int8",
+    );
+    const runtime = createSpeechService({
+      logger: pino({ level: "silent" }),
+      speechConfig: unconfigured,
+    });
+    runtime.start();
+    await runtime.ready;
+
+    expect(runtime.dictationAwaitsOptIn()).toBe(true);
+    expect(runtime.getReadiness().dictation).toMatchObject({
+      enabled: false,
+      setupDownloadBytes: 482_440_461,
+    });
+    expect(ensureSherpaOnnxModelMock).not.toHaveBeenCalled();
+    await runtime.stop();
+  });
+
+  it("keeps dictation on, as before, where its own model is on disk", async () => {
+    hasSherpaOnnxModelFilesOnDiskMock.mockImplementation(
+      async (_modelsDir, modelId) => modelId === "parakeet-tdt-0.6b-v2-int8",
+    );
+    isSherpaOnnxModelInstalledMock.mockImplementation(
+      async (_modelsDir, modelId) => modelId === "parakeet-tdt-0.6b-v2-int8",
+    );
+    const runtime = createSpeechService({
+      logger: pino({ level: "silent" }),
+      speechConfig: unconfigured,
+    });
+    runtime.start();
+    await runtime.ready;
+
+    expect(runtime.dictationAwaitsOptIn()).toBe(false);
+    expect(runtime.getReadiness().dictation.enabled).toBe(true);
+    expect(ensureSherpaOnnxModelMock).not.toHaveBeenCalled();
+    await runtime.stop();
+  });
+
+  it("checks the model dictation is set to use, not the default", async () => {
+    hasSherpaOnnxModelFilesOnDiskMock.mockImplementation(
+      async (_modelsDir, modelId) => modelId === "parakeet-tdt-0.6b-v2-int8",
+    );
+    const runtime = createSpeechService({
+      logger: pino({ level: "silent" }),
+      speechConfig: {
+        ...unconfigured,
+        local: {
+          modelsDir: "/tmp/missing-local-speech-models",
+          models: {
+            dictationStt: "whisper-base",
+            voiceStt: "parakeet-tdt-0.6b-v2-int8",
+            voiceTts: "kokoro-en-v0_19",
+          },
+        },
+      },
+    });
+    runtime.start();
+    await runtime.ready;
+
+    expect(runtime.dictationAwaitsOptIn()).toBe(true);
+    expect(runtime.getReadiness().dictation.setupDownloadBytes).toBe(207_557_382);
+    expect(ensureSherpaOnnxModelMock).not.toHaveBeenCalled();
+    await runtime.stop();
+  });
+
+  it("reports dictation as starting, not off, until the models directory was checked", () => {
+    const runtime = createSpeechService({
+      logger: pino({ level: "silent" }),
+      speechConfig: unconfigured,
+    });
+
+    expect(runtime.dictationAwaitsOptIn()).toBe(false);
+    expect(runtime.getReadiness().dictation).toMatchObject({
+      enabled: true,
+      available: false,
+      message: expect.stringMatching(/starting/i),
+    });
+  });
+
+  it("offers nothing to set up once dictation was turned off on purpose", async () => {
+    const runtime = createSpeechService({
+      logger: pino({ level: "silent" }),
+      speechConfig: createSpeechConfig({
+        ...unconfigured.providers,
+        dictationStt: { provider: "local", enabled: false, explicit: false },
+      }),
+    });
+    runtime.start();
+    await runtime.ready;
+
+    expect(runtime.dictationAwaitsOptIn()).toBe(false);
+    expect(runtime.getReadiness().dictation.setupDownloadBytes).toBeUndefined();
+    expect(ensureSherpaOnnxModelMock).not.toHaveBeenCalled();
+    await runtime.stop();
   });
 });
 

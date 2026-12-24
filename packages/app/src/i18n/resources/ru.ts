@@ -3112,6 +3112,14 @@ export const ru: TranslationResources = {
         title: "Диктовка",
         enabled: "Диктовка",
         enabledHint: "Говорите в поле сообщения вместо набора текста",
+        downloadTitle: "Включить диктовку?",
+        downloadMessage:
+          "Этот хост скачает {{label}} ({{size}}), чтобы распознавать речь. Диктовка заработает после завершения загрузки.",
+        downloadMessageSize:
+          "Этот хост скачает речевую модель размером {{size}}, чтобы распознавать речь. Диктовка заработает после завершения загрузки.",
+        downloadConfirm: "Скачать и включить",
+        downloadStarted:
+          "Скачивается модель диктовки ({{size}}). Диктовка заработает после завершения.",
       },
       voiceMode: {
         title: "Голосовой режим",
@@ -3124,6 +3132,7 @@ export const ru: TranslationResources = {
         apiKeyHint: "Хранится на хосте и больше не показывается.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Сохранён",
+        savedKeyHint: "Ключ сохранён на хосте. Введите новый, чтобы заменить его.",
         missingKey: "Нет API-ключа",
         baseUrl: "Базовый URL",
         baseUrlHint:
@@ -3145,6 +3154,9 @@ export const ru: TranslationResources = {
         deleteAction: "Удалить {{label}}",
         deleteTitle: "Удалить {{label}}?",
         deleteMessage: "Освободится {{size}}. Позже её можно скачать снова.",
+        keepSelected: "Выбрана. Чтобы удалить её, выберите другую модель.",
+        keepSelectedElsewhere:
+          "Выбрана для «{{site}}». Чтобы удалить её, выберите там другую модель.",
         languages: "Языки {{label}}",
         moreLanguages: "{{languages}} и ещё {{count}}",
       },
@@ -3788,7 +3800,8 @@ export const ru: TranslationResources = {
         argsLabel: "Аргументы",
         nameRequired: "Укажите название",
         commandRequired: "Укажите команду",
-        argsHint: "Аргументы, разделённые пробелами и передаваемые команде",
+        argsHint:
+          "Аргументы, разделённые пробелами и передаваемые команде. Аргумент с пробелами заключите в кавычки.",
         saving: "Сохранение...",
         remove: "Удалить",
         removeConfirmTitle: "Удалить профиль?",

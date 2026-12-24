@@ -666,6 +666,22 @@ export class DaemonConfigStore {
     );
   }
 
+  /**
+   * Re-reads the speech view for the config on disk. The speech runtime decides some of it after
+   * startup (whether dictation awaits opt-in), so it calls this when that answer changes.
+   */
+  public refreshSpeechSettings(): Promise<MutableDaemonConfig> {
+    return this.enqueue(async () => {
+      if (!this.speechOwner) return this.current;
+      const next = MutableDaemonConfigSchema.parse({
+        ...this.current,
+        ...this.readSpeech(this.lastKnownPersisted),
+      });
+      this.applyReplacement(next, { removedProviders: [] });
+      return this.current;
+    });
+  }
+
   public setAgentSkillSelection(selection: AgentSkillSelection): Promise<MutableDaemonConfig> {
     return this.enqueue(() => this.applySupportedPatch({ skills: { selection } }));
   }
@@ -691,7 +707,7 @@ export class DaemonConfigStore {
       );
     }
     const { removeProviders = [], ...submittedPatch } = parsedPatch;
-    const patch = this.foldPatchProfiles(submittedPatch);
+    const patch = this.keepDictationSwitch(this.foldPatchProfiles(submittedPatch));
     const { features: speechPatch, ...configPatch } = patch;
     const removedProviders = Array.from(new Set(removeProviders));
     const merged = deepMerge(this.current, configPatch);
@@ -745,6 +761,21 @@ export class DaemonConfigStore {
     if (speechChanged) this.speechOwner?.apply(knownNext);
 
     return this.current;
+  }
+
+  /**
+   * Dictation without a setting is on only where its model is on disk. A change of its provider or
+   * model would move that answer, so the change is saved with the switch where the user sees it:
+   * choosing a model never turns dictation on (and downloads it) or off by itself.
+   */
+  private keepDictationSwitch<T extends { features?: SpeechSettingsPatch }>(patch: T): T {
+    const dictation = patch.features?.dictation;
+    if (!dictation?.stt || dictation.enabled !== undefined) return patch;
+    if (this.lastKnownPersisted.features?.dictation?.enabled !== undefined) return patch;
+    if (this.current.envOverrides?.["features.dictation.enabled"]) return patch;
+    const enabled = this.current.features?.dictation.enabled;
+    if (enabled === undefined) return patch;
+    return { ...patch, features: { ...patch.features, dictation: { ...dictation, enabled } } };
   }
 
   private readSpeech(

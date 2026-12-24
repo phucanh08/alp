@@ -25,11 +25,14 @@ export interface SpeechSettingsOwner {
 export function createSpeechSettingsOwner(params: {
   alpHome: string;
   env: NodeJS.ProcessEnv;
-  speechService: Pick<SpeechService, "reconfigure">;
+  speechService: Pick<SpeechService, "reconfigure" | "dictationAwaitsOptIn">;
 }): SpeechSettingsOwner {
   const { alpHome, env, speechService } = params;
   return {
-    read: (persisted) => readSpeechSettings(persisted, env),
+    read: (persisted) =>
+      readSpeechSettings(persisted, env, {
+        dictationAwaitsOptIn: speechService.dictationAwaitsOptIn(),
+      }),
     apply: (persisted) => {
       const resolved = resolveSpeechConfig({ alpHome, env, persisted });
       speechService.reconfigure({ openaiConfig: resolved.openai, speechConfig: resolved.speech });
@@ -37,7 +40,15 @@ export function createSpeechSettingsOwner(params: {
   };
 }
 
-export function readSpeechSettings(persisted: PersistedConfig, env: NodeJS.ProcessEnv): SpeechRead {
+/**
+ * `dictationAwaitsOptIn` is the speech runtime's answer for dictation that is on only where it is
+ * set up: such dictation reads as off while the host has no speech-to-text model.
+ */
+export function readSpeechSettings(
+  persisted: PersistedConfig,
+  env: NodeJS.ProcessEnv,
+  runtime: { dictationAwaitsOptIn?: boolean } = {},
+): SpeechRead {
   const dictation = persisted.features?.dictation;
   const voiceMode = persisted.features?.voiceMode;
   const providers = resolveRequestedSpeechProviders({ persisted, env });
@@ -103,7 +114,11 @@ export function readSpeechSettings(persisted: PersistedConfig, env: NodeJS.Proce
   return {
     features: {
       dictation: {
-        enabled: providers.dictationStt.enabled !== false,
+        enabled:
+          providers.dictationStt.enabled !== false &&
+          !(
+            providers.dictationStt.enabledIfSetUp === true && runtime.dictationAwaitsOptIn === true
+          ),
         stt: readSite(
           dictation?.stt,
           providers.dictationStt.provider,

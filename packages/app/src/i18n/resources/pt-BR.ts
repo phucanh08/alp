@@ -3061,6 +3061,14 @@ export const ptBR: TranslationResources = {
         title: "Ditado",
         enabled: "Ditado",
         enabledHint: "Fale na caixa de mensagem em vez de digitar",
+        downloadTitle: "Ativar o ditado?",
+        downloadMessage:
+          "Este host vai baixar {{label}} ({{size}}) para transcrever o que você fala. O ditado funciona quando o download terminar.",
+        downloadMessageSize:
+          "Este host vai baixar um modelo de voz de {{size}} para transcrever o que você fala. O ditado funciona quando o download terminar.",
+        downloadConfirm: "Baixar e ativar",
+        downloadStarted:
+          "Baixando o modelo de ditado ({{size}}). O ditado funciona quando terminar.",
       },
       voiceMode: {
         title: "Modo de voz",
@@ -3073,6 +3081,7 @@ export const ptBR: TranslationResources = {
         apiKeyHint: "Salva no host e nunca mostrada novamente.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "Salva",
+        savedKeyHint: "Há uma chave salva no host. Digite uma nova para substituí-la.",
         missingKey: "Chave de API ausente",
         baseUrl: "URL base",
         baseUrlHint: "Para servidores compatíveis com a OpenAI. Deixe vazio para usar a OpenAI.",
@@ -3093,6 +3102,8 @@ export const ptBR: TranslationResources = {
         deleteAction: "Excluir {{label}}",
         deleteTitle: "Excluir {{label}}?",
         deleteMessage: "Isso libera {{size}}. Você pode baixá-lo de novo depois.",
+        keepSelected: "Selecionado. Escolha outro modelo para excluí-lo.",
+        keepSelectedElsewhere: "Selecionado para {{site}}. Escolha outro modelo lá para excluí-lo.",
         languages: "Idiomas do {{label}}",
         moreLanguages: "{{languages}} e mais {{count}}",
       },
@@ -3720,7 +3731,8 @@ export const ptBR: TranslationResources = {
         argsLabel: "Argumentos",
         nameRequired: "O nome é obrigatório",
         commandRequired: "O comando é obrigatório",
-        argsHint: "Argumentos separados por espaço passados para o comando",
+        argsHint:
+          "Argumentos separados por espaço passados para o comando. Coloque entre aspas um argumento com espaços.",
         saving: "Salvando...",
         remove: "Remover",
         removeConfirmTitle: "Remover perfil?",

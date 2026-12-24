@@ -6,7 +6,7 @@ import {
   shouldAdmitAppUpdate,
 } from "./app-update-rollout.js";
 import type { AppReleaseChannel, AppUpdateCheckIntent } from "./app-update-types.js";
-import { isNextPatchRelease } from "./app-update-version.js";
+import { isNewerVersion, isNextPatchRelease } from "./app-update-version.js";
 
 export interface AppUpdateDownloadProgress {
   version: string | null;
@@ -60,6 +60,16 @@ export interface RuntimeUpdateCheckResult {
   updateInfo: RuntimeUpdateInfo;
 }
 
+/**
+ * The release list names a release, but its update manifest could not be read: the release was
+ * published without the assembled `.yml` files.
+ */
+export interface RuntimeMissingManifest {
+  missingManifestVersion: string;
+}
+
+export type RuntimeUpdateCheckOutcome = RuntimeUpdateCheckResult | RuntimeMissingManifest | null;
+
 export interface AppUpdateRuntimeConfiguration {
   releaseChannel: AppReleaseChannel;
   autoDownload: boolean;
@@ -84,7 +94,7 @@ export interface AppUpdateInstallLaunchResult {
 export interface AppUpdateRuntime {
   configure(input: AppUpdateRuntimeConfiguration): void;
   setAutoDownload?(enabled: boolean): void;
-  checkForUpdates(): Promise<RuntimeUpdateCheckResult | null>;
+  checkForUpdates(): Promise<RuntimeUpdateCheckOutcome>;
   downloadUpdate(targetVersion: string): Promise<unknown>;
   quitAndInstall(
     input: AppUpdateInstallRequest,
@@ -227,6 +237,10 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
   // The newest release seen in an unbroken run of paced releases since the
   // staged update became ready. Null whenever nothing is staged.
   let stagedChainHead: string | null = null;
+  // A newer release whose manifest is missing. It cannot be downloaded or installed here, so it
+  // is offered through its release page on every platform until a manifest names it. Kept apart
+  // from cachedUpdateInfo, which holds only releases a manifest described and the install admitted.
+  let releasePageOnlyVersion: string | null = null;
   let currentAutoDownload = true;
   let checkQueue: Promise<void> = Promise.resolve();
 
@@ -248,11 +262,30 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
     setStagedUpdate(null);
     preparationError = null;
     preparingUpdateVersion = null;
+    releasePageOnlyVersion = null;
     deps.onDownloadProgress?.(null);
+  }
+
+  function buildReleasePageOnlyResult(
+    currentVersion: string,
+    version: string,
+  ): AppUpdateCheckResult {
+    return {
+      ...buildCheckResult({
+        currentVersion,
+        hasUpdate: true,
+        readyToInstall: false,
+        info: { version },
+      }),
+      installMethod: "release-page",
+    };
   }
 
   /** What is already known about an update, without asking the release feed. */
   function buildKnownUpdateResult(currentVersion: string): AppUpdateCheckResult {
+    if (releasePageOnlyVersion !== null && releasePageOnlyVersion !== currentVersion) {
+      return buildReleasePageOnlyResult(currentVersion, releasePageOnlyVersion);
+    }
     const info = cachedUpdateInfo;
     if (!info || info.version === currentVersion) {
       return buildCheckResult({ currentVersion, hasUpdate: false, readyToInstall: false });
@@ -488,6 +521,31 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
   }
 
   /**
+   * The release list names a release whose manifest is missing. A release newer than this app is
+   * still an update: it is offered through its release page, since nothing can be downloaded
+   * without a manifest. Anything else is no update, as before.
+   */
+  function resolveMissingManifestResult(
+    currentVersion: string,
+    version: string,
+  ): AppUpdateCheckResult {
+    clearUpdateState();
+    if (!isNewerVersion(version, currentVersion)) {
+      return buildCheckResult({ currentVersion, hasUpdate: false, readyToInstall: false });
+    }
+    if (!deps.openReleasePage) {
+      return buildCheckResult({
+        currentVersion,
+        hasUpdate: false,
+        readyToInstall: false,
+        errorMessage: `Alp ${version} is published without its update manifest. Download it from the release page.`,
+      });
+    }
+    releasePageOnlyVersion = version;
+    return buildReleasePageOnlyResult(currentVersion, version);
+  }
+
+  /**
    * The release feed answered with a release this check may not take. An
    * update admitted earlier survives only when the feed still names it, or
    * when it is staged and holds against the release the feed names now.
@@ -518,10 +576,39 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
     });
   }
 
+  /** Turns what the release feed answered into the result of the check. */
+  function resolveFeedResult(
+    check: {
+      currentVersion: string;
+      releaseChannel: AppReleaseChannel;
+      intent: AppUpdateCheckIntent;
+    },
+    result: RuntimeUpdateCheckOutcome,
+  ): AppUpdateCheckResult {
+    if (result && "missingManifestVersion" in result) {
+      return resolveMissingManifestResult(check.currentVersion, result.missingManifestVersion);
+    }
+    // A readable manifest replaces whatever a missing one left behind.
+    releasePageOnlyVersion = null;
+    if (!result || !result.updateInfo) {
+      clearUpdateState();
+      return buildCheckResult({
+        currentVersion: check.currentVersion,
+        hasUpdate: false,
+        readyToInstall: false,
+      });
+    }
+    if (!result.isUpdateAvailable) {
+      return resolveUnavailableUpdateResult(check, result.updateInfo);
+    }
+    return resolveAvailableUpdateResult(check.currentVersion, result.updateInfo);
+  }
+
   /**
    * Reasons to ask the release feed before the next check is due: a change of
-   * channel makes the known update stale, and an update that should be
-   * downloading but is not needs the check to start it again.
+   * channel makes the known update stale, an update that should be downloading
+   * but is not needs the check to start it again, and a release without a
+   * manifest may get one.
    */
   function mustCheckNow(
     currentVersion: string,
@@ -530,7 +617,13 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
   ): boolean {
     const channelChanged =
       configuredReleaseChannel !== null && configuredReleaseChannel !== releaseChannel;
-    return channelChanged || (autoDownload && hasUnpreparedUpdate(currentVersion));
+    // A release offered only through its page is asked about again at every background check,
+    // so its manifest is picked up as soon as it is uploaded.
+    return (
+      channelChanged ||
+      releasePageOnlyVersion !== null ||
+      (autoDownload && hasUnpreparedUpdate(currentVersion))
+    );
   }
 
   interface UpdateCheckInput {
@@ -583,9 +676,9 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
       try {
         const result = await deps.runtime.checkForUpdates();
         // Only a check that read the release feed counts. A failed check
-        // throws, and an unreadable feed answers null: both run again at the
-        // next opportunity.
-        if (respectsInterval && result) {
+        // throws, an unreadable feed answers null, and a release can lack its
+        // manifest: all run again at the next opportunity.
+        if (respectsInterval && result && !("missingManifestVersion" in result)) {
           await deps.pacing.recordAutomaticCheck();
         }
         if (intent === "automatic" && deps.updateMode && (await resolveUpdateMode()) === "off") {
@@ -595,23 +688,7 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
             readyToInstall: false,
           });
         }
-        if (!result || !result.updateInfo) {
-          clearUpdateState();
-          return buildCheckResult({
-            currentVersion,
-            hasUpdate: false,
-            readyToInstall: false,
-          });
-        }
-
-        if (!result.isUpdateAvailable) {
-          return resolveUnavailableUpdateResult(
-            { currentVersion, releaseChannel, intent },
-            result.updateInfo,
-          );
-        }
-
-        return resolveAvailableUpdateResult(currentVersion, result.updateInfo);
+        return resolveFeedResult({ currentVersion, releaseChannel, intent }, result);
       } catch (error) {
         deps.reportCheckError?.(error);
         return buildCheckResult({
@@ -687,7 +764,7 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
       };
     }
 
-    if (usesReleasePage()) {
+    if (usesReleasePage() || check.installMethod === "release-page") {
       return openReleasePageForUpdate(currentVersion, check.latestVersion);
     }
     return installCachedUpdate(currentVersion, { onBeforeQuit, restart: true });
@@ -834,7 +911,8 @@ export function createAppUpdateService(deps: AppUpdateServiceDeps): AppUpdateSer
       { currentVersion, releaseChannel, intent: "automatic" },
       { spaced: false },
     );
-    if (signal.aborted || !check.hasUpdate) {
+    // A release offered only through its page has nothing to install.
+    if (signal.aborted || !check.hasUpdate || check.installMethod === "release-page") {
       return false;
     }
 

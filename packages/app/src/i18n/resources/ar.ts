@@ -3078,6 +3078,13 @@ export const ar: TranslationResources = {
         title: "الإملاء",
         enabled: "الإملاء",
         enabledHint: "تحدّث في مربع الرسالة بدلًا من الكتابة",
+        downloadTitle: "تشغيل الإملاء؟",
+        downloadMessage:
+          "سيُنزّل هذا المضيف {{label}} ({{size}}) لتحويل كلامك إلى نص. يعمل الإملاء بعد اكتمال التنزيل.",
+        downloadMessageSize:
+          "سيُنزّل هذا المضيف نموذج كلام بحجم {{size}} لتحويل كلامك إلى نص. يعمل الإملاء بعد اكتمال التنزيل.",
+        downloadConfirm: "تنزيل وتشغيل",
+        downloadStarted: "جارٍ تنزيل نموذج الإملاء ({{size}}). يعمل الإملاء بعد اكتمال التنزيل.",
       },
       voiceMode: {
         title: "وضع الصوت",
@@ -3090,6 +3097,7 @@ export const ar: TranslationResources = {
         apiKeyHint: "يُحفظ على المضيف ولا يُعرض مرة أخرى.",
         keyPlaceholder: "sk-...",
         savedKeyPlaceholder: "محفوظ",
+        savedKeyHint: "يوجد مفتاح محفوظ على المضيف. اكتب مفتاحًا جديدًا لاستبداله.",
         missingKey: "مفتاح API مفقود",
         baseUrl: "عنوان URL الأساسي",
         baseUrlHint: "للخوادم المتوافقة مع OpenAI. اتركه فارغًا لاستخدام OpenAI.",
@@ -3110,6 +3118,8 @@ export const ar: TranslationResources = {
         deleteAction: "حذف {{label}}",
         deleteTitle: "حذف {{label}}؟",
         deleteMessage: "سيؤدي هذا إلى تحرير {{size}}. يمكنك تنزيله مرة أخرى لاحقًا.",
+        keepSelected: "محدَّد. اختر نموذجًا آخر لحذفه.",
+        keepSelectedElsewhere: "محدَّد لـ {{site}}. اختر نموذجًا آخر هناك لحذفه.",
         languages: "لغات {{label}}",
         moreLanguages: "{{languages}} و{{count}} أخرى",
       },
@@ -3728,7 +3738,8 @@ export const ar: TranslationResources = {
         argsLabel: "Arguments",
         nameRequired: "Name is required",
         commandRequired: "Command is required",
-        argsHint: "Space-separated arguments passed to the command",
+        argsHint:
+          "وسائط مفصولة بمسافات تُمرَّر إلى الأمر. ضع الوسيط الذي يحتوي على مسافات بين علامتي اقتباس.",
         saving: "Saving...",
         remove: "Remove",
         removeConfirmTitle: "Remove profile?",
