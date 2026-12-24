@@ -6,8 +6,12 @@ import { ScreenTitle } from "@/components/headers/screen-title";
 import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import {
   AMBIENT_PLACEMENT,
+  collectAllPanes,
+  collectAllTabs,
+  findPaneById,
   findPaneContainingTab,
   useWorkspaceLayoutStore,
+  type WorkspaceLayout,
   type WorkspaceLayoutStore,
 } from "@/stores/workspace-layout-store";
 import { buildDeterministicWorkspaceTabId } from "@/workspace-tabs/identity";
@@ -30,9 +34,23 @@ type BotTabLayoutStore = Pick<
   "layoutByWorkspace" | "openTab" | "reorderTabsInPane"
 >;
 
+// Tabs a workspace shows before the user opens anything: no reason to keep focus off the Bot.
+const BACKDROP_TAB_KINDS: ReadonlySet<string> = new Set(["new_tab", "files", "changes_tree"]);
+
+/** The tab the user is looking at, when it is one they opened. */
+function hasOpenedTabInFocus(layout: WorkspaceLayout | undefined): boolean {
+  if (!layout) return false;
+  const pane = findPaneById(layout.root, layout.focusedPaneId);
+  if (!pane?.focusedTabId) return false;
+  const selected = collectAllTabs(layout.root).find((tab) => tab.tabId === pane.focusedTabId);
+  return !!selected && !BACKDROP_TAB_KINDS.has(selected.target.kind);
+}
+
 /**
  * Puts the Bot's chat in the workspace when it is not there: the first time the Bot screen shows
- * this workspace, and again if a closed pane took it. It goes first in its pane and in front.
+ * this workspace, after a restart (the saved layout leaves the Bot tab out unless its pane had it
+ * selected), and again if a closed pane took it. It goes first in its pane. It comes to the front
+ * only when the user is not looking at a tab they opened, so a restart keeps their focus.
  * Returns the tab it added, or null when the Bot already had one.
  */
 export function ensureBotTab(
@@ -44,12 +62,21 @@ export function ensureBotTab(
   const tabId = buildDeterministicWorkspaceTabId(target);
   const layout = getState().layoutByWorkspace[workspaceKey];
   if (layout && findPaneContainingTab(layout.root, tabId)) return null;
-  const opened = getState().openTab({
-    workspaceKey,
-    target,
-    intent: "reveal",
-    placement: AMBIENT_PLACEMENT,
-  });
+  const firstPaneId = layout ? collectAllPanes(layout.root)[0]?.id : undefined;
+  const opened =
+    hasOpenedTabInFocus(layout) && firstPaneId
+      ? getState().openTab({
+          workspaceKey,
+          target,
+          intent: "background",
+          placement: { mode: "pane", paneId: firstPaneId },
+        })
+      : getState().openTab({
+          workspaceKey,
+          target,
+          intent: "reveal",
+          placement: AMBIENT_PLACEMENT,
+        });
   if (!opened) return null;
   const next = getState().layoutByWorkspace[workspaceKey];
   const pane = next ? findPaneContainingTab(next.root, opened) : null;

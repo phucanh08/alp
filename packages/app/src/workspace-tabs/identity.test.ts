@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import {
+  botIdFromWorkspaceTabId,
   buildDeterministicWorkspaceTabId,
   normalizeWorkspaceTabTarget,
   workspaceTabTargetsEqual,
@@ -14,6 +15,17 @@ describe("New tab identity", () => {
     expect(() => buildDeterministicWorkspaceTabId(target)).toThrow(
       "New tabs do not have deterministic target identities",
     );
+  });
+});
+
+describe("Bot tab identity", () => {
+  it("reads the Bot back from its tab id, and nothing from other tab ids", () => {
+    const tabId = buildDeterministicWorkspaceTabId({ kind: "bot", botId: "dee" });
+
+    expect(botIdFromWorkspaceTabId(tabId)).toBe("dee");
+    expect(botIdFromWorkspaceTabId("bot_")).toBeNull();
+    expect(botIdFromWorkspaceTabId("agent_dee")).toBeNull();
+    expect(botIdFromWorkspaceTabId("file_bot_notes.md")).toBeNull();
   });
 });
 

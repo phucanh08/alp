@@ -37,7 +37,8 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("terminal"), terminalId: z.string() }),
   z.strictObject({ kind: z.literal("browser"), browserId: z.string() }),
-  // A Bot screen's own chat tab. App-local: it never goes on the wire.
+  // A Bot screen's own chat tab, read but never written: see NEVER_STORED_TAB_KINDS.
+  // COMPAT(storedBotTab): a 0.23 trial build saved it; remove after 2027-06-30.
   z.strictObject({ kind: z.literal("bot"), botId: z.string() }),
   z.strictObject({ kind: z.literal("changes_tree") }),
   z.strictObject({ kind: z.literal("files") }),
@@ -79,16 +80,28 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
     }),
   ]),
 ]);
-// Every tab the app can open must be one the saved layout accepts: a save that fails validation
-// removes the whole saved layout, so one unlisted kind loses every workspace's tabs on restart.
-// These fail to compile when a kind or its fields change on one side only. A draft's setup is left
-// out: its provider options are any value in the app and JSON in storage.
+/**
+ * Tab kinds the saved layout never holds. Apps up to 0.23.0-beta.1 validate the saved blob with a
+ * strict schema that does not know them and remove the whole blob, every workspace's tabs with it.
+ * The Bot screen puts its tab back itself (`ensureBotTab`); a pane that had it selected keeps its
+ * tab id as `focusedTabId` so it comes back in that pane and selected.
+ */
+export const NEVER_STORED_TAB_KINDS = [
+  "bot",
+] as const satisfies readonly WorkspaceTabTarget["kind"][];
+type NeverStoredTabKind = (typeof NEVER_STORED_TAB_KINDS)[number];
+
+// Every other tab the app can open must be one the saved layout accepts: a save that fails
+// validation removes the whole saved layout, so one unlisted kind loses every workspace's tabs on
+// restart. These fail to compile when a kind or its fields change on one side only. A draft's
+// setup is left out: its provider options are any value in the app and JSON in storage.
 type StoredWorkspaceTabTarget = z.infer<typeof WorkspaceTabTargetStorageSchema>;
-type StorableWorkspaceTabTarget = WorkspaceTabTarget extends infer Target
-  ? Target extends { kind: "draft" }
-    ? Omit<Target, "setup">
-    : Target
-  : never;
+type StorableWorkspaceTabTarget =
+  Exclude<WorkspaceTabTarget, { kind: NeverStoredTabKind }> extends infer Target
+    ? Target extends { kind: "draft" }
+      ? Omit<Target, "setup">
+      : Target
+    : never;
 type AssertTrue<T extends true> = T;
 export type WorkspaceTabTargetsAreStorable = AssertTrue<
   [StorableWorkspaceTabTarget] extends [StoredWorkspaceTabTarget] ? true : false
@@ -98,6 +111,8 @@ export type StoredTabKindsAreTabTargets = AssertTrue<
     ? true
     : false
 >;
+// On purpose: older apps reject a Bot tab, so it must stay out of what is written.
+export type BotTabIsNeverStored = AssertTrue<"bot" extends NeverStoredTabKind ? true : false>;
 const WorkspaceTabStorageSchema = z.strictObject({
   tabId: z.string(),
   target: WorkspaceTabTargetStorageSchema,

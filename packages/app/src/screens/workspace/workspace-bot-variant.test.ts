@@ -59,6 +59,23 @@ describe("ensureBotTab", () => {
     expect(mainPaneTabIds(store)).toEqual(["bot_default", "file_notes.md"]);
   });
 
+  it("puts the Bot's chat first without taking focus from a file the user is looking at", async () => {
+    const store = await createStore();
+    const fileTabId = store.getState().openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "file", path: "notes.md" },
+      intent: "reveal",
+    });
+    const focusBefore = store.getState().focusRequest;
+
+    expect(ensureBotTab(store.getState, WORKSPACE_KEY, "default")).toBe("bot_default");
+
+    const layout = store.getState().layoutByWorkspace[WORKSPACE_KEY];
+    expect(mainPaneTabIds(store)).toEqual(["bot_default", fileTabId]);
+    expect(collectAllPanes(layout.root)[0]?.focusedTabId).toBe(fileTabId);
+    expect(store.getState().focusRequest).toBe(focusBefore);
+  });
+
   it("leaves a Bot tab that is there alone, wherever the user moved it", async () => {
     const store = await createStore();
     ensureBotTab(store.getState, WORKSPACE_KEY, "default");

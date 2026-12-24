@@ -215,6 +215,13 @@ function recordsShallowEqual(
   return true;
 }
 
+/** The Bot whose chat tab has this id, or null when the id is not a Bot tab's. */
+export function botIdFromWorkspaceTabId(tabId: string): string | null {
+  if (!tabId.startsWith("bot_")) return null;
+  const botId = tabId.slice("bot_".length);
+  return trimNonEmpty(botId) === botId ? botId : null;
+}
+
 export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): string {
   if (target.kind === "new_tab") {
     throw new Error("New tabs do not have deterministic target identities");

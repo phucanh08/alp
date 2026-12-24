@@ -6,11 +6,13 @@ import { panelResourceKey, panelSupportsHost } from "@/panels/panel-manifest";
 import { allocateWorkspaceTabId, defaultWorkspaceLayoutIds } from "@/stores/workspace-layout-ids";
 import type { WorkspaceLayoutNodeIdPrefix } from "@/stores/workspace-layout-ids";
 import {
+  botIdFromWorkspaceTabId,
   buildDeterministicWorkspaceTabId,
   normalizeWorkspaceTabTarget,
   workspaceTabTargetsEqual,
 } from "@/workspace-tabs/identity";
 import { createNewWorkspaceTab } from "@/workspace-tabs/new-tab";
+import { NEVER_STORED_TAB_KINDS } from "@/stores/workspace-layout-storage";
 import {
   resolveTabDepartureSuccessor,
   type PaneTabFocusHistory,
@@ -1313,26 +1315,55 @@ function isEphemeralTab(tab: WorkspaceTab): boolean {
   return tab.target.kind === "commit_diff" || tab.target.kind === "new_tab";
 }
 
-function stripEphemeralTabsFromNode(node: SplitNodeInternal): SplitNodeInternal {
+const NEVER_STORED_KINDS: ReadonlySet<string> = new Set(NEVER_STORED_TAB_KINDS);
+
+function isNeverStoredTab(tab: WorkspaceTab): boolean {
+  return NEVER_STORED_KINDS.has(tab.target.kind);
+}
+
+function stripTabsFromNode(
+  node: SplitNodeInternal,
+  strip: (tab: WorkspaceTab) => boolean,
+): SplitNodeInternal {
   if (node.kind === "pane") {
-    const nextTabs = node.pane.tabs.filter((tab) => !isEphemeralTab(tab));
+    const nextTabs = node.pane.tabs.filter((tab) => !strip(tab));
     if (nextTabs.length === node.pane.tabs.length) {
       return node;
     }
     // createPaneNode repoints focusedTabId to a surviving tab (or null) when the
-    // previously focused tab was an ephemeral one that we just removed.
-    return createPaneNode({
+    // previously focused tab was one that we just removed.
+    const stripped = createPaneNode({
       id: node.pane.id,
       tabs: nextTabs,
       focusedTabId: node.pane.focusedTabId,
       hidden: node.pane.hidden,
     });
+    const selected = node.pane.tabs.find((tab) => tab.tabId === node.pane.focusedTabId);
+    if (stripped.kind !== "pane" || !selected || !strip(selected) || !isNeverStoredTab(selected)) {
+      return stripped;
+    }
+    // A pane that had a Bot tab selected keeps naming it, so restoreSelectedBotTabsInLayout puts
+    // it back here and selected. Older apps repoint the selection to one of the pane's tabs.
+    return { kind: "pane", pane: { ...stripped.pane, focusedTabId: selected.tabId } };
   }
   return createGroupNode({
     id: node.group.id,
     direction: node.group.direction,
-    children: node.group.children.map((child) => stripEphemeralTabsFromNode(child)),
+    children: node.group.children.map((child) => stripTabsFromNode(child, strip)),
     sizes: node.group.sizes,
+  });
+}
+
+function stripTabsFromLayout(
+  layout: WorkspaceLayout,
+  strip: (tab: WorkspaceTab) => boolean,
+): WorkspaceLayout {
+  const internalLayout = asInternalLayout(layout);
+  const nextRoot = stripTabsFromNode(internalLayout.root, strip);
+  return withNormalizedParentTabMap({
+    root: nextRoot,
+    focusedPaneId: internalLayout.focusedPaneId,
+    parentTabIdByTabId: layout.parentTabIdByTabId,
   });
 }
 
@@ -1341,13 +1372,52 @@ function stripEphemeralTabsFromNode(node: SplitNodeInternal): SplitNodeInternal 
  * their structure remain so deserialization can restore empty panes explicitly.
  */
 export function stripEphemeralTabsFromLayout(layout: WorkspaceLayout): WorkspaceLayout {
-  const internalLayout = asInternalLayout(layout);
-  const nextRoot = stripEphemeralTabsFromNode(internalLayout.root);
-  return withNormalizedParentTabMap({
-    root: nextRoot,
-    focusedPaneId: internalLayout.focusedPaneId,
-    parentTabIdByTabId: layout.parentTabIdByTabId,
+  return stripTabsFromLayout(layout, isEphemeralTab);
+}
+
+/**
+ * The layout as it is saved: no ephemeral tabs and none of NEVER_STORED_TAB_KINDS. Parent links
+ * to a removed tab go with it.
+ */
+export function stripUnstoredTabsFromLayout(layout: WorkspaceLayout): WorkspaceLayout {
+  return stripTabsFromLayout(layout, (tab) => isEphemeralTab(tab) || isNeverStoredTab(tab));
+}
+
+function restoreSelectedBotTabInNode(node: SplitNodeInternal, now: number): SplitNodeInternal {
+  if (node.kind === "pane") {
+    const { pane } = node;
+    // Layouts saved before panes stored their tabs list only ids; they never had a Bot tab.
+    if (!Array.isArray(pane.tabs) || !pane.focusedTabId) return node;
+    const tabId = pane.focusedTabId;
+    const botId = botIdFromWorkspaceTabId(tabId);
+    if (!botId || pane.tabs.some((tab) => tab.tabId === tabId)) return node;
+    return createPaneNode({
+      id: pane.id,
+      tabs: [{ tabId, target: { kind: "bot", botId }, createdAt: now }, ...pane.tabs],
+      focusedTabId: tabId,
+      hidden: pane.hidden,
+    });
+  }
+  return createGroupNode({
+    id: node.group.id,
+    direction: node.group.direction,
+    children: node.group.children.map((child) => restoreSelectedBotTabInNode(child, now)),
+    sizes: node.group.sizes,
   });
+}
+
+/**
+ * Puts back, first and selected, the Bot tab that a saved pane still has selected: the saved layout
+ * leaves the tab out (see stripUnstoredTabsFromLayout) but keeps its id as the pane's selection.
+ * Run it on the saved layout before anything normalizes the pane's selection away.
+ */
+export function restoreSelectedBotTabsInLayout(
+  layout: WorkspaceLayout,
+  now = Date.now(),
+): WorkspaceLayout {
+  const internalLayout = asInternalLayout(layout);
+  const root = restoreSelectedBotTabInNode(internalLayout.root, now);
+  return root === internalLayout.root ? layout : { ...layout, root };
 }
 
 function restoreEmptyPanesInNode(
