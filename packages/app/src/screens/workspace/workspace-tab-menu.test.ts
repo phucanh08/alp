@@ -54,6 +54,36 @@ describe("buildWorkspaceTabMenuEntries", () => {
     ]);
   });
 
+  it("offers no Close row on a Bot's chat, only the rows that close the tabs beside it", () => {
+    const entries = buildWorkspaceTabMenuEntries({
+      surface: "desktop",
+      tab: {
+        key: "bot_default",
+        tabId: "bot_default",
+        kind: "bot",
+        target: { kind: "bot", botId: "default" },
+      },
+      index: 0,
+      tabCount: 2,
+      menuTestIDBase: "workspace-tab-context-bot_default",
+      onCopyResumeCommand: vi.fn(),
+      onCopyAgentId: vi.fn(),
+      onCopyTerminalId: vi.fn(),
+      onReloadAgent: vi.fn(),
+      onRenameTab: vi.fn(),
+      onCloseTab: vi.fn(),
+      onCloseTabsBefore: vi.fn(),
+      onCloseTabsAfter: vi.fn(),
+      onCloseOtherTabs: vi.fn(),
+    });
+
+    expect(entries.filter((entry) => entry.kind === "item").map((entry) => entry.label)).toEqual([
+      "Close to the left",
+      "Close to the right",
+      "Close other tabs",
+    ]);
+  });
+
   it("uses stacked ordering labels for mobile menus", () => {
     const entries = buildWorkspaceTabMenuEntries({
       surface: "mobile",

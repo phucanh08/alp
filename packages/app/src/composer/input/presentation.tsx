@@ -40,6 +40,7 @@ export function ComposerInputPresentation({
   inputWrapperStyle,
   inputPointerEvents,
   attachmentSlot,
+  fullscreenHeader,
   showFullscreenButton,
   onEnter,
   overlay,
@@ -56,6 +57,8 @@ export function ComposerInputPresentation({
   inputWrapperStyle: ViewProps["style"];
   inputPointerEvents: ViewProps["pointerEvents"];
   attachmentSlot: ReactNode;
+  /** In fullscreen, the left of the row that holds the exit button. */
+  fullscreenHeader?: ReactNode;
   showFullscreenButton: boolean;
   onEnter: () => void;
   overlay: ReactNode;
@@ -89,6 +92,7 @@ export function ComposerInputPresentation({
     >
       {fullscreen ? (
         <View style={styles.exitRow}>
+          {fullscreenHeader ? <View style={styles.header}>{fullscreenHeader}</View> : null}
           <Button
             variant="ghost"
             size="sm"
@@ -171,7 +175,15 @@ const styles = StyleSheet.create((theme) => ({
   },
   fullscreenInputWrapper: { flex: 1, minHeight: 0 },
   fullscreenTextSurface: { flex: 1, minHeight: 0 },
-  exitRow: { alignItems: "flex-end", flexShrink: 0 },
+  exitRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: theme.spacing[2],
+    flexShrink: 0,
+  },
+  // The exit button keeps its place; a long header gives way.
+  header: { flex: 1, minWidth: 0, alignItems: "flex-start" },
   // The send error rides the keyboard with Send; below the body it would sit behind it.
   footer: { flexShrink: 0, gap: theme.spacing[3] },
   sendRow: { alignItems: "flex-end" },

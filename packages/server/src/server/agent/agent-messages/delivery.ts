@@ -51,6 +51,10 @@ interface Message {
   /** The sender's identity for retries of `messageId`. Another value under that id conflicts. */
   fingerprint?: string;
   beforeDispatch?: () => void;
+  /** The provider admitted the prompt that carries this message: it can no longer be taken back. */
+  onAdmitted?: () => void;
+  /** The dispatch did not happen and the message waits in the queue again. */
+  onHandedBack?: () => void;
   onDispatch?: (disposition: PromptDispatchDisposition) => void;
 }
 export interface AgentMessageReceipt {
@@ -84,6 +88,8 @@ interface Admitted extends QueuedContent {
   resolve(disposition: PromptDispatchDisposition): void;
   reject(error: unknown): void;
   beforeDispatch?: () => void;
+  onAdmitted?: () => void;
+  onHandedBack?: () => void;
   onDispatch?: (disposition: PromptDispatchDisposition) => void;
 }
 /** A queued message with the provider prompt it becomes. */
@@ -632,6 +638,7 @@ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMes
       admit() {
         if (messages.some(isWithdrawn) || stopped()) return false;
         for (const message of messages) message.state = "claimed";
+        for (const message of messages) message.onAdmitted?.();
         return true;
       },
       messageIds: idsOf(messages),
@@ -715,6 +722,7 @@ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMes
     const ids = idsOf(messages);
     const reverted = write(store.revertDispatching(recipientId, ids), recipientId, ids);
     for (const message of messages) if (message.state === "claimed") message.state = "queued";
+    for (const message of messages) message.onHandedBack?.();
     await reverted;
   }
 
@@ -1431,6 +1439,8 @@ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMes
       receiptFor(recipientId, activeTurnBehavior, source),
     );
     item.beforeDispatch = message.beforeDispatch;
+    item.onAdmitted = message.onAdmitted;
+    item.onHandedBack = message.onHandedBack;
     item.onDispatch = message.onDispatch;
     if (item.state === "queued") admit(item, insertBeforeId);
     item.saved = save(item, insertBeforeId);

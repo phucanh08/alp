@@ -322,6 +322,30 @@ describe("closing a tab with no guard", () => {
   });
 });
 
+describe("closing a Bot's chat", () => {
+  it("keeps the Bot tab when it is closed on its own", async () => {
+    const { closeTab, dialog, daemon } = setup();
+    const botTabId = open({ kind: "bot", botId: "default" });
+
+    await expect(closeTab(WORKSPACE_KEY, botTabId)).resolves.toBe(false);
+
+    expect(openTabIds()).toContain(botTabId);
+    expect(dialog.prompts).toEqual([]);
+    expect(daemon.requests).toEqual([]);
+  });
+
+  it("closes the tabs beside it and keeps the Bot tab when others are closed together", async () => {
+    const { closeTabs, dialog } = setup();
+    const botTabId = open({ kind: "bot", botId: "default" });
+    const fileTabId = open({ kind: "file", path: "notes.md" });
+    dialog.answer(true);
+
+    await expect(closeTabs(WORKSPACE_KEY, [botTabId, fileTabId], "others")).resolves.toBe(true);
+
+    expect(mainTabIds()).toEqual([botTabId]);
+  });
+});
+
 describe("closing a tab with unsaved work", () => {
   it("closes it once the user discards the changes", async () => {
     const { closeTab, dialog } = setup();

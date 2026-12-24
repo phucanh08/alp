@@ -865,6 +865,30 @@ test("out-of-band acceptance owns callbacks and receipts; a failed attempt does 
   await delivery.close();
 });
 
+test("tells a message when the provider admitted it and when the dispatch gave it back", async () => {
+  const clock = createClock();
+  const events: string[] = [];
+  const delivery = createAgentMessageDelivery({
+    store: createMemoryAgentMessageQueueStore(),
+    schedule: clock.schedule,
+    dispatch: async (request) => {
+      expect(request.admit()).toBe(true);
+      throw new Error("transient provider failure");
+    },
+    onError: () => undefined,
+  });
+  await delivery.enqueue({
+    recipientId: "parent",
+    source: { kind: "agent-message" as const, agentId: "child" },
+    text: "work",
+    onAdmitted: () => events.push("admitted"),
+    onHandedBack: () => events.push("handed back"),
+  });
+  clock.advance(2000);
+  await vi.waitFor(() => expect(events).toEqual(["admitted", "handed back"]));
+  await delivery.close();
+});
+
 test("shutdown waits for an in-flight out-of-band attempt and keeps its unhandled message", async () => {
   const clock = createClock();
   let release!: () => void;

@@ -8,10 +8,16 @@ export async function installLocalDesktopHost(
   directory: string,
   // `fileManager` adds the editor bridge: a file manager of that name, and the default-app opener.
   // `launchFolder` is the folder the desktop app was launched with.
+  // `windowChromeMode: "native-mac"` draws the Mac traffic lights' title bar, as the Mac app does.
   {
     fileManager = null,
     launchFolder = null,
-  }: { fileManager?: string | null; launchFolder?: string | null } = {},
+    windowChromeMode = null,
+  }: {
+    fileManager?: string | null;
+    launchFolder?: string | null;
+    windowChromeMode?: "native-mac" | null;
+  } = {},
 ): Promise<void> {
   const serverId = process.env.E2E_SERVER_ID;
   if (!serverId) {
@@ -23,6 +29,7 @@ export async function installLocalDesktopHost(
       directory: string;
       fileManager: string | null;
       launchFolder: string | null;
+      windowChromeMode: "native-mac" | null;
     }) => {
       const editor = localHost.fileManager
         ? {
@@ -39,7 +46,8 @@ export async function installLocalDesktopHost(
           }
         : undefined;
       (window as unknown as { alpDesktop: unknown }).alpDesktop = {
-        platform: "linux",
+        platform: localHost.windowChromeMode === "native-mac" ? "darwin" : "linux",
+        ...(localHost.windowChromeMode ? { windowChromeMode: localHost.windowChromeMode } : {}),
         editor,
         invoke: async (command: string) => {
           if (command === "desktop_daemon_status" || command === "start_desktop_daemon") {
@@ -62,6 +70,6 @@ export async function installLocalDesktopHost(
         webUtils: { getPathForFile: (file: File) => `${localHost.directory}/${file.name}` },
       };
     },
-    { serverId, directory, fileManager, launchFolder },
+    { serverId, directory, fileManager, launchFolder, windowChromeMode },
   );
 }

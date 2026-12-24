@@ -1,24 +1,25 @@
 import { getHostRuntimeStore, isHostRuntimeConnected } from "@/runtime/host-runtime";
-import { useBotProfileStore } from "@/stores/bot-profile-store";
-import { pickBotHost } from "./bot-host";
+import { useBotProfileStore, whenBotProfileHydrated } from "@/stores/bot-profile-store";
+import { botSyncTarget } from "./bot-host";
 import { writeBotProfile, type BotMemoryClient } from "./bot-host-memory";
 import { botMemoryLayoutForHost } from "./bot-memory-layout";
+import { getBotHostNow } from "./use-bot-host-sync";
 import { ensureBotDirectory, type BotAgentClient } from "./start-bot-agent";
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let queue: Promise<void> = Promise.resolve();
 
 async function saveNow(): Promise<void> {
+  await whenBotProfileHydrated();
   const runtime = getHostRuntimeStore();
   const state = useBotProfileStore.getState();
-  const target = pickBotHost({
-    hosts: runtime.getHosts().map((host) => ({
-      serverId: host.serverId,
-      connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
-    })),
-    knownServerIds: Object.keys(state.directoryByHost),
-    explicit: true,
-  });
+  const hosts = runtime.getHosts().map((host) => ({
+    serverId: host.serverId,
+    connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
+  }));
+  // The same host as every other place that shows or changes the Bot.
+  const choice = getBotHostNow();
+  const target = botSyncTarget(choice, hosts, true);
   const client = target ? runtime.getClient(target) : null;
   if (!target || !client) return;
   const directory = await ensureBotDirectory({

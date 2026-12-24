@@ -107,6 +107,8 @@ export {
 } from "./notification-preferences.js";
 import { z } from "zod";
 import { BotAutonomyGrantSchema } from "./bot-autonomy.js";
+import { BotProfileSchema } from "./bots.js";
+import { BotTaskQueueSchema, BotTaskSchema } from "./bot-tasks.js";
 import { defineSyncCollectionSchemas } from "./sync/schemas.js";
 import { TerminalActivitySchema } from "./terminal-activity.js";
 import { CLIENT_CAPS } from "./client-capabilities.js";
@@ -1334,6 +1336,109 @@ export const BotAutonomyGrantCreateRequestSchema = z.object({
 export const BotAutonomyGrantRevokeRequestSchema = z.object({
   type: z.literal("bot.autonomy.grant.revoke.request"),
   grantId: z.string(),
+  requestId: z.string(),
+});
+
+export const BotProfilesListRequestSchema = z.object({
+  type: z.literal("bot.profiles.list.request"),
+  requestId: z.string(),
+});
+
+export const BotProfileCreateRequestSchema = z.object({
+  type: z.literal("bot.profile.create.request"),
+  name: z.string(),
+  // One emoji; omitted or null leaves the icon unset.
+  icon: z.string().nullable().optional(),
+  specialty: z.string().optional(),
+  provider: z.string().nullable().optional(),
+  model: z.string().nullable().optional(),
+  thinkingOptionId: z.string().nullable().optional(),
+  projects: z.array(z.string()).optional(),
+  requestId: z.string(),
+});
+
+export const BotProfileUpdateRequestSchema = z.object({
+  type: z.literal("bot.profile.update.request"),
+  id: z.string(),
+  // Omitted fields stay as they are; a null icon, provider or model clears it.
+  name: z.string().optional(),
+  icon: z.string().nullable().optional(),
+  specialty: z.string().optional(),
+  provider: z.string().nullable().optional(),
+  model: z.string().nullable().optional(),
+  // A null clears it; a new model without one drops the old model's level.
+  thinkingOptionId: z.string().nullable().optional(),
+  projects: z.array(z.string()).optional(),
+  requestId: z.string(),
+});
+
+export const BotProfileDeleteRequestSchema = z.object({
+  type: z.literal("bot.profile.delete.request"),
+  id: z.string(),
+  requestId: z.string(),
+});
+
+export const BotTasksListRequestSchema = z.object({
+  type: z.literal("bot.tasks.list.request"),
+  // Omitted lists every Bot's tasks.
+  botId: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotTaskCreateRequestSchema = z.object({
+  type: z.literal("bot.task.create.request"),
+  botId: z.string(),
+  title: z.string(),
+  description: z.string().optional(),
+  // The agent that runs the CLI (`ALP_AGENT_ID`), when an agent adds the task. The daemon then
+  // applies the Main-to-Bot rules and records the agent as the author. Absent: the user adds it.
+  callerAgentId: z.string().optional(),
+  // The client's own key for this task. Sending it again returns the task it made, whatever the
+  // text now says, and creates nothing more: a retry after a lost response is safe.
+  clientTaskId: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotTaskUpdateRequestSchema = z.object({
+  type: z.literal("bot.task.update.request"),
+  id: z.string(),
+  title: z.string().optional(),
+  description: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotTaskCancelRequestSchema = z.object({
+  type: z.literal("bot.task.cancel.request"),
+  id: z.string(),
+  // The agent that runs the CLI. It may cancel only a task it gave itself. Absent: the user cancels.
+  callerAgentId: z.string().optional(),
+  requestId: z.string(),
+});
+
+export const BotTaskMoveRequestSchema = z.object({
+  type: z.literal("bot.task.move.request"),
+  id: z.string(),
+  // "first" puts a queued task in front of the other queued tasks of its Bot.
+  to: z.literal("first"),
+  requestId: z.string(),
+});
+
+export const BotTaskRequeueRequestSchema = z.object({
+  type: z.literal("bot.task.requeue.request"),
+  id: z.string(),
+  requestId: z.string(),
+});
+
+export const BotTaskReplyRequestSchema = z.object({
+  type: z.literal("bot.task.reply.request"),
+  id: z.string(),
+  // The client's own id for this answer; sending the same one again saves it once.
+  replyId: z.string(),
+  // The `questionId` of the task the user read. If the task now waits on another question the
+  // answer is refused with `question_changed` and nothing is saved. A `replyId` already saved is
+  // still answered with the task, as before.
+  questionId: z.string().optional(),
+  text: z.string(),
   requestId: z.string(),
 });
 
@@ -2934,6 +3039,103 @@ export const BotAutonomyGrantRevokeResponseSchema = z.object({
   }),
 });
 
+export const BotProfilesListResponseSchema = z.object({
+  type: z.literal("bot.profiles.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    bots: z.array(BotProfileSchema),
+    /** The real path of the directory that holds the Bots of this host. */
+    botsDirectory: z.string().optional(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotProfileCreateResponseSchema = z.object({
+  type: z.literal("bot.profile.create.response"),
+  payload: z.object({
+    requestId: z.string(),
+    bot: BotProfileSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotProfileUpdateResponseSchema = z.object({
+  type: z.literal("bot.profile.update.response"),
+  payload: z.object({
+    requestId: z.string(),
+    bot: BotProfileSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotProfileDeleteResponseSchema = z.object({
+  type: z.literal("bot.profile.delete.response"),
+  payload: z.object({
+    requestId: z.string(),
+    deleted: z.boolean(),
+    error: z.string().nullable(),
+  }),
+});
+
+const BotTaskResponsePayloadSchema = z.object({
+  requestId: z.string(),
+  task: BotTaskSchema.nullable(),
+  error: z.string().nullable(),
+  /** A stable code for the refusals a client acts on (`question_changed`). */
+  errorCode: z.string().optional(),
+});
+
+export const BotTasksListResponseSchema = z.object({
+  type: z.literal("bot.tasks.list.response"),
+  payload: z.object({
+    requestId: z.string(),
+    tasks: z.array(BotTaskSchema),
+    queues: z.array(BotTaskQueueSchema),
+    error: z.string().nullable(),
+  }),
+});
+
+export const BotTaskCreateResponseSchema = z.object({
+  type: z.literal("bot.task.create.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskUpdateResponseSchema = z.object({
+  type: z.literal("bot.task.update.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskCancelResponseSchema = z.object({
+  type: z.literal("bot.task.cancel.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskMoveResponseSchema = z.object({
+  type: z.literal("bot.task.move.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskRequeueResponseSchema = z.object({
+  type: z.literal("bot.task.requeue.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+export const BotTaskReplyResponseSchema = z.object({
+  type: z.literal("bot.task.reply.response"),
+  payload: BotTaskResponsePayloadSchema,
+});
+
+/**
+ * Pushed after a change to a client that subscribed to `bot.tasks.update` through
+ * `session.events.set_subscription` (`DaemonClient.observeBotTasks`). A client that only lists
+ * tasks gets none. `queues` names the Bots that changed and
+ * `tasks` is the whole list of each of them, in queue order: replace what the client holds for
+ * those Bots.
+ */
+export const BotTasksUpdateMessageSchema = z.object({
+  type: z.literal("bot.tasks.update"),
+  payload: z.object({
+    subscriptionId: z.string().optional(),
+    tasks: z.array(BotTaskSchema),
+    queues: z.array(BotTaskQueueSchema),
+  }),
+});
+
 export const WorkspacePinSetResponsePayloadSchema = z.object({
   requestId: z.string(),
   workspaceId: z.string(),
@@ -4217,6 +4419,8 @@ export const SessionEventSubscriptionSchema = z.enum([
   "workspace_setup_progress",
   "agent.provider_subagents.update",
   "agent.background_work.update",
+  // COMPAT(botTasks): subscribe only when server_info.features.botTasks.
+  "bot.tasks.update",
   "terminal_attention_required",
   "plugin.notification",
   "status.server_info",
@@ -4321,6 +4525,17 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   BotAutonomyGrantsListRequestSchema,
   BotAutonomyGrantCreateRequestSchema,
   BotAutonomyGrantRevokeRequestSchema,
+  BotProfilesListRequestSchema,
+  BotProfileCreateRequestSchema,
+  BotProfileUpdateRequestSchema,
+  BotProfileDeleteRequestSchema,
+  BotTasksListRequestSchema,
+  BotTaskCreateRequestSchema,
+  BotTaskUpdateRequestSchema,
+  BotTaskCancelRequestSchema,
+  BotTaskMoveRequestSchema,
+  BotTaskRequeueRequestSchema,
+  BotTaskReplyRequestSchema,
   WorkspaceBaseBranchSetRequestSchema,
   WorkspaceLabelListRequestSchema,
   WorkspaceLabelAssignmentSetRequestSchema,
@@ -4930,6 +5145,15 @@ export const ServerInfoStatusPayloadSchema = z
         workspacePinning: z.boolean().optional(),
         // COMPAT(botAutonomy): added after v0.1.107, remove gate after 2027-12-06.
         botAutonomy: z.boolean().optional(),
+        // COMPAT(bots): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        // The daemon keeps one profile per Bot (`bot.profiles.*`), the first being `default`.
+        bots: z.boolean().optional(),
+        // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
+        // Each Bot has a task list on the daemon (`bot.tasks.*`, `bot.task.*`). The flag covers the
+        // whole feature: the `bot.tasks.update` event (`session.events.set_subscription`), and
+        // `callerAgentId` on `bot.task.create|cancel.request`, where an agent adds or cancels as
+        // itself under the Main-to-Bot rules.
+        botTasks: z.boolean().optional(),
         // COMPAT(botProjectMemory): added in v0.20.0, remove gate after the next stable release.
         // The Bot's memory lives in `.alp/memory` of its directory when the Bot is tagged for it.
         botProjectMemory: z.boolean().optional(),
@@ -5100,6 +5324,8 @@ export const AgentCreateFailedStatusPayloadSchema = z.object({
   requestId: z.string(),
   error: z.string(),
   errorCode: z.string().optional(),
+  /** With `errorCode: "bot_agent_exists"`: the live agent the Bot already has. */
+  existingAgentId: z.string().optional(),
 });
 
 export const AgentResumedStatusPayloadSchema = z
@@ -6395,6 +6621,8 @@ export const CreationSnapshotSchema = z.object({
   error: z.string().nullable(),
   setupSkippedReason: z.string().optional(),
   errorCode: z.string().optional(),
+  /** With `errorCode: "bot_agent_exists"`: the live agent the Bot already has. */
+  existingAgentId: z.string().optional(),
   failedStage: z.enum(["workspace", "agent", "prompt"]).optional(),
   outcomeUnknown: z.boolean().optional(),
 });
@@ -6424,6 +6652,8 @@ export const AgentCreateResponseSchema = z.object({
     requestId: z.string(),
     agent: AgentSnapshotPayloadSchema.nullable(),
     error: z.string().nullable(),
+    errorCode: z.string().optional(),
+    existingAgentId: z.string().optional(),
     creation: CreationSnapshotSchema.optional(),
   }),
 });
@@ -9049,6 +9279,18 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   BotAutonomyGrantsListResponseSchema,
   BotAutonomyGrantCreateResponseSchema,
   BotAutonomyGrantRevokeResponseSchema,
+  BotProfilesListResponseSchema,
+  BotProfileCreateResponseSchema,
+  BotProfileUpdateResponseSchema,
+  BotProfileDeleteResponseSchema,
+  BotTasksListResponseSchema,
+  BotTaskCreateResponseSchema,
+  BotTaskUpdateResponseSchema,
+  BotTaskCancelResponseSchema,
+  BotTaskMoveResponseSchema,
+  BotTaskRequeueResponseSchema,
+  BotTaskReplyResponseSchema,
+  BotTasksUpdateMessageSchema,
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceRecoveryInspectResponseSchema,
   WorkspaceRecoveryRestoreResponseSchema,
@@ -9283,6 +9525,13 @@ export type WorkspaceTitleSetResponsePayload = z.infer<
 export type BotAutonomyGrantsListResponse = z.infer<typeof BotAutonomyGrantsListResponseSchema>;
 export type BotAutonomyGrantCreateResponse = z.infer<typeof BotAutonomyGrantCreateResponseSchema>;
 export type BotAutonomyGrantRevokeResponse = z.infer<typeof BotAutonomyGrantRevokeResponseSchema>;
+export type BotProfilesListResponse = z.infer<typeof BotProfilesListResponseSchema>;
+export type BotProfileCreateResponse = z.infer<typeof BotProfileCreateResponseSchema>;
+export type BotProfileUpdateResponse = z.infer<typeof BotProfileUpdateResponseSchema>;
+export type BotProfileDeleteResponse = z.infer<typeof BotProfileDeleteResponseSchema>;
+export type BotTasksListResponse = z.infer<typeof BotTasksListResponseSchema>;
+export type BotTaskResponse = z.infer<typeof BotTaskCreateResponseSchema>;
+export type BotTasksUpdateMessage = z.infer<typeof BotTasksUpdateMessageSchema>;
 export type WorkspacePinSetResponse = z.infer<typeof WorkspacePinSetResponseSchema>;
 export type WorkspacePinSetResponsePayload = z.infer<typeof WorkspacePinSetResponsePayloadSchema>;
 export type WorkspaceRecoveryState = z.infer<typeof WorkspaceRecoveryStateSchema>;

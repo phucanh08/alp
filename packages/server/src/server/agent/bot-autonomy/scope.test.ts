@@ -1,14 +1,47 @@
 import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { mkdirSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import path, { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  isTooBroadForProject,
   isCandidateInGrant,
   isPathWithin,
   normalizeRemotePath,
   resolveLocalPath,
 } from "./scope.js";
+
+describe("isTooBroadForProject", () => {
+  it.each([
+    ["a drive root", "D:\\"],
+    ["the home drive's root", "C:\\"],
+    ["a UNC share root", "\\\\server\\share"],
+    ["a UNC share root with its slash", "\\\\server\\share\\"],
+    ["the home directory", "C:\\Users\\runner"],
+    ["the home directory in another case", "c:\\users\\RUNNER"],
+    ["a parent of home", "C:\\Users"],
+  ])("refuses %s on Windows", (_label, directory) => {
+    expect(isTooBroadForProject(directory, "C:\\Users\\runner", path.win32)).toBe(true);
+  });
+
+  it.each([
+    ["a project on the home drive", "C:\\Users\\runner\\code\\app"],
+    ["a project on another drive", "D:\\work\\app"],
+    ["a folder in a UNC share", "\\\\server\\share\\app"],
+  ])("accepts %s on Windows", (_label, directory) => {
+    expect(isTooBroadForProject(directory, "C:\\Users\\runner", path.win32)).toBe(false);
+  });
+
+  it.each([
+    ["the root", "/", true],
+    ["the home directory", "/home/u", true],
+    ["a parent of home", "/home", true],
+    ["a project below home", "/home/u/code/app", false],
+    ["a project outside home", "/srv/app", false],
+  ])("on POSIX, %s is too broad: %s", (_label, directory, tooBroad) => {
+    expect(isTooBroadForProject(directory, "/home/u", path.posix)).toBe(tooBroad);
+  });
+});
 
 describe("isPathWithin", () => {
   it("accepts the directory itself and descendants", () => {

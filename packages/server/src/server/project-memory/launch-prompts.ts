@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
-import { isBotAgentMetadata, usesBotProjectMemory } from "../agent/bot-tool-policy.js";
+import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
+import { botIdOf, isBotAgentMetadata, usesBotProjectMemory } from "../agent/bot-tool-policy.js";
 import { migrateLegacyBotMemory } from "./bot-migration.js";
 import type { ProjectRegistry, WorkspaceRegistry } from "../workspace-registry.js";
 import {
@@ -67,7 +68,9 @@ export function createProjectMemoryLaunchPrompts(deps: {
     });
     if (!location) return null;
     try {
-      if (isBot) await migrateLegacyBotMemory(location);
+      // Only the default Bot has an older layout to move; a specialist starts in `.alp/memory`.
+      if (isBot && botIdOf(input.metadata) === DEFAULT_BOT_ID)
+        await migrateLegacyBotMemory(location);
       const snapshot = await readProjectMemorySnapshot(location);
       return { prompts: [buildProjectMemoryPrompt(location, snapshot)], supersedes: [] };
     } catch (error) {

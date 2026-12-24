@@ -2,6 +2,8 @@
 export interface WireError {
   code: string;
   message: string;
+  /** For `bot_agent_exists`: the agent the Bot already has. */
+  existingAgentId?: string;
 }
 
 /**
@@ -11,5 +13,10 @@ export interface WireError {
 export function toWireError(error: unknown): WireError {
   if (!(error instanceof Error)) return { code: "unknown", message: String(error) };
   const code = "code" in error && typeof error.code === "string" ? error.code : "unknown";
-  return { code, message: error.message };
+  const existing = "existingAgentId" in error ? error.existingAgentId : undefined;
+  return {
+    code,
+    message: error.message,
+    ...(typeof existing === "string" ? { existingAgentId: existing } : {}),
+  };
 }

@@ -43,10 +43,21 @@ export type BotSendTarget =
 /**
  * Where a first message goes. The Bot needs a host only to answer, so this runs on send, not when
  * the screen opens. A host that is connected wins; with hosts but none connected the user is told
- * which one to reconnect.
+ * which one to reconnect. `ownerServerId` is the host that holds the Bot: it is the only target,
+ * connected or not, so a first message after `/clear` never starts another Bot on another host.
+ * Only when no host holds the Bot is the first connected one taken.
  */
-export function resolveBotSendTarget(hosts: readonly BotHostAvailability[]): BotSendTarget {
+export function resolveBotSendTarget(
+  hosts: readonly BotHostAvailability[],
+  ownerServerId: string | null = null,
+): BotSendTarget {
   if (hosts.length === 0) return { kind: "no-host" };
+  const owner = ownerServerId ? hosts.find((host) => host.serverId === ownerServerId) : undefined;
+  if (owner) {
+    return owner.connected
+      ? { kind: "host", serverId: owner.serverId }
+      : { kind: "offline", label: owner.label };
+  }
   const connected = hosts.find((host) => host.connected);
   if (connected) return { kind: "host", serverId: connected.serverId };
   return { kind: "offline", label: hosts[0].label };

@@ -379,6 +379,36 @@ export const ALP_TOOL_CATALOG = {
     detail: { inputOrder: ["file"] },
   },
 
+  // Bot tasks: a Bot's own list, and the tasks a Main gives a Bot of its project
+  list_bot_tasks: { label: "List Bot tasks", completedLabel: "Listed Bot tasks" },
+  report_bot_task: {
+    label: "Report Bot task",
+    completedLabel: "Reported Bot task",
+    context: field("status"),
+    detail: { inputOrder: ["taskId", "status", "attempt"], promptField: "text" },
+  },
+  list_project_bots: { label: "List Bots", completedLabel: "Listed Bots" },
+  give_bot_task: {
+    label: "Give Bot task",
+    completedLabel: "Gave Bot task",
+    context: field("title"),
+    detail: {
+      inputOrder: ["botId", "title"],
+      promptField: "description",
+      outputFields: ["taskId", "number", "botId"],
+    },
+  },
+  list_given_bot_tasks: {
+    label: "List given Bot tasks",
+    completedLabel: "Listed given Bot tasks",
+  },
+  cancel_given_bot_task: {
+    label: "Cancel Bot task",
+    completedLabel: "Canceled Bot task",
+    context: field("taskId"),
+    detail: { inputOrder: ["taskId"] },
+  },
+
   // Schedules and heartbeats
   create_schedule: {
     label: "Create schedule",

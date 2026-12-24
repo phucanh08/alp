@@ -13,15 +13,18 @@ export type AgentQueueBackend = MemoryCollectionBackend<
 >;
 
 /**
- * The daemon's own continuation is not in the queue clients see. Its wait is background work with
- * its own Cancel, and clients reject a sender kind they do not know.
+ * The daemon's own messages are not in the queue clients see: its usage-limit continuation waits
+ * as background work with its own Cancel, and a Bot task is in the task list. Clients reject a
+ * sender kind they do not know.
  */
 function isListed(record: PersistedQueuedMessage): boolean {
-  return record.source?.kind !== "usage-limit-reset";
+  return record.source?.kind !== "usage-limit-reset" && record.source?.kind !== "bot-task";
 }
 
 function toQueuedMessageSender(source: PersistedQueuedMessage["source"]): QueuedMessageSender {
-  if (!source || source.kind === "usage-limit-reset") return { kind: "user" };
+  if (!source || source.kind === "usage-limit-reset" || source.kind === "bot-task") {
+    return { kind: "user" };
+  }
   switch (source.kind) {
     case "agent-message":
       return {

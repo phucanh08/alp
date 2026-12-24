@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useSessionStore } from "@/stores/session-store";
-import { useBotProfileStore } from "@/stores/bot-profile-store";
+import { whenBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
-import { findBotAgent } from "./bot-agent";
+import { hostSupportsFeature } from "@/runtime/host-features";
+import { findBotAgent, hasBotMetadata } from "./bot-agent";
 import { resolveBotDirectoryByHost } from "./bot-workspace-filter";
-import { pickBotHost } from "./bot-host";
+import { botSyncTarget, resolveBotHost, type BotHostChoice } from "./bot-host";
 import { syncBotProfile, type BotMemoryClient } from "./bot-host-memory";
 import { botMemoryLayoutForHost } from "./bot-memory-layout";
 import { shouldRefreshBotMemory } from "./bot-memory-refresh";
@@ -19,6 +20,8 @@ type HostClient = NonNullable<ReturnType<ReturnType<typeof getHostRuntimeStore>[
 
 /** Reads the Bot's memory on one host into this profile; local identity fills an unnamed host. */
 async function loadBotProfile(target: string, client: HostClient): Promise<void> {
+  // The directory this device remembers comes from storage: ask the host only when it is not there.
+  await whenBotProfileHydrated();
   const directory = await ensureBotDirectory({
     client: client as Pick<BotAgentClient, "createProjectDirectory">,
     remembered: useBotProfileStore.getState().directoryByHost[target] ?? null,
@@ -43,22 +46,127 @@ function basename(path: string): string {
   );
 }
 
-/** Hosts holding a live Bot agent or a workspace in a directory named like the Bot's. */
-function useHostsWithBot(): string[] {
-  const key = useSessionStore((state) => {
-    const found: string[] = [];
-    for (const [serverId, session] of Object.entries(state.sessions)) {
-      const hasAgent = findBotAgent(session.agents.values()) !== null;
-      const hasDirectory =
-        !hasAgent &&
-        [...session.workspaces.values()].some(
-          (workspace) => basename(workspace.workspaceDirectory) === BOT_DIRECTORY_NAME,
-        );
-      if (hasAgent || hasDirectory) found.push(serverId);
+type Sessions = ReturnType<typeof useSessionStore.getState>["sessions"];
+
+function hostsWithBotIn(sessions: Sessions): string[] {
+  const found: string[] = [];
+  for (const [serverId, session] of Object.entries(sessions)) {
+    const hasAgent = findBotAgent(session.agents.values()) !== null;
+    const hasDirectory =
+      !hasAgent &&
+      [...session.workspaces.values()].some(
+        (workspace) => basename(workspace.workspaceDirectory) === BOT_DIRECTORY_NAME,
+      );
+    if (hasAgent || hasDirectory) found.push(serverId);
+  }
+  return found;
+}
+
+function hostsWithAnyBotAgentIn(sessions: Sessions): string[] {
+  const found: string[] = [];
+  for (const [serverId, session] of Object.entries(sessions)) {
+    for (const agent of session.agents.values()) {
+      if (hasBotMetadata(agent)) {
+        found.push(serverId);
+        break;
+      }
     }
-    return found.join(SEPARATOR);
-  });
+  }
+  return found;
+}
+
+function hostsWithBotsFeatureIn(sessions: Sessions): string[] {
+  return Object.entries(sessions)
+    .filter(([, session]) => hostSupportsFeature(session.serverInfo, "bots"))
+    .map(([serverId]) => serverId);
+}
+
+function useStableIds(select: (state: { sessions: Sessions }) => string[]): string[] {
+  const key = useSessionStore((state) => select(state).join(SEPARATOR));
   return useMemo(() => (key ? key.split(SEPARATOR) : []), [key]);
+}
+
+/** Hosts holding a live Bot agent or a workspace in a directory named like the Bot's. */
+export function useHostsWithBot(): string[] {
+  return useStableIds((state) => hostsWithBotIn(state.sessions));
+}
+
+/** Hosts that hold the agent of any Bot, so a Bot that is not the default one still marks its host. */
+function useHostsWithAnyBotAgent(): string[] {
+  return useStableIds((state) => hostsWithAnyBotAgentIn(state.sessions));
+}
+
+/** Connected-or-not hosts that report `server_info.features.bots`, as one stable string. */
+export function useHostsWithBotsFeature(): string[] {
+  return useStableIds((state) => hostsWithBotsFeatureIn(state.sessions));
+}
+
+function inHostOrder(hosts: readonly { serverId: string }[], ids: readonly string[]): string[] {
+  return hosts.map((host) => host.serverId).filter((id) => ids.includes(id));
+}
+
+/**
+ * Which host the Bot lives on: the one answer for every place that shows a Bot (see
+ * `resolveBotHost`). A host the app no longer has drops the pin, so the Bot can move to another.
+ */
+export function useBotHost(): BotHostChoice {
+  const hosts = useHosts();
+  const runtime = getHostRuntimeStore();
+  const withBot = useHostsWithBot();
+  const withAnyBotAgent = useHostsWithAnyBotAgent();
+  const withBotsFeature = useHostsWithBotsFeature();
+  const remembered = useBotProfileStore((state) => state.directoryByHost);
+  const pinned = useBotProfileStore((state) => state.botHostId);
+  const connection = hosts
+    .map((host) => `${host.serverId}:${isHostRuntimeConnected(runtime.getSnapshot(host.serverId))}`)
+    .join(SEPARATOR);
+  const resolved = useMemo(
+    () =>
+      resolveBotHost({
+        hosts: hosts.map((host) => ({
+          serverId: host.serverId,
+          connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
+        })),
+        pinned,
+        // Preference order: a directory this profile remembered, a host with a Bot agent or
+        // directory, any Bot agent. Each tier in the app's host order, never the store's.
+        known: [
+          ...inHostOrder(hosts, Object.keys(remembered)),
+          ...inHostOrder(hosts, withBot),
+          ...inHostOrder(hosts, withAnyBotAgent),
+        ],
+        featured: withBotsFeature,
+      }),
+    // `connection` stands for the hosts' live state, which the runtime snapshot hides from deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [connection, hosts, pinned, remembered, runtime, withAnyBotAgent, withBot, withBotsFeature],
+  );
+  return resolved;
+}
+
+/**
+ * The Bot's host read once, at the moment of a tap. Places that need it only then (a task row of a
+ * Main's list) use this and so do not scan every session on every render; the answer is the same
+ * as `useBotHost`.
+ */
+export function getBotHostNow(): BotHostChoice {
+  const runtime = getHostRuntimeStore();
+  const hosts = runtime.getHosts().map((host) => ({
+    serverId: host.serverId,
+    connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
+  }));
+  const { sessions } = useSessionStore.getState();
+  const profile = useBotProfileStore.getState();
+  return resolveBotHost({
+    hosts,
+    pinned: profile.botHostId,
+    known: [
+      ...inHostOrder(hosts, Object.keys(profile.directoryByHost)),
+      ...inHostOrder(hosts, hostsWithBotIn(sessions)),
+      ...inHostOrder(hosts, hostsWithAnyBotAgentIn(sessions)),
+    ],
+    featured: hostsWithBotsFeatureIn(sessions),
+  });
 }
 
 /**
@@ -76,28 +184,17 @@ export function useBotHostSync(options: { explicit: boolean }): {
 } {
   const hosts = useHosts();
   const runtime = getHostRuntimeStore();
-  const withBot = useHostsWithBot();
-  const remembered = useBotProfileStore((state) => state.directoryByHost);
-  const botHostId = useBotProfileStore((state) => state.botHostId);
+  const choice = useBotHost();
   const hostSync = useBotProfileStore((state) => state.hostSync);
   const attempted = useRef(new Set<string>());
-  const connection = hosts
-    .map((host) => `${host.serverId}:${isHostRuntimeConnected(runtime.getSnapshot(host.serverId))}`)
-    .join(SEPARATOR);
 
-  const target = useMemo(
-    () =>
-      pickBotHost({
-        hosts: hosts.map((host) => ({
-          serverId: host.serverId,
-          connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
-        })),
-        knownServerIds: [...withBot, ...Object.keys(remembered)],
-        explicit: options.explicit,
-      }),
-    // `connection` stands for the hosts' live state, which the runtime snapshot hides from deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [connection, hosts, options.explicit, remembered, runtime, withBot],
+  const target = botSyncTarget(
+    choice,
+    hosts.map((host) => ({
+      serverId: host.serverId,
+      connected: isHostRuntimeConnected(runtime.getSnapshot(host.serverId)),
+    })),
+    options.explicit,
   );
   const status = target ? hostSync[target] : undefined;
 
@@ -145,8 +242,7 @@ export function useBotHostSync(options: { explicit: boolean }): {
   return {
     pending: target !== null && status !== "ready" && status !== "failed",
     serverId: target,
-    // A host this profile remembered as the Bot's outranks one that merely has a similar directory.
-    ownerServerId: botHostId ?? Object.keys(remembered)[0] ?? withBot[0] ?? target,
+    ownerServerId: choice.serverId ?? target,
   };
 }
 
@@ -173,4 +269,11 @@ export function useBotDirectoryByHost(): Record<string, string> {
     }
     return resolveBotDirectoryByHost(remembered, fromAgents);
   }, [agentKey, remembered]);
+}
+
+/** Once a Bot's chat is open on a host, the Bot stays there whatever else connects or drops. */
+export function usePinBotHost(serverId: string | null): void {
+  useEffect(() => {
+    if (serverId) useBotProfileStore.getState().setBotHost(serverId);
+  }, [serverId]);
 }

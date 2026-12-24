@@ -139,6 +139,9 @@ import {
   createSkillsLaunchPrompts,
   createUtracodeLaunchPrompts,
 } from "./utracode/launch-prompts.js";
+import { BotRemovedWhileOpeningError, type BotAgentCreation } from "./agent/bots/agent-opener.js";
+import { createBotTaskLaunchPrompts } from "./agent/bots/tasks/launch-prompt.js";
+import { createBotDelegationLaunchPrompts } from "./agent/bots/tasks/delegation-wiring.js";
 import {
   combineLaunchPrompts,
   createProjectMemoryLaunchPrompts,
@@ -1229,6 +1232,12 @@ async function assembleAlpDaemon({
         enabledByDefault: () => utracodeLibrary.enabledByDefault(),
         logger,
       }),
+      createBotTaskLaunchPrompts(),
+      createBotDelegationLaunchPrompts({
+        bots: () => wsServer?.botProfiles ?? null,
+        workspaces: workspaceRegistry,
+        projects: projectRegistry,
+      }),
       createSkillsLaunchPrompts({
         library: utracodeLibrary,
         workspace: (workspaceId) => libraryWorkspaces.get(workspaceId),
@@ -1593,6 +1602,84 @@ async function assembleAlpDaemon({
   };
   const createAgent = (input: Parameters<typeof createAgentCommand>[1]) =>
     createAgentCommand(createAgentCommandDependencies, input);
+  // The daemon opens a Bot's agent when the Bot has tasks and none running. It goes the way a
+  // client's create goes (the Bot's directory becomes a workspace, the config is resolved, the
+  // agent is stored and announced), except that it has no first message: the task arrives
+  // through the agent's message queue.
+  const createBotAgentExternal = async (
+    creation: BotAgentCreation,
+  ): Promise<{ agentId: string }> => {
+    if (!(await creation.stillWanted())) throw new BotRemovedWhileOpeningError(creation.cwd);
+    const hadWorkspace = (await workspaceRegistry!.listActive()).some(
+      (workspace) => workspace.cwd === creation.cwd,
+    );
+    const projectsBefore = new Set(
+      (await projectRegistry.list()).map((project) => project.projectId),
+    );
+    const workspaceId = await workspaceProvisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+      createdWorktree: null,
+      cwd: creation.cwd,
+      initialTitle: null,
+      background: false,
+      reuseDirectoryWorkspace: true,
+    });
+    await emitWorkspaceUpdatesExternal([workspaceId]);
+    // A Bot removed while its agent is made keeps nothing that this creation registered. The
+    // memory directory stays, as it does for any removed Bot; a workspace that was there before
+    // this creation is the Bot's earlier work and stays too.
+    const takeBackIfRemoved = async (agentId: string | null): Promise<boolean> => {
+      if (await creation.stillWanted()) return false;
+      if (agentId) {
+        await agentManager.archiveAgentForClient(agentId).catch((error: unknown) => {
+          logger.warn({ err: error, agentId }, "could not archive the agent of a removed Bot");
+        });
+      }
+      if (!hadWorkspace) {
+        const projectId = (await workspaceRegistry!.get(workspaceId))?.projectId ?? null;
+        await archiveWorkspaceByIdExternal(workspaceId, `bot-removed:${workspaceId}`).catch(
+          (error: unknown) => {
+            logger.warn(
+              { err: error, workspaceId },
+              "could not archive the workspace of a removed Bot",
+            );
+          },
+        );
+        // The project this creation made goes with it, unless other workspaces use it.
+        if (projectId && !projectsBefore.has(projectId)) {
+          const inUse = (await workspaceRegistry!.listActive()).some(
+            (workspace) => workspace.projectId === projectId,
+          );
+          if (!inUse) await projectRegistry.remove(projectId);
+        }
+      }
+      return true;
+    };
+    let snapshot;
+    try {
+      ({ snapshot } = await createAgent({
+        kind: "session",
+        config: {
+          provider: creation.provider,
+          cwd: creation.cwd,
+          systemPrompt: creation.systemPrompt,
+          ...(creation.modeId ? { modeId: creation.modeId } : {}),
+          ...(creation.model ? { model: creation.model } : {}),
+          ...(creation.thinkingOptionId ? { thinkingOptionId: creation.thinkingOptionId } : {}),
+        },
+        workspaceId,
+        background: false,
+        labels: {},
+        metadata: creation.metadata,
+        provisionalTitle: null,
+        firstAgentContext: {},
+      }));
+    } catch (error) {
+      if (await takeBackIfRemoved(null)) throw new BotRemovedWhileOpeningError(creation.cwd);
+      throw error;
+    }
+    if (await takeBackIfRemoved(snapshot.id)) throw new BotRemovedWhileOpeningError(creation.cwd);
+    return { agentId: snapshot.id };
+  };
   const archiveWorkspaceByIdExternal = async (
     workspaceId: string,
     requestId: string,
@@ -1976,6 +2063,14 @@ async function assembleAlpDaemon({
     agentMessages: () => {
       if (!wsServer) throw new Error("Daemon is not accepting agent messages");
       return wsServer.agentMessages;
+    },
+    botTasks: () => {
+      if (!wsServer) throw new Error("Daemon is not accepting Bot tasks");
+      return wsServer.botTasks.service;
+    },
+    botDelegation: () => {
+      if (!wsServer) throw new Error("Daemon is not accepting Bot tasks");
+      return wsServer.botDelegation;
     },
     serverId,
     hosts: () => {
@@ -2475,6 +2570,7 @@ async function assembleAlpDaemon({
               mcpServer,
               workspaceArchiveFactory,
               projectIconStore,
+              createBotAgentExternal,
             );
             pluginRuntime.bindAlpSessionHost(wsServer);
             await pluginRuntime.start();
@@ -2491,6 +2587,7 @@ async function assembleAlpDaemon({
                 restartRecovery.waitForResume(agentId, new AbortController().signal),
             });
             restartRecovery.resumePending();
+            await wsServer.startBotTasks();
             await usageLimitResume.start();
             // Restore PR watches before subscriptions evaluate whether targets have settled.
             await changeRequestWatches.start();

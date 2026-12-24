@@ -108,4 +108,92 @@ describe("BotAutonomySession", () => {
     ).toBe(true);
     expect(await store.list()).toEqual([]);
   });
+
+  it("refuses a grant for a Bot the daemon does not know", async () => {
+    const known = new BotAutonomySession({
+      host: { emit: (message) => sent.push(message) },
+      store,
+      bots: { has: async (botId) => botId === "default" || botId === "devops" },
+      localServerId: "srv_local",
+      clientId: "app-1",
+    });
+    const createFor = (botId?: string) =>
+      known.dispatch({
+        type: "bot.autonomy.grant.create.request",
+        requestId: "r",
+        serverId: "srv_local",
+        directory: project,
+        ...(botId ? { botId } : {}),
+      } as never);
+    await createFor("ghost");
+    const refused = sent.at(-1) as Extract<
+      SessionOutboundMessage,
+      { type: "bot.autonomy.grant.create.response" }
+    >;
+    expect(refused.payload).toMatchObject({ grant: null, error: 'No Bot with id "ghost"' });
+    expect(await store.list("ghost")).toEqual([]);
+    await createFor("devops");
+    await createFor();
+    expect((await store.list("devops")).length).toBe(1);
+    expect((await store.list("default")).length).toBe(1);
+  });
+
+  it("drops a grant that was created while its Bot was being removed", async () => {
+    let alive = true;
+    const racing = new BotAutonomySession({
+      host: { emit: (message) => sent.push(message) },
+      store,
+      // The Bot is there for the first check and gone for the one after the grant is saved.
+      bots: {
+        has: async () => {
+          const answer = alive;
+          alive = false;
+          return answer;
+        },
+      },
+      localServerId: "srv_local",
+      clientId: "app-1",
+    });
+    await racing.dispatch({
+      type: "bot.autonomy.grant.create.request",
+      requestId: "r",
+      serverId: "srv_local",
+      directory: project,
+      botId: "devops",
+    } as never);
+    const response = sent.at(-1) as Extract<
+      SessionOutboundMessage,
+      { type: "bot.autonomy.grant.create.response" }
+    >;
+    expect(response.payload).toMatchObject({ grant: null, error: 'No Bot with id "devops"' });
+    expect(await store.list("devops")).toEqual([]);
+  });
+
+  it("drops the grant when the second check of the Bot fails", async () => {
+    let calls = 0;
+    const flaky = new BotAutonomySession({
+      host: { emit: (message) => sent.push(message) },
+      store,
+      bots: {
+        has: async () => {
+          calls += 1;
+          if (calls === 2) throw new Error("registry unreadable");
+          return true;
+        },
+      },
+      localServerId: "srv_local",
+      clientId: "app-1",
+    });
+    await flaky.dispatch({
+      type: "bot.autonomy.grant.create.request",
+      requestId: "r",
+      serverId: "srv_local",
+      directory: project,
+      botId: "devops",
+    } as never);
+    expect((sent.at(-1) as { payload: { error: string | null } }).payload.error).toBe(
+      "registry unreadable",
+    );
+    expect(await store.list("devops")).toEqual([]);
+  });
 });

@@ -11,8 +11,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
-import pino from "pino";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import pino, { type Logger } from "pino";
 import {
   decodeFileTransferFrame,
   encodeFileTransferFrame,
@@ -53,6 +53,7 @@ function makeSubsystem(
     alpHome?: string;
     worktreesRoot?: string;
     canAccessDaemonState?: () => boolean;
+    logger?: Logger;
   } = {},
 ) {
   const emitted: SessionOutboundMessage[] = [];
@@ -80,7 +81,7 @@ function makeSubsystem(
       canAccessDaemonState: options.canAccessDaemonState,
     }),
     fileObserver,
-    logger: pino({ level: "silent" }),
+    logger: options.logger ?? pino({ level: "silent" }),
   });
   return {
     subsystem,
@@ -100,6 +101,56 @@ function uploadFrame(args: Parameters<typeof encodeFileTransferFrame>[0]): FileT
   }
   return frame;
 }
+
+describe("a request for a project's memory that is not there yet", () => {
+  function spyLogger() {
+    const logger = { error: vi.fn(), debug: vi.fn() };
+    return { logger, asPino: logger as unknown as Logger };
+  }
+
+  test.each([".alp/memory", ".alp/memory/MEMORY.md", "./.alp/memory/"])(
+    "answers the client with the error and logs %s below the error level",
+    async (path) => {
+      const cwd = makeDir("workspace-files-memory-");
+      const { logger, asPino } = spyLogger();
+      const { subsystem, emitted } = makeSubsystem({ logger: asPino });
+      await subsystem.handleFileExplorerRequest({
+        type: "file_explorer_request",
+        cwd,
+        path,
+        mode: "list",
+        requestId: "req-memory",
+      });
+      expect(emitted).toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            requestId: "req-memory",
+            error: expect.stringContaining("ENOENT"),
+          }),
+        }),
+      ]);
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.debug).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test("a missing path anywhere else, and the same path under another name, stay errors", async () => {
+    const cwd = makeDir("workspace-files-missing-");
+    const { logger, asPino } = spyLogger();
+    const { subsystem } = makeSubsystem({ logger: asPino });
+    for (const path of ["nope", "src/.alp/memory", ".alp/memory-old", ".alp"]) {
+      await subsystem.handleFileExplorerRequest({
+        type: "file_explorer_request",
+        cwd,
+        path,
+        mode: "list",
+        requestId: `req-${path}`,
+      });
+    }
+    expect(logger.error).toHaveBeenCalledTimes(4);
+    expect(logger.debug).not.toHaveBeenCalled();
+  });
+});
 
 describe("WorkspaceFilesSession", () => {
   test("creates an entry and emits the complete success response", async () => {

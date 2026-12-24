@@ -41,6 +41,7 @@ import { buildProviderRegistry } from "./provider-registry.js";
 import { ProviderOverrideSchema } from "@alp/protocol/provider-config";
 import { PluginAgentClientRegistry } from "./plugin-provider.js";
 import { runProviderRefreshWithDeadline } from "./provider-refresh-deadline.js";
+import { MAIN_BOT_TASK_TOOLS } from "./bot-tool-policy.js";
 import {
   isStaleProviderSessionError,
   StaleProviderSessionError,
@@ -4479,7 +4480,47 @@ describe("plugin provider tool policy", () => {
 
     expect(result.error).toBeNull();
     expect(result.opened).toHaveLength(1);
+    // A policy that denies the rest is told exactly what it wrote: no Main tools are added to it.
     expect(result.opened[0]).toHaveProperty("config.toolPolicy", grants);
+  });
+});
+
+describe("plugin provider tool policy that asks for the rest", () => {
+  test("is told its MCP grants and the Main's four tools", async () => {
+    const logger = createTestLogger();
+    const harness = createProviderHarness({
+      capabilities: [...CAPABILITIES, "permission.tool_policy"],
+    });
+    const plugins = new PluginAgentClientRegistry(logger);
+    plugins.replace([harness.registration]);
+    const registry = buildProviderRegistry(logger, { pluginProviders: plugins.definitions() });
+    const manager = new AgentManager({
+      logger,
+      clients: { "plugin-direct": registry["plugin-direct"].createClient(logger) },
+      providerDefinitions: { "plugin-direct": registry["plugin-direct"] },
+    });
+    await manager.createAgent(
+      {
+        provider: "plugin-direct",
+        cwd: tmpdir(),
+        mcpServers: { hub: { type: "http" as const, url: "https://hub.test/mcp" } },
+        toolPolicy: {
+          preapproved: [{ kind: "mcp", server: "hub", tool: "reply" }],
+          unmatched: "ask",
+        },
+      },
+      undefined,
+      { workspaceId: undefined },
+    );
+    const opened = harness.inputs.find((input) => input.type === "session.open");
+    await Promise.all(manager.listAgents().map((item) => manager.closeAgent(item.id)));
+    await plugins.shutdown();
+    expect(opened).toHaveProperty("config.toolPolicy", {
+      preapproved: [
+        { kind: "mcp", server: "hub", tool: "reply" },
+        ...MAIN_BOT_TASK_TOOLS.map((tool) => ({ kind: "mcp" as const, server: "paseo", tool })),
+      ],
+    });
   });
 });
 

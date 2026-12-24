@@ -1,11 +1,15 @@
 import { indexedDB, IDBKeyRange } from "fake-indexeddb";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { StateStorage } from "zustand/middleware";
 import {
   createWorkspaceLayoutStore,
+  collectAllPanes,
   collectAllTabs,
+  findPaneContainingTab,
   selectExplorerSidebarPaneId,
 } from "./workspace-layout-store";
+import { WorkspaceLayoutPersistedStateSchemaV0203 } from "./workspace-layout-storage-0.20.3.fixture";
+import { ensureBotTab } from "../screens/workspace/workspace-bot-variant";
 import { deriveWorkspacePaneState } from "../screens/workspace/workspace-pane-state";
 import { selectVisibleAgentIds } from "../screens/workspace/visible-agent-ids";
 
@@ -391,4 +395,252 @@ it("hydrates legacy plugin tabs without params or identityKey and round-trips pa
       },
     ]),
   );
+});
+
+describe("the Bot tab and the saved layout", () => {
+  const SESSION = "server:session";
+  const BOT = "server:bot-directory";
+  const BOT_TAB = "bot_default";
+
+  function memory() {
+    const values = new Map<string, string>();
+    const storage: StateStorage = {
+      getItem: (name) => values.get(name) ?? null,
+      setItem: (name, value) => {
+        values.set(name, value);
+      },
+      removeItem: (name) => {
+        values.delete(name);
+      },
+    };
+    return { values, storage };
+  }
+
+  async function openStore(storage: StateStorage) {
+    const store = createWorkspaceLayoutStore(undefined, storage);
+    await store.persist.rehydrate();
+    return store;
+  }
+
+  type Store = Awaited<ReturnType<typeof openStore>>;
+
+  function savedState(values: Map<string, string>): unknown {
+    const raw = values.get("workspace-layout-state");
+    if (!raw) throw new Error("nothing saved");
+    return (JSON.parse(raw) as { state: unknown }).state;
+  }
+
+  /** Each ordinary pane's tabs in order, with the pane's selected tab. */
+  function panes(store: Store, workspaceKey: string) {
+    const layout = store.getState().layoutByWorkspace[workspaceKey];
+    return collectAllPanes(layout.root)
+      .map((pane) => ({
+        tabIds: pane.tabIds.filter((id) => id !== "files" && id !== "changes_tree"),
+        focusedTabId: pane.focusedTabId,
+      }))
+      .filter((pane) => pane.tabIds.length > 0);
+  }
+
+  function focusedTabId(store: Store, workspaceKey: string): string | null {
+    const layout = store.getState().layoutByWorkspace[workspaceKey];
+    const pane = collectAllPanes(layout.root).find((entry) => entry.id === layout.focusedPaneId);
+    return pane?.focusedTabId ?? null;
+  }
+
+  function paneIdOf(store: Store, tabId: string): string {
+    const pane = findPaneContainingTab(store.getState().layoutByWorkspace[BOT].root, tabId);
+    if (!pane) throw new Error(`no pane holds ${tabId}`);
+    return pane.id;
+  }
+
+  it("writes no Bot tab, so 0.20.3 and 0.23.0-beta.1 accept the saved layout", async () => {
+    const { values, storage } = memory();
+    const store = await openStore(storage);
+    store.getState().openTab({
+      workspaceKey: SESSION,
+      target: { kind: "agent", agentId: "agent-1" },
+      intent: "reveal",
+    });
+    ensureBotTab(store.getState, BOT, "default");
+    store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "file", path: "notes.md" },
+      intent: "reveal",
+    });
+    const browserTab = store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "browser", browserId: "browser-1" },
+      intent: "reveal",
+      parentTabId: BOT_TAB,
+    });
+    store.getState().splitPane(BOT, {
+      tabId: browserTab!,
+      targetPaneId: paneIdOf(store, BOT_TAB),
+      position: "right",
+    });
+
+    const saved = savedState(values);
+    const old = WorkspaceLayoutPersistedStateSchemaV0203.safeParse(saved);
+    expect(old.error?.issues ?? []).toEqual([]);
+    const layouts = Object.values(old.data?.layoutByWorkspace ?? {});
+    const tabs = layouts.flatMap((layout) => collectAllTabs(layout.root));
+    const kinds = tabs.map((tab) => tab.target.kind);
+    expect(kinds).not.toContain("bot");
+    const parentLinks = layouts.flatMap((layout) =>
+      Object.entries(layout.parentTabIdByTabId ?? {}).flat(),
+    );
+    expect(parentLinks).not.toContain(BOT_TAB);
+  });
+
+  it("brings the Bot tab back first, in its pane and focused, when it was the focused tab", async () => {
+    const { storage } = memory();
+    const store = await openStore(storage);
+    ensureBotTab(store.getState, BOT, "default");
+    store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "file", path: "notes.md" },
+      intent: "reveal",
+    });
+    const browserTab = store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "browser", browserId: "browser-1" },
+      intent: "reveal",
+    });
+    store.getState().splitPane(BOT, {
+      tabId: browserTab!,
+      targetPaneId: paneIdOf(store, BOT_TAB),
+      position: "right",
+    });
+    store.getState().focusTab(BOT, BOT_TAB);
+    const before = panes(store, BOT);
+    expect(before).toEqual([
+      { tabIds: [BOT_TAB, "file_notes.md"], focusedTabId: BOT_TAB },
+      { tabIds: [browserTab], focusedTabId: browserTab },
+    ]);
+
+    const restored = await openStore(storage);
+    expect(ensureBotTab(restored.getState, BOT, "default")).toBeNull();
+
+    expect(panes(restored, BOT)).toEqual(before);
+    expect(focusedTabId(restored, BOT)).toBe(BOT_TAB);
+  });
+
+  it("puts the Bot tab back first without taking focus from the file tab that had it", async () => {
+    const { storage } = memory();
+    const store = await openStore(storage);
+    ensureBotTab(store.getState, BOT, "default");
+    const fileTab = store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "file", path: "notes.md" },
+      intent: "reveal",
+    });
+    store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "terminal", terminalId: "term-1" },
+      intent: "reveal",
+    });
+    store.getState().focusTab(BOT, fileTab!);
+
+    const restored = await openStore(storage);
+    expect(ensureBotTab(restored.getState, BOT, "default")).toBe(BOT_TAB);
+
+    expect(panes(restored, BOT)).toEqual([
+      { tabIds: [BOT_TAB, fileTab, "terminal_term-1"], focusedTabId: fileTab },
+    ]);
+    expect(focusedTabId(restored, BOT)).toBe(fileTab);
+    expect(restored.getState().focusRequest?.tabId).not.toBe(BOT_TAB);
+  });
+
+  it("restores a pane that held only the Bot tab, beside a split that keeps focus", async () => {
+    const { values, storage } = memory();
+    const store = await openStore(storage);
+    ensureBotTab(store.getState, BOT, "default");
+    const fileTab = store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "file", path: "notes.md" },
+      intent: "reveal",
+    });
+    store.getState().splitPane(BOT, {
+      tabId: fileTab!,
+      targetPaneId: paneIdOf(store, BOT_TAB),
+      position: "right",
+    });
+    store.getState().focusTab(BOT, fileTab!);
+    const before = panes(store, BOT);
+    expect(before).toEqual([
+      { tabIds: [BOT_TAB], focusedTabId: BOT_TAB },
+      { tabIds: [fileTab], focusedTabId: fileTab },
+    ]);
+    expect(WorkspaceLayoutPersistedStateSchemaV0203.safeParse(savedState(values)).success).toBe(
+      true,
+    );
+
+    const restored = await openStore(storage);
+    expect(ensureBotTab(restored.getState, BOT, "default")).toBeNull();
+
+    expect(panes(restored, BOT)).toEqual(before);
+    expect(focusedTabId(restored, BOT)).toBe(fileTab);
+  });
+
+  it("still reads a Bot tab that a trial build saved, and keeps the other tabs", async () => {
+    const { values, storage } = memory();
+    const store = await openStore(storage);
+    store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "file", path: "notes.md" },
+      intent: "reveal",
+    });
+    const raw = JSON.parse(values.get("workspace-layout-state")!) as {
+      state: { layoutByWorkspace: Record<string, { root: unknown }> };
+    };
+    const visit = (node: unknown): void => {
+      const entry = node as {
+        kind: string;
+        pane?: { tabIds: string[]; tabs: unknown[] };
+        group?: { children: unknown[] };
+      };
+      if (entry.kind === "group") return entry.group!.children.forEach(visit);
+      const pane = entry.pane!;
+      if (!pane.tabIds.includes("file_notes.md")) return;
+      pane.tabIds.unshift(BOT_TAB);
+      pane.tabs.unshift({
+        tabId: BOT_TAB,
+        target: { kind: "bot", botId: "default" },
+        createdAt: 1,
+      });
+    };
+    visit(raw.state.layoutByWorkspace[BOT].root);
+    values.set("workspace-layout-state", JSON.stringify(raw));
+
+    const restored = await openStore(storage);
+    expect(ensureBotTab(restored.getState, BOT, "default")).toBeNull();
+
+    expect(panes(restored, BOT)[0]?.tabIds).toEqual([BOT_TAB, "file_notes.md"]);
+  });
+
+  it("keeps every workspace's tabs through a restart", async () => {
+    const { storage } = memory();
+    const store = await openStore(storage);
+    store.getState().openTab({
+      workspaceKey: SESSION,
+      target: { kind: "agent", agentId: "agent-1" },
+      intent: "reveal",
+    });
+    ensureBotTab(store.getState, BOT, "default");
+    store.getState().openTab({
+      workspaceKey: BOT,
+      target: { kind: "browser", browserId: "browser-1" },
+      intent: "reveal",
+    });
+
+    const restored = await openStore(storage);
+    ensureBotTab(restored.getState, BOT, "default");
+
+    expect(panes(restored, SESSION)).toEqual([
+      { tabIds: ["agent_agent-1"], focusedTabId: "agent_agent-1" },
+    ]);
+    expect(panes(restored, BOT)).toEqual([
+      { tabIds: [BOT_TAB, "browser_browser-1"], focusedTabId: "browser_browser-1" },
+    ]);
+  });
 });

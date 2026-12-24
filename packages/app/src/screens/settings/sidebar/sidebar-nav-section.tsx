@@ -1,4 +1,4 @@
-import { BotProfileSection } from "@/screens/settings/sidebar/bot-profile-section";
+import { BotsSettingsSection } from "@/screens/settings/sidebar/bots-section";
 import { SidebarViewPicker } from "@/plugins/sidebar-view";
 import { useCallback, useMemo, type ComponentType, type ReactElement } from "react";
 import { View } from "react-native";
@@ -162,7 +162,7 @@ export function SidebarNavSection(): ReactElement {
       {sidebarPlaces(arrangement).map((place) => (
         <SidebarPlaceCard key={place.id} place={place} onMove={move} onSetVisible={setVisible} />
       ))}
-      <BotProfileSection />
+      <BotsSettingsSection />
     </>
   );
 }

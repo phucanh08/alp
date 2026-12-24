@@ -37,6 +37,21 @@ describe("BotAutonomyStore", () => {
     expect(await store.list("other-bot")).toEqual([]);
   });
 
+  it("revokes every grant of one Bot, leaves the others and records each in the audit log", async () => {
+    await store.create({ botId: "devops", serverId: "s", directory: "/a", createdBy: "c" });
+    await store.create({ botId: "devops", serverId: "s", directory: "/b", createdBy: "c" });
+    const keep = await store.create({ serverId: "s", directory: "/c", createdBy: "c" });
+    expect(await store.revokeAllForBot("devops", "client:app")).toBe(2);
+    expect(await store.list("devops")).toEqual([]);
+    expect(await store.list("default")).toEqual([keep]);
+    expect(await store.revokeAllForBot("devops", "client:app")).toBe(0);
+    const audit = readFileSync(join(home, "bot-autonomy", "audit.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(audit.filter((entry) => entry.event === "grant.revoked")).toHaveLength(2);
+  });
+
   it("revokes on the next read and keeps history in the audit log", async () => {
     const grant = await store.create({
       serverId: "s",

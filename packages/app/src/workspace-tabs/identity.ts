@@ -22,6 +22,10 @@ export function normalizeWorkspaceTabTarget(
     const agentId = trimNonEmpty(value.agentId);
     return agentId ? { kind: "agent", agentId } : null;
   }
+  if (value.kind === "bot") {
+    const botId = trimNonEmpty(value.botId);
+    return botId ? { kind: "bot", botId } : null;
+  }
   if (value.kind === "provider_subagent") {
     const parentAgentId = trimNonEmpty(value.parentAgentId);
     const subagentId = trimNonEmpty(value.subagentId);
@@ -112,6 +116,9 @@ export function workspaceTabTargetsEqual(
   }
   if (left.kind === "agent" && right.kind === "agent") {
     return left.agentId === right.agentId;
+  }
+  if (left.kind === "bot" && right.kind === "bot") {
+    return left.botId === right.botId;
   }
   if (left.kind === "provider_subagent" && right.kind === "provider_subagent") {
     return left.parentAgentId === right.parentAgentId && left.subagentId === right.subagentId;
@@ -208,6 +215,13 @@ function recordsShallowEqual(
   return true;
 }
 
+/** The Bot whose chat tab has this id, or null when the id is not a Bot tab's. */
+export function botIdFromWorkspaceTabId(tabId: string): string | null {
+  if (!tabId.startsWith("bot_")) return null;
+  const botId = tabId.slice("bot_".length);
+  return trimNonEmpty(botId) === botId ? botId : null;
+}
+
 export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): string {
   if (target.kind === "new_tab") {
     throw new Error("New tabs do not have deterministic target identities");
@@ -217,6 +231,9 @@ export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): st
   }
   if (target.kind === "agent") {
     return `agent_${target.agentId}`;
+  }
+  if (target.kind === "bot") {
+    return `bot_${target.botId}`;
   }
   if (target.kind === "provider_subagent") {
     return `provider_subagent_${target.parentAgentId.length}_${target.parentAgentId}_${target.subagentId.length}_${target.subagentId}`;

@@ -1,5 +1,6 @@
 import { resolveSupportedLocale, type AppLanguage, type SupportedLocale } from "@/i18n/locales";
 import { BOT_NAME_MAX_LENGTH } from "./bot-name";
+import { botTasksEn, botTasksVi, type BotTasksCopy } from "./bot-tasks-copy";
 
 /** The Bot talks in its own first-use lines, so they live here instead of in the i18n resources. */
 export type BotLocale = SupportedLocale;
@@ -29,8 +30,43 @@ export interface BotCopy {
   noProviderBody: string;
   startFailed: (message: string) => string;
   starting: string;
+  /** Toast when the model, provider or thinking level the user picked could not be saved in the Bot's profile. */
+  choiceNotSaved: string;
   /** Shown after `/clear`: the conversation is gone, the memory is not. */
   cleared: string;
+  /** What a Bot other than the first says before its first message; `specialty` may be empty. */
+  specialistIntro: (name: string, specialty: string) => string;
+  /** Shown on a Bot's screen when its host does not answer with the Bot's profile. */
+  botLoadFailed: string;
+  /** Settings > Sidebar > Bot when the host keeps several Bots: the list and the form. */
+  manage: {
+    edit: string;
+    addRowLabel: string;
+    add: string;
+    createTitle: string;
+    editTitle: (name: string) => string;
+    newNamePlaceholder: string;
+    specialtyLabel: string;
+    specialtyPlaceholder: string;
+    specialtyHint: string;
+    specialtyTooLong: (max: number) => string;
+    projectsLabel: string;
+    projectsSummary: (count: number) => string;
+    noProjects: string;
+    modelLabel: string;
+    modelDefault: string;
+    modelChoose: string;
+    useDefaultModel: string;
+    save: string;
+    saving: string;
+    cancel: string;
+    remove: string;
+    removeTitle: (name: string) => string;
+    removeMessage: (name: string, directory: string) => string;
+    removeConfirm: string;
+    removeFailed: (message: string) => string;
+    saveFailed: (message: string) => string;
+  };
   /** The "Needs you" list at the top of the Bot screen. */
   needsYou: {
     title: string;
@@ -81,6 +117,8 @@ export interface BotCopy {
     cancel: string;
     failed: (message: string) => string;
   };
+  /** The Việc column, its forms and the chat's reply chip. */
+  tasks: BotTasksCopy;
 }
 
 const MAX = BOT_NAME_MAX_LENGTH;
@@ -112,7 +150,45 @@ const en: BotCopy = {
     "No agent provider is ready on this host. Set one up in Settings, then try again.",
   startFailed: (message) => `I couldn't start: ${message}`,
   starting: "Getting ready…",
+  choiceNotSaved: "I couldn't save that model choice. It still applies to this message.",
   cleared: "Conversation cleared. I still remember everything you've told me.",
+  specialistIntro: (name, specialty) =>
+    specialty
+      ? `I'm ${name}, in charge of ${specialty}. Send me work here.`
+      : `I'm ${name}. Send me work here.`,
+  botLoadFailed: "I couldn't load this Bot from its host.",
+  manage: {
+    edit: "Edit",
+    addRowLabel: "Add a specialist Bot",
+    add: "Add Bot",
+    createTitle: "Add a Bot",
+    editTitle: (name) => `Edit ${name}`,
+    newNamePlaceholder: "For example DevOps",
+    specialtyLabel: "Specialty",
+    specialtyPlaceholder: "What it looks after, for example deploy, CI, servers and domains",
+    specialtyHint: "Main reads this to know when to hand work to this Bot.",
+    specialtyTooLong: (max) => `Keep it to ${max} characters or fewer.`,
+    projectsLabel: "Projects it looks after",
+    projectsSummary: (count) => {
+      if (count === 0) return "None";
+      return count === 1 ? "1 project" : `${count} projects`;
+    },
+    noProjects: "This host has no projects yet.",
+    modelLabel: "Model",
+    modelDefault: "Default",
+    modelChoose: "Choose a model",
+    useDefaultModel: "Use the default",
+    save: "Save",
+    saving: "Saving…",
+    cancel: "Cancel",
+    remove: "Remove Bot",
+    removeTitle: (name) => `Remove ${name}?`,
+    removeMessage: (name, directory) =>
+      `${name} leaves the sidebar and its open chats are archived. Its memory and folder stay on this machine, in ${directory}.`,
+    removeConfirm: "Remove",
+    removeFailed: (message) => `Couldn't remove the Bot: ${message}`,
+    saveFailed: (message) => `Couldn't save: ${message}`,
+  },
   needsYou: {
     title: "Needs you",
     untitled: "Untitled agent",
@@ -139,7 +215,7 @@ const en: BotCopy = {
   autonomy: {
     title: "Autonomy",
     intro:
-      "The Bot asks before it acts. Grant a project to let it handle that project without a prompt for each step.",
+      "Grant a project so the Bot handles its routine steps itself. Deploys, pushes, deletes and spending still wait for your approval.",
     grant: "Grant autonomy",
     revoke: "Revoke",
     revoking: "Revoking…",
@@ -171,6 +247,7 @@ const en: BotCopy = {
     cancel: "Cancel",
     failed: (message) => `Could not change autonomy: ${message}`,
   },
+  tasks: botTasksEn,
 };
 
 const vi: BotCopy = {
@@ -201,7 +278,42 @@ const vi: BotCopy = {
     "Máy chủ này chưa có nhà cung cấp agent nào sẵn sàng. Hãy thiết lập trong Cài đặt rồi thử lại.",
   startFailed: (message) => `Mình chưa khởi động được: ${message}`,
   starting: "Đang chuẩn bị…",
+  choiceNotSaved: "Mình chưa lưu được lựa chọn mô hình này. Tin nhắn này vẫn dùng lựa chọn đó.",
   cleared: "Đã xóa cuộc trò chuyện. Mình vẫn nhớ những gì bạn đã kể.",
+  specialistIntro: (name, specialty) =>
+    specialty
+      ? `Em là ${name}, phụ trách ${specialty}. Anh nhắn việc ở đây.`
+      : `Em là ${name}. Anh nhắn việc ở đây.`,
+  botLoadFailed: "Không tải được Bot này từ máy chủ.",
+  manage: {
+    edit: "Sửa",
+    addRowLabel: "Thêm Bot chuyên trách",
+    add: "Thêm Bot",
+    createTitle: "Thêm Bot",
+    editTitle: (name) => `Sửa ${name}`,
+    newNamePlaceholder: "Ví dụ DevOps",
+    specialtyLabel: "Chuyên môn",
+    specialtyPlaceholder: "Bot phụ trách việc gì, ví dụ deploy, CI, server và tên miền",
+    specialtyHint: "Main đọc phần này để biết khi nào giao việc cho Bot.",
+    specialtyTooLong: (max) => `Tối đa ${max} ký tự thôi anh.`,
+    projectsLabel: "Dự án phụ trách",
+    projectsSummary: (count) => (count === 0 ? "Chưa có" : `${count} dự án`),
+    noProjects: "Máy chủ này chưa có dự án nào.",
+    modelLabel: "Model",
+    modelDefault: "Mặc định",
+    modelChoose: "Chọn model",
+    useDefaultModel: "Dùng mặc định",
+    save: "Lưu",
+    saving: "Đang lưu…",
+    cancel: "Huỷ",
+    remove: "Xoá Bot",
+    removeTitle: (name) => `Xoá ${name}?`,
+    removeMessage: (name, directory) =>
+      `${name} sẽ biến mất khỏi thanh bên và các cuộc trò chuyện đang mở được lưu trữ. Bộ nhớ và thư mục của Bot vẫn còn trên máy, ở ${directory}.`,
+    removeConfirm: "Xoá",
+    removeFailed: (message) => `Không xoá được Bot: ${message}`,
+    saveFailed: (message) => `Không lưu được: ${message}`,
+  },
   needsYou: {
     title: "Cần anh",
     untitled: "Agent chưa đặt tên",
@@ -228,7 +340,7 @@ const vi: BotCopy = {
   autonomy: {
     title: "Tự kiểm",
     intro:
-      "Bot luôn hỏi trước khi làm. Cấp quyền cho một dự án để Bot tự xử lý dự án đó, không hỏi từng bước.",
+      "Cấp quyền cho một dự án để Bot tự làm các bước thường. Deploy, push, xoá và tốn tiền vẫn chờ anh duyệt.",
     grant: "Cấp quyền tự kiểm",
     revoke: "Thu hồi",
     revoking: "Đang thu hồi…",
@@ -260,6 +372,7 @@ const vi: BotCopy = {
     cancel: "Huỷ",
     failed: (message) => `Không đổi được quyền tự kiểm: ${message}`,
   },
+  tasks: botTasksVi,
 };
 
 const es: BotCopy = {
@@ -291,6 +404,7 @@ const es: BotCopy = {
     "Ningún proveedor de agentes está listo en este host. Configúralo en Ajustes e inténtalo de nuevo.",
   startFailed: (message) => `No pude arrancar: ${message}`,
   starting: "Preparándome…",
+  choiceNotSaved: "No pude guardar esa elección de modelo. Sigue valiendo para este mensaje.",
   cleared: "Conversación borrada. Sigo recordando todo lo que me has contado.",
   needsYou: {
     title: "Te necesitan",
@@ -336,6 +450,8 @@ const fr: BotCopy = {
     "Aucun fournisseur d'agent n'est prêt sur cet hôte. Configurez-en un dans les Réglages puis réessayez.",
   startFailed: (message) => `Je n'ai pas pu démarrer : ${message}`,
   starting: "Préparation…",
+  choiceNotSaved:
+    "Je n'ai pas pu enregistrer ce choix de modèle. Il reste valable pour ce message.",
   cleared: "Conversation effacée. Je me souviens toujours de tout ce que vous m'avez dit.",
   needsYou: {
     title: "Besoin de vous",
@@ -380,6 +496,8 @@ const ptBR: BotCopy = {
     "Nenhum provedor de agente está pronto neste host. Configure um em Ajustes e tente de novo.",
   startFailed: (message) => `Não consegui iniciar: ${message}`,
   starting: "Preparando…",
+  choiceNotSaved:
+    "Não consegui salvar essa escolha de modelo. Ela continua valendo para esta mensagem.",
   cleared: "Conversa limpa. Eu ainda lembro de tudo o que você me contou.",
   needsYou: {
     title: "Precisam de você",
@@ -423,6 +541,7 @@ const ru: BotCopy = {
     "На этом хосте нет готового провайдера агентов. Настройте его в Настройках и повторите.",
   startFailed: (message) => `Не удалось запуститься: ${message}`,
   starting: "Готовлюсь…",
+  choiceNotSaved: "Не удалось сохранить выбор модели. Для этого сообщения он всё равно действует.",
   cleared: "Разговор очищен. Я по-прежнему помню всё, что вы мне рассказали.",
   needsYou: {
     title: "Нужны вы",
@@ -462,6 +581,7 @@ const zhCN: BotCopy = {
   noProviderBody: "此主机上没有可用的智能体提供方。请在设置中配置后重试。",
   startFailed: (message) => `我没能启动：${message}`,
   starting: "准备中…",
+  choiceNotSaved: "没能保存这个模型选择。它仍适用于这条消息。",
   cleared: "对话已清除。你告诉过我的一切我都还记得。",
   needsYou: {
     title: "需要你",
@@ -504,6 +624,8 @@ const ja: BotCopy = {
     "このホストには利用可能なエージェントプロバイダーがありません。設定で用意してから再試行してください。",
   startFailed: (message) => `起動できませんでした: ${message}`,
   starting: "準備中…",
+  choiceNotSaved:
+    "このモデルの選択を保存できませんでした。このメッセージには引き続き適用されます。",
   cleared: "会話を消去しました。教えてもらったことはちゃんと覚えています。",
   needsYou: {
     title: "あなたの確認待ち",
@@ -546,6 +668,7 @@ const ko: BotCopy = {
     "이 호스트에 준비된 에이전트 제공자가 없어요. 설정에서 구성한 뒤 다시 시도해 주세요.",
   startFailed: (message) => `시작하지 못했어요: ${message}`,
   starting: "준비 중…",
+  choiceNotSaved: "이 모델 선택을 저장하지 못했어요. 이 메시지에는 그대로 적용돼요.",
   cleared: "대화를 지웠어요. 알려주신 내용은 계속 기억하고 있어요.",
   needsYou: {
     title: "확인이 필요해요",
@@ -585,6 +708,7 @@ const ar: BotCopy = {
   noProviderBody: "لا يوجد مزوّد وكلاء جاهز على هذا المضيف. اضبطه في الإعدادات ثم أعد المحاولة.",
   startFailed: (message) => `تعذّر البدء: ${message}`,
   starting: "جارٍ التحضير…",
+  choiceNotSaved: "تعذّر حفظ اختيار النموذج. ما زال ساريًا على هذه الرسالة.",
   cleared: "تم مسح المحادثة. ما زلت أتذكر كل ما أخبرتني به.",
   needsYou: {
     title: "بحاجة إليك",

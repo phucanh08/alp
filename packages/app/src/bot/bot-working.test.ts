@@ -1,7 +1,7 @@
 import { parentAddressLabels } from "@alp/protocol/agent-labels";
 import { describe, expect, it } from "vitest";
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
-import { buildBotMetadata } from "./bot-agent";
+import { buildBotMetadata, buildSpecialistMetadata } from "./bot-agent";
 import { selectWorkingRows } from "./bot-working";
 
 function agent(id: string, overrides: Partial<Agent> = {}): Agent {
@@ -123,5 +123,81 @@ describe("selectWorkingRows", () => {
       h1: session([bot, agent("w", { labels: { ...ofBot(), secret: "s3cr3t" } })]),
     });
     expect(JSON.stringify(row)).not.toContain("s3cr3t");
+  });
+});
+
+describe("selectWorkingRows by Bot", () => {
+  const devops = agent("devops", { metadata: buildSpecialistMetadata("devops") });
+  const sessions = {
+    h1: session([
+      bot,
+      devops,
+      agent("first-worker", { labels: ofBot() }),
+      agent("devops-worker", {
+        labels: parentAddressLabels({ serverId: "h1", agentId: "devops" }),
+      }),
+    ]),
+  };
+
+  it("shows a Bot only its own workers, so a new Bot's worker is not missed or shared", () => {
+    const rowsOf = (botId: string) =>
+      selectWorkingRows({ sessions, hostLabels, untitled: "Untitled", botId }).map(
+        (row) => row.agentId,
+      );
+    expect(rowsOf("default")).toEqual(["first-worker"]);
+    expect(rowsOf("devops")).toEqual(["devops-worker"]);
+    expect(rowsOf("cafe")).toEqual([]);
+  });
+
+  it("keeps a Bot's workers after its own agent was archived by /clear", () => {
+    const archived = agent("devops", {
+      metadata: buildSpecialistMetadata("devops"),
+      archivedAt: new Date(),
+    });
+    const rows = selectWorkingRows({
+      sessions: {
+        h1: session([
+          archived,
+          agent("w", { labels: parentAddressLabels({ serverId: "h1", agentId: "devops" }) }),
+        ]),
+      },
+      hostLabels,
+      untitled: "Untitled",
+      botId: "devops",
+    });
+    expect(rows.map((row) => row.agentId)).toEqual(["w"]);
+  });
+
+  it("lists every Bot's workers when no Bot is named", () => {
+    expect(
+      select(sessions)
+        .map((row) => row.agentId)
+        .sort(),
+    ).toEqual(["devops-worker", "first-worker"]);
+  });
+});
+
+describe("selectWorkingRows with the same Bot id on two hosts", () => {
+  it("counts only the parent on the host that holds the Bot", () => {
+    const sameId = agent("ops-a", { metadata: buildSpecialistMetadata("ops") });
+    const otherSameId = agent("ops-b", { metadata: buildSpecialistMetadata("ops") });
+    const sessions = {
+      h1: session([
+        sameId,
+        agent("w-a", { labels: parentAddressLabels({ serverId: "h1", agentId: "ops-a" }) }),
+      ]),
+      h2: session([
+        otherSameId,
+        agent("w-b", { labels: parentAddressLabels({ serverId: "h2", agentId: "ops-b" }) }),
+      ]),
+    };
+    const rows = selectWorkingRows({
+      sessions,
+      hostLabels,
+      untitled: "Untitled",
+      botId: "ops",
+      botServerId: "h1",
+    });
+    expect(rows.map((row) => row.agentId)).toEqual(["w-a"]);
   });
 });

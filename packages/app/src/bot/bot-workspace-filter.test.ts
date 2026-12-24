@@ -60,6 +60,61 @@ describe("hideBotWorkspaces", () => {
   });
 });
 
+describe("hideBotWorkspaces for several Bots", () => {
+  const botDirs = { a: "/home/u/alp-bot" };
+  // The host reports where it keeps the Bots; the folder's name is not what says it is theirs.
+  const botsDirs = { a: "/home/u/alp-bots" };
+
+  it("hides the directory of every other Bot the host lists, before and after any chat", () => {
+    const devops = project({ key: "devops", root: "/home/u/alp-bots/devops" });
+    const cafe = project({ key: "cafe", root: "/home/u/alp-bots/cafe" });
+    const mine = project({ key: "mine", root: "/home/u/repo" });
+    const hidden = hideBotWorkspaces([devops, cafe, mine], botDirs, {
+      a: ["/home/u/alp-bots/devops", "/home/u/alp-bots/cafe"],
+    });
+    expect(hidden).toEqual([mine]);
+  });
+
+  it("hides an empty project rooted in another Bot's directory", () => {
+    const devops = { ...project({ key: "d", root: "/home/u/alp-bots/devops" }), workspaces: [] };
+    expect(hideBotWorkspaces([devops], botDirs, { a: ["/home/u/alp-bots/devops"] })).toEqual([]);
+  });
+
+  it("hides a removed Bot's directory the host keeps, and a Bot the list has not reported yet", () => {
+    const removed = project({ key: "removed", root: "/home/u/alp-bots/old" });
+    const mine = project({ key: "mine", root: "/home/u/repo" });
+    expect(hideBotWorkspaces([removed, mine], botDirs, {}, botsDirs)).toEqual([mine]);
+  });
+
+  it("keeps a project in a folder named alp-bots on a host that does not keep several Bots", () => {
+    const mine = project({ key: "site", root: "/mnt/team/alp-bots/website" });
+    expect(hideBotWorkspaces([mine], botDirs)).toEqual([mine]);
+    expect(hideBotWorkspaces([mine], botDirs, {}, { b: "/home/v/alp-bots" })).toEqual([mine]);
+    expect(hideBotWorkspaces([mine], botDirs, {}, { a: null })).toEqual([mine]);
+  });
+
+  it("hides by the directory the host reports, whatever the folder is called", () => {
+    const inCustom = project({ key: "c", root: "/srv/helpers/devops" });
+    const inDefaultName = project({ key: "d", root: "/home/u/alp-bots/devops" });
+    expect(
+      hideBotWorkspaces([inCustom, inDefaultName], botDirs, {}, { a: "/srv/helpers" }),
+    ).toEqual([inDefaultName]);
+  });
+
+  it("keeps a user's project that only shares a name or sits deeper in alp-bots", () => {
+    const sameName = project({ key: "n", root: "/home/u/work/devops" });
+    const deeper = project({ key: "x", root: "/home/u/alp-bots/devops/sub" });
+    const otherHost = project({ key: "o", root: "/home/u/alp-bots/devops", serverId: "b" });
+    const hidden = hideBotWorkspaces(
+      [sameName, deeper, otherHost],
+      botDirs,
+      { a: ["/home/u/alp-bots/devops"] },
+      botsDirs,
+    );
+    expect(hidden).toEqual([sameName, deeper, otherHost]);
+  });
+});
+
 describe("resolveBotDirectoryByHost", () => {
   it("hides the Bot directory on a device that remembers nothing, from the host's Bot agent", () => {
     const bot = project({ key: "bot", root: "/home/u/alp-bot" });

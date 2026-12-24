@@ -39,6 +39,7 @@ import { definePanel, type PanelIconProps } from "@/panels/panel-registry";
 import { ICON_SIZE, SPACING, type Theme } from "@/styles/theme";
 import { formatCompactTimeAgo } from "@/utils/time";
 import {
+  useLauncherShowsArchivedAgents,
   useWorkspaceTabLaunchCatalog,
   type WorkspaceTabLaunchItem,
 } from "@/workspace-tabs/launcher";
@@ -287,7 +288,8 @@ const NewTabPanel = memo(function NewTabPanel(): ReactElement {
     host,
     surface: "panel",
   });
-  const showArchivedAgents = host === "main";
+  const launcherShowsArchivedAgents = useLauncherShowsArchivedAgents();
+  const showArchivedAgents = host === "main" && launcherShowsArchivedAgents;
   const archived = useArchivedAgentsLauncher(showArchivedAgents ? workspace : null);
   const showArchivedGroup = showArchivedAgents && archived.agents.length > 0;
   const itemsById = useMemo(

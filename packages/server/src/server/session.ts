@@ -1,7 +1,14 @@
 import { findCheckoutMatchingWorkspace } from "./session/workspace-checkout/index.js";
 import { DiffSession } from "./diff/index.js";
+import { isBotAgentMetadata } from "./agent/bot-tool-policy.js";
 import { BotAutonomySession } from "./agent/bot-autonomy/session.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
+import { BotProfilesSession } from "./agent/bots/session.js";
+import type { BotAgentGate } from "./agent/bots/agent-gate.js";
+import type { BotProfileService } from "./agent/bots/service.js";
+import { BotTasksSession } from "./agent/bots/tasks/session.js";
+import type { BotDelegation } from "./agent/bots/tasks/delegation.js";
+import type { BotTaskService } from "./agent/bots/tasks/service.js";
 import {
   commandListing,
   expandSlashCommand,
@@ -564,6 +571,7 @@ class SessionRequestError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly existingAgentId?: string,
   ) {
     super(message);
     this.name = "SessionRequestError";
@@ -638,6 +646,11 @@ export interface SessionOptions {
   filesystem?: SessionFileSystem;
   scheduleService: ScheduleService;
   botAutonomyStore?: BotAutonomyStore;
+  botProfileService?: BotProfileService;
+  botTaskService?: BotTaskService;
+  /** Keeps a Bot to one live agent when a client and the daemon both try to open it. */
+  botAgentGate?: BotAgentGate;
+  botTaskDelegation?: BotDelegation;
   checkoutDiffManager: CheckoutDiffManager;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
@@ -953,6 +966,9 @@ export class Session {
   private readonly createNetworkTunnelTicket: SessionOptions["createNetworkTunnelTicket"];
   private readonly clientId: string;
   private readonly botAutonomySession: BotAutonomySession;
+  private readonly botProfilesSession: BotProfilesSession;
+  private readonly botTasksSession: BotTasksSession;
+  private readonly botAgentGate: BotAgentGate | undefined;
   private readonly authorization: SessionAuthorization;
   private appVersion: string | null;
   private clientCapabilities: ReadonlySet<ClientCapability>;
@@ -1116,6 +1132,10 @@ export class Session {
       filesystem,
       scheduleService,
       botAutonomyStore,
+      botProfileService,
+      botTaskService,
+      botAgentGate,
+      botTaskDelegation,
       checkoutDiffManager,
       github,
       renameCurrentBranch,
@@ -1434,8 +1454,21 @@ export class Session {
     this.botAutonomySession = new BotAutonomySession({
       host: { emit: (msg) => this.emit(msg) },
       store: botAutonomyStore,
+      bots: botProfileService,
       localServerId: serverId ?? "self",
       clientId,
+    });
+    this.botProfilesSession = new BotProfilesSession({
+      host: { emit: (msg) => this.emit(msg) },
+      service: botProfileService,
+      clientId,
+    });
+    this.botAgentGate = botAgentGate;
+    this.botTasksSession = new BotTasksSession({
+      host: { emit: (msg) => this.emit(msg) },
+      service: botTaskService,
+      delegation: botTaskDelegation,
+      logger: this.sessionLogger,
     });
     this.providerCatalogSession = new ProviderCatalogSession({
       host: {
@@ -2352,6 +2385,8 @@ export class Session {
       this.wantsEvent("agent_permission_resolved") ||
       this.wantsEvent("agent.provider_subagents.update") ||
       this.wantsEvent("agent.background_work.update");
+    // The task list is pushed only while a source asks for it, and not before.
+    this.botTasksSession.observe(this.wantsEvent("bot.tasks.update"));
     if (agents && !this.unsubscribeAgentEvents) this.subscribeToAgentEvents();
     if (!agents) {
       this.unsubscribeAgentEvents?.();
@@ -3441,6 +3476,8 @@ export class Session {
       this.dispatchTerminalMessage(msg) ??
       this.dispatchScheduleMessage(msg) ??
       this.botAutonomySession.dispatch(msg) ??
+      this.botProfilesSession.dispatch(msg) ??
+      this.botTasksSession.dispatch(msg) ??
       this.speechModelsSession.dispatch(msg)
     );
   }
@@ -4033,9 +4070,14 @@ export class Session {
           if (msg.events.includes("checkout_status_update"))
             await this.workspaceObservation.reconcileNow();
         });
+        // A source that cannot own subscriptions (a legacy client) never gets the task list pushed,
+        // even when it asks: it would reach an app that does not know the message.
+        const events = msg.events.filter(
+          (event) => event !== "bot.tasks.update" || this.delivery.isModern(owner.source),
+        );
         this.eventSubscriptions.set(owner.id, {
           owner,
-          events: new Set(msg.events),
+          events: new Set(events),
           notifications: msg.notifications === true,
         });
         this.emitForSource(
@@ -5842,7 +5884,14 @@ export class Session {
       this.emitForSource(
         {
           type: "agent.create.response",
-          payload: { requestId, agent: creation.agent ?? null, error: creation.error, creation },
+          payload: {
+            requestId,
+            agent: creation.agent ?? null,
+            error: creation.error,
+            ...(creation.errorCode ? { errorCode: creation.errorCode } : {}),
+            ...(creation.existingAgentId ? { existingAgentId: creation.existingAgentId } : {}),
+            creation,
+          },
         },
         source,
       );
@@ -6018,6 +6067,7 @@ export class Session {
           throw new SessionRequestError(
             creation.errorCode ?? "unknown",
             creation.error ?? "Agent creation failed",
+            creation.existingAgentId,
           );
         const record = await this.agentStorage.get(creation.agent.id);
         if (!record) throw new Error("Previously created agent no longer exists");
@@ -6044,6 +6094,7 @@ export class Session {
           requestId: msg.requestId,
           error: wireError.message,
           errorCode: wireError.code,
+          ...(wireError.existingAgentId ? { existingAgentId: wireError.existingAgentId } : {}),
         },
       });
       this.emit({
@@ -6070,7 +6121,22 @@ export class Session {
       );
   }
 
-  private async createSessionAgent(
+  /**
+   * A Bot has one live agent. The daemon opens it when the Bot has tasks, so a create from a
+   * client that arrives after is refused with `bot_agent_exists` and the client opens that agent.
+   */
+  private createSessionAgent(
+    msg: CreateAgentRequestMessage,
+    agentId?: string,
+    onAgentReady?: (agent: AgentSnapshotPayload) => Promise<void>,
+    preResolvedPrompt?: ResolvedAgentPrompt,
+  ): Promise<CreatedAgent> {
+    const create = () =>
+      this.createUnguardedSessionAgent(msg, agentId, onAgentReady, preResolvedPrompt);
+    return this.botAgentGate ? this.botAgentGate.guardCreate(msg, create) : create();
+  }
+
+  private async createUnguardedSessionAgent(
     msg: CreateAgentRequestMessage,
     agentId?: string,
     onAgentReady?: (agent: AgentSnapshotPayload) => Promise<void>,
@@ -6248,6 +6314,7 @@ export class Session {
           initialTitle: input.workspacePromptTitle,
           background: inheritWorkspaceBackground(request.background, callerAgent),
           callerWorkspaceId: callerAgent?.workspaceId,
+          reuseDirectoryWorkspace: isBotAgentMetadata(request.metadata),
         }),
         cwd: config.cwd,
       }),
@@ -9652,7 +9719,13 @@ export class Session {
               "registration_failed",
               error instanceof Error ? error.message : "Failed to create project directory",
             );
-      this.sessionLogger.error(
+      // A directory that is already there is an answer, not a fault: a client asks for the Bot's
+      // directory on every load and adopts it. Anything else is still an error.
+      const log =
+        requestError.code === "directory_exists"
+          ? this.sessionLogger.debug.bind(this.sessionLogger)
+          : this.sessionLogger.error.bind(this.sessionLogger);
+      log(
         {
           err: error,
           parentPath: request.parentPath,
@@ -12258,6 +12331,7 @@ export class Session {
     this.sessionLogger.trace({}, "agent.session.lifecycle.cleanup");
     this.isCleanedUp = true;
     this.unsubscribeSetupObservation();
+    this.botTasksSession.dispose();
     await this.delivery.close();
 
     if (this.unsubscribeAgentEvents) {
@@ -12400,6 +12474,7 @@ function sessionEventCategory(message: SessionOutboundMessage): SessionEventSubs
     case "workspace_setup_progress":
     case "agent.provider_subagents.update":
     case "agent.background_work.update":
+    case "bot.tasks.update":
     case "terminal_attention_required":
     case "plugin.notification":
     case "activity_log":
@@ -12430,6 +12505,7 @@ function legacyWantsEvent(
       return capabilities.has(CLIENT_CAPS.providerSubagents);
     // Old apps parse outbound messages strictly and do not know this type.
     case "agent.background_work.update":
+    case "bot.tasks.update":
     case "plugin.notification":
     // Older apps poll usage instead; this event only reaches sources that ask for it.
     case "status.usage_report_changed":

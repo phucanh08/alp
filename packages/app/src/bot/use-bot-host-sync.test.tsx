@@ -6,7 +6,7 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBotProfileStore } from "@/stores/bot-profile-store";
 import { useSessionStore } from "@/stores/session-store";
-import { useBotHostSync } from "./use-bot-host-sync";
+import { getBotHostNow, useBotHost, useBotHostSync } from "./use-bot-host-sync";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: vi.fn(async () => null), setItem: vi.fn(), removeItem: vi.fn() },
@@ -20,6 +20,7 @@ vi.mock("@/runtime/host-runtime", () => ({
   getHostRuntimeStore: () => ({
     getSnapshot: (serverId: string) => ({ serverId }),
     getClient: () => null,
+    getHosts: () => mocks.hosts,
   }),
   isHostRuntimeConnected: (snapshot: { serverId: string }) => !mocks.offline.has(snapshot.serverId),
 }));
@@ -52,8 +53,9 @@ describe("useBotHostSync serverId", () => {
     mocks.offline.add("s1");
     useBotProfileStore.setState({ directoryByHost: { s1: "/home/u/alp-bot" } });
     const { result } = renderHook(() => useBotHostSync({ explicit: true }));
-    // The Bot screen may talk to s2, but the grants live on s1: never show or change s2's.
-    expect(result.current.serverId).toBe("s2");
+    // The Bot lives on s1: with s1 down nothing is read or written on s2, and s2's grants are
+    // never shown as the Bot's.
+    expect(result.current.serverId).toBeNull();
     expect(result.current.ownerServerId).toBe("s1");
   });
 
@@ -87,5 +89,19 @@ describe("useBotHostSync serverId", () => {
     });
     const { result } = renderHook(() => useBotHostSync({ explicit: true }));
     expect(result.current.ownerServerId).toBe("B");
+  });
+});
+
+describe("getBotHostNow", () => {
+  it("gives the same host as the hook, so a tap and a screen never disagree", () => {
+    mocks.hosts = [
+      { serverId: "a", label: "A" },
+      { serverId: "b", label: "B" },
+    ];
+    mocks.offline.add("b");
+    useBotProfileStore.setState({ botHostId: "b" });
+    const hook = renderHook(() => useBotHost()).result.current;
+    expect(getBotHostNow()).toEqual(hook);
+    expect(hook).toEqual({ serverId: "b", connected: false });
   });
 });

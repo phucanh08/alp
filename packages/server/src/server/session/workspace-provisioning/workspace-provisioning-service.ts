@@ -41,6 +41,13 @@ export interface ResolveOrCreateWorkspaceIdInput {
   initialTitle: string | null;
   background?: boolean;
   callerWorkspaceId?: string;
+  /**
+   * Use the workspace already registered for `cwd` (unarchiving the record, without the agents
+   * archived with it) instead of minting another.
+   * A Bot's agents all live in the Bot's one directory: each `/clear` starts a new agent there,
+   * and a new workspace per agent would leave the Bot screen's tabs behind on the old one.
+   */
+  reuseDirectoryWorkspace?: boolean;
 }
 
 export interface ImportWorkspaceInput {
@@ -689,6 +696,19 @@ export function createWorkspaceProvisioningService(deps: {
   ): Promise<string> {
     if (input.createdWorktree) return input.createdWorktree.workspace.workspaceId;
     if (input.requestedWorkspaceId) return input.requestedWorkspaceId;
+    if (input.reuseDirectoryWorkspace) {
+      // A live workspace of the directory wins over an archived one (findWorkspaceForDirectory).
+      const existing = await findWorkspaceForDirectory(resolve(input.cwd));
+      if (existing) {
+        // Only the record comes back, never the agents archived with it: the caller is about to
+        // create the directory's agent, and a Bot's old agent restored beside it would be the one
+        // the app and the daemon pick (the oldest), so the user's message would go to a chat they
+        // do not see. A null stamp tells the unarchive to restore no agents.
+        return existing.archivedAt
+          ? (await ensureWorkspaceRecordUnarchived(existing, null)).workspaceId
+          : existing.workspaceId;
+      }
+    }
     return (
       await createWorkspaceForDirectory(input.cwd, input.initialTitle, undefined, {
         expectsInitialAgent: true,

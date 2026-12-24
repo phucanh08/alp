@@ -42,6 +42,8 @@ export type WorkspaceTabTarget =
   | { kind: "new_tab" }
   | { kind: "draft"; draftId: string; setup?: WorkspaceDraftTabSetup }
   | { kind: "agent"; agentId: string }
+  /** A Bot's chat, the first tab of the Bot screen; whichever agent the Bot runs on is inside it. */
+  | { kind: "bot"; botId: string }
   | { kind: "provider_subagent"; parentAgentId: string; subagentId: string }
   | { kind: "terminal"; terminalId: string }
   | { kind: "browser"; browserId: string }

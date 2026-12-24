@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentSnapshotPayload } from "@alp/protocol/messages";
 import type { ProviderSnapshotEntry } from "@alp/protocol/agent-types";
-import { BOT_METADATA_KEY } from "./bot-agent";
+import { AgentCreateError } from "@alp/client";
+import * as shared from "@alp/protocol/bot-agent-launch";
+import { BOT_ID_METADATA_KEY, BOT_METADATA_KEY, buildBotMetadata } from "./bot-agent";
 import {
   BOT_DIRECTORY_NAME,
   buildBotSystemPrompt,
@@ -9,6 +11,7 @@ import {
   ensureBotDirectory,
   pickReadyProvider,
   startBotAgent,
+  startSpecialistAgent,
   type BotAgentClient,
 } from "./start-bot-agent";
 
@@ -25,6 +28,7 @@ function fakeClient(overrides: Partial<BotAgentClient> = {}) {
     createProjectDirectory: vi.fn(async () => ({ directoryPath: "/home/u/alp-bot" })),
     getProvidersSnapshot: vi.fn(async () => ({ entries: [entry("claude")] })),
     createAgent,
+    sendAgentMessage: vi.fn(async () => ({})),
     ...overrides,
   };
   return { client, createAgent };
@@ -303,5 +307,359 @@ describe("startBotAgent", () => {
       }),
     ).rejects.toBeInstanceOf(NoReadyProviderError);
     expect(createAgent).not.toHaveBeenCalled();
+  });
+});
+
+describe("what the app and the daemon share", () => {
+  // The daemon opens a Bot's agent with `bot-agent-launch.ts`; the app must not keep its own copy.
+  it("builds the prompt and picks the start mode and provider with the protocol's functions", () => {
+    expect(buildBotSystemPrompt).toBe(shared.buildBotSystemPrompt);
+    expect(pickReadyProvider).toBe(shared.pickReadyProvider);
+  });
+
+  it("tags the default Bot as the daemon expects", () => {
+    // The daemon finds the Bot's agent by exactly these entries.
+    expect(buildBotMetadata("project")).toEqual({
+      "alp.bot": "personal-assistant",
+      "alp.bot.memory": "project",
+    });
+    expect(buildBotMetadata("root")).toEqual({ "alp.bot": "personal-assistant" });
+    expect(BOT_METADATA_KEY).toBe(shared.BOT_METADATA_KEY);
+  });
+});
+
+describe("a create that meets the agent the daemon opened first", () => {
+  const exists = () =>
+    new AgentCreateError({
+      requestId: "r-1",
+      error: 'Bot "default" already has an agent (agent-9). Open it instead of creating another.',
+      requestType: "create_agent_request",
+      code: "bot_agent_exists",
+      agentId: "agent-9",
+    });
+
+  it("sends the first Bot's message to that agent, once, with the message id of the create", async () => {
+    const { client, createAgent } = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw exists();
+      }),
+    });
+    const snapshot = await startBotAgent({
+      client,
+      name: "Cafe",
+      text: "hello",
+      remembered: "/home/u/alp-bot",
+      remember: vi.fn(),
+      clientMessageId: "m-9",
+    });
+    expect(snapshot.id).toBe("agent-9");
+    expect(client.sendAgentMessage).toHaveBeenCalledTimes(1);
+    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hello", {
+      messageId: "m-9",
+      activeTurnBehavior: "queue",
+    });
+    void createAgent;
+  });
+
+  it("does not treat a plain error that looks like the refusal as the refusal", async () => {
+    const { client } = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw new Error('Bot "default" already has an agent (agent-9).');
+      }),
+    });
+    await expect(
+      startBotAgent({
+        client,
+        name: null,
+        text: "hello",
+        remembered: "/home/u/alp-bot",
+        remember: vi.fn(),
+        clientMessageId: "m-13",
+      }),
+    ).rejects.toThrow("already has an agent");
+    expect(client.sendAgentMessage).not.toHaveBeenCalled();
+  });
+
+  it("does the same for another Bot", async () => {
+    const { client } = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw exists();
+      }),
+    });
+    const snapshot = await startSpecialistAgent({
+      client,
+      bot: {
+        id: "devops",
+        name: "DevOps",
+        specialty: "",
+        directory: "/d",
+        provider: "claude",
+        model: null,
+      },
+      text: "hi",
+      clientMessageId: "m-10",
+    });
+    expect(snapshot.id).toBe("agent-9");
+    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hi", {
+      messageId: "m-10",
+      activeTurnBehavior: "queue",
+    });
+  });
+
+  it("keeps the text when handing it over fails, and passes other failures through", async () => {
+    const failing = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw exists();
+      }),
+      sendAgentMessage: vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    });
+    await expect(
+      startSpecialistAgent({
+        client: failing.client,
+        bot: {
+          id: "d",
+          name: null,
+          specialty: "",
+          directory: "/d",
+          provider: "claude",
+          model: null,
+        },
+        text: "hi",
+        clientMessageId: "m-11",
+      }),
+    ).rejects.toThrow("offline");
+    const other = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw new Error("boom");
+      }),
+    });
+    await expect(
+      startSpecialistAgent({
+        client: other.client,
+        bot: {
+          id: "d",
+          name: null,
+          specialty: "",
+          directory: "/d",
+          provider: "claude",
+          model: null,
+        },
+        text: "hi",
+        clientMessageId: "m-12",
+      }),
+    ).rejects.toThrow("boom");
+    expect(other.client.sendAgentMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("startSpecialistAgent", () => {
+  const bot = {
+    id: "devops",
+    name: "DevOps",
+    specialty: "deploy and CI",
+    directory: "/home/u/alp-bots/devops",
+    provider: null,
+    model: null,
+  };
+
+  it("creates the Bot's agent in its own directory with the Bot's identity and project memory", async () => {
+    const { client, createAgent } = fakeClient();
+    const snapshot = await startSpecialistAgent({
+      client,
+      bot,
+      text: "ship it",
+      clientMessageId: "m-1",
+    });
+    expect(snapshot.id).toBe("agent-1");
+    expect(client.createProjectDirectory).not.toHaveBeenCalled();
+    const options = createAgent.mock.calls[0][0];
+    expect(options).toMatchObject({
+      provider: "claude",
+      cwd: "/home/u/alp-bots/devops",
+      initialPrompt: "ship it",
+      clientMessageId: "m-1",
+      modeId: "acceptEdits",
+      metadata: { [BOT_METADATA_KEY]: "specialist", [BOT_ID_METADATA_KEY]: "devops" },
+    });
+    expect(options.model).toBeUndefined();
+    expect(options.systemPrompt).toContain("You are DevOps");
+    expect(options.systemPrompt).toContain("deploy and CI");
+    expect(options.systemPrompt).toContain("/home/u/alp-bots/devops/.alp/memory");
+    expect(options.systemPrompt).not.toContain("personal assistant");
+  });
+
+  it("uses the profile's provider and model, and skips the provider lookup", async () => {
+    const { client, createAgent } = fakeClient();
+    await startSpecialistAgent({
+      client,
+      bot: { ...bot, provider: "codex", model: "gpt-5.4" },
+      text: "hi",
+      clientMessageId: "m-2",
+    });
+    expect(client.getProvidersSnapshot).not.toHaveBeenCalled();
+    const options = createAgent.mock.calls[0][0];
+    expect(options).toMatchObject({ provider: "codex", model: "gpt-5.4" });
+    expect(options.modeId).toBeUndefined();
+  });
+
+  it("picks a ready provider like the first Bot when the profile sets none", async () => {
+    const { client } = fakeClient({
+      getProvidersSnapshot: vi.fn(async () => ({ entries: [entry("a", { enabled: false })] })),
+    });
+    await expect(
+      startSpecialistAgent({ client, bot, text: "hi", clientMessageId: "m-3" }),
+    ).rejects.toBeInstanceOf(NoReadyProviderError);
+  });
+
+  it("leaves the specialty out of the prompt when there is none", async () => {
+    const { client, createAgent } = fakeClient();
+    await startSpecialistAgent({
+      client,
+      bot: { ...bot, specialty: "" },
+      text: "hi",
+      clientMessageId: "m-4",
+    });
+    expect(createAgent.mock.calls[0][0].systemPrompt).not.toContain("in charge of");
+  });
+});
+
+describe("what the user chose in the first message's controls", () => {
+  const choice = {
+    provider: "codex",
+    model: "gpt-x",
+    thinkingOptionId: "high",
+    modeId: null,
+    providerOptions: { service_tier: "fast" },
+  };
+  const media = {
+    images: [{ data: "AAAA", mimeType: "image/png" }],
+  };
+
+  it("creates the first Bot's agent on that provider, model, thinking level and option values", async () => {
+    const { client, createAgent } = fakeClient();
+    await startBotAgent({
+      client,
+      name: "Cafe",
+      text: "hello",
+      remembered: "/home/u/alp-bot",
+      remember: vi.fn(),
+      clientMessageId: "m-1",
+      choice,
+      media,
+    });
+    // The user named the provider: the host's list of ready ones is not consulted.
+    expect(client.getProvidersSnapshot).not.toHaveBeenCalled();
+    expect(createAgent.mock.calls[0][0]).toMatchObject({
+      provider: "codex",
+      model: "gpt-x",
+      thinkingOptionId: "high",
+      providerOptions: { service_tier: "fast" },
+      images: [{ data: "AAAA", mimeType: "image/png" }],
+    });
+  });
+
+  it("starts in the Bot's own mode, whatever mode the user's other chats last used", async () => {
+    const { client, createAgent } = fakeClient();
+    await startBotAgent({
+      client,
+      name: "Cafe",
+      text: "hello",
+      remembered: "/home/u/alp-bot",
+      remember: vi.fn(),
+      clientMessageId: "m-1",
+      choice: { ...choice, provider: "claude", model: null, thinkingOptionId: null, modeId: null },
+    });
+    expect(createAgent.mock.calls[0][0]).toMatchObject({
+      provider: "claude",
+      modeId: "acceptEdits",
+    });
+  });
+
+  it("uses the mode the user picked for this one message", async () => {
+    const { client, createAgent } = fakeClient();
+    await startBotAgent({
+      client,
+      name: "Cafe",
+      text: "hello",
+      remembered: "/home/u/alp-bot",
+      remember: vi.fn(),
+      clientMessageId: "m-1",
+      choice: { ...choice, provider: "claude", modeId: "plan" },
+    });
+    expect(createAgent.mock.calls[0][0]).toMatchObject({ provider: "claude", modeId: "plan" });
+  });
+
+  it("takes the choice over the profile's for another Bot", async () => {
+    const { client, createAgent } = fakeClient();
+    await startSpecialistAgent({
+      client,
+      bot: {
+        id: "devops",
+        name: "D",
+        specialty: "ci",
+        directory: "/b/devops",
+        provider: "claude",
+        model: "opus",
+      },
+      text: "hi",
+      clientMessageId: "m-2",
+      choice,
+      media,
+    });
+    expect(client.getProvidersSnapshot).not.toHaveBeenCalled();
+    expect(createAgent.mock.calls[0][0]).toMatchObject({
+      provider: "codex",
+      model: "gpt-x",
+      thinkingOptionId: "high",
+      images: [{ data: "AAAA", mimeType: "image/png" }],
+    });
+  });
+
+  it("leaves a thinking level out when the model has none", async () => {
+    const { client, createAgent } = fakeClient();
+    await startBotAgent({
+      client,
+      name: null,
+      text: "hello",
+      remembered: "/home/u/alp-bot",
+      remember: vi.fn(),
+      clientMessageId: "m-1",
+      choice: { ...choice, thinkingOptionId: null, providerOptions: {} },
+    });
+    const options = createAgent.mock.calls[0][0];
+    expect(options).not.toHaveProperty("thinkingOptionId");
+    expect(options).not.toHaveProperty("providerOptions");
+  });
+
+  it("when the daemon opened the agent first, hands over the message and its images and leaves the agent's own settings alone", async () => {
+    const { client } = fakeClient({
+      createAgent: vi.fn(async () => {
+        throw new AgentCreateError({
+          requestId: "r-1",
+          error: "exists",
+          requestType: "create_agent_request",
+          code: "bot_agent_exists",
+          agentId: "agent-9",
+        });
+      }),
+    });
+    const snapshot = await startBotAgent({
+      client,
+      name: "Cafe",
+      text: "hello",
+      remembered: "/home/u/alp-bot",
+      remember: vi.fn(),
+      clientMessageId: "m-9",
+      choice,
+      media,
+    });
+    expect(snapshot.id).toBe("agent-9");
+    expect(client.sendAgentMessage).toHaveBeenCalledWith("agent-9", "hello", {
+      messageId: "m-9",
+      activeTurnBehavior: "queue",
+      images: [{ data: "AAAA", mimeType: "image/png" }],
+    });
   });
 });

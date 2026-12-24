@@ -55,7 +55,9 @@ import {
   splitPaneEmptyInLayout,
   splitWorkspaceRootRightInLayout,
   splitPaneInLayout,
+  restoreSelectedBotTabsInLayout,
   stripEphemeralTabsFromLayout,
+  stripUnstoredTabsFromLayout,
   type SplitGroup,
   type SplitNode,
   type SplitPane,
@@ -1168,9 +1170,9 @@ function createPersistedStateProjection() {
     }
     const layoutByWorkspace: Record<string, WorkspaceLayout> = {};
     for (const key in source.layoutByWorkspace) {
-      // Strip ephemeral (commit diff) tabs before persisting so they are
-      // dropped on reload rather than restored pointing at a rebased SHA.
-      layoutByWorkspace[key] = stripEphemeralTabsFromLayout(
+      // Strip ephemeral (commit diff) tabs before persisting so they are dropped on reload
+      // rather than restored pointing at a rebased SHA, and Bot tabs, which older apps reject.
+      layoutByWorkspace[key] = stripUnstoredTabsFromLayout(
         normalizeLayout(source.layoutByWorkspace[key]),
       );
     }
@@ -2574,7 +2576,7 @@ export function createWorkspaceLayoutStore(
             result.data.layoutByWorkspace,
           )) {
             const restoredLayout = restoreWorkspaceLayout(
-              stripEphemeralTabsFromLayout(persistedLayout),
+              stripEphemeralTabsFromLayout(restoreSelectedBotTabsInLayout(persistedLayout)),
               resolveExplorerSidebarPaneId(
                 persistedLayout,
                 explorerSidebarPaneIdByWorkspace[workspaceKey],

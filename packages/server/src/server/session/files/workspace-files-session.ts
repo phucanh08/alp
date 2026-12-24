@@ -431,7 +431,12 @@ export class WorkspaceFilesSession {
         );
       }
     } catch (error) {
-      this.logger.error(
+      // A project that has no memory yet is the normal state of a new Bot, and the app asks for
+      // the folder on every load. The client still gets the error; only the log level differs.
+      const log = isMissingProjectMemory(error, requestedPath)
+        ? this.logger.debug.bind(this.logger)
+        : this.logger.error.bind(this.logger);
+      log(
         { err: error, cwd, path: requestedPath },
         `Failed to fulfill file explorer request for workspace ${cwd}`,
       );
@@ -591,3 +596,13 @@ export class WorkspaceFilesSession {
 }
 
 const DAEMON_STATE_REFUSAL = { status: "error", error: DAEMON_STATE_ACCESS_MESSAGE } as const;
+
+/** A read of the project's `.alp/memory` (or inside it) that failed because it does not exist yet. */
+export function isMissingProjectMemory(error: unknown, requestedPath: string): boolean {
+  const missing =
+    (error as { code?: unknown } | null)?.code === "ENOENT" ||
+    (error instanceof Error && error.message.includes("ENOENT"));
+  if (!missing) return false;
+  const relative = requestedPath.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+  return relative === ".alp/memory" || relative.startsWith(".alp/memory/");
+}

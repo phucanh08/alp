@@ -147,6 +147,18 @@ const manifests = {
       toParams: ({ agentId }) => ({ agentId }),
     }),
   },
+  bot: {
+    kind: "bot",
+    // The Bot screen's chat: it stays in the main panes and has no close button. Closing is
+    // refused in the close command too, so no shortcut or menu takes the chat off the screen.
+    supportedHosts: ["main"],
+    showCloseButton: false,
+    singleton: true,
+    oneTabPerInstance: true,
+    compactSheet: null,
+    resourceKey: (target) => target.botId,
+    public: null,
+  },
   provider_subagent: {
     kind: "provider_subagent",
     supportedHosts: ["main", "explorer"],

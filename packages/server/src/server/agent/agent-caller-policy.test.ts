@@ -828,6 +828,34 @@ describe("agent MCP caller authorization policy", () => {
     expect(remote.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
   });
 
+  it("holds a specialist Bot to the same ceilings as the default Bot", async () => {
+    const h = await createHarness();
+    const specialist = await h.spawn("claude", {
+      modeId: "acceptEdits",
+      metadata: { "alp.bot": "specialist", "alp.bot-id": "devops" },
+    });
+    const catalog = h.catalogFor(specialist.id);
+    await expect(
+      catalog.executeTool(
+        "create_agent",
+        createArgs("claude/sonnet", { modeId: "bypassPermissions" }),
+      ),
+    ).rejects.toThrow(AlpToolInputError);
+    await expect(
+      catalog.executeTool("create_agent", createArgs("claude/sonnet", { modeId: "default" })),
+    ).resolves.toMatchObject({ structuredContent: { currentModeId: "default" } });
+
+    const { scheduleService, createOrReplace } = createScheduleHarness(h.workdir);
+    await expect(
+      h.catalogFor(specialist.id, { scheduleService }).executeTool("create_schedule", {
+        prompt: "Run",
+        cron: "0 9 * * *",
+        provider: "codex/gpt-5.4",
+      }),
+    ).rejects.toThrow(AlpToolInputError);
+    expect(createOrReplace).not.toHaveBeenCalled();
+  });
+
   it("keeps the Bot's schedules within the Bot's own mode", async () => {
     const h = await createHarness();
     const bot = await h.spawn("claude", { modeId: "acceptEdits", metadata: BOT_METADATA });

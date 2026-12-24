@@ -6,7 +6,7 @@ import type { PanelDescriptor } from "@/panels/panel-registry";
 import { resolveAgentLabel } from "@/panels/tab-labels";
 import { useSessionStore, selectAgentTurnPresentation, type Agent } from "@/stores/session-store";
 import { countedBackgroundWork } from "@alp/protocol/agent-state-bucket";
-import { deriveSidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { deriveSidebarStateBucket, type SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { formatUpcomingTime } from "@/utils/upcoming-time";
 
 export { resolveAgentLabel };
@@ -28,30 +28,62 @@ function findAgent(session: SessionAgents | undefined, agentId: string): Agent |
   return session?.agents?.get(agentId) ?? session?.agentDetails?.get(agentId) ?? null;
 }
 
+type AgentDescriptorState = Omit<Parameters<typeof buildAgentDescriptor>[0], "icon">;
+
+function selectAgentDescriptorState(
+  session: SessionAgents | undefined,
+  agentId: string,
+): AgentDescriptorState {
+  const agent = findAgent(session, agentId);
+  return {
+    provider: agent?.provider ?? "codex",
+    title: agent?.title ?? null,
+    status: agent?.status ?? null,
+    backgroundWork: agent?.backgroundWork,
+    waitingOn: agent?.waitingOn,
+    pendingPermissionCount: agent?.pendingPermissions.length ?? 0,
+    requiresAttention: agent?.requiresAttention ?? false,
+    attentionReason: agent?.attentionReason ?? null,
+    isTurnActive: selectAgentTurnPresentation(session, agentId).isActive,
+  };
+}
+
 export function useAgentDescriptor(
   target: { kind: "agent"; agentId: string },
   context: { serverId: string },
 ): PanelDescriptor {
   useTranslation();
   const descriptorState = useSessionStore(
-    useShallow((state) => {
-      const session = state.sessions[context.serverId];
-      const agent = findAgent(session, target.agentId);
-      return {
-        provider: agent?.provider ?? "codex",
-        title: agent?.title ?? null,
-        status: agent?.status ?? null,
-        backgroundWork: agent?.backgroundWork,
-        waitingOn: agent?.waitingOn,
-        pendingPermissionCount: agent?.pendingPermissions.length ?? 0,
-        requiresAttention: agent?.requiresAttention ?? false,
-        attentionReason: agent?.attentionReason ?? null,
-        isTurnActive: selectAgentTurnPresentation(session, target.agentId).isActive,
-      };
-    }),
+    useShallow((state) =>
+      selectAgentDescriptorState(state.sessions[context.serverId], target.agentId),
+    ),
   );
   const icon = useProviderIcon(descriptorState.provider, context.serverId);
   return buildAgentDescriptor({ ...descriptorState, icon });
+}
+
+/**
+ * The running, waiting, needs-input or error state an agent's tab shows on its icon, for a tab
+ * that stands for an agent without being its tab, such as a Bot's.
+ */
+export function selectAgentStatusBucket(
+  session: SessionAgents | undefined,
+  agentId: string,
+): SidebarStateBucket | null {
+  if (!findAgent(session, agentId)) return null;
+  return resolveAgentStatusBucket(selectAgentDescriptorState(session, agentId));
+}
+
+function resolveAgentStatusBucket(input: AgentDescriptorState): SidebarStateBucket | null {
+  if (!input.status) return null;
+  return deriveSidebarStateBucket({
+    status: input.isTurnActive ? "running" : input.status,
+    backgroundWork: input.backgroundWork,
+    waitingOn: input.waitingOn,
+    pendingPermissionCount: input.pendingPermissionCount,
+    requiresAttention: input.requiresAttention,
+    attentionReason: input.attentionReason,
+  });
 }
 
 /**
@@ -84,16 +116,7 @@ export function buildAgentDescriptor(input: {
 }): PanelDescriptor {
   const provider = input.provider;
   const label = resolveAgentLabel(input.title);
-  const statusBucket = input.status
-    ? deriveSidebarStateBucket({
-        status: input.isTurnActive ? "running" : input.status,
-        backgroundWork: input.backgroundWork,
-        waitingOn: input.waitingOn,
-        pendingPermissionCount: input.pendingPermissionCount,
-        requiresAttention: input.requiresAttention,
-        attentionReason: input.attentionReason,
-      })
-    : null;
+  const statusBucket = resolveAgentStatusBucket(input);
 
   return {
     label: label ?? "",

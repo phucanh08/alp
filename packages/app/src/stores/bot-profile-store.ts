@@ -113,3 +113,17 @@ export function useBotProfileHydrated(): boolean {
   }, []);
   return hydrated;
 }
+
+/**
+ * Resolves once the persisted profile has been read. A sync that starts before it sees no
+ * remembered Bot directory and asks the host to create it again.
+ */
+export function whenBotProfileHydrated(): Promise<void> {
+  if (useBotProfileStore.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = useBotProfileStore.persist.onFinishHydration(() => {
+      stop();
+      resolve();
+    });
+  });
+}

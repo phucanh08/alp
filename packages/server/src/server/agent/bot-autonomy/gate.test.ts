@@ -5,7 +5,8 @@ import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { AgentPermissionRequest } from "../agent-sdk-types.js";
-import { BotAutonomyGate, botIdOf } from "./gate.js";
+import { botIdOf } from "../bot-tool-policy.js";
+import { BotAutonomyGate } from "./gate.js";
 import type { AutonomyResolvers } from "./policy.js";
 import { BotAutonomyStore } from "./store.js";
 
@@ -125,14 +126,86 @@ describe("BotAutonomyGate", () => {
       expect((await gate.evaluate(forged, request({ workspaceId: "ws1" }))).approve).toBe(false);
     });
 
-    it("keys the grant to the Bot id, not the marker alone", async () => {
-      const second = {
-        id: "b2",
+    it("treats a personal-assistant with a foreign alp.bot-id as the default Bot", async () => {
+      const old = {
+        id: "b1",
         labels: {},
         metadata: { ...BOT_METADATA, "alp.bot-id": "second" },
       };
-      expect(botIdOf(second.metadata)).toBe("second");
-      expect((await gate.evaluate(second, request({ workspaceId: "ws1" }))).approve).toBe(false);
+      expect(botIdOf(old.metadata)).toBe("default");
+      // The grant in beforeEach belongs to the default Bot, so this agent is covered by it.
+      expect((await gate.evaluate(old, request({ workspaceId: "ws1" }))).approve).toBe(true);
+    });
+
+    it("approves a specialist only with a grant held under its own id", async () => {
+      const specialist = (id: string) => ({
+        id: `s-${id}`,
+        labels: {},
+        metadata: { "alp.bot": "specialist", "alp.bot-id": id },
+      });
+      // Only the default Bot has a grant so far.
+      expect(
+        (await gate.evaluate(specialist("devops"), request({ workspaceId: "ws1" }))).approve,
+      ).toBe(false);
+      await store.create({
+        botId: "devops",
+        serverId: LOCAL,
+        directory: "/work/demo",
+        createdBy: "c",
+      });
+      expect(
+        (await gate.evaluate(specialist("devops"), request({ workspaceId: "ws1" }))).approve,
+      ).toBe(true);
+      // A grant of one specialist never covers another one, and the default Bot's does not either.
+      expect(
+        (await gate.evaluate(specialist("research"), request({ workspaceId: "ws1" }))).approve,
+      ).toBe(false);
+    });
+
+    it("keeps two Bots' grants apart: each is judged on its own directories", async () => {
+      await store.revoke((await store.list("default"))[0]!.id, "c");
+      await store.create({
+        botId: "devops",
+        serverId: LOCAL,
+        directory: "/work/other",
+        createdBy: "c",
+      });
+      const devops = {
+        id: "s-devops",
+        labels: {},
+        metadata: { "alp.bot": "specialist", "alp.bot-id": "devops" },
+      };
+      // ws1 belongs to /work/demo, which only the (now revoked) default grant covered.
+      expect((await gate.evaluate(devops, request({ workspaceId: "ws1" }))).approve).toBe(false);
+      expect((await gate.evaluate(bot(), request({ workspaceId: "ws1" }))).approve).toBe(false);
+    });
+
+    it("never approves a specialist without a valid id", async () => {
+      for (const metadata of [
+        { "alp.bot": "specialist" },
+        { "alp.bot": "specialist", "alp.bot-id": "default" },
+        { "alp.bot": "specialist", "alp.bot-id": "Bad Id" },
+      ]) {
+        expect(
+          (await gate.evaluate({ id: "x", labels: {}, metadata }, request({ workspaceId: "ws1" })))
+            .approve,
+        ).toBe(false);
+      }
+    });
+
+    it("ignores a specialist that another agent created (it has a parent label)", async () => {
+      await store.create({
+        botId: "devops",
+        serverId: LOCAL,
+        directory: "/work/demo",
+        createdBy: "c",
+      });
+      const forged = {
+        id: "forged",
+        labels: { "paseo.parent-agent-id": "worker-1" },
+        metadata: { "alp.bot": "specialist", "alp.bot-id": "devops" },
+      };
+      expect((await gate.evaluate(forged, request({ workspaceId: "ws1" }))).approve).toBe(false);
     });
   });
 

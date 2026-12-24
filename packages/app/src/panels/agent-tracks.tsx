@@ -3,6 +3,7 @@ import { isAgentBusy, isAgentTurnRunning } from "@alp/protocol/agent-state-bucke
 import { memo, useCallback, useMemo, useRef, type ReactElement } from "react";
 import type { View } from "react-native";
 import { BackgroundWorkTrack, createHostBackgroundWorkModel } from "@/background-work";
+import { DelegatedTasksTrack } from "@/components/bot/delegated-tasks-track";
 import { WorkspaceDiffStatPill } from "@/composer/diff-stat-pill";
 import { AgentTaskList } from "@/composer/task-list";
 import { ComposerTrackBar } from "@/composer/tracks";
@@ -141,6 +142,7 @@ export const AgentTracks = memo(function AgentTracks({
         bucket={backgroundWorkBucket}
       />
       <AgentHeartbeatsTrack serverId={serverId} agentId={agentId} />
+      <DelegatedTasksTrack serverId={serverId} agentId={agentId} />
       {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
       <AgentTaskList tasks={tasks} />
       <SubagentsTrack

@@ -1,9 +1,10 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 
+import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
 
-import { isPathWithin, normalizeRemotePath, resolveLocalPath } from "./scope.js";
+import { isTooBroadForProject, normalizeRemotePath, resolveLocalPath } from "./scope.js";
 import type { BotAutonomyStore } from "./store.js";
 
 type Inbound<T extends SessionInboundMessage["type"]> = Extract<SessionInboundMessage, { type: T }>;
@@ -31,7 +32,7 @@ async function validateDirectory(input: { directory: string; local: boolean }): 
   if (!stat?.isDirectory()) throw new Error("Grant directory does not exist on this host");
   const real = await resolveLocalPath(input.directory);
   const home = await resolveLocalPath(os.homedir());
-  if (isPathWithin(real, home)) {
+  if (isTooBroadForProject(real, home)) {
     throw new Error("Grant directory must be a project directory below your home directory");
   }
   return real;
@@ -48,6 +49,8 @@ export class BotAutonomySession {
       host: BotAutonomySessionHost;
       /** Absent on a daemon that does not store grants; every request is then ignored. */
       store: BotAutonomyStore | undefined;
+      /** Tells whether a Bot id belongs to a Bot this daemon knows; a grant needs one. */
+      bots?: { has(botId: string): Promise<boolean> };
       localServerId: string;
       clientId: string;
     },
@@ -94,6 +97,10 @@ export class BotAutonomySession {
     store: BotAutonomyStore,
   ): Promise<void> {
     try {
+      const botId = msg.botId ?? DEFAULT_BOT_ID;
+      if (this.options.bots && !(await this.options.bots.has(botId))) {
+        throw new Error(`No Bot with id "${botId}"`);
+      }
       const directory = await validateDirectory({
         directory: msg.directory,
         local: msg.serverId === this.options.localServerId,
@@ -105,6 +112,17 @@ export class BotAutonomySession {
         expiresInMs: msg.expiresInMs,
         createdBy: `client:${this.options.clientId}`,
       });
+      // The Bot may have been removed while the directory was checked. Removal revokes again after
+      // the profile is gone, so a grant saved before then is dropped there and one saved after
+      // sees the Bot missing here. If this check itself fails, the grant is dropped too.
+      try {
+        if (this.options.bots && !(await this.options.bots.has(botId))) {
+          throw new Error(`No Bot with id "${botId}"`);
+        }
+      } catch (error) {
+        await store.revoke(grant.id, `client:${this.options.clientId}`).catch(() => undefined);
+        throw error;
+      }
       this.options.host.emit({
         type: "bot.autonomy.grant.create.response",
         payload: { requestId: msg.requestId, grant, error: null },

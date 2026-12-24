@@ -13,7 +13,7 @@ import {
 } from "@/components/sidebar/sidebar-list-scroll";
 import { leadingLineGap, SIDEBAR_ITEM_GAP } from "@/components/sidebar/sidebar-metrics";
 import { SidebarSectionRule } from "@/components/sidebar/sidebar-section-header";
-import { SidebarBotRow } from "@/components/sidebar/sidebar-bot-row";
+import { SidebarBotRows } from "@/components/sidebar/sidebar-bot-row";
 import { iconSizeFor } from "@/components/ui/control-geometry";
 import { FloatingCapsule } from "@/components/ui/floating-action-button";
 import { FLOATING_CONTROL_SIZE, FLOATING_RAIL } from "@/components/ui/floating-control";
@@ -195,7 +195,7 @@ export const PhoneListTopView = memo(function PhoneListTopView({
           {item.id === "usage" ? (
             <UsageSidebarItem />
           ) : (
-            <SidebarBotRow onBeforeNavigate={actions.closeSidebar} />
+            <SidebarBotRows onBeforeNavigate={actions.closeSidebar} />
           )}
         </View>
       ))}

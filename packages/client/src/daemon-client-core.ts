@@ -5,6 +5,8 @@ import {
   type DiffState,
 } from "./diff/index.js";
 import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
+import type { BotProfile } from "@alp/protocol/bots";
+import type { BotTask, BotTaskQueue } from "@alp/protocol/bot-tasks";
 import {
   FrameTransport,
   FrameTransportProtocolError,
@@ -1396,6 +1398,8 @@ export class DaemonRpcError extends Error {
   readonly code?: string;
   readonly serverId?: string;
   readonly userMessage: string;
+  /** With `code: "bot_agent_exists"`: the agent the Bot already has. */
+  readonly agentId?: string;
 
   constructor(params: {
     requestId: string;
@@ -1403,6 +1407,7 @@ export class DaemonRpcError extends Error {
     requestType?: string;
     code?: string;
     serverId?: string;
+    agentId?: string;
   }) {
     const parts = [params.error];
     if (params.requestType) parts.push(`requestType=${params.requestType}`);
@@ -1414,7 +1419,60 @@ export class DaemonRpcError extends Error {
     this.code = params.code;
     this.serverId = params.serverId;
     this.userMessage = params.error;
+    this.agentId = params.agentId;
   }
+}
+
+/**
+ * A create the daemon refused with a code. It is a `DaemonRpcError` whose message stays the
+ * daemon's own words, as `createAgent` always threw it, so callers that show `message` see no
+ * change and callers that branch read `code` (and `agentId` for `bot_agent_exists`).
+ */
+export class AgentCreateError extends DaemonRpcError {
+  constructor(params: ConstructorParameters<typeof DaemonRpcError>[0]) {
+    super(params);
+    this.name = "AgentCreateError";
+    this.message = params.error;
+  }
+}
+
+/** A Bot task request the daemon refused with a code (`question_changed`); `message` is its own words. */
+export class BotTaskRequestError extends DaemonRpcError {
+  constructor(params: ConstructorParameters<typeof DaemonRpcError>[0]) {
+    super(params);
+    this.name = "BotTaskRequestError";
+    this.message = params.error;
+  }
+}
+
+/** A refused Bot task request: with a code it is a `DaemonRpcError` (`code`), else a plain Error. */
+function botTaskFailure(
+  payload: { requestId: string; error: string | null; errorCode?: string | undefined },
+  fallback: string,
+): Error {
+  const message = payload.error ?? fallback;
+  if (payload.errorCode === undefined) return new Error(message);
+  return new BotTaskRequestError({
+    requestId: payload.requestId,
+    error: message,
+    code: payload.errorCode,
+  });
+}
+
+function agentCreateFailure(
+  requestId: string,
+  status: { error: string; errorCode?: string | undefined; existingAgentId?: string | undefined },
+): Error {
+  if (status.errorCode === undefined || status.errorCode === "unknown") {
+    return new Error(status.error);
+  }
+  return new AgentCreateError({
+    requestId,
+    error: status.error,
+    requestType: "create_agent_request",
+    code: status.errorCode,
+    ...(status.existingAgentId !== undefined ? { agentId: status.existingAgentId } : {}),
+  });
 }
 
 export interface RemoveProjectOptions {
@@ -4088,7 +4146,21 @@ export class DaemonClientCore {
         ? await this.routeLegacyCreateConfig(config)
         : config,
     });
-    if (result.error || !result.agent) throw new Error(result.error ?? "Agent creation failed");
+    if (result.error || !result.agent) {
+      const code = result.errorCode ?? result.creation?.errorCode;
+      const agentId = result.existingAgentId ?? result.creation?.existingAgentId;
+      // A refusal with a code is a typed error: the app branches on `code`, not on the words.
+      if (code !== undefined && code !== "unknown") {
+        throw new AgentCreateError({
+          requestId: result.requestId ?? options.requestId ?? "",
+          error: result.error ?? "Agent creation failed",
+          requestType: "agent.create.request",
+          code,
+          ...(agentId !== undefined ? { agentId } : {}),
+        });
+      }
+      throw new Error(result.error ?? "Agent creation failed");
+    }
     return result.agent;
   }
 
@@ -4169,9 +4241,7 @@ export class DaemonClientCore {
         return null;
       },
     });
-    if (status.status === "agent_create_failed") {
-      throw new Error(status.error);
-    }
+    if (status.status === "agent_create_failed") throw agentCreateFailure(requestId, status);
 
     return status.agent;
   }
@@ -4472,6 +4542,198 @@ export class DaemonClientCore {
       });
     if (payload.error) throw new Error(payload.error);
     return payload.revoked;
+  }
+
+  supportsBots(): boolean {
+    return this.lastServerInfoMessage?.features?.bots === true;
+  }
+
+  async listBots(options?: { requestId?: string }): Promise<BotProfile[]> {
+    return (await this.listBotProfiles(options)).bots;
+  }
+
+  /** The Bots and the real path of the directory that holds them on this host. */
+  async listBotProfiles(options?: {
+    requestId?: string;
+  }): Promise<{ bots: BotProfile[]; botsDirectory: string | null }> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.profiles.list.response">(
+      {
+        requestId: options?.requestId,
+        message: { type: "bot.profiles.list.request" },
+      },
+    );
+    if (payload.error) throw new Error(payload.error);
+    return { bots: payload.bots, botsDirectory: payload.botsDirectory ?? null };
+  }
+
+  async createBot(options: {
+    name: string;
+    /** One emoji; omit to leave it unset, null to record that it was skipped. */
+    icon?: string | null;
+    specialty?: string;
+    provider?: string | null;
+    model?: string | null;
+    thinkingOptionId?: string | null;
+    projects?: string[];
+    requestId?: string;
+  }): Promise<BotProfile> {
+    const { requestId, ...fields } = options;
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.profile.create.response">({
+        requestId,
+        message: { type: "bot.profile.create.request", ...fields },
+      });
+    if (!payload.bot) throw new Error(payload.error ?? "Creating the Bot failed");
+    return payload.bot;
+  }
+
+  async updateBot(options: {
+    id: string;
+    name?: string;
+    icon?: string | null;
+    specialty?: string;
+    provider?: string | null;
+    model?: string | null;
+    thinkingOptionId?: string | null;
+    projects?: string[];
+    requestId?: string;
+  }): Promise<BotProfile> {
+    const { requestId, ...fields } = options;
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.profile.update.response">({
+        requestId,
+        message: { type: "bot.profile.update.request", ...fields },
+      });
+    if (!payload.bot) throw new Error(payload.error ?? "Updating the Bot failed");
+    return payload.bot;
+  }
+
+  async deleteBot(id: string, requestId?: string): Promise<void> {
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"bot.profile.delete.response">({
+        requestId,
+        message: { type: "bot.profile.delete.request", id },
+      });
+    if (!payload.deleted) throw new Error(payload.error ?? "Removing the Bot failed");
+  }
+
+  supportsBotTasks(): boolean {
+    return this.lastServerInfoMessage?.features?.botTasks === true;
+  }
+
+  /**
+   * Pushes `bot.tasks.update` (the whole task list of each Bot that changed, and its queue state;
+   * replace what you hold for those Bots) until released. It re-subscribes by itself after the
+   * connection comes back. Subscribe first, then call `listBotTasks`: a change between the two
+   * reaches you, and a list answered after an update is never older than it.
+   */
+  observeBotTasks(
+    options: { signal?: AbortSignal } = {},
+  ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
+    if (!this.supportsBotTasks()) throw new Error("Update the host to see Bot tasks.");
+    return this.observeEvents(["bot.tasks.update"], options);
+  }
+
+  /** The tasks of one Bot, or of every Bot, in queue order, and whether each Bot's queue can move. */
+  async listBotTasks(options?: {
+    botId?: string;
+    requestId?: string;
+  }): Promise<{ tasks: BotTask[]; queues: BotTaskQueue[] }> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.tasks.list.response">({
+      requestId: options?.requestId,
+      message: { type: "bot.tasks.list.request", botId: options?.botId },
+    });
+    if (payload.error) throw new Error(payload.error);
+    return { tasks: payload.tasks, queues: payload.queues };
+  }
+
+  async createBotTask(options: {
+    botId: string;
+    title: string;
+    description?: string;
+    /** The agent adding the task: the daemon applies the Main-to-Bot rules and records the agent as the author. */
+    callerAgentId?: string;
+    /** Your key for this task: sending it again returns the task it made and adds nothing. */
+    clientTaskId?: string;
+    requestId?: string;
+  }): Promise<BotTask> {
+    const { requestId, ...fields } = options;
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.create.response">({
+      requestId,
+      message: { type: "bot.task.create.request", ...fields },
+    });
+    if (!payload.task) throw botTaskFailure(payload, "Adding the task failed");
+    return payload.task;
+  }
+
+  async updateBotTask(options: {
+    id: string;
+    title?: string;
+    description?: string;
+    requestId?: string;
+  }): Promise<BotTask> {
+    const { requestId, ...fields } = options;
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.update.response">({
+      requestId,
+      message: { type: "bot.task.update.request", ...fields },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Changing the task failed");
+    return payload.task;
+  }
+
+  async cancelBotTask(
+    id: string,
+    requestId?: string,
+    /** The agent cancelling; it may cancel only a task it gave. */
+    callerAgentId?: string,
+  ): Promise<BotTask> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.cancel.response">({
+      requestId,
+      message: { type: "bot.task.cancel.request", id, callerAgentId },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Cancelling the task failed");
+    return payload.task;
+  }
+
+  /** Puts a queued task in front of the other queued tasks of its Bot. */
+  async moveBotTaskFirst(id: string, requestId?: string): Promise<BotTask> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.move.response">({
+      requestId,
+      message: { type: "bot.task.move.request", id, to: "first" },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Moving the task failed");
+    return payload.task;
+  }
+
+  /** Runs a finished, failed or cancelled task again. */
+  async requeueBotTask(id: string, requestId?: string): Promise<BotTask> {
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.requeue.response">({
+      requestId,
+      message: { type: "bot.task.requeue.request", id },
+    });
+    if (!payload.task) throw new Error(payload.error ?? "Running the task again failed");
+    return payload.task;
+  }
+
+  /**
+   * Answers a task that waits for the user. `replyId` is yours: sending the same one again
+   * saves the answer once, so a retry after a lost response is safe.
+   */
+  async replyBotTask(options: {
+    id: string;
+    replyId: string;
+    /** The task's `questionId` as the user read it; another question now waiting refuses the answer with code `question_changed`. */
+    questionId?: string;
+    text: string;
+    requestId?: string;
+  }): Promise<BotTask> {
+    const { requestId, ...fields } = options;
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"bot.task.reply.response">({
+      requestId,
+      message: { type: "bot.task.reply.request", ...fields },
+    });
+    if (!payload.task) throw botTaskFailure(payload, "Answering the task failed");
+    return payload.task;
   }
 
   async setWorkspaceBaseBranch(options: {

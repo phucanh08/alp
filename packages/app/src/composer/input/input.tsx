@@ -226,6 +226,8 @@ export interface MessageInputProps {
   inputWrapperStyle?: import("react-native").ViewStyle;
   /** Content rendered inside the bordered input surface, above the text input (e.g. attachment pills). */
   attachmentSlot?: React.ReactNode;
+  /** Shown in the fullscreen editor's top row, beside the exit button, in place of what the host draws above the input. */
+  fullscreenHeader?: React.ReactNode;
   /** What this composer is for. See `@/composer/input-mode` for what each mode implies. */
   inputMode?: ComposerInputMode;
   /** Renders `value` as static text on the same surface, for content there is nothing to type into. */
@@ -2530,6 +2532,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           inputWrapperStyle={inputWrapperCombinedStyle}
           inputPointerEvents={surfacePresentation.input.pointerEvents}
           attachmentSlot={attachmentSlot}
+          fullscreenHeader={props.fullscreenHeader}
           showFullscreenButton={shouldShowFullscreenControl(
             isCompact,
             readOnly,

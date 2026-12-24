@@ -53,7 +53,7 @@ afterEach(() => {
 describe("useBotAutonomy", () => {
   it("does nothing on a host without the botAutonomy capability", async () => {
     seed({});
-    const { result } = renderHook(() => useBotAutonomy("s1"));
+    const { result } = renderHook(() => useBotAutonomy("s1", "default"));
     expect(result.current.supported).toBe(false);
     await Promise.resolve();
     expect(mocks.client.listBotAutonomyGrants).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe("useBotAutonomy", () => {
     mocks.client.listBotAutonomyGrants.mockResolvedValue([GRANT]);
     mocks.client.createBotAutonomyGrant.mockResolvedValue(GRANT);
     mocks.client.revokeBotAutonomyGrant.mockResolvedValue(true);
-    const { result } = renderHook(() => useBotAutonomy("s1"));
+    const { result } = renderHook(() => useBotAutonomy("s1", "default"));
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
     expect(result.current.rows[0]).toMatchObject({
       id: "bag_1",
@@ -95,13 +95,40 @@ describe("useBotAutonomy", () => {
     expect(result.current.rows).toEqual([]);
   });
 
+  it("asks for and grants one Bot's grants only on a host with several Bots", async () => {
+    seed({ botAutonomy: true, bots: true });
+    mocks.client.listBotAutonomyGrants.mockResolvedValue([]);
+    mocks.client.createBotAutonomyGrant.mockResolvedValue(GRANT);
+    const { result } = renderHook(() => useBotAutonomy("s1", "devops"));
+    await waitFor(() =>
+      expect(mocks.client.listBotAutonomyGrants).toHaveBeenCalledWith({ botId: "devops" }),
+    );
+    await act(async () => {
+      await result.current.grant({ serverId: "s1", directory: "/work/demo", expiresInMs: null });
+    });
+    expect(mocks.client.createBotAutonomyGrant).toHaveBeenCalledWith({
+      botId: "devops",
+      serverId: "s1",
+      directory: "/work/demo",
+      expiresInMs: null,
+    });
+  });
+
+  it("sends no Bot id to a host that does not know several Bots", async () => {
+    seed({ botAutonomy: true });
+    mocks.client.listBotAutonomyGrants.mockResolvedValue([]);
+    renderHook(() => useBotAutonomy("s1", "default"));
+    await waitFor(() => expect(mocks.client.listBotAutonomyGrants).toHaveBeenCalled());
+    expect(mocks.client.listBotAutonomyGrants).toHaveBeenCalledWith({ botId: undefined });
+  });
+
   it("reports a failed grant instead of throwing", async () => {
     seed({ botAutonomy: true });
     mocks.client.listBotAutonomyGrants.mockResolvedValue([]);
     mocks.client.createBotAutonomyGrant.mockRejectedValue(
       new Error("Grant directory does not exist"),
     );
-    const { result } = renderHook(() => useBotAutonomy("s1"));
+    const { result } = renderHook(() => useBotAutonomy("s1", "default"));
     let ok = true;
     await act(async () => {
       ok = await result.current.grant({ serverId: "s1", directory: "/nope", expiresInMs: null });
@@ -116,7 +143,7 @@ describe("useBotAutonomy", () => {
     let renders = 0;
     renderHook(() => {
       renders += 1;
-      return { projects: useAutonomyProjects(), autonomy: useBotAutonomy("s1") };
+      return { projects: useAutonomyProjects(), autonomy: useBotAutonomy("s1", "default") };
     });
     // A selector that built new objects would loop here (React #185) before the assertion runs.
     expect(renders).toBeLessThanOrEqual(3);

@@ -232,7 +232,10 @@ export function AutonomySection({
   error,
   onGrant,
   onRevoke,
+  column = false,
 }: {
+  /** Drawn in the Việc column, at the width of the column, instead of centered above the chat. */
+  column?: boolean;
   rows: readonly AutonomyGrantRow[];
   projects: readonly AutonomyProjectChoice[];
   copy: AutonomyCopy;
@@ -248,7 +251,7 @@ export function AutonomySection({
   const openDialog = useCallback(() => setOpen(true), []);
   const closeDialog = useCallback(() => setOpen(false), []);
   return (
-    <View style={styles.section} testID="bot-autonomy">
+    <View style={[styles.section, column && styles.sectionColumn]} testID="bot-autonomy">
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{copy.title}</Text>
         <Button variant="outline" size="sm" onPress={openDialog} testID="bot-autonomy-grant">
@@ -287,6 +290,11 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[4],
     paddingTop: theme.spacing[3],
     gap: theme.spacing[2],
+  },
+  sectionColumn: {
+    maxWidth: "100%",
+    alignSelf: "stretch",
+    paddingHorizontal: theme.spacing[3],
   },
   header: {
     flexDirection: "row",

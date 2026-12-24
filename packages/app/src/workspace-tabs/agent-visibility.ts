@@ -1,3 +1,4 @@
+import { hasBotMetadata } from "@/bot/bot-agent";
 import type { Agent } from "@/stores/session-store";
 import type { WorkspaceTabSnapshot } from "@/stores/workspace-layout-actions";
 import { isWorkspaceRootAgent } from "@/subagents/policies";
@@ -71,7 +72,8 @@ function shouldAutoOpenAgent(input: {
   agentDetails: Map<string, Agent> | undefined;
 }): boolean {
   const { agent, sessionAgents, agentDetails } = input;
-  if (agent.background) {
+  // A Bot's agent is shown by its Bot tab, never as a chat tab of the Bot's hidden workspace.
+  if (agent.background || hasBotMetadata(agent)) {
     return false;
   }
   const parentAgent = agent.parentAgentId

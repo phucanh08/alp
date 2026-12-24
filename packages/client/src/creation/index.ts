@@ -13,6 +13,7 @@ export interface CreationResult {
   creation?: CreationSnapshot;
   error: string | null;
   errorCode?: string;
+  existingAgentId?: string;
   setupTerminalId?: string | null;
   setupSkippedReason?: string;
   requestId?: string;

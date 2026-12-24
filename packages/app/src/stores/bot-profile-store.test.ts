@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { beforeEach, describe, expect, it } from "vitest";
-import { useBotProfileStore } from "./bot-profile-store";
+import { useBotProfileStore, whenBotProfileHydrated } from "./bot-profile-store";
 
 describe("bot profile store", () => {
   beforeEach(() => {
@@ -75,6 +75,22 @@ describe("bot profile store", () => {
       iconDecided: false,
       directoryByHost: { a: "/home/u/alp-bot" },
     });
+    await AsyncStorage.removeItem("bot-profile");
+  });
+
+  it("lets a sync wait for the persisted directory, so it does not ask the host to create it again", async () => {
+    await AsyncStorage.setItem(
+      "bot-profile",
+      JSON.stringify({
+        state: { name: null, directoryByHost: { a: "/home/u/alp-bot" } },
+        version: 1,
+      }),
+    );
+    const rehydrating = useBotProfileStore.persist.rehydrate();
+    await whenBotProfileHydrated();
+    await rehydrating;
+    expect(useBotProfileStore.persist.hasHydrated()).toBe(true);
+    expect(useBotProfileStore.getState().directoryByHost.a).toBe("/home/u/alp-bot");
     await AsyncStorage.removeItem("bot-profile");
   });
 });

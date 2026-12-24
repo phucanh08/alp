@@ -6,6 +6,7 @@ import {
   DaemonClient,
   DaemonConnectionError,
   DaemonHelloRejectedError,
+  DaemonRpcError,
   ProjectRemoveBlockedError,
   getDaemonAuthFailureReason,
   getDaemonHelloRejection,
@@ -4949,6 +4950,75 @@ test("sends create_agent_request with workspace and caller identity", async () =
   );
 
   await expect(createPromise).rejects.toThrow("compat test sentinel");
+});
+
+test("a create the daemon refuses with a code throws it with the existing agent's id, and the message stays the daemon's words", async () => {
+  const mock = createMockTransport();
+  const client = new DaemonClient({
+    url: "ws://test",
+    clientId: "clsk_unit_test",
+    logger: createMockLogger(),
+    reconnect: { enabled: false },
+    transportFactory: () => mock.transport,
+  });
+  clients.push(client);
+  const connectPromise = client.connect();
+  mock.triggerOpen({ features: { backgroundWorkspaces: true } });
+  await connectPromise;
+
+  const createPromise = client.createAgent({ provider: "codex", cwd: "/tmp/bot" });
+  const request = parseSentFrame(mock.sent[0]);
+  mock.triggerMessage(
+    wrapSessionMessage({
+      type: "status",
+      payload: {
+        status: "agent_create_failed",
+        requestId: request.requestId,
+        error: 'Bot "dee" already has an agent (a-1). Open it instead of creating another.',
+        errorCode: "bot_agent_exists",
+        existingAgentId: "a-1",
+      },
+    }),
+  );
+  const error = await createPromise.catch((caught: unknown) => caught);
+  expect(error).toBeInstanceOf(DaemonRpcError);
+  expect(error).toMatchObject({
+    code: "bot_agent_exists",
+    agentId: "a-1",
+    message: 'Bot "dee" already has an agent (a-1). Open it instead of creating another.',
+  });
+});
+
+test("a create refused without a code, or by a daemon that sends none, throws a plain Error as before", async () => {
+  const mock = createMockTransport();
+  const client = new DaemonClient({
+    url: "ws://test",
+    clientId: "clsk_unit_test",
+    logger: createMockLogger(),
+    reconnect: { enabled: false },
+    transportFactory: () => mock.transport,
+  });
+  clients.push(client);
+  const connectPromise = client.connect();
+  mock.triggerOpen({ features: { backgroundWorkspaces: true } });
+  await connectPromise;
+
+  const createPromise = client.createAgent({ provider: "codex", cwd: "/tmp/bot" });
+  const request = parseSentFrame(mock.sent[0]);
+  mock.triggerMessage(
+    wrapSessionMessage({
+      type: "status",
+      payload: {
+        status: "agent_create_failed",
+        requestId: request.requestId,
+        error: "plain failure",
+        errorCode: "unknown",
+      },
+    }),
+  );
+  const error = await createPromise.catch((caught: unknown) => caught);
+  expect(error).not.toBeInstanceOf(DaemonRpcError);
+  expect((error as Error).message).toBe("plain failure");
 });
 
 test("sends internal in create_agent_request when the host advertises internal agents", async () => {
@@ -12797,4 +12867,15 @@ test("listProviderSubagents passes includeArchived and archiveProviderSubagents 
     skippedIds: [],
     error: null,
   });
+});
+
+test("observing Bot tasks needs a host that keeps them", () => {
+  // No server_info yet, so the host has not said it keeps Bot tasks.
+  const client = new DaemonClient({
+    url: "ws://127.0.0.1:1/ws",
+    clientId: "bot-tasks-gate",
+    reconnect: { enabled: false },
+  });
+  expect(client.supportsBotTasks()).toBe(false);
+  expect(() => client.observeBotTasks()).toThrow("Update the host to see Bot tasks.");
 });

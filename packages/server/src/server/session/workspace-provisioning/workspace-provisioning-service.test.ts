@@ -25,6 +25,7 @@ import {
   createPersistedWorkspaceRecord,
   type WorkspaceRegistry,
 } from "../../workspace-registry.js";
+import { resolveProjectMemoryLocation } from "../../project-memory/project-memory.js";
 import { checkoutLiteFromGitSnapshot } from "../../workspace-registry-model.js";
 import type { CreateAlpWorktreeWorkflowResult } from "../../worktree-session.js";
 import {
@@ -746,6 +747,127 @@ test("resolveOrCreateWorkspaceIdForCreateAgent creates a titled workspace when n
   const created = await workspaceRegistry.get(id);
   expect(created?.cwd).toBe(dir);
   expect(created?.title).toBe("My Title");
+});
+
+test("an agent created in a new Bot's directory gets a project, so its memory is that directory's .alp/memory", async () => {
+  // `alp bot add` only makes ~/alp-bots/<id>; the first agent started there registers the project.
+  const botDirectory = path.join(tmpDir, "alp-bots", "devops");
+  mkdirSync(botDirectory, { recursive: true });
+
+  const workspaceId = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+  });
+
+  const location = await resolveProjectMemoryLocation({
+    workspaceId,
+    labels: undefined,
+    enabledByDefault: false,
+    workspaces: workspaceRegistry,
+    projects: projectRegistry,
+    alwaysOn: true,
+  });
+  expect(location).toMatchObject({
+    rootPath: botDirectory,
+    dir: path.join(botDirectory, ".alp", "memory"),
+  });
+});
+
+test("a Bot's next agent reuses the workspace of the Bot's directory, so /clear keeps one workspace", async () => {
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+
+  const first = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+  const second = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(second).toBe(first);
+  expect(await workspaceRegistry.listAll()).toHaveLength(1);
+});
+
+test("a Bot's agent brings back its directory's archived workspace instead of minting another", async () => {
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+  const first = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+  await workspaceRegistry.archive(first, ARCHIVED_AT);
+
+  const second = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(second).toBe(first);
+  expect((await workspaceRegistry.get(first))?.archivedAt ?? null).toBeNull();
+  expect(await workspaceRegistry.listAll()).toHaveLength(1);
+});
+
+test("a Bot's agent brings back only the archived workspace record, never the agents archived with it", async () => {
+  const restores: unknown[] = [];
+  const service = createWorkspaceProvisioningService({
+    unarchiveWorkspaceAgents: async (request) => {
+      restores.push(request);
+    },
+    workspaceRegistry,
+    projectRegistry,
+    workspaceGitService: gitService(),
+    isDirectory,
+    logger,
+  });
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+  const first = await service.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+  await workspaceRegistry.archive(first, ARCHIVED_AT);
+
+  const second = await service.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(second).toBe(first);
+  expect((await workspaceRegistry.get(first))?.archivedAt ?? null).toBeNull();
+  expect(restores).toEqual([]);
+});
+
+test("a Bot's agent goes to its directory's live workspace, leaving an older archived one archived", async () => {
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+  const archived = await provisioning.createWorkspaceForDirectory(botDirectory);
+  await workspaceRegistry.archive(archived.workspaceId, ARCHIVED_AT);
+  const live = await provisioning.createWorkspaceForDirectory(botDirectory);
+
+  const chosen = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(chosen).toBe(live.workspaceId);
+  expect((await workspaceRegistry.get(archived.workspaceId))?.archivedAt).toBe(ARCHIVED_AT);
 });
 
 test("createWorkspaceForDirectory always mints a fresh workspace even when one already occupies the cwd", async () => {

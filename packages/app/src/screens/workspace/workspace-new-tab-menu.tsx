@@ -16,6 +16,7 @@ import { useShortcutKeys } from "@/keyboard";
 import type { Theme } from "@/styles/theme";
 import { reopenClosedWorkspaceTab, useCanReopenClosedWorkspaceTab } from "@/workspace-tabs/close";
 import {
+  useLauncherShowsArchivedAgents,
   useWorkspaceTabLaunchCatalog,
   type WorkspaceTabLaunchItem,
   type WorkspaceTabLaunchPurpose,
@@ -106,7 +107,8 @@ export function WorkspaceNewTabMenuContent({
   const canReopenClosedTab = useCanReopenClosedWorkspaceTab(
     showRecoveryRows ? workspace.key : null,
   );
-  const archivedAgents = useArchivedAgentsMenu(showRecoveryRows ? workspace : null);
+  const showArchivedAgents = useLauncherShowsArchivedAgents() && showRecoveryRows;
+  const archivedAgents = useArchivedAgentsMenu(showArchivedAgents ? workspace : null);
   const handleReopenClosedTab = useCallback(() => {
     void reopenClosedWorkspaceTab(workspace.key);
   }, [workspace.key]);
@@ -161,7 +163,7 @@ export function WorkspaceNewTabMenuContent({
               >
                 {t("workspace.tabs.actions.reopenClosedTab")}
               </DropdownMenuItem>
-              {archivedAgents.trigger}
+              {showArchivedAgents ? archivedAgents.trigger : null}
             </>
           ) : null}
         </View>

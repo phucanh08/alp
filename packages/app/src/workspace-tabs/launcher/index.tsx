@@ -43,6 +43,10 @@ export interface NewTabLauncher {
   showPullRequest: boolean;
   showBrowser: boolean;
   terminalDisabled: boolean;
+  /** False where a new chat does not belong, such as a Bot's own directory. Absent means true. */
+  showAgent?: boolean;
+  /** False hides the archived chats rows; on a Bot's screen they are its earlier agents. */
+  showArchivedAgents?: boolean;
   launch: (selection: NewTabSelection, destination: WorkspaceTabLaunchDestination) => void;
 }
 
@@ -67,6 +71,11 @@ export interface WorkspaceTabLaunchGroup {
 const EMPTY_PANE_PANEL_KINDS: readonly WorkspaceTabTarget["kind"][] = [];
 
 const NewTabLauncherContext = createContext<NewTabLauncher | null>(null);
+
+/** Whether the new tab menu and panel list the workspace's archived chats. */
+export function useLauncherShowsArchivedAgents(): boolean {
+  return useContext(NewTabLauncherContext)?.showArchivedAgents !== false;
+}
 
 export function NewTabLauncherProvider({
   value,
@@ -133,6 +142,7 @@ export function useWorkspaceTabLaunchCatalog(input: {
         shortcutActionId: "alp/workspace.tab.target.agent",
         disabled: false,
         panelKind: "draft",
+        hidden: launcher.showAgent === false,
         launch: launchSelection(BUILT_IN_SELECTIONS.agent),
       },
       terminal: {

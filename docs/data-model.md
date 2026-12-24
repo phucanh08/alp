@@ -73,6 +73,11 @@ $ALP_HOME/
 ├── plugins/
 │   ├── sources.json                      # Managed kind and Git acquisition remote
 │   └── {pluginId}/{uuid}/                # Git checkout or npm package/lockfile/dependency tree
+├── bots/
+│   └── bots.json                        # Bot profiles; absent until the first change (see section 7)
+├── bot-autonomy/
+│   ├── grants.json                      # Active autonomy grants, keyed by Bot id
+│   └── audit.jsonl                      # Append-only history of grants and auto-approved calls
 ├── usage-limit-resumes.json             # Agents that continue when their usage limit resets
 └── push-tokens.json                     # Expo push notification tokens
 ```
@@ -640,7 +645,79 @@ Simple set of Expo push notification tokens. Loaded with permissive parsing (fil
 
 ---
 
-## 7. Daemon meta files
+## 7. Bot profiles
+
+**Path:** `$ALP_HOME/bots/bots.json`. Code: `packages/server/src/server/agent/bots/`. Wire shape: `packages/protocol/src/bots.ts`.
+
+```json
+{
+  "version": 1,
+  "bots": [
+    {
+      "id": "default",
+      "specialty": "",
+      "provider": null,
+      "model": null,
+      "thinkingOptionId": null,
+      "projects": [],
+      "directory": "/home/u/alp-bot"
+    }
+  ]
+}
+```
+
+- **The array is the order.** `default` is always in it and cannot be removed. Ids are unique and match `BOT_ID_PATTERN`.
+- **No file means one Bot.** Until the first add or profile edit the registry is built in memory from the oldest live agent tagged `personal-assistant` (its `cwd`), else `~/alp-bot`. Listing never writes. The first write saves that derived `default` entry with the new Bot, so the old Bot keeps its directory.
+- **Name and icon are not here.** They are the `- Name:` and `- Icon:` lines of the Bot's `.alp/memory/MEMORY.md`; the file the app and the Bot edit stays the only copy.
+- **A broken file is never overwritten.** An unreadable or invalid file fails every list and write with an error naming the path, until the user fixes or removes it.
+- **`provider`, `model` and `thinkingOptionId`** are what the Bot's agents start on, and the app saves them when the user picks in the Bot's composer. A new model drops the old model's level unless the request carries one, and a level needs a model. A file from before the level reads as none (the field is optional in the file and on the wire), so an older daemon that rewrites the file drops it. The daemon leaves a saved level out when the model no longer offers it. The session mode is not here: an agent always starts in the Bot's own mode.
+- **`projects`** are real paths on this host, checked when set. A Bot's directory is `~/alp-bots/<id>` for a new Bot and never changes with its name. Removing a Bot leaves its directory and memory on disk, and its name is not reused.
+
+---
+
+## 8. Bot tasks
+
+**Path:** `$ALP_HOME/bots/tasks.json`. Code: `packages/server/src/server/agent/bots/tasks/store.ts`. Wire shape: `packages/protocol/src/bot-tasks.ts`. Behavior: [Bot tasks](bot-tasks.md).
+
+```json
+{
+  "version": 1,
+  "counters": { "default": 4 },
+  "tasks": [
+    {
+      "id": "…",
+      "botId": "default",
+      "number": 3,
+      "title": "Deploy staging",
+      "description": "",
+      "createdBy": { "kind": "user" },
+      "status": "running",
+      "question": null,
+      "waitingReason": null,
+      "result": null,
+      "error": null,
+      "replies": [],
+      "attempts": 1,
+      "createdAt": "…",
+      "updatedAt": "…",
+      "repliesAtQuestion": 0,
+      "run": { "agentId": "…", "delivered": true, "nudged": false },
+      "resultDelivery": null
+    }
+  ]
+}
+```
+
+- **The array is the queue.** A Bot's next task is its first `queued` one. Putting a task first or answering one moves it in the array.
+- **`counters`** holds each Bot's next `#N`, so a number is not reused after old finished tasks are dropped.
+- **`repliesAtQuestion`, `run` and `resultDelivery`** are the daemon's own and never go on the wire. `repliesAtQuestion` marks which replies belong to older questions; `run` is the hand-over in flight (`delivered`: the message reached the agent; `nudged`: the one reminder was used).
+- **`resultDelivery`** is set when a task a Main gave ends (`{ attempt, outcome, text, state }`, state `pending`, `delivered` or `recipient_closed`). Absent in a file from before it. See [results go back to the Main](bot-tasks.md#results-go-back-to-the-main).
+- **One running task per Bot** is checked on every write and on every read; a file that breaks it is treated as broken.
+- **A broken file is never overwritten.** Every list and write fails with an error naming the path until the user fixes or removes it. No file means no tasks, and nothing is written until the first task.
+
+---
+
+## 9. Daemon meta files
 
 These small files are not validated as full Zod schemas but are persisted under `$ALP_HOME` for daemon identity and runtime coordination.
 

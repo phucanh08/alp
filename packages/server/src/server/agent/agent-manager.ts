@@ -157,7 +157,7 @@ import {
   type AgentPromptSource,
 } from "./agent-messages/index.js";
 import { isStaleProviderSessionError } from "./stale-provider-session-error.js";
-import { attachBotToolPreapproval, botToolPolicyFor } from "./bot-tool-policy.js";
+import { attachBotToolPreapproval, launchToolPolicyFor } from "./bot-tool-policy.js";
 import { CWD_PIN_ENV, pinsBashWorkingDirectory } from "./bot-autonomy/cwd-pin.js";
 import { DefaultProviderExecutableNotFoundError } from "./provider-launch-config.js";
 import { AgentMcpTokenRegistry } from "./mcp-token-registry.js";
@@ -4829,6 +4829,10 @@ export class AgentManager {
     agentId: string,
     patch: Record<string, JsonValue | null>,
   ): Promise<AgentMetadata> {
+    // A Bot's identity is fixed when its agent is created: a grant is looked up by it.
+    if (Object.keys(patch).some((key) => key === "alp.bot" || key === "alp.bot-id")) {
+      throw new Error("A Bot's identity cannot be changed after its agent is created");
+    }
     return this.runLifecycleMutation(agentId, async () => {
       const liveAgent = this.agents.get(agentId);
       if (liveAgent) {
@@ -9744,7 +9748,7 @@ export class AgentManager {
       alpToolPolicy,
       toolSupport,
     });
-    attachBotToolPreapproval(launchContext, opening?.metadata);
+    attachBotToolPreapproval(launchContext, opening?.metadata, storedConfig.toolPolicy);
     await this.attachProjectResourceApproval(launchContext, cwd, opening);
     return { launchContext, alpToolsDelivery: toolSupport.delivery };
   }
@@ -10026,9 +10030,12 @@ export function commandMayHaveChangedExternalState(command: string): boolean {
   );
 }
 
-/** The stored policy plus the Bot's read-tool grants, which follow its metadata and are never stored. */
+/** The stored policy plus the grants that follow the agent's metadata (a Bot's read tools, a Main's Bot-task tools) and are never stored. */
 function liveToolPolicy(agent: ActiveManagedAgent): ToolPolicy | undefined {
-  return withPreapprovals(agent.config.toolPolicy, botToolPolicyFor(agent.metadata) ?? undefined);
+  return withPreapprovals(
+    agent.config.toolPolicy,
+    launchToolPolicyFor(agent.metadata, agent.config.toolPolicy),
+  );
 }
 type AlpToolsDelivery = "native" | "http" | "none";
 

@@ -58,7 +58,7 @@ describe("Bot screen row hooks", () => {
     let renders = 0;
     const { result } = renderHook(() => {
       renders += 1;
-      return { working: useWorkingRows(copy), needs: useNeedsYouRows(copy) };
+      return { working: useWorkingRows(copy, "default"), needs: useNeedsYouRows(copy) };
     });
     // A selector that built new objects would re-render on every store notification and
     // throw "Maximum update depth exceeded" (React #185) before getting here.
@@ -72,7 +72,7 @@ describe("Bot screen row hooks", () => {
       agent("bot", { metadata: buildBotMetadata() }),
       agent("w", { labels: parentAddressLabels({ serverId: SERVER, agentId: "bot" }) }),
     ]);
-    const { result } = renderHook(() => useWorkingRows(copy));
+    const { result } = renderHook(() => useWorkingRows(copy, "default"));
     const first = result.current;
     act(() => {
       useSessionStore.setState({ agentLastActivity: new Map() });

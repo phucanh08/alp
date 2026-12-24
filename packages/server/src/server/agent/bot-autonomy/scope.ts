@@ -63,6 +63,25 @@ export function isPathWithin(root: string, candidate: string): boolean {
   return target.startsWith(prefix);
 }
 
+/** The parts of `node:path` the project check uses; tests pass `path.win32` or `path.posix`. */
+export type ProjectPathApi = Pick<typeof nodePath, "resolve" | "parse">;
+
+/**
+ * True when `directory` on this host is too broad to be a project: a filesystem root (`/`, a drive
+ * root such as `D:\`, a UNC share root), the home directory or one of its parents. Bot profiles
+ * and autonomy grants both refuse such a directory. A drive root is not a parent of a home on
+ * another drive, so the root test cannot be left to the home test.
+ */
+export function isTooBroadForProject(
+  directory: string,
+  home: string,
+  pathApi: ProjectPathApi = nodePath,
+): boolean {
+  const resolved = pathApi.resolve(directory);
+  if (pathApi.parse(resolved).root === resolved) return true;
+  return isPathWithin(resolved, pathApi.resolve(home));
+}
+
 /**
  * Resolves symlinks on the nearest existing ancestor and appends the rest, so a path that does not
  * exist yet (a worktree about to be created) still resolves through any symlinked parent.

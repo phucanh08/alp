@@ -627,6 +627,14 @@ interface ComposerProps {
   editingSession?: ComposerEditingSession;
   /** Caller-owned submission error rendered in the composer's shared error slot. */
   error?: string | null;
+  /**
+   * Sends everything through `onSubmitMessage`, even while the agent works: nothing is queued
+   * behind the turn or steered into it, and Stop still shows. For a caller whose send is not a
+   * chat message.
+   */
+  bypassAgentQueue?: boolean;
+  /** Rendered above the input, under the queue and the send error. */
+  topSlot?: React.ReactNode;
 }
 
 const StableMessageInput = memo(MessageInput);
@@ -943,6 +951,8 @@ function ComposerContentImpl({
   error: externalError,
   readOnly = false,
   submitLabel,
+  bypassAgentQueue = false,
+  topSlot,
   placeholder,
 }: ComposerContentProps) {
   const mode = resolveComposerInputMode(inputMode);
@@ -1539,7 +1549,7 @@ function ComposerContentImpl({
         allowEmptySubmit,
         forceSend: stagedSwitch && isAgentRunning ? false : forceSend,
         submitBehavior,
-        isAgentRunning: isAgentRunning && supportsQueue,
+        isAgentRunning: isAgentRunning && supportsQueue && !bypassAgentQueue,
         // Parent-managed submits are still valid submit paths even when the
         // transport is disconnected, because the parent decides the failure mode.
         canSubmit: Boolean(sendAgentMessageRef.current || onSubmitMessageRef.current),
@@ -1581,6 +1591,7 @@ function ComposerContentImpl({
       enqueueMessage,
       getDraftRevision,
       hasExternalContent,
+      bypassAgentQueue,
       isAgentRunning,
       supportsQueue,
       setSelectedAttachments,
@@ -2223,7 +2234,9 @@ function ComposerContentImpl({
 
   // Focusing the composer on a touch screen raises the on-screen keyboard over the conversation.
   const messageInputAutoFocus = autoFocus && isDesktopWebBreakpoint && hasFinePointer;
-  const submitLoadingPressHandler = isAgentRunning ? handleCancelAgent : undefined;
+  // A caller-owned send (an answer to a task) never doubles as the stop button while it is sent.
+  const submitLoadingPressHandler =
+    isAgentRunning && !bypassAgentQueue ? handleCancelAgent : undefined;
   const displayError = externalError || sendError || failedStartupSettings?.errorMessage;
   const sendErrorNode = useMemo(
     () =>
@@ -2332,15 +2345,18 @@ function ComposerContentImpl({
         voiceServerId={serverId}
         voiceAgentId={agentId}
         isAgentRunning={isAgentRunning}
-        defaultSendBehavior={activeSendBehavior}
+        // A caller-owned send is never queued or steered, so the input offers neither; the Stop
+        // button stays, because the agent is still running.
+        defaultSendBehavior={bypassAgentQueue ? "interrupt" : activeSendBehavior}
         sendShortcut={appSettings.sendShortcut}
-        onQueue={supportsQueue ? handleQueue : undefined}
+        onQueue={supportsQueue && !bypassAgentQueue ? handleQueue : undefined}
         onSubmitLoadingPress={submitLoadingPressHandler}
         onKeyPress={handleCommandKeyPress}
         onSelectionChange={handleSelectionChange}
         onFocusChange={handleFocusChange}
         inputWrapperStyle={inputWrapperStyle}
         attachmentSlot={attachmentTray}
+        fullscreenHeader={topSlot}
         inputMode={inputMode}
         readOnly={readOnly}
         textReplacement={textReplacement}
@@ -2396,6 +2412,7 @@ function ComposerContentImpl({
             ) : null}
             {isFullscreen ? null : stagedSwitchBannerNode}
             {!isFullscreen && sendErrorNode}
+            {topSlot && !isFullscreen ? <View style={styles.topSlot}>{topSlot}</View> : null}
 
             <ComposerInputCap fullscreen={isFullscreen}>
               <ComposerAutocompleteBinding
@@ -2476,6 +2493,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
   inputAreaLocked: {
     opacity: 0.6,
   },
+  topSlot: { paddingBottom: theme.spacing[2] },
   inputAreaFullscreen: {
     flex: 1,
     minHeight: 0,
