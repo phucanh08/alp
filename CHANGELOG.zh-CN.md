@@ -1,14 +1,21 @@
 # Changelog
 
-## 0.23.0-beta.1 - 2026-12-22
+## 0.23.0 - 2026-12-24
 
+- **多个机器人**：为每类工作创建一个机器人，每个机器人都有自己的对话、记忆和任务列表。 ([#477](https://github.com/phucanh08/alp/pull/477))
+- **Agent 向机器人分派工作**：让 Agent 把任务交给机器人，完成后 Agent 会收到结果。 ([#477](https://github.com/phucanh08/alp/pull/477))
 - **Claude Opus 5.6 和 Sonnet 5.6**：Claude Code Agent 现在可以选择 Claude Opus 5.6 和 Sonnet 5.6。 ([#469](https://github.com/phucanh08/alp/pull/469))
 - **UtraCode 使用最新模型**：UtraCode Worker 和 workflow 指定 Opus 或 Sonnet 等模型系列时，会使用主机上该系列的最新模型。 ([#469](https://github.com/phucanh08/alp/pull/469))
+- **为机器人选择模型**：在机器人的对话中选择模型、思考级别和权限模式。 ([#477](https://github.com/phucanh08/alp/pull/477))
+- **机器人旁的标签页**：文件、终端和网页会在机器人对话旁以标签页打开。 ([#477](https://github.com/phucanh08/alp/pull/477))
 - **Paseo 0.22 更新**：Alp 现已包含 Paseo 0.21.6 至 0.22.2 的更新，包括安全更新以及 Claude Code、Codex 和 Android 的修复。 ([#468](https://github.com/phucanh08/alp/pull/468))
 - **无项目工作区**：无需选择仓库即可开始任务。 ([#12887](https://github.com/getpaseo/paseo/pull/12887))
 - **Mistral Vibe 提供方**：可以在 Alp 中运行 Mistral Vibe Agent。 ([#14025](https://github.com/getpaseo/paseo/pull/14025))
 - **重新打开已关闭的标签页**：按 Cmd/Ctrl+Shift+T 重新打开最近关闭的标签页。 ([#13152](https://github.com/getpaseo/paseo/pull/13152))
 - **长对话大纲**：在桌面端和网页端，长对话会显示提示词大纲。 ([#12895](https://github.com/getpaseo/paseo/pull/12895))
+- **在 Alp 内检查更新**：Alp Desktop 现在可以发现自己的新版本，并提供 Stable 和 Beta 两个渠道。 ([#471](https://github.com/phucanh08/alp/pull/471))
+- **不受信任的 HTTPS 页面**：桌面端浏览器可以打开证书不受信任的 HTTPS 页面。 ([#474](https://github.com/phucanh08/alp/pull/474))
+- **越南语 UtraCode**：UtraCode 设置现已提供越南语。 ([#476](https://github.com/phucanh08/alp/pull/476))
 
 ### 破坏性变更
 
@@ -20,6 +27,11 @@
 - 将 Alp Desktop 更新到 Electron 44.12.2 ([#12622](https://github.com/getpaseo/paseo/pull/12622))
 - 更新了 `ws`、`undici`、`body-parser` 和 `@modelcontextprotocol/sdk` ([#12976](https://github.com/getpaseo/paseo/pull/12976))
 
+### 变更
+
+- 听写功能改为在你同意后才下载语音模型 ([#475](https://github.com/phucanh08/alp/pull/475))
+- 设置中的帮助链接改为打开 Alp 的文档 ([#476](https://github.com/phucanh08/alp/pull/476))
+
 ### 修复
 
 - 修复了“新功能”显示 Paseo 而不是 Alp 更新日志的问题 ([#469](https://github.com/phucanh08/alp/pull/469))
@@ -29,6 +41,14 @@
 - 修复了主机连接正在关闭时活动心跳触发导致应用崩溃的问题 ([#13684](https://github.com/getpaseo/paseo/pull/13684))
 - 修复了在 Android 应用中选择超过 50 MB 的文件时崩溃的问题 ([#12427](https://github.com/getpaseo/paseo/pull/12427))
 - 修复了打开压缩后的 JSON 等单行密集文件时 Android 应用卡死的问题 ([#6447](https://github.com/getpaseo/paseo/pull/6447))
+- 修复了未设置背景的网页在深色主题下无法阅读的问题 ([#473](https://github.com/phucanh08/alp/pull/473))
+- 修复了桌面端启动画面显示 Paseo 标志的问题 ([#472](https://github.com/phucanh08/alp/pull/472))
+- 修复了已停止的内置 daemon 在设置中显示为错误的问题 ([#476](https://github.com/phucanh08/alp/pull/476))
+- 修复了 macOS 通知未经检查就显示为已授权的问题 ([#476](https://github.com/phucanh08/alp/pull/476))
+- 修复了设置中的长列表在窗口底部被截断的问题 ([#476](https://github.com/phucanh08/alp/pull/476))
+- 修复了正在使用的语音模型可以被删除的问题 ([#475](https://github.com/phucanh08/alp/pull/475))
+- 修复了终端配置参数包含引号或 Windows 路径时的问题 ([#475](https://github.com/phucanh08/alp/pull/475))
+- 修复了通过符号链接打开目录时项目出现两次的问题 ([#475](https://github.com/phucanh08/alp/pull/475))
 
 ## 0.20.3 - 2026-12-10
 

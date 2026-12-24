@@ -1,14 +1,21 @@
 # Changelog
 
-## 0.23.0-beta.1 - 2026-12-22
+## 0.23.0 - 2026-12-24
 
+- **Several Bots:** Create a Bot for each kind of work, each with its own chat, memory and task list. ([#477](https://github.com/phucanh08/alp/pull/477))
+- **Agents hand work to Bots:** Ask an agent to give a task to a Bot, and it gets the result back. ([#477](https://github.com/phucanh08/alp/pull/477))
 - **Claude Opus 5.6 and Sonnet 5.6:** Choose Claude Opus 5.6 and Sonnet 5.6 for Claude Code agents. ([#469](https://github.com/phucanh08/alp/pull/469))
 - **Newest models for UtraCode:** UtraCode workers and workflows that ask for a model family such as Opus or Sonnet now run its newest model on the host. ([#469](https://github.com/phucanh08/alp/pull/469))
+- **Model choice for Bots:** Pick a Bot's model, thinking level and permission mode in its chat. ([#477](https://github.com/phucanh08/alp/pull/477))
+- **Tabs beside a Bot:** Files, terminals and web pages open as tabs next to the Bot's chat. ([#477](https://github.com/phucanh08/alp/pull/477))
 - **Paseo 0.22 updates:** Alp now includes Paseo 0.21.6 through 0.22.2, with security updates and fixes for Claude Code, Codex and Android. ([#468](https://github.com/phucanh08/alp/pull/468))
 - **Workspaces without a project:** Start a task without picking a repository. ([#12887](https://github.com/getpaseo/paseo/pull/12887))
 - **Mistral Vibe provider:** Run Mistral Vibe agents from Alp. ([#14025](https://github.com/getpaseo/paseo/pull/14025))
 - **Reopen closed tabs:** Cmd/Ctrl+Shift+T reopens the last tab you closed. ([#13152](https://github.com/getpaseo/paseo/pull/13152))
 - **Outline for long chats:** On desktop and web, long chats get an outline of their prompts. ([#12895](https://github.com/getpaseo/paseo/pull/12895))
+- **Updates from inside Alp:** Alp Desktop now finds its own new versions, with Stable and Beta channels. ([#471](https://github.com/phucanh08/alp/pull/471))
+- **Untrusted HTTPS pages:** The desktop browser can open HTTPS pages whose certificate is not trusted. ([#474](https://github.com/phucanh08/alp/pull/474))
+- **UtraCode in Vietnamese:** UtraCode settings are now available in Vietnamese. ([#476](https://github.com/phucanh08/alp/pull/476))
 
 ### Breaking
 
@@ -20,6 +27,11 @@
 - Updated Alp Desktop to Electron 44.12.2 ([#12622](https://github.com/getpaseo/paseo/pull/12622))
 - Updated `ws`, `undici`, `body-parser` and `@modelcontextprotocol/sdk` ([#12976](https://github.com/getpaseo/paseo/pull/12976))
 
+### Changed
+
+- Changed dictation to download its speech model only after you agree ([#475](https://github.com/phucanh08/alp/pull/475))
+- Changed help links in Settings to open Alp's documentation ([#476](https://github.com/phucanh08/alp/pull/476))
+
 ### Fixed
 
 - Fixed What's new showing Paseo's changelog instead of Alp's ([#469](https://github.com/phucanh08/alp/pull/469))
@@ -29,6 +41,14 @@
 - Fixed an app crash when an activity heartbeat fires while a host connection is closing ([#13684](https://github.com/getpaseo/paseo/pull/13684))
 - Fixed picking a file over 50 MB crashing the Android app ([#12427](https://github.com/getpaseo/paseo/pull/12427))
 - Fixed opening minified JSON and other dense single-line files freezing the Android app ([#6447](https://github.com/getpaseo/paseo/pull/6447))
+- Fixed web pages without a background being unreadable in dark themes ([#473](https://github.com/phucanh08/alp/pull/473))
+- Fixed the desktop opening screen showing Paseo's logo ([#472](https://github.com/phucanh08/alp/pull/472))
+- Fixed a stopped built-in daemon showing as an error in Settings ([#476](https://github.com/phucanh08/alp/pull/476))
+- Fixed macOS notifications showing as granted without being checked ([#476](https://github.com/phucanh08/alp/pull/476))
+- Fixed long lists in Settings being cut off at the bottom of the window ([#476](https://github.com/phucanh08/alp/pull/476))
+- Fixed a selected voice model being deletable ([#475](https://github.com/phucanh08/alp/pull/475))
+- Fixed terminal profile arguments that contain quotes or Windows paths ([#475](https://github.com/phucanh08/alp/pull/475))
+- Fixed a project appearing twice when its directory is opened through a symlink ([#475](https://github.com/phucanh08/alp/pull/475))
 
 ## 0.20.3 - 2026-12-10
 
