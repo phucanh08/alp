@@ -14,6 +14,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { useViewedAgent } from "@/timeline/use-viewed-agent";
 import { openWorkspaceExplorerDirectory } from "@/file-explorer/workspace-tree";
 import { useOpenOutsideWorkspaceFolder } from "@/workspace/open-in-file-manager/outside-folder";
+import type { WorkspaceFileOpenRequest } from "@/workspace/file-open";
 import { parseWorkspaceRef } from "@/workspace/ref";
 import { useClaimFocusProps } from "./claim-focus";
 import { useEmbedFocus, useEmbedSurfaceActive } from "./focus";
@@ -25,6 +26,8 @@ export interface AgentEmbedProps {
   agentId: string;
   /** `null` shows the conversation without a composer. */
   composer: EmbeddedComposer | null;
+  /** Where a file the chat points at opens; a host with tabs passes its own. */
+  onOpenWorkspaceFile?: (request: WorkspaceFileOpenRequest) => void;
   testID?: string;
 }
 
@@ -39,7 +42,13 @@ export interface AgentEmbedProps {
  * composer's key handlers, and only while its pane or screen is the one in front. Each embed edits
  * in its own composer session, even inside a workspace panel that has one of its own.
  */
-export function AgentEmbed({ serverId, agentId, composer, testID }: AgentEmbedProps) {
+export function AgentEmbed({
+  serverId,
+  agentId,
+  composer,
+  onOpenWorkspaceFile,
+  testID,
+}: AgentEmbedProps) {
   const viewerId = `embed:${useId()}`;
   useViewedAgent({ sourceId: viewerId, serverId, agentId });
   const isSurfaceActive = useEmbedSurfaceActive();
@@ -91,6 +100,7 @@ export function AgentEmbed({ serverId, agentId, composer, testID }: AgentEmbedPr
               target={target}
               surface={surface}
               isPaneFocused={isPaneFocused}
+              onOpenWorkspaceFile={onOpenWorkspaceFile}
               onOpenWorkspaceDirectory={workspace ? openWorkspaceDirectory : undefined}
             />
           </RetainedChatContent>

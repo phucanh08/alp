@@ -14,7 +14,6 @@ import { useIsFocused } from "expo-router/react-navigation";
 import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText as Text } from "@/appearance/text";
 import PanelRight from "lucide-react-native/icons/panel-right";
-import { MenuHeader } from "@/components/headers/menu-header";
 import { AdaptiveModalSheet, FULL_SHEET_SNAP_POINTS } from "@/components/adaptive-modal-sheet";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
@@ -42,6 +41,7 @@ import { useBotHostSync, usePinBotHost } from "@/bot/use-bot-host-sync";
 import type { NeedsYouRow } from "@/bot/bot-needs-you";
 import type { WorkingRow } from "@/bot/bot-working";
 import { useNeedsYouRows, useWorkingRows } from "@/bot/use-bot-rows";
+import { BotTabArea } from "@/components/bot/bot-tab-area";
 import { NeedsYouSection } from "@/components/bot/needs-you-section";
 import { WorkingSection } from "@/components/bot/working-section";
 import { AutonomySection } from "@/components/bot/autonomy-section";
@@ -72,6 +72,7 @@ import {
 } from "@/bot/start-bot-agent";
 import { buildBotMedia } from "@/bot/bot-intro-media";
 import { useBotLiveChoiceSync } from "@/bot/use-bot-live-choice";
+import { useBotTabFileOpener } from "@/panels/bot-panel";
 import { BotPreferencesScope } from "@/components/bot/bot-preferences-scope";
 import {
   BotIntroComposer,
@@ -148,6 +149,13 @@ interface BotFrameProps {
   chatAvailable: boolean;
   /** The Bot's agent, whose message box a reply is typed in. */
   agentId?: string | null;
+  /** The Bot's agent with its host, so its tab finds the Bot's workspace by the agent's directory. */
+  agent: BotAgentRef | null;
+  /** The Bot's own directory, when it is known: its workspace holds the Bot's tabs. */
+  directory: string | null;
+  /** The name and emoji the Bot's tab shows, as its sidebar row does. */
+  name: string | null;
+  icon: string | null;
   children: ReactElement;
 }
 
@@ -169,6 +177,10 @@ function BotLegacyFrame({
   title,
   autonomyServerId,
   workersServerId,
+  agent,
+  directory,
+  name,
+  icon,
   children,
 }: BotFrameProps): ReactElement {
   const copy = useBotCopy();
@@ -179,20 +191,32 @@ function BotLegacyFrame({
   const openAgentRow = useOpenAgentRow();
   return (
     <View style={styles.container} testID="bot-screen">
-      <MenuHeader title={title} />
-      <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openAgentRow} />
-      <WorkingSection rows={workingRows} copy={copy.working} onOpen={openAgentRow} />
-      {autonomy.supported ? (
-        <AutonomySection
-          rows={autonomy.rows}
-          projects={autonomyProjects}
-          copy={copy.autonomy}
-          error={autonomy.error}
-          onGrant={autonomy.grant}
-          onRevoke={autonomy.revoke}
-        />
-      ) : null}
-      {children}
+      <BotTabArea
+        botId={botId}
+        serverId={autonomyServerId}
+        directory={directory}
+        agent={agent}
+        title={title}
+        name={name}
+        icon={icon}
+      >
+        {/* An older host has no Việc column: the lists stay above the chat, inside its tab. */}
+        <View style={styles.body}>
+          <NeedsYouSection rows={needsYouRows} copy={copy.needsYou} onOpen={openAgentRow} />
+          <WorkingSection rows={workingRows} copy={copy.working} onOpen={openAgentRow} />
+          {autonomy.supported ? (
+            <AutonomySection
+              rows={autonomy.rows}
+              projects={autonomyProjects}
+              copy={copy.autonomy}
+              error={autonomy.error}
+              onGrant={autonomy.grant}
+              onRevoke={autonomy.revoke}
+            />
+          ) : null}
+          {children}
+        </View>
+      </BotTabArea>
     </View>
   );
 }
@@ -218,6 +242,10 @@ function BotTasksFrame({
   workersServerId,
   chatAvailable,
   agentId = null,
+  agent,
+  directory,
+  name,
+  icon,
   children,
   tasks,
 }: BotFrameProps & { tasks: BotTasksController }): ReactElement {
@@ -345,8 +373,18 @@ function BotTasksFrame({
     <BotReplyProvider value={reply}>
       <View style={styles.frame} onLayout={handleLayout} testID="bot-screen">
         <View style={styles.main}>
-          <MenuHeader title={title} rightContent={headerButton} />
-          {children}
+          <BotTabArea
+            botId={botId}
+            serverId={autonomyServerId}
+            directory={directory}
+            agent={agent}
+            title={title}
+            name={name}
+            icon={icon}
+            headerRight={headerButton}
+          >
+            {children}
+          </BotTabArea>
         </View>
         {inline && open ? (
           <View style={styles.column} testID="bot-tasks-column">
@@ -391,6 +429,7 @@ function BotChat({
 }): ReactElement {
   const copy = useBotCopy();
   const reply = useBotReply();
+  const openFile = useBotTabFileOpener();
   const withReply = useMemo(() => (reply ? { ...composer, reply } : composer), [composer, reply]);
   useBotLiveChoiceSync({
     serverId: agent.serverId,
@@ -406,6 +445,7 @@ function BotChat({
             serverId={agent.serverId}
             agentId={agent.agentId}
             composer={withReply}
+            onOpenWorkspaceFile={openFile ?? undefined}
             testID="bot-agent-embed"
           />
         </Suspense>
@@ -447,6 +487,7 @@ function DefaultBotContent(): ReactElement {
   const copy = useBotCopy();
   const hydrated = useBotProfileHydrated();
   const name = useBotProfileStore((state) => state.name);
+  const icon = useBotProfileStore((state) => state.icon);
   const iconDecided = useBotProfileStore((state) => state.iconDecided);
   const { pending, ownerServerId: botHostId } = useBotHostSync({ explicit: true });
   const existing = useExistingBotAgent(DEFAULT_BOT_ID, botHostId);
@@ -537,6 +578,10 @@ function DefaultBotContent(): ReactElement {
       autonomyServerId={agentServerId ?? botHostId}
       chatAvailable={chatAvailable}
       agentId={agentIdOf(agent)}
+      agent={agent}
+      directory={defaultDirectory || null}
+      name={name}
+      icon={icon}
     >
       {body}
     </BotFrame>
@@ -683,10 +728,21 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
       autonomyServerId={agent?.serverId ?? list.serverId ?? lastHost}
       chatAvailable={agent !== null}
       agentId={agentIdOf(agent)}
+      agent={agent}
+      {...profileTabFacts(profile)}
     >
       {body}
     </BotFrame>
   );
+}
+
+/** What a Bot's tab shows and where its workspace is, from its profile once it is read. */
+function profileTabFacts(
+  profile: BotProfile | null,
+): Pick<BotFrameProps, "directory" | "name" | "icon"> {
+  return profile
+    ? { directory: profile.directory, name: profile.name, icon: profile.icon }
+    : { directory: null, name: null, icon: null };
 }
 
 /** A Bot whose profile cannot be read: no host at all, or its host did not answer. */

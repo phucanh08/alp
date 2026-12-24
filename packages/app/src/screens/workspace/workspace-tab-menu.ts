@@ -166,6 +166,9 @@ function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
   if (tab.target.kind === "new_tab") {
     return `workspace-new-tab-close-${tab.tabId}`;
   }
+  if (tab.target.kind === "bot") {
+    return `workspace-bot-close-${tab.target.botId}`;
+  }
   return `workspace-file-close-${encodeFilePathForPathSegment(tab.target.path)}`;
 }
 
@@ -304,6 +307,8 @@ export function buildWorkspaceTabMenuEntries(
       },
     });
   }
+  // The Bot's chat never leaves its screen; the other close rows still close the tabs beside it.
+  if (tab.target.kind === "bot") return entries;
   entries.push({
     kind: "item",
     key: "close",

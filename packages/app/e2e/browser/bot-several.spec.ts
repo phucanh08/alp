@@ -4,6 +4,8 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
+import { expectFileTabOpen } from "../support/helpers/file-explorer";
+import { gotoWorkspace } from "../support/helpers/launcher";
 import { openSettingsSection } from "../support/helpers/settings";
 import { seedWorkspace, type SeedDaemonClient } from "../support/helpers/seed-client";
 
@@ -234,6 +236,143 @@ test.describe("Several Bots", () => {
 
       await (await waitForBotRow(page, alpha.id)).click();
       await expect(page.getByTestId("bot-chat")).toBeVisible();
+    } finally {
+      await repo.cleanup();
+    }
+  });
+
+  test("a Bot has a session's tab strip: its chat first, files and terminals beside it, kept through /clear, its own per Bot", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const alpha = await client.createBot({
+      name: "Alpha",
+      icon: "🅰️",
+      provider: "mock",
+      model: "e2e-fast-stream",
+    });
+    const beta = await client.createBot({
+      name: "Beta",
+      icon: "🅱️",
+      provider: "mock",
+      model: "e2e-fast-stream",
+    });
+    // The mock provider's read tool call names `src/large-file.txt`.
+    await mkdir(path.join(alpha.directory, "src"), { recursive: true });
+    await writeFile(path.join(alpha.directory, "src", "large-file.txt"), "Kept beside the Bot.\n");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, alpha.id)).click();
+
+    // Before the first message the strip holds the Bot's tab alone; `+` waits for a workspace.
+    const visible = (testId: string) => page.getByTestId(testId).filter({ visible: true });
+    const botTab = visible(`workspace-tab-bot_${alpha.id}`);
+    await expect(botTab).toBeVisible({ timeout: 30_000 });
+    await expect(botTab).toContainText("Alpha");
+    await expect(visible("workspace-new-tab-button")).toHaveCount(0);
+    await shot(page, "desktop-bot-tab-only");
+
+    await sendFirstMessage(page, "hello alpha");
+    // The first agent registered the Bot's directory, so the workspace and its `+` are there.
+    const plus = visible("workspace-new-tab-button");
+    await expect(plus).toBeVisible({ timeout: 30_000 });
+    await expect(botTab).toContainText("Alpha");
+    await expect(visible(`workspace-tab-bot_${alpha.id}`)).toHaveCount(1);
+
+    // `+` offers what a session offers, except another chat in the Bot's hidden directory.
+    await plus.click();
+    const menu = visible("workspace-new-tab-menu");
+    await expect(menu.getByTestId("workspace-new-tab-menu-terminal")).toBeVisible();
+    await expect(menu.getByTestId("workspace-new-tab-menu-agent")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
+    // A file the Bot's chat points at opens as a tab beside it, on the Bot's screen.
+    await expect(visible("bot-chat").getByText("(end of synthetic stream)")).toBeVisible({
+      timeout: 30_000,
+    });
+    await visible("bot-chat")
+      .getByRole("textbox")
+      .last()
+      .fill("emit 64 byte file agent stream payload");
+    await page.keyboard.press("Enter");
+    const readCall = visible("tool-call-badge").last();
+    await expect(readCall).toBeVisible({ timeout: 30_000 });
+    await readCall.hover();
+    await visible("tool-call-open-file").click();
+    await expectFileTabOpen(page, "src/large-file.txt");
+    await expect(page).toHaveURL(new RegExp(`/bot\\?id=${alpha.id}$`));
+    await expect(visible("bot-tasks-column")).toBeVisible();
+    await shot(page, "desktop-file-tab-and-tasks");
+
+    // Back to the chat, then a terminal through `+`.
+    await botTab.click();
+    await expect(visible("bot-chat")).toBeVisible();
+    await plus.click();
+    await visible("workspace-new-tab-menu-terminal").first().click();
+    const terminalTabs = page
+      .locator('[data-testid^="workspace-tab-terminal_"]')
+      .filter({ visible: true });
+    await expect(terminalTabs).toHaveCount(1, { timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`/bot\\?id=${alpha.id}$`));
+
+    // `/clear` keeps the tabs beside the chat, and the next agent lands in the same workspace.
+    await botTab.click();
+    await visible("bot-chat").getByRole("textbox").last().fill("/clear");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("bot-chat")).toHaveCount(0, { timeout: 30_000 });
+    await expect(botTab).toBeVisible();
+    await expectFileTabOpen(page, "src/large-file.txt");
+    await expect(terminalTabs).toHaveCount(1);
+    await shot(page, "desktop-after-clear");
+    await sendFirstMessage(page, "hello again");
+    await expectFileTabOpen(page, "src/large-file.txt");
+    await expect(terminalTabs).toHaveCount(1);
+    const { entries } = await e2eWorkerClient.fetchWorkspaces();
+    expect(entries.filter((entry) => entry.workspaceDirectory === alpha.directory)).toHaveLength(1);
+
+    // Another Bot has tabs of its own.
+    await (await waitForBotRow(page, beta.id)).click();
+    await expect(visible(`workspace-tab-bot_${beta.id}`)).toBeVisible({ timeout: 30_000 });
+    await expect(visible(`workspace-tab-bot_${alpha.id}`)).toHaveCount(0);
+    await expect(visible("workspace-tab-file_src/large-file.txt")).toHaveCount(0);
+    await expect(terminalTabs).toHaveCount(0);
+    await (await waitForBotRow(page, alpha.id)).click();
+    await expectFileTabOpen(page, "src/large-file.txt");
+    await expect(terminalTabs).toHaveCount(1);
+
+    // A phone uses the session's tab switcher, without a new chat.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const trigger = visible("workspace-tab-switcher-trigger");
+    await expect(trigger).toBeVisible({ timeout: 30_000 });
+    await expect(trigger).toContainText("3");
+    await shot(page, "compact");
+    await trigger.click();
+    await expect(visible("workspace-tab-switcher-new-terminal")).toBeVisible();
+    await expect(page.getByTestId("workspace-tab-switcher-new-agent")).toHaveCount(0);
+    // The switcher names the Bot's tab as the strip does, not with the generic label.
+    await expect(page.getByText("Alpha", { exact: true }).filter({ visible: true })).toHaveCount(2);
+    await expect(page.getByText("Bot", { exact: true }).filter({ visible: true })).toHaveCount(0);
+    await shot(page, "compact-switcher");
+  });
+
+  test("an ordinary session keeps its strip and its New agent next to a Bot's", async ({
+    page,
+  }) => {
+    const repo = await seedWorkspace({ repoPrefix: "bot-tabs-ordinary-" });
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await gotoAppShell(page);
+      await gotoWorkspace(page, repo.workspaceId);
+      const plus = page.getByTestId("workspace-new-tab-button").filter({ visible: true });
+      await expect(plus).toBeVisible();
+      await expect(page.locator('[data-testid^="workspace-tab-bot_"]')).toHaveCount(0);
+      await shot(page, "desktop-ordinary-session");
+      await plus.click();
+      await expect(
+        page.getByTestId("workspace-new-tab-menu-agent").filter({ visible: true }),
+      ).toBeVisible();
     } finally {
       await repo.cleanup();
     }

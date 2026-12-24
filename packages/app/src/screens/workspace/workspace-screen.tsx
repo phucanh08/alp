@@ -60,6 +60,11 @@ import {
 import { WorkspaceHeaderProjectRow } from "@/screens/workspace/workspace-header-project-row";
 import { ScreenTitle } from "@/components/headers/screen-title";
 import {
+  BotWorkspaceHeader,
+  useBotTabInLayout,
+  type WorkspaceBotVariant,
+} from "./workspace-bot-variant";
+import {
   FloatingPanelPortalHost,
   FloatingPanelPortalHostNameProvider,
 } from "@/components/ui/floating-panel-portal";
@@ -285,6 +290,8 @@ export interface WorkspaceScreenProps {
   workspace: WorkspaceRef;
   model: WorkspaceScreenModel;
   isFocused: boolean;
+  /** Shows the workspace as a Bot's screen: the Bot's header, and its chat as the first tab. */
+  bot?: WorkspaceBotVariant;
 }
 
 function useSyncWorkspaceActiveBrowser(input: {
@@ -522,6 +529,7 @@ export const WorkspaceScreen = memo(function WorkspaceScreen({
   workspace,
   model,
   isFocused,
+  bot,
 }: WorkspaceScreenProps) {
   invariant(model.workspace === workspace, "WorkspaceScreen model must match workspace");
   // Every reader of the panel registry renders inside the workspace screen, so it registers the
@@ -540,7 +548,9 @@ export const WorkspaceScreen = memo(function WorkspaceScreen({
       });
     };
   }, [workspace]);
-  return <WorkspaceScreenContent workspace={workspace} model={model} isFocused={isFocused} />;
+  return (
+    <WorkspaceScreenContent workspace={workspace} model={model} isFocused={isFocused} bot={bot} />
+  );
 });
 
 interface WorkspaceHeaderTitleBarProps {
@@ -1199,6 +1209,7 @@ function WorkspaceScreenContent({
   workspace,
   model,
   isFocused: isRouteFocused,
+  bot,
 }: WorkspaceScreenProps) {
   const { commands } = model;
   const {
@@ -1686,6 +1697,13 @@ function WorkspaceScreenContent({
     workspaceAgentVisibility,
   ]);
 
+  useBotTabInLayout({
+    bot,
+    workspaceKey,
+    hydrated: hasHydratedWorkspaceLayoutStore,
+    layout: workspaceLayout,
+  });
+
   const activeTabId = focusedPaneTabState.activeTabId;
   const activeTab = focusedPaneTabState.activeTab;
 
@@ -2093,6 +2111,8 @@ function WorkspaceScreenContent({
     (invocation: ActionInvocation): void | ActionDeclined => {
       const panel = PANEL_OPEN_ACTIONS[invocation.actionId];
       if (!panel) return DECLINED;
+      // Files, Changes and the pull request open in the Explorer, which a Bot's screen has not.
+      if (bot) return;
 
       const target = resolveCommandCenterPanelTarget(panel.target);
       if (panel.placement === "supporting") {
@@ -2129,7 +2149,7 @@ function WorkspaceScreenContent({
       );
       return;
     },
-    [commands, focusedPaneTabState.pane?.id, isMobile, workspaceKey, pullRequestOpenLocation],
+    [bot, commands, focusedPaneTabState.pane?.id, isMobile, workspaceKey, pullRequestOpenLocation],
   );
 
   const handleWorkspaceCurrentTabMetadataAction = useCallback(
@@ -2273,6 +2293,9 @@ function WorkspaceScreenContent({
   const handleWorkspaceDirectTargetAction = useCallback(
     (invocation: ActionInvocation): void | ActionDeclined => {
       const paneId = focusedPaneTabState.pane?.id;
+      // A Bot's screen has no Explorer (the app shell docks it on workspace routes only), and a
+      // new chat in the Bot's directory would be a chat that is not the Bot.
+      if (bot && invocation.actionId !== "alp/workspace.tab.target.browser") return;
       switch (invocation.actionId) {
         case "alp/workspace.tab.target.agent":
           handleCreateDraftTab({ paneId });
@@ -2301,6 +2324,7 @@ function WorkspaceScreenContent({
       }
     },
     [
+      bot,
       focusedPaneTabState.pane?.id,
       handleCreateBrowserTab,
       handleCreateDraftTab,
@@ -2794,9 +2818,12 @@ function WorkspaceScreenContent({
       showPullRequest: hasPullRequest,
       showBrowser: showCreateBrowserTab,
       terminalDisabled: createTerminalDisabled,
+      showAgent: !bot,
+      showArchivedAgents: !bot,
       launch: launchWorkspaceTab,
     }),
     [
+      bot,
       createTerminalDisabled,
       hasPullRequest,
       isGitCheckout,
@@ -2806,51 +2833,55 @@ function WorkspaceScreenContent({
   );
   const focusedPaneIdOrUndefined = useMemo(() => focusedPaneId ?? undefined, [focusedPaneId]);
   const workspaceFloatingPanelPortalHostName = `${WORKSPACE_FLOATING_PANEL_PORTAL_HOST_PREFIX}:${workspaceKey}`;
-  const renderWorkspaceScreenHeader = useCallback(
-    () =>
-      showScreenHeader ? (
-        <ScreenHeader
-          left={
-            <>
-              <SidebarMenuToggle />
-              <WorkspaceHeaderTitleBar
-                isLoading={isWorkspaceHeaderLoading}
-                title={workspaceHeaderTitle}
-                subtitle={workspaceHeaderSubtitle}
-                isSubtitleDistinct={isWorkspaceHeaderSubtitleDistinct}
-                currentBranchName={currentBranchName}
-                workspace={workspace}
-                showWorkspaceSetup={showWorkspaceSetup}
-                importAgentDisabled={!canOpenImportSheet}
-                copyPathDisabled={!workspaceDirectory}
-                onOpenImportSheet={openImportSheet}
-                onCopyWorkspacePath={handleCopyWorkspacePath}
-                onCopyBranchName={handleCopyBranchName}
-                onOpenSetupTab={handleOpenSetupTab}
-              />
-            </>
-          }
-          right={headerRight}
-        />
-      ) : null,
-    [
-      canOpenImportSheet,
-      currentBranchName,
-      handleCopyBranchName,
-      handleCopyWorkspacePath,
-      handleOpenSetupTab,
-      headerRight,
-      isWorkspaceHeaderLoading,
-      workspace,
-      openImportSheet,
-      showScreenHeader,
-      showWorkspaceSetup,
-      workspaceDirectory,
-      workspaceHeaderSubtitle,
-      workspaceHeaderTitle,
-      isWorkspaceHeaderSubtitleDistinct,
-    ],
-  );
+  const renderWorkspaceScreenHeader = useCallback(() => {
+    if (!showScreenHeader) return null;
+    if (bot) {
+      return <BotWorkspaceHeader bot={bot} actionsInBar={workspaceActionsInBar} />;
+    }
+    return (
+      <ScreenHeader
+        left={
+          <>
+            <SidebarMenuToggle />
+            <WorkspaceHeaderTitleBar
+              isLoading={isWorkspaceHeaderLoading}
+              title={workspaceHeaderTitle}
+              subtitle={workspaceHeaderSubtitle}
+              isSubtitleDistinct={isWorkspaceHeaderSubtitleDistinct}
+              currentBranchName={currentBranchName}
+              workspace={workspace}
+              showWorkspaceSetup={showWorkspaceSetup}
+              importAgentDisabled={!canOpenImportSheet}
+              copyPathDisabled={!workspaceDirectory}
+              onOpenImportSheet={openImportSheet}
+              onCopyWorkspacePath={handleCopyWorkspacePath}
+              onCopyBranchName={handleCopyBranchName}
+              onOpenSetupTab={handleOpenSetupTab}
+            />
+          </>
+        }
+        right={headerRight}
+      />
+    );
+  }, [
+    bot,
+    canOpenImportSheet,
+    currentBranchName,
+    handleCopyBranchName,
+    handleCopyWorkspacePath,
+    handleOpenSetupTab,
+    headerRight,
+    isWorkspaceHeaderLoading,
+    workspace,
+    openImportSheet,
+    showScreenHeader,
+    showWorkspaceSetup,
+    workspaceDirectory,
+    workspaceHeaderSubtitle,
+    workspaceHeaderTitle,
+    isWorkspaceHeaderSubtitleDistinct,
+    workspaceActionsInBar,
+  ]);
   const compactHeaderScripts = useMemo(
     () => ({
       actions: scriptActions,
@@ -2881,7 +2912,7 @@ function WorkspaceScreenContent({
           workspace={workspace}
           onSelectSwitcherTab={commands.tabs.reveal}
           createTerminalDisabled={createTerminalDisabled}
-          onCreateDraftTab={handleCreateDraftTab}
+          onCreateDraftTab={bot ? undefined : handleCreateDraftTab}
           onCreateTerminal={handleCreateTerminal}
           onCopyResumeCommand={handleCopyResumeCommand}
           onCopyAgentId={handleCopyAgentId}
@@ -2896,6 +2927,7 @@ function WorkspaceScreenContent({
       );
     },
     [
+      bot,
       workspace,
       commands,
       createTerminalDisabled,
@@ -2913,6 +2945,25 @@ function WorkspaceScreenContent({
   const renderCompactWorkspaceHeader = useCallback(
     (paneTabs: WorkspaceCompactHeaderTabs | null, actionsOnly = false) => {
       const tabSwitcher = paneTabs ? renderWorkspaceTabSwitcher(paneTabs) : null;
+      if (bot) {
+        return (
+          <CompactWorkspaceHeader
+            headerVariant={actionsOnly ? "full" : "compact"}
+            isRouteFocused={isRouteFocused}
+            isCompact={isMobile}
+            tabSwitcher={tabSwitcher}
+            inDesktopTitlebar={explorerControls.inDesktopTitlebar}
+            explorerAction={null}
+            isLoading={false}
+            title={bot.title}
+            subtitle={null}
+            isSubtitleDistinct={false}
+            serverId={normalizedServerId}
+          >
+            {bot.headerRight}
+          </CompactWorkspaceHeader>
+        );
+      }
       return (
         <CompactWorkspaceHeader
           headerVariant={actionsOnly ? "full" : "compact"}
@@ -2951,6 +3002,7 @@ function WorkspaceScreenContent({
       );
     },
     [
+      bot,
       renderWorkspaceTabSwitcher,
       explorerControls.inDesktopTitlebar,
       explorerControls.compactAction,

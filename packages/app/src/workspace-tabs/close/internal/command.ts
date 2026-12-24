@@ -183,11 +183,16 @@ function getLayoutTabs(workspaceKey: string): WorkspaceTabDescriptor[] {
   });
 }
 
+/** A Bot's chat stays on the Bot screen, so no close, bulk close or pane close takes its tab. */
+function staysOnScreen(target: WorkspaceTabTarget): boolean {
+  return target.kind === "bot";
+}
+
 function pickTabs(workspaceKey: string, tabIds: readonly string[]): WorkspaceTabDescriptor[] {
   const tabsById = new Map(getLayoutTabs(workspaceKey).map((tab) => [tab.tabId, tab]));
   return tabIds.flatMap((tabId) => {
     const tab = tabsById.get(tabId);
-    return tab ? [tab] : [];
+    return tab && !staysOnScreen(tab.target) ? [tab] : [];
   });
 }
 
@@ -663,6 +668,7 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     const tab = getLayoutTabs(workspaceKey).find((candidate) => candidate.tabId === tabId);
     if (
       !tab ||
+      staysOnScreen(tab.target) ||
       !(await confirmDiscardChanges(workspaceKey, tabId, isDraftModified(serverId, tab.target)))
     ) {
       return false;

@@ -462,6 +462,15 @@ function TabContextMenuItem({
   );
 }
 
+/** Where `+` sits: after the tabs, in the toolbar once the tabs scroll, or nowhere. */
+function resolveNewTabPlacement(
+  shown: boolean | undefined,
+  requiresHorizontalScrollFallback: boolean,
+): "inline" | "toolbar" | null {
+  if (shown === false) return null;
+  return requiresHorizontalScrollFallback ? "toolbar" : "inline";
+}
+
 function tabKeyExtractor(tab: WorkspaceDesktopTabRowItem) {
   return `${tab.tab.key}:${tab.tab.kind}`;
 }
@@ -567,6 +576,8 @@ export interface WorkspaceDesktopTabsRowProps {
   onExitFocusMode: () => void;
   /** Exact synchronous width available for this tab rail from `ShellLayout` (avoids `onLayout` pass). */
   availableWidth?: number;
+  /** False hides `+`, for a rail with nowhere to open a tab yet. Absent means shown. */
+  showNewTabButton?: boolean;
 }
 
 interface ResolvedWorkspaceDesktopTabsRowProps extends Omit<WorkspaceDesktopTabsRowProps, "tabs"> {
@@ -1301,6 +1312,7 @@ function ResolvedWorkspaceDesktopTabsRow({
   focusModeEnabled,
   onExitFocusMode,
   availableWidth,
+  showNewTabButton,
 }: ResolvedWorkspaceDesktopTabsRowProps) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
@@ -1407,6 +1419,10 @@ function ResolvedWorkspaceDesktopTabsRow({
       tabsScrollRef.current?.scrollTo({ x: 0, animated: false });
     }
   }, [layout.requiresHorizontalScrollFallback, tabsScrollRef]);
+  const newTabPlacement = resolveNewTabPlacement(
+    showNewTabButton,
+    layout.requiresHorizontalScrollFallback,
+  );
 
   const handleDragEnd = useCallback(
     (nextTabs: ResolvedWorkspaceDesktopTabRowItem[]) => {
@@ -1586,7 +1602,7 @@ function ResolvedWorkspaceDesktopTabsRow({
             getItemData={getTabDragData}
             renderItem={renderTab}
           />
-          {!layout.requiresHorizontalScrollFallback ? (
+          {newTabPlacement === "inline" ? (
             <WorkspaceNewTabButton
               panePanelKinds={panePanelKinds}
               host={host}
@@ -1610,7 +1626,7 @@ function ResolvedWorkspaceDesktopTabsRow({
         panePanelKinds={panePanelKinds}
         host={host}
         launchPurpose={launchPurpose}
-        showNewTabButton={layout.requiresHorizontalScrollFallback}
+        showNewTabButton={newTabPlacement === "toolbar"}
         showSplitActions={showPaneSplitActions}
         showMaximizeAction={showPaneMaximizeAction}
         paneMaximized={paneMaximized}

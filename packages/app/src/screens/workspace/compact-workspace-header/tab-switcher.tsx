@@ -101,7 +101,7 @@ function getFallbackTabOptionDescription(
   if (tab.target.kind === "setup") {
     return labels.workspaceSetup;
   }
-  if (tab.target.kind === "agent") {
+  if (tab.target.kind === "agent" || tab.target.kind === "bot") {
     return labels.agent;
   }
   if (tab.target.kind === "terminal") {
@@ -138,7 +138,8 @@ interface MobileWorkspaceTabSwitcherProps {
   workspace: WorkspaceRef;
   onSelectSwitcherTab: (key: string) => void;
   createTerminalDisabled: boolean;
-  onCreateDraftTab: (input?: { paneId?: string }) => void;
+  /** Absent where a new chat does not belong (a Bot's screen): the New agent button is hidden. */
+  onCreateDraftTab?: (input?: { paneId?: string }) => void;
   onCreateTerminal: (input?: { paneId?: string }) => void;
   onCopyResumeCommand: (agentId: string) => Promise<void> | void;
   onCopyAgentId: (agentId: string) => Promise<void> | void;
@@ -391,7 +392,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
 
   const handleNewAgent = useCallback(() => {
     setIsOpen(false);
-    onCreateDraftTab({ paneId });
+    onCreateDraftTab?.({ paneId });
   }, [onCreateDraftTab, paneId]);
 
   const handleNewTerminal = useCallback(() => {
@@ -402,15 +403,17 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
   const footer = useMemo(
     () => (
       <View style={styles.tabSwitcherFooter}>
-        <Button
-          testID="workspace-tab-switcher-new-agent"
-          style={styles.tabSwitcherFooterButton}
-          variant="secondary"
-          leftIcon={SquarePen}
-          onPress={handleNewAgent}
-        >
-          {t("workspace.header.actions.newAgent")}
-        </Button>
+        {onCreateDraftTab ? (
+          <Button
+            testID="workspace-tab-switcher-new-agent"
+            style={styles.tabSwitcherFooterButton}
+            variant="secondary"
+            leftIcon={SquarePen}
+            onPress={handleNewAgent}
+          >
+            {t("workspace.header.actions.newAgent")}
+          </Button>
+        ) : null}
         <Button
           testID="workspace-tab-switcher-new-terminal"
           style={styles.tabSwitcherFooterButton}
@@ -423,7 +426,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
         </Button>
       </View>
     ),
-    [createTerminalDisabled, handleNewAgent, handleNewTerminal, t],
+    [createTerminalDisabled, handleNewAgent, handleNewTerminal, onCreateDraftTab, t],
   );
 
   const dismissSwitcher = useCallback(() => setIsOpen(false), []);

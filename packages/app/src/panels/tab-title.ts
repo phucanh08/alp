@@ -14,6 +14,7 @@ import {
   resolveAgentLabel,
   terminalTabLabel,
 } from "@/panels/tab-labels";
+import { builtinSidebarNavLabelKey } from "@/sidebar-nav";
 import { pluginExecutionApprovals } from "@/plugins/execution-approval";
 import { pluginRegistry } from "@/plugins/registry";
 import { resolvePluginPanelPresentation } from "@/plugins/workspace-panels/resolution";
@@ -42,6 +43,8 @@ export function readTabTitle({ serverId, workspaceId, target }: TabTitleInput): 
       return readDraftTitle(serverId, target.draftId);
     case "agent":
       return readAgentTitle(serverId, target.agentId);
+    case "bot":
+      return i18n.t(builtinSidebarNavLabelKey("bot"));
     case "provider_subagent":
       return providerSubagentTabLabel(
         useProviderSubagentStore

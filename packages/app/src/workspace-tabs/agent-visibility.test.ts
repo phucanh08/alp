@@ -263,6 +263,29 @@ describe("workspace agent visibility", () => {
     ).toBe(false);
   });
 
+  it("keeps a Bot's agent active without opening it as a chat tab of the Bot's workspace", () => {
+    const worker = makeAgent({ id: "worker", cwd: "/home/u/alp-bot", workspaceId: WORKSPACE_ID });
+    const bot = {
+      ...makeAgent({ id: "bot", cwd: "/home/u/alp-bot", workspaceId: WORKSPACE_ID }),
+      metadata: { "alp.bot": "personal-assistant" },
+    };
+    const specialist = {
+      ...makeAgent({ id: "specialist", cwd: "/home/u/alp-bot", workspaceId: WORKSPACE_ID }),
+      metadata: { "alp.bot": "specialist", "alp.bot-id": "writer" },
+    };
+    const result = deriveWorkspaceAgentVisibility({
+      workspaceId: WORKSPACE_ID,
+      sessionAgents: new Map([
+        [worker.id, worker],
+        [bot.id, bot],
+        [specialist.id, specialist],
+      ]),
+    });
+
+    expect(result.autoOpenAgentIds).toEqual(new Set([worker.id]));
+    expect(result.activeAgentIds).toEqual(new Set([worker.id, bot.id, specialist.id]));
+  });
+
   it("uses directory ownership before historical details when identifying foreign agents", () => {
     const own = makeAgent({ id: "own", cwd: "/repo", workspaceId: WORKSPACE_ID });
     const foreign = makeAgent({ id: "foreign", cwd: "/repo", workspaceId: "ws-2" });
