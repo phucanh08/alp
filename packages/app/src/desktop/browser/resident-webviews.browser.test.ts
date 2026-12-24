@@ -677,3 +677,77 @@ describe("guest viewport confirmation", () => {
     await expectTimeout(results);
   });
 });
+
+// The guest paints an opaque page canvas, white unless the page asks for a dark one, as a browser
+// does. Until it shows a page, the webview stays see-through so an empty tab or a failed load shows
+// the pane's own surface instead of a white sheet.
+describe("browser page canvas", () => {
+  afterEach(() => {
+    clearResidentBrowserWebviewsForTests();
+  });
+
+  function preparedGuest(initialUrl: string | null = null) {
+    const webview = document.createElement("webview");
+    let url = initialUrl ?? "";
+    Object.defineProperty(webview, "getURL", { value: () => url });
+    prepareTestBrowser(webview, {
+      browserId: "canvas",
+      workspaceId: "workspace-canvas",
+      initialUrl,
+    });
+    const emit = (type: string, fields: Record<string, unknown> = {}) =>
+      webview.dispatchEvent(Object.assign(new Event(type), fields));
+    return {
+      webview,
+      shows: () => webview.style.opacity !== "0",
+      load(nextUrl: string) {
+        emit("did-start-loading");
+        url = nextUrl;
+        emit("did-navigate", { url: nextUrl });
+        emit("dom-ready");
+      },
+      fail(nextUrl: string, errorCode: number, isMainFrame = true) {
+        emit("did-start-loading");
+        emit("did-fail-load", { errorCode, isMainFrame, validatedURL: nextUrl });
+        if (isMainFrame && errorCode !== -3) url = nextUrl;
+        emit("dom-ready");
+      },
+      emit,
+    };
+  }
+
+  it("shows nothing before the first page and on an empty tab", () => {
+    const guest = preparedGuest();
+    expect(guest.shows()).toBe(false);
+    guest.load("about:blank");
+    expect(guest.shows()).toBe(false);
+  });
+
+  it("shows a page once its document is ready, and hides again on an empty tab", () => {
+    const guest = preparedGuest("https://example.com/");
+    expect(guest.shows()).toBe(false);
+    guest.load("https://example.com/");
+    expect(guest.shows()).toBe(true);
+    guest.load("about:blank");
+    expect(guest.shows()).toBe(false);
+  });
+
+  it("keeps a failed load, a certificate error included, covered until a page loads", () => {
+    const guest = preparedGuest();
+    guest.fail("http://127.0.0.1:1/", -102);
+    expect(guest.shows()).toBe(false);
+    guest.fail("https://self-signed.test/", -202);
+    expect(guest.shows()).toBe(false);
+    guest.load("https://example.com/");
+    expect(guest.shows()).toBe(true);
+  });
+
+  it("keeps showing the page when only a frame failed or a load was cut short", () => {
+    const guest = preparedGuest();
+    guest.load("https://example.com/");
+    guest.fail("https://ads.example.net/", -105, false);
+    expect(guest.shows()).toBe(true);
+    guest.fail("https://example.com/next", -3);
+    expect(guest.shows()).toBe(true);
+  });
+});
