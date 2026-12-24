@@ -149,6 +149,12 @@ contextBridge.exposeInMainWorld("alpDesktop", {
     }) => ipcRenderer.invoke("alp:browser:set-workspace-active-browser", input),
     focus: (browserId: string) => ipcRenderer.invoke("alp:browser:focus", browserId),
     openDevTools: (browserId: string) => ipcRenderer.invoke("alp:browser:open-devtools", browserId),
+    getCertificateWarning: (browserId: string) =>
+      ipcRenderer.invoke("alp:browser:get-certificate-warning", browserId),
+    allowCertificate: (input: { browserId: string; url: string }) =>
+      ipcRenderer.invoke("alp:browser:allow-certificate", input),
+    getCertificateStatus: (browserId: string) =>
+      ipcRenderer.invoke("alp:browser:get-certificate-status", browserId),
     clearProfile: (input?: {
       slug?: string;
       legacyBrowserIds?: string[];

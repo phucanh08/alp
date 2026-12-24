@@ -822,6 +822,31 @@ export const zhCN: TranslationResources = {
         errorTitle: "无法连接浏览器代理",
         browseLocally: "本地浏览",
       },
+      certificate: {
+        title: "{{host}} 的证书不受信任",
+        description:
+          "可能有人在冒充此网站或读取你发送的内容。只有在你了解此服务器时才继续，例如你网络中的开发服务器。",
+        blockedDescription: "此证书错误无法跳过，因此 Alp 无法打开此页面。",
+        problems: {
+          selfSigned: "这是自签名证书",
+          untrustedIssuer: "由这台电脑不信任的机构签发",
+          expired: "已过期",
+          notYetValid: "尚未生效",
+          nameMismatch: "是为其他域名签发的",
+          other: "无法验证（{{code}}）",
+        },
+        back: "返回",
+        continue: "仍然继续",
+        continueFailed: "无法继续打开此页面。请刷新后重试。",
+        notSecure: "不安全",
+        notSecureHint: "此网站的证书不受信任",
+        notTls: {
+          title: "{{host}} 在此端口上未使用 HTTPS",
+          description:
+            "服务器未通过 TLS 响应，因此无法用 https:// 打开页面。如果它是普通 HTTP 服务器，请用 http:// 打开。",
+          openHttp: "用 http:// 打开",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "主机未连接",

@@ -198,6 +198,23 @@ export interface DesktopBrowserProxyTicketRequestEvent {
   serverId: string;
 }
 
+export type DesktopBrowserCertificateProblem =
+  | "self-signed"
+  | "untrusted-issuer"
+  | "expired"
+  | "not-yet-valid"
+  | "name-mismatch"
+  | "other";
+
+/** A main-frame load that main refused because its certificate failed verification. */
+export interface DesktopBrowserCertificateWarning {
+  url: string;
+  host: string;
+  errorCode: string;
+  problems: DesktopBrowserCertificateProblem[];
+  canProceed: boolean;
+}
+
 export interface DesktopBrowserBridge {
   readonly profilePartition?: string;
   listProfiles?: () => Promise<BrowserProfileCatalogEntry[]>;
@@ -221,6 +238,10 @@ export interface DesktopBrowserBridge {
   }) => Promise<void>;
   focus?: (browserId: string) => Promise<boolean>;
   openDevTools?: (browserId: string) => Promise<unknown>;
+  getCertificateWarning?: (browserId: string) => Promise<DesktopBrowserCertificateWarning | null>;
+  /** Trusts the certificate main recorded for this tab's failed load, then reloads it. */
+  allowCertificate?: (input: { browserId: string; url: string }) => Promise<boolean>;
+  getCertificateStatus?: (browserId: string) => Promise<{ certificateBypassed: boolean } | null>;
   clearProfile?: (input?: {
     slug?: string;
     legacyBrowserIds?: string[];

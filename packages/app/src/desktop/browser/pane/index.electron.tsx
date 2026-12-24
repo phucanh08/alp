@@ -35,6 +35,7 @@ import MousePointer2 from "lucide-react-native/icons/mouse-pointer-2";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Smartphone from "lucide-react-native/icons/smartphone";
 import Tablet from "lucide-react-native/icons/tablet";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import Wrench from "lucide-react-native/icons/wrench";
 import X from "lucide-react-native/icons/x";
 import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles";
@@ -96,6 +97,12 @@ import {
   type BrowserElementSelection,
   type ElementSelectorOutcome,
 } from "./element-selector.electron";
+import {
+  classifyBrowserLoadFailure,
+  isExplainedLoadRejection,
+  type BrowserPageProblem,
+} from "./page-problem";
+import { BrowserPageProblemPanel } from "./page-problem-panel.electron";
 
 type ElectronWebview = HTMLElement & {
   canGoBack?: () => boolean;
@@ -866,6 +873,9 @@ export function BrowserPane({
   const toastRef = useRef(toast);
   toastRef.current = toast;
   const [pendingSelection, setPendingSelection] = useState<BrowserElementSelection | null>(null);
+  const [pageProblem, setPageProblem] = useState<BrowserPageProblem | null>(null);
+  const [continuingPastCertificate, setContinuingPastCertificate] = useState(false);
+  const [certificateBypassed, setCertificateBypassed] = useState(false);
   // Screenshot is captured at selection time (overlay already torn down, no
   // scroll drift) and reused when the annotation card is submitted.
   const pendingScreenshotRef = useRef<AttachmentMetadata | undefined>(undefined);
@@ -992,7 +1002,45 @@ export function BrowserPane({
       initialUrl: initialUnsafeNavigationMessage ? "about:blank" : currentUrl,
     });
     webviewRef.current = webview;
+    const refreshCertificateStatus = () => {
+      const getStatus = getDesktopHost()?.browser?.getCertificateStatus;
+      if (typeof getStatus !== "function") {
+        return;
+      }
+      void getStatus(browserIdRef.current)
+        .then((status) => {
+          setCertificateBypassed(status?.certificateBypassed === true);
+          return undefined;
+        })
+        .catch(() => undefined);
+    };
+    const loadCertificateWarning = (url: string | null) => {
+      const getWarning = getDesktopHost()?.browser?.getCertificateWarning;
+      if (typeof getWarning !== "function") {
+        return;
+      }
+      void getWarning(browserIdRef.current)
+        .then((warning) => {
+          setPageProblem((current) => {
+            if (url === null) {
+              // A remounted pane restores the warning for the page the guest still shows.
+              return warning && !current
+                ? { kind: "certificate", url: warning.url, host: warning.host, warning }
+                : current;
+            }
+            return current?.kind === "certificate" && current.url === url
+              ? { ...current, warning }
+              : current;
+          });
+          return undefined;
+        })
+        .catch(() => undefined);
+    };
     const onRegistered = () => {
+      if (webview.dataset.registeredPartition) {
+        loadCertificateWarning(null);
+        refreshCertificateStatus();
+      }
       if (webview.dataset.registeredPartition && queuedNavigationUrlRef.current) {
         const queuedUrl = queuedNavigationUrlRef.current;
         queuedNavigationUrlRef.current = null;
@@ -1026,6 +1074,8 @@ export function BrowserPane({
 
     const handleStartLoading = () => {
       selectorControllerRef.current?.stopForWebview(webview);
+      setPageProblem(null);
+      setContinuingPastCertificate(false);
       updateBrowser(browserId, { isLoading: true, lastError: null });
       syncNavigationState({ syncUrl: false });
     };
@@ -1056,6 +1106,7 @@ export function BrowserPane({
         return current === normalized ? current : normalized;
       });
       syncNavigationState();
+      refreshCertificateStatus();
     };
     const handleWillNavigate = (event: Event) => {
       const nextUrl =
@@ -1088,6 +1139,18 @@ export function BrowserPane({
       updateBrowserRef.current(browserIdRef.current, { faviconUrl: favicons[0] ?? null });
     };
     const handleLoadFailed = (event: Event) => {
+      const problem = classifyBrowserLoadFailure(
+        event as Event & { errorCode?: unknown; isMainFrame?: unknown; validatedURL?: unknown },
+      );
+      if (problem) {
+        updateBrowserRef.current(browserIdRef.current, { isLoading: false, lastError: null });
+        setCertificateBypassed(false);
+        setPageProblem(problem);
+        if (problem.kind === "certificate") {
+          loadCertificateWarning(problem.url);
+        }
+        return;
+      }
       const message = getWebviewLoadErrorMessage(event, browserErrorLabelsRef.current.failedToLoad);
       if (!message) {
         return;
@@ -1238,7 +1301,7 @@ export function BrowserPane({
       if (webview?.loadURL) {
         void webview.loadURL(normalizedUrl).catch((error: unknown) => {
           const message = getLoadUrlRejectionMessage(error, browserErrorLabels.failedToLoad);
-          if (!message) {
+          if (!message || isExplainedLoadRejection(message)) {
             return;
           }
           updateBrowserRef.current(browserIdRef.current, {
@@ -1294,6 +1357,44 @@ export function BrowserPane({
     }
     webviewRef.current?.reload?.();
   }, [browser?.isLoading, browserId, updateBrowser]);
+
+  const handlePageProblemBack = useCallback(() => {
+    const webview = webviewRef.current;
+    setPageProblem(null);
+    if (webview?.canGoBack?.()) {
+      webview.goBack?.();
+      syncNavigationState();
+      return;
+    }
+    navigate("about:blank");
+  }, [navigate, syncNavigationState]);
+
+  const handleOpenPlainHttp = useCallback(() => {
+    if (pageProblem?.kind === "not-tls") {
+      navigate(pageProblem.httpUrl);
+    }
+  }, [navigate, pageProblem]);
+
+  const handleContinuePastCertificate = useCallback(() => {
+    const problem = pageProblem;
+    const allowCertificate = getDesktopHost()?.browser?.allowCertificate;
+    if (problem?.kind !== "certificate" || typeof allowCertificate !== "function") {
+      return;
+    }
+    setContinuingPastCertificate(true);
+    void allowCertificate({ browserId: browserIdRef.current, url: problem.url })
+      .then((allowed) => {
+        if (!allowed) {
+          setContinuingPastCertificate(false);
+          toastRef.current?.error(t("workspace.browser.certificate.continueFailed"));
+        }
+        return undefined;
+      })
+      .catch(() => {
+        setContinuingPastCertificate(false);
+        toastRef.current?.error(t("workspace.browser.certificate.continueFailed"));
+      });
+  }, [pageProblem, t]);
 
   useEffect(() => {
     if (!isElectronRuntime() || !isInteractive) {
@@ -1793,6 +1894,19 @@ export function BrowserPane({
           />
         ) : null}
         <View style={styles.urlBarWrap}>
+          {certificateBypassed && !pageProblem ? (
+            <View
+              accessible
+              accessibilityLabel={t("workspace.browser.certificate.notSecureHint")}
+              style={styles.notSecureBadge}
+              testID="browser-not-secure"
+            >
+              <TriangleAlert size={12} color={theme.colors.statusWarning} />
+              <Text style={styles.notSecureText}>
+                {t("workspace.browser.certificate.notSecure")}
+              </Text>
+            </View>
+          ) : null}
           <TextInput
             accessibilityLabel={t("workspace.browser.controls.browserUrl")}
             autoCapitalize="none"
@@ -1885,6 +1999,16 @@ export function BrowserPane({
               ref: setWebviewHostNode,
               style: webviewHostStyle,
             })}
+            {pageProblem && isPresented ? (
+              <BrowserPageProblemPanel
+                anchor={webviewClipRef.current}
+                problem={pageProblem}
+                continuing={continuingPastCertificate}
+                onBack={handlePageProblemBack}
+                onContinue={handleContinuePastCertificate}
+                onOpenHttp={handleOpenPlainHttp}
+              />
+            ) : null}
             {pendingSelection ? (
               <BrowserElementAnnotationCard
                 anchor={webviewClipRef.current}
@@ -2060,6 +2184,17 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface1,
     borderWidth: 1,
     borderColor: theme.colors.border,
+  },
+  notSecureBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+    marginRight: theme.spacing[2],
+    flexShrink: 0,
+  },
+  notSecureText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.statusWarning,
   },
   urlInput: {
     flex: 1,

@@ -828,6 +828,31 @@ export const ja: TranslationResources = {
         errorTitle: "ブラウザプロキシに接続できませんでした",
         browseLocally: "ローカルで閲覧",
       },
+      certificate: {
+        title: "{{host}} の証明書は信頼できません",
+        description:
+          "誰かがこのサイトになりすましているか、送信内容を読み取っている可能性があります。ネットワーク内の開発サーバーなど、知っているサーバーの場合のみ続行してください。",
+        blockedDescription: "この証明書エラーは無視できないため、Alp はこのページを開けません。",
+        problems: {
+          selfSigned: "自己署名証明書です",
+          untrustedIssuer: "このコンピューターが信頼していない認証局が発行しています",
+          expired: "有効期限が切れています",
+          notYetValid: "まだ有効になっていません",
+          nameMismatch: "別のドメイン用に発行されています",
+          other: "検証できませんでした（{{code}}）",
+        },
+        back: "戻る",
+        continue: "このまま続行",
+        continueFailed: "このページに進めませんでした。再読み込みしてもう一度お試しください。",
+        notSecure: "保護されていません",
+        notSecureHint: "このサイトの証明書は信頼できません",
+        notTls: {
+          title: "{{host}} はこのポートで HTTPS を使用していません",
+          description:
+            "サーバーが TLS なしで応答したため、https:// でページを開けません。通常の HTTP サーバーであれば http:// で開いてください。",
+          openHttp: "http:// で開く",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "ホストが接続されていません",

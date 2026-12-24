@@ -56,6 +56,7 @@ class FakeTab implements TabContents {
     return capture();
   }
   public readonly loadedUrls: string[] = [];
+  public loadUrlError: Error | null = null;
   public readonly scripts: string[] = [];
   public readonly actions: string[] = [];
   public readonly capturedViewports: AbortSignal[] = [];
@@ -179,6 +180,9 @@ class FakeTab implements TabContents {
 
   public async loadURL(url: string): Promise<void> {
     this.loadedUrls.push(url);
+    if (this.loadUrlError) {
+      throw this.loadUrlError;
+    }
   }
 
   public goBack(): void {
@@ -1458,6 +1462,68 @@ describe("executeAutomationCommand", () => {
       },
     });
     expect(browser.tab.loadedUrls).toEqual([]);
+  });
+
+  test("navigate reports an untrusted certificate as something only the user can allow", async () => {
+    const browser = new BrowserAutomationHarness();
+    browser.tab.loadUrlError = new Error(
+      "ERR_CERT_AUTHORITY_INVALID (-202) loading 'https://192.168.1.69:8443/'",
+    );
+
+    const result = await browser.execute({
+      command: "navigate",
+      args: { browserId: BROWSER_A, url: "https://192.168.1.69:8443/" },
+    });
+
+    expect(result).toMatchObject({
+      requestId: "req-navigate",
+      ok: false,
+      error: { code: "browser_denied", retryable: false },
+    });
+    const message = result.ok ? "" : result.error.message;
+    expect(message).toContain("192.168.1.69:8443");
+    expect(message).toContain("ERR_CERT_AUTHORITY_INVALID");
+    expect(message).toContain("Continue anyway");
+  });
+
+  test("navigate names the redirect target whose certificate failed", async () => {
+    const browser = new BrowserAutomationHarness();
+    browser.tab.loadUrlError = new Error(
+      "ERR_CERT_AUTHORITY_INVALID (-202) loading 'https://192.168.1.69:8443/target#/after'",
+    );
+
+    const result = await browser.execute({
+      command: "navigate",
+      args: { browserId: BROWSER_A, url: "http://192.168.1.69:8080/redir" },
+    });
+
+    expect(result.ok ? "" : result.error.message).toContain(
+      "The TLS certificate for 192.168.1.69:8443 is not trusted",
+    );
+  });
+
+  test("navigate explains an HTTPS URL on a port without TLS", async () => {
+    const browser = new BrowserAutomationHarness();
+    browser.tab.loadUrlError = new Error(
+      "ERR_SSL_PROTOCOL_ERROR (-107) loading 'https://192.168.1.69:8080/'",
+    );
+
+    const result = await browser.execute({
+      command: "navigate",
+      args: { browserId: BROWSER_A, url: "https://192.168.1.69:8080/" },
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: "browser_denied" } });
+    expect(result.ok ? "" : result.error.message).toContain("http://");
+  });
+
+  test("navigate still surfaces other load failures", async () => {
+    const browser = new BrowserAutomationHarness();
+    browser.tab.loadUrlError = new Error("ERR_CONNECTION_REFUSED (-102) loading 'https://x/'");
+
+    await expect(
+      browser.execute({ command: "navigate", args: { browserId: BROWSER_A, url: "https://x/" } }),
+    ).rejects.toThrow("ERR_CONNECTION_REFUSED");
   });
 
   test("navigation actions dispatch to the explicit tab", async () => {

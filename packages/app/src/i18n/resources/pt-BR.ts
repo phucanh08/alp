@@ -827,6 +827,33 @@ export const ptBR: TranslationResources = {
         errorTitle: "Não foi possível conectar o proxy do navegador",
         browseLocally: "Navegar localmente",
       },
+      certificate: {
+        title: "O certificado de {{host}} não é confiável",
+        description:
+          "Alguém pode estar se passando por este site ou lendo o que você envia. Continue só se você conhece este servidor, como um servidor de desenvolvimento da sua rede.",
+        blockedDescription:
+          "O Alp não pode abrir esta página porque este erro de certificado não pode ser ignorado.",
+        problems: {
+          selfSigned: "Ele é autoassinado",
+          untrustedIssuer: "Foi emitido por uma autoridade em que este computador não confia",
+          expired: "Ele expirou",
+          notYetValid: "Ainda não é válido",
+          nameMismatch: "Foi emitido para outro domínio",
+          other: "Não foi possível verificá-lo ({{code}})",
+        },
+        back: "Voltar",
+        continue: "Continuar mesmo assim",
+        continueFailed:
+          "Não foi possível continuar para esta página. Recarregue e tente novamente.",
+        notSecure: "Não seguro",
+        notSecureHint: "O certificado deste site não é confiável",
+        notTls: {
+          title: "{{host}} não usa HTTPS nesta porta",
+          description:
+            "O servidor respondeu sem TLS, então a página não abre com https://. Se for um servidor HTTP comum, abra com http://.",
+          openHttp: "Abrir com http://",
+        },
+      },
     },
     terminal: {
       hostDisconnected: "Host não está conectado",

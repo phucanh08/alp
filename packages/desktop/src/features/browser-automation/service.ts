@@ -1271,13 +1271,57 @@ async function executeNavigate(
       );
     }
     snapshotEngine.clearBrowser(browserId);
-    await target.contents.loadURL(url);
+    try {
+      await target.contents.loadURL(url);
+    } catch (error) {
+      const failure = tlsNavigationFailure(requestId, url, error);
+      if (failure) {
+        return failure;
+      }
+      throw error;
+    }
     return {
       requestId,
       ok: true,
       result: { command: "navigate", browserId: target.browserId, url },
     };
   });
+}
+
+/**
+ * Agents cannot pass a certificate warning: only the user can, in the Alp browser. Loopback pages
+ * never reach here because main trusts them without asking.
+ */
+function tlsNavigationFailure(
+  requestId: string,
+  url: string,
+  error: unknown,
+): FailurePayload | null {
+  const message = error instanceof Error ? error.message : String(error);
+  // After a redirect the failing address is the target, which Electron names in the message.
+  const failedUrl = /loading '([^']+)'/.exec(message)?.[1] ?? url;
+  let host = failedUrl;
+  try {
+    host = new URL(failedUrl).host;
+  } catch {
+    // Keep the raw URL in the message.
+  }
+  const certificateError = /\bERR_CERT_[A-Z_]+\b/.exec(message)?.[0];
+  if (certificateError) {
+    return fail(
+      requestId,
+      "browser_denied",
+      `The TLS certificate for ${host} is not trusted (${certificateError}). Agents cannot bypass this warning. Ask the user to open the page in the Alp browser and choose "Continue anyway", then retry.`,
+    );
+  }
+  if (message.includes("ERR_SSL_PROTOCOL_ERROR")) {
+    return fail(
+      requestId,
+      "browser_denied",
+      `${host} did not answer with TLS (ERR_SSL_PROTOCOL_ERROR). If the server on this port speaks plain HTTP, navigate to the http:// URL instead.`,
+    );
+  }
+  return null;
 }
 
 async function executeNavigationAction(
