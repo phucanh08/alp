@@ -48,8 +48,8 @@ export function BotTabArea(props: BotTabAreaProps): ReactElement {
   });
   const workspace = useBotWorkspace(props.serverId, props.directory || agentCwd);
   const tab = useMemo<BotTabValue>(
-    () => ({ botId, name, icon, body: children }),
-    [botId, children, icon, name],
+    () => ({ botId, name, icon, agent: props.agent, body: children }),
+    [botId, children, icon, name, props.agent],
   );
   const variant = useMemo<WorkspaceBotVariant>(
     () => ({ botId, title, headerRight }),

@@ -13,10 +13,13 @@ import { StyleSheet } from "react-native-unistyles";
 import invariant from "tiny-invariant";
 import { create } from "zustand";
 import { resolveBotPresentation, type BotVisual } from "@/bot/bot-presentation";
+import type { BotAgentRef } from "@/bot/use-existing-bot-agent";
+import { selectAgentStatusBucket } from "@/agent-presentation";
 import { ProjectIconView } from "@/components/project-icon-view";
 import { usePaneContext } from "@/panels/pane-context";
 import { definePanel, type PanelDescriptor, type PanelIconProps } from "@/panels/panel-registry";
 import { builtinSidebarNavIcon, builtinSidebarNavLabelKey } from "@/sidebar-nav";
+import { useSessionStore } from "@/stores/session-store";
 import type { WorkspaceFileOpenRequest } from "@/workspace/file-open";
 
 /**
@@ -28,6 +31,8 @@ export interface BotTabValue {
   botId: string;
   name: string | null;
   icon: string | null;
+  /** The Bot's current agent, whose running, needs-input or error state the tab shows. */
+  agent: BotAgentRef | null;
   /** The Bot's first box before its first message, its agent's chat after. */
   body: ReactElement;
 }
@@ -38,18 +43,22 @@ const BotTabFileOpenContext = createContext<((request: WorkspaceFileOpenRequest)
 );
 
 /**
- * The name and emoji of each Bot whose screen is open. The tab's title is also read where React
- * context does not reach, such as the phone's tab switcher, which renders in a portal host.
+ * The name, emoji and current agent of each Bot whose screen is open. The tab's title is also read
+ * where React context does not reach, such as the phone's tab switcher, which renders in a portal
+ * host.
  */
-const useBotTabNames = create<Record<string, { name: string | null; icon: string | null }>>(
-  () => ({}),
-);
+const useBotTabNames = create<
+  Record<string, { name: string | null; icon: string | null; agent: BotAgentRef | null }>
+>(() => ({}));
 
 export function BotTabProvider({ value, children }: { value: BotTabValue; children: ReactNode }) {
-  const { botId, name, icon } = value;
+  const { botId, name, icon, agent } = value;
+  const agentServerId = agent?.serverId ?? null;
+  const agentId = agent?.agentId ?? null;
   useEffect(() => {
-    useBotTabNames.setState({ [botId]: { name, icon } });
-  }, [botId, icon, name]);
+    const ref = agentServerId && agentId ? { serverId: agentServerId, agentId } : null;
+    useBotTabNames.setState({ [botId]: { name, icon, agent: ref } });
+  }, [agentId, agentServerId, botId, icon, name]);
   return <BotTabContext.Provider value={value}>{children}</BotTabContext.Provider>;
 }
 
@@ -99,10 +108,17 @@ function createBotTabIcon(
   };
 }
 
-/** The tab reads as the Bot's sidebar row does: its name, with its emoji or first letter. */
+/**
+ * The tab reads as the Bot's sidebar row does: its name, with its emoji or first letter. Its icon
+ * carries the state of the Bot's current agent the way an agent's own tab does.
+ */
 function useBotDescriptor(target: { kind: "bot"; botId: string }): PanelDescriptor {
   const { t } = useTranslation();
   const own = useBotTabNames((state) => state[target.botId] ?? null);
+  const agent = own?.agent ?? null;
+  const statusBucket = useSessionStore((state) =>
+    agent ? selectAgentStatusBucket(state.sessions[agent.serverId], agent.agentId) : null,
+  );
   const presentation = resolveBotPresentation({
     name: own?.name ?? null,
     icon: own?.icon ?? null,
@@ -122,7 +138,7 @@ function useBotDescriptor(target: { kind: "bot"; botId: string }): PanelDescript
     tooltip: label,
     titleState: "ready",
     icon,
-    statusBucket: null,
+    statusBucket,
   };
 }
 
