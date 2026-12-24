@@ -1068,12 +1068,14 @@ describe("Bot tasks on a real daemon", () => {
       expect(daemonLaunch.systemPrompt).toContain(`${bot.directory}/.alp/memory`);
       // The stored record: same tags, same config, same ceiling.
       expect(recordOf(daemonRecord)).toEqual(recordOf(appRecord));
-      // Both chats are in the same project, so they share its memory.
+      // Both chats are in the Bot's one workspace, so they share its project's memory, and the
+      // Bot screen's tabs, kept per workspace, survive the agent the daemon opens after /clear.
       const workspaces = (await client.fetchWorkspaces({})).entries.filter(
         (entry) => entry.workspaceDirectory === bot.directory,
       );
-      expect(new Set(workspaces.map((entry) => entry.projectId)).size).toBe(1);
-      expect(workspaces.length).toBeGreaterThanOrEqual(2);
+      expect(workspaces).toHaveLength(1);
+      expect(appRecord.workspaceId).toBe(workspaces[0]!.id);
+      expect(daemonRecord.workspaceId).toBe(workspaces[0]!.id);
     }
   }, 180_000);
 

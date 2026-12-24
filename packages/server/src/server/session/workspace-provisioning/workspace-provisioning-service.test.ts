@@ -774,6 +774,50 @@ test("an agent created in a new Bot's directory gets a project, so its memory is
   });
 });
 
+test("a Bot's next agent reuses the workspace of the Bot's directory, so /clear keeps one workspace", async () => {
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+
+  const first = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+  const second = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(second).toBe(first);
+  expect(await workspaceRegistry.listAll()).toHaveLength(1);
+});
+
+test("a Bot's agent brings back its directory's archived workspace instead of minting another", async () => {
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+  const first = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+  await workspaceRegistry.archive(first, ARCHIVED_AT);
+
+  const second = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(second).toBe(first);
+  expect((await workspaceRegistry.get(first))?.archivedAt ?? null).toBeNull();
+  expect(await workspaceRegistry.listAll()).toHaveLength(1);
+});
+
 test("createWorkspaceForDirectory always mints a fresh workspace even when one already occupies the cwd", async () => {
   const repo = path.join(tmpDir, "repo");
   gitRoots.add(repo);

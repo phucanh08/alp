@@ -1,5 +1,6 @@
 import { findCheckoutMatchingWorkspace } from "./session/workspace-checkout/index.js";
 import { DiffSession } from "./diff/index.js";
+import { isBotAgentMetadata } from "./agent/bot-tool-policy.js";
 import { BotAutonomySession } from "./agent/bot-autonomy/session.js";
 import type { BotAutonomyStore } from "./agent/bot-autonomy/store.js";
 import { BotProfilesSession } from "./agent/bots/session.js";
@@ -6313,6 +6314,7 @@ export class Session {
           initialTitle: input.workspacePromptTitle,
           background: inheritWorkspaceBackground(request.background, callerAgent),
           callerWorkspaceId: callerAgent?.workspaceId,
+          reuseDirectoryWorkspace: isBotAgentMetadata(request.metadata),
         }),
         cwd: config.cwd,
       }),

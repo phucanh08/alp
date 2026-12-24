@@ -37,6 +37,12 @@ export interface ResolveOrCreateWorkspaceIdInput {
   initialTitle: string | null;
   background?: boolean;
   callerWorkspaceId?: string;
+  /**
+   * Use the workspace already registered for `cwd` (unarchiving it) instead of minting another.
+   * A Bot's agents all live in the Bot's one directory: each `/clear` starts a new agent there,
+   * and a new workspace per agent would leave the Bot screen's tabs behind on the old one.
+   */
+  reuseDirectoryWorkspace?: boolean;
 }
 
 export interface ImportWorkspaceInput {
@@ -665,6 +671,14 @@ export function createWorkspaceProvisioningService(deps: {
   ): Promise<string> {
     if (input.createdWorktree) return input.createdWorktree.workspace.workspaceId;
     if (input.requestedWorkspaceId) return input.requestedWorkspaceId;
+    if (input.reuseDirectoryWorkspace) {
+      const existing = await findWorkspaceForDirectory(resolve(input.cwd));
+      if (existing) {
+        return existing.archivedAt
+          ? (await ensureWorkspaceRecordUnarchived(existing)).workspaceId
+          : existing.workspaceId;
+      }
+    }
     return (
       await createWorkspaceForDirectory(input.cwd, input.initialTitle, undefined, {
         expectsInitialAgent: true,

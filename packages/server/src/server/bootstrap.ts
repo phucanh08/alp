@@ -1610,6 +1610,7 @@ async function assembleAlpDaemon({
       cwd: creation.cwd,
       initialTitle: null,
       background: false,
+      reuseDirectoryWorkspace: true,
     });
     await emitWorkspaceUpdatesExternal([workspaceId]);
     // A Bot removed while its agent is made keeps nothing that this creation registered. The
