@@ -6,6 +6,8 @@ import { expect, test } from "../support/fixtures";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
 import { expectFileTabOpen } from "../support/helpers/file-explorer";
 import { gotoWorkspace } from "../support/helpers/launcher";
+import { installLocalDesktopHost } from "../support/helpers/local-desktop-host";
+import { getServerId } from "../support/helpers/server-id";
 import { openSettingsSection } from "../support/helpers/settings";
 import { seedWorkspace, type SeedDaemonClient } from "../support/helpers/seed-client";
 
@@ -373,6 +375,53 @@ test.describe("Several Bots", () => {
       await expect(
         page.getByTestId("workspace-new-tab-menu-agent").filter({ visible: true }),
       ).toBeVisible();
+    } finally {
+      await repo.cleanup();
+    }
+  });
+
+  test("in a Mac window the Bot's header has no Explorer toggle, and its Tasks toggle takes the click", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const delta = await client.createBot({
+      name: "Delta",
+      icon: "🔺",
+      provider: "mock",
+      model: "e2e-fast-stream",
+    });
+    const repo = await seedWorkspace({ repoPrefix: "bot-tabs-mac-titlebar-" });
+    try {
+      // The Mac app draws an ordinary workspace's Explorer toggle in the window's title bar.
+      await installLocalDesktopHost(page, repo.repoPath, { windowChromeMode: "native-mac" });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await gotoAppShell(page);
+      const visible = (testId: string) => page.getByTestId(testId).filter({ visible: true });
+
+      await (await waitForBotRow(page, delta.id)).click();
+      await sendFirstMessage(page, "hello delta");
+      // With the Bot's workspace there, the screen is the workspace's own, title bar and all.
+      await expect(visible("workspace-new-tab-button")).toBeVisible({ timeout: 30_000 });
+      await expect(visible("bot-tasks-column")).toBeVisible();
+      // The Bot screen has no Explorer, so nothing of it may sit over the Bot's own buttons.
+      await expect(visible("workspace-explorer-toggle")).toHaveCount(0);
+      await shot(page, "mac-titlebar-bot");
+      await visible("bot-tasks-toggle").click();
+      await expect(page.getByTestId("bot-tasks-column")).toHaveCount(0);
+      await visible("bot-tasks-toggle").click();
+      await expect(visible("bot-tasks-column")).toBeVisible();
+
+      // An ordinary workspace keeps its Explorer toggle in the title bar, and it still works.
+      // A desktop host restores its last screen on load, so go there as a person does.
+      await page.getByTestId(`sidebar-workspace-row-${getServerId()}:${repo.workspaceId}`).click();
+      await expect(visible("workspace-tabs-row").first()).toBeVisible({ timeout: 30_000 });
+      const explorerToggle = visible("workspace-explorer-toggle");
+      await expect(explorerToggle).toHaveCount(1, { timeout: 30_000 });
+      const expanded = await explorerToggle.getAttribute("aria-expanded");
+      await explorerToggle.click();
+      await expect(explorerToggle).not.toHaveAttribute("aria-expanded", expanded ?? "");
+      await shot(page, "mac-titlebar-ordinary");
     } finally {
       await repo.cleanup();
     }

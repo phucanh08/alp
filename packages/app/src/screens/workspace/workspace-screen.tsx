@@ -2743,7 +2743,8 @@ function WorkspaceScreenContent({
   const containerStyle = useMemo(() => [styles.container, styles.containerWorkspaceBackground], []);
 
   const explorerControls = useWorkspaceExplorerControls({
-    hasWorkspace: !!workspaceDirectory,
+    // A Bot screen has no Explorer: its toggle would sit over the Bot's own header buttons.
+    hasWorkspace: !!workspaceDirectory && !bot,
     compact: isMobile,
     focusMode: desktopFocusModeEnabled,
     expanded: isExplorerSidebarShowing,
