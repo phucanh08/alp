@@ -4,7 +4,7 @@ import os from "node:os";
 import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
 
-import { isPathWithin, normalizeRemotePath, resolveLocalPath } from "./scope.js";
+import { isTooBroadForProject, normalizeRemotePath, resolveLocalPath } from "./scope.js";
 import type { BotAutonomyStore } from "./store.js";
 
 type Inbound<T extends SessionInboundMessage["type"]> = Extract<SessionInboundMessage, { type: T }>;
@@ -32,7 +32,7 @@ async function validateDirectory(input: { directory: string; local: boolean }): 
   if (!stat?.isDirectory()) throw new Error("Grant directory does not exist on this host");
   const real = await resolveLocalPath(input.directory);
   const home = await resolveLocalPath(os.homedir());
-  if (isPathWithin(real, home)) {
+  if (isTooBroadForProject(real, home)) {
     throw new Error("Grant directory must be a project directory below your home directory");
   }
   return real;

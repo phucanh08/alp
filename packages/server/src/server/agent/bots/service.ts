@@ -11,7 +11,7 @@ import {
 import { BOT_ID_PATTERN, BOT_SPECIALTY_MAX_LENGTH, type BotProfile } from "@alp/protocol/bots";
 import type { Logger } from "pino";
 
-import { isPathWithin, resolveLocalPath } from "../bot-autonomy/scope.js";
+import { isTooBroadForProject, resolveLocalPath } from "../bot-autonomy/scope.js";
 import { readBotIdentity, writeBotIdentity } from "./identity.js";
 import { BotRegistry, type BotRecord } from "./registry.js";
 
@@ -124,7 +124,7 @@ async function projectOrThrow(raw: string, homeDir: string): Promise<string> {
   if (!stat?.isDirectory()) throw new BotRequestError(`Project "${raw}" is not a directory`);
   const real = await resolveLocalPath(raw);
   const home = await resolveLocalPath(homeDir);
-  if (isPathWithin(real, home)) {
+  if (isTooBroadForProject(real, home)) {
     throw new BotRequestError(
       `Project "${raw}" must be a project directory below your home directory`,
     );

@@ -7,7 +7,7 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,7 +25,8 @@ function snapshot(root: string): Record<string, string> {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else out[full.slice(root.length)] = readFileSync(full, "utf8");
+      // Keys are "/"-separated on every platform, so expectations read the same on Windows.
+      else out[`/${relative(root, full).split(sep).join("/")}`] = readFileSync(full, "utf8");
     }
   };
   if (existsSync(root)) walk(root);
