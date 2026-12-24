@@ -392,3 +392,50 @@ it("hydrates legacy plugin tabs without params or identityKey and round-trips pa
     ]),
   );
 });
+
+it("keeps a Bot's tab and every workspace's tabs through a restart", async () => {
+  const values = new Map<string, string>();
+  const storage: StateStorage = {
+    getItem: (name) => values.get(name) ?? null,
+    setItem: (name, value) => {
+      values.set(name, value);
+    },
+    removeItem: (name) => {
+      values.delete(name);
+    },
+  };
+  const store = createWorkspaceLayoutStore(undefined, storage);
+  await store.persist.rehydrate();
+  const session = "server:session";
+  const bot = "server:bot-directory";
+  store.getState().openTab({
+    workspaceKey: session,
+    target: { kind: "agent", agentId: "agent-1" },
+    intent: "reveal",
+  });
+  store.getState().openTab({
+    workspaceKey: bot,
+    target: { kind: "bot", botId: "default" },
+    intent: "reveal",
+  });
+  store.getState().openTab({
+    workspaceKey: bot,
+    target: { kind: "browser", browserId: "browser-1" },
+    intent: "reveal",
+  });
+
+  const restored = createWorkspaceLayoutStore(undefined, storage);
+  await restored.persist.rehydrate();
+  const targets = (workspaceKey: string) => {
+    const layout = restored.getState().layoutByWorkspace[workspaceKey];
+    if (!layout) return [];
+    return collectAllTabs(layout.root)
+      .map((tab) => tab.target)
+      .filter((target) => target.kind !== "files" && target.kind !== "changes_tree");
+  };
+  expect(targets(session)).toEqual([{ kind: "agent", agentId: "agent-1" }]);
+  expect(targets(bot)).toEqual([
+    { kind: "bot", botId: "default" },
+    { kind: "browser", browserId: "browser-1" },
+  ]);
+});
