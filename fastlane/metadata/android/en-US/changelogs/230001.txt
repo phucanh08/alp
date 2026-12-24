@@ -1,0 +1,6 @@
+- Several Bots: Create a Bot for each kind of work, each with its own chat, memory and task list.
+- Agents hand work to Bots: Ask an agent to give a task to a Bot, and it gets the result back.
+- Claude Opus 5.6 and Sonnet 5.6: Choose Claude Opus 5.6 and Sonnet 5.6 for Claude Code agents.
+- Newest models for UtraCode: UtraCode workers and workflows that ask for a model family such as Opus or Sonnet now run its newest model on the host.
+
+Full notes: https://paseo.sh/changelog
