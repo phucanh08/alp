@@ -43,6 +43,19 @@ Run the persistent browser profile fixture with:
 ALP_CAPTURE_HARNESS_GROUP=browser-profile npm run capture-harness --workspace=@alp/desktop
 ```
 
+Check the page canvas a browser guest paints with:
+
+```bash
+npm run build:main --workspace=@alp/desktop
+ALP_CAPTURE_HARNESS_GROUP=page-background npm run capture-harness --workspace=@alp/desktop
+```
+
+Guests are transparent unless main turns that off (`setOpaqueBrowserPageCanvas`). With it off, a
+page without a background gets white, a page with its own background keeps it, and a page that
+declares `color-scheme: dark` gets Chromium's dark canvas, as in a browser. `about:blank` and a
+failed load paint white as well, so the app keeps a webview see-through until a page's document
+is ready (`resident-webviews.ts`).
+
 On macOS, test native titlebar dragging after scrolling with:
 
 ```bash

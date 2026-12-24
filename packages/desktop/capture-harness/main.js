@@ -2710,6 +2710,93 @@ async function runBrowserProfileGroup() {
   }
 }
 
+const PAGE_BACKGROUND_FIXTURES = [
+  { id: "no-background", html: "<p style='margin:24px'>No background</p>", expect: "white" },
+  {
+    id: "own-dark-background",
+    html: "<body style='background:rgb(32,40,64);color:white'><p>Own background</p></body>",
+    expect: [32, 40, 64],
+  },
+  {
+    id: "meta-color-scheme-dark",
+    html: "<meta name='color-scheme' content='dark'><p>meta color-scheme: dark</p>",
+    expect: "dark",
+  },
+  {
+    id: "css-color-scheme-dark",
+    html: "<style>:root{color-scheme:dark}</style><p>CSS color-scheme: dark</p>",
+    expect: "dark",
+  },
+];
+const PAGE_BACKGROUND_HOST = [30, 30, 30];
+const PAGE_BACKGROUND_CELL_HEIGHT = 140;
+
+// Paints browser guests the way the production webview attach does and reads the real pixels:
+// a page without a background gets a browser's white canvas, a page with its own background or a
+// dark color scheme keeps it.
+async function runPageBackgroundGroup() {
+  const { setOpaqueBrowserPageCanvas } = require("../dist/features/browser-webviews/index.js");
+  const cell = 220;
+  const handle = createInactiveHarnessWindow({
+    width: cell * PAGE_BACKGROUND_FIXTURES.length,
+    height: cell,
+    backgroundColor: "#1e1e1e",
+    webPreferences: { webviewTag: true, contextIsolation: true, nodeIntegration: false },
+  });
+  const { win } = handle;
+  const guests = [];
+  win.webContents.on("will-attach-webview", (_event, webPreferences) => {
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    setOpaqueBrowserPageCanvas(webPreferences);
+  });
+  win.webContents.on("did-attach-webview", (_event, contents) => guests.push(contents));
+  try {
+    const cells = PAGE_BACKGROUND_FIXTURES.map((fixture) => {
+      const src = `data:text/html;charset=utf-8,${encodeURIComponent(fixture.html)}`;
+      return `<webview src="${src}" style="position:absolute;left:${PAGE_BACKGROUND_FIXTURES.indexOf(fixture) * cell}px;top:0;width:${cell}px;height:${PAGE_BACKGROUND_CELL_HEIGHT}px"></webview>`;
+    }).join("");
+    const host = `<body style="margin:0;overflow:hidden;background:rgb(${PAGE_BACKGROUND_HOST.join(",")})">${cells}</body>`;
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(host)}`);
+    await waitForInactiveReveal(handle, "page background window");
+    const deadline = Date.now() + CAPTURE_TIMEOUT_MS;
+    while (guests.length < PAGE_BACKGROUND_FIXTURES.length && Date.now() < deadline) {
+      await delay(50);
+    }
+    await Promise.all(guests.map((guest) => waitForGuestLoad(guest)));
+    await delay(500);
+    const image = await win.webContents.capturePage();
+    await saveImage(image, path.join(OUT_DIR, "page-background.png"));
+    const size = image.getSize();
+    const bitmap = image.toBitmap();
+    // The bitmap is in device pixels; getSize() is in window points.
+    const pixelScale = Math.sqrt(bitmap.length / 4 / (size.width * size.height));
+    const pixelWidth = Math.round(size.width * pixelScale);
+    const scale = pixelWidth / (cell * PAGE_BACKGROUND_FIXTURES.length);
+    const results = PAGE_BACKGROUND_FIXTURES.map((fixture, index) => {
+      // A spot in the lower corner of each page, away from its text.
+      const x = Math.round((index * cell + cell - 12) * scale);
+      const y = Math.round((PAGE_BACKGROUND_CELL_HEIGHT - 12) * pixelScale);
+      const offset = (y * pixelWidth + x) * 4;
+      const rgb = [bitmap[offset + 2], bitmap[offset + 1], bitmap[offset]];
+      let ok;
+      if (fixture.expect === "white") ok = rgb.every((channel) => channel >= 250);
+      else if (fixture.expect === "dark") {
+        ok = rgb.every((channel) => channel <= 40) && !isDeepStrictEqual(rgb, PAGE_BACKGROUND_HOST);
+      } else ok = isDeepStrictEqual(rgb, fixture.expect);
+      return { group: "page-background", check: fixture.id, rgb, pass: ok };
+    });
+    for (const result of results) {
+      if (!result.pass)
+        fail(`page background ${result.check} painted rgb(${result.rgb.join(",")})`);
+      pass(`page background ${result.check} rgb(${result.rgb.join(",")})`);
+    }
+    return results;
+  } finally {
+    await closeHarnessWindow(win);
+  }
+}
+
 async function main() {
   ensureDirSync(OUT_DIR);
   if (
@@ -2720,6 +2807,7 @@ async function main() {
       "automation",
       "browser-profile",
       "titlebar-drag",
+      "page-background",
     ].includes(HARNESS_GROUP)
   ) {
     fail(`unknown harness group ${HARNESS_GROUP}`);
@@ -2729,6 +2817,16 @@ async function main() {
     const { runTitlebarDragGroup } = require("./titlebar-drag.js");
     await runTitlebarDragGroup(OUT_DIR);
     pass(`capture harness titlebar-drag complete output=${OUT_DIR}`);
+    return;
+  }
+
+  if (HARNESS_GROUP === "page-background") {
+    const pageBackgroundResults = await runPageBackgroundGroup();
+    await fsp.writeFile(
+      path.join(OUT_DIR, "results.json"),
+      `${JSON.stringify({ generatedAt: new Date().toISOString(), pageBackgroundResults }, null, 2)}\n`,
+    );
+    pass(`capture harness page-background complete output=${OUT_DIR}`);
     return;
   }
 

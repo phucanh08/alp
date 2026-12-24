@@ -23,6 +23,7 @@ interface BrowserWebviewElement extends HTMLElement {
   src: string;
   getWebContentsId(): number;
   executeJavaScript(code: string): Promise<unknown>;
+  getURL?(): string;
 }
 
 interface BrowserWebviewIdentity {
@@ -355,6 +356,47 @@ export function presentBrowserWebview(
   webview.style.top = `${Math.round(anchorBounds.top - surfaceTop)}px`;
 }
 
+const ERR_ABORTED = -3;
+const canvasTrackedWebviews = new WeakSet<HTMLElement>();
+
+/**
+ * The guest paints an opaque page canvas (main sets `transparent: false`), white unless the page
+ * asks for a dark one, as a browser does. A guest with no page to show would paint that white too:
+ * an empty tab, a failed load (certificate errors included) and a document still loading. The
+ * webview stays see-through until a page's document is ready, so the pane's surface shows instead.
+ * Opacity, unlike visibility, leaves the page visible to itself, so it keeps loading and painting.
+ * It listens for the webview's whole life, since an agent can drive a tab whose pane is closed.
+ */
+function trackBrowserPageCanvas(webview: BrowserWebviewElement): void {
+  if (canvasTrackedWebviews.has(webview)) return;
+  canvasTrackedWebviews.add(webview);
+  let failed = false;
+  const show = (visible: boolean) => {
+    webview.style.opacity = visible ? "" : "0";
+  };
+  const currentUrl = () => webview.getURL?.() ?? "";
+  show(false);
+  webview.addEventListener("did-start-loading", () => {
+    failed = false;
+  });
+  webview.addEventListener("did-fail-load", (event) => {
+    const { isMainFrame, errorCode } = event as Event & {
+      isMainFrame?: boolean;
+      errorCode?: number;
+    };
+    if (isMainFrame === false || errorCode === ERR_ABORTED) return;
+    failed = true;
+    show(false);
+  });
+  webview.addEventListener("did-navigate", (event) => {
+    if ((event as Event & { url?: string }).url === "about:blank") show(false);
+  });
+  webview.addEventListener("dom-ready", () => {
+    const url = currentUrl();
+    show(!failed && url !== "" && url !== "about:blank");
+  });
+}
+
 export function prepareBrowserWebview(
   webview: HTMLElement,
   input: {
@@ -382,6 +424,7 @@ export function prepareBrowserWebview(
   if (input.initialUrl) {
     (webview as BrowserWebviewElement).src = input.initialUrl;
   }
+  trackBrowserPageCanvas(webview as BrowserWebviewElement);
   registerBrowserWhenAttached(
     webview as BrowserWebviewElement,
     {

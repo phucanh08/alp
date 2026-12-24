@@ -59,6 +59,16 @@ export function isAlpBrowserWebviewAttach(input: {
   return parsed.route === "local" || (input.isAllowedHostPartition?.(input.partition) ?? false);
 }
 
+/**
+ * A guest page is transparent by default, so a page that sets no background showed its text on
+ * Alp's own surface: black on black in a dark theme. With transparency off Chromium paints the
+ * canvas a browser paints, white unless the page declares `color-scheme: dark`. The app keeps the
+ * webview see-through while it has no page, so an empty tab or a failed load does not flash white.
+ */
+export function setOpaqueBrowserPageCanvas(webPreferences: { transparent?: boolean }): void {
+  webPreferences.transparent = false;
+}
+
 export function listRegisteredAlpBrowserIds(): string[] {
   return browserRegistry.listBrowserIds();
 }

@@ -76,6 +76,7 @@ import {
   registerBrowserWebviewNavigationGuards,
   unregisterAlpBrowserFromHost,
   registerAttachedAlpBrowser,
+  setOpaqueBrowserPageCanvas,
   setWorkspaceActiveAlpBrowserId,
   unregisterAlpBrowserHost,
 } from "./features/browser-webviews/index.js";
@@ -1011,6 +1012,7 @@ async function createWindow(
     webPreferences.webSecurity = true;
     webPreferences.webviewTag = false;
     webPreferences.allowRunningInsecureContent = false;
+    setOpaqueBrowserPageCanvas(webPreferences);
     delete webPreferences.preload;
     delete params.preload;
     delete (webPreferences as { preloadURL?: string }).preloadURL;
