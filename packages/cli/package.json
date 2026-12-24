@@ -1,6 +1,6 @@
 {
   "name": "@alp/cli",
-  "version": "0.23.0-beta.1",
+  "version": "0.23.0",
   "description": "Alp CLI - control your AI coding agents from the command line",
   "license": "Apache-2.0",
   "repository": {
@@ -33,9 +33,9 @@
     "test:e2e:lifecycle": "npx tsx tests/e2e/agent-lifecycle.test.ts"
   },
   "dependencies": {
-    "@alp/client": "0.23.0-beta.1",
-    "@alp/protocol": "0.23.0-beta.1",
-    "@alp/server": "0.23.0-beta.1",
+    "@alp/client": "0.23.0",
+    "@alp/protocol": "0.23.0",
+    "@alp/server": "0.23.0",
     "@clack/prompts": "1.1.0",
     "chalk": "5.6.2",
     "commander": "12.1.0",
