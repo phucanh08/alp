@@ -3,14 +3,13 @@ name: Desktop Release
 run-name: ${{ github.event.inputs.nightly_version && format('Desktop Nightly {0}', github.event.inputs.nightly_version) || github.event_name == 'workflow_dispatch' && format('Desktop Release {0}', github.event.inputs.tag) || format('Desktop Release {0}', github.ref_name) }}
 
 on:
+  # Alp Desktop (desktop-v* tags) is built on the maintainer's Mac and published by hand, so its tag
+  # push starts nothing here; dispatch this workflow to build a desktop tag on Actions instead.
+  # See docs/release.md#alp-desktop.
   push:
     tags:
       - "v*"
       - "!v*-nightly.*"
-      - "desktop-v*"
-      - "desktop-macos-v*"
-      - "desktop-linux-v*"
-      - "desktop-windows-v*"
   workflow_dispatch:
     inputs:
       tag:

@@ -470,6 +470,34 @@ test("a Stable tag still starts every production release workflow", () => {
   );
 });
 
+test("an Alp desktop tag starts no workflow, and Desktop Release still runs on dispatch", () => {
+  // Alp Desktop is built on the maintainer's Mac and published by hand (docs/release.md).
+  for (const tag of [
+    "desktop-v0.23.0",
+    "desktop-v0.23.0-beta.2",
+    "desktop-macos-v0.23.0",
+    "desktop-linux-v0.23.0",
+    "desktop-windows-v0.23.0",
+  ]) {
+    assert.deepEqual(startedWorkflows({ name: "push", tag }), [], tag);
+  }
+  assert.deepEqual(
+    startedWorkflows({ name: "workflow_dispatch", workflow: "desktop-release.yml" }),
+    [".github/workflows/desktop-release.yml"],
+  );
+  const release = { tag_name: "desktop-v0.23.0", prerelease: false, draft: false };
+  assert.deepEqual(
+    runningJobs(".github/workflows/deploy-website.yml", {
+      github: {
+        event_name: "release",
+        repository: "phucanh08/alp",
+        event: { action: "published", release },
+      },
+    }),
+    [],
+  );
+});
+
 test("release-ios-beta.yml is retired and a Beta tag launches no EAS iOS or npm workflows", () => {
   assert.equal(workflows.has("packages/app/.eas/workflows/release-ios-beta.yml"), false);
   const tag = "v0.21.4-beta.1";
