@@ -241,6 +241,9 @@ jobs:
       - name: Verify daemon runtime trace contract
         run: node --test scripts/trace-daemon.test.mjs
 
+      - name: Verify the local desktop release script
+        run: node --test scripts/desktop-local-release.test.mjs
+
       - name: Build server stack
         run: npm run build:server
 
