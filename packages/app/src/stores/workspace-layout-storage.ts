@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import type { SplitNode, WorkspaceLayout } from "./workspace-layout-actions";
 
 // COMPAT(providerOptionControls): added in v0.15.0, remove after 2027-05-01. Layouts saved before
@@ -78,6 +79,25 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
     }),
   ]),
 ]);
+// Every tab the app can open must be one the saved layout accepts: a save that fails validation
+// removes the whole saved layout, so one unlisted kind loses every workspace's tabs on restart.
+// These fail to compile when a kind or its fields change on one side only. A draft's setup is left
+// out: its provider options are any value in the app and JSON in storage.
+type StoredWorkspaceTabTarget = z.infer<typeof WorkspaceTabTargetStorageSchema>;
+type StorableWorkspaceTabTarget = WorkspaceTabTarget extends infer Target
+  ? Target extends { kind: "draft" }
+    ? Omit<Target, "setup">
+    : Target
+  : never;
+type AssertTrue<T extends true> = T;
+export type WorkspaceTabTargetsAreStorable = AssertTrue<
+  [StorableWorkspaceTabTarget] extends [StoredWorkspaceTabTarget] ? true : false
+>;
+export type StoredTabKindsAreTabTargets = AssertTrue<
+  [Exclude<StoredWorkspaceTabTarget["kind"], WorkspaceTabTarget["kind"]>] extends [never]
+    ? true
+    : false
+>;
 const WorkspaceTabStorageSchema = z.strictObject({
   tabId: z.string(),
   target: WorkspaceTabTargetStorageSchema,
