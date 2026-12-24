@@ -818,6 +818,58 @@ test("a Bot's agent brings back its directory's archived workspace instead of mi
   expect(await workspaceRegistry.listAll()).toHaveLength(1);
 });
 
+test("a Bot's agent brings back only the archived workspace record, never the agents archived with it", async () => {
+  const restores: unknown[] = [];
+  const service = createWorkspaceProvisioningService({
+    unarchiveWorkspaceAgents: async (request) => {
+      restores.push(request);
+    },
+    workspaceRegistry,
+    projectRegistry,
+    workspaceGitService: gitService(),
+    isDirectory,
+    logger,
+  });
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+  const first = await service.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+  await workspaceRegistry.archive(first, ARCHIVED_AT);
+
+  const second = await service.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(second).toBe(first);
+  expect((await workspaceRegistry.get(first))?.archivedAt ?? null).toBeNull();
+  expect(restores).toEqual([]);
+});
+
+test("a Bot's agent goes to its directory's live workspace, leaving an older archived one archived", async () => {
+  const botDirectory = path.join(tmpDir, "alp-bot");
+  mkdirSync(botDirectory, { recursive: true });
+  const archived = await provisioning.createWorkspaceForDirectory(botDirectory);
+  await workspaceRegistry.archive(archived.workspaceId, ARCHIVED_AT);
+  const live = await provisioning.createWorkspaceForDirectory(botDirectory);
+
+  const chosen = await provisioning.resolveOrCreateWorkspaceIdForCreateAgent({
+    createdWorktree: null,
+    cwd: botDirectory,
+    initialTitle: null,
+    reuseDirectoryWorkspace: true,
+  });
+
+  expect(chosen).toBe(live.workspaceId);
+  expect((await workspaceRegistry.get(archived.workspaceId))?.archivedAt).toBe(ARCHIVED_AT);
+});
+
 test("createWorkspaceForDirectory always mints a fresh workspace even when one already occupies the cwd", async () => {
   const repo = path.join(tmpDir, "repo");
   gitRoots.add(repo);

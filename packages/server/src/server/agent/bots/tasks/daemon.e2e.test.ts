@@ -652,6 +652,59 @@ describe("Bot tasks on a real daemon", () => {
     expect(await liveAgents("dee")).toEqual([]);
   }, 120_000);
 
+  /** The app's first chat with Dee, then the user archives the workspace that holds it. */
+  const openThenArchiveBotWorkspace = async (directory: string) => {
+    const old = await client.createAgent({
+      provider: "claude",
+      cwd: directory,
+      title: "Dee",
+      metadata: { "alp.bot": "specialist", "alp.bot-id": "dee" },
+    });
+    const [record] = await liveAgents("dee");
+    expect(record?.id).toBe(old.id);
+    await client.archiveWorkspace(record!.workspaceId!);
+    expect(await liveAgents("dee")).toEqual([]);
+    return { oldAgentId: old.id, workspaceId: record!.workspaceId! };
+  };
+
+  test("a chat the app opens in an archived Bot workspace brings back the workspace, not its old agent", async () => {
+    await startDaemon();
+    const bot = await client.createBot({ name: "Dee", provider: "claude" });
+    const { oldAgentId, workspaceId } = await openThenArchiveBotWorkspace(bot.directory);
+
+    const created = await client.createAgent({
+      provider: "claude",
+      cwd: bot.directory,
+      title: "Dee",
+      metadata: { "alp.bot": "specialist", "alp.bot-id": "dee" },
+    });
+
+    const live = await liveAgents("dee");
+    expect(live.map((record) => record.id)).toEqual([created.id]);
+    expect(created.id).not.toBe(oldAgentId);
+    expect(live[0]!.workspaceId).toBe(workspaceId);
+    const workspaces = (await client.fetchWorkspaces({})).entries;
+    expect(workspaces.map((entry) => entry.id)).toContain(workspaceId);
+  }, 90_000);
+
+  test("the agent the daemon opens in an archived Bot workspace is the only live one, not the old agent", async () => {
+    behave = reportDone;
+    await startDaemon();
+    const bot = await client.createBot({ name: "Dee", provider: "claude" });
+    const { oldAgentId, workspaceId } = await openThenArchiveBotWorkspace(bot.directory);
+
+    await client.createBotTask({ botId: "dee", title: "ship it" });
+    await expect
+      .poll(async () => (await statusOf("dee", "ship it"))?.status, { timeout: 30_000 })
+      .toBe("done");
+
+    const live = await liveAgents("dee");
+    expect(live).toHaveLength(1);
+    expect(live[0]!.id).not.toBe(oldAgentId);
+    expect(live[0]!.workspaceId).toBe(workspaceId);
+    expect(prompts.map(titleOf)).toEqual(["ship it"]);
+  }, 90_000);
+
   test("two tasks at once, and a chat opened by the app at the same moment, make one agent", async () => {
     behave = reportDone;
     await startDaemon();
