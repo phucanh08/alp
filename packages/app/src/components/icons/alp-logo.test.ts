@@ -74,4 +74,14 @@ describe("AlpLogo", () => {
     expect(rendered.light).toContain('fill="#111111"');
     expect(rendered.dark).toContain('fill="#eeeeee"');
   });
+
+  it("masks the web startup shimmer with the same wordmark", async () => {
+    const result = await renderWebProbe(`
+      import { alpLogoMaskImage } from "./src/components/icons/alp-logo";
+      console.log(decodeURIComponent(alpLogoMaskImage(96)));
+    `);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(`d='${CANONICAL_PATH}'`);
+  });
 });
