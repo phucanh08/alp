@@ -256,7 +256,7 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
   {
     name: "bot",
     args: [],
-    description: "Manage the Bot's autonomy grants",
+    description: "Manage the Bots and the Bot's autonomy grants",
     load: async () => (await import("./commands/bot/index.js")).createBotCommand(),
   },
   {
