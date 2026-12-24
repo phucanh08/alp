@@ -1,9 +1,11 @@
 import type { CheckoutPrStatusResponse, PullRequestTimelineResponse } from "@alp/protocol/messages";
 import { type Forge, getForgePresentation } from "@/git/forge";
+import { i18n } from "@/i18n/i18next";
 import type { PresentableCheck } from "@/git/check-presentation";
 import { parseClientForgeFacts } from "@/git/forges";
 import type { ForgeSpecificStatusFacts } from "@/git/merge-capability";
 import { deriveIdentityColorName, identityColor } from "@/styles/identity-colors";
+import { formatElapsedAgo } from "@/utils/time";
 import { type CheckStatus, mapCheckStatus } from "./check-status";
 import { getNativeFallbackChecks } from "./native-data";
 
@@ -157,34 +159,30 @@ export function deriveAvatarColor(login: string): string {
   return identityColor(deriveIdentityColorName(login.toLowerCase()));
 }
 
+/** Worded in the app language; the hook that maps the pane re-renders on a language change. */
 export function formatAge(createdAtMs: number, nowMs = Date.now()): string {
   const elapsedMs = Math.max(0, nowMs - createdAtMs);
-  const elapsedSeconds = Math.floor(elapsedMs / 1000);
-
-  if (elapsedSeconds < 60) {
-    return "just now";
+  const elapsedMinutes = Math.floor(elapsedMs / 60_000);
+  if (elapsedMinutes < 1) {
+    return i18n.t("providerUsage.timing.justNow");
   }
-
-  const elapsedMinutes = Math.floor(elapsedSeconds / 60);
   if (elapsedMinutes < 60) {
-    return `${elapsedMinutes}m ago`;
+    return formatElapsedAgo("minutes", elapsedMinutes);
   }
 
   const elapsedHours = Math.floor(elapsedMinutes / 60);
   if (elapsedHours < 24) {
-    return `${elapsedHours}h ago`;
+    return formatElapsedAgo("hours", elapsedHours);
   }
 
   const elapsedDays = Math.floor(elapsedHours / 24);
   if (elapsedDays < 30) {
-    return `${elapsedDays}d ago`;
+    return formatElapsedAgo("days", elapsedDays);
   }
-
   if (elapsedDays < 365) {
-    return `${Math.floor(elapsedDays / 30)}mo ago`;
+    return formatElapsedAgo("months", Math.floor(elapsedDays / 30));
   }
-
-  return `${Math.floor(elapsedDays / 365)}y ago`;
+  return formatElapsedAgo("years", Math.floor(elapsedDays / 365));
 }
 
 function derivePrState(status: NonNullable<CheckoutPrStatus>): PrState {

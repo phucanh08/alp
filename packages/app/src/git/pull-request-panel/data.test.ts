@@ -778,6 +778,19 @@ describe("formatAge", () => {
     expect(formatAge(now - 90 * 24 * 60 * 60_000, now)).toBe("3mo ago");
     expect(formatAge(now - 365 * 24 * 60 * 60_000, now)).toBe("1y ago");
   });
+
+  it("words the age in the app language", async () => {
+    const now = Date.UTC(2026, 0, 1, 12, 0, 0);
+    await i18n.loadLanguages("vi");
+    await i18n.changeLanguage("vi");
+    try {
+      expect(formatAge(now - 20_000, now)).toBe("vừa xong");
+      expect(formatAge(now - 5 * 60_000, now)).toBe("5 phút trước");
+      expect(formatAge(now - 90 * 24 * 60 * 60_000, now)).toBe("3 tháng trước");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
 });
 
 // Fixed translators do not select a language, so request their resources first.

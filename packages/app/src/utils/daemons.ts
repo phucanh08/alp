@@ -1,18 +1,19 @@
 import type { HostRuntimeConnectionStatus } from "@/runtime/host-runtime";
+import { i18n } from "@/i18n/i18next";
 import { assertUnreachable } from "./exhaustive";
 
 export function formatConnectionStatus(status: HostRuntimeConnectionStatus): string {
   switch (status) {
     case "online":
-      return "Online";
+      return i18n.t("common.connectionStatus.online");
     case "connecting":
-      return "Connecting";
+      return i18n.t("common.connectionStatus.connecting");
     case "offline":
-      return "Offline";
+      return i18n.t("common.connectionStatus.offline");
     case "error":
-      return "Error";
+      return i18n.t("common.connectionStatus.error");
     case "idle":
-      return "Idle";
+      return i18n.t("common.connectionStatus.idle");
     default:
       return assertUnreachable(status);
   }
@@ -35,4 +36,22 @@ export function getConnectionStatusTone(status: HostRuntimeConnectionStatus): Co
     default:
       return assertUnreachable(status);
   }
+}
+
+/**
+ * The host status badge. A built-in daemon the user stopped reads as stopped, not as the error
+ * its refused socket produces; a live connection wins over a stale stopped status.
+ */
+export function describeHostStatus(
+  status: HostRuntimeConnectionStatus,
+  builtInStopped: boolean,
+): { label: string; tone: ConnectionStatusTone; stopped: boolean } {
+  if (builtInStopped && status !== "online") {
+    return { label: i18n.t("common.connectionStatus.stopped"), tone: "muted", stopped: true };
+  }
+  return {
+    label: formatConnectionStatus(status),
+    tone: getConnectionStatusTone(status),
+    stopped: false,
+  };
 }

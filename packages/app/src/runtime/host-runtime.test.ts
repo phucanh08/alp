@@ -5570,6 +5570,23 @@ describe("HostRuntimeStore", () => {
     store.syncHosts([]);
   });
 
+  it("explains a damaged pairing link instead of showing the decoder error", async () => {
+    const store = createPairingStore({});
+    answerHostConfirmations(store, true);
+    const offerUrl = encodeOfferUrl(makeOffer());
+    // Cut in the middle of the base64 payload, as a truncated copy would be.
+    const damaged = offerUrl.slice(0, offerUrl.length - 7) + "%%";
+
+    const failure = store.beginLinkPairing().submit(damaged);
+    await expect(failure).rejects.toThrow(
+      "This pairing link is damaged or incomplete. Copy it again from the host.",
+    );
+    await expect(
+      store.beginLinkPairing().submit(`${offerUrl.split("#")[0]}#offer=e30`),
+    ).rejects.toThrow("This pairing link is damaged or incomplete. Copy it again from the host.");
+    expect(store.getHosts()).toHaveLength(0);
+  });
+
   it("asks before a pairing link adds a new host, and Cancel saves and connects nothing", async () => {
     const connectAttempts: string[] = [];
     const store = createPairingStore({ connectAttempts });

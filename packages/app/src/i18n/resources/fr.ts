@@ -150,6 +150,7 @@ export const fr: TranslationResources = {
       offline: "Hors ligne",
       error: "Erreur",
       idle: "Inactif",
+      stopped: "Arrêté",
     },
   },
   shell: {
@@ -1578,7 +1579,6 @@ export const fr: TranslationResources = {
       diagnostics: "Lancer le diagnostic",
       shortcuts: "Raccourcis clavier",
       reportIssue: "Signaler un problème",
-      discord: "Discord",
       github: "Créer un ticket GitHub",
       whatsNew: "Nouveautés",
       appName: "Alp",
@@ -1800,6 +1800,10 @@ export const fr: TranslationResources = {
     },
     daemon: {
       lifecycle: {
+        startFailed: "Impossible de démarrer le daemon",
+        starting: "Démarrage…",
+        start: "Démarrer le daemon",
+        stopped: "Le daemon intégré n’est pas en cours d’exécution",
         owned: "Lancé par cette session de l’application de bureau",
         attached: "Rattaché à un daemon existant",
         ownedMessage: "Ce daemon a été lancé par cette session de l’application de bureau.",
@@ -1827,6 +1831,8 @@ export const fr: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Suspendre la gestion automatique du daemon ? Le daemon n’est pas en cours d’exécution et Alp ne le démarrera pas tant que vous ne réactiverez pas cette option.",
         title: "Gérer le daemon intégré",
         hint: "Laisser Alp démarrer et arrêter le daemon intégré",
         pauseTitle: "Suspendre le daemon intégré",
@@ -1948,6 +1954,8 @@ export const fr: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS décide si Alp peut afficher des notifications. Vérifiez Alp dans Réglages Système › Notifications.",
         allowed: "Les notifications sont autorisées par le système.",
         denied: "Les notifications sont refusées dans les paramètres système.",
         notGranted: "Les notifications n’ont pas encore été autorisées.",
@@ -1965,6 +1973,7 @@ export const fr: TranslationResources = {
         unexpectedState: "État d’autorisation de notification inattendu : {{state}}",
       },
       microphone: {
+        restricted: "L’accès au micro est restreint sur ce Mac.",
         webOnly: "L’état du microphone n’est disponible que dans l’environnement web.",
         navigatorUnavailable: "L’objet navigator n’est pas disponible dans cet environnement.",
         granted: "L’accès au microphone est autorisé.",
@@ -2092,6 +2101,7 @@ export const fr: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Guide d’installation",
     setup: {
       title: "Alp",
       stepCounter: "Étape {{current}} sur {{total}}",
@@ -2545,7 +2555,8 @@ export const fr: TranslationResources = {
         required: "Collez un lien d’association (.../#offer=...)",
         missingOffer: "Le lien doit contenir #offer=...",
         emptyOffer: "Le contenu de l’offre est vide",
-        invalid: "Lien d’association invalide",
+        invalid:
+          "Ce lien d’association est endommagé ou incomplet. Copiez-le à nouveau depuis l’hôte.",
         unableToPair: "Impossible d’associer l’hôte",
       },
       alert: {
@@ -2829,6 +2840,14 @@ export const fr: TranslationResources = {
       saveAccessibility: "Enregistrer le commentaire de revue",
     },
   },
+  relativeTime: {
+    now: "maintenant",
+    minutes: "{{value}} min",
+    hours: "{{value}} h",
+    days: "{{value}} j",
+    monthsAgo: "il y a {{value}} mois",
+    yearsAgo: "il y a {{value}} an(s)",
+  },
   providerUsage: {
     checkUsage: "Vérifier l’utilisation",
     checkUsageHint: "S’applique à {{host}} sur tous les appareils",
@@ -3020,6 +3039,8 @@ export const fr: TranslationResources = {
       empty: "Les panneaux de fichier apparaissent ici quand un plugin en ajoute un",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp a transmis la notification à macOS. Si elle ne s’est pas affichée, autorisez Alp dans Réglages Système › Notifications.",
       title: "Notifications",
       enabled: {
         label: "Activer les notifications",
@@ -3242,7 +3263,9 @@ export const fr: TranslationResources = {
         confirmRemoveTitle: "Supprimer le profil {{name}} ?",
         confirmRemoveMessage:
           "Cela supprime définitivement ses cookies, son cache et ses données de site du disque.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Cela supprime définitivement ses cookies, son cache et ses données de site du disque. {{count}} onglet ouvert sera fermé.",
+        confirmRemoveWithTabsMessage_other:
           "Cela supprime définitivement ses cookies, son cache et ses données de site du disque. {{count}} onglets ouverts seront fermés.",
         success: "Données du navigateur effacées.",
         error: "Impossible d'effacer les données du navigateur.",
@@ -3348,6 +3371,7 @@ export const fr: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Ajouter une étoile sur GitHub",
       title: "À propos",
       appVersion: "Version de l’application",
       whatsNewHint: "Les nouveautés de chaque version",
@@ -3507,6 +3531,7 @@ export const fr: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternatif",
       dialogTitle: "Raccourcis",
       searchPlaceholder: "Rechercher des raccourcis",
       unavailableOnMobile: "Les raccourcis clavier ne sont disponibles que sur l’app de bureau",
@@ -3533,6 +3558,8 @@ export const fr: TranslationResources = {
         agentInput: "Zone de saisie",
       },
       help: {
+        undoArchiveWorkspace: "Annuler l’archivage de l’espace de travail",
+        pinChat: "Épingler le chat",
         openProject: "Ouvrir un projet",
         newWorkspace: "Nouvel espace de travail",
         newWorktree: "Nouveau worktree",
@@ -3606,6 +3633,7 @@ export const fr: TranslationResources = {
       refreshing: "Actualisation…",
       refreshAccessibility: "Actualiser les autorisations du bureau",
       actions: {
+        openSystemSettings: "Ouvrir Réglages Système",
         granted: "Accordée",
         request: "Demander",
         requesting: "Demande…",
@@ -3741,6 +3769,8 @@ export const fr: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Ces interrupteurs s’appliquent aux agents exécutés dans Alp. Les clients du serveur MCP reçoivent les outils que leur connexion autorise.",
         instructionsTitle: "Instructions",
         toolsTitle: "Outils des agents",
         pluginNote: "Les outils ajoutés par les plugins suivent aussi Activer les outils",
@@ -4026,6 +4056,7 @@ export const fr: TranslationResources = {
         notInstalled: "Non installé",
       },
       models: {
+        alreadyAdded: "Ce modèle est déjà dans la liste.",
         one: "1 modèle",
         many: "{{count}} modèles",
         addModel: "Ajouter un modèle",

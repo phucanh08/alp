@@ -150,6 +150,7 @@ export const ru: TranslationResources = {
       offline: "Оффлайн",
       error: "Ошибка",
       idle: "Ожидание",
+      stopped: "Остановлен",
     },
   },
   shell: {
@@ -1571,7 +1572,6 @@ export const ru: TranslationResources = {
       diagnostics: "Запустить диагностику",
       shortcuts: "Сочетания клавиш",
       reportIssue: "Сообщить о проблеме",
-      discord: "Discord",
       github: "Создать issue на GitHub",
       whatsNew: "Что нового",
       appName: "Alp",
@@ -1809,6 +1809,8 @@ export const ru: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Приостановить автоматическое управление демоном? Демон не запущен, и Alp не запустит его, пока вы снова не включите эту настройку.",
         title: "Управление встроенным демоном",
         hint: "Разрешить Alp запускать и останавливать встроенный демон",
         pauseTitle: "Приостановить встроенный демон",
@@ -1928,6 +1930,8 @@ export const ru: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS решает, может ли Alp показывать уведомления. Проверьте Alp в разделе «Системные настройки › Уведомления».",
         allowed: "Уведомления разрешены операционной системой.",
         denied: "Уведомления запрещены в настройках системы.",
         notGranted: "Разрешение на уведомления ещё не предоставлено.",
@@ -1942,6 +1946,7 @@ export const ru: TranslationResources = {
         unexpectedState: "Неожиданное состояние разрешения на уведомления: {{state}}",
       },
       microphone: {
+        restricted: "Доступ к микрофону на этом Mac ограничен.",
         webOnly: "Статус микрофона доступен только в веб-среде выполнения.",
         navigatorUnavailable: "Объект Navigator недоступен в этой среде.",
         granted: "Доступ к микрофону разрешён.",
@@ -2067,6 +2072,7 @@ export const ru: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Руководство по установке",
     setup: {
       title: "Alp",
       stepCounter: "Шаг {{current}} из {{total}}",
@@ -2521,7 +2527,7 @@ export const ru: TranslationResources = {
         required: "Вставьте ссылку для сопряжения (.../#offer=...)",
         missingOffer: "Ссылка должна содержать #offer=...",
         emptyOffer: "Параметр #offer не содержит данных.",
-        invalid: "Неверная ссылка для сопряжения",
+        invalid: "Ссылка для сопряжения повреждена или неполна. Скопируйте её с хоста ещё раз.",
         unableToPair: "Не удалось выполнить сопряжение с хостом",
       },
       alert: {
@@ -2805,6 +2811,14 @@ export const ru: TranslationResources = {
       saveAccessibility: "Сохранить комментарий к ревью",
     },
   },
+  relativeTime: {
+    now: "сейчас",
+    minutes: "{{value}} мин",
+    hours: "{{value}} ч",
+    days: "{{value}} дн.",
+    monthsAgo: "{{value}} мес. назад",
+    yearsAgo: "{{value}} г. назад",
+  },
   providerUsage: {
     checkUsage: "Проверять использование",
     checkUsageHint: "Применяется к {{host}} на всех устройствах",
@@ -2992,6 +3006,8 @@ export const ru: TranslationResources = {
       empty: "Панели файлов появятся здесь, когда плагин добавит их",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp передал уведомление в macOS. Если оно не появилось, разрешите Alp в разделе «Системные настройки › Уведомления».",
       title: "Уведомления",
       enabled: {
         label: "Включить уведомления",
@@ -3213,7 +3229,13 @@ export const ru: TranslationResources = {
         confirmRemoveTitle: "Удалить профиль {{name}}?",
         confirmRemoveMessage:
           "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
+        confirmRemoveWithTabsMessage_other:
+          "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
+        confirmRemoveWithTabsMessage_few:
+          "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
+        confirmRemoveWithTabsMessage_many:
           "Файлы cookie, кэш и данные сайтов этого профиля будут удалены с диска безвозвратно. Открытые вкладки ({{count}}) будут закрыты.",
         success: "Данные браузера очищены.",
         error: "Не удалось очистить данные браузера.",
@@ -3320,6 +3342,7 @@ export const ru: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Поставить звезду на GitHub",
       title: "О приложении",
       appVersion: "Версия приложения",
       whatsNewHint: "Заметки о выпуске для каждой версии",
@@ -3477,6 +3500,7 @@ export const ru: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "альтернативный",
       dialogTitle: "Сочетания клавиш",
       searchPlaceholder: "Поиск сочетаний клавиш",
       unavailableOnMobile: "Сочетания клавиш доступны только на рабочем столе.",
@@ -3504,6 +3528,8 @@ export const ru: TranslationResources = {
         agentInput: "Ввод для агента",
       },
       help: {
+        undoArchiveWorkspace: "Отменить архивирование рабочего пространства",
+        pinChat: "Закрепить чат",
         openProject: "Открыть проект",
         newWorkspace: "Новое рабочее пространство",
         newWorktree: "Новый worktree",
@@ -3576,6 +3602,7 @@ export const ru: TranslationResources = {
       refreshing: "Обновление...",
       refreshAccessibility: "Обновить разрешения рабочего стола",
       actions: {
+        openSystemSettings: "Открыть Системные настройки",
         granted: "Предоставлено",
         request: "Запросить",
         requesting: "Запрашивается...",
@@ -3710,6 +3737,8 @@ export const ru: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Эти переключатели действуют для агентов, работающих в Alp. Клиенты MCP-сервера получают инструменты, разрешённые их входом.",
         instructionsTitle: "Инструкции",
         toolsTitle: "Инструменты агентов",
         pluginNote: "Инструменты плагинов также зависят от переключателя «Включить инструменты»",
@@ -4001,6 +4030,7 @@ export const ru: TranslationResources = {
         notInstalled: "Не установлен",
       },
       models: {
+        alreadyAdded: "Эта модель уже есть в списке.",
         one: "1 модель",
         many: "{{count}} моделей",
         addModel: "Добавить модель",

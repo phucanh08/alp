@@ -419,7 +419,10 @@ function AddCustomModelSheet({
   const [saving, setSaving] = useState(false);
 
   const trimmed = input.trim();
-  const canAdd = trimmed.length > 0 && !additionalModels.some((model) => model.id === trimmed);
+  const alreadyAdded = additionalModels.some((model) => model.id === trimmed);
+  const canAdd = trimmed.length > 0 && !alreadyAdded;
+  // Add is disabled for a duplicate, so say why instead of leaving a dead button.
+  const fieldError = error ?? (alreadyAdded ? t("settings.providers.models.alreadyAdded") : null);
 
   useEffect(() => {
     if (!visible) {
@@ -461,7 +464,11 @@ function AddCustomModelSheet({
       testID="add-custom-model-sheet"
     >
       <View style={styles.formGroup}>
-        <Field label={t("settings.providers.models.modelId")} error={error}>
+        <Field
+          label={t("settings.providers.models.modelId")}
+          error={fieldError}
+          testID="add-custom-model-field"
+        >
           <FormTextInput
             initialValue={input}
             resetKey={`add-custom-${visible}`}
@@ -471,7 +478,7 @@ function AddCustomModelSheet({
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="done"
-            invalid={error !== null}
+            invalid={fieldError !== null}
             testID="add-custom-model-input"
           />
         </Field>

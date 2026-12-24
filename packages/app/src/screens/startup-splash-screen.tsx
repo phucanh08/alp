@@ -26,6 +26,7 @@ import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface"
 import { isNative, isWeb } from "@/constants/platform";
 import { useNativeSplashHold } from "@/native-splash";
 import { CODE_SURFACE_DATASET } from "@/styles/code-surface";
+import { ALP_DOCS } from "@/constants/alp-links";
 
 interface StartupSplashScreenProps {
   bootstrapState?: {
@@ -34,7 +35,7 @@ interface StartupSplashScreenProps {
   };
 }
 
-const DOCS_URL = "https://paseo.sh/docs";
+const DOCS_URL = ALP_DOCS.home;
 
 // On native this screen sits under the launch splash and takes over when it fades, so its logo
 // matches the launch logo: 135dp wide, which the glyph reaches at this SVG size.

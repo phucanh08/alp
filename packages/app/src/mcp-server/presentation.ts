@@ -1,3 +1,4 @@
+import { DaemonRpcError } from "@alp/client";
 import {
   matchMcpServerPermissionPreset,
   type DaemonPermission,
@@ -7,6 +8,36 @@ import {
 } from "@alp/protocol/messages";
 
 export type McpUrlKind = "public" | "tunnel" | "network" | "local";
+
+/** Why the daemon would refuse a custom URL; it accepts only an HTTPS (or loopback) origin. */
+export type CustomUrlProblem = "invalid" | "scheme" | "path";
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** The daemon's own check (`normalizePublicUrl`), run in the form so the user sees it first. */
+export function checkCustomMcpUrl(value: string): CustomUrlProblem | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return "invalid";
+  }
+  const secure =
+    url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname));
+  if (!secure) return "scheme";
+  if (url.username || url.password || url.search || url.hash || url.pathname !== "/") {
+    return "path";
+  }
+  return null;
+}
+
+/** An RPC failure's message without the requestType and code the client appends for logs. */
+export function mcpErrorMessage(error: unknown): string {
+  if (error instanceof DaemonRpcError) return error.userMessage;
+  return error instanceof Error ? error.message : String(error);
+}
 
 function matchesOrigin(url: string, base: string | null | undefined): boolean {
   if (!base) return false;

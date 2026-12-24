@@ -6,6 +6,8 @@ export type DesktopPermissionKind = "notifications" | "microphone";
 
 export type DesktopPermissionState =
   | "granted"
+  // The OS owns the answer and Alp cannot read it: notifications on macOS.
+  | "system-managed"
   | "denied"
   | "prompt"
   | "not-granted"
@@ -54,6 +56,8 @@ export interface DesktopPermissionEnvironment {
 
 export interface DesktopPermissions {
   shouldShowDesktopPermissionSection: () => boolean;
+  canOpenSystemSettings: () => boolean;
+  openSystemSettings: (kind: DesktopPermissionKind) => Promise<boolean>;
   getDesktopPermissionSnapshot: () => Promise<DesktopPermissionSnapshot>;
   requestDesktopPermission: (input: {
     kind: DesktopPermissionKind;
@@ -121,9 +125,60 @@ function mapNotificationPermissionString(permission: string): DesktopPermissionS
   });
 }
 
+function mapMicrophoneAccessStatus(access: string | null): DesktopPermissionStatus | null {
+  if (access === "granted") {
+    return status({ state: "granted", detail: i18n.t("desktop.permissions.microphone.granted") });
+  }
+  if (access === "denied") {
+    return status({ state: "denied", detail: i18n.t("desktop.permissions.microphone.denied") });
+  }
+  if (access === "restricted") {
+    return status({
+      state: "denied",
+      detail: i18n.t("desktop.permissions.microphone.restricted"),
+    });
+  }
+  if (access === "not-determined") {
+    return status({
+      state: "prompt",
+      detail: i18n.t("desktop.permissions.microphone.notGranted"),
+    });
+  }
+  return null;
+}
+
 export function createDesktopPermissions(env: DesktopPermissionEnvironment): DesktopPermissions {
   function shouldShowDesktopPermissionSection(): boolean {
     return env.isWeb && env.getDesktopHost() !== null;
+  }
+
+  function canOpenSystemSettings(): boolean {
+    const desktopHost = env.getDesktopHost();
+    return (
+      desktopHost?.platform === "darwin" &&
+      typeof desktopHost.permissions?.openSystemSettings === "function"
+    );
+  }
+
+  async function openSystemSettings(kind: DesktopPermissionKind): Promise<boolean> {
+    const open = env.getDesktopHost()?.permissions?.openSystemSettings;
+    if (typeof open !== "function") return false;
+    try {
+      return await open(kind);
+    } catch {
+      return false;
+    }
+  }
+
+  // The OS consent decides whether capture works; Chromium's own permission state does not.
+  async function readOsMicrophoneStatus(): Promise<DesktopPermissionStatus | null> {
+    const read = env.getDesktopHost()?.permissions?.getMicrophoneAccessStatus;
+    if (typeof read !== "function") return null;
+    try {
+      return mapMicrophoneAccessStatus(await read());
+    } catch {
+      return null;
+    }
   }
 
   async function getNotificationPermissionStatus(): Promise<DesktopPermissionStatus> {
@@ -138,6 +193,14 @@ export function createDesktopPermissions(env: DesktopPermissionEnvironment): Des
     if (desktopHost && typeof desktopHost.notification?.isSupported === "function") {
       try {
         const supported = await desktopHost.notification.isSupported();
+        // Electron has no API for the macOS notification authorization, and isSupported() only
+        // says a presenter exists, so do not report it as granted there.
+        if (supported && desktopHost.platform === "darwin") {
+          return status({
+            state: "system-managed",
+            detail: i18n.t("desktop.permissions.notifications.systemManaged"),
+          });
+        }
         return status({
           state: supported ? "granted" : "unavailable",
           detail: supported
@@ -166,6 +229,11 @@ export function createDesktopPermissions(env: DesktopPermissionEnvironment): Des
         state: "unavailable",
         detail: i18n.t("desktop.permissions.microphone.webOnly"),
       });
+    }
+
+    const osStatus = await readOsMicrophoneStatus();
+    if (osStatus) {
+      return osStatus;
     }
 
     const webNavigator = env.getNavigator();
@@ -337,6 +405,8 @@ export function createDesktopPermissions(env: DesktopPermissionEnvironment): Des
 
   return {
     shouldShowDesktopPermissionSection,
+    canOpenSystemSettings,
+    openSystemSettings,
     getDesktopPermissionSnapshot,
     requestDesktopPermission,
   };
@@ -377,4 +447,6 @@ const realDesktopPermissions = createDesktopPermissions({
 export const shouldShowDesktopPermissionSection =
   realDesktopPermissions.shouldShowDesktopPermissionSection;
 export const getDesktopPermissionSnapshot = realDesktopPermissions.getDesktopPermissionSnapshot;
+export const canOpenDesktopSystemSettings = realDesktopPermissions.canOpenSystemSettings;
+export const openDesktopSystemSettings = realDesktopPermissions.openSystemSettings;
 export const requestDesktopPermission = realDesktopPermissions.requestDesktopPermission;

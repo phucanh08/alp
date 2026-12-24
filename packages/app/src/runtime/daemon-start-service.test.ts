@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { DaemonStartService, upsertDesktopDaemonConnection } from "./daemon-start-service";
+import {
+  connectStartedDesktopDaemon,
+  DaemonStartService,
+  upsertDesktopDaemonConnection,
+} from "./daemon-start-service";
 import type { HostRuntimeStore } from "./host-runtime";
 import type { DesktopDaemonStatus } from "@/desktop/daemon/desktop-daemon";
 import { defaultHostAppearance } from "@/hosts/appearance";
@@ -540,5 +544,39 @@ describe("upsertDesktopDaemonConnection", () => {
     expect(result.ok).toBe(false);
     expect(result.ok ? "" : result.error).toContain("unsupported listen address");
     expect(fake.upserts).toEqual([]);
+  });
+});
+
+describe("connectStartedDesktopDaemon", () => {
+  it("reconnects right away so an error from while the daemon was down clears", async () => {
+    const { store, upserts } = createFakeStore();
+    const calls: string[] = [];
+    const reconnectStore = {
+      ...store,
+      ensureConnectedAll: vi.fn(() => {
+        calls.push("ensureConnectedAll");
+      }),
+      runProbeCycleNow: vi.fn(async (serverId?: string) => {
+        calls.push(`probe:${serverId}`);
+      }),
+    };
+
+    await expect(connectStartedDesktopDaemon(reconnectStore, makeStatus())).resolves.toEqual({
+      ok: true,
+    });
+    expect(upserts).toHaveLength(1);
+    expect(calls).toEqual(["ensureConnectedAll", "probe:srv_desktop"]);
+  });
+
+  it("does not reconnect when the daemon could not be registered", async () => {
+    const { store } = createFakeStore();
+    const runProbeCycleNow = vi.fn(async () => {});
+    const result = await connectStartedDesktopDaemon(
+      { ...store, ensureConnectedAll: vi.fn(), runProbeCycleNow },
+      makeStatus({ serverId: " " }),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(runProbeCycleNow).not.toHaveBeenCalled();
   });
 });

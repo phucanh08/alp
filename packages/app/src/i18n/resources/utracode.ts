@@ -1,7 +1,7 @@
-// UtraCode strings live in their own namespace and ship in English only. The
-// locale resource files are held to parity and a translated-string threshold
-// (`resources.test.ts`), so a feature with this much new copy is translated in
-// one pass later instead of landing as untranslated keys in every locale.
+// UtraCode strings live in their own "utracode" namespace, outside the locale files that
+// `resources.test.ts` holds to parity. English and Vietnamese (`utracode-vi.ts`) are
+// translated; every other locale falls back to English through i18next's fallbackLng
+// until it gets its own file registered in `i18next.ts`.
 export const utracodeEn = {
   section: "UtraCode",
   unsupported: "This host is too old for UtraCode. Update the host to use it.",
@@ -89,3 +89,5 @@ export const utracodeEn = {
     answerAndResume: "Answer and resume",
   },
 };
+
+export type UtracodeResources = typeof utracodeEn;

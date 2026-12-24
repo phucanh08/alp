@@ -149,6 +149,7 @@ export const ar: TranslationResources = {
       offline: "غير متصل",
       error: "خطأ",
       idle: "عاطل",
+      stopped: "متوقف",
     },
   },
   shell: {
@@ -1560,7 +1561,6 @@ export const ar: TranslationResources = {
       diagnostics: "تشغيل التشخيص",
       shortcuts: "اختصارات لوحة المفاتيح",
       reportIssue: "الإبلاغ عن مشكلة",
-      discord: "Discord",
       github: "إنشاء مشكلة على GitHub",
       whatsNew: "ما الجديد",
       appName: "Alp",
@@ -1802,6 +1802,8 @@ export const ar: TranslationResources = {
         pid: "PID{{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "هل تريد إيقاف الإدارة التلقائية للبرنامج الخفي مؤقتًا؟ البرنامج الخفي لا يعمل، ولن يشغّله Alp حتى تعيد تفعيل هذا الخيار.",
         title: "إدارة البرنامج الخفي المدمج",
         hint: "اسمح لـ Alp ببدء تشغيل البرنامج الخفي المدمج وإيقافه",
         pauseTitle: "وقفة المدمج في البرنامج الخفي",
@@ -1914,6 +1916,8 @@ export const ar: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "يقرر macOS ما إذا كان Alp يستطيع عرض الإشعارات. تحقق من Alp في إعدادات النظام › الإشعارات.",
         allowed: "يسمح نظام التشغيل بالإشعارات.",
         denied: "تم رفض الإخطارات في إعدادات النظام.",
         notGranted: "لم يتم منح الإخطارات بعد.",
@@ -1927,6 +1931,7 @@ export const ar: TranslationResources = {
         unexpectedState: "حالة إذن الإعلام غير المتوقعة:{{state}}",
       },
       microphone: {
+        restricted: "الوصول إلى الميكروفون مقيد على جهاز Mac هذا.",
         webOnly: "حالة ميكروفون سطح المكتب متاحة فقط في وقت تشغيل الويب.",
         navigatorUnavailable: "Navigator غير متوفر في هذه البيئة.",
         granted: "تم منح الوصول إلى الميكروفون.",
@@ -2047,6 +2052,7 @@ export const ar: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "دليل الإعداد",
     setup: {
       title: "Alp",
       stepCounter: "الخطوة {{current}} من {{total}}",
@@ -2497,7 +2503,7 @@ export const ar: TranslationResources = {
         required: "الصق رابط الاقتران (.../#offer=...)",
         missingOffer: "يجب أن يتضمن الرابط #offer=...",
         emptyOffer: "حمولة العرض فارغة",
-        invalid: "رابط الاقتران غير صالح",
+        invalid: "رابط الاقتران هذا تالف أو غير مكتمل. انسخه مرة أخرى من المضيف.",
         unableToPair: "غير قادر على إقران المضيف",
       },
       alert: {
@@ -2777,6 +2783,14 @@ export const ar: TranslationResources = {
       saveAccessibility: "حفظ تعليق المراجعة",
     },
   },
+  relativeTime: {
+    now: "الآن",
+    minutes: "{{value}} د",
+    hours: "{{value}} س",
+    days: "{{value}} ي",
+    monthsAgo: "قبل {{value}} شهر",
+    yearsAgo: "قبل {{value}} سنة",
+  },
   providerUsage: {
     checkUsage: "التحقق من الاستخدام",
     checkUsageHint: "ينطبق على {{host}} على جميع الأجهزة",
@@ -2961,6 +2975,8 @@ export const ar: TranslationResources = {
       empty: "تظهر لوحات الملفات هنا عندما تضيف إحدى الإضافات لوحة",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "سلّم Alp الإشعار إلى macOS. إذا لم يظهر، فاسمح لـ Alp في إعدادات النظام › الإشعارات.",
       title: "الإشعارات",
       enabled: {
         label: "تفعيل الإشعارات",
@@ -3174,7 +3190,17 @@ export const ar: TranslationResources = {
         confirmRemoveTitle: "إزالة الملف {{name}}؟",
         confirmRemoveMessage:
           "سيؤدي هذا إلى حذف ملفات تعريف الارتباط وذاكرة التخزين المؤقت وبيانات المواقع نهائيًا من القرص.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "سيؤدي هذا إلى حذف ملفات تعريف الارتباط وذاكرة التخزين المؤقت وبيانات المواقع نهائيًا من القرص. سيتم إغلاق {{count}} من علامات التبويب المفتوحة.",
+        confirmRemoveWithTabsMessage_other:
+          "سيؤدي هذا إلى حذف ملفات تعريف الارتباط وذاكرة التخزين المؤقت وبيانات المواقع نهائيًا من القرص. سيتم إغلاق {{count}} من علامات التبويب المفتوحة.",
+        confirmRemoveWithTabsMessage_zero:
+          "سيؤدي هذا إلى حذف ملفات تعريف الارتباط وذاكرة التخزين المؤقت وبيانات المواقع نهائيًا من القرص. سيتم إغلاق {{count}} من علامات التبويب المفتوحة.",
+        confirmRemoveWithTabsMessage_two:
+          "سيؤدي هذا إلى حذف ملفات تعريف الارتباط وذاكرة التخزين المؤقت وبيانات المواقع نهائيًا من القرص. سيتم إغلاق {{count}} من علامات التبويب المفتوحة.",
+        confirmRemoveWithTabsMessage_few:
+          "سيؤدي هذا إلى حذف ملفات تعريف الارتباط وذاكرة التخزين المؤقت وبيانات المواقع نهائيًا من القرص. سيتم إغلاق {{count}} من علامات التبويب المفتوحة.",
+        confirmRemoveWithTabsMessage_many:
           "سيؤدي هذا إلى حذف ملفات تعريف الارتباط وذاكرة التخزين المؤقت وبيانات المواقع نهائيًا من القرص. سيتم إغلاق {{count}} من علامات التبويب المفتوحة.",
         success: "تم مسح بيانات المتصفح.",
         error: "تعذر مسح بيانات المتصفح.",
@@ -3276,6 +3302,7 @@ export const ar: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "أضف نجمة على GitHub",
       title: "عن",
       appVersion: "نسخة التطبيق",
       whatsNewHint: "ملاحظات الإصدار لكل نسخة",
@@ -3431,6 +3458,7 @@ export const ar: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "بديل",
       dialogTitle: "الاختصارات",
       searchPlaceholder: "البحث في الاختصارات",
       unavailableOnMobile: "اختصارات لوحة المفاتيح متاحة فقط على سطح المكتب",
@@ -3457,6 +3485,8 @@ export const ar: TranslationResources = {
         agentInput: "إدخال Agent",
       },
       help: {
+        undoArchiveWorkspace: "التراجع عن أرشفة مساحة العمل",
+        pinChat: "تثبيت المحادثة",
         openProject: "مشروع مفتوح",
         newWorkspace: "مساحة عمل جديدة",
         newWorktree: "شجرة عمل جديدة",
@@ -3529,6 +3559,7 @@ export const ar: TranslationResources = {
       refreshing: "منعش...",
       refreshAccessibility: "تحديث أذونات سطح المكتب",
       actions: {
+        openSystemSettings: "فتح إعدادات النظام",
         granted: "ممنوح",
         request: "طلب",
         requesting: "جارٍ الطلب...",
@@ -3659,6 +3690,8 @@ export const ar: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "تنطبق هذه المفاتيح على الوكلاء الذين يعملون في Alp. يحصل عملاء خادم MCP على الأدوات التي يسمح بها تسجيل دخولهم.",
         instructionsTitle: "التعليمات",
         toolsTitle: "أدوات الوكلاء",
         pluginNote: "الأدوات التي تضيفها الإضافات تتبع أيضًا خيار تمكين الأدوات",
@@ -3934,6 +3967,7 @@ export const ar: TranslationResources = {
         notInstalled: "غير مثبت",
       },
       models: {
+        alreadyAdded: "هذا النموذج موجود بالفعل في القائمة.",
         one: "1 نموذج",
         many: "{{count}} نماذج",
         addModel: "إضافة نموذج",

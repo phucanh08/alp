@@ -150,6 +150,7 @@ export const ja: TranslationResources = {
       offline: "オフライン",
       error: "エラー",
       idle: "アイドル",
+      stopped: "停止中",
     },
   },
   shell: {
@@ -1559,7 +1560,6 @@ export const ja: TranslationResources = {
       diagnostics: "診断を実行",
       shortcuts: "キーボードショートカット",
       reportIssue: "問題を報告",
-      discord: "Discord",
       github: "GitHub Issueを作成",
       whatsNew: "新着情報",
       appName: "Alp",
@@ -1791,6 +1791,8 @@ export const ja: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "デーモンの自動管理を一時停止しますか？ デーモンは停止しており、この設定を再びオンにするまで Alp は起動しません。",
         title: "組み込みデーモンを管理",
         hint: "Alpが組み込みデーモンを起動・停止できるようにする",
         pauseTitle: "組み込みデーモンを一時停止",
@@ -1909,6 +1911,8 @@ export const ja: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "Alp が通知を表示できるかは macOS が決めます。システム設定 › 通知 で Alp を確認してください。",
         allowed: "通知はOSによって許可されています。",
         denied: "通知はシステム設定で拒否されています。",
         notGranted: "通知はまだ許可されていません。",
@@ -1922,6 +1926,7 @@ export const ja: TranslationResources = {
         unexpectedState: "予期しない通知の権限状態: {{state}}",
       },
       microphone: {
+        restricted: "この Mac ではマイクへのアクセスが制限されています。",
         webOnly: "デスクトップマイクのステータスはWebランタイムでのみ利用できます。",
         navigatorUnavailable: "この環境ではNavigatorは利用できません。",
         granted: "マイクへのアクセスが許可されています。",
@@ -2044,6 +2049,7 @@ export const ja: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "セットアップガイド",
     setup: {
       title: "Alp",
       stepCounter: "ステップ {{current}}/{{total}}",
@@ -2493,7 +2499,8 @@ export const ja: TranslationResources = {
         required: "ペアリングリンクを貼り付けてください（.../#offer=...）",
         missingOffer: "リンクには#offer=...が必要です",
         emptyOffer: "オファーのペイロードが空です",
-        invalid: "無効なペアリングリンク",
+        invalid:
+          "このペアリングリンクは壊れているか不完全です。ホストからもう一度コピーしてください。",
         unableToPair: "ホストをペアリングできません",
       },
       alert: {
@@ -2778,6 +2785,14 @@ export const ja: TranslationResources = {
       saveAccessibility: "レビューコメントを保存",
     },
   },
+  relativeTime: {
+    now: "今",
+    minutes: "{{value}}分",
+    hours: "{{value}}時間",
+    days: "{{value}}日",
+    monthsAgo: "{{value}}か月前",
+    yearsAgo: "{{value}}年前",
+  },
   providerUsage: {
     checkUsage: "使用状況を確認",
     checkUsageHint: "すべてのデバイスで {{host}} に適用",
@@ -2926,6 +2941,8 @@ export const ja: TranslationResources = {
       empty: "プラグインがファイルパネルを追加すると、ここに表示されます",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp は通知を macOS に渡しました。表示されない場合は、システム設定 › 通知 で Alp を許可してください。",
       title: "通知",
       enabled: {
         label: "通知を有効にする",
@@ -3143,7 +3160,9 @@ export const ja: TranslationResources = {
           "サイトからサインアウトされ、{{name}}を使用している開いたタブが再読み込みされます。",
         confirmRemoveTitle: "プロファイル「{{name}}」を削除しますか？",
         confirmRemoveMessage: "Cookie、キャッシュ、サイトデータがディスクから完全に削除されます。",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Cookie、キャッシュ、サイトデータがディスクから完全に削除されます。使用中の{{count}}個のタブは閉じられます。",
+        confirmRemoveWithTabsMessage_other:
           "Cookie、キャッシュ、サイトデータがディスクから完全に削除されます。使用中の{{count}}個のタブは閉じられます。",
         success: "ブラウザーデータを消去しました。",
         error: "ブラウザーデータを消去できませんでした。",
@@ -3244,6 +3263,7 @@ export const ja: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "GitHub でスターを付ける",
       title: "アプリ情報",
       appVersion: "アプリバージョン",
       whatsNewHint: "各バージョンのリリースノート",
@@ -3402,6 +3422,7 @@ export const ja: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "代替",
       dialogTitle: "ショートカット",
       searchPlaceholder: "ショートカットを検索",
       unavailableOnMobile: "キーボードショートカットはデスクトップでのみ利用できます",
@@ -3428,6 +3449,8 @@ export const ja: TranslationResources = {
         agentInput: "エージェント入力",
       },
       help: {
+        undoArchiveWorkspace: "ワークスペースのアーカイブを取り消す",
+        pinChat: "チャットを固定",
         openProject: "プロジェクトを開く",
         newWorkspace: "新しいワークスペース",
         newWorktree: "新しいワークツリー",
@@ -3501,6 +3524,7 @@ export const ja: TranslationResources = {
       refreshing: "更新中...",
       refreshAccessibility: "デスクトップの権限を更新",
       actions: {
+        openSystemSettings: "システム設定を開く",
         granted: "許可済み",
         request: "許可を求める",
         requesting: "許可を求めています...",
@@ -3633,6 +3657,8 @@ export const ja: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "これらのスイッチは Alp 内で動くエージェントにのみ適用されます。MCP サーバーのクライアントには、サインインで許可されたツールが渡されます。",
         instructionsTitle: "指示",
         toolsTitle: "エージェントツール",
         pluginNote: "プラグインが追加するツールもこのスイッチに従います",
@@ -3913,6 +3939,7 @@ export const ja: TranslationResources = {
         notInstalled: "未インストール",
       },
       models: {
+        alreadyAdded: "このモデルはすでにリストにあります。",
         one: "1つのモデル",
         many: "{{count}}つのモデル",
         addModel: "モデルを追加",

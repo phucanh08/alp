@@ -150,6 +150,7 @@ export const ptBR: TranslationResources = {
       offline: "Offline",
       error: "Erro",
       idle: "Ocioso",
+      stopped: "Parado",
     },
   },
   shell: {
@@ -1574,7 +1575,6 @@ export const ptBR: TranslationResources = {
       diagnostics: "Executar diagnóstico",
       shortcuts: "Atalhos de teclado",
       reportIssue: "Relatar um problema",
-      discord: "Discord",
       github: "Criar issue no GitHub",
       whatsNew: "Novidades",
       appName: "Alp",
@@ -1805,6 +1805,8 @@ export const ptBR: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Pausar o gerenciamento automático do daemon? O daemon não está em execução, e o Alp não vai iniciá-lo até você reativar esta opção.",
         title: "Gerenciar daemon integrado",
         hint: "Permitir que o Alp inicie e pare o daemon integrado",
         pauseTitle: "Pausar daemon integrado",
@@ -1923,6 +1925,8 @@ export const ptBR: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "O macOS decide se o Alp pode mostrar notificações. Verifique o Alp em Ajustes do Sistema › Notificações.",
         allowed: "As notificações são permitidas pelo sistema operacional.",
         denied: "As notificações estão negadas nas configurações do sistema.",
         notGranted: "As notificações ainda não foram concedidas.",
@@ -1936,6 +1940,7 @@ export const ptBR: TranslationResources = {
         unexpectedState: "Estado inesperado de permissão de notificação: {{state}}",
       },
       microphone: {
+        restricted: "O acesso ao microfone está restrito neste Mac.",
         webOnly: "O status do microfone desktop só está disponível no runtime web.",
         navigatorUnavailable: "Navigator não está disponível neste ambiente.",
         granted: "O acesso ao microfone foi concedido.",
@@ -2059,6 +2064,7 @@ export const ptBR: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Guia de instalação",
     setup: {
       title: "Alp",
       stepCounter: "Etapa {{current}} de {{total}}",
@@ -2511,7 +2517,8 @@ export const ptBR: TranslationResources = {
         required: "Cole um link de pareamento (.../#offer=...)",
         missingOffer: "O link deve incluir #offer=...",
         emptyOffer: "O payload da oferta está vazio",
-        invalid: "Link de pareamento inválido",
+        invalid:
+          "Este link de pareamento está danificado ou incompleto. Copie-o novamente do host.",
         unableToPair: "Não foi possível parear host",
       },
       alert: {
@@ -2793,6 +2800,14 @@ export const ptBR: TranslationResources = {
       saveAccessibility: "Salvar comentário de revisão",
     },
   },
+  relativeTime: {
+    now: "agora",
+    minutes: "{{value}} min",
+    hours: "{{value}} h",
+    days: "{{value}} d",
+    monthsAgo: "há {{value}} mês(es)",
+    yearsAgo: "há {{value}} ano(s)",
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Aplica-se a {{host}} em todos os dispositivos",
@@ -2941,6 +2956,8 @@ export const ptBR: TranslationResources = {
       empty: "Os painéis de arquivo aparecem aqui quando um plugin adiciona um",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "O Alp entregou a notificação ao macOS. Se ela não apareceu, permita o Alp em Ajustes do Sistema › Notificações.",
       title: "Notificações",
       enabled: {
         label: "Ativar notificações",
@@ -3160,7 +3177,9 @@ export const ptBR: TranslationResources = {
         confirmRemoveTitle: "Remover o perfil {{name}}?",
         confirmRemoveMessage:
           "Isso exclui permanentemente seus cookies, cache e dados de sites do disco.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Isso exclui permanentemente seus cookies, cache e dados de sites do disco. {{count}} aba aberta será fechada.",
+        confirmRemoveWithTabsMessage_other:
           "Isso exclui permanentemente seus cookies, cache e dados de sites do disco. {{count}} abas abertas serão fechadas.",
         success: "Dados do navegador limpos.",
         error: "Não foi possível limpar os dados do navegador.",
@@ -3265,6 +3284,7 @@ export const ptBR: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Dar estrela no GitHub",
       title: "Sobre",
       appVersion: "Versão do app",
       whatsNewHint: "Notas de versão de cada release",
@@ -3421,6 +3441,7 @@ export const ptBR: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternativo",
       dialogTitle: "Atalhos",
       searchPlaceholder: "Pesquisar atalhos",
       unavailableOnMobile: "Atalhos de teclado estão disponíveis apenas no desktop",
@@ -3448,6 +3469,8 @@ export const ptBR: TranslationResources = {
         agentInput: "Entrada do agente",
       },
       help: {
+        undoArchiveWorkspace: "Desfazer arquivamento do workspace",
+        pinChat: "Fixar chat",
         openProject: "Abrir projeto",
         newWorkspace: "Novo workspace",
         newWorktree: "Novo worktree",
@@ -3521,6 +3544,7 @@ export const ptBR: TranslationResources = {
       refreshing: "Atualizando...",
       refreshAccessibility: "Atualizar permissões do desktop",
       actions: {
+        openSystemSettings: "Abrir Ajustes do Sistema",
         granted: "Concedida",
         request: "Solicitar",
         requesting: "Solicitando...",
@@ -3652,6 +3676,8 @@ export const ptBR: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Estas chaves se aplicam a agentes executados no Alp. Clientes do servidor MCP recebem as ferramentas que o login deles permite.",
         instructionsTitle: "Instruções",
         toolsTitle: "Ferramentas de agentes",
         pluginNote: "Ferramentas adicionadas por plugins também seguem Ativar ferramentas",
@@ -3932,6 +3958,7 @@ export const ptBR: TranslationResources = {
         notInstalled: "Não instalado",
       },
       models: {
+        alreadyAdded: "Este modelo já está na lista.",
         one: "1 modelo",
         many: "{{count}} modelos",
         addModel: "Adicionar modelo",

@@ -19,6 +19,8 @@ export function menuNamesByRow(
   }
   const names = new Map<string, string>();
   for (const siblings of rowsByAction.values()) {
+    // An alternate row's label already says so; the position and keys name it here.
+    const actionLabel = siblings[0].label;
     siblings.forEach((row, index) => {
       if (siblings.length < 2) {
         names.set(row.id, row.label);
@@ -26,7 +28,7 @@ export function menuNamesByRow(
       }
       const position = `${index + 1}/${siblings.length}`;
       const keys = (row.chord ?? []).map((combo) => formatShortcut(combo, os)).join(" ");
-      names.set(row.id, `${row.label} (${keys ? `${position}, ${keys}` : position})`);
+      names.set(row.id, `${actionLabel} (${keys ? `${position}, ${keys}` : position})`);
     });
   }
   return names;

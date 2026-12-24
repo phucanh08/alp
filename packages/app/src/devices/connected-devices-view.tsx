@@ -26,8 +26,9 @@ import {
 } from "./device-display";
 import { formatConnectedDuration, summarizePermissions } from "./scope-summary";
 import { DaemonPasswordSheet } from "./daemon-password-sheet";
+import { ALP_DOCS } from "@/constants/alp-links";
 
-const UPDATES_DOCS_URL = "https://paseo.sh/docs/updates";
+const UPDATES_DOCS_URL = ALP_DOCS.updates;
 const RELATIVE_TIME_REFRESH_MS = 60_000;
 
 type StatusDotTone = "online" | "warning" | "error" | "offline";

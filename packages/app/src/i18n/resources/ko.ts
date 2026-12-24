@@ -149,6 +149,7 @@ export const ko: TranslationResources = {
       offline: "오프라인",
       error: "오류",
       idle: "대기 중",
+      stopped: "중지됨",
     },
   },
   shell: {
@@ -1552,7 +1553,6 @@ export const ko: TranslationResources = {
       diagnostics: "진단 실행",
       shortcuts: "키보드 단축키",
       reportIssue: "문제 신고",
-      discord: "Discord",
       github: "GitHub 이슈 만들기",
       whatsNew: "새로운 소식",
       appName: "Alp",
@@ -1774,6 +1774,10 @@ export const ko: TranslationResources = {
     },
     daemon: {
       lifecycle: {
+        startFailed: "데몬을 시작할 수 없습니다",
+        starting: "시작하는 중…",
+        start: "데몬 시작",
+        stopped: "내장 데몬이 실행 중이 아닙니다",
         owned: "이 데스크톱 세션에서 시작됨",
         attached: "기존 데몬에 연결됨",
         ownedMessage: "이 데몬은 현재 데스크톱 세션에서 시작되었습니다.",
@@ -1799,6 +1803,8 @@ export const ko: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "데몬 자동 관리를 일시 중지할까요? 데몬은 실행 중이 아니며, 이 설정을 다시 켤 때까지 Alp가 시작하지 않습니다.",
         title: "내장 데몬 관리",
         hint: "Alp가 내장 데몬을 시작하고 중지하도록 허용합니다",
         pauseTitle: "내장 데몬 일시 중지",
@@ -1914,6 +1920,8 @@ export const ko: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "Alp가 알림을 표시할 수 있는지는 macOS가 결정합니다. 시스템 설정 › 알림에서 Alp를 확인하세요.",
         allowed: "OS에서 알림이 허용되어 있습니다.",
         denied: "시스템 설정에서 알림이 거부되어 있습니다.",
         notGranted: "알림이 아직 허용되지 않았습니다.",
@@ -1927,6 +1935,7 @@ export const ko: TranslationResources = {
         unexpectedState: "예기치 않은 알림 권한 상태: {{state}}",
       },
       microphone: {
+        restricted: "이 Mac에서는 마이크 접근이 제한되어 있습니다.",
         webOnly: "데스크톱 마이크 상태는 웹 런타임에서만 사용할 수 있습니다.",
         navigatorUnavailable: "이 환경에서는 Navigator를 사용할 수 없습니다.",
         granted: "마이크 접근이 허용되었습니다.",
@@ -2049,6 +2058,7 @@ export const ko: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "설정 가이드",
     setup: {
       title: "Alp",
       stepCounter: "{{total}}단계 중 {{current}}단계",
@@ -2498,7 +2508,7 @@ export const ko: TranslationResources = {
         required: "페어링 링크를 붙여넣으세요 (.../#offer=...)",
         missingOffer: "링크에 #offer=...가 포함되어야 합니다",
         emptyOffer: "Offer 페이로드가 비어 있습니다",
-        invalid: "잘못된 페어링 링크",
+        invalid: "이 페어링 링크가 손상되었거나 불완전합니다. 호스트에서 다시 복사하세요.",
         unableToPair: "호스트를 페어링할 수 없습니다",
       },
       alert: {
@@ -2780,6 +2790,14 @@ export const ko: TranslationResources = {
       saveAccessibility: "리뷰 댓글 저장",
     },
   },
+  relativeTime: {
+    now: "지금",
+    minutes: "{{value}}분",
+    hours: "{{value}}시간",
+    days: "{{value}}일",
+    monthsAgo: "{{value}}개월 전",
+    yearsAgo: "{{value}}년 전",
+  },
   providerUsage: {
     checkUsage: "사용량 확인",
     checkUsageHint: "모든 기기에서 {{host}}에 적용",
@@ -2964,6 +2982,8 @@ export const ko: TranslationResources = {
       empty: "플러그인이 파일 패널을 추가하면 여기에 표시됩니다",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp가 알림을 macOS에 전달했습니다. 표시되지 않았다면 시스템 설정 › 알림에서 Alp를 허용하세요.",
       title: "알림",
       enabled: {
         label: "알림 사용",
@@ -3189,7 +3209,9 @@ export const ko: TranslationResources = {
           "사이트에서 로그아웃되고 {{name}}을(를) 사용하는 열린 탭이 새로고침됩니다.",
         confirmRemoveTitle: "{{name}} 프로필을 제거할까요?",
         confirmRemoveMessage: "쿠키, 캐시 및 사이트 데이터가 디스크에서 영구적으로 삭제됩니다.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "쿠키, 캐시 및 사이트 데이터가 디스크에서 영구적으로 삭제됩니다. 열려 있는 {{count}}개의 탭이 닫힙니다.",
+        confirmRemoveWithTabsMessage_other:
           "쿠키, 캐시 및 사이트 데이터가 디스크에서 영구적으로 삭제됩니다. 열려 있는 {{count}}개의 탭이 닫힙니다.",
         success: "브라우저 데이터를 삭제했습니다.",
         error: "브라우저 데이터를 삭제하지 못했습니다.",
@@ -3294,6 +3316,7 @@ export const ko: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "GitHub에서 스타 주기",
       title: "정보",
       appVersion: "앱 버전",
       whatsNewHint: "모든 버전의 릴리스 노트",
@@ -3449,6 +3472,7 @@ export const ko: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "대체",
       dialogTitle: "단축키",
       searchPlaceholder: "검색 단축키",
       unavailableOnMobile: "키보드 단축키는 데스크톱에서만 사용할 수 있습니다",
@@ -3475,6 +3499,8 @@ export const ko: TranslationResources = {
         agentInput: "에이전트 입력",
       },
       help: {
+        undoArchiveWorkspace: "워크스페이스 보관 취소",
+        pinChat: "채팅 고정",
         openProject: "프로젝트 열기",
         newWorkspace: "새 워크스페이스",
         newWorktree: "새 워크트리",
@@ -3547,6 +3573,7 @@ export const ko: TranslationResources = {
       refreshing: "새로고침 중...",
       refreshAccessibility: "데스크톱 권한 새로고침",
       actions: {
+        openSystemSettings: "시스템 설정 열기",
         granted: "허용됨",
         request: "요청",
         requesting: "요청 중...",
@@ -3681,6 +3708,8 @@ export const ko: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "이 스위치는 Alp에서 실행되는 에이전트에만 적용됩니다. MCP 서버 클라이언트는 로그인에서 허용된 도구를 받습니다.",
         instructionsTitle: "지침",
         toolsTitle: "에이전트 도구",
         pluginNote: "플러그인이 추가한 도구도 도구 활성화 스위치를 따릅니다",
@@ -3960,6 +3989,7 @@ export const ko: TranslationResources = {
         notInstalled: "설치되지 않음",
       },
       models: {
+        alreadyAdded: "이 모델은 이미 목록에 있습니다.",
         one: "모델 1개",
         many: "모델 {{count}}개",
         addModel: "모델 추가",

@@ -13,8 +13,11 @@ export interface DesktopPermissionRowProps {
     granted: string;
     request: string;
     requesting: string;
+    openSystemSettings: string;
   };
   onRequest: () => void;
+  /** Set where the OS settings own the answer (macOS); replaces Request once it cannot help. */
+  onOpenSystemSettings?: () => void;
 }
 
 const ThemedCheck = withUnistyles(Check, (theme) => ({
@@ -28,9 +31,13 @@ export function DesktopPermissionRow({
   isRequesting,
   labels,
   onRequest,
+  onOpenSystemSettings,
 }: DesktopPermissionRowProps) {
   const state = status?.state ?? "unknown";
   const isGranted = state === "granted";
+  // A denied macOS permission never prompts again, and a system-managed one cannot be read.
+  const opensSystemSettings =
+    onOpenSystemSettings !== undefined && (state === "system-managed" || state === "denied");
   const shouldShowDetail =
     status !== null &&
     status.detail.trim().length > 0 &&
@@ -45,11 +52,17 @@ export function DesktopPermissionRow({
           <ThemedCheck />
           <Text style={styles.permissionStatusText}>{labels.granted}</Text>
         </View>
-      ) : (
+      ) : null}
+      {opensSystemSettings ? (
+        <Button variant="outline" onPress={onOpenSystemSettings}>
+          {labels.openSystemSettings}
+        </Button>
+      ) : null}
+      {!isGranted && !opensSystemSettings ? (
         <Button variant="outline" onPress={onRequest} disabled={isRequesting}>
           {isRequesting ? labels.requesting : labels.request}
         </Button>
-      )}
+      ) : null}
     </SettingsRow>
   );
 }

@@ -3,7 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { observeI18nInit } from "./init";
 import type { SupportedLocale } from "./locales";
 import { en } from "./resources/en";
-import { utracodeEn } from "./resources/utracode";
+import { utracodeEn, type UtracodeResources } from "./resources/utracode";
 
 // English is the bundled fallback. Every other locale sits behind a literal dynamic
 // import so web downloads only the selected locale chunk, while native keeps all of them
@@ -20,13 +20,22 @@ const localeLoaders: Record<Exclude<SupportedLocale, "en">, () => Promise<object
   "zh-CN": async () => (await import("./resources/zh-CN")).zhCN,
 };
 
+// UtraCode has its own namespace. Locales missing here read English through fallbackLng.
+const utracodeLoaders: Partial<
+  Record<Exclude<SupportedLocale, "en">, () => Promise<UtracodeResources>>
+> = {
+  vi: async () => (await import("./resources/utracode-vi")).utracodeVi,
+};
+
 const bundledTranslations: BackendModule = {
   type: "backend",
   init() {},
   // Two parameters make i18next treat the returned promise as the resource result.
   async read(language, namespace) {
     if (namespace === "utracode") {
-      return utracodeEn;
+      if (language === "en") return utracodeEn;
+      const loadUtracode = utracodeLoaders[language as keyof typeof utracodeLoaders];
+      return loadUtracode ? loadUtracode() : {};
     }
     if (language === "en") {
       return en;
@@ -67,8 +76,14 @@ export async function loadLocale(locale: SupportedLocale): Promise<void> {
   if (locale === "en" || i18n.hasResourceBundle(locale, "translation")) {
     return;
   }
-  const resources = await localeLoaders[locale]();
+  const [resources, utracode] = await Promise.all([
+    localeLoaders[locale](),
+    utracodeLoaders[locale]?.(),
+  ]);
   i18n.addResourceBundle(locale, "translation", resources, true, true);
+  if (utracode) {
+    i18n.addResourceBundle(locale, "utracode", utracode, true, true);
+  }
 }
 
 export { i18n };

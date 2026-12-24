@@ -1,7 +1,8 @@
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { Profiler, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { WorkspaceTimestamp } from "@/components/sidebar/workspace-trailing";
+import { i18n, loadLocale } from "@/i18n/i18next";
 import { describeCompactTimeAgo } from "@/utils/time";
 
 afterEach(cleanup);
@@ -48,5 +49,23 @@ describe("a relative timestamp", () => {
 
     expect(committed.length).toBeGreaterThan(0);
     expect(new Set(committed)).toEqual(new Set([olderLabel]));
+  });
+
+  it("rewords the same time when the app language changes", async () => {
+    const date = new Date(Date.now() - 5 * MINUTE);
+    const view = render(<WorkspaceTimestamp enteredAt={date} backdrop="surfaceSidebar" />);
+    expect(view.getByTestId("sidebar-workspace-timestamp").textContent).toBe("5m");
+
+    await loadLocale("vi");
+    try {
+      await act(async () => {
+        await i18n.changeLanguage("vi");
+      });
+      expect(view.getByTestId("sidebar-workspace-timestamp").textContent).toBe("5 phút");
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+    }
   });
 });

@@ -17,12 +17,17 @@ import {
   getCliDaemonStatus,
   shouldUseDesktopDaemon,
   confirmAndStopDesktopDaemon,
+  startDesktopDaemon,
+  type DesktopDaemonStatus,
 } from "@/desktop/daemon/desktop-daemon";
 import { useBuiltInDaemonManagement } from "@/desktop/hooks/use-built-in-daemon-management";
 import { useDaemonStatus } from "@/desktop/hooks/use-daemon-status";
+import { getHostRuntimeStore } from "@/runtime/host-runtime";
+import { connectStartedDesktopDaemon } from "@/runtime/daemon-start-service";
 import { useDesktopSettings, type DesktopSettings } from "@/desktop/settings/desktop-settings";
 import { resolveAppVersion } from "@/utils/app-version";
 import { CODE_SURFACE_DATASET } from "@/styles/code-surface";
+import { ALP_DOCS } from "@/constants/alp-links";
 
 type DesktopDaemonSettings = DesktopSettings["daemon"];
 
@@ -308,6 +313,92 @@ function DaemonInfoCard(props: DaemonInfoCardProps) {
   );
 }
 
+/** Stop for a running daemon, Start for a stopped one. */
+function DaemonLifecycleCard({
+  daemonStatus,
+  isStopping,
+  onStop,
+  isStarting,
+  onStart,
+}: {
+  daemonStatus: DesktopDaemonStatus | null;
+  isStopping: boolean;
+  onStop: () => void;
+  isStarting: boolean;
+  onStart: () => void;
+}) {
+  const { t } = useTranslation();
+  if (daemonStatus?.pid) {
+    return (
+      <View style={styles.lifecycleCard}>
+        <SettingsCard>
+          <SettingsRow
+            label={
+              daemonStatus.ownedByDesktop
+                ? t("desktop.daemon.lifecycle.owned")
+                : t("desktop.daemon.lifecycle.attached")
+            }
+            hint={daemonStatus.home}
+          >
+            <Button variant="outline" onPress={onStop} disabled={isStopping}>
+              {isStopping
+                ? t("desktop.daemon.lifecycle.stopping")
+                : t("desktop.daemon.lifecycle.stop")}
+            </Button>
+          </SettingsRow>
+        </SettingsCard>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.lifecycleCard}>
+      <SettingsCard>
+        <SettingsRow
+          label={t("desktop.daemon.lifecycle.stopped")}
+          hint={daemonStatus?.home}
+          testID="desktop-daemon-stopped-row"
+        >
+          <Button
+            variant="outline"
+            onPress={onStart}
+            disabled={isStarting}
+            testID="desktop-daemon-start"
+          >
+            {isStarting
+              ? t("desktop.daemon.lifecycle.starting")
+              : t("desktop.daemon.lifecycle.start")}
+          </Button>
+        </SettingsRow>
+      </SettingsCard>
+    </View>
+  );
+}
+
+/** Starts the stopped built-in daemon and reconnects the app to it. */
+function useStartDaemon(
+  setStatus: (status: DesktopDaemonStatus) => void,
+  refetch: () => void,
+): { isStarting: boolean; handleStart: () => void } {
+  const { t } = useTranslation();
+  const [isStarting, setIsStarting] = useState(false);
+  const handleStart = useCallback(() => {
+    setIsStarting(true);
+    void startDesktopDaemon()
+      .then(async (status) => {
+        setStatus(status);
+        const result = await connectStartedDesktopDaemon(getHostRuntimeStore(), status);
+        if (!result.ok) throw new Error(result.error);
+        return undefined;
+      })
+      .catch((error) => Alert.alert(t("desktop.daemon.lifecycle.startFailed"), String(error)))
+      .finally(() => {
+        setIsStarting(false);
+        refetch();
+      });
+  }, [refetch, setStatus, t]);
+  return { isStarting, handleStart };
+}
+
 export function LocalDaemonSection() {
   const { t } = useTranslation();
   const { theme } = useUnistyles();
@@ -335,6 +426,7 @@ export function LocalDaemonSection() {
       .catch((error) => Alert.alert(t("desktop.daemon.lifecycle.stopFailed"), String(error)))
       .finally(() => setIsStopping(false));
   }, [setStatus, t]);
+  const { isStarting, handleStart } = useStartDaemon(setStatus, refetch);
 
   const daemonVersionMismatch = isVersionMismatch(appVersion, daemonVersion);
   const daemonStatusStateText =
@@ -433,26 +525,13 @@ export function LocalDaemonSection() {
             isLoadingCliStatus={isLoadingCliStatus}
           />
 
-          {daemonStatus?.pid ? (
-            <View style={styles.lifecycleCard}>
-              <SettingsCard>
-                <SettingsRow
-                  label={
-                    daemonStatus.ownedByDesktop
-                      ? t("desktop.daemon.lifecycle.owned")
-                      : t("desktop.daemon.lifecycle.attached")
-                  }
-                  hint={daemonStatus.home}
-                >
-                  <Button variant="outline" onPress={handleStop} disabled={isStopping}>
-                    {isStopping
-                      ? t("desktop.daemon.lifecycle.stopping")
-                      : t("desktop.daemon.lifecycle.stop")}
-                  </Button>
-                </SettingsRow>
-              </SettingsCard>
-            </View>
-          ) : null}
+          <DaemonLifecycleCard
+            daemonStatus={daemonStatus}
+            isStopping={isStopping}
+            onStop={handleStop}
+            isStarting={isStarting}
+            onStart={handleStart}
+          />
 
           {daemonVersionMismatch ? (
             <View style={styles.warningCard}>
@@ -478,7 +557,7 @@ export function LocalDaemonSection() {
   );
 }
 
-const ADVANCED_DAEMON_SETTINGS_URL = "https://paseo.sh/docs/configuration";
+const ADVANCED_DAEMON_SETTINGS_URL = ALP_DOCS.configuration;
 
 const styles = StyleSheet.create((theme) => ({
   actionGroup: {

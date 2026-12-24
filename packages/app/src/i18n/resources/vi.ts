@@ -151,11 +151,12 @@ export const vi: TranslationResources = {
       unexpectedDictationError: "Đã xảy ra lỗi không mong muốn khi xử lý đọc chính tả.",
     },
     connectionStatus: {
-      online: "Trực tuyến",
+      online: "Đã kết nối",
       connecting: "Đang kết nối",
       offline: "Ngoại tuyến",
       error: "Lỗi",
       idle: "Rảnh",
+      stopped: "Đã dừng",
     },
   },
   shell: {
@@ -244,7 +245,7 @@ export const vi: TranslationResources = {
       interruptAgent: "Ngắt agent",
       queueMessage: "Xếp hàng tin nhắn",
       sendAndInterrupt: "Gửi và ngắt",
-      sendAndSteer: "Gửi và điều hướng",
+      sendAndSteer: "Gửi và chen vào",
       sendMessage: "Gửi tin nhắn",
       longPressToQueue: "Nhấn giữ để xếp hàng",
       longPressToSendNow: "Nhấn giữ để gửi ngay",
@@ -1556,7 +1557,6 @@ export const vi: TranslationResources = {
       diagnostics: "Chạy chẩn đoán",
       shortcuts: "Phím tắt",
       reportIssue: "Báo cáo sự cố",
-      discord: "Discord",
       github: "Tạo issue trên GitHub",
       whatsNew: "Có gì mới",
       appName: "Alp",
@@ -1777,6 +1777,10 @@ export const vi: TranslationResources = {
     daemon: {
       title: "Daemon",
       lifecycle: {
+        startFailed: "Không thể bật daemon",
+        starting: "Đang bật…",
+        start: "Bật daemon",
+        stopped: "Daemon tích hợp đang dừng",
         owned: "Được khởi chạy bởi phiên Desktop này",
         attached: "Đã gắn vào một daemon có sẵn",
         ownedMessage: "Daemon này được khởi chạy bởi phiên Desktop này.",
@@ -1801,6 +1805,8 @@ export const vi: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Tạm dừng quản lý daemon tự động? Daemon đang không chạy, và Alp sẽ không bật nó cho đến khi bạn bật lại mục này.",
         title: "Quản lý daemon tích hợp",
         hint: "Cho phép Alp khởi động và dừng daemon tích hợp",
         pauseTitle: "Tạm dừng daemon tích hợp",
@@ -1916,6 +1922,8 @@ export const vi: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS quyết định Alp có được hiện thông báo hay không. Kiểm tra mục Alp trong Cài đặt hệ thống › Thông báo.",
         allowed: "Hệ điều hành đã cho phép thông báo.",
         denied: "Thông báo bị từ chối trong cài đặt hệ thống.",
         notGranted: "Chưa cấp quyền thông báo.",
@@ -1929,6 +1937,7 @@ export const vi: TranslationResources = {
         unexpectedState: "Trạng thái quyền thông báo không mong đợi: {{state}}",
       },
       microphone: {
+        restricted: "Quyền dùng micro bị giới hạn trên máy Mac này.",
         webOnly: "Trạng thái micro desktop chỉ có trên môi trường web.",
         navigatorUnavailable: "Navigator không khả dụng trong môi trường này.",
         granted: "Đã cấp quyền truy cập micro.",
@@ -2050,6 +2059,7 @@ export const vi: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Hướng dẫn cài đặt",
     setup: {
       title: "Alp",
       stepCounter: "Bước {{current}} / {{total}}",
@@ -2498,7 +2508,7 @@ export const vi: TranslationResources = {
         required: "Dán liên kết ghép nối (.../#offer=...)",
         missingOffer: "Liên kết phải chứa #offer=...",
         emptyOffer: "Payload offer trống",
-        invalid: "Liên kết ghép nối không hợp lệ",
+        invalid: "Liên kết ghép nối bị hỏng hoặc thiếu. Hãy sao chép lại từ máy chủ.",
         unableToPair: "Không thể ghép nối máy chủ",
       },
       alert: {
@@ -2778,6 +2788,14 @@ export const vi: TranslationResources = {
       saveAccessibility: "Lưu bình luận review",
     },
   },
+  relativeTime: {
+    now: "bây giờ",
+    minutes: "{{value}} phút",
+    hours: "{{value}} giờ",
+    days: "{{value}} ngày",
+    monthsAgo: "{{value}} tháng trước",
+    yearsAgo: "{{value}} năm trước",
+  },
   providerUsage: {
     checkUsage: "Kiểm tra mức sử dụng",
     checkUsageHint: "Áp dụng cho {{host}} trên mọi thiết bị",
@@ -2964,6 +2982,8 @@ export const vi: TranslationResources = {
       empty: "Khung tệp sẽ xuất hiện ở đây khi một plugin thêm vào",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp đã chuyển thông báo cho macOS. Nếu không thấy thông báo, hãy cho phép Alp trong Cài đặt hệ thống › Thông báo.",
       title: "Thông báo",
       enabled: {
         label: "Bật thông báo",
@@ -3181,7 +3201,9 @@ export const vi: TranslationResources = {
         confirmRemoveTitle: "Gỡ hồ sơ {{name}}?",
         confirmRemoveMessage:
           "Thao tác này xóa vĩnh viễn cookie, bộ nhớ đệm và dữ liệu trang web của hồ sơ khỏi đĩa.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Thao tác này xóa vĩnh viễn cookie, bộ nhớ đệm và dữ liệu trang web của hồ sơ khỏi đĩa. {{count}} tab trình duyệt đang dùng hồ sơ này sẽ bị đóng.",
+        confirmRemoveWithTabsMessage_other:
           "Thao tác này xóa vĩnh viễn cookie, bộ nhớ đệm và dữ liệu trang web của hồ sơ khỏi đĩa. {{count}} tab trình duyệt đang dùng hồ sơ này sẽ bị đóng.",
         success: "Đã xóa dữ liệu trình duyệt",
         error: "Không thể xóa dữ liệu trình duyệt",
@@ -3193,18 +3215,18 @@ export const vi: TranslationResources = {
         descriptions: {
           interrupt: "Khi agent đang chạy, Enter sẽ ngắt. Command/Ctrl+Enter sẽ xếp hàng.",
           steer:
-            "Khi agent đang chạy, Enter sẽ điều hướng lượt hiện tại. Command/Ctrl+Enter sẽ xếp hàng.",
+            "Khi agent đang chạy, Enter sẽ chen tin nhắn vào lượt hiện tại. Command/Ctrl+Enter sẽ xếp hàng.",
           queue: "Khi agent đang chạy, Enter sẽ xếp hàng. Command/Ctrl+Enter sẽ gửi.",
         },
         commandEnterDescriptions: {
           interrupt: "Khi agent đang chạy, {{modifier}}+Enter sẽ ngắt. Enter chèn dòng mới.",
           steer:
-            "Khi agent đang chạy, {{modifier}}+Enter sẽ điều hướng lượt hiện tại. Enter chèn dòng mới.",
+            "Khi agent đang chạy, {{modifier}}+Enter sẽ chen tin nhắn vào lượt hiện tại. Enter chèn dòng mới.",
           queue: "Khi agent đang chạy, {{modifier}}+Enter sẽ xếp hàng. Enter chèn dòng mới.",
         },
         options: {
           interrupt: "Ngắt",
-          steer: "Điều hướng",
+          steer: "Chen vào",
           queue: "Xếp hàng",
         },
       },
@@ -3282,6 +3304,7 @@ export const vi: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Gắn sao trên GitHub",
       title: "Giới thiệu",
       appVersion: "Phiên bản ứng dụng",
       whatsNewHint: "Ghi chú phát hành của mọi phiên bản",
@@ -3438,6 +3461,7 @@ export const vi: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "phím thay thế",
       dialogTitle: "Phím tắt",
       searchPlaceholder: "Tìm kiếm phím tắt",
       unavailableOnMobile: "Phím tắt chỉ có trên desktop",
@@ -3464,6 +3488,8 @@ export const vi: TranslationResources = {
         agentInput: "Nhập liệu cho agent",
       },
       help: {
+        undoArchiveWorkspace: "Hoàn tác lưu trữ workspace",
+        pinChat: "Ghim chat",
         openProject: "Mở dự án",
         newWorkspace: "Workspace mới",
         newWorktree: "Worktree mới",
@@ -3537,6 +3563,7 @@ export const vi: TranslationResources = {
       refreshing: "Đang làm mới...",
       refreshAccessibility: "Làm mới quyền desktop",
       actions: {
+        openSystemSettings: "Mở Cài đặt hệ thống",
         granted: "Đã cấp",
         request: "Yêu cầu",
         requesting: "Đang yêu cầu...",
@@ -3671,6 +3698,8 @@ export const vi: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Các công tắc này chỉ áp dụng cho agent chạy trong Alp. Ứng dụng kết nối qua MCP Server nhận công cụ theo quyền của lượt đăng nhập.",
         instructionsTitle: "Hướng dẫn",
         toolsTitle: "Công cụ agent",
         pluginNote: "Công cụ do plugin thêm vào cũng tuân theo Bật công cụ",
@@ -3960,6 +3989,7 @@ export const vi: TranslationResources = {
         notInstalled: "Chưa cài đặt",
       },
       models: {
+        alreadyAdded: "Model này đã có trong danh sách.",
         one: "1 model",
         many: "{{count}} model",
         addModel: "Thêm model",

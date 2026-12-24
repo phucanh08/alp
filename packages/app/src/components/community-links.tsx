@@ -1,26 +1,19 @@
 import { useCallback } from "react";
 import { View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
-import Heart from "lucide-react-native/icons/heart";
 import { Button } from "@/components/ui/button";
 import { GitHubIcon } from "@/components/icons/github-icon";
-import { DiscordIcon } from "@/components/icons/discord-icon";
+import { ALP_REPO_URL } from "@/constants/alp-links";
 import { openExternalUrl } from "@/utils/open-external-url";
 
 const renderGitHubIcon = (color: string) => <GitHubIcon color={color} size={14} />;
-const renderDiscordIcon = (color: string) => <DiscordIcon color={color} size={14} />;
 
+// Alp has no sponsor page or community server of its own, so only the repository link shows.
 export function CommunityLinks() {
+  const { t } = useTranslation();
   const handleOpenGitHub = useCallback(() => {
-    void openExternalUrl("https://github.com/getpaseo/paseo");
-  }, []);
-
-  const handleOpenSponsor = useCallback(() => {
-    void openExternalUrl("https://github.com/sponsors/boudra");
-  }, []);
-
-  const handleOpenDiscord = useCallback(() => {
-    void openExternalUrl("https://discord.gg/jz8T2uahpH");
+    void openExternalUrl(ALP_REPO_URL);
   }, []);
 
   return (
@@ -31,23 +24,7 @@ export function CommunityLinks() {
         onPress={handleOpenGitHub}
         testID="community-links-github-star"
       >
-        Star
-      </Button>
-      <Button
-        variant="ghost"
-        leftIcon={Heart}
-        onPress={handleOpenSponsor}
-        testID="community-links-sponsor"
-      >
-        Sponsor
-      </Button>
-      <Button
-        variant="ghost"
-        leftIcon={renderDiscordIcon}
-        onPress={handleOpenDiscord}
-        testID="community-links-discord"
-      >
-        Community
+        {t("settings.about.starOnGitHub")}
       </Button>
     </View>
   );

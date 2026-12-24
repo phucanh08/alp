@@ -150,6 +150,7 @@ export const es: TranslationResources = {
       offline: "Desconectado",
       error: "Error",
       idle: "Inactivo",
+      stopped: "Detenido",
     },
   },
   shell: {
@@ -1582,7 +1583,6 @@ export const es: TranslationResources = {
       diagnostics: "Ejecutar diagnóstico",
       shortcuts: "Atajos de teclado",
       reportIssue: "Informar de un problema",
-      discord: "Discord",
       github: "Crear incidencia en GitHub",
       whatsNew: "Novedades",
       appName: "Alp",
@@ -1813,6 +1813,8 @@ export const es: TranslationResources = {
         pid: "PID{{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "¿Pausar la gestión automática del daemon? El daemon no está en ejecución y Alp no lo iniciará hasta que vuelvas a activar esta opción.",
         title: "Administrar demonio incorporado",
         hint: "Deje queAlpinicie y detenga el demonio incorporado",
         pauseTitle: "Pausar el demonio incorporado",
@@ -1934,6 +1936,8 @@ export const es: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS decide si Alp puede mostrar notificaciones. Revisa Alp en Ajustes del Sistema › Notificaciones.",
         allowed: "El sistema operativo permite las notificaciones.",
         denied: "Las notificaciones se niegan en la configuración del sistema.",
         notGranted: "Las notificaciones aún no han sido concedidas.",
@@ -1949,6 +1953,7 @@ export const es: TranslationResources = {
         unexpectedState: "Estado de permiso de notificación inesperado:{{state}}",
       },
       microphone: {
+        restricted: "El acceso al micrófono está restringido en este Mac.",
         webOnly:
           "El estado del micrófono de escritorio solo está disponible en tiempo de ejecución web.",
         navigatorUnavailable: "Navigator no está disponible en este entorno.",
@@ -2074,6 +2079,7 @@ export const es: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "Guía de instalación",
     setup: {
       title: "Alp",
       stepCounter: "Paso {{current}} de {{total}}",
@@ -2528,7 +2534,8 @@ export const es: TranslationResources = {
         required: "Pegue un enlace de emparejamiento (.../#offer=...)",
         missingOffer: "El enlace debe incluir#offer=...",
         emptyOffer: "La carga útil de la oferta está vacía",
-        invalid: "Enlace de emparejamiento no válido",
+        invalid:
+          "Este enlace de emparejamiento está dañado o incompleto. Cópialo de nuevo desde el host.",
         unableToPair: "No se puede emparejar el host",
       },
       alert: {
@@ -2810,6 +2817,14 @@ export const es: TranslationResources = {
       saveAccessibility: "Guardar comentario de revisión",
     },
   },
+  relativeTime: {
+    now: "ahora",
+    minutes: "{{value}} min",
+    hours: "{{value}} h",
+    days: "{{value}} d",
+    monthsAgo: "hace {{value}} mes(es)",
+    yearsAgo: "hace {{value}} año(s)",
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Se aplica a {{host}} en todos los dispositivos",
@@ -2958,6 +2973,8 @@ export const es: TranslationResources = {
       empty: "Los paneles de archivo aparecen aquí cuando un plugin añade uno",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp entregó la notificación a macOS. Si no apareció, permite Alp en Ajustes del Sistema › Notificaciones.",
       title: "Notificaciones",
       enabled: {
         label: "Activar notificaciones",
@@ -3177,7 +3194,9 @@ export const es: TranslationResources = {
         confirmRemoveTitle: "¿Eliminar el perfil {{name}}?",
         confirmRemoveMessage:
           "Esto elimina permanentemente sus cookies, caché y datos de sitios del disco.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "Esto elimina permanentemente sus cookies, caché y datos de sitios del disco. Se cerrará {{count}} pestaña abierta.",
+        confirmRemoveWithTabsMessage_other:
           "Esto elimina permanentemente sus cookies, caché y datos de sitios del disco. Se cerrarán {{count}} pestañas abiertas.",
         success: "Datos del navegador borrados.",
         error: "No se pudieron borrar los datos del navegador.",
@@ -3283,6 +3302,7 @@ export const es: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "Dar estrella en GitHub",
       title: "Acerca de",
       appVersion: "Versión de la aplicación",
       whatsNewHint: "Notas de versión de cada release",
@@ -3443,6 +3463,7 @@ export const es: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternativo",
       dialogTitle: "Atajos",
       searchPlaceholder: "Buscar atajos",
       unavailableOnMobile: "Los atajos de teclado solo están disponibles en el escritorio",
@@ -3469,6 +3490,8 @@ export const es: TranslationResources = {
         agentInput: "EntradaAgent",
       },
       help: {
+        undoArchiveWorkspace: "Deshacer archivado del espacio de trabajo",
+        pinChat: "Anclar chat",
         openProject: "Abrir proyecto",
         newWorkspace: "Nuevo espacio de trabajo",
         newWorktree: "Nuevo árbol de trabajo",
@@ -3541,6 +3564,7 @@ export const es: TranslationResources = {
       refreshing: "Refrescante...",
       refreshAccessibility: "Actualizar permisos de escritorio",
       actions: {
+        openSystemSettings: "Abrir Ajustes del Sistema",
         granted: "Otorgada",
         request: "Pedido",
         requesting: "Solicitando...",
@@ -3672,6 +3696,8 @@ export const es: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "Estos interruptores se aplican a los agentes que se ejecutan en Alp. Los clientes de MCP Server reciben las herramientas que permite su inicio de sesión.",
         instructionsTitle: "Instrucciones",
         toolsTitle: "Herramientas de agentes",
         pluginNote: "Las herramientas de los plugins también siguen Habilitar herramientas",
@@ -3952,6 +3978,7 @@ export const es: TranslationResources = {
         notInstalled: "No instalado",
       },
       models: {
+        alreadyAdded: "Este modelo ya está en la lista.",
         one: "1 modelo",
         many: "{{count}} modelos",
         addModel: "Agregar modelo",

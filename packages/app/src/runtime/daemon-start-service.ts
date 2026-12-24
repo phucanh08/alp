@@ -15,6 +15,24 @@ export interface StartDaemonIfEnabledInput {
 
 type DaemonConnectionStore = Pick<HostRuntimeStore, "getHosts" | "upsertConnectionFromListen">;
 
+type DaemonReconnectStore = DaemonConnectionStore &
+  Pick<HostRuntimeStore, "runProbeCycleNow" | "ensureConnectedAll">;
+
+/**
+ * Registers a daemon the user just started from Settings and reconnects to it now. A host that
+ * failed while the daemon was down keeps its error until its next backoff retry otherwise.
+ */
+export async function connectStartedDesktopDaemon(
+  store: DaemonReconnectStore,
+  daemon: DesktopDaemonStatus,
+): Promise<DaemonStartResult> {
+  const result = await upsertDesktopDaemonConnection(store, daemon);
+  if (!result.ok) return result;
+  store.ensureConnectedAll({ verify: true });
+  await store.runProbeCycleNow(daemon.serverId.trim());
+  return result;
+}
+
 export interface DaemonStartServiceDeps {
   store: DaemonConnectionStore;
   startDesktopDaemon?: () => Promise<DesktopDaemonStatus>;

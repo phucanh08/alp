@@ -83,6 +83,7 @@ import { buildDesktopFrameStyle } from "./combobox-frame-style";
 export { buildDesktopFrameStyle } from "./combobox-frame-style";
 
 const IS_WEB = isWeb;
+const DESKTOP_FLOATING_OFFSET = 5;
 const TRAILING_ACTION_DATASET = { comboboxTrailingAction: true };
 const FOOTER_DATASET = { comboboxFooter: true };
 const FOCUSED_COMBOBOX_ACTION_SELECTOR =
@@ -676,7 +677,7 @@ function computeDesktopPosition(input: DesktopPositionInput): DesktopPositionRes
       : null;
   const measuredTopStartBottom =
     useMeasuredTopStartPosition && referenceTop !== null
-      ? Math.max(windowHeight - referenceTop + 5, collisionPadding)
+      ? Math.max(windowHeight - referenceTop + DESKTOP_FLOATING_OFFSET, collisionPadding)
       : null;
 
   const resolvedPositionReady = resolvePositionReady(
@@ -861,11 +862,137 @@ function useResetSearchOnOpen(
   }, [isOpen, setSearchQueryWithCallback, bumpSearchResetKey]);
 }
 
+interface DesktopContentSizeSetters {
+  setDesktopContentWidth: React.Dispatch<React.SetStateAction<number | null>>;
+  setDesktopContentHeight: React.Dispatch<React.SetStateAction<number | null>>;
+}
+
+type DesktopAutoFlip = "off" | "pending" | "below" | "above";
+
+type DesktopAutoFlipSide = "below" | "above";
+
+interface DesktopAutoFlipInput {
+  side: DesktopAutoFlipSide | null;
+  setSide: React.Dispatch<React.SetStateAction<DesktopAutoFlipSide | null>>;
+  enabled: boolean;
+  hasResolvedDesktopPosition: boolean;
+  contentHeight: number | null;
+  availableBelow: number | undefined;
+  referenceTop: number | null;
+  collisionPadding: number;
+}
+
+// Floating UI's flip middleware re-decides on every update, so a list that shrinks while the user
+// types would jump back below the trigger. Here the side only ever moves from below to above: open
+// above when the list does not fit below and there is more room above, and move up later if the
+// list grows past the room below.
+function resolveDesktopAutoFlipSide(input: {
+  contentHeight: number;
+  availableBelow: number;
+  referenceTop: number;
+  collisionPadding: number;
+}): DesktopAutoFlipSide {
+  const fitsBelow = input.contentHeight < input.availableBelow - 1;
+  const availableAbove = resolveDesktopAvailableAbove(input.referenceTop, input.collisionPadding);
+  return !fitsBelow && availableAbove > input.availableBelow ? "above" : "below";
+}
+
+function resolveDesktopAvailableAbove(referenceTop: number, collisionPadding: number): number {
+  return referenceTop - DESKTOP_FLOATING_OFFSET - collisionPadding;
+}
+
+function shouldHideFlippingContent(
+  shouldHideDesktopContent: boolean,
+  autoFlip: DesktopAutoFlip,
+): boolean {
+  return shouldHideDesktopContent || autoFlip === "pending";
+}
+
+function resolveAutoFlipPlacement(
+  side: DesktopAutoFlipSide | null,
+  desktopPlacement: ComboboxDesktopPlacement,
+): ComboboxDesktopPlacement {
+  return side === "above" && desktopPlacement === "bottom-start" ? "top-start" : desktopPlacement;
+}
+
+function isDesktopAutoFlipEnabled(
+  isOpen: boolean,
+  isMobile: boolean,
+  isDesktopAboveSearch: boolean,
+  desktopPlacement: ComboboxDesktopPlacement,
+): boolean {
+  return (
+    IS_WEB && isOpen && !isMobile && !isDesktopAboveSearch && desktopPlacement === "bottom-start"
+  );
+}
+
+// A size pass still in flight for the bottom-start placement can land after the flip, so size a
+// flipped popover from the measured anchor instead of the middleware.
+function resolveDesktopAvailableHeight(
+  autoFlip: DesktopAutoFlip,
+  referenceTop: number | null,
+  collisionPadding: number,
+  availableSize: { height?: number } | null,
+): number | undefined {
+  if (autoFlip === "above" && referenceTop !== null) {
+    return resolveDesktopAvailableAbove(referenceTop, collisionPadding);
+  }
+  return availableSize?.height;
+}
+
+function useDesktopAutoFlip(input: DesktopAutoFlipInput): DesktopAutoFlip {
+  const {
+    side,
+    setSide,
+    enabled,
+    hasResolvedDesktopPosition,
+    contentHeight,
+    availableBelow,
+    referenceTop,
+    collisionPadding,
+  } = input;
+  const measured =
+    enabled &&
+    hasResolvedDesktopPosition &&
+    contentHeight !== null &&
+    typeof availableBelow === "number" &&
+    referenceTop !== null;
+  useEffect(() => {
+    if (!enabled) {
+      setSide(null);
+      return;
+    }
+    // Above is final: a list that shrinks while the user types never moves back below.
+    if (!measured || side === "above") return;
+    const next = resolveDesktopAutoFlipSide({
+      contentHeight: contentHeight as number,
+      availableBelow: availableBelow as number,
+      referenceTop: referenceTop as number,
+      collisionPadding,
+    });
+    // The first decision, or below → above once a list that loads later (search results,
+    // branches) outgrows the room under the trigger.
+    if (side === null || next === "above") setSide(next);
+  }, [
+    enabled,
+    measured,
+    side,
+    contentHeight,
+    availableBelow,
+    referenceTop,
+    collisionPadding,
+    setSide,
+  ]);
+  if (!enabled) return "off";
+  return side ?? "pending";
+}
+
 interface DesktopResetSetters {
   setAvailableSize: React.Dispatch<
     React.SetStateAction<{ width?: number; height?: number } | null>
   >;
   setDesktopContentWidth: React.Dispatch<React.SetStateAction<number | null>>;
+  setDesktopContentHeight: React.Dispatch<React.SetStateAction<number | null>>;
   setReferenceLeft: React.Dispatch<React.SetStateAction<number | null>>;
   setReferenceWidth: React.Dispatch<React.SetStateAction<number | null>>;
 }
@@ -877,11 +1004,18 @@ function useDesktopPositionReset(
   update: () => unknown,
   setters: DesktopResetSetters,
 ) {
-  const { setAvailableSize, setDesktopContentWidth, setReferenceLeft, setReferenceWidth } = setters;
+  const {
+    setAvailableSize,
+    setDesktopContentWidth,
+    setDesktopContentHeight,
+    setReferenceLeft,
+    setReferenceWidth,
+  } = setters;
   useEffect(() => {
     if (!isOpen || isMobile) {
       setAvailableSize(null);
       setDesktopContentWidth(null);
+      setDesktopContentHeight(null);
       setReferenceLeft(null);
       setReferenceWidth(null);
       return;
@@ -895,6 +1029,7 @@ function useDesktopPositionReset(
     update,
     setAvailableSize,
     setDesktopContentWidth,
+    setDesktopContentHeight,
     setReferenceLeft,
     setReferenceWidth,
   ]);
@@ -974,13 +1109,14 @@ function applySetSearchQuery(
 
 function applyDesktopContentLayout(
   event: LayoutChangeEvent,
-  setDesktopContentWidth: React.Dispatch<React.SetStateAction<number | null>>,
+  setDesktopContentSize: DesktopContentSizeSetters,
   useMeasuredTopStartPosition: boolean,
   hasResolvedDesktopPosition: boolean,
   update: () => unknown,
 ) {
-  const { width } = event.nativeEvent.layout;
-  setDesktopContentWidth((prev) => (prev === width ? prev : width));
+  const { width, height } = event.nativeEvent.layout;
+  setDesktopContentSize.setDesktopContentWidth((prev) => (prev === width ? prev : width));
+  setDesktopContentSize.setDesktopContentHeight((prev) => (prev === height ? prev : height));
   if (!useMeasuredTopStartPosition || !hasResolvedDesktopPosition) {
     void update();
   }
@@ -1069,7 +1205,7 @@ function buildFloatingMiddleware(input: FloatingMiddlewareInput) {
     bottom: collisionPadding + keyboardHeight,
   };
   return [
-    floatingOffset(isWeb ? 5 : 4),
+    floatingOffset(isWeb ? DESKTOP_FLOATING_OFFSET : 4),
     ...(isWeb ? [] : [flip({ padding })]),
     ...(isDesktopAboveSearch ? [] : [shift({ padding })]),
     floatingSize({
@@ -1692,6 +1828,7 @@ export function Combobox({
   const [activeIndex, setActiveIndex] = useState<number>(-1);
   const desktopOptionsScrollRef = useRef<ScrollView>(null);
   const [desktopContentWidth, setDesktopContentWidth] = useState<number | null>(null);
+  const [desktopContentHeight, setDesktopContentHeight] = useState<number | null>(null);
 
   const [internalOpen, setInternalOpen] = useState(false);
   const { isControlled, isOpen } = resolveControlledOpen(open, internalOpen);
@@ -1734,8 +1871,13 @@ export function Combobox({
     [collisionPadding, isDesktopAboveSearch, keyboardHeight],
   );
 
+  // Decided after the first resolved position, then only below → above; "above" turns a bottom-start popover
+  // into the measured top-start one, which stays anchored to the trigger while the list filters.
+  const [autoFlipSide, setAutoFlipSide] = useState<DesktopAutoFlipSide | null>(null);
+  const resolvedDesktopPlacement = resolveAutoFlipPlacement(autoFlipSide, desktopPlacement);
+
   const { refs, floatingStyles, update } = useFloating({
-    placement: isWeb ? desktopPlacement : "bottom-start",
+    placement: isWeb ? resolvedDesktopPlacement : "bottom-start",
     middleware,
     sameScrollView: false,
     elements: {
@@ -1746,6 +1888,7 @@ export function Combobox({
   useDesktopPositionReset(isOpen, isMobile, desktopPlacement, update, {
     setAvailableSize,
     setDesktopContentWidth,
+    setDesktopContentHeight,
     setReferenceLeft,
     setReferenceWidth,
   });
@@ -1769,7 +1912,7 @@ export function Combobox({
   } = computeDesktopPosition({
     isDesktopAboveSearch,
     isMobile,
-    desktopPlacement,
+    desktopPlacement: resolvedDesktopPlacement,
     referenceTop,
     referenceLeft,
     referenceAtOrigin,
@@ -1783,6 +1926,24 @@ export function Combobox({
     desktopPreventInitialFlash,
     referenceWidth,
   });
+
+  const autoFlip = useDesktopAutoFlip({
+    side: autoFlipSide,
+    setSide: setAutoFlipSide,
+    enabled: isDesktopAutoFlipEnabled(isOpen, isMobile, isDesktopAboveSearch, desktopPlacement),
+    hasResolvedDesktopPosition,
+    contentHeight: desktopContentHeight,
+    availableBelow: availableSize?.height,
+    referenceTop,
+    collisionPadding,
+  });
+  const hideDesktopContent = shouldHideFlippingContent(shouldHideDesktopContent, autoFlip);
+  const desktopAvailableHeight = resolveDesktopAvailableHeight(
+    autoFlip,
+    referenceTop,
+    collisionPadding,
+    availableSize,
+  );
 
   const normalizedSearch = searchable ? searchQuery.trim().toLowerCase() : "";
   const sanitizedSearchValue = searchQuery.trim();
@@ -1829,7 +1990,7 @@ export function Combobox({
     (event: LayoutChangeEvent) =>
       applyDesktopContentLayout(
         event,
-        setDesktopContentWidth,
+        { setDesktopContentWidth, setDesktopContentHeight },
         useMeasuredTopStartPosition,
         hasResolvedDesktopPosition,
         update,
@@ -1935,8 +2096,8 @@ export function Combobox({
         referenceWidth,
         desktopFixedHeight,
         desktopPositionStyle,
-        shouldHideDesktopContent,
-        availableHeight: availableSize?.height,
+        shouldHideDesktopContent: hideDesktopContent,
+        availableHeight: desktopAvailableHeight,
       }),
     [
       desktopMinWidth,
@@ -1944,8 +2105,8 @@ export function Combobox({
       referenceWidth,
       desktopFixedHeight,
       desktopPositionStyle,
-      shouldHideDesktopContent,
-      availableSize?.height,
+      hideDesktopContent,
+      desktopAvailableHeight,
     ],
   );
 

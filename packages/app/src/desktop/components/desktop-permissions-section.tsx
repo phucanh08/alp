@@ -16,6 +16,8 @@ export function DesktopPermissionsSection() {
   const { t } = useTranslation();
   const {
     isDesktopApp,
+    canOpenSystemSettings,
+    openSystemSettings,
     snapshot,
     isRefreshing,
     requestingPermission,
@@ -30,6 +32,10 @@ export function DesktopPermissionsSection() {
   const handleRequestMicrophone = useCallback(() => {
     void requestPermission("microphone");
   }, [requestPermission]);
+
+  const handleOpenSystemSettings = useCallback(() => {
+    openSystemSettings("microphone");
+  }, [openSystemSettings]);
 
   const isBusy = isRefreshing || requestingPermission !== null;
 
@@ -55,6 +61,7 @@ export function DesktopPermissionsSection() {
       granted: t("settings.permissions.actions.granted"),
       request: t("settings.permissions.actions.request"),
       requesting: t("settings.permissions.actions.requesting"),
+      openSystemSettings: t("settings.permissions.actions.openSystemSettings"),
     }),
     [t],
   );
@@ -71,6 +78,7 @@ export function DesktopPermissionsSection() {
           status={snapshot?.microphone ?? null}
           isRequesting={requestingPermission === "microphone"}
           onRequest={handleRequestMicrophone}
+          onOpenSystemSettings={canOpenSystemSettings ? handleOpenSystemSettings : undefined}
           labels={permissionLabels}
         />
       </SettingsCard>

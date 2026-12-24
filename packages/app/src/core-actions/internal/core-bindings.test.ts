@@ -1108,7 +1108,10 @@ describe("shortcut sections", () => {
       "alp/sidebar.toggle.right",
       "alp/sidebar.toggle.right#sidebar-toggle-right-ctrl-backquote",
     ]);
-    expect(new Set(rows.map((row) => row.label)).size).toBe(1);
+    expect(rows.map((row) => row.label)).toEqual([
+      "t:settings.shortcuts.help.toggleRightSidebar",
+      "t:settings.shortcuts.help.toggleRightSidebar (t:settings.shortcuts.alternateShortcut)",
+    ]);
   });
 
   it("lists a row for each binding of a plugin action", () => {
@@ -1144,7 +1147,7 @@ describe("shortcut sections", () => {
       {
         id: "plugin-inbox/answer#plugin-inbox/answer-enter",
         key: "plugin-inbox/answer-enter",
-        label: "Answer decision",
+        label: "Answer decision (t:settings.shortcuts.alternateShortcut)",
       },
     ]);
   });

@@ -23,10 +23,11 @@ import { useSessionStore, type DaemonServerInfo } from "@/stores/session-store";
 import type { Theme } from "@/styles/theme";
 import { FormTextInput } from "@/components/ui/form-field";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
+import { ALP_DOCS } from "@/constants/alp-links";
 
-const RELAY_DOCS_URL = "https://paseo.sh/docs/security";
-export const CONNECTIVITY_DOCS_URL = "https://paseo.sh/docs/connectivity";
-const TAILSCALE_DOCS_URL = `${CONNECTIVITY_DOCS_URL}#tailscale`;
+const RELAY_DOCS_URL = ALP_DOCS.relaySecurity;
+export const CONNECTIVITY_DOCS_URL = ALP_DOCS.remoteAccess;
+const TAILSCALE_DOCS_URL = ALP_DOCS.tailscale;
 const FLEX_ONE_STYLE = { flex: 1 } as const;
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedShieldCheck = withUnistyles(ShieldCheck);

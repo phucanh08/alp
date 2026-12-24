@@ -35,6 +35,9 @@ const en = {
     customUrlRemove: "Remove",
     customUrlActions: "Custom URL actions",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "Enter a full URL, such as https://mcp.example.com.",
+    customUrlScheme: "Use https://. Plain http:// works only for localhost.",
+    customUrlPath: "Enter only the address, without a path, such as https://mcp.example.com.",
   },
   guides: {
     section: "Setup guides",
@@ -202,6 +205,9 @@ const ar: McpServerStrings = {
     customUrlRemove: "إزالة",
     customUrlActions: "إجراءات عنوان URL المخصّص",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "أدخل عنوان URL كاملًا، مثل https://mcp.example.com.",
+    customUrlScheme: "استخدم https://. لا يعمل http:// إلا مع localhost.",
+    customUrlPath: "أدخل العنوان فقط دون مسار، مثل https://mcp.example.com.",
   },
   guides: {
     section: "أدلة الإعداد",
@@ -366,6 +372,9 @@ const es: McpServerStrings = {
     customUrlRemove: "Quitar",
     customUrlActions: "Acciones de la URL personalizada",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "Escribe una URL completa, como https://mcp.example.com.",
+    customUrlScheme: "Usa https://. http:// solo funciona con localhost.",
+    customUrlPath: "Escribe solo la dirección, sin ruta, como https://mcp.example.com.",
   },
   guides: {
     section: "Guías de configuración",
@@ -533,6 +542,9 @@ const fr: McpServerStrings = {
     customUrlRemove: "Retirer",
     customUrlActions: "Actions de l’URL personnalisée",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "Saisissez une URL complète, comme https://mcp.example.com.",
+    customUrlScheme: "Utilisez https://. http:// ne fonctionne que pour localhost.",
+    customUrlPath: "Saisissez uniquement l’adresse, sans chemin, comme https://mcp.example.com.",
   },
   guides: {
     section: "Guides de configuration",
@@ -706,6 +718,9 @@ const ja: McpServerStrings = {
     customUrlRemove: "削除",
     customUrlActions: "カスタム URL の操作",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "https://mcp.example.com のような完全な URL を入力してください。",
+    customUrlScheme: "https:// を使ってください。http:// は localhost でのみ使えます。",
+    customUrlPath: "パスを含めずアドレスだけを入力してください（例: https://mcp.example.com）。",
   },
   guides: {
     section: "セットアップガイド",
@@ -875,6 +890,9 @@ const ko: McpServerStrings = {
     customUrlRemove: "제거",
     customUrlActions: "사용자 지정 URL 작업",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "https://mcp.example.com 같은 전체 URL을 입력하세요.",
+    customUrlScheme: "https://를 사용하세요. http://는 localhost에서만 사용할 수 있습니다.",
+    customUrlPath: "경로 없이 주소만 입력하세요. 예: https://mcp.example.com",
   },
   guides: {
     section: "설정 가이드",
@@ -1040,6 +1058,9 @@ const ptBR: McpServerStrings = {
     customUrlRemove: "Remover",
     customUrlActions: "Ações da URL personalizada",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "Digite uma URL completa, como https://mcp.example.com.",
+    customUrlScheme: "Use https://. http:// só funciona para localhost.",
+    customUrlPath: "Digite só o endereço, sem caminho, como https://mcp.example.com.",
   },
   guides: {
     section: "Guias de configuração",
@@ -1208,6 +1229,9 @@ const ru: McpServerStrings = {
     customUrlRemove: "Удалить",
     customUrlActions: "Действия со своим URL",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "Введите полный URL, например https://mcp.example.com.",
+    customUrlScheme: "Используйте https://. http:// работает только для localhost.",
+    customUrlPath: "Введите только адрес без пути, например https://mcp.example.com.",
   },
   guides: {
     section: "Инструкции по настройке",
@@ -1376,6 +1400,9 @@ const zhCN: McpServerStrings = {
     customUrlRemove: "移除",
     customUrlActions: "自定义 URL 操作",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "请输入完整的 URL，例如 https://mcp.example.com。",
+    customUrlScheme: "请使用 https://。http:// 仅适用于 localhost。",
+    customUrlPath: "只输入地址，不要包含路径，例如 https://mcp.example.com。",
   },
   guides: {
     section: "设置指南",
@@ -1536,6 +1563,9 @@ const vi: McpServerStrings = {
     customUrlRemove: "Xóa",
     customUrlActions: "Thao tác với URL tùy chỉnh",
     customUrlPlaceholder: "https://mcp.example.com",
+    customUrlInvalid: "Nhập URL đầy đủ, ví dụ https://mcp.example.com.",
+    customUrlScheme: "Dùng https://. http:// chỉ dùng được cho localhost.",
+    customUrlPath: "Chỉ nhập địa chỉ, không kèm đường dẫn, ví dụ https://mcp.example.com.",
   },
   guides: {
     section: "Hướng dẫn thiết lập",

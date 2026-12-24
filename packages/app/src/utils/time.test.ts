@@ -1,9 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { i18n, loadLocale } from "@/i18n/i18next";
 import {
   describeCompactTimeAgo,
   describeTimeAgo,
   formatCompactTimeAgo,
-  formatCompactTimeAgoAsProse,
   formatDuration,
   formatMessageTimestamp,
   formatTimeAgo,
@@ -80,12 +80,33 @@ describe("describeCompactTimeAgo", () => {
   });
 });
 
-describe("formatCompactTimeAgoAsProse", () => {
-  it("puts elapsed labels back into prose and leaves dates alone", () => {
-    expect(formatCompactTimeAgoAsProse("now")).toBe("just now");
-    expect(formatCompactTimeAgoAsProse("3m")).toBe("3m ago");
-    expect(formatCompactTimeAgoAsProse("2h")).toBe("2h ago");
-    expect(formatCompactTimeAgoAsProse("Jan 15")).toBe("Jan 15");
+describe("relative time in the app language", () => {
+  const now = new Date("2026-07-16T12:00:00.000Z");
+
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  it("words prose and compact labels in the current language", async () => {
+    await loadLocale("vi");
+    await i18n.changeLanguage("vi");
+    expect(formatTimeAgo(new Date("2026-07-16T11:59:30.000Z"), now)).toBe("vừa xong");
+    expect(formatTimeAgo(new Date("2026-07-16T11:55:00.000Z"), now)).toBe("5 phút trước");
+    expect(formatCompactTimeAgo(new Date("2026-07-16T11:59:30.000Z"), now)).toBe("bây giờ");
+    expect(describeCompactTimeAgo(new Date("2026-07-16T10:00:00.000Z"), now)).toEqual({
+      label: "2 giờ",
+      resolution: "hour",
+    });
+    expect(formatTimeAgo(new Date("2026-01-15T12:00:00.000Z"), now)).not.toBe("Jan 15");
+  });
+
+  it("follows a language change for the same instant", async () => {
+    const date = new Date("2026-07-13T12:00:00.000Z");
+    expect(formatTimeAgo(date, now)).toBe("3d ago");
+    await loadLocale("fr");
+    await i18n.changeLanguage("fr");
+    expect(formatTimeAgo(date, now)).toBe("il y a 3 j");
+    expect(formatCompactTimeAgo(date, now)).toBe("3 j");
   });
 });
 

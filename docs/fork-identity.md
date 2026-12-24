@@ -62,6 +62,10 @@ The relay server is Paseo's. Nothing sent to it changes: host `relay.paseo.sh`, 
   repo `paseo`), `getpaseo.github.io`, `ghcr.io/getpaseo`, `npmjs.com/package/@getpaseo/*`.
 - `LICENSE` files: copyright and attribution stay.
 
+Help and docs links the app shows are the exception: they point at Alp's repository and
+`public-docs/`, all defined in `packages/app/src/constants/alp-links.ts`. Paseo's public plugin
+catalog (`getpaseo/plugins`) stays.
+
 ### Mobile apps
 
 The iOS and Android apps are still Paseo. These are untouched:

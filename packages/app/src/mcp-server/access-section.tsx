@@ -31,6 +31,7 @@ import {
   credentialAccess,
   defaultAccessSelection,
   type DefaultAccessSelection,
+  mcpErrorMessage,
 } from "./presentation";
 
 function defaultAccessHint(
@@ -143,7 +144,7 @@ function AuthCard({
     configureAuth.isPending ? configureAuth.variables : undefined,
   );
   const error = configureAuth.error
-    ? t("mcpServer.server.saveFailed", { message: configureAuth.error.message })
+    ? t("mcpServer.server.saveFailed", { message: mcpErrorMessage(configureAuth.error) })
     : undefined;
   // The error shows under the switch the owner last changed.
   const changedSignIn = configureAuth.variables?.oauth !== undefined;
@@ -367,7 +368,7 @@ function DefaultAccessRow({ model, status }: { model: McpServerModel; status: Mc
       disabled={choose.isPending}
       error={
         choose.error
-          ? t("mcpServer.server.saveFailed", { message: choose.error.message })
+          ? t("mcpServer.server.saveFailed", { message: mcpErrorMessage(choose.error) })
           : undefined
       }
       testID="mcp-server-default-access"

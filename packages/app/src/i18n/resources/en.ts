@@ -147,6 +147,7 @@ export const en = {
       offline: "Offline",
       error: "Error",
       idle: "Idle",
+      stopped: "Stopped",
     },
   },
   shell: {
@@ -1557,7 +1558,6 @@ export const en = {
       diagnostics: "Run diagnostics",
       shortcuts: "Keyboard shortcuts",
       reportIssue: "Report an issue",
-      discord: "Discord",
       github: "Create GitHub issue",
       whatsNew: "What's new",
       appName: "Alp",
@@ -1779,6 +1779,10 @@ export const en = {
     daemon: {
       title: "Daemon",
       lifecycle: {
+        startFailed: "Unable to start daemon",
+        starting: "Starting…",
+        start: "Start daemon",
+        stopped: "The built-in daemon is not running",
         owned: "Launched by this Desktop session",
         attached: "Attached to an existing daemon",
         ownedMessage: "This daemon was launched by this Desktop session.",
@@ -1803,6 +1807,8 @@ export const en = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "Pause automatic daemon management? The daemon is not running, and Alp will not start it until you turn this back on.",
         title: "Manage built-in daemon",
         hint: "Let Alp start and stop the built-in daemon",
         pauseTitle: "Pause built-in daemon",
@@ -1917,6 +1923,8 @@ export const en = {
     },
     permissions: {
       notifications: {
+        systemManaged:
+          "macOS decides whether Alp can show notifications. Check Alp in System Settings › Notifications.",
         allowed: "Notifications are allowed by the OS.",
         denied: "Notifications are denied in system settings.",
         notGranted: "Notifications have not been granted yet.",
@@ -1930,6 +1938,7 @@ export const en = {
         unexpectedState: "Unexpected notification permission state: {{state}}",
       },
       microphone: {
+        restricted: "Microphone access is restricted on this Mac.",
         webOnly: "Desktop microphone status is only available on web runtime.",
         navigatorUnavailable: "Navigator is unavailable in this environment.",
         granted: "Microphone access is granted.",
@@ -2052,6 +2061,7 @@ export const en = {
     },
   },
   onboarding: {
+    setupGuide: "Setup guide",
     setup: {
       title: "Alp",
       stepCounter: "Step {{current}} of {{total}}",
@@ -2500,7 +2510,7 @@ export const en = {
         required: "Paste a pairing link (.../#offer=...)",
         missingOffer: "Link must include #offer=...",
         emptyOffer: "Offer payload is empty",
-        invalid: "Invalid pairing link",
+        invalid: "This pairing link is damaged or incomplete. Copy it again from the host.",
         unableToPair: "Unable to pair host",
       },
       alert: {
@@ -2781,6 +2791,14 @@ export const en = {
       saveAccessibility: "Save review comment",
     },
   },
+  relativeTime: {
+    now: "now",
+    minutes: "{{value}}m",
+    hours: "{{value}}h",
+    days: "{{value}}d",
+    monthsAgo: "{{value}}mo ago",
+    yearsAgo: "{{value}}y ago",
+  },
   providerUsage: {
     checkUsage: "Check usage",
     checkUsageHint: "Applies to {{host}} on every device",
@@ -2967,6 +2985,8 @@ export const en = {
       empty: "File panels appear here when a plugin adds one",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp handed the notification to macOS. If it did not appear, allow Alp in System Settings › Notifications.",
       title: "Notifications",
       enabled: {
         label: "Enable notifications",
@@ -3272,7 +3292,9 @@ export const en = {
         confirmRemoveTitle: "Remove profile {{name}}?",
         confirmRemoveMessage:
           "This permanently deletes its cookies, cache, and site data from disk.",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "This permanently deletes its cookies, cache, and site data from disk. {{count}} open browser tab using this profile will close.",
+        confirmRemoveWithTabsMessage_other:
           "This permanently deletes its cookies, cache, and site data from disk. {{count}} open browser tabs using this profile will close.",
         success: "Browser data cleared",
         error: "Unable to clear browser data",
@@ -3374,6 +3396,7 @@ export const en = {
       },
     },
     about: {
+      starOnGitHub: "Star on GitHub",
       title: "About",
       appVersion: "App version",
       whatsNewHint: "Release notes for every version",
@@ -3528,6 +3551,7 @@ export const en = {
       },
     },
     shortcuts: {
+      alternateShortcut: "alternate",
       dialogTitle: "Shortcuts",
       searchPlaceholder: "Search shortcuts",
       unavailableOnMobile: "Keyboard shortcuts are only available on desktop",
@@ -3554,6 +3578,8 @@ export const en = {
         agentInput: "Agent Input",
       },
       help: {
+        undoArchiveWorkspace: "Undo archive workspace",
+        pinChat: "Pin chat",
         openProject: "Open project",
         newWorkspace: "New workspace",
         newWorktree: "New worktree",
@@ -3626,6 +3652,7 @@ export const en = {
       refreshing: "Refreshing...",
       refreshAccessibility: "Refresh desktop permissions",
       actions: {
+        openSystemSettings: "Open System Settings",
         granted: "Granted",
         request: "Request",
         requesting: "Requesting...",
@@ -3759,6 +3786,8 @@ export const en = {
         },
       },
       tools: {
+        mcpServerNote:
+          "These switches apply to agents running in Alp. MCP Server clients get the tools their sign-in allows.",
         instructionsTitle: "Instructions",
         toolsTitle: "Agent tools",
         pluginNote: "Tools added by plugins also follow Enable tools",
@@ -4047,6 +4076,7 @@ export const en = {
         notInstalled: "Not installed",
       },
       models: {
+        alreadyAdded: "This model is already in the list.",
         one: "1 model",
         many: "{{count}} models",
         addModel: "Add model",
@@ -4246,6 +4276,7 @@ type ProjectConfirmationPluralKey =
   `${"workspaceCount" | "agentCount" | "runningAgentCount"}_${PluralCategory}`;
 type LabelDeletePluralKey = `deleteMessage_${PluralCategory}`;
 type ProjectSuggestionsPluralKey = `addSelected_${PluralCategory}`;
+type BrowserDataRemovePluralKey = `confirmRemoveWithTabsMessage_${PluralCategory}`;
 
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
@@ -4269,6 +4300,12 @@ export type TranslationResources = TranslationResourcesBase & {
           Partial<Record<ProjectConfirmationPluralKey, string>>;
       };
     };
+  settings: TranslationResourcesBase["settings"] & {
+    general: TranslationResourcesBase["settings"]["general"] & {
+      browserData: TranslationResourcesBase["settings"]["general"]["browserData"] &
+        Partial<Record<BrowserDataRemovePluralKey, string>>;
+    };
+  };
   workspaceLabels: TranslationResourcesBase["workspaceLabels"] & {
     manage: TranslationResourcesBase["workspaceLabels"]["manage"] &
       Partial<Record<LabelDeletePluralKey, string>>;

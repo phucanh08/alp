@@ -85,8 +85,7 @@ import {
 import { SPACING, type Theme } from "@/styles/theme";
 import { RenderProfile } from "@/utils/render-profiler";
 import { TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
-import { useCompactTimeAgo } from "@/hooks/use-time-ago";
-import { formatCompactTimeAgoAsProse } from "@/utils/time";
+import { useTimeAgo } from "@/hooks/use-time-ago";
 import { WorkspaceNewTabMenuContent } from "@/screens/workspace/workspace-new-tab-menu";
 import type { WorkspaceRef } from "@/workspace/ref";
 import {
@@ -176,8 +175,7 @@ function AgentTabTooltipBody({
     const agent = session?.agents.get(agentId) ?? session?.agentDetails.get(agentId) ?? null;
     return state.agentLastActivity.get(agentId) ?? agent?.lastActivityAt ?? null;
   });
-  const compactActivity = useCompactTimeAgo(lastActivityAt);
-  const activity = formatCompactTimeAgoAsProse(compactActivity);
+  const activity = useTimeAgo(lastActivityAt);
 
   return (
     <View style={styles.tooltipAgentContent}>

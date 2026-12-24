@@ -149,6 +149,7 @@ export const zhCN: TranslationResources = {
       offline: "离线",
       error: "错误",
       idle: "空闲",
+      stopped: "已停止",
     },
   },
   shell: {
@@ -1534,7 +1535,6 @@ export const zhCN: TranslationResources = {
       diagnostics: "运行诊断",
       shortcuts: "键盘快捷键",
       reportIssue: "报告问题",
-      discord: "Discord",
       github: "创建 GitHub Issue",
       whatsNew: "新功能",
       appName: "Alp",
@@ -1753,6 +1753,10 @@ export const zhCN: TranslationResources = {
     },
     daemon: {
       lifecycle: {
+        startFailed: "无法启动守护进程",
+        starting: "正在启动…",
+        start: "启动守护进程",
+        stopped: "内置守护进程未运行",
         owned: "由当前桌面会话启动",
         attached: "已连接到现有守护进程",
         ownedMessage: "此守护进程由当前桌面会话启动。",
@@ -1778,6 +1782,8 @@ export const zhCN: TranslationResources = {
         pid: "PID {{pid}}",
       },
       management: {
+        pauseStoppedMessage:
+          "暂停自动管理守护进程？守护进程未运行，在你重新打开此选项前 Alp 不会启动它。",
         title: "管理内置守护进程",
         hint: "让 Alp 启动和停止内置守护进程",
         pauseTitle: "暂停内置守护进程",
@@ -1886,6 +1892,7 @@ export const zhCN: TranslationResources = {
     },
     permissions: {
       notifications: {
+        systemManaged: "Alp 能否显示通知由 macOS 决定。请在“系统设置 › 通知”中检查 Alp。",
         allowed: "系统已允许通知。",
         denied: "系统设置中已拒绝通知。",
         notGranted: "通知权限尚未授予。",
@@ -1899,6 +1906,7 @@ export const zhCN: TranslationResources = {
         unexpectedState: "意外的通知权限状态：{{state}}",
       },
       microphone: {
+        restricted: "此 Mac 限制了麦克风访问。",
         webOnly: "桌面麦克风状态仅在网页运行环境中可用。",
         navigatorUnavailable: "此环境中 Navigator 不可用。",
         granted: "已授予麦克风访问权限。",
@@ -2016,6 +2024,7 @@ export const zhCN: TranslationResources = {
     },
   },
   onboarding: {
+    setupGuide: "安装指南",
     setup: {
       title: "Alp",
       stepCounter: "第 {{current}} 步，共 {{total}} 步",
@@ -2455,7 +2464,7 @@ export const zhCN: TranslationResources = {
         required: "请粘贴配对链接（.../#offer=...）",
         missingOffer: "链接必须包含 #offer=...",
         emptyOffer: "配对数据为空",
-        invalid: "无效的配对链接",
+        invalid: "此配对链接已损坏或不完整。请从主机重新复制。",
         unableToPair: "无法配对主机",
       },
       alert: {
@@ -2732,6 +2741,14 @@ export const zhCN: TranslationResources = {
       saveAccessibility: "保存审查评论",
     },
   },
+  relativeTime: {
+    now: "现在",
+    minutes: "{{value}}分钟",
+    hours: "{{value}}小时",
+    days: "{{value}}天",
+    monthsAgo: "{{value}}个月前",
+    yearsAgo: "{{value}}年前",
+  },
   providerUsage: {
     checkUsage: "检查用量",
     checkUsageHint: "在所有设备上应用于 {{host}}",
@@ -2917,6 +2934,8 @@ export const zhCN: TranslationResources = {
       empty: "插件添加文件面板后会显示在这里",
     },
     notifications: {
+      sentDescriptionSystemManaged:
+        "Alp 已将通知交给 macOS。如果没有出现，请在“系统设置 › 通知”中允许 Alp。",
       title: "通知",
       enabled: {
         label: "启用通知",
@@ -3127,7 +3146,9 @@ export const zhCN: TranslationResources = {
         confirmProfileClearMessage: "网站将退出登录，使用 {{name}} 的已打开标签页将重新加载。",
         confirmRemoveTitle: "要删除配置文件“{{name}}”吗？",
         confirmRemoveMessage: "这将从磁盘永久删除其 Cookie、缓存和网站数据。",
-        confirmRemoveWithTabsMessage:
+        confirmRemoveWithTabsMessage_one:
+          "这将从磁盘永久删除其 Cookie、缓存和网站数据，并关闭 {{count}} 个已打开的标签页。",
+        confirmRemoveWithTabsMessage_other:
           "这将从磁盘永久删除其 Cookie、缓存和网站数据，并关闭 {{count}} 个已打开的标签页。",
         success: "已清除浏览器数据。",
         error: "无法清除浏览器数据。",
@@ -3226,6 +3247,7 @@ export const zhCN: TranslationResources = {
       },
     },
     about: {
+      starOnGitHub: "在 GitHub 上加星标",
       title: "关于",
       appVersion: "应用版本",
       whatsNewHint: "每个版本的发布说明",
@@ -3377,6 +3399,7 @@ export const zhCN: TranslationResources = {
       },
     },
     shortcuts: {
+      alternateShortcut: "备用",
       dialogTitle: "快捷键",
       searchPlaceholder: "搜索快捷键",
       unavailableOnMobile: "键盘快捷键仅在桌面端可用",
@@ -3403,6 +3426,8 @@ export const zhCN: TranslationResources = {
         agentInput: "智能体输入",
       },
       help: {
+        undoArchiveWorkspace: "撤销归档工作区",
+        pinChat: "置顶聊天",
         openProject: "打开项目",
         newWorkspace: "新建工作区",
         newWorktree: "新建 worktree",
@@ -3475,6 +3500,7 @@ export const zhCN: TranslationResources = {
       refreshing: "正在刷新...",
       refreshAccessibility: "刷新桌面端权限",
       actions: {
+        openSystemSettings: "打开系统设置",
         granted: "已授权",
         request: "请求",
         requesting: "正在请求...",
@@ -3608,6 +3634,8 @@ export const zhCN: TranslationResources = {
         },
       },
       tools: {
+        mcpServerNote:
+          "这些开关只作用于在 Alp 中运行的智能体。MCP 服务器的客户端获得其登录所允许的工具。",
         instructionsTitle: "指令",
         toolsTitle: "智能体工具",
         pluginNote: "插件提供的工具同样受“启用工具”开关控制",
@@ -3883,6 +3911,7 @@ export const zhCN: TranslationResources = {
         notInstalled: "未安装",
       },
       models: {
+        alreadyAdded: "此模型已在列表中。",
         one: "1 个模型",
         many: "{{count}} 个模型",
         addModel: "添加模型",

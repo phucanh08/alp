@@ -4,8 +4,9 @@ import { useFocusEffect } from "expo-router/react-navigation";
 import { Switch } from "@/components/ui/switch";
 import { useCliInstall } from "@/desktop/hooks/use-install-status";
 import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
+import { ALP_DOCS } from "@/constants/alp-links";
 
-const CLI_DOCS_URL = "https://paseo.sh/docs/cli";
+const CLI_DOCS_URL = ALP_DOCS.cli;
 
 export function IntegrationsSection() {
   const { t } = useTranslation();
