@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -80,10 +80,18 @@ interface SeedTask {
  * live model cannot reach "waiting" or "failed" on its own, and these specs are about how those
  * states look and what the user can do with them.
  */
-async function seedTasks(tasks: SeedTask[]): Promise<void> {
+async function seedTasks(
+  tasks: SeedTask[],
+  options: { keepRunning?: boolean } = {},
+): Promise<void> {
   const alpHome = process.env.E2E_ALP_HOME;
   if (!alpHome) throw new Error("E2E_ALP_HOME is not set");
   const counters: Record<string, number> = {};
+  // A task the daemon is running stays as the daemon wrote it: it keeps its Bot busy.
+  const kept = options.keepRunning ? await runningTasks(alpHome) : [];
+  for (const task of kept) {
+    counters[task.botId] = Math.max(counters[task.botId] ?? 0, task.number + 1);
+  }
   const at = (index: number) => new Date(Date.UTC(2026, 11, 22, 10, 0, index)).toISOString();
   const stored = tasks.map((task, index) => {
     counters[task.botId] = Math.max(counters[task.botId] ?? 0, task.number + 1);
@@ -111,8 +119,15 @@ async function seedTasks(tasks: SeedTask[]): Promise<void> {
   // Written whole and renamed in, as the daemon writes it, so it never reads half a file.
   const target = path.join(alpHome, "bots", "tasks.json");
   const staging = `${target}.seed`;
-  await writeFile(staging, JSON.stringify({ version: 1, counters, tasks: stored }));
+  await writeFile(staging, JSON.stringify({ version: 1, counters, tasks: [...kept, ...stored] }));
   await rename(staging, target);
+}
+
+async function runningTasks(alpHome: string): Promise<{ botId: string; number: number }[]> {
+  const raw = await readFile(path.join(alpHome, "bots", "tasks.json"), "utf8").catch(() => null);
+  if (!raw) return [];
+  const file = JSON.parse(raw) as { tasks: { botId: string; number: number; status: string }[] };
+  return file.tasks.filter((task) => task.status === "running");
 }
 
 async function removeBotProjects(client: SeedDaemonClient): Promise<void> {
@@ -170,6 +185,9 @@ const group = (page: Page, id: string) => page.getByTestId(`bot-task-group-${id}
 
 /** Long enough that a poll of a few seconds would have shown a change by now. */
 const QUIET_MS = 4500;
+
+// The mock Bot stops at a synthetic permission box when its task says so.
+const ASKS_PERMISSION = "emit a synthetic permission with long options";
 
 test.describe("Bot tasks follow the daemon without polling", () => {
   test.beforeAll(async () => {
@@ -270,24 +288,39 @@ test.describe("The Main's delegated tasks", () => {
     await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello");
     await page.getByTestId("bot-send").click();
     await expect(page.getByTestId("bot-chat")).toBeVisible({ timeout: 30_000 });
-    await seedTasks([
-      {
-        botId: bot.id,
-        number: 1,
-        title: "Deploy staging shop-api",
-        status: "queued",
-        createdBy: { kind: "agent", agentId: subject.agentId },
-      },
-      {
-        botId: bot.id,
-        number: 2,
-        title: "Another session's task",
-        status: "waiting_user",
-        question: "Not yours",
-        createdBy: { kind: "agent", agentId: "some-other-main" },
-      },
-      { botId: bot.id, number: 3, title: "My own task", status: "queued" },
-    ]);
+    // The daemon hands an idle Bot its next queued task at once. A task of the user's that stops
+    // at a permission box keeps the Bot busy, so the session's task stays queued until the test
+    // moves it.
+    const held = await botApi(e2eWorkerClient).createBotTask({
+      botId: bot.id,
+      title: ASKS_PERMISSION,
+    });
+    const heldStatus = async (): Promise<string | undefined> => {
+      const { tasks } = await botApi(e2eWorkerClient).listBotTasks({ botId: bot.id });
+      return tasks.find((task) => task.id === held.id)?.status;
+    };
+    await expect.poll(heldStatus).toBe("running");
+    await seedTasks(
+      [
+        {
+          botId: bot.id,
+          number: 2,
+          title: "Deploy staging shop-api",
+          status: "queued",
+          createdBy: { kind: "agent", agentId: subject.agentId },
+        },
+        {
+          botId: bot.id,
+          number: 3,
+          title: "Another session's task",
+          status: "waiting_user",
+          question: "Not yours",
+          createdBy: { kind: "agent", agentId: "some-other-main" },
+        },
+        { botId: bot.id, number: 4, title: "My own task", status: "queued" },
+      ],
+      { keepRunning: true },
+    );
     // The first RPC makes the daemon push, and the app reads the file as the daemon sees it.
     await botApi(e2eWorkerClient).listBotTasks();
     await openAgentRoute(page, { workspaceId: subject.workspaceId, agentId: subject.agentId });
@@ -296,17 +329,19 @@ test.describe("The Main's delegated tasks", () => {
     await pill.click();
     const panel = page.getByTestId("delegated-tasks-panel");
     await expect(panel).toContainText("Deploy staging shop-api");
-    await expect(panel).toContainText("DevOps · #1 · Queued");
+    await expect(panel).toContainText("DevOps · #2 · Queued");
     await expect(panel).not.toContainText("Another session");
     await expect(panel).not.toContainText("My own task");
     await shot(page, "delegated-given");
     await page.keyboard.press("Escape");
 
     // The task starts waiting for the user: only the file changes, then an RPC pushes it.
+    // The held task goes with this write, so the daemon has nothing running or queued and stays
+    // quiet: what the app shows next can only come from the RPC below.
     await seedTasks([
       {
         botId: bot.id,
-        number: 1,
+        number: 2,
         title: "Deploy staging shop-api",
         status: "waiting_user",
         question: "There is a migration. Deploy?",
@@ -321,9 +356,9 @@ test.describe("The Main's delegated tasks", () => {
 
     // Tapping the waiting task opens its Bot with the answer chip already on.
     await pill.click();
-    await page.getByTestId(`delegated-task-seed-${bot.id}-1`).click();
+    await page.getByTestId(`delegated-task-seed-${bot.id}-2`).click();
     await expect(page.getByTestId("bot-screen")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("bot-reply-chip")).toContainText("#1", { timeout: 30_000 });
+    await expect(page.getByTestId("bot-reply-chip")).toContainText("#2", { timeout: 30_000 });
   });
 });
 
@@ -405,9 +440,6 @@ test.describe("The Main's delegated tasks in Vietnamese", () => {
     await shot(page, "vi-delegated-dark-panel");
   });
 });
-
-// The mock Bot stops at a synthetic permission box when its task says so.
-const ASKS_PERMISSION = "emit a synthetic permission with long options";
 
 test.describe("A Bot waiting at a permission box", () => {
   test.describe.configure({ timeout: 180_000 });
