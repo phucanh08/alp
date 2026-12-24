@@ -4,6 +4,8 @@
 
 Alp distributes macOS, Linux, and Windows installers through GitHub Releases in
 `phucanh08/alp`. The shared workspace version and changelog identify the release.
+The installers are built on the maintainer's Mac, Linux and Windows in Docker, and published by
+hand, for both stable and beta. Pushing a `desktop-v*` tag starts no workflow.
 Installed apps update from those releases through the manifests described under
 [Update manifests](#update-manifests). See [fork identity](fork-identity.md#updates) for the
 channels and for why macOS opens the release page instead of installing.
@@ -30,25 +32,106 @@ channels and for why macOS opens the release page instead of installing.
    Review the [dependency checks](#pre-release-dependency-checks) for both channels
    and the [sanity check](#pre-release-sanity-check) for stable. Use the resolved
    Alp desktop baseline for those checks.
-4. For an installer rehearsal, dispatch `Desktop Release` in `phucanh08/alp`
-   with the planned desktop tag, the release branch as `checkout_ref`, and
-   `publish=false`. Review the workflow artifacts and smoke results.
+
+### Build the installers
+
+Run the build from the clean release worktree, on branch `release/<tag>` or with `<tag>` at HEAD:
+
+```bash
+npm run release:desktop:local -- run --tag desktop-vX.Y.Z          # or desktop-vX.Y.Z-beta.N
+npm run release:desktop:local -- run --tag desktop-vX.Y.Z --dry-run # print the commands only
+npm run release:desktop:local -- status --tag desktop-vX.Y.Z
+```
+
+`scripts/desktop-local-release.mjs` needs an Apple silicon Mac with Xcode 26 or later (the app icon
+is compiled by `actool`), Docker Desktop running, and about 20 GB free. It writes everything to
+`.dev/desktop-release/<tag>/` and never publishes. The channel follows the tag: `-beta.N` builds
+`beta`, anything else `latest`.
+
+| Step        | What it does                                                                                 | Disk  |
+| ----------- | -------------------------------------------------------------------------------------------- | ----- |
+| `preflight` | Clean tree, release commit, versions, changelog entry, Docker, Xcode, free disk              |       |
+| `mac-arm64` | `npm run build:desktop` for arm64: server, app bundle, desktop main, DMG and zip             | ~5 GB |
+| `mac-x64`   | electron-builder for x64 with the x64 natives swapped in                                     | ~3 GB |
+| `linux`     | Linux x64 in `node:22-bookworm` (linux/amd64): AppImage, deb, rpm, tar.gz                    | ~5 GB |
+| `windows`   | Windows x64 and arm64 in the same container: NSIS installers and zips                        | ~7 GB |
+| `verify`    | The 20 installer names, `file` on every native in `app.asar.unpacked`, each build's manifest |       |
+| `manifests` | Merges the three update manifests, writes `upload.txt` and `SHA256SUMS`                      |       |
+| `notes`     | Writes `release-notes.md` from the changelog entry, as `Desktop Release` does                |       |
+
+Each step records itself in `state.json`. When a step fails, fix the cause and run `run` again; it
+continues from that step and checks the free disk the remaining steps need. Run one step with
+`<step>`, again with `<step> --force`. A step clears its own output folder before it runs. The
+output folder belongs to one commit; a new commit needs a new `--out`. Logs are in `logs/`. When
+`linux` and `windows` are both due, one container builds both. The Windows blockmaps take about
+10 minutes under emulation.
+
+Why the build is shaped this way:
+
+- **macOS x64 without Rosetta.** npm installs only arm64 natives on this Mac. The step fetches
+  `sherpa-onnx-darwin-x64`, `@msgpackr-extract/msgpackr-extract-darwin-x64` and the server's
+  `@esbuild/darwin-x64` at their lockfile version, checks the lockfile integrity, puts them in place
+  of the arm64 copies, and restores them afterwards, also when the build fails or is interrupted. A
+  build that was killed outright is restored at the next start, or with `restore-natives`. The app
+  ships the server's esbuild (`packages/server/node_modules/@esbuild`), not the root one. node-pty
+  carries its own prebuilds for every platform.
+- **Linux and Windows build from a clean clone.** The container must not see the macOS
+  `node_modules`, and lefthook's install script needs a git repository, so the step clones the
+  release commit with `git clone --local` and copies it inside the container. Metro runs out of
+  memory under emulation, so the clone gets `packages/app/dist` from the macOS arm64 build. The
+  server's `tsc` needs `--max-old-space-size=5120`.
+- **Windows without wine.** Docker Desktop emulates x86_64 with Rosetta, which cannot run the 32-bit
+  NSIS installer, so wine crashes when electron-builder extracts the uninstaller.
+  `scripts/desktop-local-release/force-uninstaller-reader.cjs` makes electron-builder read it the
+  way it does on macOS. The step swaps in the Windows natives the same way as macOS x64.
+- **Natives that do not match on purpose.** `verify` fails on any binary of the wrong format or
+  architecture except these, which it lists as notes: esbuild packages for other platforms (esbuild
+  loads the one for the running platform), node-pty's ConPTY copies for every Windows architecture,
+  and the x64 `sherpa-onnx-win-x64` and `msgpackr-extract-win32-x64` in the Windows arm64 build,
+  which have no arm64 package in the lockfile.
+- **Unsigned macOS.** Without `CSC_LINK` the macOS builds pass `-c.mac.identity=-
+-c.mac.hardenedRuntime=false -c.mac.notarize=false` and leave `ALP_DESKTOP_SMOKE` unset, because
+  the packaged smoke asserts the signed-release properties.
+
+#### Disk space
+
+Preflight stops and prints the free space it found when the remaining steps need more. The script
+never deletes anything to make room. Ask the maintainer before you free space. The usual candidates
+are `docker builder prune -af`, `npm cache clean --force`, and the output folders of earlier
+releases under `.dev/desktop-release/`.
 
 ### Ship the desktop release
 
 1. After explicit approval to ship, run `npm run release:push:desktop` from the
    clean, verified release branch. The script verifies the remote and pushed
    commit and pushes only `desktop-vX.Y.Z` or `desktop-vX.Y.Z-beta.N`.
-2. Monitor `Desktop Release` for that tag. The workflow reads notes from the
-   tagged changelog and publishes the GitHub Release under the same tag after all
-   desktop builds finish and the installer assets are present. Beta is a
-   prerelease. Stable is marked latest. Retry failed jobs on the same tag. The release stays a
-   draft unless all three [update manifests](#update-manifests) are uploaded.
-3. Verify the published release, its notes and channel, both macOS DMGs, Linux
-   x64 AppImage/DEB/RPM/tarball, and both Windows installers. Reconcile the shipped
-   version and changelogs into `alp/main` through a PR using
-   `npm run release:reconcile -- --ref refs/tags/<desktop-tag>`. Remove the release
-   branch once the PR merges and the release is verified.
+2. Create the release as a draft with the 20 installers and the three manifests together. Add
+   `--prerelease` for a beta:
+
+   ```bash
+   out=.dev/desktop-release/<tag>
+   gh release create <tag> --repo phucanh08/alp --verify-tag --draft [--prerelease] \
+     --title "Alp <tag>" --notes-file "$out/release-notes.md" $(cat "$out/upload.txt")
+   ```
+
+   Upload only the files in `upload.txt`; the per-build `.yml` files next to the installers are
+   inputs to the merge. To replace one file, use `gh release upload <tag> <file> --clobber`.
+
+3. Check the draft against the local build:
+   `npm run release:desktop:local -- check-draft --tag <tag>`. It requires the same 23 asset names,
+   each GitHub `digest` equal to the local sha256, the prerelease flag of the channel, and the
+   manifests to match the draft's asset names and sizes.
+4. Publish. Stable is marked latest, beta stays a prerelease:
+
+   ```bash
+   gh release edit <tag> --repo phucanh08/alp --draft=false --latest                   # stable
+   gh release edit <tag> --repo phucanh08/alp --draft=false --prerelease --latest=false # beta
+   ```
+
+5. Run **Check** in an installed app on the previous version of the channel and confirm it finds the
+   new version. Reconcile the shipped version and changelogs into `alp/main` through a PR using
+   `npm run release:reconcile -- --ref refs/tags/<desktop-tag>`. Remove the release branch and the
+   output folder once the PR merges and the release is verified.
 
 ### Update manifests
 
@@ -70,43 +153,27 @@ refuses to continue unless every manifest has the tag's version, the right chann
 that exist with the size and sha512 the manifest states:
 
 - `verify --version <v> --assets <dir> <manifest>...` checks a build's manifest against its own
-  installers. Each build job in `desktop-release.yml` runs it before uploading.
+  installers.
 - `assemble --tag <tag> --out <dir> --mac-arm64 … --mac-x64 … --linux … --windows …` merges and
-  validates the three release manifests. With `--assets <dir>` it checks the local installers
-  (local release); with `--release-assets <file>` it checks the draft's asset names and sizes
-  (`gh release view <tag> --json assets --jq '.assets[] | "\(.name)\t\(.size)"'`).
+  validates the three release manifests. With `--assets <dir>` it checks the local installers;
+  with `--release-assets <file>` it checks the draft's asset names and sizes.
 
-`publish-alp-desktop` in `desktop-release.yml` assembles the manifests from the build artifacts,
-uploads them, checks that all three are on the release, and only then ends the draft.
+The local build runs both: `verify` after each build, `assemble` in its `manifests` step and again
+in `check-draft`.
 
-### Release from a local build
+### Build on GitHub Actions instead
 
-When the installers are built locally and you publish them yourself with `gh release create`, you
-also own the three manifests the workflow would upload. Upload them with the installers, or the
-release has the problem described under [Update manifests](#update-manifests).
+`Desktop Release` still builds and publishes an Alp desktop tag when dispatched. Use it when the
+local build cannot run. It builds every platform on Actions runners, creates the draft, uploads the
+manifests, and ends the draft only when all three are on the release:
 
-1. Build each target with `--publish never -c.publish.channel=<beta|latest>`, keeping each macOS architecture's `<channel>-mac.yml`
-   from its own `release/` folder before the next build overwrites it.
-2. Run `node scripts/desktop-release-manifests.mjs assemble --tag <tag> --out <dir> --mac-arm64 … --mac-x64 … --linux … --windows …`
-   with `--assets` for every folder that holds installers. Fix any error before going on. Do not
-   upload the per-build `.yml` files from `release/`.
-3. Create the release as a draft with the installers and the three assembled manifests together:
-   `gh release create <tag> --repo phucanh08/alp --draft [--prerelease] --notes-file <notes> <installers…> <dir>/*.yml`.
-   To add the manifests to a release that already exists, use `gh release upload <tag> <dir>/*.yml --clobber`.
-4. Check the draft before you publish it. The asset list must contain all three manifests of the
-   channel (`latest-mac.yml`, `latest-linux.yml`, `latest.yml`, or the `beta` names), and the
-   manifests must match what was uploaded:
+```bash
+gh workflow run desktop-release.yml --repo phucanh08/alp --ref main -f tag=<tag>
+```
 
-   ```bash
-   gh release view <tag> --repo phucanh08/alp --json assets --jq '.assets[].name' | grep -E '\.yml$'
-   gh release view <tag> --repo phucanh08/alp --json assets \
-     --jq '.assets[] | "\(.name)\t\(.size)"' > /tmp/release-assets.tsv
-   node scripts/desktop-release-manifests.mjs assemble --tag <tag> --out /tmp/check-manifests \
-     --mac-arm64 … --mac-x64 … --linux … --windows … --release-assets /tmp/release-assets.tsv
-   ```
-
-5. Publish with `gh release edit <tag> --repo phucanh08/alp --draft=false`, then run **Check** in
-   an installed app on the previous version of the channel and confirm it finds the new version.
+Dispatch with `-f publish=false` and `-f checkout_ref=release/<tag>` to rehearse the installers as
+workflow artifacts without a release; add `-f platform=macos|linux|windows` to build one platform.
+Publishing always builds every platform.
 
 ## Paseo full-product release reference
 
@@ -776,25 +843,17 @@ you actually want.
 A failed desktop build leaves the GitHub Release as a draft. `finalize-rollout`
 uploads manifests from successful platforms before it fails. A later
 single-platform retry reuses those manifests, stamps the complete set with one
-release date, and publishes the draft. Use `desktop-vX.Y.Z` when more than one
-platform failed. A `workflow_dispatch` rebuild with publishing enabled follows
-the same path against the existing draft.
+release date, and publishes the draft. A `workflow_dispatch` rebuild with
+publishing enabled follows the same path against the existing draft. In
+`phucanh08/alp`, a failed local Alp Desktop step is rerun as described under
+[Build the installers](#build-the-installers); `desktop-*` tags start no workflow there.
 
-Prefer a tag push over `workflow_dispatch` when rebuilding desktop or APK
-release assets. Prefer Docker workflow dispatch when rebuilding only the Docker
-image.
+Prefer a tag push over `workflow_dispatch` when rebuilding APK release assets.
+Prefer Docker workflow dispatch when rebuilding only the Docker image.
 
 The retry tag patterns below still work and remain the supported way to rebuild specific release targets:
 
 ```bash
-# Desktop (all platforms)
-git tag -f desktop-v0.1.28 HEAD && git push origin desktop-v0.1.28 --force
-
-# Desktop (single platform)
-git tag -f desktop-macos-v0.1.28 HEAD && git push origin desktop-macos-v0.1.28 --force
-git tag -f desktop-linux-v0.1.28 HEAD && git push origin desktop-linux-v0.1.28 --force
-git tag -f desktop-windows-v0.1.28 HEAD && git push origin desktop-windows-v0.1.28 --force
-
 # Android APK
 git tag -f android-v0.1.28 HEAD && git push origin android-v0.1.28 --force
 ```
@@ -802,8 +861,6 @@ git tag -f android-v0.1.28 HEAD && git push origin android-v0.1.28 --force
 This ensures the checkout ref matches the code you want built, with the fix included.
 
 - Never move a `vX.Y.Z` or `vX.Y.Z-beta.N` tag. Use a new version for code changes that affect npm packages.
-- `desktop-vX.Y.Z` rebuilds desktop for all desktop platforms only
-- `desktop-macos-vX.Y.Z`, `desktop-linux-vX.Y.Z`, and `desktop-windows-vX.Y.Z` rebuild only that desktop platform
 - `android-vX.Y.Z` rebuilds the Android APK release only
 
 If you decide to publish a release without working desktop builds, inspect its
