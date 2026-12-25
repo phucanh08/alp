@@ -608,3 +608,24 @@ describe("F-Droid shared-root Android autolinking", () => {
     }
   }, 30_000);
 });
+
+describe("web document title", () => {
+  // The web build and Alp Desktop load this page; the mobile apps are still Paseo
+  // (docs/fork-identity.md), so the title must not come from the app name.
+  it("titles the web and desktop page Alp while the mobile app keeps its name", async () => {
+    const { createTemplateHtmlFromExpoConfigAsync } = requireFromExpoCli(
+      "./build/src/start/server/webTemplate.js",
+    );
+    const { getConfig } = requireFromExpoCli("@expo/config");
+    const { exp } = getConfig(__dirname, { skipSDKVersionRequirement: true });
+
+    const html: string = await createTemplateHtmlFromExpoConfigAsync(__dirname, {
+      scripts: [],
+      exp,
+    });
+
+    expect(html).toContain("<title>Alp</title>");
+    expect(html).not.toContain("Paseo");
+    expect(exp.name).toBe("Paseo");
+  });
+});
