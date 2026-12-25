@@ -440,19 +440,12 @@ describe("convertClaudeHistoryEntry", () => {
 describe("ClaudeAgentClient.fetchCatalog", () => {
   const logger = createTestLogger();
 
-  test("returns hardcoded claude models", async () => {
+  test("returns manifest fallback claude models when discovery returns empty", async () => {
     const emptyConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), "alp-claude-models-empty-"));
     try {
       const client = new ClaudeAgentClient({
         logger,
-        discoverModels: async () => [
-          {
-            value: "mythos",
-            resolvedModel: "claude-mythos-5-1",
-            displayName: "Mythos",
-            description: "",
-          },
-        ],
+        discoverModels: async () => ({ models: [] }),
         resolveBinary: async () => "/test/claude/bin",
         resolveVersion: async () => "2.1.219",
         runtimeSettings: { env: { CLAUDE_CONFIG_DIR: emptyConfigDir } },
@@ -465,7 +458,6 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
 
       expect(models.map((m) => m.id)).toEqual([
         "claude-opus-5",
-        "claude-mythos-5-1",
         "claude-fable-5-1",
         "claude-fable-5",
         "claude-fable-5[1m]",
@@ -500,14 +492,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
     try {
       const client = new ClaudeAgentClient({
         logger,
-        discoverModels: async () => [
-          {
-            value: "mythos",
-            resolvedModel: "claude-mythos-5-1",
-            displayName: "Mythos",
-            description: "",
-          },
-        ],
+        discoverModels: async () => ({ models: [] }),
         resolveVersion: async () => {
           throw new Error("unrecognized version output");
         },
@@ -526,19 +511,12 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
     }
   });
 
-  test("exposes Ultra Code on xhigh-capable Claude models", async () => {
+  test("exposes independent Ultracode on xhigh-capable Claude models", async () => {
     const emptyConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), "alp-claude-models-empty-"));
     try {
       const client = new ClaudeAgentClient({
         logger,
-        discoverModels: async () => [
-          {
-            value: "mythos",
-            resolvedModel: "claude-mythos-5-1",
-            displayName: "Mythos",
-            description: "",
-          },
-        ],
+        discoverModels: async () => ({ models: [] }),
         resolveBinary: async () => "/test/claude/bin",
         resolveVersion: async () => "2.1.293",
         runtimeSettings: { env: { CLAUDE_CONFIG_DIR: emptyConfigDir } },
@@ -553,27 +531,13 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
       };
 
       expect(getThinkingIds("claude-opus-5")).not.toContain("ultracode");
-      expect(getThinkingIds("claude-mythos-5-1")).toEqual([
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max",
-      ]);
       expect(getThinkingIds("claude-fable-5-1")).not.toContain("ultracode");
       expect(getThinkingIds("claude-fable-5")).not.toContain("ultracode");
       expect(getThinkingIds("claude-opus-4-8[1m]")).not.toContain("ultracode");
       expect(getThinkingIds("claude-opus-4-8")).not.toContain("ultracode");
       expect(getThinkingIds("claude-sonnet-5")).toContain("xhigh");
       expect(getThinkingIds("claude-sonnet-5")).not.toContain("ultracode");
-      expect(getThinkingIds("claude-haiku-5-5")).toEqual([
-        "off",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max",
-      ]);
+      expect(getThinkingIds("claude-haiku-5-5")).toEqual(["low", "medium", "high", "xhigh", "max"]);
       expect(getThinkingIds("claude-sonnet-5-5")).toContain("xhigh");
       expect(getThinkingIds("claude-sonnet-5-5")).not.toContain("off");
       expect(getThinkingIds("claude-opus-4-7[1m]")).not.toContain("ultracode");
@@ -1504,12 +1468,15 @@ describe("ClaudeAgentSession features", () => {
     }
   });
 
-  test.each([{ reportedVersion: "2.1.300" }, { reportedVersion: undefined }])(
+  test.each([
+    { reportedVersion: "2.1.300", deliveryPhrase: "over stdin" },
+    { reportedVersion: undefined, deliveryPhrase: "from the initialize request" },
+  ])(
     "retries without external MCP servers when an unreadable wrapper hits the SDK old-version initialize error (version=$reportedVersion)",
-    async ({ reportedVersion }) => {
+    async ({ reportedVersion, deliveryPhrase }) => {
       const versionPart = reportedVersion ? ` (version ${reportedVersion})` : "";
       const sdkError = new Error(
-        `This Claude Code${versionPart} is too old to read MCP servers from the initialize request, so it started without them. The session was ended and no further prompt was sent. Use the Claude Code bundled with this SDK, update the one you start (pathToClaudeCodeExecutable or spawnClaudeCodeProcess) to at least the bundled version, or set mcpServersDelivery: 'argv', which puts the servers' env and headers on Claude Code's command line, where other users of the machine can read them.`,
+        `This Claude Code${versionPart} is too old to read MCP servers ${deliveryPhrase}, so the session was ended and no further prompt was sent. Update the Claude Code you start through pathToClaudeCodeExecutable or spawnClaudeCodeProcess to 2.1.326 or newer, stop setting those options to use the bundled one, or set mcpServersDelivery: 'argv', which puts the servers' env and headers on Claude Code's command line, where other users of the machine can read them.`,
       );
       const launches: Array<{ options: Record<string, unknown> }> = [];
       const fallbackMock = createQueryMock();
@@ -2279,10 +2246,10 @@ describe("ClaudeAgentSession features", () => {
 
   test.each([
     ["supported model", "claude-opus-4-8", { type: "disabled" }, undefined],
-    ["Mythos 5.1", "claude-mythos-5-1", { type: "adaptive", display: "summarized" }, "high"],
+    ["Opus 5.6", "claude-opus-5-6", { type: "adaptive", display: "summarized" }, "medium"],
+    ["Sonnet 5.6", "claude-sonnet-5-6", { type: "adaptive", display: "summarized" }, "medium"],
     ["Fable 5.2", "claude-fable-5-2", { type: "adaptive", display: "summarized" }, "medium"],
-    ["Mythos 5.2", "claude-mythos-5-2", { type: "adaptive", display: "summarized" }, "medium"],
-    ["Haiku 5.5", "claude-haiku-5-5", { type: "disabled" }, undefined],
+    ["Haiku 5.5", "claude-haiku-5-5", { type: "adaptive", display: "summarized" }, "medium"],
     ["unsupported model", "claude-fable-5", { type: "adaptive", display: "summarized" }, "high"],
     ["custom model", "openrouter/anthropic/claude-opus-4-8", undefined, undefined],
     ["provider default", null, undefined, undefined],
@@ -2329,25 +2296,60 @@ describe("ClaudeAgentSession features", () => {
     await session.close();
   });
 
-  test("rejects disabled thinking on Sonnet 5.5, which only runs with adaptive thinking", async () => {
-    const { queryFactory } = createQueryMock();
-    const client = new ClaudeAgentClient({
-      logger,
-      queryFactory,
-      resolveBinary: async () => "/test/claude/bin",
-    });
-    const session = await client.createSession({
-      provider: "claude",
-      cwd: process.cwd(),
-      model: "claude-sonnet-5-5",
-    });
+  test.each(["claude-opus-5-6", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"])(
+    "rejects disabled thinking on %s, which only runs with adaptive thinking",
+    async (model) => {
+      const { queryFactory } = createQueryMock();
+      const client = new ClaudeAgentClient({
+        logger,
+        queryFactory,
+        resolveBinary: async () => "/test/claude/bin",
+      });
+      const session = await client.createSession({
+        provider: "claude",
+        cwd: process.cwd(),
+        model,
+      });
 
-    await expect(session.setThinkingOption?.("off")).rejects.toThrow(
-      "Thinking option 'off' is not available for model 'claude-sonnet-5-5'",
-    );
+      await expect(session.setThinkingOption?.("off")).rejects.toThrow(
+        `Thinking option 'off' is not available for model '${model}'`,
+      );
 
-    await session.close();
-  });
+      await session.close();
+    },
+  );
+
+  test.each(["claude-opus-5-7", "my-gateway/coder"])(
+    "sends Off and Extra High for the unknown model %s to Claude Code",
+    async (model) => {
+      const { queryFactory, launches } = createQueryMock();
+      const client = new ClaudeAgentClient({
+        logger,
+        queryFactory,
+        resolveBinary: async () => "/test/claude/bin",
+        resolveVersion: async () => "2.1.354",
+      });
+      const session = await client.createSession({ provider: "claude", cwd: process.cwd(), model });
+
+      expect(session.controls?.map((control) => control.key)).toEqual(["ultracode"]);
+      await session.setThinkingOption?.("off");
+      await session.startTurn("hello");
+      expect(launches.at(-1)?.options.thinking).toEqual({ type: "disabled" });
+
+      await session.close();
+
+      const xhigh = await client.createSession({
+        provider: "claude",
+        cwd: process.cwd(),
+        model,
+        thinkingOptionId: "xhigh",
+      });
+      await xhigh.startTurn("hello");
+      expect(launches.at(-1)?.options.effort).toBe("xhigh");
+
+      await xhigh.close();
+    },
+  );
 
   test("rejects an initial disabled-thinking config for an unsupported model", async () => {
     const { queryFactory } = createQueryMock();

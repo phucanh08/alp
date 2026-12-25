@@ -1,5 +1,6 @@
 import type { ProviderOptions } from "@alp/protocol/agent-types";
 import { parseMcpToolName } from "@alp/protocol/mcp-tool-name";
+import { readFileStamp } from "../../../utils/file-stamp.js";
 import { isWebUrl } from "./tool-call-detail-primitives.js";
 import {
   createBoundedNdJsonStream,
@@ -1660,8 +1661,7 @@ export class ACPAgentClient implements AgentClient {
         { probe: false },
       );
       if (!availability.resolvedPath) return undefined;
-      const info = await fs.stat(path.resolve(availability.resolvedPath));
-      return `${info.mtimeMs}:${info.size}`;
+      return await readFileStamp(path.resolve(availability.resolvedPath));
     } catch {
       return undefined;
     }

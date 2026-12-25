@@ -54,6 +54,11 @@
       "source": "./src/server/config.ts",
       "default": "./dist/server/server/config.js"
     },
+    "./git-launch-args": {
+      "types": "./dist/server/server/git-launch-args.d.ts",
+      "source": "./src/server/git-launch-args.ts",
+      "default": "./dist/server/server/git-launch-args.js"
+    },
     "./process": {
       "types": "./dist/server/utils/spawn.d.ts",
       "source": "./src/utils/spawn.ts",
@@ -129,7 +134,7 @@
     "@alp/plugin": "0.23.0",
     "@alp/protocol": "0.23.0",
     "@alp/relay": "0.23.0",
-    "@anthropic-ai/claude-agent-sdk": "0.3.326",
+    "@anthropic-ai/claude-agent-sdk": "0.3.354",
     "@anthropic-ai/sdk": "0.104.2",
     "@isaacs/ttlcache": "2.1.4",
     "@modelcontextprotocol/node": "2.1.2",

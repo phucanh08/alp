@@ -17,6 +17,10 @@ export async function groupSidebarByProject(page: Page): Promise<void> {
   });
 }
 
+export function workspaceRowTestId(workspaceId: string, serverId = getServerId()): string {
+  return `sidebar-workspace-row-${serverId}:${workspaceId}`;
+}
+
 interface ContextMenuAnchor {
   x: number;
   y: number;

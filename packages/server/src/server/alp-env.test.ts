@@ -5,6 +5,7 @@ import {
   createExternalCommandProcessEnv,
   createExternalProcessEnv,
   createAlpInternalEnv,
+  mergeProcessEnv,
   resolveAlpNodeEnv,
   stripAppImageRuntimeEnv,
 } from "./alp-env.js";
@@ -160,6 +161,15 @@ describe("alp env contract", () => {
     const linuxEnv: Record<string, string | undefined> = { PATH: "/usr/bin" };
     applyWindowsNoDefaultCurrentDirectoryInExePath(linuxEnv, { platform: "linux" });
     expect(linuxEnv.NoDefaultCurrentDirectoryInExePath).toBeUndefined();
+  });
+
+  test("merges Windows PATH overlays case-insensitively so later overlays win", () => {
+    expect(
+      mergeProcessEnv({ Path: "C:\\daemon-bin" }, [{ PATH: "C:\\profile-bin" }], "win32"),
+    ).toEqual({ PATH: "C:\\profile-bin" });
+    expect(
+      mergeProcessEnv({ PATH: "C:\\daemon-bin" }, [{ Path: "C:\\profile-bin" }], "win32"),
+    ).toEqual({ Path: "C:\\profile-bin" });
   });
 
   test("does not use user NODE_ENV as Alp runtime mode", () => {

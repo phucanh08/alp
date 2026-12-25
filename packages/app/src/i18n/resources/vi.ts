@@ -3001,6 +3001,11 @@ export const vi: TranslationResources = {
         description: "Nhận thông báo từ agent, terminal và plugin trên thiết bị này",
         pausedDescription: "Mọi thông báo, kể cả từ plugin, đang tạm dừng trên thiết bị này",
       },
+      hidePreviews: {
+        label: "Ẩn nội dung xem trước của thông báo",
+        description: "Gửi thông báo push chung chung, không kèm nội dung tin nhắn hay lệnh",
+        info: "Thông báo push trên điện thoại đi qua Expo và máy chủ push của Google hoặc Apple mà không được mã hoá. Bật mục này để code, prompt, đường dẫn và chi tiết plugin ở lại trên thiết bị của bạn.",
+      },
       events: {
         title: "Sự kiện",
         agentPermission: {
@@ -3035,6 +3040,9 @@ export const vi: TranslationResources = {
       legacyHostTitle: "Cập nhật máy chủ để dùng tùy chọn push",
       legacyHostHint:
         "Cập nhật các máy chủ đã kết nối để đồng bộ tùy chọn thông báo push tùy chỉnh từ thiết bị này",
+      legacyHidePreviewsHostTitle: "Cập nhật máy chủ để ẩn nội dung xem trước",
+      legacyHidePreviewsHostHint:
+        "Cập nhật các máy chủ đã kết nối để thông báo push được bỏ nội dung xem trước trước khi rời máy của bạn",
       desktop: {
         title: "Hệ thống",
       },
