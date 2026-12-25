@@ -20,7 +20,7 @@ import { useToast } from "@/contexts/toast-context";
 import { Button } from "@/components/ui/button";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { FormTextInput } from "@/components/ui/form-field";
-import { FilePanelLoading } from "@/file-panels/loading";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useAddHost } from "@/hosts/add-host";
 import { DEFAULT_BOT_ID } from "@/bot/bot-agent";
 import { findBotProfile } from "@/bot/bot-list";
@@ -87,7 +87,8 @@ import { introDraftKey } from "@/bot/use-intro-choice";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
 
-const LOADING = <FilePanelLoading />;
+/** While the chat's code loads, the wait a session's chat shows: its spinner, no words. */
+const LOADING = <LoadingState testID="bot-chat-loading" />;
 const AgentEmbed = lazy(async () => ({ default: (await import("@/agent-embed")).AgentEmbed }));
 
 /** The last host that was non-null, so a Bot whose host goes offline keeps the host it had. */

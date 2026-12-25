@@ -516,6 +516,46 @@ test.describe("Several Bots", () => {
     await expect(page.getByText("delta", { exact: true })).toHaveCount(0);
   });
 
+  test("a Bot's chat opens with a session's loading state, never a file's", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const epsilon = await client.createBot({
+      name: "Epsilon",
+      provider: "mock",
+      model: "e2e-fast-stream",
+    });
+    // Hold the chat's code, which loads on first use, so the wait stays on screen.
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    await page.route(
+      (url) => url.pathname.includes("agent-embed"),
+      async (route) => {
+        held += 1;
+        await released;
+        await route.continue();
+      },
+    );
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, epsilon.id)).click();
+    await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello epsilon");
+    await page.getByTestId("bot-send").click();
+    const chat = page.getByTestId("bot-chat").filter({ visible: true });
+    try {
+      await expect(chat.getByTestId("bot-chat-loading")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("file-preview-loading")).toHaveCount(0);
+      expect(held).toBeGreaterThan(0);
+      await shot(page, "bot-chat-loading");
+    } finally {
+      release();
+    }
+    await expect(chat.getByText("(end of synthetic stream)")).toBeVisible({ timeout: 30_000 });
+  });
+
   test("on a compact screen the Bots and their Settings fit", async ({ page, e2eWorkerClient }) => {
     const client = botApi(e2eWorkerClient);
     const epsilon = await client.createBot({ name: "Epsilon", icon: "🧪", specialty: "tests" });
