@@ -2,6 +2,21 @@ import { expect, type Page } from "@playwright/test";
 import { getServerId } from "./server-id";
 import { projectEquivalenceViewKey } from "./project-view-key";
 
+/**
+ * Starts the app with the sidebar grouped by project, for checks that read project rows. Alp groups
+ * a new install by status (`stores/sidebar-view-store.ts`), where a project shows only through its
+ * workspaces, so a project without one has no row. A grouping the page already stored is kept.
+ */
+export async function groupSidebarByProject(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("sidebar-view") !== null) return;
+    localStorage.setItem(
+      "sidebar-view",
+      JSON.stringify({ version: 8, state: { groupMode: "project" } }),
+    );
+  });
+}
+
 interface ContextMenuAnchor {
   x: number;
   y: number;
