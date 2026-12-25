@@ -203,11 +203,13 @@ describe("ApprovalGateActions inside a narrow row", () => {
     });
   }
 
-  it("keeps short options on one line, each as wide as its words", () => {
-    const buttons = layout([deny, allow], 720);
-    for (const button of buttons) {
+  it("keeps short options on one line, as wide as their words in a wide row and a narrow one", () => {
+    const wide = layout([deny, allow], 720);
+    const narrow = layout([deny, allow], 320);
+    for (const button of [...wide, ...narrow]) {
       expect(button).toMatchObject({ insideRow: true, iconKeepsItsSize: true, lines: 1 });
-      expect(button.width).toBeLessThan(button.rowWidth / 4);
     }
+    for (const button of wide) expect(button.width).toBeLessThan(button.rowWidth / 4);
+    expect(narrow.map((button) => button.width)).toEqual(wide.map((button) => button.width));
   });
 });
