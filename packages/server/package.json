@@ -1,6 +1,6 @@
 {
   "name": "@alp/server",
-  "version": "0.23.0",
+  "version": "0.23.1-beta.1",
   "description": "Alp backend server",
   "license": "Apache-2.0",
   "repository": {
@@ -129,11 +129,11 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "0.17.1",
-    "@alp/client": "0.23.0",
-    "@alp/highlight": "0.23.0",
-    "@alp/plugin": "0.23.0",
-    "@alp/protocol": "0.23.0",
-    "@alp/relay": "0.23.0",
+    "@alp/client": "0.23.1-beta.1",
+    "@alp/highlight": "0.23.1-beta.1",
+    "@alp/plugin": "0.23.1-beta.1",
+    "@alp/protocol": "0.23.1-beta.1",
+    "@alp/relay": "0.23.1-beta.1",
     "@anthropic-ai/claude-agent-sdk": "0.3.354",
     "@anthropic-ai/sdk": "0.104.2",
     "@isaacs/ttlcache": "2.1.4",

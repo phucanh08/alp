@@ -1,6 +1,6 @@
 {
   "name": "@alp/protocol",
-  "version": "0.23.0",
+  "version": "0.23.1-beta.1",
   "description": "Alp shared protocol schemas and wire types",
   "license": "Apache-2.0",
   "repository": {
