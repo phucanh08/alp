@@ -12,7 +12,7 @@ import {
   ownerRequest,
   readOwnerEndpointFromHome,
 } from "../../../../server/src/server/test-utils/owner-request";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -42,7 +42,55 @@ export interface IsolatedHostDaemonOptions {
   };
   alpHome?: string;
   preserveHome?: boolean;
+  /** A version of upstream Paseo's `@getpaseo/server` from npm; Alp's own packages are not published. */
   publishedVersion?: string;
+}
+
+// Published fixtures are upstream Paseo builds, which read PASEO_* instead of ALP_*
+// (docs/fork-identity.md). Mirror every ALP_* variable so both builds get the same settings.
+function withPaseoEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const mirrored: NodeJS.ProcessEnv = { ...env };
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith("ALP_")) mirrored[`PASEO_${key.slice("ALP_".length)}`] = value;
+  }
+  return mirrored;
+}
+
+/** Sends `signal` and reports whether the process was there to receive it. */
+function signalProcess(pid: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    process.kill(pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isProcessAlive(pid: number): boolean {
+  return signalProcess(pid, 0);
+}
+
+// Alp's CLI cannot stop a published Paseo daemon: Paseo's terminal worker records name
+// `paseoVersion` where Alp's name `alpVersion`, so `alp daemon stop` refuses them as unreadable.
+// Stop the supervisor, then the detached terminal workers its records name. The records were
+// written by this fixture moments ago, so their pids are still the workers'.
+async function stopPublishedDaemon(child: ChildProcess | null, home: string): Promise<void> {
+  await killProcessTree(child);
+  const recordDir = path.join(home, "terminal-worker");
+  const names = existsSync(recordDir) ? await readdir(recordDir) : [];
+  const pids: number[] = [];
+  for (const name of names) {
+    if (!/^\d+\.json$/.test(name)) continue;
+    const record: unknown = JSON.parse(await readFile(path.join(recordDir, name), "utf8"));
+    const pid = (record as { pid?: unknown }).pid;
+    if (typeof pid === "number" && isProcessAlive(pid)) pids.push(pid);
+  }
+  for (const pid of pids) signalProcess(pid, "SIGTERM");
+  const deadline = Date.now() + 5_000;
+  while (pids.some(isProcessAlive) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  for (const pid of pids) signalProcess(pid, "SIGKILL");
 }
 
 async function getAvailablePort(): Promise<number> {
@@ -190,7 +238,7 @@ export async function startIsolatedHostDaemon(
           "--no-audit",
           "--no-fund",
           "--no-package-lock",
-          `@alp/server@${options.publishedVersion}`,
+          `@getpaseo/server@${options.publishedVersion}`,
         ],
         { cwd: publishedPackageRoot, stdio: "ignore" },
       );
@@ -216,10 +264,14 @@ export async function startIsolatedHostDaemon(
     );
   }
   const serverDir = publishedPackageRoot
-    ? path.join(publishedPackageRoot, "node_modules", "@alp", "server")
+    ? path.join(publishedPackageRoot, "node_modules", "@getpaseo", "server")
     : path.resolve(__dirname, "../../../../server");
   let child: ChildProcess | null = null;
   const stopDaemon = async (): Promise<void> => {
+    if (publishedPackageRoot) {
+      await stopPublishedDaemon(child, alpHome);
+      return;
+    }
     // The CLI owns graceful shutdown, forced cleanup and detached terminal
     // reaping. Keep its ESM graph out of Playwright's transforming loader.
     await execFileAsync(
@@ -237,21 +289,22 @@ export async function startIsolatedHostDaemon(
     await killProcessTree(child);
   };
   const spawnDaemon = async (): Promise<ChildProcess> => {
+    const env: NodeJS.ProcessEnv = {
+      ...withDisabledE2ESpeechEnv(process.env),
+      ...options.environment,
+      ALP_HOME: alpHome,
+      ALP_SERVER_ID: serverId,
+      ALP_LISTEN: `127.0.0.1:${port}`,
+      ALP_CORS_ORIGINS: options.environment?.ALP_CORS_ORIGINS
+        ? `http://localhost:${metroPort},${options.environment.ALP_CORS_ORIGINS}`
+        : `http://localhost:${metroPort}`,
+      ALP_RELAY_ENABLED: options.mutableRelay ? undefined : "0",
+      ALP_NODE_ENV: "development",
+      NODE_ENV: "development",
+    };
     const spawnOptions: SpawnOptions = {
       cwd: serverDir,
-      env: {
-        ...withDisabledE2ESpeechEnv(process.env),
-        ...options.environment,
-        ALP_HOME: alpHome,
-        ALP_SERVER_ID: serverId,
-        ALP_LISTEN: `127.0.0.1:${port}`,
-        ALP_CORS_ORIGINS: options.environment?.ALP_CORS_ORIGINS
-          ? `http://localhost:${metroPort},${options.environment.ALP_CORS_ORIGINS}`
-          : `http://localhost:${metroPort}`,
-        ALP_RELAY_ENABLED: options.mutableRelay ? undefined : "0",
-        ALP_NODE_ENV: "development",
-        NODE_ENV: "development",
-      },
+      env: publishedPackageRoot ? withPaseoEnvironment(env) : env,
       stdio: ["ignore", "ignore", "pipe"],
       detached: false,
     };
