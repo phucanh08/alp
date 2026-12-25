@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.23.1-beta.1 - 2026-12-25
+
+- **Live Claude model list:** The Claude model list, effort levels and Fast mode now come from your installed Claude Code, so new models appear without an Alp update. ([#481](https://github.com/phucanh08/alp/pull/481))
+- **Fast on supported models:** The Fast toggle shows on Fable 5.2, Opus 5.5, Opus 5 and Opus 4.8, the models Claude Code offers Fast mode on. ([#481](https://github.com/phucanh08/alp/pull/481))
+- **Paseo 0.22.4 updates:** Alp now includes Paseo 0.22.3 and 0.22.4, with fixes for Git, voice, the desktop browser and conversation rewind. ([#480](https://github.com/phucanh08/alp/pull/480))
+
+### Improved
+
+- The Fast toggle's tooltip now says Fast: On or Fast: Off and what Fast does ([#482](https://github.com/phucanh08/alp/pull/482))
+
+### Changed
+
+- Changed stored Bot permissions for a drive root or your home directory to no longer approve anything; they stay listed so you can revoke them ([#482](https://github.com/phucanh08/alp/pull/482))
+- Changed Haiku 5.5 to no longer offer thinking Off, which Claude Code does not report for it ([#481](https://github.com/phucanh08/alp/pull/481))
+
+### Plugins
+
+- Fixed service port scripts skipping plugins' `command.run.before` hook ([#14382](https://github.com/getpaseo/paseo/pull/14382) by [@mygrexit](https://github.com/mygrexit))
+
+### Fixed
+
+- Fixed the Fast toggle showing on Opus 5.6, Opus 4.7 and Opus 4.6, which Claude Code does not offer Fast mode on ([#481](https://github.com/phucanh08/alp/pull/481))
+- Fixed Alp creating an `~/alp-bot` project on first launch ([#482](https://github.com/phucanh08/alp/pull/482))
+- Fixed a Bot's folder showing up in project lists and Command Center ([#482](https://github.com/phucanh08/alp/pull/482))
+- Fixed opening a Bot's chat showing "Loading file..." ([#482](https://github.com/phucanh08/alp/pull/482))
+- Fixed Bots added, edited or removed on another device or from the CLI not showing in an open app ([#482](https://github.com/phucanh08/alp/pull/482))
+- Fixed long permission options running past the approval card's edge, where they could not be read ([#482](https://github.com/phucanh08/alp/pull/482))
+- Fixed the Schedules screen showing English text when Alp uses another language ([#483](https://github.com/phucanh08/alp/pull/483))
+- Fixed desktop browser pages failing when the network changes while they load ([#482](https://github.com/phucanh08/alp/pull/482))
+- Fixed the web and desktop page title showing Paseo ([#482](https://github.com/phucanh08/alp/pull/482))
+- Fixed wide dialogs on desktop sliding up from the bottom instead of fading in ([#13995](https://github.com/getpaseo/paseo/pull/13995))
+- Fixed sidebar rows keeping their height when increasing Interface size ([#12957](https://github.com/getpaseo/paseo/pull/12957) by [@jasonhnd](https://github.com/jasonhnd))
+- Fixed dragging a tab over an HTML preview not splitting the pane ([#14187](https://github.com/getpaseo/paseo/pull/14187) by [@haehoonseo](https://github.com/haehoonseo))
+- Fixed inline code after CJK punctuation overflowing the chat on desktop and web ([#14489](https://github.com/getpaseo/paseo/pull/14489))
+- Fixed pressing Enter in the desktop browser address bar dropping the typed URL ([#14204](https://github.com/getpaseo/paseo/pull/14204))
+- Fixed **Copy path** and **Copy relative path** trimming spaces from file names ([#14399](https://github.com/getpaseo/paseo/pull/14399) by [@vh53](https://github.com/vh53))
+- Fixed the voice thinking tone looping after voice mode stops ([#13975](https://github.com/getpaseo/paseo/pull/13975))
+- Fixed audible pauses between sentences in voice mode replies ([#14374](https://github.com/getpaseo/paseo/pull/14374) by [@bg172](https://github.com/bg172))
+- Fixed gateway-prefixed Claude models missing the `xhigh` effort ([#12941](https://github.com/getpaseo/paseo/pull/12941) by [@puchkoff](https://github.com/puchkoff))
+- Fixed custom Claude models with a new minor version switching back to the major model's label after a turn ([#14380](https://github.com/getpaseo/paseo/pull/14380))
+- Fixed the composer keeping the previous mode after an OpenCode command switches modes ([#14396](https://github.com/getpaseo/paseo/pull/14396) by [@axsuul](https://github.com/axsuul))
+- Fixed OpenCode usage reports taking token totals from a newer session refresh ([#13726](https://github.com/getpaseo/paseo/pull/13726) by [@chanhopk](https://github.com/chanhopk))
+- Fixed Muse turns failing when a reply contains Unicode line separators ([#8626](https://github.com/getpaseo/paseo/pull/8626) by [@kbitz](https://github.com/kbitz), [@pernakor](https://github.com/pernakor))
+- Fixed Mistral Vibe accounts signed in with OIDC missing from Usage ([#14349](https://github.com/getpaseo/paseo/pull/14349))
+- Fixed Copilot Free usage leaving out chat credits and inline completions ([#14094](https://github.com/getpaseo/paseo/pull/14094))
+- Fixed background subagents staying running after a conversation rewind ([#14312](https://github.com/getpaseo/paseo/pull/14312))
+- Fixed rewinding a conversation hiding queued messages sent together and their reply ([#14461](https://github.com/getpaseo/paseo/pull/14461) by [@NightMachinery](https://github.com/NightMachinery))
+- Fixed queued messages from another agent showing its title from before a rename ([#14363](https://github.com/getpaseo/paseo/pull/14363))
+- Fixed change requests from unverified branches, such as pull refs on Gitea, Forgejo or Codeberg, running workspace setup automatically ([#14503](https://github.com/getpaseo/paseo/pull/14503))
+- Fixed diffs running a repository's `textconv` drivers ([#14450](https://github.com/getpaseo/paseo/pull/14450))
+- Fixed merging a branch into base merging a tag with the same name instead ([#13989](https://github.com/getpaseo/paseo/pull/13989) by [@KiritoXDone](https://github.com/KiritoXDone))
+- Fixed pushing or creating a pull request failing when a tag has the branch's name ([#13983](https://github.com/getpaseo/paseo/pull/13983) by [@KiritoXDone](https://github.com/KiritoXDone))
+- Fixed branch updates and commit history using a tag that has the branch's name ([#14098](https://github.com/getpaseo/paseo/pull/14098) by [@KiritoXDone](https://github.com/KiritoXDone))
+- Fixed Commit History showing wrong file paths in a nested workspace with `diff.relative` set ([#13981](https://github.com/getpaseo/paseo/pull/13981) by [@KiritoXDone](https://github.com/KiritoXDone))
+- Fixed the branch switcher rejecting valid branch names such as `fix/#123-login` ([#14413](https://github.com/getpaseo/paseo/pull/14413) by [@puchkoff](https://github.com/puchkoff))
+- Fixed merge request status failing on older GitLab responses ([#6501](https://github.com/getpaseo/paseo/pull/6501))
+- Fixed `alp.json` saved with a byte order mark being rejected ([#14412](https://github.com/getpaseo/paseo/pull/14412) by [@puchkoff](https://github.com/puchkoff))
+- Fixed `alp.json` changes being ignored when the workspace folder was created after Alp started watching it ([#14047](https://github.com/getpaseo/paseo/pull/14047))
+- Fixed Windows hosts always showing the Server icon ([#14305](https://github.com/getpaseo/paseo/pull/14305) by [@matchy233](https://github.com/matchy233))
+- Fixed agents hanging when creating an agent or workspace on another host whose connection drops ([#14332](https://github.com/getpaseo/paseo/pull/14332))
+- Fixed `create_schedule` and `update_schedule` resolving a relative folder from the daemon instead of the calling agent ([#14411](https://github.com/getpaseo/paseo/pull/14411) by [@puchkoff](https://github.com/puchkoff))
+- Fixed `alp schedule` and `alp terminal` not resolving a relative `--cwd` from your current folder ([#13987](https://github.com/getpaseo/paseo/pull/13987), [#14096](https://github.com/getpaseo/paseo/pull/14096) by [@KiritoXDone](https://github.com/KiritoXDone))
+- Fixed `alp stop` and `alp delete` accepting conflicting targets ([#14102](https://github.com/getpaseo/paseo/pull/14102) by [@KiritoXDone](https://github.com/KiritoXDone))
+
 ## 0.23.0 - 2026-12-24
 
 - **Several Bots:** Create a Bot for each kind of work, each with its own chat, memory and task list. ([#477](https://github.com/phucanh08/alp/pull/477))
