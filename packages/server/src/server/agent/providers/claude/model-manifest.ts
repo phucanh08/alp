@@ -185,6 +185,7 @@ export const CLAUDE_MODEL_MANIFEST = [
     effortLevels: CLAUDE_EFFORT_LEVELS.xhigh,
     supportsThinkingDisabled: true,
   },
+  // Claude Code 2.1.354 reports Fast mode on Opus 4.8 and newer Opus releases, not on 4.7 or 4.6.
   {
     id: "claude-opus-4-7[1m]",
     legacy: true,
@@ -193,7 +194,6 @@ export const CLAUDE_MODEL_MANIFEST = [
     contextWindowMaxTokens: 1_000_000,
     effortLevels: CLAUDE_EFFORT_LEVELS.xhigh,
     supportsThinkingDisabled: true,
-    supportsFastMode: true,
   },
   {
     id: "claude-opus-4-7",
@@ -203,7 +203,6 @@ export const CLAUDE_MODEL_MANIFEST = [
     contextWindowMaxTokens: 200_000,
     effortLevels: CLAUDE_EFFORT_LEVELS.xhigh,
     supportsThinkingDisabled: true,
-    supportsFastMode: true,
   },
   {
     id: "claude-opus-4-6[1m]",
@@ -213,7 +212,6 @@ export const CLAUDE_MODEL_MANIFEST = [
     contextWindowMaxTokens: 1_000_000,
     effortLevels: CLAUDE_EFFORT_LEVELS.standard,
     supportsThinkingDisabled: true,
-    supportsFastMode: true,
   },
   {
     id: "claude-opus-4-6",
@@ -223,7 +221,6 @@ export const CLAUDE_MODEL_MANIFEST = [
     contextWindowMaxTokens: 200_000,
     effortLevels: CLAUDE_EFFORT_LEVELS.standard,
     supportsThinkingDisabled: true,
-    supportsFastMode: true,
   },
   {
     id: "claude-sonnet-4-6[1m]",
