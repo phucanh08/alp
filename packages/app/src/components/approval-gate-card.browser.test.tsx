@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { within } from "@testing-library/dom";
 import type { AgentPermissionAction } from "@alp/protocol/agent-types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { controlIconSize } from "@/components/ui/control-geometry";
 import { ApprovalGateActions, ApprovalGateCard } from "./approval-gate-card";
 
 // App sources compile against the classic JSX runtime, which expects React on the global.
@@ -108,5 +109,105 @@ describe("ApprovalGateActions", () => {
     act(() => view.getByTestId("permission-request-deny").click());
 
     expect(onAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("ApprovalGateActions inside a narrow row", () => {
+  const LONG =
+    "Use built-in relative date (recommended) - Delete WidgetUpdateAgeFormatStyle and its tests; the footer uses Text(date, style: .relative). Smallest change, proven to archive.";
+  const SECOND_LONG =
+    "Keep the custom style - Restore the missing strings and add one timeline entry per minute for the next 15 min. No custom type in the archive, wording preserved.";
+  // A path or command has no space to break at.
+  const UNBROKEN =
+    "/Users/someone/projects/alp/packages/server/node_modules/.bin/some-very-long-command-name-without-any-space";
+
+  const ROW_WIDTHS = [720, 320] as const;
+  const rowStyles = new Map(ROW_WIDTHS.map((width) => [width, { width }]));
+
+  function option(id: string, label: string): AgentPermissionAction {
+    return { id, label, behavior: "allow", variant: "secondary" };
+  }
+
+  /** Mounts the actions in a row of `width` px and reads where each button and its parts sit. */
+  function layout(actions: AgentPermissionAction[], width: (typeof ROW_WIDTHS)[number]) {
+    const view = mount(
+      <div style={rowStyles.get(width)}>
+        <ApprovalGateActions
+          actions={actions}
+          respondingActionId={null}
+          isResponding={false}
+          onAction={vi.fn()}
+        />
+      </div>,
+    );
+    const row = view.getByTestId("permission-request-question").getBoundingClientRect();
+    return view.getAllByRole("button").map((button) => {
+      const box = button.getBoundingClientRect();
+      // The icon's slot: tests draw icons as named spans, so measure the box the button gives it.
+      const icon = button.firstElementChild?.getBoundingClientRect();
+      if (!icon) throw new Error("An action has no icon");
+      const label = Array.from(button.querySelectorAll("div")).find(
+        (element) => element.childElementCount === 0 && element.textContent,
+      );
+      if (!label) throw new Error("An action has no label");
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const lines = new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top)));
+      return {
+        name: button.textContent,
+        insideRow: box.left >= row.left - 0.5 && box.right <= row.right + 0.5,
+        labelInsideButton:
+          label.getBoundingClientRect().right <= box.right + 0.5 &&
+          label.scrollWidth <= label.clientWidth + 1,
+        iconKeepsItsSize: icon.width === controlIconSize.md && icon.height === controlIconSize.md,
+        lines: lines.size,
+        width: box.width,
+        rowWidth: row.width,
+      };
+    });
+  }
+
+  for (const width of ROW_WIDTHS) {
+    it(`wraps a long option inside the row at ${width}px, with its icon at full size`, () => {
+      const [long, cancel] = layout([option("long", LONG), deny], width);
+      expect(long).toMatchObject({
+        insideRow: true,
+        labelInsideButton: true,
+        iconKeepsItsSize: true,
+      });
+      expect(long!.lines).toBeGreaterThan(1);
+      expect(cancel).toMatchObject({ insideRow: true, iconKeepsItsSize: true, lines: 1 });
+    });
+
+    it(`fits several long options at once at ${width}px`, () => {
+      const buttons = layout([option("long", LONG), option("second", SECOND_LONG), deny], width);
+      for (const button of buttons) {
+        expect(button).toMatchObject({
+          insideRow: true,
+          labelInsideButton: true,
+          iconKeepsItsSize: true,
+        });
+      }
+      expect(buttons[0]!.lines).toBeGreaterThan(1);
+      expect(buttons[1]!.lines).toBeGreaterThan(1);
+    });
+
+    it(`breaks a path with no space inside the row at ${width}px`, () => {
+      const [path] = layout([option("path", UNBROKEN), deny], width);
+      expect(path).toMatchObject({
+        insideRow: true,
+        labelInsideButton: true,
+        iconKeepsItsSize: true,
+      });
+      expect(path!.lines).toBeGreaterThan(1);
+    });
+  }
+
+  it("keeps short options on one line, each as wide as its words", () => {
+    const buttons = layout([deny, allow], 720);
+    for (const button of buttons) {
+      expect(button).toMatchObject({ insideRow: true, iconKeepsItsSize: true, lines: 1 });
+      expect(button.width).toBeLessThan(button.rowWidth / 4);
+    }
   });
 });

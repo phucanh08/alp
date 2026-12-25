@@ -5,6 +5,7 @@ import X from "lucide-react-native/icons/x";
 import { StyleSheet } from "react-native-unistyles";
 import type { AgentPermissionAction } from "@alp/protocol/agent-types";
 import { Button } from "@/components/ui/button";
+import { isWeb } from "@/constants/platform";
 
 // Layout follows the TavrixUI "approval-gates" design read through the alp-design MCP
 // (scripts/design-mcp): a status pill in words, what happens as the headline, why in one line,
@@ -38,6 +39,8 @@ function ApprovalGateActionButton({
       loading={isRespondingAction}
       disabled={isResponding}
       onPress={handlePress}
+      style={styles.action}
+      textStyle={styles.actionLabel}
     >
       {action.label}
     </Button>
@@ -158,6 +161,17 @@ const styles = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.border,
     overflow: "hidden",
+  },
+  // Providers can forward a multiple-choice question as actions that read "label - description".
+  // Capped at the row width, a long label wraps inside its button instead of running past the
+  // card; the icon's slot does not shrink, so it keeps its size beside the wrapped label.
+  action: {
+    maxWidth: "100%",
+  },
+  actionLabel: {
+    flexShrink: 1,
+    // A path or a command has no space to break at.
+    ...(isWeb ? { overflowWrap: "anywhere" as const } : null),
   },
   actions: {
     flexDirection: "row",
