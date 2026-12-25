@@ -19,8 +19,10 @@ import {
 // The bug report form with the running version filled in. Signed out, GitHub wraps it in a
 // login redirect that keeps the query, URL-encoded.
 const GITHUB_ISSUE_DESTINATION =
-  /^https:\/\/github\.com\/(?:getpaseo\/paseo\/issues\/new\?template=bug-report\.yml&alp-version=\d+\.\d+\.\d+|login\?return_to=https%3A%2F%2Fgithub\.com%2Fgetalp%2Falp%2Fissues%2Fnew%3Ftemplate%3Dbug-report\.yml%26alp-version%3D\d+\.\d+\.\d+)/;
-const CHANGELOG_DESTINATION = /^https:\/\/alp\.sh\/changelog(?:[/?#]|$)/;
+  /^https:\/\/github\.com\/(?:phucanh08\/alp\/issues\/new\?template=bug-report\.yml&alp-version=\d+\.\d+\.\d+|login\?return_to=https%3A%2F%2Fgithub\.com%2Fphucanh08%2Falp%2Fissues%2Fnew%3Ftemplate%3Dbug-report\.yml%26alp-version%3D\d+\.\d+\.\d+)/;
+// Alp has no website; What's new links the changelog in the Alp repository.
+const CHANGELOG_DESTINATION =
+  /^https:\/\/github\.com\/phucanh08\/alp\/blob\/main\/CHANGELOG\.md(?:[?#]|$)/;
 // The name and the version are separate cells of a key/value row, so they meet with no space
 // between them in the row's text content.
 const APP_VERSION = /^Alp\s*v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -227,7 +229,7 @@ async function expectFingerSizedFloatingControls(page: Page): Promise<void> {
       return { name: element.getAttribute("aria-label"), x, width, height };
     }),
   );
-  expect(boxes.map((box) => box.name)).toEqual(["Search", "Settings", "More", "New workspace"]);
+  expect(boxes.map((box) => box.name)).toEqual(["Search", "Settings", "More", "New"]);
   const capsule = boxes.slice(0, 3);
   const newWorkspace = boxes[3]!;
   // Layout can report a 40pt/44pt box as 39.99999/43.99999, so compare at a hundredth of a point.
