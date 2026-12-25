@@ -19,7 +19,7 @@ describe("schedule templates", () => {
   it("build a form draft in the given timezone", () => {
     const [template] = SCHEDULE_TEMPLATES;
     expect(scheduleTemplateDraft(template, "Asia/Ho_Chi_Minh")).toEqual({
-      name: template.name,
+      name: "Daily standup",
       prompt: template.prompt,
       cadence: { type: "cron", expression: template.expression, timezone: "Asia/Ho_Chi_Minh" },
     });

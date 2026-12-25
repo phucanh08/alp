@@ -5,18 +5,18 @@ import { resolveScheduleTitle } from "@/utils/schedule-format";
 export type ScheduleStatusFilter = "all" | "active" | "paused" | "ended";
 export type ScheduleSort = "next-run" | "created" | "name";
 
-export const SCHEDULE_STATUS_FILTER_OPTIONS: { value: ScheduleStatusFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "paused", label: "Paused" },
-  { value: "ended", label: "Ended" },
-];
+export const SCHEDULE_STATUS_FILTER_OPTIONS = [
+  { value: "all", labelKey: "schedules.all" },
+  { value: "active", labelKey: "schedules.active" },
+  { value: "paused", labelKey: "schedules.paused" },
+  { value: "ended", labelKey: "schedules.ended" },
+] as const satisfies readonly { value: ScheduleStatusFilter; labelKey: string }[];
 
-export const SCHEDULE_SORT_OPTIONS: { value: ScheduleSort; label: string }[] = [
-  { value: "next-run", label: "Next run" },
-  { value: "created", label: "Recently created" },
-  { value: "name", label: "Name" },
-];
+export const SCHEDULE_SORT_OPTIONS = [
+  { value: "next-run", labelKey: "schedules.sortNextRun" },
+  { value: "created", labelKey: "schedules.sortCreated" },
+  { value: "name", labelKey: "schedules.name" },
+] as const satisfies readonly { value: ScheduleSort; labelKey: string }[];
 
 export interface ScheduleListRow {
   schedule: ScheduleSummary & { serverId: string };

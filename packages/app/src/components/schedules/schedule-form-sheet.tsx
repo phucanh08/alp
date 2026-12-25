@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { i18n } from "@/i18n/i18next";
 import equal from "fast-deep-equal";
 import {
   useCallback,
@@ -82,7 +83,7 @@ function requireCronCadence(
   cadence: Extract<ScheduleCadence, { type: "cron" }> | undefined,
 ): Extract<ScheduleCadence, { type: "cron" }> {
   if (!cadence) {
-    throw new Error("Choose a cron cadence before creating this schedule");
+    throw new Error(i18n.t("schedules.chooseCadence"));
   }
   return cadence;
 }
@@ -584,6 +585,7 @@ function ScheduleFormFields({
  * open so their typed values survive toggling.
  */
 function AdvancedSettings({ children }: { children: ReactNode }): ReactElement {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((current) => !current), []);
   const accessibilityState = useMemo(() => ({ expanded: open }), [open]);
@@ -597,7 +599,7 @@ function AdvancedSettings({ children }: { children: ReactNode }): ReactElement {
         accessibilityState={accessibilityState}
         testID="schedule-advanced-toggle"
       >
-        Advanced settings
+        {t("schedules.advancedSettings")}
       </Button>
       {open ? <View style={styles.advancedBody}>{children}</View> : null}
     </View>

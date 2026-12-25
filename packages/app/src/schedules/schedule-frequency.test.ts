@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "@/i18n/i18next";
 import {
   changeFrequencyKind,
   describeCadenceFrequency,
   describeFrequency,
-  formatTime12,
+  formatScheduleTime,
   formatTime24,
   frequencyToCron,
   parseFrequency,
@@ -102,6 +103,47 @@ describe("describeFrequency", () => {
   });
 });
 
+describe("describeFrequency in the app language", () => {
+  async function inLanguage(language: string, run: () => void): Promise<void> {
+    const previous = i18n.language;
+    try {
+      await i18n.changeLanguage(language);
+      run();
+    } finally {
+      await i18n.changeLanguage(previous);
+    }
+  }
+
+  it("reads in Vietnamese with a 24-hour clock", async () => {
+    await inLanguage("vi", () => {
+      expect(describeFrequency({ kind: "hourly", minute: 0 })).toBe("Mỗi giờ");
+      expect(describeFrequency({ kind: "hourly", minute: 17 })).toBe("Mỗi giờ vào phút 17");
+      expect(describeFrequency({ kind: "daily", hour: 9, minute: 0 })).toBe("Hằng ngày lúc 9:00");
+      expect(describeFrequency({ kind: "weekdays", hour: 8, minute: 0 })).toBe(
+        "Từ thứ Hai đến thứ Sáu lúc 8:00",
+      );
+      expect(describeFrequency({ kind: "weekly", weekday: 5, hour: 16, minute: 0 })).toBe(
+        "Thứ Sáu hằng tuần lúc 16:00",
+      );
+      expect(describeFrequency({ kind: "monthly", dayOfMonth: 22, hour: 0, minute: 5 })).toBe(
+        "Ngày 22 hằng tháng lúc 0:05",
+      );
+    });
+  });
+
+  it("reads in Korean", async () => {
+    await inLanguage("ko", () => {
+      expect(describeFrequency({ kind: "weekdays", hour: 9, minute: 0 })).toBe("평일 오전 9:00");
+      expect(describeFrequency({ kind: "weekly", weekday: 5, hour: 16, minute: 0 })).toBe(
+        "매주 금요일 오후 4:00",
+      );
+      expect(describeFrequency({ kind: "monthly", dayOfMonth: 1, hour: 9, minute: 0 })).toBe(
+        "매월 1일 오전 9:00",
+      );
+    });
+  });
+});
+
 describe("time helpers", () => {
   it("formats and parses 24-hour time", () => {
     expect(formatTime24(9, 5)).toBe("09:05");
@@ -111,9 +153,9 @@ describe("time helpers", () => {
     expect(parseTime24("9:5")).toBeNull();
   });
 
-  it("formats 12-hour time", () => {
-    expect(formatTime12(0, 0)).toBe("12:00 AM");
-    expect(formatTime12(12, 30)).toBe("12:30 PM");
-    expect(formatTime12(23, 59)).toBe("11:59 PM");
+  it("formats the time of day the way English reads it", () => {
+    expect(formatScheduleTime(0, 0)).toBe("12:00 AM");
+    expect(formatScheduleTime(12, 30)).toBe("12:30 PM");
+    expect(formatScheduleTime(23, 59)).toBe("11:59 PM");
   });
 });

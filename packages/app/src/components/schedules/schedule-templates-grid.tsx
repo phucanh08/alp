@@ -6,6 +6,7 @@ import Package from "lucide-react-native/icons/package";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
 import Sunrise from "lucide-react-native/icons/sunrise";
 import { useCallback, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
@@ -13,6 +14,8 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { describeFrequency, parseFrequency } from "@/schedules/schedule-frequency";
 import {
   SCHEDULE_TEMPLATES,
+  scheduleTemplateDescription,
+  scheduleTemplateName,
   type ScheduleTemplate,
   type ScheduleTemplateIcon,
 } from "@/schedules/schedule-templates";
@@ -60,7 +63,9 @@ function TemplateCard({
   template: ScheduleTemplate;
   onPick: (template: ScheduleTemplate) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const Icon = TEMPLATE_ICONS[template.icon];
+  const name = scheduleTemplateName(template);
   const handlePress = useCallback(() => onPick(template), [onPick, template]);
   const repeats = describeFrequency(parseFrequency(template.expression)) ?? template.expression;
   return (
@@ -69,7 +74,7 @@ function TemplateCard({
       style={styles.card}
       highlightStyle={styles.cardPressed}
       accessibilityRole="button"
-      accessibilityLabel={`Use template ${template.name}`}
+      accessibilityLabel={t("schedules.useTemplate", { name })}
       testID={`schedule-template-${template.id}`}
     >
       <View style={styles.iconBox}>
@@ -77,10 +82,10 @@ function TemplateCard({
       </View>
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={1}>
-          {template.name}
+          {name}
         </Text>
         <Text style={styles.description} numberOfLines={2}>
-          {template.description}
+          {scheduleTemplateDescription(template)}
         </Text>
         <View style={styles.repeats}>
           <ThemedClock size={12} uniProps={mutedColorMapping} />

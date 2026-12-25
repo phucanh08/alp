@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import type { ScheduleFormDraft } from "@/schedules/schedule-form-model";
 
 export type ScheduleTemplateIcon =
@@ -8,10 +9,18 @@ export type ScheduleTemplateIcon =
   | "dependencies"
   | "security";
 
+export type ScheduleTemplateKey =
+  | "dailyStandup"
+  | "reviewPullRequests"
+  | "testHealth"
+  | "weeklyChangelog"
+  | "dependencyUpdates"
+  | "securityReview";
+
 export interface ScheduleTemplate {
   id: string;
-  name: string;
-  description: string;
+  /** Names the template's `schedules.templateList` entry: its name and description. */
+  key: ScheduleTemplateKey;
   icon: ScheduleTemplateIcon;
   prompt: string;
   expression: string;
@@ -21,12 +30,15 @@ export interface ScheduleTemplate {
  * Starting points shown under the Templates tab and below an empty schedule
  * list. Picking one opens the New schedule form prefilled; the user still picks
  * the project and model.
+ *
+ * The name and description are UI copy and follow the app language. The prompt
+ * is agent input, which docs/i18n.md leaves untranslated, so it stays in
+ * English; the user can rewrite it in the form before saving.
  */
 export const SCHEDULE_TEMPLATES: readonly ScheduleTemplate[] = [
   {
     id: "daily-standup",
-    name: "Daily standup",
-    description: "What changed since yesterday, what is open, and what is blocked.",
+    key: "dailyStandup",
     icon: "standup",
     expression: "0 9 * * 1-5",
     prompt:
@@ -34,8 +46,7 @@ export const SCHEDULE_TEMPLATES: readonly ScheduleTemplate[] = [
   },
   {
     id: "review-pull-requests",
-    name: "Review pull requests",
-    description: "Read open pull requests and flag anything risky.",
+    key: "reviewPullRequests",
     icon: "pull-request",
     expression: "0 10 * * 1-5",
     prompt:
@@ -43,8 +54,7 @@ export const SCHEDULE_TEMPLATES: readonly ScheduleTemplate[] = [
   },
   {
     id: "test-health",
-    name: "Test health check",
-    description: "Run the tests and report or fix what breaks.",
+    key: "testHealth",
     icon: "tests",
     expression: "0 8 * * *",
     prompt:
@@ -52,8 +62,7 @@ export const SCHEDULE_TEMPLATES: readonly ScheduleTemplate[] = [
   },
   {
     id: "weekly-changelog",
-    name: "Weekly changelog",
-    description: "A Friday summary of what shipped this week.",
+    key: "weeklyChangelog",
     icon: "changelog",
     expression: "0 16 * * 5",
     prompt:
@@ -61,8 +70,7 @@ export const SCHEDULE_TEMPLATES: readonly ScheduleTemplate[] = [
   },
   {
     id: "dependency-updates",
-    name: "Dependency updates",
-    description: "Find outdated or vulnerable dependencies and propose upgrades.",
+    key: "dependencyUpdates",
     icon: "dependencies",
     expression: "0 9 * * 1",
     prompt:
@@ -70,8 +78,7 @@ export const SCHEDULE_TEMPLATES: readonly ScheduleTemplate[] = [
   },
   {
     id: "security-review",
-    name: "Security review",
-    description: "A monthly pass over secrets, auth and risky code.",
+    key: "securityReview",
     icon: "security",
     expression: "0 9 1 * *",
     prompt:
@@ -79,12 +86,20 @@ export const SCHEDULE_TEMPLATES: readonly ScheduleTemplate[] = [
   },
 ];
 
+export function scheduleTemplateName(template: ScheduleTemplate): string {
+  return i18n.t(`schedules.templateList.${template.key}.name`);
+}
+
+export function scheduleTemplateDescription(template: ScheduleTemplate): string {
+  return i18n.t(`schedules.templateList.${template.key}.description`);
+}
+
 export function scheduleTemplateDraft(
   template: ScheduleTemplate,
   timezone: string,
 ): ScheduleFormDraft {
   return {
-    name: template.name,
+    name: scheduleTemplateName(template),
     prompt: template.prompt,
     cadence: { type: "cron", expression: template.expression, timezone },
   };

@@ -161,6 +161,26 @@ describe("validateCron", () => {
   });
 });
 
+describe("schedule wording in Vietnamese", () => {
+  it("translates intervals, fallback titles, the empty cron message and the next run", async () => {
+    const previous = i18n.language;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+    try {
+      await i18n.changeLanguage("vi");
+      expect(formatCadence({ type: "every", everyMs: 2 * 60 * 60_000 })).toBe("Mỗi 2 giờ");
+      expect(resolveScheduleTitle(createSchedule({ name: " ", title: " ", prompt: " " }))).toBe(
+        "Lịch chưa đặt tên",
+      );
+      expect(validateCron("")).toBe("Hãy nhập biểu thức cron");
+      expect(formatNextRun("2026-01-01T00:00:15.000Z")).toBe("sắp tới");
+      expect(formatNextRun("2026-01-01T03:00:00.000Z")).toBe("sau 3 giờ");
+    } finally {
+      await i18n.changeLanguage(previous);
+    }
+  });
+});
+
 describe("formatNextRun", () => {
   it("formats next-run distance from the current clock", () => {
     vi.useFakeTimers();

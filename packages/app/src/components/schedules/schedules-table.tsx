@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { ScheduleRow, type ScheduleRowPending } from "@/components/schedules/schedule-row";
@@ -84,6 +85,7 @@ function SchedulesTableRow({
   onEditSchedule: (schedule: AggregatedSchedule) => void;
   onOpenSchedule: (schedule: AggregatedSchedule) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const { schedule } = row;
   const { id, serverId } = schedule;
   const mutations = useScheduleMutations({ serverId });
@@ -130,11 +132,11 @@ function SchedulesTableRow({
 
   const handleDelete = useCallback(() => {
     void (async () => {
-      const productName = scheduleProductName(schedule);
+      const isHeartbeat = scheduleProductName(schedule) === "Heartbeat";
       const confirmed = await confirmDialog({
-        title: `Delete ${productName.toLowerCase()}`,
-        message: `Delete "${resolveScheduleTitle(schedule)}"? This cannot be undone.`,
-        confirmLabel: "Delete",
+        title: t(isHeartbeat ? "schedules.deleteHeartbeat" : "schedules.deleteSchedule"),
+        message: t("schedules.deleteMessage", { title: resolveScheduleTitle(schedule) }),
+        confirmLabel: t("schedules.delete"),
         destructive: true,
       });
       if (!confirmed) {
@@ -142,7 +144,7 @@ function SchedulesTableRow({
       }
       await runAction("delete", () => mutations.deleteSchedule(id));
     })();
-  }, [runAction, mutations, id, schedule]);
+  }, [runAction, mutations, id, schedule, t]);
 
   return (
     <ScheduleRow

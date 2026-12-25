@@ -173,6 +173,122 @@ function findUntranslatedPullRequestPanelLabels(): string[] {
   });
 }
 
+const schedulesScreenSources = [
+  "screens/schedules-screen.tsx",
+  "components/schedules/cadence-editor.tsx",
+  "components/schedules/schedule-detail.tsx",
+  "components/schedules/schedule-form-sheet.tsx",
+  "components/schedules/schedule-row.tsx",
+  "components/schedules/schedule-templates-grid.tsx",
+  "components/schedules/schedules-table.tsx",
+  "schedules/schedule-frequency.ts",
+  "schedules/schedule-list-view.ts",
+  "schedules/schedule-run-format.ts",
+  "schedules/schedule-templates.ts",
+  "utils/schedule-format.ts",
+] as const;
+// English the Schedules screen showed before it was translated. Comments are skipped.
+const untranslatedSchedulesLabels = [
+  "Yours",
+  "Templates",
+  "Search schedules",
+  "Clear search",
+  "Filter schedules",
+  "Sort schedules",
+  "Sort by",
+  "All hosts",
+  "New schedule",
+  "Unable to load schedules",
+  "Try again",
+  "No schedules match.",
+  "No schedules yet.",
+  "Schedules start an agent",
+  "Set up manually",
+  "Still connecting",
+  "Could not load schedules",
+  "Recently created",
+  "Next run",
+  "Active",
+  "Paused",
+  "Expired",
+  "Finished",
+  "Target gone",
+  "Created ",
+  "Last run ",
+  "Never run",
+  "Resume schedule",
+  "Pause schedule",
+  "Run now",
+  "Resuming...",
+  "Pausing...",
+  "Starting...",
+  "Deleting...",
+  "Delete ",
+  "Edit ",
+  "Details",
+  "Repeats",
+  "Project",
+  "Agent",
+  "Model",
+  "Default model",
+  "Host",
+  "Max runs",
+  "Instructions",
+  "History",
+  "Enable schedule",
+  "More options",
+  "No runs yet.",
+  "Open run from",
+  "Use template",
+  "Daily standup",
+  "What changed since yesterday",
+  "Day of week",
+  "Day of month",
+  "No days",
+  "Time",
+  "Enter a time like",
+  "Hourly",
+  "Custom cron",
+  "Every hour",
+  "Daily at",
+  "Weekdays at",
+  "Every ",
+  "Monthly on the",
+  "Today at",
+  "Tomorrow at",
+  "Yesterday at",
+  "Running",
+  "Succeeded",
+  "Failed",
+  "Untitled ",
+  "Enter a cron expression",
+  "Choose a cron cadence",
+  "Advanced settings",
+  "soon",
+  "in ",
+] as const;
+
+function withoutComments(contents: string): string {
+  return contents
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("//"))
+    .join("\n");
+}
+
+function findUntranslatedSchedulesLabels(): string[] {
+  return schedulesScreenSources.flatMap((source) => {
+    const contents = withoutComments(readFileSync(join(appSourceRoot, source), "utf8"));
+    const matches = untranslatedSchedulesLabels.filter(
+      (text) =>
+        contents.includes(`"${text}`) ||
+        contents.includes(`\`${text}`) ||
+        new RegExp(`>\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(contents),
+    );
+    return matches.length === 0 ? [] : [`${source}: ${matches.join(", ")}`];
+  });
+}
+
 function collectSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
@@ -585,6 +701,10 @@ describe("translation resources", () => {
         en.sidebar.statusGroupAccessibility,
       );
     }
+  });
+
+  it("keeps the Schedules screen translated", () => {
+    expect(findUntranslatedSchedulesLabels()).toEqual([]);
   });
 
   it("keeps local connection fallback errors translated", () => {

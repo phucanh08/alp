@@ -69,11 +69,6 @@ type FormState =
 
 type SchedulesTab = "yours" | "templates";
 
-const TAB_OPTIONS: { value: SchedulesTab; label: string; testID: string }[] = [
-  { value: "yours", label: "Yours", testID: "schedules-tab-yours" },
-  { value: "templates", label: "Templates", testID: "schedules-tab-templates" },
-];
-
 const EMPTY_SCHEDULES: AggregatedSchedule[] = [];
 
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -131,6 +126,17 @@ function SchedulesScreenContent(): ReactElement {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [openScheduleKey, setOpenScheduleKey] = useState<string | null>(null);
+  const tabOptions = useMemo<{ value: SchedulesTab; label: string; testID: string }[]>(
+    () => [
+      { value: "yours", label: t("schedules.tabs.yours"), testID: "schedules-tab-yours" },
+      {
+        value: "templates",
+        label: t("schedules.tabs.templates"),
+        testID: "schedules-tab-templates",
+      },
+    ],
+    [t],
+  );
 
   useEffect(() => {
     if (
@@ -264,14 +270,14 @@ function SchedulesScreenContent(): ReactElement {
         <SegmentedControl
           value={tab}
           onValueChange={setTab}
-          options={TAB_OPTIONS}
+          options={tabOptions}
           testID="schedules-tabs"
         />
         <View style={styles.toolbarActions}>
           {tab === "yours" ? (
             <>
               <ToolbarButton
-                label="Search schedules"
+                label={t("schedules.search")}
                 selected={searchOpen}
                 onPress={toggleSearch}
                 testID="schedules-search-toggle"
@@ -290,7 +296,7 @@ function SchedulesScreenContent(): ReactElement {
             </>
           ) : null}
           <Button variant="default" leftIcon={Plus} onPress={openCreate} testID="schedules-new">
-            New schedule
+            {t("schedules.new")}
           </Button>
         </View>
       </View>
@@ -299,8 +305,8 @@ function SchedulesScreenContent(): ReactElement {
           <SearchField
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search schedules"
-            clearAccessibilityLabel="Clear search"
+            placeholder={t("schedules.search")}
+            clearAccessibilityLabel={t("schedules.clearSearch")}
             clearOnEscape
             fullWidth
             testID="schedules-search"
@@ -369,36 +375,37 @@ function SchedulesFilterMenu({
   onHostChange: (serverId: string) => void;
   active: boolean;
 }): ReactElement {
+  const { t } = useTranslation();
   return (
     <DropdownMenu>
       <ToolbarButton
         kind="menu"
-        label="Filter schedules"
+        label={t("schedules.filter")}
         selected={active}
         testID="schedules-filter-trigger"
       >
         <ThemedFilter size={16} uniProps={mutedColorMapping} />
       </ToolbarButton>
       <DropdownMenuContent align="end" width={220}>
-        <DropdownMenuLabel>Status</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("schedules.status")}</DropdownMenuLabel>
         {SCHEDULE_STATUS_FILTER_OPTIONS.map((option) => (
           <ChoiceMenuItem
             key={option.value}
             value={option.value}
             selected={status === option.value}
             onChoose={onStatusChange}
-            label={option.label}
+            label={t(option.labelKey)}
             testID={`schedules-filter-${option.value}`}
           />
         ))}
         {hosts.length > 1 ? <DropdownMenuSeparator /> : null}
-        {hosts.length > 1 ? <DropdownMenuLabel>Host</DropdownMenuLabel> : null}
+        {hosts.length > 1 ? <DropdownMenuLabel>{t("schedules.host")}</DropdownMenuLabel> : null}
         {hosts.length > 1 ? (
           <ChoiceMenuItem
             value={ALL_HOSTS_OPTION_ID}
             selected={selectedHost === ALL_HOSTS_OPTION_ID}
             onChoose={onHostChange}
-            label="All hosts"
+            label={t("schedules.allHosts")}
             testID="schedules-filter-host-all"
           />
         ) : null}
@@ -426,20 +433,21 @@ function SchedulesSortMenu({
   sort: ScheduleSort;
   onSortChange: (value: ScheduleSort) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   return (
     <DropdownMenu>
-      <ToolbarButton kind="menu" label="Sort schedules" testID="schedules-sort-trigger">
+      <ToolbarButton kind="menu" label={t("schedules.sort")} testID="schedules-sort-trigger">
         <ThemedSort size={16} uniProps={mutedColorMapping} />
       </ToolbarButton>
       <DropdownMenuContent align="end" width={200}>
-        <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("schedules.sortBy")}</DropdownMenuLabel>
         {SCHEDULE_SORT_OPTIONS.map((option) => (
           <ChoiceMenuItem
             key={option.value}
             value={option.value}
             selected={sort === option.value}
             onChoose={onSortChange}
-            label={option.label}
+            label={t(option.labelKey)}
             testID={`schedules-sort-${option.value}`}
           />
         ))}
@@ -471,6 +479,7 @@ function SchedulesScreenBody({
   onEdit: (schedule: AggregatedSchedule) => void;
   onOpen: (schedule: AggregatedSchedule) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const bodyState = resolveSchedulesScreenBodyState({ loadState, showLoadError });
 
   if (bodyState.kind === "loading") {
@@ -484,9 +493,9 @@ function SchedulesScreenBody({
   if (bodyState.kind === "load-error") {
     return (
       <View style={styles.centered}>
-        <Text style={styles.message}>Unable to load schedules</Text>
+        <Text style={styles.message}>{t("schedules.loadFailed")}</Text>
         <Button variant="ghost" onPress={onRetry} testID="schedules-retry">
-          Try again
+          {t("schedules.retry")}
         </Button>
       </View>
     );
@@ -498,7 +507,9 @@ function SchedulesScreenBody({
   } else if (rows.length === 0) {
     content = (
       <View style={styles.noMatches} testID="schedules-no-matches">
-        <Text style={styles.message}>{hasQuery ? "No schedules match." : "No schedules yet."}</Text>
+        <Text style={styles.message}>
+          {hasQuery ? t("schedules.noMatches") : t("schedules.noSchedules")}
+        </Text>
       </View>
     );
   } else {
@@ -530,6 +541,7 @@ function SchedulesEmptyState({
   onCreate: () => void;
   onPickTemplate: (template: ScheduleTemplate) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   return (
     <View
@@ -538,12 +550,10 @@ function SchedulesEmptyState({
     >
       <View style={styles.emptyHero}>
         <ThemedTimer size={48} strokeWidth={1.25} uniProps={mutedColorMapping} />
-        <Text style={styles.emptyTitle}>No schedules yet.</Text>
-        <Text style={styles.emptyDescription}>
-          Schedules start an agent on a cadence, in the project you pick.
-        </Text>
+        <Text style={styles.emptyTitle}>{t("schedules.noSchedules")}</Text>
+        <Text style={styles.emptyDescription}>{t("schedules.emptyDescription")}</Text>
         <Button variant="secondary" onPress={onCreate} testID="schedules-empty-new">
-          Set up manually
+          {t("schedules.setUpManually")}
         </Button>
       </View>
       <View style={styles.divider} />
@@ -557,13 +567,14 @@ function ScheduleHostWarningsBanner({
 }: {
   warnings: ScheduleHostWarning[];
 }): ReactElement {
+  const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   return (
     <View style={isCompact ? styles.horizontalGutterCompact : styles.horizontalGutterWide}>
       <View style={styles.errorsBanner} testID="schedules-host-errors">
         {warnings.map((warning) => (
           <Text key={warning.serverId} style={styles.errorsBannerText}>
-            {`${warning.serverName}: ${warning.reason === "connecting" ? "Still connecting" : "Could not load schedules"}`}
+            {`${warning.serverName}: ${t(warning.reason === "connecting" ? "schedules.connecting" : "schedules.hostLoadFailed")}`}
           </Text>
         ))}
       </View>

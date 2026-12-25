@@ -1,4 +1,5 @@
 import type { ScheduleCadence } from "@alp/protocol/schedule/types";
+import { i18n } from "@/i18n/i18next";
 
 /**
  * The schedule form's Trigger row speaks in frequencies — Hourly, Daily,
@@ -24,24 +25,14 @@ export type ScheduleFrequency =
   | { kind: "monthly"; dayOfMonth: number; hour: number; minute: number }
   | { kind: "custom"; expression: string };
 
-export const FREQUENCY_KIND_OPTIONS: { kind: ScheduleFrequencyKind; label: string }[] = [
-  { kind: "hourly", label: "Hourly" },
-  { kind: "daily", label: "Daily" },
-  { kind: "weekdays", label: "Weekdays" },
-  { kind: "weekly", label: "Weekly" },
-  { kind: "monthly", label: "Monthly" },
-  { kind: "custom", label: "Custom cron" },
+export const FREQUENCY_KINDS: readonly ScheduleFrequencyKind[] = [
+  "hourly",
+  "daily",
+  "weekdays",
+  "weekly",
+  "monthly",
+  "custom",
 ];
-
-export const WEEKDAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
 
 const DEFAULT_HOUR = 9;
 const DEFAULT_MINUTE = 0;
@@ -152,10 +143,6 @@ export function changeFrequencyKind(
   }
 }
 
-export function frequencyKindLabel(kind: ScheduleFrequencyKind): string {
-  return FREQUENCY_KIND_OPTIONS.find((option) => option.kind === kind)?.label ?? kind;
-}
-
 function pad2(value: number): string {
   return value < 10 ? `0${value}` : String(value);
 }
@@ -179,43 +166,75 @@ export function parseTime24(text: string): { hour: number; minute: number } | nu
   return { hour, minute };
 }
 
-/** "9:00 AM", the time as the list and detail page read it. */
-export function formatTime12(hour: number, minute: number): string {
-  const suffix = hour < 12 ? "AM" : "PM";
-  const displayHour = hour % 12 === 0 ? 12 : hour % 12;
-  return `${displayHour}:${pad2(minute)} ${suffix}`;
+function appLocale(): string | undefined {
+  return i18n.resolvedLanguage ?? i18n.language;
 }
 
-export function ordinal(value: number): string {
-  const mod100 = value % 100;
-  if (mod100 >= 11 && mod100 <= 13) {
-    return `${value}th`;
-  }
-  switch (value % 10) {
-    case 1:
-      return `${value}st`;
-    case 2:
-      return `${value}nd`;
-    case 3:
-      return `${value}rd`;
-    default:
-      return `${value}th`;
-  }
+/**
+ * The time of day as the list, the templates and the detail page read it, in the app language:
+ * "9:00 AM" in English, "9:00" in Vietnamese, "오전 9:00" in Korean.
+ */
+export function formatScheduleTime(hour: number, minute: number): string {
+  return new Intl.DateTimeFormat(appLocale(), { hour: "numeric", minute: "2-digit" }).format(
+    new Date(2000, 0, 1, hour, minute),
+  );
+}
+
+/** The weekday's name in the app language, 0 for Sunday. */
+function weekdayName(weekday: number): string {
+  // 7 January 2024 was a Sunday.
+  return new Date(2024, 0, 7 + weekday).toLocaleDateString(appLocale(), { weekday: "long" });
+}
+
+const DAY_ORDINAL_KEYS = {
+  one: "schedules.dayOrdinal.one",
+  two: "schedules.dayOrdinal.two",
+  few: "schedules.dayOrdinal.few",
+  other: "schedules.dayOrdinal.other",
+} as const;
+
+/** The `schedules.dayOrdinal` key that words this day of the month in the app language. */
+export function dayOfMonthKey(
+  day: number,
+): (typeof DAY_ORDINAL_KEYS)[keyof typeof DAY_ORDINAL_KEYS] {
+  const category = new Intl.PluralRules(appLocale(), { type: "ordinal" }).select(day);
+  return category in DAY_ORDINAL_KEYS
+    ? DAY_ORDINAL_KEYS[category as keyof typeof DAY_ORDINAL_KEYS]
+    : DAY_ORDINAL_KEYS.other;
+}
+
+/** A day of the month the way the app language counts it: "22nd", "1er", "1일", "22". */
+export function formatDayOfMonth(day: number): string {
+  return i18n.t(dayOfMonthKey(day), { day });
 }
 
 /** One-line description, e.g. "Weekdays at 8:00 AM" or "Every Friday at 4:00 PM". */
 export function describeFrequency(frequency: ScheduleFrequency): string | null {
   switch (frequency.kind) {
     case "hourly":
-      return frequency.minute === 0 ? "Every hour" : `Every hour at :${pad2(frequency.minute)}`;
+      return frequency.minute === 0
+        ? i18n.t("schedules.hour")
+        : i18n.t("schedules.hourAt", { minute: pad2(frequency.minute) });
     case "daily":
-      return `Daily at ${formatTime12(frequency.hour, frequency.minute)}`;
+      return i18n.t("schedules.dayAt", {
+        day: i18n.t("schedules.daily"),
+        time: formatScheduleTime(frequency.hour, frequency.minute),
+      });
     case "weekdays":
-      return `Weekdays at ${formatTime12(frequency.hour, frequency.minute)}`;
+      return i18n.t("schedules.dayAt", {
+        day: i18n.t("schedules.weekdays"),
+        time: formatScheduleTime(frequency.hour, frequency.minute),
+      });
     case "weekly":
-      return `Every ${WEEKDAY_NAMES[frequency.weekday]} at ${formatTime12(frequency.hour, frequency.minute)}`;
+      return i18n.t("schedules.weeklyAt", {
+        day: weekdayName(frequency.weekday),
+        time: formatScheduleTime(frequency.hour, frequency.minute),
+      });
     case "monthly":
-      return `Monthly on the ${ordinal(frequency.dayOfMonth)} at ${formatTime12(frequency.hour, frequency.minute)}`;
+      return i18n.t("schedules.monthlyAt", {
+        day: formatDayOfMonth(frequency.dayOfMonth),
+        time: formatScheduleTime(frequency.hour, frequency.minute),
+      });
     case "custom":
       return null;
   }
