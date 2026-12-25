@@ -857,6 +857,16 @@ export const fr: TranslationResources = {
           openHttp: "Ouvrir en http://",
         },
       },
+      networkChanged: {
+        title: "Le réseau a changé pendant le chargement de {{host}}",
+        retried:
+          "Alp a réessayé plusieurs fois. Vérifiez votre VPN ou votre Wi-Fi, puis réessayez.",
+        description: "Vérifiez votre VPN ou votre Wi-Fi, puis réessayez.",
+        formNotResent:
+          "Cette page était un formulaire que vous avez envoyé. Alp ne l'a pas renvoyé, pour éviter un double envoi. Revenez en arrière et renvoyez-le une fois connecté.",
+        retry: "Réessayer",
+        back: "Retour",
+      },
     },
     terminal: {
       hostDisconnected: "L’hôte n’est pas connecté",

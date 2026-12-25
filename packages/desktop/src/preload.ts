@@ -161,6 +161,8 @@ contextBridge.exposeInMainWorld("alpDesktop", {
       ipcRenderer.invoke("alp:browser:allow-certificate", input),
     getCertificateStatus: (browserId: string) =>
       ipcRenderer.invoke("alp:browser:get-certificate-status", browserId),
+    getLoadFailure: (browserId: string) =>
+      ipcRenderer.invoke("alp:browser:get-load-failure", browserId),
     clearProfile: (input?: {
       slug?: string;
       legacyBrowserIds?: string[];

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   classifyBrowserLoadFailure,
+  hostOfUrl,
   isCertificateErrorCode,
   isExplainedLoadRejection,
   toPlainHttpUrl,
@@ -78,5 +79,21 @@ describe("browser page problems", () => {
     expect(isExplainedLoadRejection("ERR_CONNECTION_REFUSED (-102) loading 'https://x/'")).toBe(
       false,
     );
+  });
+
+  test("a network change mid-load is explained by the pane, not printed as a raw error", () => {
+    expect(
+      isExplainedLoadRejection(
+        "ERR_NETWORK_CHANGED (-21) loading 'https://sso.example.test/auth?SAMLRequest=secret'",
+      ),
+    ).toBe(true);
+  });
+
+  test("the explanation names the host only, never the path or query of a login URL", () => {
+    expect(hostOfUrl("https://sso.example.test/auth?SAMLRequest=secret&RelayState=more")).toBe(
+      "sso.example.test",
+    );
+    expect(hostOfUrl("http://127.0.0.1:8080/flaky")).toBe("127.0.0.1:8080");
+    expect(hostOfUrl("not a url")).toBeNull();
   });
 });

@@ -856,6 +856,15 @@ export const ar: TranslationResources = {
           openHttp: "فتح عبر http://",
         },
       },
+      networkChanged: {
+        title: "تغيّرت الشبكة أثناء تحميل {{host}}",
+        retried: "حاول Alp مرة أخرى عدة مرات. تحقّق من VPN أو Wi-Fi ثم حاول مرة أخرى.",
+        description: "تحقّق من VPN أو Wi-Fi ثم حاول مرة أخرى.",
+        formNotResent:
+          "كانت هذه الصفحة نموذجًا أرسلته. لم يُعِد Alp إرساله حتى لا يُرسل مرتين. ارجع وأرسله مرة أخرى بعد الاتصال.",
+        retry: "إعادة المحاولة",
+        back: "رجوع",
+      },
     },
     terminal: {
       hostDisconnected: "Host غير متصل",

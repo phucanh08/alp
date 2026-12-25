@@ -32,9 +32,15 @@ function describeProblem(
 }
 
 /**
- * Covers the guest while a page cannot load because of its certificate or TLS. The guest lives in
+ * Covers the guest while a page cannot load because of its certificate, TLS, or a network change. The guest lives in
  * a fixed browser surface below the overlay root, so this portals there like the annotation card.
  */
+const NETWORK_CHANGED_DESCRIPTION_KEYS = {
+  retried: "workspace.browser.networkChanged.retried",
+  "form-not-resent": "workspace.browser.networkChanged.formNotResent",
+  unknown: "workspace.browser.networkChanged.description",
+} as const;
+
 export function BrowserPageProblemPanel({
   anchor,
   problem,
@@ -42,6 +48,7 @@ export function BrowserPageProblemPanel({
   onBack,
   onContinue,
   onOpenHttp,
+  onRetry,
 }: {
   anchor: HTMLElement | null;
   problem: BrowserPageProblem;
@@ -49,6 +56,7 @@ export function BrowserPageProblemPanel({
   onBack: () => void;
   onContinue: () => void;
   onOpenHttp: () => void;
+  onRetry: () => void;
 }) {
   const { t } = useTranslation();
   const bounds = useElementBounds(anchor);
@@ -57,7 +65,26 @@ export function BrowserPageProblemPanel({
   }
 
   let content;
-  if (problem.kind === "not-tls") {
+  if (problem.kind === "network-changed") {
+    const description = t(NETWORK_CHANGED_DESCRIPTION_KEYS[problem.reason]);
+    content = (
+      <Alert
+        variant="warning"
+        title={t("workspace.browser.networkChanged.title", { host: problem.host })}
+        description={description}
+        testID="browser-page-problem-network-changed"
+      >
+        <Button variant="outline" onPress={onBack} testID="browser-network-changed-back">
+          {t("workspace.browser.networkChanged.back")}
+        </Button>
+        {problem.reason === "form-not-resent" ? null : (
+          <Button variant="outline" onPress={onRetry} testID="browser-network-changed-retry">
+            {t("workspace.browser.networkChanged.retry")}
+          </Button>
+        )}
+      </Alert>
+    );
+  } else if (problem.kind === "not-tls") {
     content = (
       <Alert
         variant="warning"

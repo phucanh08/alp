@@ -858,6 +858,15 @@ export const vi: TranslationResources = {
           openHttp: "Mở bằng http://",
         },
       },
+      networkChanged: {
+        title: "Mạng vừa thay đổi khi đang tải {{host}}",
+        retried: "Alp đã thử lại vài lần. Hãy kiểm tra VPN hoặc Wi-Fi rồi thử lại.",
+        description: "Hãy kiểm tra VPN hoặc Wi-Fi rồi thử lại.",
+        formNotResent:
+          "Trang này là một biểu mẫu bạn đã gửi. Alp không gửi lại để tránh gửi hai lần. Hãy quay lại và gửi lại khi đã có kết nối.",
+        retry: "Thử lại",
+        back: "Quay lại",
+      },
     },
     terminal: {
       hostDisconnected: "Máy chủ chưa kết nối",

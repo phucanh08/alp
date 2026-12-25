@@ -848,6 +848,15 @@ export const zhCN: TranslationResources = {
           openHttp: "用 http:// 打开",
         },
       },
+      networkChanged: {
+        title: "加载 {{host}} 时网络发生了变化",
+        retried: "Alp 已重试了几次。请检查 VPN 或 Wi-Fi，然后重试。",
+        description: "请检查 VPN 或 Wi-Fi，然后重试。",
+        formNotResent:
+          "此页面是你提交的表单。为避免重复提交，Alp 没有再次发送。连接后请返回并重新提交。",
+        retry: "重试",
+        back: "返回",
+      },
     },
     terminal: {
       hostDisconnected: "主机未连接",

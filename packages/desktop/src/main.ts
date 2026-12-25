@@ -104,6 +104,7 @@ import {
   createElectronBrowserProxyController,
 } from "./features/browser-proxy/index.js";
 import { createBrowserCertificateController } from "./features/browser-certificates/index.js";
+import { createBrowserLoadFailureTracker } from "./features/browser-load-failures/index.js";
 import { parseOpenProjectPathFromArgv } from "./open-project-routing.js";
 import {
   createDesktopWindowOwner,
@@ -250,6 +251,11 @@ const browserCertificates = createBrowserCertificateController({
   },
 });
 browserCertificates.registerIpc(ipcMain);
+// The pane asks for a failed load's method before it reloads a page by itself.
+const browserLoadFailures = createBrowserLoadFailureTracker({
+  findBrowserGuest: getAlpBrowserWebContentsForHostWindow,
+});
+browserLoadFailures.registerIpc(ipcMain);
 
 function showBrowserWebviewContextMenu(
   win: BrowserWindow,
@@ -1045,6 +1051,7 @@ async function createWindow(
     applyProxiedWebContentsPolicy(contents, browserProxy.manager);
     // Only guests that passed will-attach-webview get certificate exceptions.
     browserCertificates.enroll(contents);
+    browserLoadFailures.enroll(contents);
     prepareAlpBrowserWebContents(contents);
     contents.once("destroyed", () => {
       pendingBrowserWindowOpenRequests.delete(contents.id);

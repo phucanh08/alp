@@ -848,6 +848,15 @@ export const en = {
           openHttp: "Open with http://",
         },
       },
+      networkChanged: {
+        title: "The network changed while {{host}} was loading",
+        retried: "Alp tried again a few times. Check your VPN or Wi-Fi, then try again.",
+        description: "Check your VPN or Wi-Fi, then try again.",
+        formNotResent:
+          "This page was a form you sent. Alp didn't send it again, so nothing is submitted twice. Go back and send it again once you're connected.",
+        retry: "Try again",
+        back: "Back",
+      },
     },
     terminal: {
       hostDisconnected: "Host is not connected",
