@@ -38,6 +38,11 @@ export interface BotCopy {
   specialistIntro: (name: string, specialty: string) => string;
   /** Shown on a Bot's screen when its host does not answer with the Bot's profile. */
   botLoadFailed: string;
+  /**
+   * Toast on the first Bot after the Bot on screen was removed elsewhere; `keptText` when what the
+   * user had typed for it was moved into this box.
+   */
+  botRemoved: (name: string, keptText: boolean) => string;
   /** Settings > Sidebar > Bot when the host keeps several Bots: the list and the form. */
   manage: {
     edit: string;
@@ -157,6 +162,10 @@ const en: BotCopy = {
       ? `I'm ${name}, in charge of ${specialty}. Send me work here.`
       : `I'm ${name}. Send me work here.`,
   botLoadFailed: "I couldn't load this Bot from its host.",
+  botRemoved: (name, keptText) =>
+    keptText
+      ? `${name} was removed. What you typed for it is in this box.`
+      : `${name} was removed.`,
   manage: {
     edit: "Edit",
     addRowLabel: "Add a specialist Bot",
@@ -285,6 +294,8 @@ const vi: BotCopy = {
       ? `Em là ${name}, phụ trách ${specialty}. Anh nhắn việc ở đây.`
       : `Em là ${name}. Anh nhắn việc ở đây.`,
   botLoadFailed: "Không tải được Bot này từ máy chủ.",
+  botRemoved: (name, keptText) =>
+    keptText ? `${name} đã bị xoá. Phần anh đang gõ dở đã chuyển vào ô này.` : `${name} đã bị xoá.`,
   manage: {
     edit: "Sửa",
     addRowLabel: "Thêm Bot chuyên trách",

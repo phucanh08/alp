@@ -2943,6 +2943,8 @@ export class VoiceAssistantWebSocketServer {
         bots: true,
         // COMPAT(botTasks): added after v0.23.0-beta.1, remove gate after 2027-12-22.
         botTasks: true,
+        // COMPAT(botProfilesUpdate): added after v0.23.0, remove gate after 2027-12-25.
+        botProfilesUpdate: true,
         botProjectMemory: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,

@@ -1462,6 +1462,7 @@ export class Session {
       host: { emit: (msg) => this.emit(msg) },
       service: botProfileService,
       clientId,
+      logger: this.sessionLogger,
     });
     this.botAgentGate = botAgentGate;
     this.botTasksSession = new BotTasksSession({
@@ -2387,6 +2388,7 @@ export class Session {
       this.wantsEvent("agent.background_work.update");
     // The task list is pushed only while a source asks for it, and not before.
     this.botTasksSession.observe(this.wantsEvent("bot.tasks.update"));
+    this.botProfilesSession.observe(this.wantsEvent("bot.profiles.update"));
     if (agents && !this.unsubscribeAgentEvents) this.subscribeToAgentEvents();
     if (!agents) {
       this.unsubscribeAgentEvents?.();
@@ -4073,7 +4075,9 @@ export class Session {
         // A source that cannot own subscriptions (a legacy client) never gets the task list pushed,
         // even when it asks: it would reach an app that does not know the message.
         const events = msg.events.filter(
-          (event) => event !== "bot.tasks.update" || this.delivery.isModern(owner.source),
+          (event) =>
+            (event !== "bot.tasks.update" && event !== "bot.profiles.update") ||
+            this.delivery.isModern(owner.source),
         );
         this.eventSubscriptions.set(owner.id, {
           owner,
@@ -12332,6 +12336,7 @@ export class Session {
     this.isCleanedUp = true;
     this.unsubscribeSetupObservation();
     this.botTasksSession.dispose();
+    this.botProfilesSession.dispose();
     await this.delivery.close();
 
     if (this.unsubscribeAgentEvents) {
@@ -12475,6 +12480,7 @@ function sessionEventCategory(message: SessionOutboundMessage): SessionEventSubs
     case "agent.provider_subagents.update":
     case "agent.background_work.update":
     case "bot.tasks.update":
+    case "bot.profiles.update":
     case "terminal_attention_required":
     case "plugin.notification":
     case "activity_log":
@@ -12506,6 +12512,7 @@ function legacyWantsEvent(
     // Old apps parse outbound messages strictly and do not know this type.
     case "agent.background_work.update":
     case "bot.tasks.update":
+    case "bot.profiles.update":
     case "plugin.notification":
     // Older apps poll usage instead; this event only reaches sources that ask for it.
     case "status.usage_report_changed":

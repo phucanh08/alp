@@ -205,6 +205,7 @@ export function slugForBotName(name: string): string {
  */
 export class BotProfileService {
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly listListeners = new Set<() => void>();
 
   constructor(
     private readonly options: {
@@ -273,6 +274,26 @@ export class BotProfileService {
       this.options.onChange?.(botId);
     } catch (error) {
       this.options.logger.warn({ err: error, botId }, "a Bot profile listener failed");
+    }
+    this.listChanged();
+  }
+
+  /**
+   * Calls `listener` after any Bot is added, edited or removed, whoever asked (an app, the CLI).
+   * Returns the call that stops it.
+   */
+  onListChange(listener: () => void): () => void {
+    this.listListeners.add(listener);
+    return () => this.listListeners.delete(listener);
+  }
+
+  private listChanged(): void {
+    for (const listener of this.listListeners) {
+      try {
+        listener();
+      } catch (error) {
+        this.options.logger.warn({ err: error }, "a Bot list listener failed");
+      }
     }
   }
 
@@ -388,6 +409,7 @@ export class BotProfileService {
         bots: bots.filter((bot) => bot.id !== id),
         result: null,
       }));
+      this.listChanged();
       // A grant or an agent that was being created while the Bot was removed lands before this
       // point or sees the Bot gone; this second pass catches the first kind. The Bot is already
       // gone, so a failure here is logged and not reported as a failed removal.

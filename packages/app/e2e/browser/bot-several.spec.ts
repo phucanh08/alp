@@ -43,6 +43,7 @@ interface BotClient {
   }): Promise<BotProfile>;
   updateBot(options: {
     id: string;
+    name?: string;
     provider?: string | null;
     model?: string | null;
     thinkingOptionId?: string | null;
@@ -494,6 +495,39 @@ test.describe("Several Bots", () => {
     await page.goto("/bot?id=nope");
     await expect(page).toHaveURL(/\/bot$/, { timeout: 30_000 });
     await expect(page.getByTestId("bot-screen")).toBeVisible();
+  });
+
+  test("a Bot added, renamed or removed by another client shows at once, and typed text survives the removal", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    // The worker's own daemon client stands for the CLI or another device: not this app.
+    const client = botApi(e2eWorkerClient);
+    await gotoAppShell(page);
+    await expect(page.getByTestId("sidebar-bot")).toBeVisible({ timeout: 30_000 });
+
+    const zeta = await client.createBot({
+      name: "Zeta",
+      provider: "mock",
+      model: "e2e-fast-stream",
+    });
+    const row = await waitForBotRow(page, zeta.id);
+    await client.updateBot({ id: zeta.id, name: "Zed" });
+    await expect(row).toHaveAttribute("aria-label", "Zed", { timeout: 10_000 });
+
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`/bot\\?id=${zeta.id}$`));
+    const box = page.getByTestId("bot-intro-composer").getByRole("textbox");
+    await box.fill("half a thought for Zed");
+    await client.deleteBot(zeta.id);
+
+    await expect(page.getByTestId(`sidebar-bot-${zeta.id}`)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/bot$/, { timeout: 10_000 });
+    await expect(page.getByTestId("bot-removed-toast")).toContainText("Zed was removed");
+    await expect(
+      page.getByTestId("bot-intro-composer").filter({ visible: true }).getByRole("textbox"),
+    ).toHaveValue("half a thought for Zed");
+    await shot(page, "bot-removed-elsewhere");
   });
 
   test("every Bot's directory stays out of the project list", async ({ page, e2eWorkerClient }) => {
