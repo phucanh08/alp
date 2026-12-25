@@ -53,12 +53,14 @@ function toFeatureItem(
   if (control.type === "toggle") {
     const enabled = readToggleOption(control, options);
     const stateLabel = enabled ? t("agentControls.features.on") : t("agentControls.features.off");
+    // A toolbar toggle is only an icon, so its tooltip names it, its state and what it does. A
+    // provider's own tooltip replaces all of that.
+    const namesState = surface === "toolbar" && control.tooltip === undefined;
     return {
       ...base,
       type: "toggle",
-      tooltip:
-        control.tooltip ??
-        (surface === "toolbar" ? `${control.label}: ${stateLabel}` : control.label),
+      tooltip: control.tooltip ?? (namesState ? `${control.label}: ${stateLabel}` : control.label),
+      ...(namesState && control.description ? { description: control.description } : {}),
       value: enabled,
       onChange: (value) => onSetOption(control.key, value),
     };

@@ -106,6 +106,29 @@ describe("ComposerControls", () => {
     expect(screen.getByRole("button", { name: tooltip })).toBeDefined();
   });
 
+  it("reports a toolbar toggle's state as pressed, and a select's not at all", () => {
+    renderControls([
+      { ...base, id: "on", title: "On toggle", type: "toggle", value: true, onChange: vi.fn() },
+      { ...base, id: "off", title: "Off toggle", type: "toggle", value: false, onChange: vi.fn() },
+      {
+        ...base,
+        id: "pick",
+        title: "Pick",
+        type: "select",
+        value: "a",
+        choices: [{ value: "a", label: "A" }],
+        onChange: vi.fn(),
+      },
+    ]);
+    expect(screen.getByRole("button", { name: "On toggle" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Off toggle" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "Pick" }).getAttribute("aria-pressed")).toBeNull();
+  });
+
   it("gives a sheet row's value the row's width, so a short value is not truncated", () => {
     const toast = createToast();
     render(
@@ -169,6 +192,16 @@ describe("ComposerControls", () => {
 });
 
 const FAST_ON = { fast_mode: true };
+const NO_OPTIONS = {};
+const PLAN: AgentOptionControl[] = [
+  {
+    type: "toggle",
+    key: "plan_mode",
+    label: "Plan",
+    description: "Switch Codex into planning-only collaboration mode",
+    tooltip: "Toggle plan mode",
+  },
+];
 const ULTRACODE_ON = { ultracode: true };
 const ignoreOption = () => undefined;
 
@@ -177,22 +210,25 @@ describe("provider option controls", () => {
     type: "toggle",
     key: "fast_mode",
     label: "Fast",
+    description: "Lower latency responses at higher token cost",
     defaultValue: false,
   };
+  const DEFAULT_CONTROLS: AgentOptionControl[] = [
+    fastMode,
+    { key: "ultracode", label: "Ultracode", type: "toggle" },
+  ];
   function OptionControls({
     options,
     onSetOption,
+    controls = DEFAULT_CONTROLS,
   }: {
     options: Record<string, unknown>;
     onSetOption: (key: string, value: unknown) => void;
+    controls?: AgentOptionControl[];
   }) {
     const optionControls = React.useMemo(
-      () => ({
-        controls: [fastMode, { key: "ultracode", label: "Ultracode", type: "toggle" as const }],
-        options,
-        onSetOption,
-      }),
-      [onSetOption, options],
+      () => ({ controls, options, onSetOption }),
+      [controls, onSetOption, options],
     );
     const items = useAgentControlItems({
       surface: "toolbar",
@@ -219,5 +255,29 @@ describe("provider option controls", () => {
   it("announces the state of a provider toggle with no custom tooltip", () => {
     render(<OptionControls options={ULTRACODE_ON} onSetOption={ignoreOption} />);
     expect(screen.getByRole("button", { name: "Ultracode: On" })).toBeDefined();
+  });
+
+  it("names a toggle's state and cost, and reports it as pressed", async () => {
+    render(<OptionControls options={FAST_ON} onSetOption={ignoreOption} />);
+    const fast = screen.getByTestId("agent-feature-fast_mode");
+    expect(fast.getAttribute("aria-label")).toBe(
+      "Fast: On. Lower latency responses at higher token cost",
+    );
+    expect(fast.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("agent-feature-ultracode").getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+
+    fireEvent.pointerEnter(fast, { pointerType: "mouse" });
+    fireEvent.mouseEnter(fast);
+    expect(await screen.findByText("Fast: On")).toBeDefined();
+    expect(screen.getByText("Lower latency responses at higher token cost")).toBeDefined();
+  });
+
+  it("keeps a provider's own toggle tooltip as it was, without the description", () => {
+    render(<OptionControls options={NO_OPTIONS} onSetOption={ignoreOption} controls={PLAN} />);
+    const button = screen.getByTestId("agent-feature-plan_mode");
+    expect(button.getAttribute("aria-label")).toBe("Toggle plan mode");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
   });
 });
