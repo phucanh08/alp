@@ -76,6 +76,7 @@ import {
   useHostProjects,
   type HostProjectListItem,
 } from "@/projects/host-projects";
+import { placementHostRoot, useWithoutBotProjectHosts } from "@/bot/use-bot-directories";
 import { useProjectIcons } from "@/projects/icons";
 import type { ComposerAttachment } from "@/attachments/types";
 import { useDraftWorkspaceAttachmentScopeKey } from "@/attachments/workspace-attachments-store";
@@ -778,7 +779,8 @@ function useNewWorkspaceInitialContext({
 }: NewWorkspaceScreenProps): NewWorkspaceInitialContextState {
   const allHosts = useHosts();
   const allServerIds = useMemo(() => allHosts.map((h) => h.serverId), [allHosts]);
-  const projects = useHostProjects(allServerIds);
+  // A Bot's project is reached through its row, never picked for a new workspace.
+  const projects = useWithoutBotProjectHosts(useHostProjects(allServerIds), placementHostRoot);
   const routeDisplayName = displayNameProp?.trim() ?? "";
   const routePlacement = useMemo(
     () =>

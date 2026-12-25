@@ -12,7 +12,7 @@ import {
   ProjectSuggestionList,
   type ProjectSuggestionsController,
 } from "@/project-suggestions";
-import { useProjectRootPaths } from "@/stores/session-store-hooks";
+import { useUserProjectRootPaths } from "@/bot/use-bot-directories";
 import type { Theme } from "@/styles/theme";
 
 const ThemedCheck = withUnistyles(Check);
@@ -50,7 +50,8 @@ export function ProjectsStep({
 }) {
   const { t } = useTranslation();
   const openAddProject = useOpenAddProject();
-  const projectRootPaths = useProjectRootPaths(serverId);
+  // The Bot's own directory is a project on the host, but not one the user added.
+  const projectRootPaths = useUserProjectRootPaths(serverId);
   const handleAddProject = useCallback(() => openAddProject(serverId), [openAddProject, serverId]);
 
   return (

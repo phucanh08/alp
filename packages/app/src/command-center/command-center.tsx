@@ -91,6 +91,7 @@ import { isNative, isWeb } from "@/constants/platform";
 import { usesCompactBottomSheet } from "@/constants/presentation";
 import { useAggregatedAgents, type AggregatedAgent } from "@/hooks/use-aggregated-agents";
 import { useProjects } from "@/hooks/use-projects";
+import { summaryHostRoot, useWithoutBotProjectHosts } from "@/bot/use-bot-directories";
 import { useTimeAgo } from "@/hooks/use-time-ago";
 import { useUnarchiveAgent } from "@/hooks/use-unarchive-agent";
 import { createProjectIconTarget } from "@/projects/icon-target";
@@ -284,10 +285,12 @@ function useWorkspaceRows(open: boolean): WorkspaceRows {
   const previousRows = useRef(new Map<string, CommandCenterWorkspaceResult>());
   const { agents, isInitialLoad: agentsLoading } = useAggregatedAgents({ demand: open });
   const {
-    projects,
+    projects: allProjects,
     unownedWorkspaces,
     isLoading: projectsLoading,
   } = useProjects({ enabled: open });
+  // The Bot is opened from its own row; its workspace is not one of the user's.
+  const projects = useWithoutBotProjectHosts(allProjects, summaryHostRoot);
   const hosts = useHosts();
   const workspacesArriving = useWorkspacesArriving(open, hosts);
   const showHost = hosts.length > 1;

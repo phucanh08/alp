@@ -156,6 +156,8 @@ vi.mock("@/projects/icons", () => ({
 }));
 
 import { i18n } from "@/i18n/i18next";
+import { useBotListStore } from "@/stores/bot-list-store";
+import { useBotProfileStore } from "@/stores/bot-profile-store";
 import ProjectsScreen from "./projects-screen";
 
 function workspaceSummary(overrides: Partial<WorkspaceSummary> = {}): WorkspaceSummary {
@@ -361,6 +363,47 @@ describe("ProjectsScreen", () => {
 
     expect(container?.textContent).not.toContain("Host A");
     expect(container?.textContent).toContain("Host B");
+  });
+
+  it("leaves out the Bots' own directories, as the sidebar does", () => {
+    const botDirectory = "/home/me/alp-bot";
+    useBotProfileStore.setState({ directoryByHost: { "host-a": botDirectory } });
+    useBotListStore.setState({
+      byHost: {
+        "host-a": { status: "ready", bots: [], botsDirectory: "/home/me/alp-bots" },
+      },
+    });
+    setProjectsState({
+      projects: [
+        project({
+          viewKey: "bot",
+          projectName: "alp-bot",
+          hosts: [hostEntry({ projectId: "bot", projectName: "alp-bot", repoRoot: botDirectory })],
+        }),
+        project({
+          viewKey: "devops",
+          projectName: "devops",
+          hosts: [
+            hostEntry({
+              projectId: "devops",
+              projectName: "devops",
+              repoRoot: "/home/me/alp-bots/devops",
+            }),
+          ],
+        }),
+        project({ viewKey: "mine", hosts: [hostEntry({ projectName: "Mine" })] }),
+      ],
+    });
+
+    try {
+      render();
+      expect(container?.textContent).toContain("Mine");
+      expect(container?.textContent).not.toContain("alp-bot");
+      expect(container?.textContent).not.toContain("devops");
+    } finally {
+      useBotProfileStore.setState({ directoryByHost: {} });
+      useBotListStore.setState({ byHost: {} });
+    }
   });
 
   it("does not include the word 'checkout' anywhere in the rendered tree", () => {

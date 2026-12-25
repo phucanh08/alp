@@ -118,6 +118,8 @@ test("a new user is walked through setup once", async ({ page }, testInfo) => {
       await expectSetupStep(page, "Add your projects");
       await expect(setupModal(page).getByText(repo.path, { exact: true })).toBeVisible();
       await expect(setupModal(page).getByText("Added", { exact: true })).toBeVisible();
+      // The Bot's own directory is not a project the user added, nor one to suggest.
+      await expect(setupModal(page).getByText("alp-bot", { exact: true })).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath("3-projects.png") });
     });
 

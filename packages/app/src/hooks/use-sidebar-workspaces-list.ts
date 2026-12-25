@@ -1,8 +1,8 @@
 import { useHostFeatureAvailabilityMap } from "@/runtime/host-features";
 import { useCallback, useEffect, useMemo } from "react";
 import { hideBotWorkspaces } from "@/bot/bot-workspace-filter";
-import { useBotDirectoryByHost, useBotHostSync } from "@/bot/use-bot-host-sync";
-import { useBotsDirectoryByHost, useOtherBotDirectoriesByHost } from "@/bot/use-bot-list";
+import { useBotDirectorySources } from "@/bot/use-bot-directories";
+import { useBotHostSync } from "@/bot/use-bot-host-sync";
 import {
   useSettledCachedDirectoryServerIds,
   useWorkspaceDirectoryServerIds,
@@ -142,15 +142,13 @@ export function useSidebarWorkspacesList(options?: {
 
   // The Bot's own project is reachable only through its sidebar row, never as a workspace.
   useBotHostSync({ explicit: false });
-  const botDirectoryByHost = useBotDirectoryByHost();
-  const otherBotDirectoriesByHost = useOtherBotDirectoriesByHost();
-  const botsDirectories = useBotsDirectoryByHost();
+  const botDirectories = useBotDirectorySources();
   const visibleModel = useMemo(() => {
     const visibleProjects = hideBotWorkspaces(
       sidebarModel.projects,
-      botDirectoryByHost,
-      otherBotDirectoriesByHost,
-      botsDirectories,
+      botDirectories.directoryByHost,
+      botDirectories.otherByHost,
+      botDirectories.botsDirectories,
     );
     if (
       visibleProjects.length === sidebarModel.projects.length &&
@@ -169,7 +167,7 @@ export function useSidebarWorkspacesList(options?: {
         visibleProjects.map((project) => [project.viewKey, project.projectName]),
       ),
     };
-  }, [sidebarModel, botDirectoryByHost, otherBotDirectoriesByHost, botsDirectories]);
+  }, [sidebarModel, botDirectories]);
 
   const projects = visibleModel.projects.length > 0 ? visibleModel.projects : EMPTY_PROJECTS;
   const unownedWorkspaces =

@@ -26,6 +26,11 @@ export interface BotHostChoice {
   /** The host that holds the Bot, connected or not; null when none is known. */
   serverId: string | null;
   connected: boolean;
+  /**
+   * Set when nothing ties the host to a Bot yet: it was picked only because it reports `bots`.
+   * Lists may be read there, but only the Bot screen may make the Bot's directory on it.
+   */
+  byFeature?: true;
 }
 
 /**
@@ -55,20 +60,25 @@ export function resolveBotHost(input: {
     (host) => host.connected && input.featured.includes(host.serverId),
   );
   return featured
-    ? { serverId: featured.serverId, connected: true }
+    ? { serverId: featured.serverId, connected: true, byFeature: true }
     : { serverId: null, connected: false };
 }
 
 /**
  * The host this app reads or writes the Bot's memory on: the host `resolveBotHost` chose, only
- * while it is connected. With no host chosen at all, the Bot screen (`explicit`) may use the first
- * connected one, to make a first Bot there.
+ * while it is connected. A host chosen only for its `bots` capability, or none at all, is used only
+ * by the Bot screen (`explicit`), to make a first Bot there.
  */
 export function botSyncTarget(
   choice: BotHostChoice,
   hosts: readonly BotHostCandidate[],
   explicit: boolean,
 ): string | null {
-  if (choice.serverId) return choice.connected ? choice.serverId : null;
+  if (choice.serverId) {
+    // Reading the memory makes `~/alp-bot` and registers it as a project, so a fresh host that
+    // only reports `bots` would get one on first launch, before anyone opened the Bot.
+    if (choice.byFeature && !explicit) return null;
+    return choice.connected ? choice.serverId : null;
+  }
   return explicit ? (hosts.find((host) => host.connected)?.serverId ?? null) : null;
 }
