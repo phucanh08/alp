@@ -555,8 +555,8 @@ test.describe("Several Bots", () => {
     e2eWorkerClient,
   }) => {
     const client = botApi(e2eWorkerClient);
-    const epsilon = await client.createBot({
-      name: "Epsilon",
+    const loader = await client.createBot({
+      name: "Loader",
       provider: "mock",
       model: "e2e-fast-stream",
     });
@@ -575,8 +575,8 @@ test.describe("Several Bots", () => {
       },
     );
     await gotoAppShell(page);
-    await (await waitForBotRow(page, epsilon.id)).click();
-    await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello epsilon");
+    await (await waitForBotRow(page, loader.id)).click();
+    await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello loader");
     await page.getByTestId("bot-send").click();
     const chat = page.getByTestId("bot-chat").filter({ visible: true });
     try {
