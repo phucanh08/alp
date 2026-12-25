@@ -83,6 +83,40 @@ export function isTooBroadForProject(
 }
 
 /**
+ * The same test for a path on a host this daemon cannot touch, already passed through
+ * `normalizeRemotePath`: a root (`/`, `C:`), a home directory or its parent (`/home/u`, `/Users/u`,
+ * `/root`, `C:\\Users\\u`). It is lexical, so it knows only the usual home locations.
+ */
+export function isTooBroadRemoteDirectory(normalized: string): boolean {
+  return (
+    /^(\/|[A-Za-z]:\\?)$/.test(normalized) ||
+    /^\/(home|Users|root)(\/[^/]+)?$/.test(normalized) ||
+    /^[A-Za-z]:\\Users(\\[^\\]+)?$/i.test(normalized)
+  );
+}
+
+/**
+ * True when a stored grant names a directory no grant may name. Creation refuses these, but an
+ * older daemon did not, and the file is never rewritten behind the user's back: such a grant stays
+ * listed and revocable and grants nothing. Fails closed when the directory cannot be resolved.
+ */
+export async function isGrantTooBroad(input: {
+  local: boolean;
+  directory: string;
+  home: string;
+}): Promise<boolean> {
+  if (!input.local) {
+    const normalized = normalizeRemotePath(input.directory);
+    return normalized === null || isTooBroadRemoteDirectory(normalized);
+  }
+  try {
+    return isTooBroadForProject(await resolveLocalPath(input.directory), input.home);
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Resolves symlinks on the nearest existing ancestor and appends the rest, so a path that does not
  * exist yet (a worktree about to be created) still resolves through any symlinked parent.
  */

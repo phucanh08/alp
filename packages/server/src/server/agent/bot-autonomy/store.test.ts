@@ -76,6 +76,16 @@ describe("BotAutonomyStore", () => {
     });
   });
 
+  it("keeps a stored grant on a root or a drive listed and revocable", async () => {
+    // Older daemons stored these. The policy ignores them; the user must still see and revoke them.
+    const root = await store.create({ serverId: "srv_a", directory: "/", createdBy: "c" });
+    const drive = await store.create({ serverId: "srv_b", directory: "D:\\", createdBy: "c" });
+    const reopened = new BotAutonomyStore({ alpHome: home, logger, now: () => now });
+    expect(await reopened.list()).toEqual([root, drive]);
+    expect(await reopened.revoke(drive.id, "client:app")).toEqual(drive);
+    expect(await reopened.list()).toEqual([root]);
+  });
+
   it("stops returning an expired grant", async () => {
     await store.create({
       serverId: "s",

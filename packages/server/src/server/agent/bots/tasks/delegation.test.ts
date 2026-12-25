@@ -1,7 +1,8 @@
 import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import type { BotProfile } from "@alp/protocol/bots";
 
 import { createTempDirSync, removeTempDirSync } from "../../../../test-utils/temp-dir.js";
@@ -105,6 +106,17 @@ describe("BotDelegation", () => {
       "devops",
       "docs",
     ]);
+  });
+
+  it("ignores a saved project on a root or the home directory, without touching the profile", async () => {
+    // Older daemons let these into bots.json; a Main working there must not reach the Bot.
+    const home = realpathSync(homedir());
+    bots = [bot("wide", ["/", home, dirname(home)], "Everything")];
+    for (const root of ["/", home, dirname(home)]) {
+      agents.set("main-wide", main(root));
+      expect(await delegation.botsFor("main-wide"), root).toEqual([]);
+    }
+    expect(bots[0]!.projects).toEqual(["/", home, dirname(home)]);
   });
 
   it("lists nothing for a Main outside any project", async () => {
