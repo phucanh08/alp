@@ -217,10 +217,12 @@ function getWebviewLoadErrorMessage(event: Event, failedToLoadLabel: string): st
   return url ? `${description}: ${url}` : description;
 }
 
+type NetworkChangeReason = Extract<BrowserPageProblem, { kind: "network-changed" }>["reason"];
+
 /** Why the pane stopped trying after a network change, by the retry controller's outcome. */
 const NETWORK_CHANGE_REASONS: Record<
   Exclude<NetworkChangeOutcome["kind"], "retrying">,
-  Extract<BrowserPageProblem, { kind: "network-changed" }>["reason"]
+  NetworkChangeReason
 > = {
   exhausted: "retried",
   "form-not-resent": "form-not-resent",
@@ -1113,11 +1115,19 @@ export function BrowserPane({
     let failedThisLoad = false;
     // From a network-change failure until its reload starts or its explanation shows.
     let networkChangeInFlight = false;
+    const showNetworkChangeProblem = (url: string, reason: NetworkChangeReason) => {
+      networkChangeInFlight = false;
+      updateBrowserRef.current(browserIdRef.current, { isLoading: false, lastError: null });
+      setPageProblem({ kind: "network-changed", url, host: hostOfUrl(url) ?? "", reason });
+    };
     const networkRetry = new NetworkChangeRetry({
       schedule: (run, delayMs) => setTimeout(run, delayMs),
       cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       currentUrl: () => (webview.isConnected ? (webview.getURL?.() ?? null) : null),
       reload: () => webview.reload?.(),
+      isLoading: () => webview.isConnected && webview.isLoading?.() === true,
+      onStopped: (url, why) =>
+        showNetworkChangeProblem(url, why === "ignored" ? "not-reloaded" : "unknown"),
     });
     networkRetryRef.current = networkRetry;
     const handleNetworkChanged = (url: string) => {
@@ -1137,20 +1147,14 @@ export function BrowserPane({
       if (outcome.kind === "retrying") {
         return;
       }
-      networkChangeInFlight = false;
-      updateBrowserRef.current(browserIdRef.current, { isLoading: false, lastError: null });
-      setPageProblem({
-        kind: "network-changed",
-        url,
-        host: hostOfUrl(url) ?? "",
-        reason: NETWORK_CHANGE_REASONS[outcome.kind],
-      });
+      showNetworkChangeProblem(url, NETWORK_CHANGE_REASONS[outcome.kind]);
     };
 
     const handleStartLoading = () => {
       loadSequence += 1;
       failedThisLoad = false;
       networkChangeInFlight = false;
+      networkRetry.onLoadStarted();
       selectorControllerRef.current?.stopForWebview(webview);
       setPageProblem(null);
       setContinuingPastCertificate(false);
@@ -1478,12 +1482,13 @@ export function BrowserPane({
   }, [navigate, syncNavigationState]);
 
   // Try again after a network change: the user's own reload, with a fresh set of automatic tries.
-  // A reload sends a failed GET again and never turns a failed form submission into a GET.
+  // A reload sends a failed GET again and never turns a failed form submission into a GET. The
+  // explanation stays until the load starts, and changes if Chromium ignores the reload.
   const handleRetryAfterNetworkChange = useCallback(() => {
-    networkRetryRef.current?.cancel();
-    setPageProblem(null);
-    webviewRef.current?.reload?.();
-  }, []);
+    if (pageProblem?.kind === "network-changed") {
+      networkRetryRef.current?.reloadNow(pageProblem.url);
+    }
+  }, [pageProblem]);
 
   const handleOpenPlainHttp = useCallback(() => {
     if (pageProblem?.kind === "not-tls") {

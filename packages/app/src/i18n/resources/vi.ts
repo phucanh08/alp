@@ -864,6 +864,8 @@ export const vi: TranslationResources = {
         description: "Hãy kiểm tra VPN hoặc Wi-Fi rồi thử lại.",
         formNotResent:
           "Trang này là một biểu mẫu bạn đã gửi. Alp không gửi lại để tránh gửi hai lần. Hãy quay lại và gửi lại khi đã có kết nối.",
+        notReloaded:
+          "Alp không tải lại được trang này và không gửi lại gì cả. Hãy quay lại và mở lại khi đã có kết nối.",
         retry: "Thử lại",
         back: "Quay lại",
       },

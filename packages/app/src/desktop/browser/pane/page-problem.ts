@@ -18,8 +18,9 @@ export type BrowserPageProblem =
       /**
        * `retried`: every automatic try failed. `form-not-resent`: a form submission, never sent
        * again by itself. `unknown`: the method could not be read, so nothing was tried.
+       * `not-reloaded`: a reload started nothing, as Chromium does rather than send a form again.
        */
-      reason: "retried" | "form-not-resent" | "unknown";
+      reason: "retried" | "form-not-resent" | "unknown" | "not-reloaded";
     };
 
 /** The host of a web URL, or null. */

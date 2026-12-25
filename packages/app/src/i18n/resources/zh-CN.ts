@@ -854,6 +854,7 @@ export const zhCN: TranslationResources = {
         description: "请检查 VPN 或 Wi-Fi，然后重试。",
         formNotResent:
           "此页面是你提交的表单。为避免重复提交，Alp 没有再次发送。连接后请返回并重新提交。",
+        notReloaded: "Alp 无法重新加载此页面，也没有重复发送任何内容。连接后请返回并重新打开。",
         retry: "重试",
         back: "返回",
       },

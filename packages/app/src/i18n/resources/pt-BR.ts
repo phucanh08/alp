@@ -862,6 +862,8 @@ export const ptBR: TranslationResources = {
         description: "Verifique sua VPN ou Wi-Fi e tente de novo.",
         formNotResent:
           "Esta página era um formulário que você enviou. O Alp não o reenviou, para nada ser enviado duas vezes. Volte e envie de novo quando estiver conectado.",
+        notReloaded:
+          "O Alp não conseguiu carregar esta página de novo, e nada foi enviado duas vezes. Volte e abra-a novamente quando estiver conectado.",
         retry: "Tentar novamente",
         back: "Voltar",
       },

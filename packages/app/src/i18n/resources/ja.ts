@@ -861,6 +861,8 @@ export const ja: TranslationResources = {
         description: "VPN や Wi-Fi を確認してから、もう一度お試しください。",
         formNotResent:
           "このページは送信したフォームです。二重送信を防ぐため、Alp は再送信していません。接続後に戻って、もう一度送信してください。",
+        notReloaded:
+          "Alp はこのページを読み込み直せませんでした。何も二重に送信されていません。接続後に戻って、もう一度開いてください。",
         retry: "再試行",
         back: "戻る",
       },

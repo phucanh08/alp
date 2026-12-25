@@ -39,6 +39,7 @@ const NETWORK_CHANGED_DESCRIPTION_KEYS = {
   retried: "workspace.browser.networkChanged.retried",
   "form-not-resent": "workspace.browser.networkChanged.formNotResent",
   unknown: "workspace.browser.networkChanged.description",
+  "not-reloaded": "workspace.browser.networkChanged.notReloaded",
 } as const;
 
 export function BrowserPageProblemPanel({
@@ -67,6 +68,9 @@ export function BrowserPageProblemPanel({
   let content;
   if (problem.kind === "network-changed") {
     const description = t(NETWORK_CHANGED_DESCRIPTION_KEYS[problem.reason]);
+    // Try again only where a reload can load something: never for a form, or for a reload
+    // Chromium already ignored.
+    const offersRetry = problem.reason === "retried" || problem.reason === "unknown";
     content = (
       <Alert
         variant="warning"
@@ -77,11 +81,11 @@ export function BrowserPageProblemPanel({
         <Button variant="outline" onPress={onBack} testID="browser-network-changed-back">
           {t("workspace.browser.networkChanged.back")}
         </Button>
-        {problem.reason === "form-not-resent" ? null : (
+        {offersRetry ? (
           <Button variant="outline" onPress={onRetry} testID="browser-network-changed-retry">
             {t("workspace.browser.networkChanged.retry")}
           </Button>
-        )}
+        ) : null}
       </Alert>
     );
   } else if (problem.kind === "not-tls") {

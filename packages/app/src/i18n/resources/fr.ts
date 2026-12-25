@@ -864,6 +864,8 @@ export const fr: TranslationResources = {
         description: "Vérifiez votre VPN ou votre Wi-Fi, puis réessayez.",
         formNotResent:
           "Cette page était un formulaire que vous avez envoyé. Alp ne l'a pas renvoyé, pour éviter un double envoi. Revenez en arrière et renvoyez-le une fois connecté.",
+        notReloaded:
+          "Alp n'a pas pu recharger cette page, et rien n'a été envoyé deux fois. Revenez en arrière et rouvrez-la une fois connecté.",
         retry: "Réessayer",
         back: "Retour",
       },
