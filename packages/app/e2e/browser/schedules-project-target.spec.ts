@@ -300,8 +300,8 @@ test.describe("Schedules project target", () => {
     await expect(page.getByTestId("schedule-time-input")).toHaveValue("09:00");
 
     await page.getByLabel("Schedule name").fill(scheduleName);
-    await page.getByLabel("Instructions").fill("Summarize the project status.");
-    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByLabel("Prompt", { exact: true }).fill("Summarize the project status.");
+    await page.getByRole("button", { name: "Create schedule", exact: true }).click();
 
     await expect(page.getByTestId("schedule-form-sheet")).toHaveCount(0, { timeout: 30_000 });
     await expectScheduleCreatedForProject({
@@ -407,8 +407,8 @@ test.describe("Schedules project target", () => {
     await expect(modeTrigger).toHaveCount(0);
 
     await page.getByLabel("Schedule name").fill(`Cross host model ${Date.now()}`);
-    await page.getByLabel("Instructions").fill("Run on the secondary host project.");
-    await expect(page.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
+    await page.getByLabel("Prompt", { exact: true }).fill("Run on the secondary host project.");
+    await expect(page.getByRole("button", { name: "Create schedule", exact: true })).toBeDisabled();
   });
 
   test("creates and edits schedule isolation and archive cleanup knobs", async ({ page }) => {
@@ -437,11 +437,11 @@ test.describe("Schedules project target", () => {
     await expect(page.getByTestId("schedule-isolation-trigger")).toContainText("New worktree");
     await page.getByTestId("schedule-archive-on-finish-switch").click();
     await page.getByLabel("Schedule name").fill(scheduleName);
-    await page.getByLabel("Instructions").fill("Run with custom workspace cleanup.");
+    await page.getByLabel("Prompt", { exact: true }).fill("Run with custom workspace cleanup.");
     await page.getByTestId("schedule-frequency-trigger").click();
     await page.getByTestId("schedule-frequency-hourly").click();
-    await expect(page.getByTestId("schedule-frequency-trigger")).toContainText("Hourly");
-    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(page.getByTestId("schedule-frequency-trigger")).toContainText("Every hour");
+    await page.getByRole("button", { name: "Create schedule", exact: true }).click();
 
     await expect(page.getByTestId("schedule-form-sheet")).toHaveCount(0, { timeout: 30_000 });
     await expectScheduleKnobs({
