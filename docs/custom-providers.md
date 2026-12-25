@@ -559,6 +559,33 @@ This lets users who already configured Claude Code for Bedrock, OpenRouter, olla
 
 Alp's effort selector does not inherit `effortLevel` from Claude's settings.json. Select an effort in Alp to choose a specific value.
 
+### Thinking options on Claude models
+
+For a Claude model ID it does not know, Alp offers Off and every effort level, and Claude Code rejects a value the model cannot run.
+
+To choose the list yourself, set `thinkingOptions` on the model. The IDs are `off`, `low`, `medium`, `high`, `xhigh`, and `max`. Listing `xhigh` also gives the model the Ultracode toggle on Claude Code 2.1.284 or later.
+
+```json
+{
+  "agents": {
+    "providers": {
+      "claude": {
+        "additionalModels": [
+          {
+            "id": "my-gateway/coder",
+            "label": "Gateway Coder",
+            "thinkingOptions": [
+              { "id": "high", "label": "High", "isDefault": true },
+              { "id": "xhigh", "label": "Extra High" }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
 ### Gotcha: `extends: "claude"` with third-party endpoints
 
 When a custom provider extends `"claude"` but points `ANTHROPIC_BASE_URL` at a non-Anthropic API (Z.AI, Alibaba/Qwen, proxies), the Claude Agent SDK may try to use Anthropic-only server-side tools like `WebSearch`. Third-party APIs don't support these tools, causing errors.
