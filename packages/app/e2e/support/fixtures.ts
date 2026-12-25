@@ -112,6 +112,14 @@ const test = daemonTest.extend<{
   e2eOnboardingCompleted: boolean;
   /** Seed the worker daemon and default app storage; fresh-install specs can opt out without changing worker fixtures. */
   e2eSeedDefaultHost: boolean;
+  /**
+   * How the sidebar groups when a spec starts. The specs read project rows, so they start grouped
+   * by project; Alp groups a new install by status (`stores/sidebar-view-store.ts`), where a
+   * project shows only through its workspaces. `"app-default"` keeps the app's own default, which a
+   * spec that runs first-run setup (`e2eOnboardingCompleted: false`) always gets; fresh-install
+   * specs on `metroTest` never pass through here. A grouping already stored is kept.
+   */
+  e2eSidebarGroupMode: "project" | "app-default";
   alpE2ESetup: void;
   outdatedDaemon: OutdatedDaemon;
   desktopManagedOutdatedDaemon: OutdatedDaemon;
@@ -121,8 +129,13 @@ const test = daemonTest.extend<{
 }>({
   e2eOnboardingCompleted: [true, { option: true }],
   e2eSeedDefaultHost: [true, { option: true }],
+  e2eSidebarGroupMode: ["project", { option: true }],
   alpE2ESetup: [
-    async ({ page, e2eOnboardingCompleted, e2eSeedDefaultHost }, provide, testInfo) => {
+    async (
+      { page, e2eOnboardingCompleted, e2eSeedDefaultHost, e2eSidebarGroupMode },
+      provide,
+      testInfo,
+    ) => {
       const daemonPort = getE2EDaemonPort();
       const metroPort = process.env.E2E_METRO_PORT;
       if (!metroPort) {
@@ -167,7 +180,14 @@ const test = daemonTest.extend<{
         const createAgentPreferences = buildCreateAgentPreferences();
 
         await page.addInitScript(
-          ({ daemon, preferences, seedNonce: nonce, extraHostsKey, onboardingCompleted }) => {
+          ({
+            daemon,
+            preferences,
+            seedNonce: nonce,
+            extraHostsKey,
+            onboardingCompleted,
+            groupByProject,
+          }) => {
             // `addInitScript` runs on every navigation (including reloads). Some tests intentionally
             // override storage and reload; they can opt out of seeding for the *next* navigation by
             // setting this flag before the reload.
@@ -202,6 +222,12 @@ const test = daemonTest.extend<{
                 JSON.stringify({ completedAt: new Date(0).toISOString() }),
               );
             }
+            if (groupByProject && localStorage.getItem("sidebar-view") === null) {
+              localStorage.setItem(
+                "sidebar-view",
+                JSON.stringify({ version: 8, state: { groupMode: "project" } }),
+              );
+            }
           },
           {
             daemon: testDaemon,
@@ -209,6 +235,7 @@ const test = daemonTest.extend<{
             seedNonce,
             extraHostsKey: EXTRA_HOSTS_KEY,
             onboardingCompleted: e2eOnboardingCompleted,
+            groupByProject: e2eOnboardingCompleted && e2eSidebarGroupMode === "project",
           },
         );
       }

@@ -45,7 +45,7 @@ import {
   unblockAlpConfigWrites,
 } from "../support/helpers/project-settings";
 import { gotoAppShell } from "../support/helpers/app";
-import { groupSidebarByProject, openProjectContextMenu } from "../support/helpers/sidebar";
+import { openProjectContextMenu } from "../support/helpers/sidebar";
 import { openCompactSettings } from "../support/helpers/settings";
 import { addProjectFlowInput, openAddProjectFlow } from "../support/helpers/add-project-flow";
 import { createTempGitRepo } from "../support/helpers/workspace";
@@ -199,8 +199,6 @@ test.describe("Projects settings", () => {
     let projectViewKey: string | null = null;
 
     try {
-      // A project with no workspace has a row only when the sidebar groups by project.
-      await groupSidebarByProject(page);
       await gotoAppShell(page);
 
       projectViewKey = await addProjectFromSidebar(page, repo.path);
