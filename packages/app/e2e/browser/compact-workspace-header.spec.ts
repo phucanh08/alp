@@ -23,8 +23,10 @@ const labels = {
     title: "workspace-with-a-very-long-release-and-investigation-name",
     project: "project-with-a-very-long-customer-integration-name",
   },
-  // Wide enough to tell a fitted label from a squeezed one: "Alp" alone renders under 20px.
-  short: { title: "main", project: "Alp app" },
+  // Wider than the 20px floor (DejaVu on Linux CI: 25.4px, macOS: 24.7px) yet narrow enough to
+  // stay whole at 320px next to the "localhost" badge. "Alp" renders at 19.2px; "Alp app" and
+  // anything past ~26.5px in DejaVu is cut at 320px on Linux.
+  short: { title: "main", project: "Alps" },
 };
 
 async function openNamedWorkspace(page: Page, names: typeof labels.long) {
