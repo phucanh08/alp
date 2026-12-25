@@ -1260,7 +1260,11 @@ async function openSmokeWorkspace({ appPath, env, page, daemonHome }) {
     localStorage.setItem("@alp:onboarding", JSON.stringify({ completedAt: "1970-01-01" })),
   );
   await page.reload();
-  await page.getByRole("button", { name: "Sandbox smoke workspace", exact: true }).click();
+  // The row's accessible name leads with the project name when the sidebar groups by status (the
+  // default), so find the row by its workspace id. The terminal smoke left another row.
+  await page
+    .locator(`[data-testid^="sidebar-workspace-row-"][data-testid$=":${workspace.workspaceId}"]`)
+    .click();
   await page.waitForURL((url) => url.pathname.endsWith(`/workspace/${workspace.workspaceId}`));
   await page.getByRole("button", { name: "Agent", exact: true }).click();
   await expectPageDownKeepsWorkspaceAligned(page);

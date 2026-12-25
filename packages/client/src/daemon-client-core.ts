@@ -4617,6 +4617,24 @@ export class DaemonClientCore {
     if (!payload.deleted) throw new Error(payload.error ?? "Removing the Bot failed");
   }
 
+  supportsBotProfilesUpdate(): boolean {
+    return this.lastServerInfoMessage?.features?.botProfilesUpdate === true;
+  }
+
+  /**
+   * Pushes `bot.profiles.update` (the whole Bot list; replace what you hold) after a Bot is added,
+   * edited or removed anywhere, until released. It re-subscribes by itself after the connection
+   * comes back. Subscribe first, then call `listBotProfiles`, as with `observeBotTasks`.
+   */
+  observeBotProfiles(
+    options: { signal?: AbortSignal } = {},
+  ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
+    if (!this.supportsBotProfilesUpdate()) {
+      throw new Error("Update the host to see Bot changes made elsewhere.");
+    }
+    return this.observeEvents(["bot.profiles.update"], options);
+  }
+
   supportsBotTasks(): boolean {
     return this.lastServerInfoMessage?.features?.botTasks === true;
   }

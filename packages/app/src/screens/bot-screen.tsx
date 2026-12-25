@@ -20,9 +20,11 @@ import { useToast } from "@/contexts/toast-context";
 import { Button } from "@/components/ui/button";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { FormTextInput } from "@/components/ui/form-field";
-import { FilePanelLoading } from "@/file-panels/loading";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useAddHost } from "@/hosts/add-host";
-import { DEFAULT_BOT_ID } from "@/bot/bot-agent";
+import { DEFAULT_BOT_ID, findBotAgent } from "@/bot/bot-agent";
+import { carryRemovedBotDraft } from "@/bot/bot-removed-draft";
+import { buildDraftStoreKey } from "@/stores/draft-keys";
 import { findBotProfile } from "@/bot/bot-list";
 import { useBotList, useBotProfileOnHost, type BotListController } from "@/bot/use-bot-list";
 import { router } from "expo-router";
@@ -87,7 +89,8 @@ import { introDraftKey } from "@/bot/use-intro-choice";
 import { getHostRuntimeStore, isHostRuntimeConnected, useHosts } from "@/runtime/host-runtime";
 import { useBotProfileHydrated, useBotProfileStore } from "@/stores/bot-profile-store";
 
-const LOADING = <FilePanelLoading />;
+/** While the chat's code loads, the wait a session's chat shows: its spinner, no words. */
+const LOADING = <LoadingState testID="bot-chat-loading" />;
 const AgentEmbed = lazy(async () => ({ default: (await import("@/agent-embed")).AgentEmbed }));
 
 /** The last host that was non-null, so a Bot whose host goes offline keeps the host it had. */
@@ -609,6 +612,53 @@ function botListUnavailable(list: BotListController): boolean {
   return list.status === "idle" && (list.serverId === null || !list.connected);
 }
 
+/**
+ * What a Bot removed while its screen is open (from the CLI or another device) leaves behind: the
+ * text typed for it moves into the first Bot's box, and a toast says so. A stale link, which never
+ * showed the Bot, moves nothing.
+ */
+function useRemovedBotDraftCarry(
+  botId: string,
+  profile: BotProfile | null,
+  agent: BotAgentRef | null,
+  serverId: string | null,
+): () => void {
+  const copy = useBotCopy();
+  const toast = useToast();
+  const shown = useRef<{ name: string; agents: BotAgentRef[] } | null>(null);
+  const name = profile ? (profile.name ?? copy.title) : null;
+  useEffect(() => {
+    if (name !== null) shown.current = { name, agents: shown.current?.agents ?? [] };
+  }, [name]);
+  useEffect(() => {
+    const seen = shown.current;
+    if (agent && seen && !seen.agents.some((ref) => ref.agentId === agent.agentId)) {
+      seen.agents.push(agent);
+    }
+  }, [agent, name]);
+  return useCallback(() => {
+    const removed = shown.current;
+    if (!removed) return;
+    shown.current = null;
+    const firstBot = serverId
+      ? findBotAgent(useSessionStore.getState().sessions[serverId]?.agents.values() ?? [])
+      : null;
+    const keptText = carryRemovedBotDraft({
+      from: [
+        introDraftKey(botId),
+        ...removed.agents.map((ref) =>
+          buildDraftStoreKey({ serverId: ref.serverId, agentId: ref.agentId }),
+        ),
+      ],
+      to:
+        firstBot && serverId
+          ? buildDraftStoreKey({ serverId, agentId: firstBot.id })
+          : introDraftKey(DEFAULT_BOT_ID),
+    });
+    toast.show(copy.botRemoved(removed.name, keptText), { testID: "bot-removed-toast" });
+  }, [botId, copy, serverId, toast]);
+}
+
 /** A Bot other than the first: its profile comes from the daemon, its agent from the store. */
 function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   const copy = useBotCopy();
@@ -641,9 +691,12 @@ function SpecialistBotContent({ botId }: { botId: string }): ReactElement {
   const gone = list.settled && list.status === "ready" && profile === null && existing === null;
   const onlyOldHosts = useOnlyOldHosts(list.serverId);
   const unsupported = (list.serverId !== null && featureKnown === false) || onlyOldHosts;
+  const carryDraft = useRemovedBotDraftCarry(botId, profile, agent, list.serverId);
   useEffect(() => {
-    if (gone || unsupported) router.replace(buildBotRoute());
-  }, [gone, unsupported]);
+    if (!gone && !unsupported) return;
+    if (gone) carryDraft();
+    router.replace(buildBotRoute());
+  }, [carryDraft, gone, unsupported]);
 
   const lines = useMemo<BotLine[]>(() => {
     const result: BotLine[] = [];

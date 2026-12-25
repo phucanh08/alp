@@ -1,4 +1,5 @@
 import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
+import type { Logger } from "pino";
 
 import { BotRegistryCorruptError } from "./registry.js";
 import { BotRequestError, type BotProfileService } from "./service.js";
@@ -22,14 +23,64 @@ function messageOf(error: unknown, fallback: string): string {
  * reaches this class.
  */
 export class BotProfilesSession {
+  private unsubscribe: (() => void) | null = null;
+  private epoch = 0;
+  private emitting: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly options: {
       host: BotProfilesSessionHost;
       /** Absent on a daemon that does not keep Bot profiles; every request is then ignored. */
       service: BotProfileService | undefined;
       clientId: string;
+      logger: Logger;
     },
   ) {}
+
+  /**
+   * Starts or stops pushing `bot.profiles.update`. The session calls it whenever the sources that
+   * ask for the event change, so the list is read only while someone wants it.
+   */
+  observe(wanted: boolean): void {
+    const service = this.options.service;
+    if (!service) return;
+    if (!wanted) {
+      this.dispose();
+      return;
+    }
+    if (this.unsubscribe) return;
+    this.epoch += 1;
+    const epoch = this.epoch;
+    this.unsubscribe = service.onListChange(() => {
+      void this.inOrder(() => this.push(service, epoch));
+    });
+  }
+
+  /** Stops pushing updates. Called when nobody asks for them and when the session ends. */
+  dispose(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    // Pushes already waiting must not reach a source that subscribes later.
+    this.epoch += 1;
+  }
+
+  private inOrder(run: () => Promise<void>): Promise<void> {
+    const next = this.emitting.then(run);
+    this.emitting = next.catch(() => undefined);
+    return next;
+  }
+
+  private async push(service: BotProfileService, epoch: number): Promise<void> {
+    if (epoch !== this.epoch) return;
+    try {
+      const bots = await service.list();
+      const botsDirectory = await service.botsDirectory();
+      if (epoch !== this.epoch) return;
+      this.options.host.emit({ type: "bot.profiles.update", payload: { bots, botsDirectory } });
+    } catch (error) {
+      this.options.logger.warn({ err: error }, "Could not push the Bot list");
+    }
+  }
 
   dispatch(msg: SessionInboundMessage): Promise<void> | undefined {
     const service = this.options.service;

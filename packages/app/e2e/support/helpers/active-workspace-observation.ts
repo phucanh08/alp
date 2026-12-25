@@ -16,6 +16,7 @@ import { connectDaemonClient } from "./daemon-client-loader";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
 import { startIsolatedHostDaemon, type IsolatedHostDaemon } from "./isolated-host-daemon";
 import { createTempGitRepo } from "./workspace";
+import { groupSidebarByProject } from "./sidebar";
 import { waitForSidebarHydration } from "./workspace-ui";
 
 export interface SeededObservedWorkspace {
@@ -235,6 +236,8 @@ export async function openAppWithBranchAndDiffColumns(
       },
     },
   );
+  // metroTest skips the shared setup that stores project grouping; this reads project rows.
+  await groupSidebarByProject(page);
   await gotoAppShell(page);
   await waitForSidebarHydration(page);
 }

@@ -22,6 +22,15 @@ interface BotListState {
   setLoading: (serverId: string) => void;
   setBots: (serverId: string, bots: readonly BotProfile[], botsDirectory?: string | null) => void;
   setFailed: (serverId: string) => void;
+  /**
+   * The whole list the daemon pushed after a change. It counts as an edit, so a read that was out
+   * before it is read again rather than putting an older list back.
+   */
+  applyPushedBots: (
+    serverId: string,
+    bots: readonly BotProfile[],
+    botsDirectory: string | null,
+  ) => void;
   /** Applies a daemon reply for one Bot without waiting for the next list. */
   upsertBot: (serverId: string, bot: BotProfile) => void;
   removeBot: (serverId: string, botId: string) => void;
@@ -46,6 +55,11 @@ export const useBotListStore = create<BotListState>()((set) => ({
   setBots: (serverId, bots, botsDirectory = null) =>
     set((state) => ({
       byHost: { ...state.byHost, [serverId]: { status: "ready", bots, botsDirectory } },
+    })),
+  applyPushedBots: (serverId, bots, botsDirectory) =>
+    set((state) => ({
+      byHost: { ...state.byHost, [serverId]: { status: "ready", bots, botsDirectory } },
+      edits: { ...state.edits, [serverId]: (state.edits[serverId] ?? 0) + 1 },
     })),
   setFailed: (serverId) =>
     set((state) => ({

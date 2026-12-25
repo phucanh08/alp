@@ -4,7 +4,12 @@ import os from "node:os";
 import { DEFAULT_BOT_ID } from "@alp/protocol/bot-autonomy";
 import type { SessionInboundMessage, SessionOutboundMessage } from "@alp/protocol/messages";
 
-import { isTooBroadForProject, normalizeRemotePath, resolveLocalPath } from "./scope.js";
+import {
+  isTooBroadForProject,
+  isTooBroadRemoteDirectory,
+  normalizeRemotePath,
+  resolveLocalPath,
+} from "./scope.js";
 import type { BotAutonomyStore } from "./store.js";
 
 type Inbound<T extends SessionInboundMessage["type"]> = Extract<SessionInboundMessage, { type: T }>;
@@ -18,12 +23,7 @@ async function validateDirectory(input: { directory: string; local: boolean }): 
   if (!input.local) {
     const normalized = normalizeRemotePath(input.directory);
     // Roots and home directories (`/`, `/home/u`, `/Users/u`, `C:\\Users\\u`) are never a project.
-    const tooBroad =
-      !normalized ||
-      /^(\/|[A-Za-z]:\\?)$/.test(normalized) ||
-      /^\/(home|Users|root)(\/[^/]+)?$/.test(normalized) ||
-      /^[A-Za-z]:\\Users(\\[^\\]+)?$/i.test(normalized);
-    if (!normalized || tooBroad) {
+    if (!normalized || isTooBroadRemoteDirectory(normalized)) {
       throw new Error("Grant directory must be an absolute project path without '..'");
     }
     return normalized;

@@ -16,12 +16,13 @@ describe("BotProfilesSession", () => {
   let home: string;
   let sent: SessionOutboundMessage[];
   let session: BotProfilesSession;
+  let service: BotProfileService;
 
   beforeEach(() => {
     alpHome = createTempDirSync("bots-rpc-alp-", { cleanup: "manual" });
     home = createTempDirSync("bots-rpc-home-", { cleanup: "manual" });
     sent = [];
-    const service = new BotProfileService({
+    service = new BotProfileService({
       registry: new BotRegistry({
         alpHome,
         homeDir: () => home,
@@ -40,6 +41,7 @@ describe("BotProfilesSession", () => {
       host: { emit: (message) => sent.push(message) },
       service,
       clientId: "app-1",
+      logger,
     });
   });
   afterEach(() => {
@@ -79,6 +81,80 @@ describe("BotProfilesSession", () => {
     });
   });
 
+  it("pushes the whole list after a change made anywhere, only while observed", async () => {
+    const pushes = () =>
+      sent.filter(
+        (message): message is Extract<SessionOutboundMessage, { type: "bot.profiles.update" }> =>
+          message.type === "bot.profiles.update",
+      );
+    const until = async (count: number) => {
+      for (let i = 0; i < 100 && pushes().length < count; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    // Another client, or the CLI, goes through its own session on the same daemon.
+    const elsewhere = new BotProfilesSession({
+      host: { emit: () => undefined },
+      service,
+      clientId: "cli",
+      logger,
+    });
+    await elsewhere.dispatch({
+      type: "bot.profile.create.request",
+      requestId: "x",
+      name: "A",
+    } as never);
+    expect(pushes()).toHaveLength(0);
+
+    session.observe(true);
+    await elsewhere.dispatch({
+      type: "bot.profile.create.request",
+      requestId: "c",
+      name: "Ops",
+    } as never);
+    await until(1);
+    expect(
+      pushes()
+        .at(-1)
+        ?.payload.bots.map((bot) => bot.id),
+    ).toEqual(["default", "a", "ops"]);
+    expect(pushes().at(-1)?.payload.botsDirectory).toBeTruthy();
+
+    await elsewhere.dispatch({
+      type: "bot.profile.update.request",
+      requestId: "u",
+      id: "ops",
+      specialty: "Deploys",
+    } as never);
+    await until(2);
+    expect(
+      pushes()
+        .at(-1)
+        ?.payload.bots.find((bot) => bot.id === "ops")?.specialty,
+    ).toBe("Deploys");
+
+    await elsewhere.dispatch({
+      type: "bot.profile.delete.request",
+      requestId: "d",
+      id: "a",
+    } as never);
+    await until(3);
+    expect(
+      pushes()
+        .at(-1)
+        ?.payload.bots.map((bot) => bot.id),
+    ).toEqual(["default", "ops"]);
+
+    session.observe(false);
+    await elsewhere.dispatch({
+      type: "bot.profile.delete.request",
+      requestId: "d2",
+      id: "ops",
+    } as never);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(pushes()).toHaveLength(3);
+  });
+
   it("reports a bad request as an error on the response, never a throw", async () => {
     await send({ type: "bot.profile.create.request", requestId: "1", name: " " });
     expect(last("bot.profile.create.response").payload).toMatchObject({
@@ -112,6 +188,7 @@ describe("BotProfilesSession", () => {
       host: { emit: () => {} },
       service: undefined,
       clientId: "x",
+      logger,
     });
     expect(
       idle.dispatch({ type: "bot.profiles.list.request", requestId: "1" } as never),

@@ -24,6 +24,7 @@ import {
 } from "../support/helpers/new-workspace";
 import { connectSeedClient } from "../support/helpers/seed-client";
 import { createTempGitRepo } from "../support/helpers/workspace";
+import { groupSidebarByProject } from "../support/helpers/sidebar";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 
 test.describe("Worktree restore after daemon restart", () => {
@@ -64,6 +65,8 @@ test.describe("Worktree restore after daemon restart", () => {
 
   async function seedBrowser(page: Page) {
     const nowIso = new Date().toISOString();
+    // metroTest skips the shared setup that stores project grouping; this reads project rows.
+    await groupSidebarByProject(page);
     await page.addInitScript(
       ({ host, preferences }) => {
         localStorage.setItem("@alp:e2e", "1");

@@ -18,6 +18,7 @@ import {
 import { fillComposerDraft } from "../support/helpers/composer";
 import { pressSubmitBeforeTheNextRender } from "../support/helpers/creation";
 import { createAgentTabFromMenu } from "../support/helpers/workspace-tabs";
+import { groupSidebarByProject } from "../support/helpers/sidebar";
 
 for (const version of ["0.2.5", "0.7.2", "0.8.0"]) {
   let daemon: Awaited<ReturnType<typeof startIsolatedHostDaemon>>;
@@ -170,6 +171,8 @@ for (const version of ["0.2.5", "0.7.2", "0.8.0"]) {
         },
         { seededHost: host, preferences: buildCreateAgentPreferences() },
       );
+      // metroTest skips the shared setup; New workspace opens from the project row.
+      await groupSidebarByProject(page);
       await page.goto(buildHostWorkspaceRoute(daemon.serverId, workspaceId));
     }
 

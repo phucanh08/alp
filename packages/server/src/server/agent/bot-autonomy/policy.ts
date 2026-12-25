@@ -1,9 +1,10 @@
+import os from "node:os";
 import { resolveAgentLineage } from "../agent-caller-policy.js";
 import type { AgentAddress } from "@alp/protocol/addresses";
 import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
 
 import { ALP_MCP_SERVER_NAME } from "../runtime-mcp-config.js";
-import { isCandidateInGrant } from "./scope.js";
+import { isCandidateInGrant, isGrantTooBroad, resolveLocalPath } from "./scope.js";
 import { classifyWorkerRequest, type WorkerPermissionRequest } from "./worker-request.js";
 
 export interface AutonomyWorkspace {
@@ -210,11 +211,28 @@ function summarizeRequest(request: WorkerPermissionRequest): string {
   return typeof value === "string" ? value.slice(0, 300) : request.name;
 }
 
+/** The grants that may approve anything: a stored grant on a root or home directory approves nothing. */
+async function usableGrants(
+  grants: BotAutonomyGrant[],
+  localServerId: string,
+): Promise<BotAutonomyGrant[]> {
+  const home = await resolveLocalPath(os.homedir()).catch(() => os.homedir());
+  const usable: BotAutonomyGrant[] = [];
+  for (const grant of grants) {
+    const local = grant.serverId === localServerId;
+    if (!(await isGrantTooBroad({ local, directory: grant.directory, home }))) usable.push(grant);
+  }
+  return usable;
+}
+
 /** Decides one permission request raised by the Bot agent. The caller has already proven it is the Bot. */
 export async function decideBotCall(input: DecideInput): Promise<AutonomyDecision> {
   const tool = alpToolName(input.permissionName);
   if (!tool) return deny("not an Alp tool call");
   if (input.grants.length === 0) return deny("no active grant");
+  const grants = await usableGrants(input.grants, input.resolvers.localServerId);
+  if (grants.length === 0) return deny("no grant names a project directory");
+  input = { ...input, grants };
   const serverId = str(input.input.serverId) ?? input.resolvers.localServerId;
   switch (tool) {
     case "create_workspace":

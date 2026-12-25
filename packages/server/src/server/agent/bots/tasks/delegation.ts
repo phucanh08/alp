@@ -1,8 +1,9 @@
+import os from "node:os";
 import type { BotTask } from "@alp/protocol/bot-tasks";
 import type { BotProfile } from "@alp/protocol/bots";
 
 import { isBotAgentMetadata } from "../../bot-tool-policy.js";
-import { resolveLocalPath } from "../../bot-autonomy/scope.js";
+import { isTooBroadForProject, resolveLocalPath } from "../../bot-autonomy/scope.js";
 import type { BotTaskService } from "./service.js";
 import { BotTaskError } from "./store.js";
 
@@ -58,11 +59,18 @@ export function isMainAgent(agent: {
   return !isBotAgentMetadata(agent.metadata) && !agent.labels?.[PARENT_AGENT_LABEL];
 }
 
-/** Whether the Bot looks after the project at `realRoot`. A project that cannot be resolved is skipped. */
+/**
+ * Whether the Bot looks after the project at `realRoot`. A project that cannot be resolved is
+ * skipped, and so is a root, the home directory or a parent of it: creation refuses those, but an
+ * older daemon saved them, and `bots.json` is left as the user has it.
+ */
 export async function looksAfter(bot: BotProfile, realRoot: string): Promise<boolean> {
+  let home: string | null = null;
   for (const project of bot.projects) {
     const real = await resolveLocalPath(project).catch(() => null);
-    if (real === realRoot) return true;
+    if (real !== realRoot) continue;
+    home ??= await resolveLocalPath(os.homedir()).catch(() => os.homedir());
+    if (!isTooBroadForProject(real, home)) return true;
   }
   return false;
 }

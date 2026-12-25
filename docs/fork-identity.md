@@ -72,7 +72,8 @@ The iOS and Android apps are still Paseo. These are untouched:
 
 - `packages/app/app.config.js`, `eas.json`, `.eas/`, `fastlane/`, `packages/app/plugins/`, the
   native `ios/` and `android/` directories, Swift/Kotlin/C++ sources, `expo-module.config.json`,
-  and store/F-Droid metadata.
+  and store/F-Droid metadata. The app name there is `Paseo`, so the web and desktop page title
+  is written in `packages/app/public/index.html` instead of Expo's `%WEB_TITLE%`.
 - Bundle and package ids `sh.paseo`, `sh.paseo.debug` and the native module package names.
 - Native module names (`PaseoTerminal`, `PaseoHardwareKeyboard`, ...) and the module directories
   `packages/app/modules/paseo-*`.

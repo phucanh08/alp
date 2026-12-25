@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { useIsBotDirectory } from "@/bot/use-bot-directories";
 import { useOpenProject } from "@/hooks/use-open-project";
 import { useProjectRootPaths } from "@/stores/session-store-hooks";
 import {
@@ -48,6 +49,7 @@ export interface ProjectSuggestionsController {
 export function useProjectSuggestions(serverId: string): ProjectSuggestionsController {
   const state = useProviderSuggestions(serverId);
   const projectRootPaths = useProjectRootPaths(serverId);
+  const isBotDirectory = useIsBotDirectory();
   const openProject = useOpenProject(serverId);
   const [now] = useState(() => new Date());
   const [choices, setChoices] = useState<Record<string, boolean>>({});
@@ -55,8 +57,14 @@ export function useProjectSuggestions(serverId: string): ProjectSuggestionsContr
 
   const providers = state.status === "ready" ? state.providers : null;
   const suggestions = useMemo(
-    () => (providers ? mergeProviderSuggestions(providers, new Set(projectRootPaths)) : []),
-    [providers, projectRootPaths],
+    () =>
+      providers
+        ? mergeProviderSuggestions(providers, new Set(projectRootPaths)).filter(
+            // A Bot's chats run in its own directory, which is not a project to suggest.
+            (suggestion) => !isBotDirectory(serverId, suggestion.rootPath),
+          )
+        : [],
+    [isBotDirectory, providers, projectRootPaths, serverId],
   );
   const checkedRootPaths = useMemo(
     () =>

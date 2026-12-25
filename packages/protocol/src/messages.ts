@@ -3050,6 +3050,21 @@ export const BotProfilesListResponseSchema = z.object({
   }),
 });
 
+/**
+ * Pushed after a Bot is added, edited or removed (from any client, the CLI included) to a client
+ * that subscribed to `bot.profiles.update` through `session.events.set_subscription`
+ * (`DaemonClient.observeBotProfiles`). `bots` is the whole list, as `bot.profiles.list` answers it:
+ * replace what the client holds. A Bot renaming itself in its memory is not a profile change.
+ */
+export const BotProfilesUpdateMessageSchema = z.object({
+  type: z.literal("bot.profiles.update"),
+  payload: z.object({
+    subscriptionId: z.string().optional(),
+    bots: z.array(BotProfileSchema),
+    botsDirectory: z.string().optional(),
+  }),
+});
+
 export const BotProfileCreateResponseSchema = z.object({
   type: z.literal("bot.profile.create.response"),
   payload: z.object({
@@ -4421,6 +4436,8 @@ export const SessionEventSubscriptionSchema = z.enum([
   "agent.background_work.update",
   // COMPAT(botTasks): subscribe only when server_info.features.botTasks.
   "bot.tasks.update",
+  // COMPAT(botProfilesUpdate): subscribe only when server_info.features.botProfilesUpdate.
+  "bot.profiles.update",
   "terminal_attention_required",
   "plugin.notification",
   "status.server_info",
@@ -5156,6 +5173,9 @@ export const ServerInfoStatusPayloadSchema = z
         // `callerAgentId` on `bot.task.create|cancel.request`, where an agent adds or cancels as
         // itself under the Main-to-Bot rules.
         botTasks: z.boolean().optional(),
+        // COMPAT(botProfilesUpdate): added after v0.23.0, remove gate after 2027-12-25.
+        // The daemon pushes `bot.profiles.update` to a client that subscribes to it.
+        botProfilesUpdate: z.boolean().optional(),
         // COMPAT(botProjectMemory): added in v0.20.0, remove gate after the next stable release.
         // The Bot's memory lives in `.alp/memory` of its directory when the Bot is tagged for it.
         botProjectMemory: z.boolean().optional(),
@@ -9285,6 +9305,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   BotProfileCreateResponseSchema,
   BotProfileUpdateResponseSchema,
   BotProfileDeleteResponseSchema,
+  BotProfilesUpdateMessageSchema,
   BotTasksListResponseSchema,
   BotTaskCreateResponseSchema,
   BotTaskUpdateResponseSchema,
@@ -9531,6 +9552,7 @@ export type BotProfilesListResponse = z.infer<typeof BotProfilesListResponseSche
 export type BotProfileCreateResponse = z.infer<typeof BotProfileCreateResponseSchema>;
 export type BotProfileUpdateResponse = z.infer<typeof BotProfileUpdateResponseSchema>;
 export type BotProfileDeleteResponse = z.infer<typeof BotProfileDeleteResponseSchema>;
+export type BotProfilesUpdateMessage = z.infer<typeof BotProfilesUpdateMessageSchema>;
 export type BotTasksListResponse = z.infer<typeof BotTasksListResponseSchema>;
 export type BotTaskResponse = z.infer<typeof BotTaskCreateResponseSchema>;
 export type BotTasksUpdateMessage = z.infer<typeof BotTasksUpdateMessageSchema>;

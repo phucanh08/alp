@@ -1,6 +1,7 @@
 import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { mkdirSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BotAutonomyGrant } from "@alp/protocol/bot-autonomy";
 
@@ -168,6 +169,42 @@ describe("decideBotCall: create_workspace", () => {
 
   it("prompts with no grant", async () => {
     expect((await decide(world(), "create_workspace", base, [])).allow).toBe(false);
+  });
+
+  it("grants nothing from a stored grant on a root, the home directory or above it", async () => {
+    // Older daemons accepted these; the file still holds them, so the check runs on every call.
+    const home = homedir();
+    const local = [
+      ["/", "/work/demo"],
+      [home, join(home, "project")],
+      [dirname(home), join(home, "project")],
+    ];
+    for (const [directory, path] of local) {
+      const stored = grant({ directory });
+      const decision = await decide(world(), "create_workspace", { ...base, path }, [stored]);
+      expect(decision.allow, directory).toBe(false);
+    }
+    const remote = [
+      ["C:\\", "C:\\work\\demo"],
+      ["D:\\", "D:\\src\\demo"],
+      ["C:\\Users\\me", "C:\\Users\\me\\demo"],
+      ["/home/me", "/home/me/demo"],
+      ["/Users/me", "/Users/me/demo"],
+      ["/", "/srv/demo"],
+    ];
+    for (const [directory, path] of remote) {
+      const stored = grant({ serverId: REMOTE, directory });
+      const input = { ...base, path, serverId: REMOTE };
+      expect((await decide(world(), "create_workspace", input, [stored])).allow, directory).toBe(
+        false,
+      );
+    }
+  });
+
+  it("still honours a project grant stored next to a broad one", async () => {
+    const grants = [grant({ id: "bag_root", directory: "/" }), grant({ id: "bag_demo" })];
+    const decision = await decide(world(), "create_workspace", base, grants);
+    expect(decision.allow && decision.grant.id).toBe("bag_demo");
   });
 });
 

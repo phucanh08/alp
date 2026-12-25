@@ -1,6 +1,7 @@
-import { forwardRef, useCallback, type ComponentProps } from "react";
+import { forwardRef, useCallback, useMemo, type ComponentProps } from "react";
 import { Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { isWeb } from "@/constants/platform";
 import { ComboboxTrigger } from "@/components/ui/combobox-trigger";
 import { toolbarContentSlot, toolbarSlot } from "@/components/ui/control-geometry";
 import { useComposerControlLayout } from "@/composer/agent-controls/layout-context";
@@ -19,6 +20,8 @@ type AgentControlTriggerProps = Omit<
   showToolbarLabel?: boolean;
   showCaret?: boolean;
   open?: boolean;
+  /** A toggle's state, reported as pressed; absent on a control that is not a toggle. */
+  toggledOn?: boolean;
   onPress: () => void;
   accessibilityLabel: string;
 };
@@ -34,6 +37,7 @@ export const AgentControlTrigger = forwardRef<View, AgentControlTriggerProps>(
       showToolbarLabel = true,
       showCaret = false,
       open = false,
+      toggledOn,
       disabled = false,
       onPress,
       accessibilityLabel,
@@ -50,6 +54,11 @@ export const AgentControlTrigger = forwardRef<View, AgentControlTriggerProps>(
       glyph.tone === "foreground" ? styles.iconColorForeground.color : styles.iconColor.color;
     const resolvedIconColor = iconColor ?? (isSheet ? styles.iconColor.color : toolbarIconColor);
     const showValue = isSheet || showToolbarLabel;
+    // React Native Web does not map `accessibilityState` to ARIA, so the web gets `aria-pressed`.
+    const pressedProps = useMemo(() => {
+      if (toggledOn === undefined) return null;
+      return isWeb ? { "aria-pressed": toggledOn } : { accessibilityState: { checked: toggledOn } };
+    }, [toggledOn]);
     const triggerStyle = useCallback(
       ({ pressed, hovered }: PressableStateCallbackType) => [
         isSheet ? styles.sheetRow : styles.toolbarControl,
@@ -71,6 +80,7 @@ export const AgentControlTrigger = forwardRef<View, AgentControlTriggerProps>(
         style={triggerStyle}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
+        {...pressedProps}
         testID={testID}
         chevron={showCaret ? undefined : null}
         block={isSheet}

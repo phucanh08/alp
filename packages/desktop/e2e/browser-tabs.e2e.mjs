@@ -31,6 +31,7 @@ import {
 } from "./browser-focus.electron.mjs";
 import { runBrowserPermissionsRegression } from "./browser-permissions.electron.mjs";
 import { runBrowserCertificatesRegression } from "./browser-certificates.electron.mjs";
+import { runBrowserNetworkChangeRegression } from "./browser-network-change.electron.mjs";
 import { runBrowserTabDragRegression } from "./browser-tab-drag.electron.mjs";
 import { runSettingsMemoryRegression } from "./settings-memory.electron.mjs";
 
@@ -1731,6 +1732,7 @@ async function main() {
     browserTabDrag: process.env.ALP_DESKTOP_BROWSER_TAB_DRAG_ONLY === "1",
     browserPermissions: process.env.ALP_DESKTOP_BROWSER_PERMISSIONS_ONLY === "1",
     browserCertificates: process.env.ALP_DESKTOP_BROWSER_CERTIFICATES_ONLY === "1",
+    browserNetworkChange: process.env.ALP_DESKTOP_BROWSER_NETWORK_CHANGE_ONLY === "1",
     browserFocus: process.env.ALP_DESKTOP_BROWSER_FOCUS_ONLY === "1",
     workspaceSwitcher: process.env.ALP_DESKTOP_WORKSPACE_SWITCHER_ONLY === "1",
     pluginLinks: process.env.ALP_DESKTOP_PLUGIN_LINKS_ONLY === "1",
@@ -1953,6 +1955,16 @@ async function main() {
         artifactDir,
         evaluateMain: (expression) => evaluateDesktopWindow(inspectorPort, expression),
       });
+    const checkNetworkChange = (browserClient) =>
+      runBrowserNetworkChangeRegression({
+        page,
+        client: browserClient,
+        call: (name, args) => callBrowserTool(browserClient, name, args),
+        serverId: status.serverId,
+        browserWorkspaceId: workspaceIds[0],
+        artifactDir,
+        evaluateMain: (expression) => evaluateDesktopWindow(inspectorPort, expression),
+      });
     const checkTabDrag = async () => {
       const workspaceId = workspaceIds[2];
       const agentId = await createCallerAgent(daemonPort, alpHome, workspaceId);
@@ -1992,6 +2004,12 @@ async function main() {
         key: "certificates",
         run: checkCertificates,
         passed: "Desktop browser certificate regression passed.",
+      },
+      {
+        enabled: only.browserNetworkChange,
+        key: "networkChange",
+        run: checkNetworkChange,
+        passed: "Desktop browser network change regression passed.",
       },
     ].find((journey) => journey.enabled);
     if (singleClientJourney) {
@@ -2098,6 +2116,7 @@ async function main() {
     });
     const permissions = await checkPermissions(client);
     const certificates = await checkCertificates(client);
+    const networkChange = await checkNetworkChange(client);
     const pluginLinks = await checkPluginLinks();
     const tabDrag = await checkTabDrag();
     const routingClient = await connectBrowserToolClient(daemonPort, alpHome, typingAgent.agentId);
@@ -2130,6 +2149,7 @@ async function main() {
       workspaceSwitcher,
       permissions,
       certificates,
+      networkChange,
       settingsMemory,
       pluginLinks,
       adaptiveTheme,

@@ -1795,6 +1795,54 @@ describe("ClaudeAgentSession features", () => {
     ).resolves.toEqual({ controls: [], options: {} });
   });
 
+  test("answers only the options its controls draw for the model", async () => {
+    const client = new ClaudeAgentClient({ logger, resolveVersion: async () => "2.1.284" });
+    const providerOptions = {
+      fast_mode: true,
+      ultracode: true,
+      extraArgs: { settings: '{"env":{}}' },
+    };
+
+    await expect(
+      client.listControls({
+        provider: "claude",
+        cwd: process.cwd(),
+        model: "claude-opus-4-8",
+        providerOptions,
+      }),
+    ).resolves.toMatchObject({ options: { fast_mode: true, ultracode: true } });
+    await expect(
+      client.listControls({
+        provider: "claude",
+        cwd: process.cwd(),
+        model: "claude-opus-4-8",
+        providerOptions,
+      }),
+    ).resolves.not.toHaveProperty("options.extraArgs");
+
+    // Fast does not apply to Sonnet 5, so the answer does not report it on.
+    await expect(
+      client.listControls({
+        provider: "claude",
+        cwd: process.cwd(),
+        model: "claude-sonnet-5",
+        providerOptions,
+      }),
+    ).resolves.toEqual({
+      controls: [expect.objectContaining({ key: "ultracode" })],
+      options: { ultracode: true },
+    });
+
+    await expect(
+      client.listControls({
+        provider: "claude",
+        cwd: process.cwd(),
+        model: "claude-sonnet-4-6",
+        providerOptions,
+      }),
+    ).resolves.toEqual({ controls: [], options: {} });
+  });
+
   test("opens with Fast off on a model that has none, so unrelated options still apply", async () => {
     const { queryFactory } = createQueryMock();
     const client = new ClaudeAgentClient({

@@ -31,6 +31,7 @@ import {
   skipSetup,
   startSetupHost,
 } from "../support/helpers/onboarding";
+import { groupSidebarByProject } from "../support/helpers/sidebar";
 import {
   chooseCustomSkills,
   openSkillSelection,
@@ -55,6 +56,8 @@ test("a new user is walked through setup once", async ({ page }, testInfo) => {
   const repo = await createTempGitRepo("onboarding-folder-");
 
   try {
+    // The last step finds the added project by its sidebar row; see `groupSidebarByProject`.
+    await groupSidebarByProject(page);
     await openAppAsNewUser(page, host);
 
     await test.step("setup opens on Appearance and a theme applies at once", async () => {
@@ -118,6 +121,8 @@ test("a new user is walked through setup once", async ({ page }, testInfo) => {
       await expectSetupStep(page, "Add your projects");
       await expect(setupModal(page).getByText(repo.path, { exact: true })).toBeVisible();
       await expect(setupModal(page).getByText("Added", { exact: true })).toBeVisible();
+      // The Bot's own directory is not a project the user added, nor one to suggest.
+      await expect(setupModal(page).getByText("alp-bot", { exact: true })).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath("3-projects.png") });
     });
 
@@ -295,6 +300,8 @@ test("setup suggests the repos the user already ran agents in", async ({ page },
   });
 
   try {
+    // The last step finds the added repo by its sidebar row; see `groupSidebarByProject`.
+    await groupSidebarByProject(page);
     await openAppAsNewUser(page, host);
     await expectSetupStep(page, "Welcome to Alp");
     await goToSetupStep(page, "Projects");

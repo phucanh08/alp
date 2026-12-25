@@ -22,7 +22,7 @@ import {
   useAddProjectFlowStore,
   type AddProjectFlowRequest,
 } from "@/stores/add-project-flow-store";
-import { useRecommendedProjectPaths } from "@/stores/session-store-hooks";
+import { useUserRecommendedProjectPaths } from "@/bot/use-bot-directories";
 import { formatShortcut } from "@/utils/format-shortcut";
 import { getShortcutOs } from "@/utils/shortcut-platform";
 import { CloneTab, useCloneTab } from "./clone-tab";
@@ -130,7 +130,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
   const host = currentAddProjectHost(state);
   const submitting = isAddProjectSubmitting(state);
   const failure = addProjectFailure(state);
-  const recommendedPaths = useRecommendedProjectPaths(state.hostId);
+  const recommendedPaths = useUserRecommendedProjectPaths(state.hostId);
   const rememberedLocation = useAddProjectFlowStore((store) =>
     state.hostId ? store.lastLocationByHost[state.hostId] : undefined,
   );

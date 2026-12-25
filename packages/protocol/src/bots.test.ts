@@ -97,6 +97,47 @@ describe("Bot profile messages", () => {
     expect(withFlag).toMatchObject({ payload: { features: { bots: true } } });
   });
 
+  it("pushes the whole list as bot.profiles.update to a client that subscribes, behind its own flag", () => {
+    const bot = {
+      id: "devops",
+      name: "Ops",
+      icon: null,
+      specialty: "Deploys",
+      provider: null,
+      model: null,
+      projects: [],
+      directory: "/home/u/alp-bots/devops",
+    };
+    expect(
+      SessionOutboundMessageSchema.parse({
+        type: "bot.profiles.update",
+        payload: { subscriptionId: "s1", bots: [bot], botsDirectory: "/home/u/alp-bots" },
+      }),
+    ).toMatchObject({ type: "bot.profiles.update", payload: { bots: [bot] } });
+    expect(
+      SessionInboundMessageSchema.safeParse({
+        type: "session.events.set_subscription.request",
+        requestId: "r1",
+        events: ["bot.profiles.update"],
+      }).success,
+    ).toBe(true);
+    const base = {
+      type: "status",
+      payload: { status: "server_info", serverId: "srv", hostname: null, version: null },
+    };
+    // A daemon from before the push sends no flag; a client reads that as "not supported".
+    const older = SessionOutboundMessageSchema.parse({
+      ...base,
+      payload: { ...base.payload, features: { bots: true, botTasks: true } },
+    }) as { payload: { features?: { botProfilesUpdate?: boolean } } };
+    expect(older.payload.features?.botProfilesUpdate).toBeUndefined();
+    const newer = SessionOutboundMessageSchema.parse({
+      ...base,
+      payload: { ...base.payload, features: { bots: true, botProfilesUpdate: true } },
+    }) as { payload: { features?: { botProfilesUpdate?: boolean } } };
+    expect(newer.payload.features?.botProfilesUpdate).toBe(true);
+  });
+
   it("accepts ids a directory name can hold and nothing else", () => {
     for (const id of ["default", "devops", "do-viet-2", "a"]) {
       expect(BOT_ID_PATTERN.test(id)).toBe(true);

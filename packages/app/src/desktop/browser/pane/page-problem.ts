@@ -9,7 +9,28 @@ export type BrowserPageProblem =
       /** Main's record of the refused certificate; null until it arrives or when main has none. */
       warning: DesktopBrowserCertificateWarning | null;
     }
-  | { kind: "not-tls"; url: string; host: string; httpUrl: string };
+  | { kind: "not-tls"; url: string; host: string; httpUrl: string }
+  | {
+      kind: "network-changed";
+      url: string;
+      /** Shown instead of the URL, which on a sign-in redirect carries the user's sign-in data. */
+      host: string;
+      /**
+       * `retried`: every automatic try failed. `form-not-resent`: a form submission, never sent
+       * again by itself. `unknown`: the method could not be read, so nothing was tried.
+       * `not-reloaded`: a reload started nothing, as Chromium does rather than send a form again.
+       */
+      reason: "retried" | "form-not-resent" | "unknown" | "not-reloaded";
+    };
+
+/** The host of a web URL, or null. */
+export function hostOfUrl(url: string): string | null {
+  try {
+    return new URL(url).host || null;
+  } catch {
+    return null;
+  }
+}
 
 // Chromium numbers certificate errors -200 through -299 (net/base/net_error_list.h).
 const FIRST_CERTIFICATE_ERROR = -200;
@@ -68,5 +89,9 @@ export function classifyBrowserLoadFailure(details: {
 
 /** `loadURL` rejections the pane already explains through `did-fail-load`. */
 export function isExplainedLoadRejection(message: string): boolean {
-  return /\bERR_CERT_[A-Z_]+\b/.test(message) || message.includes("ERR_SSL_PROTOCOL_ERROR");
+  return (
+    /\bERR_CERT_[A-Z_]+\b/.test(message) ||
+    message.includes("ERR_SSL_PROTOCOL_ERROR") ||
+    message.includes("ERR_NETWORK_CHANGED")
+  );
 }

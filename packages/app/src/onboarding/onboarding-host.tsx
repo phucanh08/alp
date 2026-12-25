@@ -3,7 +3,8 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { isNative } from "@/constants/platform";
 import { useDirectoryDemand } from "@/hooks/use-directory-demand";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
-import { useHasHydratedWorkspaces, useProjectRootPaths } from "@/stores/session-store-hooks";
+import { useUserProjectRootPaths } from "@/bot/use-bot-directories";
+import { useHasHydratedWorkspaces } from "@/stores/session-store-hooks";
 import { getOnboardingModel } from "./internal/onboarding-instance";
 import { OnboardingModal } from "./internal/onboarding-modal";
 import { useSetupHostServerId } from "./internal/use-setup-host";
@@ -21,7 +22,7 @@ function OnboardingGate() {
   const serverId = useSetupHostServerId();
   const isConnected = useHostRuntimeIsConnected(serverId ?? "");
   const hasHydratedWorkspaces = useHasHydratedWorkspaces(serverId);
-  const projectRootPaths = useProjectRootPaths(serverId);
+  const projectRootPaths = useUserProjectRootPaths(serverId);
   const isCompact = useIsCompactFormFactor();
   const hasProjects = projectRootPaths.length > 0;
 

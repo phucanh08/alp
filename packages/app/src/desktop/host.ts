@@ -247,6 +247,13 @@ export interface DesktopBrowserBridge {
   /** Trusts the certificate main recorded for this tab's failed load, then reloads it. */
   allowCertificate?: (input: { browserId: string; url: string }) => Promise<boolean>;
   getCertificateStatus?: (browserId: string) => Promise<{ certificateBypassed: boolean } | null>;
+  /**
+   * The request behind this tab's last failed main-frame load (`method` after redirects); null
+   * when main saw none. An older desktop build has no such call.
+   */
+  getLoadFailure?: (
+    browserId: string,
+  ) => Promise<{ url: string; method: string; error: string } | null>;
   clearProfile?: (input?: {
     slug?: string;
     legacyBrowserIds?: string[];

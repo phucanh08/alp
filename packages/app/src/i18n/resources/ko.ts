@@ -849,6 +849,17 @@ export const ko: TranslationResources = {
           openHttp: "http://로 열기",
         },
       },
+      networkChanged: {
+        title: "{{host}}을(를) 불러오는 중에 네트워크가 바뀌었습니다",
+        retried: "Alp가 몇 번 다시 시도했습니다. VPN이나 Wi-Fi를 확인한 뒤 다시 시도하세요.",
+        description: "VPN이나 Wi-Fi를 확인한 뒤 다시 시도하세요.",
+        formNotResent:
+          "이 페이지는 보낸 양식입니다. 두 번 제출되지 않도록 Alp가 다시 보내지 않았습니다. 연결된 뒤 돌아가서 다시 보내세요.",
+        notReloaded:
+          "Alp가 이 페이지를 다시 불러오지 못했습니다. 아무것도 두 번 보내지 않았습니다. 연결된 뒤 돌아가서 다시 여세요.",
+        retry: "다시 시도",
+        back: "뒤로",
+      },
     },
     terminal: {
       hostDisconnected: "호스트가 연결되어 있지 않습니다",

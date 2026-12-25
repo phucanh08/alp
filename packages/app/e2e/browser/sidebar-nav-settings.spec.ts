@@ -126,10 +126,12 @@ test.describe("Sidebar items in Appearance settings", () => {
     ).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-schedules"]:visible')).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-nav-drag-strip"]:visible')).toHaveCount(0);
-    await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(0);
+    // Alp's Bot row is the one header row a stock sidebar shows, ruled off from the workspaces.
+    await expect(page.locator('[data-testid="sidebar-bot"]:visible')).toHaveCount(1);
+    await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(1);
 
     await openSidebarNavSettings(page);
-    await expect(page.getByTestId("sidebar-nav-section-header")).toHaveCount(0);
+    await expect(page.getByTestId("sidebar-nav-section-header")).toBeVisible();
     await expect(page.getByTestId("sidebar-nav-section-footer")).toBeVisible();
   });
 
@@ -141,6 +143,8 @@ test.describe("Sidebar items in Appearance settings", () => {
       { key: "history", visible: true },
       { key: "search", visible: false },
       { key: "schedules", visible: false },
+      // With Alp's Bot row hidden too, nothing is left to draw in the header.
+      { key: "bot", visible: false },
     ]);
     await gotoAppShell(page);
 
@@ -152,6 +156,7 @@ test.describe("Sidebar items in Appearance settings", () => {
       page.locator('[data-testid="sidebar-global-new-workspace"]:visible'),
     ).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-schedules"]:visible')).toBeVisible();
+    await expect(page.locator('[data-testid="sidebar-bot"]:visible')).toHaveCount(0);
     await expect(page.locator('[data-testid="sidebar-nav-drag-strip"]:visible')).toHaveCount(0);
     await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(0);
   });

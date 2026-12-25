@@ -33,7 +33,9 @@ interface ComposerControlBase {
   highlight?: "blue" | "green" | "purple" | "yellow";
   /** Defaults to the title, or to "title: choice" on an icon-only select. */
   tooltip?: string;
-  /** Defaults to the tooltip. */
+  /** A line under the tooltip, read after it too. */
+  description?: string;
+  /** Defaults to the tooltip, then the description. */
   accessibilityLabel?: string;
   testID?: string;
 }
@@ -123,6 +125,8 @@ interface ControlView {
   tooltip: string;
   /** Whether pressing the trigger opens a list instead of acting. */
   opensList: boolean;
+  /** A toggle the trigger flips on press, and its state; absent otherwise. */
+  toggledOn?: boolean;
 }
 
 function describeControl(
@@ -153,6 +157,7 @@ function describeControl(
       iconOnly: true,
       tooltip: item.tooltip ?? item.title,
       opensList: isSheet,
+      ...(isSheet ? {} : { toggledOn: item.value }),
     };
   }
   const choiceLabel =
@@ -173,6 +178,11 @@ function describeControl(
     tooltip: iconOnly && !isSheet ? `${item.title}: ${choiceLabel}` : (item.tooltip ?? item.title),
     opensList: true,
   };
+}
+
+function resolveAccessibilityLabel(item: ComposerControlItem, view: ControlView): string {
+  if (item.accessibilityLabel) return item.accessibilityLabel;
+  return item.description ? `${view.tooltip}. ${item.description}` : view.tooltip;
 }
 
 type SelectItem = Extract<ComposerControlItem, { type: "select" }>;
@@ -245,7 +255,7 @@ export function ComposerControl({
   );
 
   const select = item.type === "select" ? item : null;
-  const accessibilityLabel = item.accessibilityLabel ?? view.tooltip;
+  const accessibilityLabel = resolveAccessibilityLabel(item, view);
   const trigger = isField ? (
     <FieldControlTrigger
       ref={anchorRef}
@@ -268,6 +278,7 @@ export function ComposerControl({
       open={view.opensList && open}
       disabled={disabled || pending}
       onPress={view.opensList ? handleOpenPress : handlePress}
+      toggledOn={view.toggledOn}
       accessibilityLabel={accessibilityLabel}
       testID={item.testID}
     />
@@ -283,7 +294,11 @@ export function ComposerControl({
             {trigger}
           </TooltipTrigger>
           <TooltipContent side="top" align="center" offset={8}>
-            <ControlTooltipHint label={view.tooltip} shortcutKeys={shortcutKeys} />
+            <ControlTooltipHint
+              label={view.tooltip}
+              description={item.description}
+              shortcutKeys={shortcutKeys}
+            />
           </TooltipContent>
         </Tooltip>
       )}
@@ -404,15 +419,24 @@ function ComposerControlSlot({
 
 export function ControlTooltipHint({
   label,
+  description,
   shortcutKeys,
 }: {
   label: string;
+  description?: string;
   shortcutKeys?: ShortcutKey[][] | null;
 }) {
-  return (
+  const row = (
     <View style={styles.tooltipRow}>
       <Text style={styles.tooltipText}>{label}</Text>
       {shortcutKeys ? <Shortcut chord={shortcutKeys} /> : null}
+    </View>
+  );
+  if (!description) return row;
+  return (
+    <View style={styles.tooltipColumn}>
+      {row}
+      <Text style={styles.tooltipDescription}>{description}</Text>
     </View>
   );
 }
@@ -423,6 +447,9 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
+  tooltipColumn: {
+    gap: theme.spacing[1],
+  },
   fieldIcon: { color: theme.colors.foregroundMuted },
   blue: { color: theme.colors.palette.blue[400] },
   purple: { color: theme.colors.palette.purple[500] },
@@ -432,5 +459,10 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     lineHeight: theme.fontSize.base * 1.4,
+  },
+  tooltipDescription: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    lineHeight: theme.fontSize.sm * 1.4,
   },
 }));

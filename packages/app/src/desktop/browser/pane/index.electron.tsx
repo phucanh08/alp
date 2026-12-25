@@ -99,10 +99,16 @@ import {
 } from "./element-selector.electron";
 import {
   classifyBrowserLoadFailure,
+  hostOfUrl,
   isExplainedLoadRejection,
   type BrowserPageProblem,
 } from "./page-problem";
 import { BrowserPageProblemPanel } from "./page-problem-panel.electron";
+import {
+  isNetworkChangedFailure,
+  NetworkChangeRetry,
+  type NetworkChangeOutcome,
+} from "./network-change-retry";
 
 type ElectronWebview = HTMLElement & {
   canGoBack?: () => boolean;
@@ -209,6 +215,35 @@ function getWebviewLoadErrorMessage(event: Event, failedToLoadLabel: string): st
       : null;
 
   return url ? `${description}: ${url}` : description;
+}
+
+type NetworkChangeReason = Extract<BrowserPageProblem, { kind: "network-changed" }>["reason"];
+
+/** Why the pane stopped trying after a network change, by the retry controller's outcome. */
+const NETWORK_CHANGE_REASONS: Record<
+  Exclude<NetworkChangeOutcome["kind"], "retrying">,
+  NetworkChangeReason
+> = {
+  exhausted: "retried",
+  "form-not-resent": "form-not-resent",
+  "unknown-method": "unknown",
+};
+
+/**
+ * The method main saw for this tab's failed load of `url`, or null when it cannot say (an older
+ * desktop build, no record, or a record for another URL). Null never leads to a reload.
+ */
+async function readFailedLoadMethod(browserId: string, url: string): Promise<string | null> {
+  const getLoadFailure = getDesktopHost()?.browser?.getLoadFailure;
+  if (typeof getLoadFailure !== "function") {
+    return null;
+  }
+  try {
+    const failure = await getLoadFailure(browserId);
+    return failure && failure.url === url ? failure.method : null;
+  } catch {
+    return null;
+  }
 }
 
 function getLoadUrlRejectionMessage(error: unknown, failedToLoadLabel: string): string | null {
@@ -860,6 +895,7 @@ export function BrowserPane({
   const pendingNavigationUrlRef = useRef<string | null>(null);
   const queuedNavigationUrlRef = useRef<string | null>(null);
   const navigateRef = useRef<(nextUrl: string) => void>(() => {});
+  const networkRetryRef = useRef<NetworkChangeRetry | null>(null);
   const annotationMarkersRef = useRef<BrowserAnnotationMarker[]>([]);
   const [selectorMode, setSelectorMode] = useState<"annotate" | "screenshot" | null>(null);
   const selectorControllerRef = useRef<ReturnType<typeof createElementSelectorController> | null>(
@@ -1065,7 +1101,53 @@ export function BrowserPane({
             rememberResolvedBrowserWebviewSize(browserIdRef.current, webview);
           });
 
+    // Reloads after ERR_NETWORK_CHANGED. A load counts as finished only when it did not fail:
+    // Chromium also finishes loading its error page.
+    let effectLive = true;
+    let loadSequence = 0;
+    let failedThisLoad = false;
+    // From a network-change failure until its reload starts or its explanation shows.
+    let networkChangeInFlight = false;
+    const showNetworkChangeProblem = (url: string, reason: NetworkChangeReason) => {
+      networkChangeInFlight = false;
+      updateBrowserRef.current(browserIdRef.current, { isLoading: false, lastError: null });
+      setPageProblem({ kind: "network-changed", url, host: hostOfUrl(url) ?? "", reason });
+    };
+    const networkRetry = new NetworkChangeRetry({
+      schedule: (run, delayMs) => setTimeout(run, delayMs),
+      cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      currentUrl: () => (webview.isConnected ? (webview.getURL?.() ?? null) : null),
+      reload: () => webview.reload?.(),
+      isLoading: () => webview.isConnected && webview.isLoading?.() === true,
+      onStopped: (url, why) =>
+        showNetworkChangeProblem(url, why === "ignored" ? "not-reloaded" : "unknown"),
+    });
+    networkRetryRef.current = networkRetry;
+    const handleNetworkChanged = (url: string) => {
+      failedThisLoad = true;
+      networkChangeInFlight = true;
+      const sequence = loadSequence;
+      updateBrowserRef.current(browserIdRef.current, { isLoading: true, lastError: null });
+      void decideAfterNetworkChange(url, sequence);
+    };
+    const decideAfterNetworkChange = async (url: string, sequence: number) => {
+      const method = await readFailedLoadMethod(browserIdRef.current, url);
+      // The tab closed, or another load began, while main was asked.
+      if (!effectLive || sequence !== loadSequence) {
+        return;
+      }
+      const outcome = networkRetry.onFailure({ url, method });
+      if (outcome.kind === "retrying") {
+        return;
+      }
+      showNetworkChangeProblem(url, NETWORK_CHANGE_REASONS[outcome.kind]);
+    };
+
     const handleStartLoading = () => {
+      loadSequence += 1;
+      failedThisLoad = false;
+      networkChangeInFlight = false;
+      networkRetry.onLoadStarted();
       selectorControllerRef.current?.stopForWebview(webview);
       setPageProblem(null);
       setContinuingPastCertificate(false);
@@ -1073,7 +1155,13 @@ export function BrowserPane({
       syncNavigationState({ syncUrl: false });
     };
     const handleStopLoading = () => {
-      updateBrowser(browserId, { isLoading: false });
+      if (!failedThisLoad) {
+        networkRetry.onLoaded();
+      }
+      // A network change keeps the tab loading until its retry or its explanation lands.
+      if (!networkChangeInFlight) {
+        updateBrowser(browserId, { isLoading: false });
+      }
       syncNavigationState();
     };
     const handleNavigate = (event: Event) => {
@@ -1106,6 +1194,8 @@ export function BrowserPane({
         return;
       }
       const normalized = normalizeWorkspaceBrowserUrl(nextUrl);
+      // The page went somewhere else: a waiting reload must not pull it back.
+      networkRetry.cancel();
       pendingNavigationUrlRef.current = normalized;
       updateBrowserRef.current(browserIdRef.current, {
         url: normalized,
@@ -1127,6 +1217,18 @@ export function BrowserPane({
       updateBrowserRef.current(browserIdRef.current, { faviconUrl: favicons[0] ?? null });
     };
     const handleLoadFailed = (event: Event) => {
+      const details = event as Event & {
+        errorCode?: unknown;
+        isMainFrame?: unknown;
+        validatedURL?: unknown;
+      };
+      if (isNetworkChangedFailure(details)) {
+        handleNetworkChanged(details.validatedURL as string);
+        return;
+      }
+      if (details.isMainFrame !== false && details.errorCode !== ERR_ABORTED) {
+        failedThisLoad = true;
+      }
       const problem = classifyBrowserLoadFailure(
         event as Event & { errorCode?: unknown; isMainFrame?: unknown; validatedURL?: unknown },
       );
@@ -1196,6 +1298,11 @@ export function BrowserPane({
     }
 
     return () => {
+      effectLive = false;
+      networkRetry.dispose();
+      if (networkRetryRef.current === networkRetry) {
+        networkRetryRef.current = null;
+      }
       webview.removeEventListener("alp-profile-registered", onRegistered);
       sizeObserver?.disconnect();
       webview.removeEventListener("did-start-loading", handleStartLoading);
@@ -1277,6 +1384,7 @@ export function BrowserPane({
         return;
       }
       queuedNavigationUrlRef.current = null;
+      networkRetryRef.current?.cancel();
       pendingNavigationUrlRef.current = normalizedUrl;
       updateBrowserRef.current(browserIdRef.current, {
         url: normalizedUrl,
@@ -1326,16 +1434,19 @@ export function BrowserPane({
   );
 
   const handleBack = useCallback(() => {
+    networkRetryRef.current?.cancel();
     webviewRef.current?.goBack?.();
     syncNavigationState();
   }, [syncNavigationState]);
 
   const handleForward = useCallback(() => {
+    networkRetryRef.current?.cancel();
     webviewRef.current?.goForward?.();
     syncNavigationState();
   }, [syncNavigationState]);
 
   const handleRefresh = useCallback(() => {
+    networkRetryRef.current?.cancel();
     if (browser?.isLoading) {
       webviewRef.current?.stop?.();
       updateBrowser(browserId, { isLoading: false });
@@ -1346,6 +1457,7 @@ export function BrowserPane({
 
   const handlePageProblemBack = useCallback(() => {
     const webview = webviewRef.current;
+    networkRetryRef.current?.cancel();
     setPageProblem(null);
     if (webview?.canGoBack?.()) {
       webview.goBack?.();
@@ -1354,6 +1466,15 @@ export function BrowserPane({
     }
     navigate("about:blank");
   }, [navigate, syncNavigationState]);
+
+  // Try again after a network change: the user's own reload, with a fresh set of automatic tries.
+  // A reload sends a failed GET again and never turns a failed form submission into a GET. The
+  // explanation stays until the load starts, and changes if Chromium ignores the reload.
+  const handleRetryAfterNetworkChange = useCallback(() => {
+    if (pageProblem?.kind === "network-changed") {
+      networkRetryRef.current?.reloadNow(pageProblem.url);
+    }
+  }, [pageProblem]);
 
   const handleOpenPlainHttp = useCallback(() => {
     if (pageProblem?.kind === "not-tls") {
@@ -1993,6 +2114,7 @@ export function BrowserPane({
                 onBack={handlePageProblemBack}
                 onContinue={handleContinuePastCertificate}
                 onOpenHttp={handleOpenPlainHttp}
+                onRetry={handleRetryAfterNetworkChange}
               />
             ) : null}
             {pendingSelection ? (

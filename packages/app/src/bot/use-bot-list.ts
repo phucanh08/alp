@@ -7,6 +7,7 @@ import { useBotListStore, type BotListStatus } from "@/stores/bot-list-store";
 import { useSessionStore } from "@/stores/session-store";
 import { botIdOfAgent, DEFAULT_BOT_ID, hasBotMetadata } from "./bot-agent";
 import { anyBotTurnEnded, refreshBotList, type BotListClient } from "./bot-list";
+import { acquireBotListSync, type BotListSyncClient } from "./bot-list-sync";
 import { useBotHost } from "./use-bot-host-sync";
 
 export { useHostsWithBotsFeature, useBotHost } from "./use-bot-host-sync";
@@ -89,6 +90,15 @@ export function useBotList(): BotListController {
       live = false;
     };
   }, [connected, refresh, serverId, supported]);
+
+  // A Bot added, edited or removed elsewhere (the CLI, another device) reaches the list at once.
+  const followsChanges = useHostFeature(serverId, "botProfilesUpdate");
+  useEffect(() => {
+    if (!serverId || !supported || !connected || !followsChanges) return undefined;
+    const client = getHostRuntimeStore().getClient(serverId);
+    if (!client) return undefined;
+    return acquireBotListSync(serverId, client as unknown as BotListSyncClient);
+  }, [connected, followsChanges, serverId, supported]);
 
   useEffect(() => {
     const previous = previousStatuses.current;

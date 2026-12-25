@@ -854,6 +854,18 @@ export const es: TranslationResources = {
           openHttp: "Abrir con http://",
         },
       },
+      networkChanged: {
+        title: "La red cambió mientras se cargaba {{host}}",
+        retried:
+          "Alp lo intentó de nuevo varias veces. Revisa tu VPN o Wi-Fi y vuelve a intentarlo.",
+        description: "Revisa tu VPN o Wi-Fi y vuelve a intentarlo.",
+        formNotResent:
+          "Esta página era un formulario que enviaste. Alp no lo volvió a enviar para que no se envíe dos veces. Vuelve atrás y envíalo de nuevo cuando tengas conexión.",
+        notReloaded:
+          "Alp no pudo volver a cargar esta página y no se envió nada dos veces. Vuelve atrás y ábrela de nuevo cuando tengas conexión.",
+        retry: "Reintentar",
+        back: "Atrás",
+      },
     },
     terminal: {
       hostDisconnected: "Hostno está conectado",

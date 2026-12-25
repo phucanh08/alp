@@ -597,6 +597,7 @@ const OUTBOUND_PERMISSION = {
   "bot.task.requeue.response": ["workspace.write", "hub.execute"],
   "bot.task.reply.response": ["workspace.write", "hub.execute"],
   "bot.tasks.update": "workspace.read",
+  "bot.profiles.update": "daemon.read",
   "workspace.base_branch.set.response": "workspace.write",
   "workspace.recovery.inspect.response": ["workspace.read", "hub.execute"],
   "workspace.archive.inspect.response": ["workspace.read", "hub.execute"],

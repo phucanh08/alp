@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickBotHost, resolveBotHost } from "./bot-host";
+import { botSyncTarget, pickBotHost, resolveBotHost } from "./bot-host";
 
 const hosts = [
   { serverId: "a", connected: true },
@@ -82,11 +82,30 @@ describe("resolveBotHost", () => {
       {
         serverId: "b",
         connected: true,
+        byFeature: true,
       },
     );
     expect(resolveBotHost({ hosts: aDown, pinned: null, known: [], featured: [] })).toEqual({
       serverId: null,
       connected: false,
     });
+  });
+});
+
+describe("botSyncTarget", () => {
+  const connected = [{ serverId: "a", connected: true }];
+
+  it("leaves a host picked only for its bots capability alone until the Bot screen asks", () => {
+    const choice = resolveBotHost({ hosts: connected, pinned: null, known: [], featured: ["a"] });
+    // Reading the memory there would create ~/alp-bot and register it as a project.
+    expect(botSyncTarget(choice, connected, false)).toBeNull();
+    expect(botSyncTarget(choice, connected, true)).toBe("a");
+  });
+
+  it("follows a host known to hold the Bot from anywhere", () => {
+    const known = resolveBotHost({ hosts: connected, pinned: null, known: ["a"], featured: ["a"] });
+    expect(botSyncTarget(known, connected, false)).toBe("a");
+    const pinned = resolveBotHost({ hosts: connected, pinned: "a", known: [], featured: [] });
+    expect(botSyncTarget(pinned, connected, false)).toBe("a");
   });
 });

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ProjectIconView } from "@/components/project-icon-view";
 import { SettingsCard, SettingsDetailRow } from "@/components/settings";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { summaryHostRoot, useWithoutBotProjectHosts } from "@/bot/use-bot-directories";
 import { useProjects, type ProjectHostError } from "@/hooks/use-projects";
 import { useProjectIcons } from "@/projects/icons";
 import { createProjectIconTarget } from "@/projects/icon-target";
@@ -22,7 +23,8 @@ interface HostProject {
 
 export default function ProjectsScreen({ serverId }: ProjectsScreenProps) {
   const { t } = useTranslation();
-  const { projects, hostErrors, isLoading } = useProjects();
+  const { projects: allProjects, hostErrors, isLoading } = useProjects();
+  const projects = useWithoutBotProjectHosts(allProjects, summaryHostRoot);
   const hostProjects = useMemo<HostProject[]>(
     () =>
       projects.flatMap((project) =>

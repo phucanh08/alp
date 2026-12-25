@@ -11,6 +11,9 @@ import { getServerId } from "../support/helpers/server-id";
 import { openSettingsSection } from "../support/helpers/settings";
 import { seedWorkspace, type SeedDaemonClient } from "../support/helpers/seed-client";
 
+/** The agent-embed module: `function AgentEmbed(` in a dev bundle, `.AgentEmbed=function` minified. */
+const DEFINES_AGENT_EMBED = /\bfunction AgentEmbed\(|\.AgentEmbed\s*=\s*function\b/;
+
 // Every daemon path of these specs lives under a throwaway HOME, so the developer's own
 // `~/alp-bot` and `~/alp-bots` are never read or created.
 const HOME = path.join(tmpdir(), `alp-several-bots-home-${process.pid}`);
@@ -43,6 +46,7 @@ interface BotClient {
   }): Promise<BotProfile>;
   updateBot(options: {
     id: string;
+    name?: string;
     provider?: string | null;
     model?: string | null;
     thinkingOptionId?: string | null;
@@ -496,6 +500,39 @@ test.describe("Several Bots", () => {
     await expect(page.getByTestId("bot-screen")).toBeVisible();
   });
 
+  test("a Bot added, renamed or removed by another client shows at once, and typed text survives the removal", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    // The worker's own daemon client stands for the CLI or another device: not this app.
+    const client = botApi(e2eWorkerClient);
+    await gotoAppShell(page);
+    await expect(page.getByTestId("sidebar-bot")).toBeVisible({ timeout: 30_000 });
+
+    const zeta = await client.createBot({
+      name: "Zeta",
+      provider: "mock",
+      model: "e2e-fast-stream",
+    });
+    const row = await waitForBotRow(page, zeta.id);
+    await client.updateBot({ id: zeta.id, name: "Zed" });
+    await expect(row).toHaveAttribute("aria-label", "Zed", { timeout: 10_000 });
+
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`/bot\\?id=${zeta.id}$`));
+    const box = page.getByTestId("bot-intro-composer").getByRole("textbox");
+    await box.fill("half a thought for Zed");
+    await client.deleteBot(zeta.id);
+
+    await expect(page.getByTestId(`sidebar-bot-${zeta.id}`)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/bot$/, { timeout: 10_000 });
+    await expect(page.getByTestId("bot-removed-toast")).toContainText("Zed was removed");
+    await expect(
+      page.getByTestId("bot-intro-composer").filter({ visible: true }).getByRole("textbox"),
+    ).toHaveValue("half a thought for Zed");
+    await shot(page, "bot-removed-elsewhere");
+  });
+
   test("every Bot's directory stays out of the project list", async ({ page, e2eWorkerClient }) => {
     const client = botApi(e2eWorkerClient);
     const delta = await client.createBot({
@@ -514,6 +551,53 @@ test.describe("Several Bots", () => {
     const { entries } = await e2eWorkerClient.fetchWorkspaces();
     expect(entries.some((entry) => entry.projectRootPath === delta.directory)).toBe(true);
     await expect(page.getByText("delta", { exact: true })).toHaveCount(0);
+  });
+
+  test("a Bot's chat opens with a session's loading state, never a file's", async ({
+    page,
+    e2eWorkerClient,
+  }) => {
+    const client = botApi(e2eWorkerClient);
+    const loader = await client.createBot({
+      name: "Loader",
+      provider: "mock",
+      model: "e2e-fast-stream",
+    });
+    // Hold the chat's code, which loads on first use, so the wait stays on screen. A dev bundle
+    // names its file after the module (agent-embed/index.bundle); the static export CI runs names
+    // it index-<hash>.js. Pick it by the export it defines, which both forms keep.
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    await gotoAppShell(page);
+    await (await waitForBotRow(page, loader.id)).click();
+    await page.route(
+      (url) => /\.(?:js|bundle)$/.test(url.pathname),
+      async (route) => {
+        const response = await route.fetch();
+        if (DEFINES_AGENT_EMBED.test(await response.text())) {
+          held += 1;
+          await released;
+        }
+        await route.fulfill({ response });
+      },
+    );
+    await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello loader");
+    await page.getByTestId("bot-send").click();
+    const chat = page.getByTestId("bot-chat").filter({ visible: true });
+    try {
+      // The chat's code is known only once its file has arrived, so wait for the hold, then
+      // check the wait shown while it lasts.
+      await expect.poll(() => held, { timeout: 30_000 }).toBeGreaterThan(0);
+      await expect(chat.getByTestId("bot-chat-loading")).toBeVisible();
+      await expect(page.getByTestId("file-preview-loading")).toHaveCount(0);
+      await shot(page, "bot-chat-loading");
+    } finally {
+      release();
+    }
+    await expect(chat.getByText("(end of synthetic stream)")).toBeVisible({ timeout: 30_000 });
   });
 
   test("on a compact screen the Bots and their Settings fit", async ({ page, e2eWorkerClient }) => {

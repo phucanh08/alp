@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { hideBotWorkspaces, resolveBotDirectoryByHost } from "./bot-workspace-filter";
+import {
+  hideBotProjectHosts,
+  hideBotWorkspaces,
+  isBotDirectoryOnHost,
+  resolveBotDirectoryByHost,
+} from "./bot-workspace-filter";
 
 function project(input: {
   key: string;
@@ -125,5 +130,37 @@ describe("resolveBotDirectoryByHost", () => {
 
   it("prefers the host's agent directory over a remembered one", () => {
     expect(resolveBotDirectoryByHost({ a: "/old" }, { a: "/new" })).toEqual({ a: "/new" });
+  });
+});
+
+describe("shared Bot directory checks", () => {
+  const sources = {
+    directoryByHost: { a: "/home/me/alp-bot" },
+    otherByHost: { a: ["/srv/bots/qa"] },
+    botsDirectories: { a: "/home/me/alp-bots" },
+  };
+
+  it("matches each kind of Bot directory on its own host only", () => {
+    expect(isBotDirectoryOnHost(sources, "a", "/home/me/alp-bot/")).toBe(true);
+    expect(isBotDirectoryOnHost(sources, "a", "/srv/bots/qa")).toBe(true);
+    expect(isBotDirectoryOnHost(sources, "a", "/home/me/alp-bots/removed")).toBe(true);
+    expect(isBotDirectoryOnHost(sources, "b", "/home/me/alp-bot")).toBe(false);
+    expect(isBotDirectoryOnHost(sources, "a", "/home/me/alp-bots/x/deeper")).toBe(false);
+    expect(isBotDirectoryOnHost(sources, "a", null)).toBe(false);
+  });
+
+  it("drops a project's Bot host and keeps its other hosts", () => {
+    const mine = { hosts: [{ serverId: "a", repoRoot: "/home/me/app" }] };
+    const bot = { hosts: [{ serverId: "a", repoRoot: "/home/me/alp-bot" }] };
+    const shared = {
+      hosts: [
+        { serverId: "a", repoRoot: "/home/me/alp-bot" },
+        { serverId: "b", repoRoot: "/home/me/alp-bot" },
+      ],
+    };
+    expect(hideBotProjectHosts([mine, bot, shared], sources, (host) => host.repoRoot)).toEqual([
+      mine,
+      { hosts: [{ serverId: "b", repoRoot: "/home/me/alp-bot" }] },
+    ]);
   });
 });

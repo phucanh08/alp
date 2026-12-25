@@ -7,6 +7,13 @@ export type BotDirectoriesByHost = Readonly<Record<string, readonly string[]>>;
 /** The folder each host keeps its Bots in, as the host reports it; null when it did not say. */
 export type BotsDirectoryByHost = Readonly<Record<string, string | null>>;
 
+/** Everything the app knows about where Bots live, per host: the one input of every Bot filter. */
+export interface BotDirectorySources {
+  directoryByHost: BotDirectoryByHost;
+  otherByHost: BotDirectoriesByHost;
+  botsDirectories: BotsDirectoryByHost;
+}
+
 function normalizeDirectory(directory: string): string {
   const trimmed = directory.length > 1 ? directory.replace(/[\\/]+$/u, "") : directory;
   return trimmed.replaceAll("\\", "/");
@@ -63,6 +70,42 @@ function isBotDirectory(
   const botDirectory = directoryByHost[serverId];
   if (botDirectory && normalizeDirectory(botDirectory) === normalized) return true;
   return (otherByHost[serverId] ?? []).some((other) => normalizeDirectory(other) === normalized);
+}
+
+/** True when `directory` on `serverId` belongs to a Bot, by the rule the sidebar hides it with. */
+export function isBotDirectoryOnHost(
+  sources: BotDirectorySources,
+  serverId: string,
+  directory: string | null | undefined,
+): boolean {
+  return isBotDirectory(
+    sources.directoryByHost,
+    sources.otherByHost,
+    sources.botsDirectories,
+    serverId,
+    directory ?? undefined,
+  );
+}
+
+/**
+ * Drops each host's Bot project from a project list (Settings > Projects, Command Center, the New
+ * workspace picker), and a project left with no host. `rootOf` reads a host entry's project root.
+ * The Bot's workspace lives in its project, so it goes with it.
+ */
+export function hideBotProjectHosts<P extends { hosts: { serverId: string }[] }>(
+  projects: readonly P[],
+  sources: BotDirectorySources,
+  rootOf: (host: P["hosts"][number]) => string,
+): P[] {
+  const result: P[] = [];
+  for (const project of projects) {
+    const hosts = project.hosts.filter(
+      (host) => !isBotDirectoryOnHost(sources, host.serverId, rootOf(host)),
+    );
+    if (hosts.length === project.hosts.length) result.push(project);
+    else if (hosts.length > 0) result.push({ ...project, hosts });
+  }
+  return result;
 }
 
 /**
