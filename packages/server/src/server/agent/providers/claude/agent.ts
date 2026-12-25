@@ -2184,13 +2184,18 @@ export class ClaudeAgentClient implements AgentClient {
   }
 
   async listControls(config: AgentSessionConfig): Promise<AgentDraftControls> {
-    return {
-      controls: buildClaudeControls(
-        this.catalogAccess.resolveCapabilities(this.assertConfig(config).model),
-        await this.supportsIndependentUltracode(),
-      ),
-      options: config.providerOptions ?? {},
-    };
+    const controls = buildClaudeControls(
+      this.catalogAccess.resolveCapabilities(this.assertConfig(config).model),
+      await this.supportsIndependentUltracode(),
+    );
+    // Only the keys the controls draw: Fast asked for on a model without it does not run, so the
+    // answer must not report it on.
+    const requested = config.providerOptions ?? {};
+    const options: ProviderOptions = {};
+    for (const control of controls) {
+      if (control.key in requested) options[control.key] = requested[control.key];
+    }
+    return { controls, options };
   }
 
   private async supportsIndependentUltracode(): Promise<boolean> {

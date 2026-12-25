@@ -6,7 +6,6 @@ export const CLAUDE_FAST_MODE_CONTROL: AgentOptionToggleControl = {
   key: "fast_mode",
   label: "Fast",
   description: "Lower latency responses at higher token cost",
-  tooltip: "Toggle fast mode",
   icon: "zap",
 };
 
