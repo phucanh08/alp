@@ -196,6 +196,6 @@ Example: relabel a discovered model without replacing the full list:
 }
 ```
 
-When an `additionalModels` entry has the same `id` as a discovered model, it updates that model in place.
+When an `additionalModels` entry has the same `id` as a discovered model, it changes only the fields you set. A `label` equal to the `id` keeps the discovered name, so an entry saved from **Add custom model** leaves the model as it was.
 
 ---
