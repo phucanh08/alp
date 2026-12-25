@@ -262,15 +262,11 @@ function getDefaultThinkingOptionId(model: ClaudeModelManifestEntry): ClaudeEffo
 }
 
 function buildThinkingOptions(
-  effortLevels: readonly ClaudeEffortLevel[] | undefined,
+  effortLevels: readonly ClaudeEffortLevel[],
   supportsThinkingDisabled: boolean,
   defaultThinkingOptionId: ClaudeEffortLevel,
   independentUltracode: boolean,
-): AgentSelectOption[] | undefined {
-  if (!effortLevels) {
-    return undefined;
-  }
-
+): AgentSelectOption[] {
   return [
     ...(supportsThinkingDisabled ? [{ id: CLAUDE_DISABLED_THINKING_OPTION_ID, label: "Off" }] : []),
     ...effortLevels.map((id) => ({
@@ -307,12 +303,6 @@ export function getClaudeManifestModels(
 
   const definitions: AgentModelDefinition[] = [];
   for (const model of availableModels) {
-    const thinkingOptions = buildThinkingOptions(
-      model.effortLevels,
-      model.supportsThinkingDisabled === true,
-      getDefaultThinkingOptionId(model),
-      supportsIndependentClaudeUltracode(claudeCodeVersion),
-    );
     const definition: AgentModelDefinition = {
       provider: "claude",
       id: model.id,
@@ -331,8 +321,13 @@ export function getClaudeManifestModels(
     if (model.contextWindowMaxTokens !== undefined) {
       definition.contextWindowMaxTokens = model.contextWindowMaxTokens;
     }
-    if (thinkingOptions) {
-      definition.thinkingOptions = thinkingOptions;
+    if (model.effortLevels) {
+      definition.thinkingOptions = buildThinkingOptions(
+        model.effortLevels,
+        model.supportsThinkingDisabled === true,
+        getDefaultThinkingOptionId(model),
+        supportsIndependentClaudeUltracode(claudeCodeVersion),
+      );
       definition.defaultThinkingOptionId = getDefaultThinkingOptionId(model);
     }
     definitions.push(definition);
@@ -450,6 +445,10 @@ export function claudeManifestModelSupportsFastMode(modelId: string | null | und
 }
 
 export function claudeManifestModelSupportsUltracode(modelId: string | null | undefined): boolean {
+  return supportsExtraHighEffort(modelId);
+}
+
+function supportsExtraHighEffort(modelId: string | null | undefined): boolean {
   const normalized = normalizeClaudeRuntimeModelId(modelId);
   const model: ClaudeModelManifestEntry | undefined = CLAUDE_MODEL_MANIFEST.find(
     (candidate) => candidate.id === normalized,
@@ -500,9 +499,7 @@ export function normalizeClaudeManifestModelId(value: string | null | undefined)
 /**
  * Normalize a Claude Code runtime/config model string to a known manifest ID.
  * Runtime metadata may include provider prefixes such as Bedrock model IDs; feature
- * gates should use normalizeClaudeManifestModelId instead. The prefixed matches are
- * unanchored, so major-minor runs first: "claude-opus-5-5" would otherwise stop at the
- * "claude-opus-5" entry.
+ * gates should use normalizeClaudeManifestModelId instead.
  */
 export function normalizeClaudeRuntimeModelId(value: string | null | undefined): string | null {
   const normalizedManifestModelId = normalizeClaudeManifestModelId(value);
@@ -510,46 +507,28 @@ export function normalizeClaudeRuntimeModelId(value: string | null | undefined):
     return normalizedManifestModelId;
   }
 
-  const trimmed = typeof value === "string" ? value.trim() : "";
-  if (!trimmed) {
+  if (typeof value !== "string") {
     return null;
   }
 
-  const runtimeMatch = trimmed.match(
-    /claude[-_ ](mythos|fable|opus|sonnet|haiku)[-_ ]+(\d+)[-.](\d+)(\[1m\])?/i,
-  );
-  if (runtimeMatch) {
-    const normalizedModelId = normalizeMajorMinorClaudeModelId(
-      runtimeMatch[1],
-      runtimeMatch[2],
-      runtimeMatch[3],
-      trimmed.toLowerCase().includes("[1m]"),
-    );
-    if (normalizedModelId) {
-      return normalizedModelId;
-    }
-  }
-
-  const singleSegmentMatch = trimmed.match(
-    /claude[-_ ](mythos|fable|opus|sonnet|haiku)[-_ ]+(\d+)(\[1m\])?/i,
-  );
-  if (!singleSegmentMatch) {
+  // Keep the numeric suffix intact so the manifest decides whether it dates a release.
+  const runtimeId = value.match(
+    /claude[-_ ](?:mythos|fable|opus|sonnet|haiku)[-_ ]+\d+(?:[-.]\d+)?/i,
+  )?.[0];
+  if (!runtimeId) {
     return null;
   }
 
-  return normalizeSingleSegmentClaudeModelId(
-    singleSegmentMatch[1],
-    singleSegmentMatch[2],
-    trimmed.toLowerCase().includes("[1m]"),
+  return normalizeClaudeManifestModelId(
+    value.toLowerCase().includes("[1m]") ? runtimeId + "[1m]" : runtimeId,
   );
 }
 
-export function getClaudeCustomModelThinkingOptions(): AgentSelectOption[] {
-  return CLAUDE_EFFORT_LEVELS.standard.map((id) => {
-    const option: AgentSelectOption = { id, label: CLAUDE_EFFORT_LABELS[id] };
-    if (id === CLAUDE_DEFAULT_THINKING_OPTION_ID) option.isDefault = true;
-    return option;
-  });
+export function getClaudeCustomModelThinkingOptions(modelId: string): AgentSelectOption[] {
+  const levels = supportsExtraHighEffort(modelId)
+    ? CLAUDE_EFFORT_LEVELS.xhigh
+    : CLAUDE_EFFORT_LEVELS.standard;
+  return buildThinkingOptions(levels, false, CLAUDE_DEFAULT_THINKING_OPTION_ID, true);
 }
 
 function normalizeSingleSegmentClaudeModelId(
