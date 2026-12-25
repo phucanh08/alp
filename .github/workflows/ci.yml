@@ -732,7 +732,7 @@ jobs:
         run: npx playwright install chromium
 
       - name: Install agent CLIs for provider tests
-        run: node scripts/npm-retry.mjs install -g @anthropic-ai/claude-code @openai/codex@0.105.0 opencode-ai
+        run: node scripts/npm-retry.mjs install -g @anthropic-ai/claude-code @openai/codex@0.121.0 opencode-ai
 
       - name: Run Playwright E2E tests
         run: npm run test:e2e --workspace=@alp/app -- --shard=${{ env.PLAYWRIGHT_SHARD }}
@@ -845,7 +845,7 @@ jobs:
       - *server_install
 
       - name: Install agent CLIs for provider tests
-        run: node scripts/npm-retry.mjs install -g @anthropic-ai/claude-code @openai/codex@0.105.0 opencode-ai
+        run: node scripts/npm-retry.mjs install -g @anthropic-ai/claude-code @openai/codex@0.121.0 opencode-ai
 
       # The local runner builds its dependencies and shards its own E2E files.
       - name: Run CLI E2E tests
