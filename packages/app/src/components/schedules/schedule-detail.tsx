@@ -3,6 +3,7 @@ import Pencil from "lucide-react-native/icons/pencil";
 import Play from "lucide-react-native/icons/play";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { ScheduleRun } from "@alp/protocol/schedule/types";
@@ -64,6 +65,7 @@ type PendingAction = "toggle" | "runNow" | "delete";
  * Run now, the Active switch and the overflow menu act on the schedule's host.
  */
 export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): ReactElement {
+  const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   const { schedule, state } = row;
   const { id, serverId } = schedule;
@@ -116,9 +118,11 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
   const handleDelete = useCallback(() => {
     void (async () => {
       const confirmed = await confirmDialog({
-        title: `Delete ${productName.toLowerCase()}`,
-        message: `Delete "${title}"? Its run history goes with it. This cannot be undone.`,
-        confirmLabel: "Delete",
+        title: t(
+          productName === "Heartbeat" ? "schedules.deleteHeartbeat" : "schedules.deleteSchedule",
+        ),
+        message: t("schedules.deleteWithHistoryMessage", { title }),
+        confirmLabel: t("schedules.delete"),
         destructive: true,
       });
       if (!confirmed) {
@@ -129,7 +133,7 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
         onBack();
       }
     })();
-  }, [id, mutations, onBack, productName, runAction, title]);
+  }, [id, mutations, onBack, productName, runAction, t, title]);
 
   const repeats = describeCadenceFrequency(schedule.cadence) ?? formatCadence(schedule.cadence);
   const timezone = schedule.cadence.type === "cron" ? schedule.cadence.timezone : undefined;
@@ -156,7 +160,9 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
                 </Text>
                 <StatusBadge label={badge.label} variant={badge.variant} />
               </View>
-              <Text style={styles.subtitle}>{nextRun ? `Next run: ${nextRun}` : repeats}</Text>
+              <Text style={styles.subtitle}>
+                {nextRun ? t("schedules.nextRunAt", { time: nextRun }) : repeats}
+              </Text>
             </View>
             <DetailActions
               isNewAgent={isNewAgent}
@@ -171,26 +177,34 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
           </View>
           {actionError ? <Text style={settingsStyles.rowError}>{actionError}</Text> : null}
 
-          <SettingsSection title="Details">
+          <SettingsSection title={t("schedules.details")}>
             <SettingsCard>
-              <DetailRow label="Repeats" value={timezone ? `${repeats} · ${timezone}` : repeats} />
-              <DetailRow label={isNewAgent ? "Project" : "Agent"} value={row.targetLabel} />
+              <DetailRow
+                label={t("schedules.repeats")}
+                value={timezone ? `${repeats} · ${timezone}` : repeats}
+              />
+              <DetailRow
+                label={t(isNewAgent ? "schedules.project" : "schedules.agent")}
+                value={row.targetLabel}
+              />
               {schedule.target.type === "new-agent" ? (
                 <DetailRow
-                  label="Model"
-                  value={schedule.target.config.model ?? "Default model"}
+                  label={t("schedules.model")}
+                  value={schedule.target.config.model ?? t("schedules.defaultModel")}
                   provider={row.provider}
                   serverId={serverId}
                 />
               ) : null}
-              {row.singleHost ? null : <DetailRow label="Host" value={row.serverName} />}
+              {row.singleHost ? null : (
+                <DetailRow label={t("schedules.host")} value={row.serverName} />
+              )}
               {schedule.maxRuns ? (
-                <DetailRow label="Max runs" value={String(schedule.maxRuns)} />
+                <DetailRow label={t("schedules.maxRuns")} value={String(schedule.maxRuns)} />
               ) : null}
             </SettingsCard>
           </SettingsSection>
 
-          <SettingsSection title="Instructions">
+          <SettingsSection title={t("schedules.instructions")}>
             <View style={[settingsStyles.card, styles.instructionsCard]}>
               <Text style={styles.instructions} selectable>
                 {schedule.prompt}
@@ -198,7 +212,7 @@ export function ScheduleDetail({ row, onBack, onEdit }: ScheduleDetailProps): Re
             </View>
           </SettingsSection>
 
-          <SettingsSection title="History">
+          <SettingsSection title={t("schedules.history")}>
             <RunHistory
               serverId={serverId}
               runs={runsQuery.runs}
@@ -231,16 +245,17 @@ function DetailActions({
   onEdit: () => void;
   onDelete: () => void;
 }): ReactElement {
+  const { t } = useTranslation();
   return (
     <View style={styles.actions}>
       {isNewAgent ? (
         <View style={styles.activeToggle}>
-          <Text style={styles.activeLabel}>Active</Text>
+          <Text style={styles.activeLabel}>{t("schedules.active")}</Text>
           <Switch
             value={active}
             onValueChange={onToggleActive}
             disabled={!canRun || pending !== null}
-            accessibilityLabel="Enable schedule"
+            accessibilityLabel={t("schedules.enable")}
             testID="schedule-detail-active-switch"
           />
         </View>
@@ -254,27 +269,27 @@ function DetailActions({
           loading={pending === "runNow"}
           testID="schedule-detail-run-now"
         >
-          Run now
+          {t("schedules.runNow")}
         </Button>
       ) : null}
       <DropdownMenu>
-        <ToolbarButton kind="menu" label="More options" testID="schedule-detail-more">
+        <ToolbarButton kind="menu" label={t("schedules.moreOptions")} testID="schedule-detail-more">
           <ThemedMore size={16} uniProps={mutedColorMapping} />
         </ToolbarButton>
         <DropdownMenuContent align="end" width={200}>
           <DropdownMenuItem leading={editLeading} onSelect={onEdit} testID="schedule-detail-edit">
-            Edit
+            {t("schedules.editShort")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             leading={deleteLeading}
             destructive
             status={pending === "delete" ? "pending" : "idle"}
-            pendingLabel="Deleting..."
+            pendingLabel={t("schedules.deleting")}
             onSelect={onDelete}
             testID="schedule-detail-delete"
           >
-            Delete
+            {t("schedules.delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -317,6 +332,7 @@ function RunHistory({
   isLoading: boolean;
   error: Error | null;
 }): ReactElement {
+  const { t } = useTranslation();
   if (isLoading) {
     return (
       <View style={[settingsStyles.card, styles.historyMessage]}>
@@ -334,7 +350,7 @@ function RunHistory({
   if (runs.length === 0) {
     return (
       <View style={[settingsStyles.card, styles.historyMessage]} testID="schedule-history-empty">
-        <Text style={styles.muted}>No runs yet.</Text>
+        <Text style={styles.muted}>{t("schedules.noRuns")}</Text>
       </View>
     );
   }
@@ -348,6 +364,7 @@ function RunHistory({
 }
 
 function RunRow({ serverId, run }: { serverId: string; run: ScheduleRun }): ReactElement {
+  const { t } = useTranslation();
   const badge = runStatusBadge(run.status);
   const duration = formatRunDuration(run);
   const { agentId } = run;
@@ -370,9 +387,10 @@ function RunRow({ serverId, run }: { serverId: string; run: ScheduleRun }): Reac
       trailing={statusBadge}
       onPress={handlePress}
       disabled={!agentId}
-      accessibilityLabel={
-        agentId ? `Open run from ${meta}, ${badge.label}` : `${meta}, ${badge.label}`
-      }
+      accessibilityLabel={t(agentId ? "schedules.openRun" : "schedules.runSummary", {
+        time: meta,
+        status: badge.label,
+      })}
       testID={`schedule-run-${run.id}`}
     />
   );

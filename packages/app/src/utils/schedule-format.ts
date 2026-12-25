@@ -48,11 +48,14 @@ export function resolveScheduleTitle(schedule: ScheduleSummary): string {
     .split("\n")
     .map((line) => line.trim())
     .find((line) => line.length > 0);
-  return firstPromptLine || `Untitled ${scheduleProductName(schedule).toLowerCase()}`;
-}
-
-function pluralize(value: number, noun: string): string {
-  return value === 1 ? `1 ${noun}` : `${value} ${noun}s`;
+  if (firstPromptLine) {
+    return firstPromptLine;
+  }
+  return i18n.t(
+    scheduleProductName(schedule) === "Heartbeat"
+      ? "schedules.untitledHeartbeat"
+      : "schedules.untitledSchedule",
+  );
 }
 
 export function everyMsToParts(ms: number): { value: number; unit: IntervalUnit } {
@@ -73,15 +76,15 @@ export function partsToEveryMs(value: number, unit: IntervalUnit): number {
   return normalized * UNIT_MS[unit];
 }
 
-const UNIT_NOUN: Record<IntervalUnit, string> = {
-  minutes: "minute",
-  hours: "hour",
-  days: "day",
-};
+const EVERY_KEYS = {
+  minutes: "schedules.everyMinutes",
+  hours: "schedules.everyHours",
+  days: "schedules.everyDays",
+} as const;
 
 function formatEvery(everyMs: number): string {
   const { value, unit } = everyMsToParts(everyMs);
-  return `Every ${pluralize(value, UNIT_NOUN[unit])}`;
+  return i18n.t(EVERY_KEYS[unit], { count: value });
 }
 
 export function formatCadence(cadence: ScheduleCadence): string {
@@ -158,7 +161,7 @@ function describeCronDay(dayOfWeek: string): string | null {
 export function validateCron(expr: string): string | null {
   const trimmed = expr.trim();
   if (!trimmed) {
-    return "Enter a cron expression";
+    return i18n.t("schedules.enterCron");
   }
 
   const error = validateCronExpression(trimmed);
@@ -170,8 +173,8 @@ function pad2(value: number): string {
 }
 
 /**
- * Forward-relative description of the next run, e.g. "in 3h", "in 2d", "soon".
- * Returns "" when there is no scheduled next run.
+ * Forward-relative description of the next run, e.g. "in 3h", "in 2d", "soon",
+ * in the app language. Returns "" when there is no scheduled next run.
  */
 export function formatNextRun(iso: string | null): string {
   if (!iso) {
@@ -183,17 +186,22 @@ export function formatNextRun(iso: string | null): string {
   }
 
   const diffMs = target - Date.now();
-  if (diffMs <= 0) {
-    return "soon";
-  }
   if (diffMs < MS_PER_MINUTE) {
-    return "soon";
+    return i18n.t("schedules.soon");
   }
   if (diffMs < MS_PER_HOUR) {
-    return `in ${Math.round(diffMs / MS_PER_MINUTE)}m`;
+    return inTime("relativeTime.minutes", Math.round(diffMs / MS_PER_MINUTE));
   }
   if (diffMs < MS_PER_DAY) {
-    return `in ${Math.round(diffMs / MS_PER_HOUR)}h`;
+    return inTime("relativeTime.hours", Math.round(diffMs / MS_PER_HOUR));
   }
-  return `in ${Math.round(diffMs / MS_PER_DAY)}d`;
+  return inTime("relativeTime.days", Math.round(diffMs / MS_PER_DAY));
+}
+
+function inTime(
+  key: "relativeTime.minutes" | "relativeTime.hours" | "relativeTime.days",
+  count: number,
+): string {
+  const value = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language).format(count);
+  return i18n.t("schedules.inTime", { time: i18n.t(key, { count, value }) });
 }

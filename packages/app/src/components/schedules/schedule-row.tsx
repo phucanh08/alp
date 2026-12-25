@@ -6,6 +6,7 @@ import Play from "lucide-react-native/icons/play";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useCallback, useState, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
@@ -19,6 +20,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useProviderIcon } from "@/components/provider-icons";
 import { createCardRowGeometry } from "@/components/ui/control-geometry";
 import { isNative } from "@/constants/platform";
+import { i18n } from "@/i18n/i18next";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { settingsStyles } from "@/styles/settings";
 import type { Theme } from "@/styles/theme";
@@ -92,15 +94,15 @@ export function scheduleStateBadge(state: ScheduleDerivedState): {
 } {
   switch (state) {
     case "active":
-      return { label: "Active", variant: "success" };
+      return { label: i18n.t("schedules.active"), variant: "success" };
     case "paused":
-      return { label: "Paused", variant: "muted" };
+      return { label: i18n.t("schedules.paused"), variant: "muted" };
     case "expired":
-      return { label: "Expired", variant: "muted" };
+      return { label: i18n.t("schedules.expired"), variant: "muted" };
     case "finished":
-      return { label: "Finished", variant: "muted" };
+      return { label: i18n.t("schedules.finished"), variant: "muted" };
     case "targetGone":
-      return { label: "Target gone", variant: "error" };
+      return { label: i18n.t("schedules.targetGone"), variant: "error" };
   }
 }
 
@@ -118,13 +120,15 @@ function buildMeta(input: {
   const { schedule, state, serverName, singleHost } = input;
   const parts = [
     describeCadenceFrequency(schedule.cadence) ?? formatCadence(schedule.cadence),
-    `Created ${input.createdAgo}`,
-    schedule.lastRunAt ? `Last run ${input.lastRunAgo}` : "Never run",
+    i18n.t("schedules.createdAgo", { time: input.createdAgo }),
+    schedule.lastRunAt
+      ? i18n.t("schedules.lastRunAgo", { time: input.lastRunAgo })
+      : i18n.t("schedules.neverRun"),
   ];
   if (state === "active") {
     const next = formatNextRun(schedule.nextRunAt);
     if (next) {
-      parts.push(`Next run ${next}`);
+      parts.push(i18n.t("schedules.nextRunMeta", { time: next }));
     }
   }
   if (serverName && !singleHost) {
@@ -144,6 +148,8 @@ function ScheduleMeta({
   serverName: string | undefined;
   singleHost: boolean;
 }) {
+  // Re-render on a language change: the meta line is worded by pure helpers.
+  useTranslation();
   const createdAgo = useTimeAgo(new Date(schedule.createdAt));
   const lastRunAgo = useTimeAgo(schedule.lastRunAt ? new Date(schedule.lastRunAt) : null);
   const meta = buildMeta({ schedule, state, createdAgo, lastRunAgo, serverName, singleHost });
@@ -196,6 +202,7 @@ export function ScheduleRow({
   onRunNow,
   onDelete,
 }: ScheduleRowProps): ReactElement {
+  const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   const [isHovered, setIsHovered] = useState(false);
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
@@ -226,7 +233,10 @@ export function ScheduleRow({
         style={rowStyle}
         onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`Open ${productName.toLowerCase()} ${title}`}
+        accessibilityLabel={t(
+          productName === "Heartbeat" ? "schedules.openHeartbeat" : "schedules.openSchedule",
+          { title },
+        )}
         testID={`schedule-row-${schedule.id}`}
       >
         <View style={styles.main}>
@@ -246,11 +256,16 @@ export function ScheduleRow({
               serverName={serverName}
               singleHost={singleHost ?? false}
             />
+            {isCompact ? (
+              <View style={styles.compactBadge}>
+                <StatusBadge label={badge.label} variant={badge.variant} />
+              </View>
+            ) : null}
           </View>
         </View>
 
         <View style={styles.trailing}>
-          <StatusBadge label={badge.label} variant={badge.variant} />
+          {isCompact ? null : <StatusBadge label={badge.label} variant={badge.variant} />}
           <ScheduleKebabMenu
             schedule={schedule}
             canRun={canRun}
@@ -284,6 +299,7 @@ function ScheduleExecutionMenuItems({
 }: Pick<ScheduleRowProps, "schedule" | "pending" | "onPause" | "onResume" | "onRunNow"> & {
   canRun: boolean;
 }): ReactElement | null {
+  const { t } = useTranslation();
   if (schedule.target.type === "agent") {
     return null;
   }
@@ -295,11 +311,11 @@ function ScheduleExecutionMenuItems({
         leading={resumeLeading}
         disabled={!canRun}
         status={pending?.resume ? "pending" : "idle"}
-        pendingLabel="Resuming..."
+        pendingLabel={t("schedules.resuming")}
         onSelect={onResume}
         testID={`schedule-menu-resume-${schedule.id}`}
       >
-        Resume schedule
+        {t("schedules.resume")}
       </DropdownMenuItem>
     );
   } else {
@@ -308,11 +324,11 @@ function ScheduleExecutionMenuItems({
         leading={pauseLeading}
         disabled={schedule.status === "completed" || !canRun}
         status={pending?.pause ? "pending" : "idle"}
-        pendingLabel="Pausing..."
+        pendingLabel={t("schedules.pausing")}
         onSelect={onPause}
         testID={`schedule-menu-pause-${schedule.id}`}
       >
-        Pause schedule
+        {t("schedules.pause")}
       </DropdownMenuItem>
     );
   }
@@ -324,11 +340,11 @@ function ScheduleExecutionMenuItems({
         leading={runLeading}
         disabled={!canRun}
         status={pending?.runNow ? "pending" : "idle"}
-        pendingLabel="Starting..."
+        pendingLabel={t("schedules.starting")}
         onSelect={onRunNow}
         testID={`schedule-menu-run-${schedule.id}`}
       >
-        Run now
+        {t("schedules.runNow")}
       </DropdownMenuItem>
     </>
   );
@@ -358,15 +374,17 @@ function ScheduleKebabMenu({
 > & {
   canRun: boolean;
 }): ReactElement {
-  const productName = scheduleProductName(schedule);
-  const productNameLower = productName.toLowerCase();
+  const { t } = useTranslation();
+  const isHeartbeat = scheduleProductName(schedule) === "Heartbeat";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         hitSlop={8}
         style={kebabTriggerStyle}
         accessibilityRole={isNative ? "button" : undefined}
-        accessibilityLabel={`${productName} actions`}
+        accessibilityLabel={t(
+          isHeartbeat ? "schedules.heartbeatActions" : "schedules.scheduleActions",
+        )}
         testID={`schedule-kebab-${schedule.id}`}
       >
         {renderKebabTriggerIcon}
@@ -377,7 +395,7 @@ function ScheduleKebabMenu({
           onSelect={onEdit}
           testID={`schedule-menu-edit-${schedule.id}`}
         >
-          Edit {productNameLower}
+          {t(isHeartbeat ? "schedules.editHeartbeat" : "schedules.edit")}
         </DropdownMenuItem>
         <ScheduleExecutionMenuItems
           schedule={schedule}
@@ -392,11 +410,11 @@ function ScheduleKebabMenu({
           leading={deleteLeading}
           destructive
           status={pending?.delete ? "pending" : "idle"}
-          pendingLabel="Deleting..."
+          pendingLabel={t("schedules.deleting")}
           onSelect={onDelete}
           testID={`schedule-menu-delete-${schedule.id}`}
         >
-          Delete {productNameLower}
+          {t(isHeartbeat ? "schedules.deleteHeartbeat" : "schedules.deleteSchedule")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -459,6 +477,12 @@ const styles = StyleSheet.create((theme) => ({
     marginTop: theme.spacing[1],
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.base,
+  },
+  // On a phone the badge gets its own line under the meta: a translated status such as
+  // "Đang hoạt động" would otherwise squeeze the schedule name down to a few letters.
+  compactBadge: {
+    flexDirection: "row",
+    marginTop: theme.spacing[2],
   },
   trailing: {
     flexDirection: "row",

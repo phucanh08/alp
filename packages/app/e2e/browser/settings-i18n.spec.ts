@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
-import { seedWorkspace } from "../support/helpers/seed-client";
+import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 import {
   clickSettingsBackToWorkspace,
   openHostSection,
@@ -9,6 +9,7 @@ import {
 } from "../support/helpers/settings";
 import { getServerId } from "../support/helpers/server-id";
 import { runCommandCenterItem } from "../support/helpers/command-center";
+import { buildSchedulesRoute } from "../../src/utils/host-routes";
 
 test("Settings language selector switches General labels", async ({ page }) => {
   test.setTimeout(120_000);
@@ -105,14 +106,90 @@ test.describe("Korean schedule creation", () => {
   }) => {
     await gotoAppShell(page);
     await page.getByTestId("sidebar-schedules").click();
+    await expect(page.getByTestId("schedules-empty")).toContainText("아직 예약이 없습니다.");
+    await expect(page.getByTestId("schedule-template-daily-standup")).toContainText(
+      "일일 스탠드업",
+    );
+    await expect(page.getByTestId("schedule-template-daily-standup")).toContainText(
+      "평일 오전 9:00",
+    );
     const create = page.getByTestId("schedules-empty-new");
-    await expect(create).toHaveText("새 예약");
+    await expect(create).toHaveText("직접 설정");
     await create.click();
-    await page.getByTestId("schedule-cadence-preset-trigger").click();
-    await page.getByText("평일 오전 9시", { exact: true }).click();
+
+    const frequency = page.getByTestId("schedule-frequency-trigger");
+    await frequency.click();
+    await page.getByTestId("schedule-frequency-weekdays").click();
+    await expect(frequency).toContainText("평일");
+    await expect(page.getByTestId("schedule-time-input")).toHaveValue("09:00");
+
+    // Custom cron starts from the cadence picked above and previews it in Korean.
+    await frequency.click();
+    await page.getByTestId("schedule-frequency-custom").click();
     await expect(page.getByTestId("cadence-cron-expression")).toHaveValue("0 9 * * 1-5");
     await expect(page.getByText("평일 09:00 (Asia/Seoul)", { exact: true })).toBeVisible();
     await expect(page.getByTestId("schedule-form-submit")).toHaveText("예약 만들기");
+  });
+});
+
+interface ScheduleSeedClient {
+  scheduleCreate(input: {
+    prompt: string;
+    name: string;
+    cadence: { type: "cron"; expression: string; timezone: string };
+    target: {
+      type: "new-agent";
+      config: { provider: "mock"; cwd: string; model: string; modeId: string; title: string };
+    };
+    runOnCreate: boolean;
+  }): Promise<{ schedule: { id: string } | null; error: string | null }>;
+  scheduleDelete(input: { id: string }): Promise<{ error: string | null }>;
+}
+
+test.describe("Vietnamese schedule list on a phone", () => {
+  test.use({ locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" });
+
+  test("keeps the schedule name whole next to a long status label", async ({ page }) => {
+    const workspace: SeededWorkspace = await seedWorkspace({
+      repoPrefix: "schedule-vi-phone-",
+      git: false,
+    });
+    const client = workspace.client as unknown as ScheduleSeedClient;
+    const name = "Kiểm tra test";
+    const created = await client.scheduleCreate({
+      prompt: "Say hello from the scheduled agent.",
+      name,
+      cadence: { type: "cron", expression: "0 16 * * 5", timezone: "Asia/Ho_Chi_Minh" },
+      target: {
+        type: "new-agent",
+        config: {
+          provider: "mock",
+          cwd: workspace.repoPath,
+          model: "ten-second-stream",
+          modeId: "load-test",
+          title: name,
+        },
+      },
+      runOnCreate: false,
+    });
+    try {
+      expect(created.error).toBeNull();
+      const id = created.schedule!.id;
+      await page.setViewportSize({ width: 320, height: 640 });
+      await gotoAppShell(page);
+      await page.goto(buildSchedulesRoute());
+      const row = page.getByTestId(`schedule-row-${id}`);
+      await expect(row).toContainText("Đang hoạt động", { timeout: 30_000 });
+      await expect(row).toContainText("Thứ Sáu hằng tuần lúc 16:00");
+      const title = row.getByText(name, { exact: true });
+      await expect(title).toBeVisible();
+      expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+    } finally {
+      if (created.schedule) {
+        await client.scheduleDelete({ id: created.schedule.id });
+      }
+      await workspace.cleanup();
+    }
   });
 });
 
