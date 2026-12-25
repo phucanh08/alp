@@ -160,7 +160,8 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
 
     await page.setViewportSize(DESKTOP);
     await openSidebarSettings(page);
-    await expectPlaceCards(page, ["footer"]);
+    // Alp's Bot row lives in the wide header, so a stock desktop has a Header card.
+    await expectPlaceCards(page, ["header", "footer"]);
     await qaScreenshot(page, "desktop-stock-settings");
 
     // Crossing the width class switches the page with the sidebar, without a reload.
