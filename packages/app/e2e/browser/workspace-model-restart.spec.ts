@@ -21,7 +21,7 @@ import {
   selectNewWorkspaceProject,
   submitNewWorkspaceEmpty,
 } from "../support/helpers/new-workspace";
-import { selectSidebarStatusGrouping } from "../support/helpers/sidebar";
+import { groupSidebarByProject, selectSidebarStatusGrouping } from "../support/helpers/sidebar";
 import { killProcessTree, spawnTsx } from "../support/helpers/spawn-node";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 import { getVisibleWorkspaceAgentTabIds } from "../support/helpers/workspace-tabs";
@@ -302,6 +302,8 @@ function loadAppVersion(): string {
 }
 
 async function seedBrowserForDaemon(page: Page, input: { serverId: string; port: number }) {
+  // metroTest skips the shared setup that stores project grouping; these read project rows.
+  await groupSidebarByProject(page);
   await page.route(/:(6868)\b/, (route) => route.abort());
   await page.routeWebSocket(/:(6868)\b/, async (ws) => {
     await ws.close({ code: 1008, reason: "Blocked connection to localhost:6868 during e2e." });
