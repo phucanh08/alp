@@ -25,7 +25,8 @@ export async function createProjectPickerFixture(): Promise<ProjectPickerFixture
     fixture: {
       projectPath,
       projectName: path.basename(projectPath),
-      fuzzyQuery: `psodfzt${nonce}`,
+      // Letters of "alp-desktop-fuzzy-target-" in order, with gaps, then the nonce.
+      fuzzyQuery: `alpdfzt${nonce}`,
     },
     removeDirectory: () => rm(root, { recursive: true, force: true }),
   };

@@ -23,7 +23,8 @@ const labels = {
     title: "workspace-with-a-very-long-release-and-investigation-name",
     project: "project-with-a-very-long-customer-integration-name",
   },
-  short: { title: "main", project: "Alp" },
+  // Wide enough to tell a fitted label from a squeezed one: "Alp" alone renders under 20px.
+  short: { title: "main", project: "Alp app" },
 };
 
 async function openNamedWorkspace(page: Page, names: typeof labels.long) {
