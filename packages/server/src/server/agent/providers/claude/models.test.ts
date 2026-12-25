@@ -20,6 +20,7 @@ import {
   getClaudeContextWindowMaxTokens,
   getClaudeModels,
   normalizeClaudeRuntimeModelId,
+  resolveConfiguredClaudeModel,
 } from "./models.js";
 
 describe("getClaudeContextWindowMaxTokens", () => {
@@ -169,6 +170,13 @@ describe("getClaudeModels", () => {
 
     expect(getClaudeModels("2.1.283").map((model) => model.id)).not.toContain("claude-sonnet-5-5");
     expect(getClaudeModels("2.1.284").map((model) => model.id)).toContain("claude-sonnet-5-5");
+
+    expect(getClaudeModels("2.1.353").map((model) => model.id)).not.toContain("claude-opus-5-6");
+    expect(getClaudeModels("2.1.353").map((model) => model.id)).not.toContain("claude-sonnet-5-6");
+    expect(getClaudeModels("2.1.353").find((model) => model.isDefault)?.id).toBe("claude-opus-5-5");
+    expect(getClaudeModels("2.1.354").map((model) => model.id)).toContain("claude-opus-5-6");
+    expect(getClaudeModels("2.1.354").map((model) => model.id)).toContain("claude-sonnet-5-6");
+    expect(getClaudeModels("2.1.354").find((model) => model.isDefault)?.id).toBe("claude-opus-5-6");
   });
 
   it("folds previous releases as legacy and keeps the current flagships", () => {
@@ -188,6 +196,9 @@ describe("getClaudeModels", () => {
   });
 
   it("never marks the default model legacy on an older Claude Code", () => {
+    const opus55Default = getClaudeModels("2.1.353").find((model) => model.isDefault);
+    expect(opus55Default?.id).toBe("claude-opus-5-5");
+    expect(opus55Default?.legacy).toBeUndefined();
     const defaultModel = getClaudeModels("2.1.279").find((model) => model.isDefault);
     expect(defaultModel?.id).toBe("claude-opus-5");
     expect(defaultModel?.legacy).toBeUndefined();
@@ -255,6 +266,10 @@ describe("getClaudeModels", () => {
   });
 
   it.each([
+    ["claude-opus-5-6", false, "medium"],
+    ["claude-opus-5-6-20261221", false, "medium"],
+    ["claude-sonnet-5-6", false, "medium"],
+    ["claude-sonnet-5-6-20261221", false, "medium"],
     ["claude-opus-5-5", false, "medium"],
     ["claude-opus-5-5-20260401", false, "medium"],
     ["claude-sonnet-5-5", false, "medium"],
@@ -287,6 +302,24 @@ describe("getClaudeModels", () => {
     expect(a[0]).not.toBe(b[0]);
   });
 });
+
+const customModelThinkingOptions = [
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Medium" },
+  { id: "high", label: "High", isDefault: true },
+  { id: "max", label: "Max" },
+];
+const xhighThinkingOptions = [
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Medium" },
+  { id: "high", label: "High", isDefault: true },
+  {
+    id: "xhigh",
+    label: "Extra High",
+    metadata: { replacesThinkingOptionId: "ultracode" },
+  },
+  { id: "max", label: "Max" },
+];
 
 describe("ClaudeAgentClient.fetchCatalog", () => {
   it.each([
@@ -429,23 +462,6 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
   });
 
   it("appends concrete models from Claude settings.json with thinking options", async () => {
-    const customModelThinkingOptions = [
-      { id: "low", label: "Low" },
-      { id: "medium", label: "Medium" },
-      { id: "high", label: "High", isDefault: true },
-      { id: "max", label: "Max" },
-    ];
-    const fableThinkingOptions = [
-      { id: "low", label: "Low" },
-      { id: "medium", label: "Medium" },
-      { id: "high", label: "High", isDefault: true },
-      {
-        id: "xhigh",
-        label: "Extra High",
-        metadata: { replacesThinkingOptionId: "ultracode" },
-      },
-      { id: "max", label: "Max" },
-    ];
     const configDir = await createClaudeConfigDir({
       model: "us.anthropic.claude-opus-4-7[1m]",
       env: {
@@ -473,7 +489,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
         id: "us.anthropic.claude-opus-4-7[1m]",
         label: "us.anthropic.claude-opus-4-7[1m]",
         description: "From Claude settings.json model",
-        thinkingOptions: customModelThinkingOptions,
+        thinkingOptions: xhighThinkingOptions,
       },
       {
         provider: "claude",
@@ -494,7 +510,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
         id: "claude-fable-5-1[1M]",
         label: "claude-fable-5-1[1M]",
         description: "From Claude settings.json env.ANTHROPIC_DEFAULT_FABLE_MODEL",
-        thinkingOptions: fableThinkingOptions,
+        thinkingOptions: xhighThinkingOptions,
       },
       {
         provider: "claude",
@@ -675,7 +691,29 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
   });
 });
 
+describe("resolveConfiguredClaudeModel", () => {
+  it.each([
+    ["gateway/claude-opus-5-5[1m]", xhighThinkingOptions],
+    ["proxy/claude-opus-5-5", xhighThinkingOptions],
+    ["gateway/claude-haiku-4-5", customModelThinkingOptions],
+  ] as const)(
+    "keeps High as the default and offers supported effort levels for %s",
+    (id, expected) => {
+      expect(
+        resolveConfiguredClaudeModel({ provider: "claude", id, label: id }).thinkingOptions,
+      ).toEqual(expected);
+    },
+  );
+});
+
 describe("normalizeClaudeRuntimeModelId", () => {
+  it("does not map an unknown minor version to the major release", () => {
+    expect(normalizeClaudeRuntimeModelId("claude-opus-5-99")).toBeNull();
+    expect(normalizeClaudeRuntimeModelId("us.anthropic.claude-opus-5.20260724-v1:0")).toBeNull();
+    expect(normalizeClaudeRuntimeModelId("us.anthropic.claude-opus-5-99-v1:0")).toBeNull();
+    expect(normalizeClaudeRuntimeModelId("claude-sonnet-5.99[1m]")).toBeNull();
+  });
+
   it("returns exact match for known model IDs", () => {
     expect(normalizeClaudeRuntimeModelId("claude-opus-5")).toBe("claude-opus-5");
     expect(normalizeClaudeRuntimeModelId("claude-fable-5")).toBe("claude-fable-5");
@@ -904,72 +942,38 @@ describe("Claude 5.6 catalog", () => {
   });
 });
 
-describe("Claude Opus 5.5 catalog", () => {
-  it("offers one Opus 5.5 entry with a 1M context window", () => {
-    const opus55Models = getClaudeModels()
-      .filter((model) => model.id.startsWith("claude-opus-5-5"))
-      .map(({ id, label, contextWindowMaxTokens }) => ({ id, label, contextWindowMaxTokens }));
-
-    expect(opus55Models).toEqual([
-      { id: "claude-opus-5-5", label: "Opus 5.5", contextWindowMaxTokens: 1_000_000 },
-    ]);
-  });
-
-  it("offers every effort level except off, because Opus 5.5 cannot disable thinking", () => {
-    const opus55 = getClaudeModels().find((model) => model.id === "claude-opus-5-5");
-
-    expect(opus55?.thinkingOptions?.map((option) => option.id)).toEqual([
+describe.each([
+  { label: "Opus 5.6", id: "claude-opus-5-6", releaseDate: "20261221" },
+  { label: "Sonnet 5.6", id: "claude-sonnet-5-6", releaseDate: "20261221" },
+  { label: "Opus 5.5", id: "claude-opus-5-5", releaseDate: "20260401" },
+  { label: "Sonnet 5.5", id: "claude-sonnet-5-5", releaseDate: "20260928" },
+])("Claude $label catalog", ({ label, id, releaseDate }) => {
+  it("offers one entry with medium default effort and always-on thinking", () => {
+    const models = getClaudeModels().filter((model) => model.id.startsWith(id));
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      id,
+      label,
+      defaultThinkingOptionId: "medium",
+    });
+    expect(models[0].thinkingOptions?.map((option) => option.id)).toEqual([
       "low",
       "medium",
       "high",
       "xhigh",
       "max",
     ]);
-    expect(opus55?.defaultThinkingOptionId).toBe("medium");
     expect(
-      opus55?.thinkingOptions?.filter((option) => option.isDefault).map((option) => option.id),
+      models[0].thinkingOptions?.filter((option) => option.isDefault).map((option) => option.id),
     ).toEqual(["medium"]);
   });
 
-  it("resolves suffixed and dated Opus 5.5 IDs to the catalog entry", () => {
-    expect(findClaudeModel("claude-opus-5-5[1m]")?.id).toBe("claude-opus-5-5");
-    expect(findClaudeModel("claude-opus-5-5-20260401")?.id).toBe("claude-opus-5-5");
-    expect(findClaudeModel("claude-opus-5-5-20260401[1m]")?.id).toBe("claude-opus-5-5");
-  });
-});
-
-describe("Claude Sonnet 5.5 catalog", () => {
-  it("offers one Sonnet 5.5 entry with a 1M context window", () => {
-    const sonnet55Models = getClaudeModels()
-      .filter((model) => model.id.startsWith("claude-sonnet-5-5"))
-      .map(({ id, label, contextWindowMaxTokens }) => ({ id, label, contextWindowMaxTokens }));
-
-    expect(sonnet55Models).toEqual([
-      { id: "claude-sonnet-5-5", label: "Sonnet 5.5", contextWindowMaxTokens: 1_000_000 },
-    ]);
-  });
-
-  it("offers every effort level except off, because Sonnet 5.5 cannot disable thinking", () => {
-    const sonnet55 = getClaudeModels().find((model) => model.id === "claude-sonnet-5-5");
-
-    expect(sonnet55?.thinkingOptions?.map((option) => option.id)).toEqual([
-      "low",
-      "medium",
-      "high",
-      "xhigh",
-      "max",
-    ]);
-    expect(sonnet55?.defaultThinkingOptionId).toBe("medium");
-    expect(
-      sonnet55?.thinkingOptions?.filter((option) => option.isDefault).map((option) => option.id),
-    ).toEqual(["medium"]);
-  });
-
-  it("resolves suffixed and dated Sonnet 5.5 IDs to the single catalog entry", () => {
-    expect(findClaudeModel("claude-sonnet-5-5[1m]")?.id).toBe("claude-sonnet-5-5");
-    expect(findClaudeModel("claude-sonnet-5-5-20260928")?.id).toBe("claude-sonnet-5-5");
-    expect(findClaudeModel("claude-sonnet-5-5-20260928[1m]")?.id).toBe("claude-sonnet-5-5");
-    expect(findClaudeModel("claude-sonnet-5-5[1m]")?.contextWindowMaxTokens).toBe(1_000_000);
+  it("resolves suffixed, dated, and provider-prefixed IDs without collapsing onto the major release", () => {
+    expect(findClaudeModel(`${id}[1m]`)?.id).toBe(id);
+    expect(findClaudeModel(`${id}-${releaseDate}`)?.id).toBe(id);
+    expect(findClaudeModel(`${id}-${releaseDate}[1m]`)?.id).toBe(id);
+    expect(normalizeClaudeRuntimeModelId(`anthropic/${id}`)).toBe(id);
+    expect(normalizeClaudeRuntimeModelId(`us.anthropic.${id}-v1:0`)).toBe(id);
   });
 });
 
@@ -1025,8 +1029,10 @@ describe("claudeManifestModelSupportsFastMode", () => {
   });
 
   it("supports fast mode on Opus 5 but not on other Claude 5 models", () => {
+    expect(claudeManifestModelSupportsFastMode("claude-opus-5-6")).toBe(true);
     expect(claudeManifestModelSupportsFastMode("claude-opus-5-5")).toBe(true);
     expect(claudeManifestModelSupportsFastMode("claude-opus-5")).toBe(true);
+    expect(claudeManifestModelSupportsFastMode("claude-sonnet-5-6")).toBe(false);
     expect(claudeManifestModelSupportsFastMode("claude-sonnet-5-5")).toBe(false);
     expect(claudeManifestModelSupportsFastMode("claude-sonnet-5")).toBe(false);
     expect(claudeManifestModelSupportsFastMode("claude-fable-5")).toBe(false);
@@ -1059,6 +1065,7 @@ describe("Claude Mythos 5.1 catalog", () => {
       fallbackThinkingOptionId: "high",
     });
     expect(claudeManifestModelSupportsFastMode("claude-mythos-5-1")).toBe(false);
+    expect(models[0].isDefault).toBeUndefined();
     expect(getClaudeModels().find((model) => model.isDefault)?.id).toBe("claude-opus-5-6");
   });
 

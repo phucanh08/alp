@@ -101,17 +101,28 @@ export interface PluginTerminalCreateRequest {
   wrap?: PluginLaunchWrap;
 }
 
-/** A `alp.json` worktree setup or teardown command Alp is about to run. */
+/**
+ * A command Alp is about to run outside a terminal: a `alp.json` worktree setup or teardown
+ * command, or the `servicePorts.portScript` that picks a service's port (from `alp.json` or the
+ * daemon config).
+ */
 export interface PluginCommandRunRequest {
   /** Null when a worktree is archived by path and no workspace record remains. */
   readonly workspaceId: string | null;
   readonly cwd: string;
-  readonly purpose: "setup" | "teardown";
-  /** The command as written in `alp.json`. Alp runs it through a shell. */
+  /** `port` is the port script. Later releases can add values, so handle one you do not know. */
+  readonly purpose: "setup" | "teardown" | "port";
+  /**
+   * The command as configured. Alp runs setup and teardown through a shell, and `portScript` as
+   * an executable without a shell.
+   */
   readonly command: string;
   /** Environment overrides for the command; excludes the daemon's inherited environment. */
   env: Record<string, string>;
-  /** Start the command's shell as `[...wrap, shell, ...shellArgs]`. */
+  /**
+   * Start setup and teardown's shell as `[...wrap, shell, ...shellArgs]`, and `portScript` as
+   * `[...wrap, command, ...args]`.
+   */
   wrap?: PluginLaunchWrap;
 }
 

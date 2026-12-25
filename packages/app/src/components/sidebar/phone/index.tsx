@@ -11,7 +11,7 @@ import {
   SidebarListBottomInsetsProvider,
   type SidebarListBottomInsets,
 } from "@/components/sidebar/sidebar-list-scroll";
-import { leadingLineGap, SIDEBAR_ITEM_GAP } from "@/components/sidebar/sidebar-metrics";
+import { leadingLineGap, sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
 import { SidebarSectionRule } from "@/components/sidebar/sidebar-section-header";
 import { SidebarBotRows } from "@/components/sidebar/sidebar-bot-row";
 import { iconSizeFor } from "@/components/ui/control-geometry";
@@ -232,6 +232,6 @@ const styles = StyleSheet.create((theme) => ({
   usageStrip: {
     paddingHorizontal: theme.spacing[2],
     paddingTop: theme.spacing[1],
-    paddingBottom: SIDEBAR_ITEM_GAP,
+    paddingBottom: sidebarMetrics(theme.fontSize.base).itemGap,
   },
 }));
