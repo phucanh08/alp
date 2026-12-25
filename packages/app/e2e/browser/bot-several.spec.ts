@@ -11,6 +11,9 @@ import { getServerId } from "../support/helpers/server-id";
 import { openSettingsSection } from "../support/helpers/settings";
 import { seedWorkspace, type SeedDaemonClient } from "../support/helpers/seed-client";
 
+/** The agent-embed module: `function AgentEmbed(` in a dev bundle, `.AgentEmbed=function` minified. */
+const DEFINES_AGENT_EMBED = /\bfunction AgentEmbed\(|\.AgentEmbed\s*=\s*function\b/;
+
 // Every daemon path of these specs lives under a throwaway HOME, so the developer's own
 // `~/alp-bot` and `~/alp-bots` are never read or created.
 const HOME = path.join(tmpdir(), `alp-several-bots-home-${process.pid}`);
@@ -560,29 +563,36 @@ test.describe("Several Bots", () => {
       provider: "mock",
       model: "e2e-fast-stream",
     });
-    // Hold the chat's code, which loads on first use, so the wait stays on screen.
+    // Hold the chat's code, which loads on first use, so the wait stays on screen. A dev bundle
+    // names its file after the module (agent-embed/index.bundle); the static export CI runs names
+    // it index-<hash>.js. Pick it by the export it defines, which both forms keep.
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => {
       release = resolve;
     });
     let held = 0;
-    await page.route(
-      (url) => url.pathname.includes("agent-embed"),
-      async (route) => {
-        held += 1;
-        await released;
-        await route.continue();
-      },
-    );
     await gotoAppShell(page);
     await (await waitForBotRow(page, loader.id)).click();
+    await page.route(
+      (url) => /\.(?:js|bundle)$/.test(url.pathname),
+      async (route) => {
+        const response = await route.fetch();
+        if (DEFINES_AGENT_EMBED.test(await response.text())) {
+          held += 1;
+          await released;
+        }
+        await route.fulfill({ response });
+      },
+    );
     await page.getByTestId("bot-intro-composer").getByRole("textbox").fill("hello loader");
     await page.getByTestId("bot-send").click();
     const chat = page.getByTestId("bot-chat").filter({ visible: true });
     try {
-      await expect(chat.getByTestId("bot-chat-loading")).toBeVisible({ timeout: 30_000 });
+      // The chat's code is known only once its file has arrived, so wait for the hold, then
+      // check the wait shown while it lasts.
+      await expect.poll(() => held, { timeout: 30_000 }).toBeGreaterThan(0);
+      await expect(chat.getByTestId("bot-chat-loading")).toBeVisible();
       await expect(page.getByTestId("file-preview-loading")).toHaveCount(0);
-      expect(held).toBeGreaterThan(0);
       await shot(page, "bot-chat-loading");
     } finally {
       release();
