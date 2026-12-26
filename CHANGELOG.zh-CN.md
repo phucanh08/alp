@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.23.1-beta.1 - 2026-12-25
+
+- **实时 Claude 模型列表**：Claude 模型列表、思考级别和 Fast 模式现在都来自你安装的 Claude Code，新模型无需更新 Alp 即可出现。 ([#481](https://github.com/phucanh08/alp/pull/481))
+- **仅在支持的模型上显示 Fast**：Fast 开关显示在 Fable 5.2、Opus 5.5、Opus 5 和 Opus 4.8 上，即 Claude Code 提供 Fast 模式的模型。 ([#481](https://github.com/phucanh08/alp/pull/481))
+- **Paseo 0.22.4 更新**：Alp 现已包含 Paseo 0.22.3 和 0.22.4，修复了 Git、语音、桌面端浏览器和对话回退的问题。 ([#480](https://github.com/phucanh08/alp/pull/480))
+
+### 改进
+
+- Fast 开关的提示现在显示 Fast: On 或 Fast: Off，并说明 Fast 的作用 ([#482](https://github.com/phucanh08/alp/pull/482))
+
+### 变更
+
+- 为驱动器根目录或主目录保存的机器人权限不再批准任何操作；它们仍会列出，方便你撤销 ([#482](https://github.com/phucanh08/alp/pull/482))
+- Haiku 5.5 不再提供关闭思考的选项，因为 Claude Code 没有为它报告该选项 ([#481](https://github.com/phucanh08/alp/pull/481))
+
+### 插件
+
+- 修复了服务端口脚本绕过插件 `command.run.before` 钩子的问题 ([#14382](https://github.com/getpaseo/paseo/pull/14382) by [@mygrexit](https://github.com/mygrexit))
+
+### 修复
+
+- 修复了 Fast 开关显示在 Opus 5.6、Opus 4.7 和 Opus 4.6 上的问题，Claude Code 不为这些模型提供 Fast 模式 ([#481](https://github.com/phucanh08/alp/pull/481))
+- 修复了 Alp 首次启动时创建 `~/alp-bot` 项目的问题 ([#482](https://github.com/phucanh08/alp/pull/482))
+- 修复了机器人的文件夹出现在项目列表和命令中心中的问题 ([#482](https://github.com/phucanh08/alp/pull/482))
+- 修复了打开机器人对话时显示“Loading file...”的问题 ([#482](https://github.com/phucanh08/alp/pull/482))
+- 修复了在其他设备或 CLI 中添加、编辑或删除的机器人不会出现在已打开应用中的问题 ([#482](https://github.com/phucanh08/alp/pull/482))
+- 修复了较长的权限选项超出审批卡片边缘而无法阅读的问题 ([#482](https://github.com/phucanh08/alp/pull/482))
+- 修复了使用其他语言时定时任务界面仍显示英文的问题 ([#483](https://github.com/phucanh08/alp/pull/483))
+- 修复了页面加载期间网络变化导致桌面端浏览器页面加载失败的问题 ([#482](https://github.com/phucanh08/alp/pull/482))
+- 修复了网页端和桌面端页面标题显示为 Paseo 的问题 ([#482](https://github.com/phucanh08/alp/pull/482))
+- 修复了桌面端宽对话框从底部滑入而不是淡入的问题 ([#13995](https://github.com/getpaseo/paseo/pull/13995))
+- 修复了调大 **界面字号** 时侧边栏行高度不变的问题 ([#12957](https://github.com/getpaseo/paseo/pull/12957) by [@jasonhnd](https://github.com/jasonhnd))
+- 修复了将标签页拖到 HTML 预览上时无法拆分窗格的问题 ([#14187](https://github.com/getpaseo/paseo/pull/14187) by [@haehoonseo](https://github.com/haehoonseo))
+- 修复了桌面端和网页端 CJK 标点后的行内代码溢出对话区域的问题 ([#14489](https://github.com/getpaseo/paseo/pull/14489))
+- 修复了在桌面端浏览器地址栏按 Enter 时丢失已输入 URL 的问题 ([#14204](https://github.com/getpaseo/paseo/pull/14204))
+- 修复了 **复制路径** 和 **复制相对路径** 去掉文件名首尾空格的问题 ([#14399](https://github.com/getpaseo/paseo/pull/14399) by [@vh53](https://github.com/vh53))
+- 修复了停止语音模式后思考提示音仍然循环播放的问题 ([#13975](https://github.com/getpaseo/paseo/pull/13975))
+- 修复了语音模式回复的句子之间出现明显停顿的问题 ([#14374](https://github.com/getpaseo/paseo/pull/14374) by [@bg172](https://github.com/bg172))
+- 修复了带网关前缀的 Claude 模型缺少 `xhigh` 思考级别的问题 ([#12941](https://github.com/getpaseo/paseo/pull/12941) by [@puchkoff](https://github.com/puchkoff))
+- 修复了新次版本号的自定义 Claude 模型在一轮对话后变回主版本模型名称的问题 ([#14380](https://github.com/getpaseo/paseo/pull/14380))
+- 修复了 OpenCode 命令切换模式后 Composer 仍显示之前模式的问题 ([#14396](https://github.com/getpaseo/paseo/pull/14396) by [@axsuul](https://github.com/axsuul))
+- 修复了 OpenCode 用量报告使用较新会话刷新中的 token 总数的问题 ([#13726](https://github.com/getpaseo/paseo/pull/13726) by [@chanhopk](https://github.com/chanhopk))
+- 修复了回复包含 Unicode 行分隔符时 Muse 对话轮次失败的问题 ([#8626](https://github.com/getpaseo/paseo/pull/8626) by [@kbitz](https://github.com/kbitz), [@pernakor](https://github.com/pernakor))
+- 修复了使用 OIDC 登录的 Mistral Vibe 账号未出现在用量中的问题 ([#14349](https://github.com/getpaseo/paseo/pull/14349))
+- 修复了 Copilot Free 用量遗漏对话额度和行内补全的问题 ([#14094](https://github.com/getpaseo/paseo/pull/14094))
+- 修复了对话回退后后台子 Agent 一直显示为运行中的问题 ([#14312](https://github.com/getpaseo/paseo/pull/14312))
+- 修复了回退对话时隐藏一起发送的排队消息及其回复的问题 ([#14461](https://github.com/getpaseo/paseo/pull/14461) by [@NightMachinery](https://github.com/NightMachinery))
+- 修复了其他 Agent 的排队消息显示其改名前标题的问题 ([#14363](https://github.com/getpaseo/paseo/pull/14363))
+- 修复了来自未验证分支的变更请求（例如 Gitea、Forgejo 或 Codeberg 上的 pull ref）自动运行工作区设置的问题 ([#14503](https://github.com/getpaseo/paseo/pull/14503))
+- 修复了 diff 运行仓库 `textconv` 驱动的问题 ([#14450](https://github.com/getpaseo/paseo/pull/14450))
+- 修复了将分支合并到基础分支时误合并同名标签的问题 ([#13989](https://github.com/getpaseo/paseo/pull/13989) by [@KiritoXDone](https://github.com/KiritoXDone))
+- 修复了存在与分支同名的标签时推送或创建 PR 失败的问题 ([#13983](https://github.com/getpaseo/paseo/pull/13983) by [@KiritoXDone](https://github.com/KiritoXDone))
+- 修复了分支更新和提交历史使用与分支同名的标签的问题 ([#14098](https://github.com/getpaseo/paseo/pull/14098) by [@KiritoXDone](https://github.com/KiritoXDone))
+- 修复了设置 `diff.relative` 的嵌套工作区中提交历史显示错误文件路径的问题 ([#13981](https://github.com/getpaseo/paseo/pull/13981) by [@KiritoXDone](https://github.com/KiritoXDone))
+- 修复了分支切换器拒绝 `fix/#123-login` 等有效分支名的问题 ([#14413](https://github.com/getpaseo/paseo/pull/14413) by [@puchkoff](https://github.com/puchkoff))
+- 修复了旧版 GitLab 响应导致合并请求状态获取失败的问题 ([#6501](https://github.com/getpaseo/paseo/pull/6501))
+- 修复了带字节顺序标记保存的 `alp.json` 被拒绝的问题 ([#14412](https://github.com/getpaseo/paseo/pull/14412) by [@puchkoff](https://github.com/puchkoff))
+- 修复了 Alp 开始监视后才创建工作区文件夹时 `alp.json` 的更改被忽略的问题 ([#14047](https://github.com/getpaseo/paseo/pull/14047))
+- 修复了 Windows 主机总是显示服务器图标的问题 ([#14305](https://github.com/getpaseo/paseo/pull/14305) by [@matchy233](https://github.com/matchy233))
+- 修复了在连接断开的其他主机上创建 Agent 或工作区时 Agent 卡住的问题 ([#14332](https://github.com/getpaseo/paseo/pull/14332))
+- 修复了 `create_schedule` 和 `update_schedule` 从 daemon 而不是调用它的 Agent 解析相对文件夹的问题 ([#14411](https://github.com/getpaseo/paseo/pull/14411) by [@puchkoff](https://github.com/puchkoff))
+- 修复了 `alp schedule` 和 `alp terminal` 未从当前文件夹解析相对 `--cwd` 的问题 ([#13987](https://github.com/getpaseo/paseo/pull/13987), [#14096](https://github.com/getpaseo/paseo/pull/14096) by [@KiritoXDone](https://github.com/KiritoXDone))
+- 修复了 `alp stop` 和 `alp delete` 接受相互冲突的目标的问题 ([#14102](https://github.com/getpaseo/paseo/pull/14102) by [@KiritoXDone](https://github.com/KiritoXDone))
+
 ## 0.23.0 - 2026-12-24
 
 - **多个机器人**：为每类工作创建一个机器人，每个机器人都有自己的对话、记忆和任务列表。 ([#477](https://github.com/phucanh08/alp/pull/477))
