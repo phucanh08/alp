@@ -12,34 +12,37 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/getpaseo/paseo/stargazers">
-    <img src="https://img.shields.io/github/stars/getpaseo/paseo?style=flat&logo=github" alt="GitHub stars">
+  <a href="https://github.com/phucanh08/alp/releases">
+    <img src="https://img.shields.io/github/v/release/phucanh08/alp?style=flat&logo=github" alt="Latest Alp release">
   </a>
-  <a href="https://github.com/getpaseo/paseo/releases">
-    <img src="https://img.shields.io/github/v/release/getpaseo/paseo?style=flat&logo=github" alt="GitHub release">
-  </a>
-  <a href="https://x.com/moboudra">
-    <img src="https://img.shields.io/badge/%40moboudra-555?logo=x" alt="X">
-  </a>
-  <a href="https://discord.gg/jz8T2uahpH">
-    <img src="https://img.shields.io/badge/Discord-555?logo=discord" alt="Discord">
-  </a>
-  <a href="https://www.reddit.com/r/AlpAI/">
-    <img src="https://img.shields.io/badge/Reddit-555?logo=reddit" alt="Reddit">
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/license-Apache--2.0-555" alt="Apache-2.0 license">
   </a>
 </p>
 
 <p align="center">One interface for Claude Code, Codex, Copilot, OpenCode, Pi, Antigravity, Mistral Vibe, and Muse Code agents.</p>
 
 <p align="center">
-  <img src="https://paseo.sh/hero-mockup.png" alt="Alp app screenshot" width="100%">
+  <img src="https://paseo.sh/hero-mockup.png" alt="The Paseo app, which Alp extends" width="100%">
+  <br><sub>Screenshot from Paseo. Alp keeps this interface and adds the features below.</sub>
 </p>
 
-<p align="center">
-  <img src="https://paseo.sh/mobile-mockup.png" alt="Alp mobile app" width="100%">
-</p>
+> [!NOTE]
+> Alp is a personal fork of [Paseo](https://github.com/getpaseo/paseo), created by Mohamed Boudra. Most of the app, daemon and CLI come from Paseo. To support that work, [sponsor Paseo](https://github.com/sponsors/boudra).
+>
+> Alp is maintained separately and is not affiliated with Paseo. Report problems with Alp in [this repository](https://github.com/phucanh08/alp/issues).
 
-Alp is an open source agentic development environment for desktop, mobile, web, and CLI. Open the desktop app and work: agents, editor, terminals, diffs, pull requests, and a browser in one window. Run many agents at once, each in its own worktree, on one machine or several. The mobile app is the full app, native on iOS and Android.
+Alp is an open source agentic development environment for desktop, mobile, web, and CLI. Open the desktop app and work: agents, editor, terminals, diffs, pull requests, and a browser in one window. Run many agents at once, each in its own worktree, on one machine or several. Alp has no store release of its own on mobile: the Paseo app from the App Store or Play Store connects to an Alp daemon.
+
+## What Alp adds
+
+- **UtraCode orchestration:** A Main agent splits work between Claude and Codex Workers, up to three levels deep. You can open any Worker, watch it and steer it. See [docs/utracode.md](docs/utracode.md).
+- **Workflows:** Run Markdown workflows or JavaScript scripts that coordinate several agents, save their progress and can resume.
+- **Project memory:** Every agent in a project reads the same Markdown notes. See [docs/project-memory.md](docs/project-memory.md).
+- **Bots:** Personal assistants with their own chat, memory and task list. See [docs/bot.md](docs/bot.md).
+- **Runs beside Paseo:** Alp has its own home folder, port, CLI and desktop app. See [docs/fork-identity.md](docs/fork-identity.md).
+
+## What comes from Paseo
 
 - **Parallel agents:** Run many agents at once, each in its own worktree.
 - **Built-in orchestration:** Agents in Alp can create worktrees, launch other agents, and talk to them, across providers.
@@ -47,24 +50,10 @@ Alp is an open source agentic development environment for desktop, mobile, web, 
 - **Self-hosted:** Agents run on your machine with your full dev environment. Use your tools, your configs, and your skills.
 - **Multi-provider:** Claude Code, Codex, Copilot, OpenCode, Pi, Antigravity, Mistral Vibe, and Muse Code through the same interface. Pick the right model for each job.
 - **Voice control:** Dictate tasks or talk through problems in voice mode. Hands-free when you need it.
-- **Cross-device:** iOS, Android, desktop, web, and CLI. Start work at your desk, check in from your phone, script it from the terminal.
+- **Cross-device:** Desktop, web, CLI, and the Paseo app on iOS and Android. Start work at your desk, check in from your phone, script it from the terminal.
 - **Privacy-first:** No telemetry, tracking, or forced login. Remote access uses an optional end-to-end encrypted relay.
 
-[Run parallel tasks in Alp](https://paseo.sh/docs/parallel-development): start agents in separate worktrees, review their diffs, run each app, and check it in the built-in browser.
-
-## Sponsors
-
-<!-- Sponsors: one cell per sponsor in the order of packages/website/src/data/sponsors.ts, two to a row, then "become a sponsor" cells up to three. -->
-<table>
-  <tr valign="top">
-    <td align="center" width="50%"><a href="https://hoplite.sh/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/hoplite-on-dark.svg"><img src="packages/website/public/sponsors/hoplite-on-light.svg" alt="Hoplite" height="56"></picture></a><br><sub>Hoplite runs swarms of coding agents in the cloud.</sub></td>
-    <td align="center" width="50%"><a href="https://encore.dev/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/encore-on-dark.svg"><img src="packages/website/public/sponsors/encore-on-light.svg" alt="Encore" height="56"></picture></a><br><sub>Encore lets AI agents ship to production safely, at scale, in your own cloud.</sub></td>
-  </tr>
-  <tr valign="top">
-    <td align="center" width="50%"><a href="https://logits.com/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/logits-on-dark.svg"><img src="packages/website/public/sponsors/logits-on-light.svg" alt="Logits" height="56"></picture></a><br><sub>Logits is a neolab that trains custom models and offers optimized inference for enterprises.</sub></td>
-    <td align="center" width="50%"><a href="https://my.host/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/myhost-on-dark.svg"><img src="packages/website/public/sponsors/myhost-on-light.svg" alt="my.host" height="56"></picture></a><br><sub>my.host offers fast, affordable VPS servers, ready for your AI agents via MCP.</sub></td>
-  </tr>
-</table>
+[Run parallel tasks](https://paseo.sh/docs/parallel-development): start agents in separate worktrees, review their diffs, run each app, and check it in the built-in browser.
 
 ## Plugins
 
@@ -104,7 +93,9 @@ Alp also runs Cursor, Gemini CLI, and many other agents. See [Supported provider
 
 ### Desktop app (recommended)
 
-Build the Alp desktop app from this checkout with `npm ci` and `npm run build:desktop`. The packaged app starts its bundled daemon. The upstream Paseo builds are available at [paseo.sh/download](https://paseo.sh/download) · [GitHub releases page](https://github.com/getpaseo/paseo/releases)
+Download Alp for macOS, Windows or Linux from the [releases page](https://github.com/phucanh08/alp/releases). The app starts its bundled daemon. The macOS builds are not notarized, so macOS may ask you to allow the app the first time you open it.
+
+To build it yourself, run `npm ci` and `npm run build:desktop`.
 
 To connect from your phone, open **Settings → your host → Pair Device**.
 
@@ -120,9 +111,9 @@ node packages/cli/bin/alp
 
 Alp starts, then asks whether to enable the end-to-end encrypted relay for device pairing. If you decline, connect directly over TCP, Tailscale, or another VPN. The desktop, mobile, and web apps connect to this daemon like any other host.
 
-For full setup and configuration, see:
+Alp follows the Paseo documentation for setup and configuration. Use `alp` where it says `paseo`, port `6868`, and the `~/.alp` folder:
 
-- [Docs](https://paseo.sh/docs)
+- [Paseo docs](https://paseo.sh/docs)
 - [Connectivity guide](https://paseo.sh/docs/connectivity)
 - [Configuration reference](https://paseo.sh/docs/configuration)
 
@@ -162,7 +153,7 @@ See the [full CLI reference](https://paseo.sh/docs/cli) for more.
 
 ## TypeScript SDK
 
-Build issue integrations, dashboards, and orchestration services with `@alp/client`:
+Build issue integrations, dashboards, and orchestration services with `@alp/client`. The package is in this repository and is not published to npm:
 
 ```ts
 import { createAlpClient } from "@alp/client";
@@ -189,14 +180,14 @@ See the [SDK quickstart](https://paseo.sh/docs/sdk/quickstart), [recipes](https:
 Skills teach your agent to use Alp to orchestrate other agents.
 
 ```bash
-npx skills add getpaseo/paseo
+npx skills add phucanh08/alp
 ```
 
 Then use them in any agent conversation:
 
-- `/paseo-handoff` — hand off work between agents. I use this to plan with Claude and then handoff to Codex to implement.
-- `/paseo-advisor` — spin up a single agent as an advisor for a second opinion, without delegating the work itself.
-- `/paseo-committee` — form a committee of two contrasting agents to step back, do root cause analysis, and produce a plan.
+- `/alp-handoff` — hand off work between agents. For example, plan with Claude, then hand off to Codex to implement.
+- `/alp-advisor` — spin up a single agent as an advisor for a second opinion, without delegating the work itself.
+- `/alp-committee` — form a committee of two contrasting agents to step back, do root cause analysis, and produce a plan.
 
 ## Development
 
@@ -207,7 +198,7 @@ Quick monorepo package map:
 - `packages/cli`: `alp` CLI for daemon and agent workflows
 - `packages/desktop`: Electron desktop app
 - `packages/relay`: Relay transport and encryption used by the daemon and clients
-- `packages/website`: Marketing site and documentation (`paseo.sh`)
+- `packages/website`: Paseo website and documentation (`paseo.sh`), kept from upstream
 
 Common commands:
 
@@ -228,15 +219,13 @@ npm run build:server
 npm run typecheck
 ```
 
-## Support Alp
-
-Alp is an independent project used by tens of thousands of developers daily, built by one person and funded by the people who use it. Support the work on [GitHub Sponsors](https://github.com/sponsors/boudra). Companies can [sponsor Alp](https://paseo.sh/sponsor#spot) monthly and have their logo shown at the top of this README and on the paseo.sh homepage and docs.
-
 ## Related projects
 
+- [getpaseo/paseo](https://github.com/getpaseo/paseo) — the project Alp is forked from
+- [phucanh08/utracode](https://github.com/phucanh08/utracode) — the plugin that Alp's orchestration started from
 - [getpaseo/paseo-relay](https://github.com/getpaseo/paseo-relay) — official distributed relay, written in Elixir
 - [paseo-vscode](https://marketplace.visualstudio.com/items?itemName=hinnes.paseo-vscode) — VS Code extension
 
 ## License
 
-Apache-2.0
+Apache-2.0. Paseo is copyright Mohamed Boudra. See [LICENSE](LICENSE).
