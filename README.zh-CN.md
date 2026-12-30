@@ -12,60 +12,33 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/getpaseo/paseo/stargazers">
-    <img src="https://img.shields.io/github/stars/getpaseo/paseo?style=flat&logo=github" alt="GitHub stars">
+  <a href="https://github.com/phucanh08/alp/releases">
+    <img src="https://img.shields.io/github/v/release/phucanh08/alp?style=flat&logo=github" alt="Latest Alp release">
   </a>
-  <a href="https://github.com/getpaseo/paseo/releases">
-    <img src="https://img.shields.io/github/v/release/getpaseo/paseo?style=flat&logo=github" alt="GitHub release">
-  </a>
-  <a href="https://x.com/moboudra">
-    <img src="https://img.shields.io/badge/%40moboudra-555?logo=x" alt="X">
-  </a>
-  <a href="https://discord.gg/jz8T2uahpH">
-    <img src="https://img.shields.io/badge/Discord-555?logo=discord" alt="Discord">
-  </a>
-  <a href="https://www.reddit.com/r/AlpAI/">
-    <img src="https://img.shields.io/badge/Reddit-555?logo=reddit" alt="Reddit">
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/license-Apache--2.0-555" alt="Apache-2.0 license">
   </a>
 </p>
 
 <p align="center">Claude Code、Codex、Copilot、OpenCode 和 Pi agents 的统一界面。</p>
 
 <p align="center">
-  <img src="https://paseo.sh/hero-mockup.png" alt="Alp app screenshot" width="100%">
-</p>
-
-<p align="center">
-  <img src="https://paseo.sh/mobile-mockup.png" alt="Alp mobile app" width="100%">
+  <img src="https://paseo.sh/hero-mockup.png" alt="Paseo 应用截图" width="100%">
+  <br><sub>截图来自 Paseo。</sub>
 </p>
 
 > [!NOTE]
-> 我是独立维护者，不一定每天都能及时处理 GitHub Issues。
-> 如果问题很紧急或阻塞了你，[Discord](https://discord.gg/jz8T2uahpH) 是最快联系到我的地方。
-
----
+> Alp 是 [Paseo](https://github.com/getpaseo/paseo) 的个人 fork，Paseo 由 Mohamed Boudra 创建。大部分应用、daemon 和 CLI 来自 Paseo。Alp 独立维护，与 Paseo 没有隶属关系。
+>
+> Alp 增加了 UtraCode 编排、工作流、项目记忆和 Bot。详情见[英文 README](README.md)。Alp 的问题请提交到[本仓库](https://github.com/phucanh08/alp/issues)。
 
 在你自己的机器上并行运行 agents。无论在手机上还是桌前，都能推进交付。
 
 - **自托管：** Agents 在你的机器上运行，使用完整的本地开发环境、工具、配置和技能。
 - **多提供商：** 通过同一个界面使用 Claude Code、Codex、Copilot、OpenCode 和 Pi。为每个任务选择合适的模型。
 - **语音控制：** 在语音模式下口述任务或讨论问题。需要免手操作时很方便。
-- **跨设备：** 支持 iOS、Android、桌面端、Web 和 CLI。在桌前开始工作，用手机查看进度，也可以从终端脚本化操作。
+- **跨设备：** 支持桌面端、Web 和 CLI，在 iOS 和 Android 上使用 Paseo 应用连接。在桌前开始工作，用手机查看进度，也可以从终端脚本化操作。
 - **隐私优先**：无遥测、无追踪、不强制登录。远程访问可使用可选的端到端加密中继。
-
-## 赞助商
-
-<!-- Sponsors: one cell per sponsor in the order of packages/website/src/data/sponsors.ts, two to a row, then "become a sponsor" cells up to three. -->
-<table>
-  <tr valign="top">
-    <td align="center" width="50%"><a href="https://hoplite.sh/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/hoplite-on-dark.svg"><img src="packages/website/public/sponsors/hoplite-on-light.svg" alt="Hoplite" height="40"></picture></a><br><sub>Hoplite runs swarms of coding agents in the cloud.</sub></td>
-    <td align="center" width="50%"><a href="https://encore.dev/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/encore-on-dark.svg"><img src="packages/website/public/sponsors/encore-on-light.svg" alt="Encore" height="40"></picture></a><br><sub>Encore lets AI agents ship to production safely, at scale, in your own cloud.</sub></td>
-  </tr>
-  <tr valign="top">
-    <td align="center" width="50%"><a href="https://logits.com/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/logits-on-dark.svg"><img src="packages/website/public/sponsors/logits-on-light.svg" alt="Logits" height="40"></picture></a><br><sub>Logits is a neolab that trains custom models and offers optimized inference for enterprises.</sub></td>
-    <td align="center" width="50%"><a href="https://my.host/?utm_source=alp&utm_medium=readme&utm_campaign=sponsor"><picture><source media="(prefers-color-scheme: dark)" srcset="packages/website/public/sponsors/myhost-on-dark.svg"><img src="packages/website/public/sponsors/myhost-on-light.svg" alt="my.host" height="40"></picture></a><br><sub>my.host offers fast, affordable VPS servers, ready for your AI agents via MCP.</sub></td>
-  </tr>
-</table>
 
 ## 快速开始
 
@@ -83,7 +56,9 @@ Alp 会运行一个名为 daemon 的本地服务，用来管理你的 coding age
 
 ### 桌面 app（推荐）
 
-在当前检出的源码中运行 `npm ci` 和 `npm run build:desktop`，即可构建 Alp 桌面应用。打包后的应用会启动内置 daemon。上游 Paseo 安装包见 [paseo.sh/download](https://paseo.sh/zh-CN/download) · [GitHub releases 页面](https://github.com/getpaseo/paseo/releases)
+从[发布页面](https://github.com/phucanh08/alp/releases)下载 Alp 的 macOS、Windows 或 Linux 版本。应用会启动内置 daemon。macOS 版本未经公证，首次打开时系统可能要求你手动允许。
+
+如需自行构建，请运行 `npm ci` 和 `npm run build:desktop`。
 
 如果要从手机连接，在 Settings 中扫描显示的二维码。
 
@@ -127,14 +102,14 @@ alp --host workstation.local:6868 run "run the full test suite"
 Skills 会教你的 agent 使用 Alp 来编排其他 agents。
 
 ```bash
-npx skills add getpaseo/paseo
+npx skills add phucanh08/alp
 ```
 
 然后在任意 agent 对话中使用：
 
-- `/paseo-handoff` — 在 agents 之间交接工作。我会用它先和 Claude 规划，再交给 Codex 实现。
-- `/paseo-advisor` — 启动单个 agent 作为 advisor，提供第二意见，但不把工作委托出去。
-- `/paseo-committee` — 组建两个风格互补的 agents，让它们后退一步做根因分析并产出计划。
+- `/alp-handoff` — 在 agents 之间交接工作。例如，先用 Claude 规划，再交给 Codex 实现。
+- `/alp-advisor` — 启动单个 agent 作为 advisor，提供第二意见，但不把工作委托出去。
+- `/alp-committee` — 组建两个风格互补的 agents，让它们后退一步做根因分析并产出计划。
 
 ## 开发
 
@@ -166,12 +141,9 @@ npm run build:server
 npm run typecheck
 ```
 
-## 支持 Alp
-
-Alp 由一个人开发，靠使用它的人来资助。你可以通过 [GitHub Sponsors](https://github.com/sponsors/boudra) 支持这项工作。公司也可以按月[赞助 Alp](https://paseo.sh/zh-CN/sponsor#spot)，logo 会展示在本 README 顶部，以及 paseo.sh 的首页和文档中。
-
 ## 相关项目
 
+- [getpaseo/paseo](https://github.com/getpaseo/paseo) — Alp 所 fork 的项目
 - [getpaseo/paseo-relay](https://github.com/getpaseo/paseo-relay) — 官方分布式 relay，使用 Elixir 编写
 - [paseo-vscode](https://marketplace.visualstudio.com/items?itemName=hinnes.paseo-vscode) — VS Code 扩展
 
@@ -223,4 +195,4 @@ server {
 
 ## License
 
-Apache-2.0
+Apache-2.0。Paseo 版权归 Mohamed Boudra 所有。见 [LICENSE](LICENSE)。

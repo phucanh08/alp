@@ -5,14 +5,7 @@ import { SPONSORS, SPONSOR_CONTACT_HREF, sponsorHref } from "./sponsors";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const WEBSITE_PUBLIC = fileURLToPath(new URL("../../public", import.meta.url));
-// Each README invites sponsors to the sponsor page in its own language, where the website has one.
-const READMES = [
-  { readme: "README.md", sponsorPage: "https://paseo.sh/sponsor" },
-  { readme: "README.zh-CN.md", sponsorPage: "https://paseo.sh/zh-CN/sponsor" },
-  { readme: "README.ja.md", sponsorPage: "https://paseo.sh/sponsor" },
-  { readme: "README.ko.md", sponsorPage: "https://paseo.sh/sponsor" },
-];
-const README_SPONSOR_CELLS = 3;
+const READMES = ["README.md", "README.zh-CN.md", "README.ja.md", "README.ko.md"];
 
 const ACME = {
   name: "Acme",
@@ -35,43 +28,19 @@ describe("sponsorHref", () => {
   });
 });
 
-function readmeSponsorCells(readme: string) {
-  const text = readFileSync(`${REPO_ROOT}${readme}`, "utf8");
-  const table = text.slice(text.indexOf("<!-- Sponsors:")).split("</table>")[0];
-  return [...table.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, cell]) => {
-    const logo = cell.match(
-      /^<a href="([^"]+)"><picture><source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)"><img src="([^"]+)"[^>]*><\/picture><\/a><br><sub>([^<]+)<\/sub>$/,
-    );
-    if (logo) {
-      const [, href, onDark, onLight, description] = logo;
-      return { href, onDark, onLight, description };
-    }
-    return { invite: cell.match(/^<a href="([^"]+)">/)?.[1] };
-  });
-}
-
 describe("SPONSORS", () => {
   it.each(SPONSORS)("ships both logo inks for $name", (sponsor) => {
     expect(existsSync(`${WEBSITE_PUBLIC}${sponsor.logo.onDark}`)).toBe(true);
     expect(existsSync(`${WEBSITE_PUBLIC}${sponsor.logo.onLight}`)).toBe(true);
   });
 
-  it.each(READMES)(
-    "fill the sponsors table in $readme, followed by invitations",
-    ({ readme, sponsorPage }) => {
-      const openCells = Math.max(0, README_SPONSOR_CELLS - SPONSORS.length);
+  // These companies sponsor Paseo, not this fork. An upstream sync must not bring them back.
+  it.each(READMES)("stay out of the fork's %s", (readme) => {
+    const text = readFileSync(`${REPO_ROOT}${readme}`, "utf8");
 
-      expect(readmeSponsorCells(readme)).toEqual([
-        ...SPONSORS.map((sponsor) => ({
-          href: sponsorHref(sponsor, "readme"),
-          onDark: `packages/website/public${sponsor.logo.onDark}`,
-          onLight: `packages/website/public${sponsor.logo.onLight}`,
-          description: sponsor.description,
-        })),
-        ...Array.from({ length: openCells }, () => ({ invite: sponsorPage })),
-      ]);
-    },
-  );
+    expect(text).not.toContain("<!-- Sponsors:");
+    expect(SPONSORS.filter((sponsor) => text.includes(sponsorHref(sponsor, "readme")))).toEqual([]);
+  });
 });
 
 describe("SPONSOR_CONTACT_HREF", () => {

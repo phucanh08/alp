@@ -2,18 +2,11 @@
  * Company sponsors. This file is the inventory: the homepage, the docs and every
  * page footer show these logos, and the open spots invite the next sponsor.
  *
- * Approving a sponsor means three edits, or the site promises something it does
- * not deliver:
+ * These are Paseo's sponsors, inherited from upstream. Alp's READMEs leave them
+ * out, and `sponsors.test.ts` fails if an upstream sync brings them back.
  *
- * 1. Add the entry below and drop both logo inks in `public/sponsors/`.
- * 2. In the sponsors table after the intro of `README.md`, `README.zh-CN.md`,
- *    `README.ja.md` and `README.ko.md`, put the logo and its description in
- *    a "become a sponsor" cell, or a new cell once none is left, two cells to a
- *    row and in this same order. Link it to `sponsorHref(sponsor, "readme")`
- *    with both inks referenced from `packages/website/public`, so the README
- *    renders from the repository and never waits on a site deploy.
- *    `sponsors.test.ts` fails until they match.
- * 3. Remove all of it when the subscription ends.
+ * To add a sponsor to the site, add the entry below and drop both logo inks in
+ * `public/sponsors/`. Remove both when the subscription ends.
  *
  * The Stripe payment link caps itself at `SPONSOR_SPOT_COUNT` completed
  * checkouts, and a checkout you decline and refund still counts against that
